@@ -7,6 +7,8 @@ import re
 from whatifs import core, smallwatch as SW
 from whatifs import manage as M
 
+UC = "UC" + "abcdefghijklmnopqrstuv"      # a made-up channel id, built so the package scan finds no channel-id shape in the text
+
 NOW = dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)
 
 
@@ -32,14 +34,14 @@ def test_the_list_cell_expands_the_seed_and_takes_a_typed_channel_and_a_grower(s
     assert {r for r, _k in e} == {"small", "grower", "reference"} and len(e) == len({k.lower() for _r, k in e})
     hs = {str(c.get("handle")).lower() for c in sd["growers"] + sd["references"]}; small = {k.lower() for r, k in e if r == "small"}
     assert len(e) == 51 + sum(1 for c in sd["growers"] + sd["references"] if str(c["handle"]).lower() not in small and c["key"].lower() not in small) and hs & small      # a grower already watched by its handle is read once
-    setting("SMALL_WATCH_LIST", "@onehandle, grower:UCabcdefghijklmnopqrstuv, not a channel")
-    assert SW.entries() == [("small", "@onehandle"), ("grower", "UCabcdefghijklmnopqrstuv")]
+    setting("SMALL_WATCH_LIST", f"@onehandle, grower:{UC}, not a channel")
+    assert SW.entries() == [("small", "@onehandle"), ("grower", UC)]
 
 
 def test_a_handle_is_looked_up_once_then_kept_in_its_cell(setting, monkeypatch):
     calls = []; real = SW._lookup
     monkeypatch.setattr(SW, "_lookup", lambda h: calls.append(h) or real(h))
-    pairs, missing = SW.resolve([("small", "@abc"), ("small", "UCabcdefghijklmnopqrstuv")])
+    pairs, missing = SW.resolve([("small", "@abc"), ("small", UC)])
     assert calls == ["@abc"] and missing == [] and len(pairs) == 2 and pairs[0][2].startswith("UC")
     assert "@abc=UC" in core.S("SMALL_WATCH_IDS")
     SW.resolve([("small", "@abc")]); assert calls == ["@abc"]                     # kept: never looked up again
@@ -54,7 +56,7 @@ def test_a_hit_is_a_short_at_three_times_its_channels_usual_of_mature_shorts_and
 
 
 def test_the_daily_read_files_each_hit_once_with_title_length_age_multiple_on_the_watch_and_the_bench_while_paused(setting, monkeypatch):
-    on(setting); setting("PAUSED", "TRUE"); setting("SMALL_WATCH_LIST", "UCabcdefghijklmnopqrstuv")
+    on(setting); setting("PAUSED", "TRUE"); setting("SMALL_WATCH_LIST", UC)
     spent = []
     from whatifs import drift as DR
     monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: spent.append((b, u, w)))

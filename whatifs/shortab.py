@@ -14,7 +14,7 @@ from __future__ import annotations
 import math, os, re, subprocess
 import numpy as np
 from whatifs import formats as FMT
-from whatifs.core import S
+from whatifs.core import S, channel_name
 
 TYPE_TOP = (0.02, 0.30)          # the share of the height the top line and the labels stand in (above the band that never carries words)
 TYPE_CAP = (0.45, 0.80)          # the share of the height the captions stand in (above the platform's buttons)
@@ -23,6 +23,11 @@ TOP_FS = 0.068                   # the top line's font size (it wraps to a secon
 LABEL_FS = 0.058                 # the scene label's font size (the time passed)
 STAMP_FS = 0.075                 # the verdict's stamp
 STAMP_READ_S = 1.0               # THE ONE PR D8 (review 20D 10): the verdict's stamp shows at least this long - a last scene too short for it, it starts earlier
+MARK_PCT = 1.6                   # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's name mark - its capitals this share (%) of the frame height: small, a mark, not words to read
+MARK_W = 0.6                     # S1: ... never wider than this share of the frame
+MARK_AT = (3.0, 4.0)             # S1: it shows from second 3 (the opening words gone) for 4 seconds ...
+MARK_END_S = 3.0                 # ... and over the last 3 seconds before the loop; never in the first 2 seconds (frame 1 untouched)
+MARK_FADE_MS = 250               # S1: it fades in and out - gone on the last frame, so the loop shows no jump
 PAIR_CHARS = 12                  # J3: the letters a caption group should keep under when it is chosen (_sentence_groups); each group is fitted to its one line by _fit, never wrapped into the picture's band
 LINE_CHARS = 10                  # J3: the letters a caption line holds at CAP_FS without the film's own font (the stand-in font is wider than Anton)
 ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned-in words, as make() hands libass its folder (shorts2.make)
@@ -163,7 +168,7 @@ def story_report(sc, fmt):
         if last.endswith(("...", "\u2026")) or not last.endswith((".", "!", "?")) or not re.search(r"\byou(r|rs)?\b", last, re.I):
             p.append("the last line is not finished: the story ends in one whole sentence spoken to 'you', with a full stop, never '...'")
         title = " ".join(str((sc or {}).get("title") or "").split())
-        if (sc or {}).get("title_form") == "statement":                    # UPDATE 1 U7: the statement arm (its own check at the end), at most 13 words, no peg
+        if not title.endswith("?"):                                         # THE ONE PR (the desk): the form the title CAME OUT as is judged, never the arm drawn (U7) - a statement:
             if len(title.split()) > 13 or WHOLE_PEG.search(title): p.append(f"the title '{title[:70]}' is not ONE plain statement of at most 13 words with no date, holiday or news in it")
         elif not re.match(r"what if\b", title, re.I) or len(title.split()) > 13 or WHOLE_PEG.search(title):
             p.append(f"the title '{title[:70]}' is not ONE plain 'What if ...' question of at most 13 words with no date, holiday or news in it")
@@ -175,12 +180,9 @@ def story_report(sc, fmt):
         if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
         last = str(beats[-1].get("line") or "").strip() if beats else ""
         if not last.endswith("..."): p.append("the last line is finished; it is left unfinished ('...') so that the end runs into the start")
-    if (sc or {}).get("title_form") == "statement":                        # UPDATE 1 U7: the title arm the code chose (shorts2.title_form), never the writer's
-        t = " ".join(str((sc or {}).get("title") or "").split())
-        if "?" in t or not re.search(r"\byou(r|rs)?\b", " ".join(t.split()[:3]), re.I):
-            p.append(f"the title '{t[:60]}' is not ONE plain statement with 'you' or 'your' in its first three words and no question mark")
-        caps = [w for w in re.findall(r"[A-Za-z']+", t) if len(w) > 1 and w.upper() == w]      # 6-month study G14: one or two key words in capitals
-        if not 1 <= len(caps) <= 2: p.append(f"the title '{t[:60]}' has {len(caps)} words in capitals; the statement carries one or two key words in CAPITALS")
+    # UPDATE 1 U7 / G14 (THE ONE PR, the desk's ruling): the title arm's FORM ('you' or 'your' in its first three words, no question mark, one or two words in
+    # CAPITALS) is the writer's instruction only - never a hold and never a rewrite: a title that came out in the other form is kept when it passes the rules
+    # above, and the learning records the form it came out as (brain.title_pattern reads the title itself; shorts2.title_form counts made titles by _form_of).
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
 
 
@@ -439,6 +441,18 @@ def lit_words(words, starts, a, e, colour):
     ms = [max(0, int(round((float(t) - a) * 1000))) for t in starts] + [max(0, int(round((e - a) * 1000)))]
     return " ".join("{\\1c&HFFFFFF&\\t(%d,%d,\\1c%s)\\t(%d,%d,\\1c&HFFFFFF&)}%s" % (ms[k], ms[k] + 1, colour, max(ms[k] + 1, ms[k + 1]), max(ms[k] + 2, ms[k + 1] + 1), w)
                     for k, w in enumerate(ws))
+
+def mark_spans(loop_at):
+    """THE ONE PR S1: [(start, end)] of the name mark - from MARK_AT[0] for MARK_AT[1] seconds and over the last MARK_END_S seconds before the loop,
+    never before MARK_AT[0]; two spans less than a second apart are one, a span under half a second none."""
+    out = []
+    for a, e in ((MARK_AT[0], MARK_AT[0] + MARK_AT[1]), (float(loop_at) - MARK_END_S, float(loop_at))):
+        a, e = max(MARK_AT[0], a), min(float(loop_at), e)
+        if e - a < 0.5: continue
+        if out and a - out[-1][1] < 1.0: out[-1] = (out[-1][0], max(out[-1][1], e))
+        else: out.append((a, e))
+    return out
+
 
 def caption_groups(units, n, fits=None, times=False):
     """[(start, end, words)] of the captions: J3 - two or three words a group (n = the format's caption_words), a group of one word only at the end
@@ -707,6 +721,18 @@ def ass(tl, path, pl, W, H):
     for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
+    mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
+    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) else ""      # line's place (its words gone by then), above the labels - never over any other words
+    spans = mark_spans(loop_at) if name and scenes else []
+    if spans:
+        ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m)
+        mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
+        if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
+            al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
+            for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
+            mk_style = "Style: Mark,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,%d,0,8,40,40,%d,1\n" % (FONT, ms, max(2, ms // 16), int(H * 0.035))
+            mk = {"mark_band": [round((mk_y - 0.006 * H) / H, 4), round((end_m + 0.004 * H) / H, 4)], "mark_at": [[round(a, 3), round(e, 3)] for a, e in spans], "mark_s": ms}
+        else: mk = {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
@@ -727,11 +753,11 @@ def ass(tl, path, pl, W, H):
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y)
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 

@@ -210,7 +210,7 @@ def test_v1_the_doctor_row_is_honest(monkeypatch, setting):
     assert EL.doctor()[1].startswith("Google's voice speaks: no fal key")
     monkeypatch.setenv("FAL_KEY", DUMMY); setting("VOICE_ENGINE_PICK", "google"); assert "VOICE_ENGINE_PICK" in EL.doctor()[1]
     setting("VOICE_ENGINE_PICK", "eleven"); core.cost("eleven_tts", "fal", 1000, 0.5, "X")
-    ok, why = EL.doctor(); assert ok and "elevenlabs/tts/eleven-v4" in why and "USD 0.50 of the month's USD 6" in why, why
+    ok, why = EL.doctor(); assert ok and "elevenlabs/tts/eleven-v4" in why and "USD 0.50 of the month's USD 10" in why, why      # THE ONE PR V1: the stop 6 -> 10 (a pin moved by design)
     assert 'add("voice pick", eok, ewhy, critical=False)' in inspect.getsource(PF.run)
 
 

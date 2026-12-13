@@ -48,10 +48,11 @@ def _type(im, text, side="left", accent=(255, 214, 0), vertical=False):
 def _brand(im):
     """v8.6: on a 16:9 thumbnail the small brand sits TOP-left: YouTube draws the video length over the bottom-right corner, which hid it before.
     Vertical covers keep it bottom-right (Shorts / Instagram grids crop to the centre, and the top carries the hook text)."""
-    W, H = im.size; d = ImageDraw.Draw(im); f = font(int(H * 0.035))
-    if W > H: xy = (W * 0.02, H * 0.025)
-    else: xy = (W - W * 0.02 - d.textlength("REALITY ENGINE", font=f), H * 0.93)
-    d.text(xy, "REALITY ENGINE", font=f, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+    from whatifs.core import channel_name
+    W, H = im.size; d = ImageDraw.Draw(im); f = font(int(H * 0.035)); nm = channel_name().upper()      # THE ONE PR S1b: the channel's own name (CHANNEL_NAME), as the Shorts' mark -
+    if W > H: xy = (W * 0.02, H * 0.025)                                                                  # never the product's name (RULING_B10D (6))
+    else: xy = (W - W * 0.02 - d.textlength(nm, font=f), H * 0.93)
+    d.text(xy, nm, font=f, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
     return im
 
 def phone_check(im):

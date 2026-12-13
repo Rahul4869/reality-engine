@@ -1317,6 +1317,8 @@ def update1_move(st):
     if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
     return done
 
+UPDATE1_FLIPS = UPDATE1_FLIPS + (("ELEVEN_MONTH_USD", ("6", "6.0")),)      # THE ONE PR V1 (13 Dec): the month's ElevenLabs stop 6 -> 10 on a Sheet still at 6 (a re-take counted on every narration: USD 7.36 to 9.36 a month)
+
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
 # (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache
 # price as a share of the input price). The Flash's page gives two dated prices: to 31 Dec 2026 and from 1 Jan 2027 ("then", drift._mrows).

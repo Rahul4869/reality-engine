@@ -60,10 +60,14 @@ def test_u14_u15_the_check_fails_a_file_that_fades_or_is_too_quiet(tmp_path, set
     winners(setting)
     sc, v, pl, m, wd = made_a(tmp_path, setting, ep="SHU14")
     u = v["timeline"]["units"]; ctx = {"ep": "SHU14", "short": {"script": sc, "format": "A"}, "short_file": {"path": m["path"], "units": u, "plan": pl}}
-    monkeypatch.setattr(AB, "loudness", lambda path: (-20.0, -6.0))
-    assert CON.p_short_sound(ctx)[0] == CON.FAIL and "LUFS" in CON.p_short_sound(ctx)[1]
+    monkeypatch.setattr(AB, "loudness", lambda path: (-20.0, -6.0))                                       # THE ONE PR (the desk's ruling) - pins moved by design: today's
+    r = CON.p_short_sound(ctx); assert r[0] == CON.PASS and "-20.0 LUFS loud, outside -16 to -12 (recorded, no hold)" in r[1], r      # numbers aim and are recorded, never a new hold
     monkeypatch.setattr(AB, "loudness", lambda path: (-14.0, -1.0)); monkeypatch.setattr(AB, "end_db", lambda path, units: 19.3)
-    r = CON.p_short_sound(ctx); assert r[0] == CON.FAIL and "the loop does not join" in r[1], r
+    r = CON.p_short_sound(ctx); assert r[0] == CON.PASS and "fade to 19.3 dB" in r[1] and "recorded, no hold" in r[1], r
+    monkeypatch.setattr(AB, "end_db", lambda path, units: 5.0)
+    for s0, verdict in ((0.6, CON.PASS), (1.2, CON.FAIL)):                                                  # U16: the first word's aim 0.4 s; the hold stays past 1.0 s
+        u2 = [dict(u[0], start=s0, words=[dict(w, s=s0 + w["s"] - u[0]["words"][0]["s"]) for w in u[0].get("words") or []])] + u[1:]
+        r = CON.p_short_sound(dict(ctx, short_file=dict(ctx["short_file"], units=u2))); assert r[0] == verdict and ("past the aim of 0.4 s" in r[1] or verdict == CON.FAIL), (s0, r)
 
 
 def test_u14_u15_master_lifts_a_fading_end_and_sets_the_loudness(tmp_path, setting):

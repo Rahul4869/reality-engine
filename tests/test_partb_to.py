@@ -162,7 +162,7 @@ def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_
     assert said == f"the month's budget is Rs {y:,}; the build started", said      # UPDATE2 D10: no "Done: done:"
     assert G.cap_inr() - G.breakout_fund_inr() == y and [s for s in sent if s[0] == "post" and "claude-build.yml" in s[1]] and BLD.waiting() == []
 
-def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, setting):
+def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, setting, clock):      # THE ONE PR (Duet 21A): the clock held (as to1b)
     _month_short_by_a_little(setting); setting("SHORTS_PER_MONTH", "40")                                     # no budget inside Rs 6,350 holds it
     assert not BLD.request_build(SPEC, "tweak")
     k = BLD._key({"spec": SPEC, "kind": "tweak"}); now = core.now_utc(); _last_month(k, now)

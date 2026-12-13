@@ -10,7 +10,7 @@ def one(tmp_path, ep, *flags):
     env = dict(os.environ, WI_FAKE="1", WI_SMALL="1", PYTHONUTF8="1")
     for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "WI_WORK"): env.pop(k, None)
     p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "sweep.py"), "--one", ep, "--work", str(tmp_path / "w"), "--repo", ROOT, *flags],
-                       cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=840)
+                       cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2400)      # THE ONE PR: was 840 s - a whole fake production; a slow or busy runner took it past 14 min (the shard's own limit is 350 min)
     line = next((x for x in reversed(p.stdout.splitlines()) if x.startswith("RESULT ")), None)
     assert line, (p.returncode, p.stdout[-600:], p.stderr[-600:])
     return p.returncode, json.loads(line[7:])

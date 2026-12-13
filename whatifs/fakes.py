@@ -388,6 +388,7 @@ def _fake_short(prompt):
         if fmt == "B":                                                        # a part of a series: its stem, the day the prompt names, the word that fills
             dm = re.search(r"SERIES DAY: (\d+)", str(prompt)); day = int(dm.group(1)) if dm else 1
             return json.dumps({"title": f"{g(title)} (Day {day})", "series": g(title), "subject": g(subj), "promise": f"Day {day}", "bar": verdict, "beats": bs})
+        if fmt in ("A", "C") and "The title says the premise as ONE plain statement" in str(prompt): title = "You find " + subj + " and it CHANGES everything"      # THE ONE PR: U7's statement arm, as given
         return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
     f = lambda t: t.replace("{W}", w.title()).replace("{w}", w)

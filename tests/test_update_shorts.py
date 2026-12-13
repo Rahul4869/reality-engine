@@ -69,9 +69,15 @@ def test_the_statement_arm_reaches_the_writer_and_its_title_is_checked(setting):
     b = FMT.short_brief("A", "you_pov", (), title="statement")
     assert "plain statement" in b and "NO question mark" in b and FMT.TITLE_STATEMENT["A"][1] in b
     assert FMT.short_brief("A", "you_pov", ()) == FMT.short_brief("A", "you_pov", (), title="question")
-    sc = script("A"); sc["title_form"] = "statement"; sc["title"] = "What if your bath boiled?"
-    assert any("plain statement" in p for p in AB.story_report(sc, "A")["problems"])
+    sc = script("A"); sc["title_form"] = "statement"; sc["title"] = "What if your bath boiled?"      # THE ONE PR (the desk's ruling) - a pin moved by design: the form
+    assert not any("plain statement" in p or "CAPITALS" in p for p in AB.story_report(sc, "A")["problems"])      # it came out as is kept (never a hold, never a rewrite)
+    from whatifs import brain as BR; assert BR.title_pattern(sc["title"]) == "question" and SH._form_of(sc["title"]) == "question"      # and learned as what it is
     sc["title"] = "Your bath is boiling"; assert not any("plain statement" in p for p in AB.story_report(sc, "A")["problems"])
+    from whatifs import fakes as FK                                                                       # the offline writer follows the arm it is given
+    for f_ in ("A", "C"):
+        t_ = json.loads(FK._fake_short(f"SHORT FORMAT: {f_}\nPREMISE: What if rain fell upward?\n" + FMT.short_brief(f_, "you_pov", (), title="statement")))["title"]
+        assert not t_.endswith("?") and t_.startswith("You ") and sum(1 for w in t_.split() if len(w) > 1 and w.isupper()) == 1, t_
+        assert json.loads(FK._fake_short(f"SHORT FORMAT: {f_}\nPREMISE: What if rain fell upward?\n" + FMT.short_brief(f_, "you_pov", ())))["title"].endswith("?")
 
 
 # ------------------------------------------------------------------ U8: the winner's floor

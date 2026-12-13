@@ -229,7 +229,8 @@ def test_s10_a_long_label_verdict_or_bar_word_is_set_smaller_and_a_short_one_kee
         assert len({fs(l) for l in big[st]}) == 1, big[st][:3]                                                                       # one size for the whole run of a bar
         for l in big[st]:                                                                                                          # was: no size of its own - it ran off the edges
             body = _re.sub(r"\{[^}]*\}", "", l.split(",,", 1)[1].split(",,", 1)[1]); s = fs(l) or size
-            assert (s >= lo if st != "Bar" else s < size) and scale(l) <= peak and AB._width(body, s * scale(l), W, H, m) <= AB.avail_of(W), (st, l, lo)              # JOIN5: at its largest moment inside the line, never under least_size
+            whole = AB._width(body, size, W, H, m) <= AB.avail_of(W)            # THE ONE PR (Duet 21A): the font that draws here may fit the bar's word at its own size (Anton: OVERWHELMING does)
+            assert (s >= lo if st != "Bar" else (s < size or whole)) and scale(l) <= peak and AB._width(body, s * scale(l), W, H, m) <= AB.avail_of(W), (st, l, lo)              # JOIN5: at its largest moment inside the line, never under least_size
         assert small[st] and all(fs(l) is None for l in small[st]), (st, small[st][:2])                                         # a short one keeps the style's own size
     for st in ("Label", "Stamp"):                                                                                                  # JOIN5: too long for one line at least_size - two lines
         assert len(big[st]) == 2 or AB._width(_re.sub(r"\{[^}]*\}", "", big[st][0].split(",,", 1)[1].split(",,", 1)[1]), lo, W, H, m) <= AB.avail_of(W), big[st]

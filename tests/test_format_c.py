@@ -186,7 +186,8 @@ def test_c2_every_rule_of_the_whole_story_holds_it_when_broken():
         (broken(lambda s: s["beats"][-1].update(line="And it all began with a small moon in a garden.")), "the last line is not finished"),      # not to 'you'
         (broken(lambda s: s["beats"][-2].update(line="The rest of this story is in the full video on the channel.")), "points to another video ('full video')"),
         (broken(lambda s: s["beats"][-2].update(line="Tomorrow we find out what the moon does to the sea.")), "points to another video ('Tomorrow')"),
-        (broken(lambda s: s.update(title="Your Garden Moon on Christmas Morning")), "is not ONE plain 'What if ...' question"),
+        (broken(lambda s: s.update(title="Your Garden Moon on Christmas Morning")), "is not ONE plain statement of at most 13 words"),      # THE ONE PR (U7): judged as the form it came out as - a statement with a holiday in it (a pin moved by design)
+        (broken(lambda s: s.update(title="Why does your garden suddenly have its own moon?")), "is not ONE plain 'What if ...' question"),
         (broken(lambda s: s["beats"][20].update(picture="a quiet beach at sunset")), "scene(s) 21 do not show the subject"),
     )
     for s, needle in cases:

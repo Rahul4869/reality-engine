@@ -61,6 +61,17 @@ def test_q2_a_shorts_lines_follow_each_other_with_at_most_a_quarter_second_of_si
     assert len(old) == len(new) >= 2 and max(old) > 0.3 and max(new) <= 0.25 + 0.02, (old, new)       # the beat before the last line was 0.35 s and more
 
 
+def test_q2_the_gap_cap_never_takes_a_short_under_its_formats_floor(tmp_path, setting):
+    """The rehearsal's whole-story Short (C): 131 s with its own gaps, 122 s with them held to 0.25 s - under C's 125 s. It is spoken again with its own
+    gaps (its speech from the voice cache); a Short the cap keeps inside its band keeps the cap."""
+    import json, os
+    from whatifs import fakes as FK, formats as FMT
+    setting("SHORT_GAP_MAX_S", "0.25")
+    sc = json.loads(FK._fake_short("SHORT FORMAT: C\nPREMISE: What if rain fell upward for an hour?")); sc["format"] = "C"
+    wd = str(tmp_path / "c"); os.makedirs(wd); v = SH.voice(sc, "SHQ2C", wd); u = v["timeline"]["units"]
+    assert v["seconds"] >= FMT.short_len("C")[0] and max(float(b["start"]) - float(a["end"]) for a, b in zip(u, u[1:])) > 0.3, v["seconds"]
+
+
 # ------------------------------------------------------------------ E3: the spoken word in the accent - only the colour moves
 def test_e3_the_word_being_spoken_takes_the_accent_and_the_caption_events_words_sizes_and_measure_stay(tmp_path, setting):
     import re
@@ -87,3 +98,52 @@ def test_e3_the_word_being_spoken_takes_the_accent_and_the_caption_events_words_
     assert amber(f_new, 0.5) > 30 and amber(f_old, 0.5) == 0, (amber(f_new, 0.5), amber(f_old, 0.5))      # BATH is being spoken at 0.5 s: lit
     tr_old = AB.type_report(f_old, p_old, words); tr_new = AB.type_report(f_new, p_new, words)
     assert abs(tr_new["cap_pct"] - tr_old["cap_pct"]) <= 0.3 and not [x for x in tr_new["problems"] if "captions" in x], (tr_old, tr_new)      # the caption check stays whole
+
+
+# ------------------------------------------------------------------ S1: the channel's name mark on a scenes Short; S1b: the cover's mark reads the same name
+def test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else_moves(tmp_path, setting):
+    import copy
+    import subprocess
+    import numpy as np
+    from tests.test_third_t10 import C_PLAN, _unit
+    assert (core.DEFAULTS["SHORT_NAME_MARK_ON"][0], core.DEFAULTS["SHORT_NAME_MARK_OPACITY"][0]) == ("TRUE", "0.5")
+    setting("CHANNEL_NAME", "Moon Court Tales");      # a made-up name of the same length (the package scan keeps his channel's own name out of the tests)
+    words = [_unit("Your garden is growing now.", 0.0), _unit("It cracks your path.", 4.0), _unit("You run.", 10.0)]
+    def made(on, name):
+        setting("SHORT_NAME_MARK_ON", on); pl = copy.deepcopy(C_PLAN)
+        a = AB.ass({"units": words}, str(tmp_path / f"{name}.ass"), pl, 1080, 1920); out = str(tmp_path / f"{name}.mkv")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x4a5a6a:s=1080x1920:d=12:r=2", "-vf", f"ass={AB._q(a)}:fontsdir={AB._q(AB.fonts_dir())}",
+                        "-c:v", "ffv1", out], check=True, timeout=300)
+        return open(a, encoding="utf-8").read().splitlines(), pl, out
+    l_off, p_off, f_off = made("FALSE", "off"); l_on, p_on, f_on = made("TRUE", "on")
+    mark = [ln for ln in l_on if ln.startswith("Dialogue:") and ",Mark," in ln]
+    assert [ln for ln in l_on if ",Mark," not in ln and not ln.startswith("Style: Mark,")] == l_off and len(l_on) == len(l_off) + len(mark) + 1      # same events, timings, styles
+    assert [ln.split(",")[1:3] for ln in mark] == [["0:00:03.00", "0:00:07.00"], ["0:00:09.00", "0:00:12.00"]] and all("MOON COURT TALES" in ln and r"\alpha&H80&" in ln for ln in mark), mark
+    assert {k: v for k, v in p_on["type"].items() if not k.startswith("mark_")} == p_off["type"] and AB.mark_spans(5.0) == [(3.0, 5.0)] and AB.mark_spans(3.2) == []
+    y0, y1 = (int(1920 * v) for v in p_on["type"]["mark_band"]); assert 0.02 * 1920 <= y0 < y1 <= 0.07 * 1920, (y0, y1)      # the top line's place, above every label
+    for t in (0.0, 1.0, 2.0, 5.0, 8.0, 10.5):                                                                         # whole frames (2 a second, lossless)
+        a8 = AB._frame(f_off, t, 1080, 1920); a_, b_ = a8.astype(int), AB._frame(f_on, t, 1080, 1920).astype(int)
+        assert not np.abs(np.delete(b_ - a_, np.s_[y0:y1], axis=0)).any(), t                                        # outside its band nothing moves, ever
+        lit = int((b_[y0:y1].mean(axis=2) - a_[y0:y1].mean(axis=2) > 30).sum())
+        assert (lit > 200) == (t in (5.0, 10.5)), (t, lit)                                                           # its moments only (the opening words had its place to 3 s)
+        if t in (5.0, 10.5): assert AB.text_height(a8, y0, y1) == 0, t                                               # and no other words there while it shows
+    r_off, r_on = AB.type_report(f_off, p_off, words), AB.type_report(f_on, p_on, words)
+    assert all(r_on.get(k) == r_off.get(k) for k in ("top_pct", "cap_pct", "stamp_pct", "badge_pct")) and r_on["problems"] == r_off["problems"], (r_off, r_on)      # the type checks read the same
+
+
+def test_s1b_the_covers_brand_mark_is_the_channels_own_name(setting, monkeypatch):
+    from PIL import Image, ImageDraw
+    from whatifs import art as ART
+    said = []; real = ImageDraw.ImageDraw.text
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda self, xy, text, *a, **k: said.append(text) or real(self, xy, text, *a, **k))
+    setting("CHANNEL_NAME", "Other Show"); ART._brand(Image.new("RGB", (1080, 1920))); ART._brand(Image.new("RGB", (1920, 1080)))
+    assert said == ["OTHER SHOW", "OTHER SHOW"] and "REALITY ENGINE" not in open(ART.__file__, encoding="utf-8").read(), said
+
+
+# ------------------------------------------------------------------ V1: the month's ElevenLabs stop USD 10; a Sheet still at the old 6 moves once
+def test_v1_the_months_elevenlabs_stop_is_usd_10_and_a_sheet_still_at_6_moves_once(setting):
+    from whatifs import eleven as EL, manage as M
+    assert core.DEFAULTS["ELEVEN_MONTH_USD"][0] == "10" and ("ELEVEN_MONTH_USD", ("6", "6.0")) in M.UPDATE1_FLIPS and core.DEFAULTS["ELEVEN_SOUND_USD_MONTH"][0] == "1.5"
+    setting("UPDATE1_DONE", ""); setting("ELEVEN_MONTH_USD", "6"); M.update1_move(core.store()); assert core.S("ELEVEN_MONTH_USD") == "10"
+    setting("UPDATE1_DONE", ""); setting("ELEVEN_MONTH_USD", "8"); M.update1_move(core.store()); assert core.S("ELEVEN_MONTH_USD") == "8"       # a value he typed stays
+    setting("ELEVEN_MONTH_USD", "10"); assert EL.door(0.5, "voice", spent=9.4)[0] and not EL.door(0.7, "voice", spent=9.4)[0]           # the stop reads 10

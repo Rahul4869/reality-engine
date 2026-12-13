@@ -328,7 +328,7 @@ class NewVoiceOnce(RuntimeError):
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
             backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None, take: bool = False, model: str | None = None,
-            eleven_once: bool = False) -> NarrationResult:
+            eleven_once: bool = False, gap_free: bool = False) -> NarrationResult:
     """K12: take=True (a Short's guide) = one flowing take leveled as a WHOLE (a directed whisper stays a whisper) and loosely split before any line
     is voiced alone; model = the Pro voice model (his tap) or None = today's. Long videos call it without either: unchanged.
     THIRD PR T9 (TV-b, ruling A): eleven_once=True (a Short's first run) = a failure of the new voice raises NewVoiceOnce - the Short keeps its
@@ -427,7 +427,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
     except Exception: natural = humanize
     pacer = _Pacer(rng, st) if natural else None
     gap_cap = 9e9                                                  # THE ONE PR q2 (13 Dec): a Short's lines follow each other with at most SHORT_GAP_MAX_S of silence; long videos unchanged
-    if take and str(seed or "").endswith("|short"):
+    if take and str(seed or "").endswith("|short") and not gap_free:      # gap_free: the take with its own gaps (shorts2.voice: a Short the cap would take under its format's floor)
         try: gap_cap = S("SHORT_GAP_MAX_S", float) if S("SHORT_GAP_MAX_S", float) > 0 else 9e9
         except Exception: gap_cap = 9e9
     last_tail = 0.0                                                # q2: the silence already left after the line before counts in the gap

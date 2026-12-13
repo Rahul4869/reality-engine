@@ -6,6 +6,7 @@ waits for the 1st with ONE card (Build on the 1st / Drop it; no 'build it anyway
 'setup-token'. No keys, no network: dispatch is proven on a fake GitHub reply."""
 import ast, datetime as dt, json, os, re
 import pytest, requests, yaml
+from tests.test_partb_to import clock      # noqa: F401 - THE ONE PR (Duet 21A): the fixture, 2026-12-12 00:07 UTC (red on days 1-7 of a month otherwise)
 from whatifs import core, builds as BLD, governor as G, costguard as CG, caretaker as CT, notify as NT
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,7 @@ class _Ok:
     status_code = 204; text = ""
 
 @pytest.fixture
-def posted(monkeypatch):
+def posted(monkeypatch, clock):
     """The real dispatch path (FAKE off in builds only) against a fake GitHub that accepts: what it was sent is kept."""
     out = []
     monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_REPO", "owner/repo")
