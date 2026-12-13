@@ -158,7 +158,10 @@ def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None, floor
                 last = all(int(float(_cell(k) or 0)) == 0 for k in DEFAULTS if k.startswith(prefix) and k != key)
                 target = (cell if last else 0) if below else held
             if fl and cell > 0 and below: target = max(int(target), min(cell, fl))      # PART B C: never under one slot in ten while the format is on
-            if gap:                                                                # WS7: the words say the gap and the Shorts it needs
+            if gap and not math.isfinite(ratio):                                   # UPDATE2 D10 (20D finding 5): its median 0 - plain words, never "infx" or "needs 0"
+                verdict = (f"{'below' if below else 'not below'}: no views yet on format {arm} - the median of its first {p} {noun} is 0 against the others' median "
+                           f"({mo:g}, {len(others)} {noun})")
+            elif gap:                                                              # WS7: the words say the gap and the Shorts it needs
                 gw = "a gap under 2x never moves the mix" if need is None else f"a {ratio:.1f}x gap needs {need} of its own {noun}"
                 verdict = (f"below: the median of its first {p} {noun} ({med:g}) is {ratio:.1f}x under the others' median ({mo:g}, {len(others)} {noun}) - {gw}" if below
                            else f"not below: the median of its first {p} {noun} ({med:g}) against the others' median ({mo:g}, {len(others)} {noun}) - {gw}")

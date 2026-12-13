@@ -109,7 +109,7 @@ def line(now=None):
     R = ""
     if later and str(bar.get("until") or ""):
         rise = dt.date.fromisoformat(str(bar["until"])) + dt.timedelta(days=1)
-        R = f" The bars rise on {rise:%d %b %Y}: {int(later['hours']):,} hours or {int(later['shorts']):,} Shorts views."
+        R = f" The bars rise on {_his_day(rise.isoformat())} {rise.year}: {int(later['hours']):,} hours or {int(later['shorts']):,} Shorts views."
     D = ("" if str(r.get("date") or "") == now.date().isoformat() else
          (f" (the numbers of {_his_day(r.get('date'))}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
           else f" (the numbers of {_his_day(r.get('date'))}: today's could not be read)"))      # DUET 20 (20): his kind of date, never 2026-12-11
@@ -136,7 +136,7 @@ def apply_now(now=None):
     subs, hours, shorts = _num(r.get("subs"), int), _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
     road = (f"{hours:,.1f} of {int(today['hours']):,} long watch hours in 12 months" if hours >= int(today["hours"])
             else f"{shorts:,} of {int(today['shorts']):,} Shorts views in 90 days")
-    text = (f"The Partner Program's bar is reached by our reading of {r['date']}: {subs:,} of {int(today['subs']):,} subscribers and {road}. "
+    text = (f"The Partner Program's bar is reached by our reading of {_his_day(r.get('date'))}: {subs:,} of {int(today['subs']):,} subscribers and {road}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
             "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
     from whatifs import notify as NT
@@ -209,7 +209,7 @@ def _apply_both(r, full, first):
     subs = _num(r.get("subs"), int)
     part = {"first tier": f"first tier ({subs:,} of {int(first['subs']):,} subscribers and {_road(r, first)})",
             "full gate": f"full gate ({subs:,} of {int(full['subs']):,} subscribers and {_road(r, full)})"}
-    text = (f"Reached by our reading of {r['date']}: the Partner Programme's {' and its '.join(part[g] for g in want)}. "
+    text = (f"Reached by our reading of {_his_day(r.get('date'))}: the Partner Programme's {' and its '.join(part[g] for g in want)}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
             "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
     from whatifs import notify as NT

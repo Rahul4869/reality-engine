@@ -51,7 +51,7 @@ from whatifs import scoreboard as SB, digests as DG, notify as NT, owner_view as
 
 SB_NOW = dt.datetime(2026, 11, 16, 4, 0, tzinfo=dt.timezone.utc)
 WORKED = ("Scoreboard: 40 of 1,000 subscribers (about 960 days at this pace) | Shorts views that count: 200,000 of 10,000,000 in 90 days - 2,222 a day,"
-          " the bar needs 111,111 | long watch hours: 12.5 of 4,000 in 12 months - 0.03 a day, the bar needs 11.0. The bars rise on 01 Feb 2027: 8,000 hours"
+          " the bar needs 111,111 | long watch hours: 12.5 of 4,000 in 12 months - 0.03 a day, the bar needs 11.0. The bars rise on Mon 1 Feb 2027: 8,000 hours"
           " or 20,000,000 Shorts views.")
 def plant(*rows): core.store().append("Scoreboard", [dict({"hours": 12.5, "shorts_90": 200000, "src": "test"}, **r) for r in rows])
 
@@ -61,7 +61,7 @@ def test_the_scoreboard_line_is_the_partner_programs_own_numbers_word_for_word(s
     plant({"date": "2026-10-19", "subs": 12}, {"date": "2026-11-16", "subs": 40})
     assert SB.sub_pace(SB._rows(), SB_NOW) == 1.0 and SB.eta(40, 1000, 1.0) == 960 and SB.eta(1000, 1000, None) == 0 and SB.eta(5, 1000, 0) is None
     assert SB.line(SB_NOW) == WORKED
-    setting("SCOREBOARD_ELIGIBLE_PCT", "80"); assert "the bar needs 11.0 (counted at 80% eligible). The bars rise on 01 Feb 2027" in SB.line(SB_NOW)
+    setting("SCOREBOARD_ELIGIBLE_PCT", "80"); assert "the bar needs 11.0 (counted at 80% eligible). The bars rise on Mon 1 Feb 2027" in SB.line(SB_NOW)
 
 @pytest.mark.parametrize("old, today, says", [
     (None, 40, "40 of 1,000 subscribers (no pace yet: 28 days of readings are needed)"),

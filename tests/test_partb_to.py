@@ -159,7 +159,7 @@ def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_
     assert "could not be built on the 1st either" in c["text"] and f"A budget of Rs {y:,} would; Set makes it your budget for this month and every month after, until you change it." in c["text"] and "If you do nothing, it is dropped." in c["text"]
     assert c["default_action"] == "dropped: it is not built" and c["expires_at"]
     said = NT.answer(c["id"], f"BUDGETSET {y} {k}")                                                           # his one tap: the budget, then the build at once
-    assert said == f"done: the month's budget is Rs {y:,}; the build started", said
+    assert said == f"the month's budget is Rs {y:,}; the build started", said      # UPDATE2 D10: no "Done: done:"
     assert G.cap_inr() - G.breakout_fund_inr() == y and [s for s in sent if s[0] == "post" and "claude-build.yml" in s[1]] and BLD.waiting() == []
 
 def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, setting):

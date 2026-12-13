@@ -209,12 +209,13 @@ def _dropped(row):
 def _on_wait_answer(row, choice):
     c = str(choice).upper().split()
     if c and c[0] == "DROP" and len(c) > 1:
-        return "dropped: it will not be built" if _drop(str(choice).split()[1]) else "it was no longer waiting"
+        from whatifs import notify as NT
+        return "dropped: it will not be built" if _drop(str(choice).split()[1]) else NT.UNDONE + "it was no longer waiting"      # UPDATE2 D10 (20D finding 9)
     if c and c[0] == "BUDGETSET" and len(c) > 2:                                   # TO1 (b, g): his budget, as eleven's budget card sets it; then the build is asked at once
         from whatifs import eleven as EL
         said_ = EL._budget_answer(row, f"BUDGETSET {c[1]}")
         x = next((x for x in waiting() if x.get("key") == str(choice).split()[2]), None)
-        if not said_.startswith("done") or not x: return said_ if not x else said_ + "; the build still waits"
+        if not said_.startswith("the month's budget is") or not x: return said_ if not x else said_ + "; the build still waits"
         return said_ + ("; the build started" if dispatch(BUILD_WF, dict(x.get("inputs") or {})) else "; the build still waits")
     return "it will be built on the 1st"
 

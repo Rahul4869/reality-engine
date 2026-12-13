@@ -816,13 +816,16 @@ def budget_card():
 
 def _budget_answer(row, choice):
     """His tap on the budget card, on the line of what yields (kind budget) or on the "budget reached" alarm (W5): BUDGETSET <figure> sets the cap
-    cells (never above governor.cells_most_inr()); KEEP keeps them. A line of what yields leaves by itself when nothing yields any more."""
+    cells (never above governor.cells_most_inr()); KEEP keeps them. A line of what yields leaves by itself when nothing yields any more.
+    UPDATE2 D10 (20D finding 9): a refused figure starts with notify.UNDONE (WhatsApp and the dashboard say "Not done: "), and the set budget is
+    said without its own "done:" (they put "Done: " before it)."""
+    from whatifs import notify as NT
     p = str(choice).split()
     if len(p) < 2 or p[0].upper() != "BUDGETSET" or p[1].upper() == "KEEP": return "kept: the month's budget stays as it is"
     try: y = int(p[1])
-    except ValueError: return "not a number"
+    except ValueError: return NT.UNDONE + "that is not a number"
     from whatifs import governor as G
-    if not (0 < y <= G.cells_most_inr()): return "that is not the offered budget"
+    if not (0 < y <= G.cells_most_inr()): return NT.UNDONE + "that is not the offered budget"
     for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): set_setting(k, str(y))      # the cells governor.cap_inr reads, as every budget change of his
     mk = now_utc().strftime("%Y-%m"); ov = G.month_override_inr(mk)
     if ov is not None and ov < y:                                            # this month's own cap of his, if one stands below the offer
@@ -830,7 +833,7 @@ def _budget_answer(row, choice):
                                                      for part in str(S("MONTH_CAP_OVERRIDES") or "").split(",") if part.strip()))
     try: G._YMEMO.clear(); G.yield_tell()                                    # what yields is read again at the new limit: its line leaves now when nothing yields
     except Exception as e: log(f"what yields was not read again after his tap: {scrub(e)[:100]}", "WARN")
-    return f"done: the month's budget is Rs {y:,}"
+    return f"the month's budget is Rs {y:,}"
 
 def register():
     from whatifs import notify as NT

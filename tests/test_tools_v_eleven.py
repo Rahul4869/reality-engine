@@ -371,7 +371,7 @@ def test_v5_the_budget_card_offers_the_months_need_once_and_his_tap_sets_his_bud
     assert json.loads(row["buttons"]) == [[f"Set Rs {offer:,}", f"BUDGETSET {offer}"], ["Keep Rs 900", "BUDGETSET KEEP"]] and row["expires_at"]
     from whatifs import voice_trial as VL; VL.register()
     assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET KEEP").startswith("kept") and core.S("BUDGET_CEILING_INR") == "1000"      # Keep: nothing changes
-    assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET 99999") == "that is not the offered budget"
+    assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET 99999") == NT.UNDONE + "that is not the offered budget"      # UPDATE2 D10: "Not done: "
     NT.answer(aid, f"BUDGETSET {offer}")
     assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == str(offer) and core.S("MONTH_CAP_OVERRIDES") == f"2020-01=10,{mk}={offer}"
     assert G.cap_inr() == pytest.approx(offer)

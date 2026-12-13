@@ -227,7 +227,7 @@ def test_h8_the_budget_card_says_the_figure_what_it_buys_what_was_done_and_the_a
     lines, _cut = NT.phone_lines(t)
     assert "Rs 6,375 + GitHub's machines = your Rs 6,500" in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
     assert row["buttons"] == '[["Set Rs 6,375", "BUDGETSET 6375"], ["Keep Rs 5,800", "BUDGETSET KEEP"]]', row["buttons"]
-    assert EL._budget_answer(row, "BUDGETSET 6500") == "that is not the offered budget" and core.S("BUDGET_CEILING_INR") == "5800"      # never above Rs 6,375
+    assert EL._budget_answer(row, "BUDGETSET 6500") == NT.UNDONE + "that is not the offered budget" and core.S("BUDGET_CEILING_INR") == "5800"      # never above Rs 6,375
     NT.answer(aid, "BUDGETSET 6375"); assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == "6375"
 
 
