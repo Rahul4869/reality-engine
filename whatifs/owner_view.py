@@ -79,9 +79,34 @@ def hot_topics(n=5):
         out["empty"] = "No hot topics yet: the research job writes them every week (Trend_Brief), the outlier scan daily."
     return out
 
+def _tidy():
+    return bool(S("DASH_TIDY_ON", bool))
+
+def coming_shorts(n=3):
+    """DASH1 D: the Short topics in the order the next Shorts take them - the Shorts' own road (shorts2.short_topic): a topic he sent first, then the
+    bench's READY rows that are not too old (premise.bench_rows: PREMISE_BENCH_MAX_AGE_DAYS, the seed's prior), less every premise already made or
+    dropped, his weekly picks weighed and the families' lean. Rows are only read: an old row is passed over, never marked or deleted here."""
+    from whatifs import premise as PRM, shorts2 as SH, touches as TO
+    made, dropped = SH._spent_premises(); spent = made | dropped
+    rows = [b for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip() and b["premise"].strip().lower() not in spent]
+    own = sorted((b for b in rows if b.get("src") == "owner"), key=lambda b: str(b.get("added") or "")) if TO.readback_on() else []
+    return (own + [b for b in SH._lean_order(TO.weigh_picks(rows)) if b not in own])[:n]
+
+def coming_long(n=3):
+    """DASH1 D: the premises the next long video's room is offered, in its order (premise.bench_pitches: the pipeline's own READY rows, never a seed, not
+    too old, at least PREMISE_MIN_SCORE, the source mix) - rows only read."""
+    from whatifs import premise as PRM
+    rows = [r for r in PRM._mix_order(PRM.own_rows(PRM.bench_rows(mark_stale=False))) if (_f(r.get("combined"), 0) or 0) >= S("PREMISE_MIN_SCORE", float)]
+    return rows[:n]
+
 def recommendations(n=3):
     bench = [b for b in _rows("Premise_Bench") if str(b.get("status")) == "READY"]
     bench.sort(key=lambda b: -(_f(b.get("combined"), 0) or 0))
+    if _tidy():                                                              # DASH1 D: what the pipeline will really make next - never an old, made or dropped row
+        try: bench = coming_long(n)
+        except Exception as e:
+            from whatifs.core import log
+            log(f"owner view: the coming topics were not read ({type(e).__name__}) - the bench is listed as it stands", "WARN")
     nxt = []
     for b in bench[:n]:
         try: dj = json.loads(b.get("demand_json") or "{}")
@@ -89,6 +114,11 @@ def recommendations(n=3):
         nxt.append({"premise": b.get("headline") or b.get("premise", "")[:80], "score": _f(b.get("combined")), "search_demand": dj.get("search_score"),
                     "src": "Premise_Bench (writers' + Gemini scores" + (", YouTube search demand" if "search_score" in dj else "") + ")"})
     shorts = [{"idea": f"Pilot test: {p.get('hook') or p.get('premise', '')[:60]}", "result_views": _f(p.get("views")), "src": "Pilots"} for p in _rows("Pilots")[-3:]]
+    if _tidy():                                                              # DASH1 D: the Shorts coming next, never a past pilot test read as one to make
+        try: shorts = [{"idea": f"{t} (next to make)", "topic": t, "src": "Premise_Bench (the Shorts' own order)"} for t in (str(x.get('headline') or x.get('premise') or '')[:80] for x in coming_shorts(2))]
+        except Exception as e:
+            from whatifs.core import log
+            log(f"owner view: the coming Shorts were not read ({type(e).__name__})", "WARN"); shorts = []
     techniques = [{"technique": r.get("title")[:80], "status": r.get("status"), "src": "Outlier_Lab"} for r in _rows("Outlier_Lab")[-3:] if r.get("title")]
     out = {"next_cases": nxt, "shorts": shorts, "watch_for_craft": techniques}
     if not nxt: out["empty"] = "The idea bench is filling: the scout adds scored premises before each slot."
@@ -148,7 +178,8 @@ def strategy():
     except Exception: pass
     plan = []
     if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).")
-    if rec.get("next_cases"): plan.append("Strongest idea on the bench: " + rec["next_cases"][0]["premise"])
+    if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
+    if _tidy() and rec.get("shorts"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
     if rules: plan.append("Briefs follow the latest data rules: " + "; ".join(str(r.get("text"))[:70] for r in rules))
     plan.append(f"Budget mode: {mode} (cap Rs {G.cap_inr():.0f}).")                          # v12 V4: the cap in force, not the ceiling cell
