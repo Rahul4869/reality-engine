@@ -19,7 +19,17 @@ MEND: the test-only patch in 21A applies to 42eaeb41 unchanged (git apply --chec
 Shards 5 and 6 already show one F each in the running suite.
 
 
-## THE UNIT TESTS, SHARD BY SHARD (shard 1 has ended; shards 2 to 6 are at 46-74%)
+## THE UNIT TESTS, SHARD BY SHARD - ROUND 1 CLOSED
+- Shard 1: 3 failed, 967 passed, 1 skipped (Chrome only), rc 1, 84 min (U1 two tests, U2).
+- Shard 2: 962 passed, rc 0, 151 min. GREEN.
+- Shard 3: 2 failed, 942 passed, rc 1, 155 min (the date test to1; U3 t13).
+- Shards 4, 5, 6: stopped by me at 69%, 69% and 74% when FINAL HEAD 6 was named (08:40 UTC), so the machine runs HEAD 6.
+  Reds seen until then: shard 4 the date test to1b and U4 patch2_s1; shard 5 the date test j7 guard d; shard 6 the date test
+  to1g, U3 t13, U4 b10 buyer, and U5 below. Their rest is covered by HEAD 6's run (DUET/REPORT_JOB_21E.md).
+- U5 (shard 6; red alone too): tests/test_v12_owner.py::test_every_decision_has_a_plain_name - AssertionError: ['cold_start'],
+  a kind with a plain name that is not asked. On HEAD 6 it is ['cold_start', 'lapsed'], with a test-only mend in 21E (E1-2).
+On HEAD 6, U2, U3 and the 4 date tests are green.
+
 Shard 1: 3 failed, 967 passed, 1 skipped (the Chrome-only skip), 4744 deselected, rc 1, 84 min.
 The reds of shards 2 to 6 below were found while they run: each F's place in the -q dot line, matched to the shard's own
 collected order (RE_SHARD=i/6 --collect-only); the method put the 4 date tests at their right places. Each was then run
