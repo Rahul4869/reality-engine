@@ -55,6 +55,6 @@ def test_switch_off_is_yesterdays_path_and_the_cost_line_counts_the_worst_case(s
     assert "short_hook_score" not in {l["key"] for l in CG.lines("short", fmt="A")}
     setting("SHORT_HOOK_SCORE_ON", "TRUE")
     ln = next(l for l in CG.lines("short", fmt="A") if l["key"] == "short_hook_score")      # THE ONE PR (the desk's ruling; pins moved by design): shipped, ONE judge call at its true price
-    assert ln["n"] == 1 and abs(ln["inr"] - CG.hook_call_inr("judge")) < 0.01 and 1.2 < ln["inr"] < 1.6 and "short_hook_rewrite" not in {l["key"] for l in CG.lines("short", fmt="A")}, ln
+    assert ln["n"] == 1 and abs(ln["inr"] - CG.hook_call_inr("judge")) < 0.01 and 0.3 < ln["inr"] < 0.6 and "short_hook_rewrite" not in {l["key"] for l in CG.lines("short", fmt="A")}, ln
     setting("SHORT_HOOK_TRIES", "3"); L = {l["key"]: l for l in CG.lines("short", fmt="A")}                                      # raised on his word: the worst case, true prices
     assert L["short_hook_score"]["n"] == 4 and L["short_hook_rewrite"]["n"] == 3 and 0.05 < CG.hook_call_inr("rewrite") < 0.3, L

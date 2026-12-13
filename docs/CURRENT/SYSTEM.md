@@ -1021,8 +1021,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
-| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
-| one video | | | 124.59 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
+| one video | | | 123.61 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1036,8 +1036,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
-| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
-| one video | | | 127.33 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
+| one video | | | 126.35 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1051,18 +1051,18 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 28 s | 0.099 | 2.77 |
-| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
-| one video | | | 122.5 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
+| one video | | | 121.52 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 706.63 | 2826.52 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 125.27 | 1628.48 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 124.29 | 1615.74 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 4974.69 |
+| one month | | | 4961.95 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

@@ -191,6 +191,7 @@ def test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_a
 
 # ------------------------------------------------------------------ V1 (d): the month stop and its ONE plain note
 def test_v1_past_the_months_stop_the_voice_is_googles_and_one_plain_note_tells_him(tmp_path, fal, setting):
+    setting("ELEVEN_MONTH_USD", "6")      # THE ONE PR V1: ships 10; the door's mechanics are pinned at a stop of 6 (a pin moved by design)
     core.cost("eleven_tts", "fal", 70000, 5.99, "OLD"); core.flush_costs()
     assert EL.wanted() and EL.door(0.02)[0] is False                                        # the door: what is left cannot pay this narration
     v = voice_of(script("A"), "SHEL5A", tmp_path)
@@ -322,7 +323,7 @@ def test_v3_any_piece_missing_or_the_caps_make_the_whole_bed_code_made(tmp_path,
         setting("ELEVEN_SOUND_USD_MONTH", "0.5"); n = len(rows("eleven_sound"))
         p = AB.music_bed(31.0, [4.0, 9.5], "SHCAP", str(tmp_path / "cap.wav"), sounds=SOUNDS)[0]
         assert np.array_equal(sf.read(p)[0], code("SHCAP", "c2.wav")) and len(rows("eleven_sound")) == n      # the sound's month cap: nothing bought
-        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()
+        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); setting("ELEVEN_MONTH_USD", "6"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()      # THE ONE PR V1: the stop ships 10; pinned at 6 here
         assert EL.door(0.6, "sound")[0] is False and "voice keeps" in EL.door(0.6, "sound")[1]      # the voice has first call on the month's money
         monkeypatch.setattr(EL, "music", lambda pieces, n: np.asarray(pieces["music"][:n], np.float64) * 40)      # a bed so loud no accent stands out
         setting("ELEVEN_MONTH_USD", "50"); p = AB.music_bed(31.0, [4.0, 9.5], "SHLOUD", str(tmp_path / "loud.wav"), sounds=SOUNDS)[0]

@@ -250,7 +250,8 @@ def test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced(setting, m
     _clock(monkeypatch, JAN)
     assert G.cap_inr() == 8875 and G.push_shorts(12) == 23 and PU.winner_part() == 900
     with G.assume((), None): p = G.plan_parts()
-    assert p["n_short"] == 23 and G.yields()["off"] == frozenset() and _hero_paid()[0] and G.month_need_inr() == 8720
+    from whatifs import costguard as CG                                                   # THE ONE PR (the desk's ruling (b)): each Short's first line is judged once on Flash
+    assert p["n_short"] == 23 and G.yields()["off"] == frozenset() and _hero_paid()[0] and G.month_need_inr() == round(8720 + 23 * CG.hook_call_inr("judge"))      # 8730: a pin moved by design
 
 
 # ------------------------------------------------------------------ the desk's ruling: THE COUNT IS NEVER REDUCED (on head governor.split made 11 of 12)

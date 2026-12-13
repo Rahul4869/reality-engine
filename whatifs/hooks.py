@@ -106,10 +106,10 @@ def _challenger_lines(script, spine, ask_fn, episode):
     try: return _generate(script, spine, max(1, S("CHALLENGER_HOOK_LINES", int)), [], ask_fn, episode, role=M.challenger_role(), fake_key="challenger_hook")
     except Exception as e: log(f"hook challenger skipped: {scrub(e)}", "WARN", episode); return []
 
-def _judge(script, cands, ask_fn, episode):
+def _judge(script, cands, ask_fn, episode, role="critic"):      # THE ONE PR (the desk's ruling (b), 13 Dec): role = the chain that judges; the lab keeps "critic"
     from whatifs import prompts as P
     payload = [{"id": c["id"], "line": c["line"]} for c in cands]
-    out = ask_fn("critic", P.fill(P.HOOK_SCORE, script=_script_text(script)[:24000]),
+    out = ask_fn(role, P.fill(P.HOOK_SCORE, script=_script_text(script)[:24000]),
                  "Score them now. CANDIDATES (JSON): " + json.dumps(payload, ensure_ascii=False), episode=episode, fake_key="hook_score", temperature=0.1, max_tokens=3000)
     got = {}
     for s in (out.get("scores") if isinstance(out, dict) else None) or []:

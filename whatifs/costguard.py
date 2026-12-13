@@ -113,14 +113,14 @@ def write_measured(fmt):
         except (TypeError, ValueError): continue
     return [tot[e] for e in sorted(tot, key=lambda e: ids[e]) if tot[e] > 0]
 
-HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-line judge call of a Short (the critic: Gemini Pro first) - its rubric, the lines and one
+HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-line judge call of a Short (shorthook.JUDGE_ROLE: Gemini Flash first) - its rubric, the lines and one
                                   # candidate in; the scores out WITH the model's thinking, billed as output (models: candidatesTokenCount + thoughtsTokenCount)
 HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) - the lines in, one sentence out
 
 def hook_call_inr(kind="judge"):
-    """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Pro's price cells) or of its rewrite (kind rewrite: Sonnet's
+    """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind == "judge": pin, pout = S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float); t = HOOK_JUDGE_TOK
+    if kind == "judge": pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
@@ -329,9 +329,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
         _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
         if S("SHORT_HOOK_SCORE_ON", bool):                               # UPDATE2 H2: the first line's score (and its rewrites under the bar, at their worst case) at TRUE prices
-            tries = max(0, S("SHORT_HOOK_TRIES", int))                  # THE ONE PR (the desk's ruling): ships 0 - one judge call, about Rs 1.4
+            tries = max(0, S("SHORT_HOOK_TRIES", int))                  # THE ONE PR (the desk's ruling): ships 0 - one judge call on Flash, about Rs 0.45
             _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend" + (f"; under the bar scored again after each rewrite, at most {tries} (worst case)" if tries else ""),
-                                  1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:critic": 1 + tries}))
+                                  1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:flash": 1 + tries}))
             if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]

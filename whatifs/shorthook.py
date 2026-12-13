@@ -31,11 +31,15 @@ def _with_first(sc, line):
     return ch
 
 
+JUDGE_ROLE = "flash"      # THE ONE PR (the desk's ruling (b), 13 Dec): the Short's first-line judge runs on the cheapest Gemini text chain the code routes
+                          # (gem_flash first; the route gives no per-call thinking switch) - the same rubric (prompts.HOOK_SCORE), the same bar; priced by
+                          # costguard.hook_call_inr("judge") from the Flash price cells
+
 def score(sc, ep):
     """The first line's combined score by the hook lab's own judge (0-10), or None when the judge gave it no score. Raises when the call fails."""
     from whatifs import hooks as HK
     from whatifs.models import ask
-    got = HK._judge("\n".join(FMT.short_lines(sc)), [{"id": "h1", "line": _first(sc)}], ask, ep).get("h1")
+    got = HK._judge("\n".join(FMT.short_lines(sc)), [{"id": "h1", "line": _first(sc)}], ask, ep, role=JUDGE_ROLE).get("h1")
     return None if got is None else HK.combine(got)
 
 
