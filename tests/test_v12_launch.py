@@ -1691,8 +1691,9 @@ def _ch_rows(wins, card):
 def _ch_key(pct):
     return next(f"K{i}" for i in range(5000) if int(hashlib.sha1(f"K{i}".encode()).hexdigest(), 16) % 100 == pct)
 
-def _ch_lane(monkeypatch, setting, until="2026-12-31"):
+def _ch_lane(monkeypatch, setting, until=None):
     import datetime as dt
+    until = until or (core.now_utc() + dt.timedelta(days=60)).strftime("%Y-%m-%d")      # 21E (Duet E2-1): holds its own clock - the credit ends 60 days after the test's now, outside the taper
     from whatifs import governor as G
     from whatifs.org import finance as FIN
     setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", until); lane = [{"open": True}]
