@@ -511,3 +511,56 @@ ALREADY KNOWN AND RULED BY THE DESK, not findings:
    - a Short held by short_first is kept and never remade after its clips are bought (shorts2._file_hold); the remake is
      before the buy (shortseat.FIRST_MARGIN 3, grey only; spread has no margin): say if you find a case it misses.
 Your calls about the build go to the desk in the report, never to the owner. Stop at your credit line as before.
+
+## JOB 21 - TODAY'S ONE PULL REQUEST (written by the desk, 13 Dec 2026 04:24 UTC)
+WHY: pull request 17's check on GitHub ended RED on two tests that pass on the desk's Windows laptop. Both are known and are
+being mended test-only by the desk's builder (do not mend them, do not list them as findings):
+   - tests/test_format_c.py::test_c3_...: GitHub's unit tests run with NO fonts folder (checks.yml fetches fonts/ only in part 1
+     after the unit tests); without Anton the stamp "NEW MOUNTAIN" wraps into two lines and the test wanted one.
+   - tests/test_partb_d_paid_again.py::test_d3_...: on a slow runner the first pass tripped the wall-clock switch at
+     whatifs/atmosphere.py:111 (ATMOSPHERE_MAX_OVERHEAD_PCT), the retry did not, the master's SHA-256 differed and the retry
+     paid one look and one picture check again.
+ONE pull request today will carry everything (d5c3d11 + those mends + an update); it has ONE paid check, so it must be green the
+first time. You are on Linux; the laptop cannot see what you can. Reports go to a branch of your own, duet/final-check-4, one file
+a part, each pushed THE MOMENT it is written (a partial report pushed early is worth more than a whole one late). Python 3.11.
+Work on d5c3d11e1a7d7fe0ba0b5841db0d201c63aee140 (branch week-10dec-third) for parts A, B and C.
+
+PART A (DUET/REPORT_JOB_21A.md) - FIRST, the most useful: what else would be red on GitHub.
+   A1. If your job 20 step 1 report (20C) is not pushed yet, push what you have of it now, as it stands.
+   A2. Run the unit tests exactly as checks.yml does (the same install, WI_NO_SKIPS=1, NO fonts folder, no untracked file) and
+       list every test that fails or errors, with its own message. The two above are known.
+   A3. Hunt the two classes, by reading and by running:
+       (i) tests whose result depends on the fonts folder being there or not (run the suspects both ways);
+       (ii) tests whose result depends on how fast the machine is: any wall-clock budget or timeout inside product code that a
+            test's result can turn on (ATMOSPHERE_MAX_OVERHEAD_PCT is one; find the others), and any test that makes a thing
+            twice and compares them. Where you can, run each suspect on a throttled CPU (cpulimit, taskset to one core, or
+            nice) and say which went red.
+       For each: test id, file:line of the cause, and a test-only mend as a patch in the report (never pushed to our branches).
+PART B (DUET/REPORT_JOB_21B.md) - FIGURES FOR THE OWNER, from the code's own price table only (whatifs/models.py and where the
+   month's plan is computed; give file:line for every price you use, and write "the code's price, not checked against the
+   provider's page" once at the top):
+   B1. One Short of each format (A, B, C) and one long video, line by line in rupees: voice, pictures, clips, music and sound,
+       AI writing, checks and judges, machine time; and the fixed monthly lines no video carries.
+   B2. The month's total at 4 long + 12 Shorts; at January's 4 + 23; at 8 Shorts a week and at 14 Shorts a week beside 4 long;
+       and "2 long + how many Shorts" for the same money as January's 4 + 23.
+   B3. Twice the pictures in every Short: rupees a Short and a month (12 and 23 Shorts).
+   B4. The voice: what ELEVEN_MONTH_USD (6 today) covers, in characters and in which videos; and the rupees a month for EVERY
+       Short and long video in that voice at the table's rate, at 4 + 12 and at 4 + 23.
+PART C (DUET/REPORT_JOB_21C.md) - EIGHT ROWS, what the code does TODAY for each, with file:line and the cell that switches it,
+   in plain words, no opinion: (1) the voice: provider, model, where a better voice is used and its cap; (2) true motion clips
+   in the opening and at the peak of a Short: provider, seconds, which shots; (3) one art style, light and palette locked across
+   all pictures of one video; (4) how often the picture changes in a Short (scene lengths per format) and what rejects and
+   remakes a bad picture (deformed hands or faces, garbled text, a picture that does not match its line); (5) the sound mix:
+   voice, effects timed to the cuts, music level under the voice, loudness target and true peak, pauses trimmed; (6) the loop:
+   the last line's rule, silence at the start and the end; (7) the long video: length, the retention checks, the thumbnail
+   (how it is made, the choice he gets, any A/B); (8) what keeps two videos from being templated copies of each other (script
+   and picture variety, the AI label, the "how it was made" line).
+PART D (DUET/REPORT_JOB_21D.md) - THE FINAL HEAD 5, later today. After A, B and C, fetch branch duet-jobs every 10 minutes until
+   this file shows a heading "THE FINAL HEAD 5 IS NAMED" (stop waiting at 13:00 UTC and say so in 21A). Then, on that commit:
+   D1. the whole of checks.yml's steps as in A2 (unit tests, then the free rehearsal with fonts fetched as its step does);
+       every red with its own message, first thing in the file;
+   D2. REVIEW ONLY the diff d5c3d11...FINAL HEAD 5 as a stranger to it, for faults only (a wrong result, money spent twice, a
+       message to the owner that is false, a check that passes when it could not look, a switch that ships on by mistake);
+       each finding: file:line, the concrete case, how sure you are, the most serious first.
+Your calls about the build go to the desk in the report, never to the owner. STOP when your credit shows USD 450 used in all, and
+write that as the last line of whichever report is open.
