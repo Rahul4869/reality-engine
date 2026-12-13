@@ -442,7 +442,7 @@ def _yardstick(now=None):
     days = S("FIRST15_DAYS", int); frm = str(S("FIRST15_FROM") or "").strip()[:10]
     if days <= 0 or not frm: return ""
     now = now or now_utc()
-    posts = [p for p in _released_long(now) + _released_shorts() if str(p.get("at") or "")[:10] >= frm and parse_iso(p.get("at"))]
+    posts = [p for p in _released_long(now) + _released_shorts() if parse_iso(p.get("at")) and (parse_iso(p["at"]) + dt.timedelta(hours=5, minutes=30)).date().isoformat() >= frm]
     if not posts: return ""
     first = min(parse_iso(p["at"]) for p in posts); d0 = (first + dt.timedelta(hours=5, minutes=30)).date()
     n = (_ist_today() - d0).days + 1
