@@ -255,3 +255,9 @@ asking authors, never a share), the fire and its acts read back through the one 
 check `short_plain`; item 124 (the doors: nothing public is uploaded again, no edit inside a test) - tab `Upload_Hashes`, `ANTI_MYTH_ON`. The sweep walks all of it:
 `tools/sweep.py` `appetite_of` on every long-video id, `plain_of` on every Short id, `--salvo` for the one pair; the rehearsal prints its own "appetite:" line. What
 is NOT yet built is named in `NOTES/TYPED_V4b.md` (the salvo's walk after the flagship) and stays a NEEDS RULING there.
+
+**His dashboard, his way (14 Dec 2026, JOB 23).** His words: "the dashboard is very unorganized and unsectional and many things buried and not visible and many
+things are not understandable. its very hard to know open notifications in dashboard" and "The need you section also, in priority order and closed things (even if
+closed by other means, say merge closed by mail, means its closed, so it should auto reflect in dashboard also)". Applied: Home opens on ONE "Needs you" list in his
+order with three plain lines a row (`whatifs/plain.py`, `dash._needs_list`, switch `NEEDS_LIST_ON`), "For your information - no tap" under it, and a card settled by
+any route closes by itself with its reason (`whatifs/settle.py`, `builds.pr_settled`, switch `SETTLE_ON`); GitHub's balance word reads what is left now (`dash.github_state`).
