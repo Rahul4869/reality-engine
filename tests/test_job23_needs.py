@@ -64,7 +64,7 @@ def test_three_plain_lines_carry_his_figures():
     core.store().append("Specials", [{"id": "S1", "kind": "short", "status": "AWAITING_APPROVAL", "title": "What if lightning hit your yard?"}])
     w = PL.words(_row(aid))
     assert w["title"] == "'What if lightning hit your yard?' is ready" and w["tap"] == "Approve or Remake" and w["rank"] == PL.APPROVE
-    assert w["leave"].startswith("it goes public by itself ") and "Remake makes a new one" in w["cost"]
+    assert w["leave"].startswith("at ") and w["leave"].endswith(": it goes public by itself") and "Remake makes a new one" in w["cost"]      # the time first, then what runs
     assert PL.words(_row(_card("replan", [("Approve all", "REPLAN GO")])))["rank"] == PL.OPEN                  # no deadline: last
     assert PL.words(_row(_card("replan", [("Approve all", "REPLAN GO")], hours=5)))["rank"] == PL.DEADLINE
 

@@ -23,14 +23,14 @@ TABLE = {
     "org_watchdog": (STOPS, "The watchdog stopped", "{labels}", FREE, "it is checked again at the next run"),
     "input_unread": (STOPS, "A message of yours was not read", "{labels}", FREE, "your message stays unread"),
     # what stops videos now: the holds
-    "contract_hold": (STOPS, "{video} is held by a check", "Approve sends it out; Keep it private keeps it back", FREE, HELD),
+    "contract_hold": (STOPS, "{video} is held by a check", "{labels}", "Fix or Rewrite uses a little of the month's money; the other answers cost nothing", HELD),      # two senders, other buttons: his own labels
     "floor_hold": (STOPS, "{video} is held: a first-time viewer would leave", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "look_hold": (STOPS, "{video} is held for its look", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "hd_blocked": (STOPS, "{video} is kept private for a policy read", "open the page and read what it asks", FREE, "it stays private"),
     "api_audit": (STOPS, "Send YouTube's audit form", "open the form and send it", FREE, "new videos stay paused and private"),
     # a made video waiting for his Approve
-    "special_review": (APPROVE, "{video} waits for your review", "{labels}", "Approve nothing; Remake makes a new one from the month's money", "{default}"),
-    "special_ready": (APPROVE, "{video} is ready", "{labels}", "Approve nothing; Remake makes a new one from the month's money", "{default}"),
+    "special_review": (APPROVE, "{video} waits for your review", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
+    "special_ready": (APPROVE, "{video} is ready", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
@@ -54,7 +54,7 @@ TABLE = {
     "linkpack": (DEADLINE, "Link the winning Shorts", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
     "model_dead": (STOPS, "A model stopped working", "{labels}", FREE, "{default}"),
     "style_pick": (DEADLINE, "Pick the show's look", "tap the look you want", FREE, "{default}"),
-    "visual_idea": (OPEN, "A visual idea", "{labels}", "Build it uses the build money", "{default}"),
+    "visual_idea": (OPEN, "A visual idea", "{labels}", "Build it or Switch on uses the build money; Discuss and Park cost nothing", "{default}"),
     "maker_line": (DEADLINE, "Your line for {video}", "My line opens the box for your one sentence", FREE, "the video goes out without a line of yours"),
     "owner_verdict": (DEADLINE, "Your verdict on {video}", "Good or Not good teaches the pipeline", FREE, "{default}"),
     "org_stuck": (OPEN, "A department is stuck", "{labels}", FREE, "{default}"),
@@ -101,7 +101,7 @@ TABLE = {
     "pick": (DEADLINE, "Pick the cover for {video}", "tap the title and picture you want", FREE, "A goes out"),
     "sheets": (DEADLINE, "Lock a character's portraits", "Lock these keeps them; Redo makes new ones", "Redo makes new pictures from the month's money", "they lock by themselves after 72 hours"),
     "balance_empty": (STOPS, "{name} has run out", "recharge it on its own page, then tell the dashboard", "what you add", "new videos wait until it is recharged"),
-    "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "it runs out about {until}; then new videos wait"),
+    "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
 BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
@@ -130,7 +130,7 @@ def words(row, now=None, **vals):
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())
     v = {"video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
-         "default": (f"{default} {NT.his_time(t)}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
+         "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
          "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}

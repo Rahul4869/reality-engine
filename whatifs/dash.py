@@ -380,7 +380,7 @@ def _needs_list(two):
         if c["kind"] == "sheets": w["title"] = c["title"]
         out.append({"id": c["id"], "kind": c["kind"], **w, "due": c.get("default_at") or "", "created": "", "verbs": c.get("verbs") or {}, "links": [], "card": c})
     for b in bal:
-        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "the end of its money")
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait")
         out.append({"id": "bal:" + b["id"], "kind": "balance", **w, "due": b.get("until") or "", "created": "", "verbs": {}, "links": [b["url"]] if b.get("url") else [], "fund": b["id"], "state": b["state"]})
     return sorted(out, key=lambda x: (x["rank"], x["due"] or "9999", x["created"]))
 
