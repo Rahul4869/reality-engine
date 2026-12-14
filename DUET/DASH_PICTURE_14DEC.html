@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard picture, 14 Dec 2026 - not live</title>
+<style>
+  :root { --ink:#141413; --panel:#1F1C1A; --panel2:#2B2724; --line:#3B3531; --chalk:#F5F1EA; --muted:#C2BBAF; --accent:#EE9A78; --on-accent:#1A0D07;
+          --brass:#F2B84B; --vale:#4FD49B; --vale-soft:#0F2A1E; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--ink); color:var(--chalk); font:15px/1.42 "Segoe UI", system-ui, Arial, sans-serif; width:390px; padding:14px 14px 78px; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .top h1 { font-size:19px; font-weight:700; }
+  .tag { font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--brass); border:1px solid var(--brass); border-radius:99px; padding:3px 9px; }
+  .needs { border:1.5px solid var(--accent); border-radius:16px; background:var(--panel); padding:12px; }
+  .head { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; }
+  .head h2 { font-size:17px; font-weight:700; }
+  .count { background:var(--accent); color:var(--on-accent); font-weight:800; border-radius:99px; padding:0 9px; font-size:14px; }
+  .head span.note { margin-left:auto; color:var(--muted); font-size:12px; }
+  .row { background:var(--panel2); border-radius:12px; padding:11px 12px; margin-top:8px; }
+  .row h3 { font-size:15px; font-weight:700; margin-bottom:6px; }
+  .row p { font-size:13px; color:var(--chalk); margin-top:4px; display:grid; grid-template-columns:96px 1fr; column-gap:6px; }
+  .row p b { color:var(--muted); font-weight:600; }
+  .btns { display:flex; gap:8px; margin-top:10px; }
+  .btn { border-radius:10px; padding:8px 14px; font-weight:700; font-size:14px; border:1px solid var(--line); color:var(--chalk); background:transparent; }
+  .btn.main { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .rule { color:var(--muted); font-size:12px; margin-top:9px; }
+  .info { margin-top:12px; border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+  .info h2 { font-size:13px; color:var(--muted); font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin-bottom:4px; }
+  .info ul { padding:0; margin:0; }
+  .info li { font-size:13px; margin:5px 0 0 16px; }
+  .secs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .sec { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:11px 12px; min-height:104px; }
+  .sec h2 { font-size:13px; color:var(--muted); font-weight:700; letter-spacing:.04em; text-transform:uppercase; display:flex; justify-content:space-between; }
+  .sec h2 i { font-style:normal; color:var(--accent); }
+  .sec .big { font-size:20px; font-weight:800; margin-top:6px; }
+  .sec .big small { font-size:12px; font-weight:600; color:var(--muted); }
+  .sec p { font-size:12.5px; color:var(--muted); margin-top:4px; }
+  .sec p.ok { color:var(--vale); }
+  .sec .two { font-size:15px; font-weight:800; margin-top:6px; line-height:1.5; }
+  .sec .two small { font-size:12px; font-weight:600; color:var(--muted); }
+  .foot { color:var(--muted); font-size:11.5px; margin-top:12px; text-align:center; }
+  .tabs { position:fixed; left:0; bottom:0; width:390px; display:flex; background:#1b1917; border-top:1px solid var(--line); }
+  .tabs div { flex:1; text-align:center; padding:11px 0 13px; font-size:12.5px; color:var(--muted); font-weight:600; }
+  .tabs div.on { color:var(--accent); border-top:2px solid var(--accent); margin-top:-1px; }
+</style></head>
+<body>
+  <div class="top"><h1>Mission Control</h1><span class="tag">PICTURE - NOT LIVE</span></div>
+
+  <div class="needs">
+    <div class="head"><h2>Needs you</h2><span class="count">2</span><span class="note">only what your tap changes</span></div>
+
+    <div class="row">
+      <h3>GitHub time runs short in late December</h3>
+      <p><b>Your tap:</b> the long video of 26 Dec and 5 Shorts are made</p>
+      <p><b>It costs:</b> up to USD 5 on GitHub's budget, raised by you first</p>
+      <p><b>If you leave it:</b> they wait for 1 Jan; nothing else stops</p>
+      <div class="btns"><span class="btn main">I raised it</span><span class="btn">Leave it</span></div>
+    </div>
+
+    <div class="row">
+      <h3>Your Short "What if lightning hit your yard?" is ready</h3>
+      <p><b>Your tap:</b> Approve sends it out now; Remake makes a new one</p>
+      <p><b>It costs:</b> Approve nothing; Remake about Rs 130</p>
+      <p><b>If you leave it:</b> it goes public by itself in 22 hours</p>
+      <div class="btns"><span class="btn">Watch</span><span class="btn main">Approve</span><span class="btn">Remake</span></div>
+    </div>
+    <p class="rule">Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.</p>
+  </div>
+
+  <div class="info">
+    <h2>For your information - no tap</h2>
+    <ul>
+      <li>The push is on until 31 Jan.</li>
+      <li>A newer Claude version exists. The one in use keeps working.</li>
+    </ul>
+  </div>
+
+  <div class="secs">
+    <div class="sec"><h2>Videos <i>&gt;</i></h2><div class="two">0 <small>of 2 long videos</small><br>0 <small>of 13 Shorts</small></div><p>Next: a Short, today</p></div>
+    <div class="sec"><h2>Money <i>&gt;</i></h2><div class="big">Rs 0 <small>of Rs 7,775</small></div><p class="ok">All balances are enough</p></div>
+    <div class="sec"><h2>Growth <i>&gt;</i></h2><div class="big">48 <small>days to 31 Jan</small></div><p>Subscribers, watch hours, Shorts views</p></div>
+    <div class="sec"><h2>Settled <i>&gt;</i></h2><div class="big">8 <small>in 7 days</small></div><p>Push started. Budget set. 5 old items closed.</p></div>
+  </div>
+
+  <p class="foot">Figures in this picture are examples. Health and controls sit under Settled.</p>
+
+  <div class="tabs"><div class="on">Home</div><div>Videos</div><div>Money</div><div>Growth</div><div>Settled</div></div>
+</body></html>

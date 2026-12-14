@@ -774,3 +774,78 @@ The desk read "JOB 22 SUITE ENDED: GREEN on 86dfffe" (5,874 passed + the 2 R1 te
 24 passed; the 22 changed files after midnight UTC: 333 passed on both machines) and made the one paid push of 86dfffe at 01:09 UTC.
 Start nothing more for job 22: no rehearsals, no suite, no reading loop. Leave your branch as it is. Never push to a branch you did
 not create. There is no further job in this file.
+
+## JOB 23 - THE DASHBOARD HIS WAY: ONE "NEEDS YOU" LIST, PLAIN WORDS, NAMED SECTIONS (written by the desk, 14 Dec 2026 04:40 UTC)
+The owner runs everything from this page on his phone. His words, 14 Dec: "the dashboard is very unorganized and unsectional and many
+things buried and not visible and many things are not understandable. its very hard to know open notifications in dashboard." And, after
+the desk's picture: "The need you section also, in priority order and closed things (even if closed by other means, say merge closed
+by mail, means its closed, so it should auto reflect in dashboard also). Please ensure the dashboard is easy to use for me".
+THE PICTURE HE SAID YES TO: DUET/DASH_PICTURE_14DEC.png (its source: DUET/DASH_PICTURE_14DEC.html) on this branch. Build that, in
+the page's own style. Its figures are examples.
+
+WHERE: cut branch duet/dash-needs-you from main (commit 955e2e5). Push only there. NO pull request (it would start a paid check);
+no workflow started. mission_control/worker.js is NOT changed (he pastes it by hand: a change there never goes live by itself); the
+page mission_control/mission_control.html goes live by itself from main (whatifs/dash.py push_app).
+WHAT EXISTS (read first): the page draws Home with needsPart(), needItems(), needRow(), glancePart(); views Home, Videos, Money,
+More (partMore); its data is built in whatifs/dash.py and whatifs/owner_view.py from the rows whatifs/notify.py keeps; about 98 kinds
+of messages are sent across whatifs/. Tests: tests/test_dash1_*.py, tests/test_dash_panel.py, tests/test_v12_owner_face.py,
+mission_control/test_worker.mjs, mission_control/render_check.mjs.
+
+PART 1 - THE LIST (the heart; finish and push it before any other part)
+1. ENTRY RULE. A row is in "Needs you" only when ALL hold: it carries a tap that changes something (or one link he must act on);
+   it is open; it is not settled (point 4); its kind is his to decide. Everything else that he should know goes to "For your
+   information - no tap" (at most 5, newest first; older ones under Settled). Memos for the desk and the pipeline's own decisions
+   never reach either list.
+2. PRIORITY ORDER, top first: (1) anything that stops videos now (an alarm, a held video, a provider that has truly run out);
+   (2) a made video waiting for his Approve, the soonest deadline first; (3) money that will stop videos, by its date; (4) any
+   other choice with a deadline, the soonest first; (5) choices with no deadline. The count beside the title is the list's length.
+3. THREE PLAIN LINES A ROW under a plain title: "Your tap:" what it changes; "It costs:" in rupees or USD, or "nothing";
+   "If you leave it:" what happens and when. Then its buttons on the row itself: one tap settles a matter, never a second screen
+   for a one-answer card. The words come from ONE new table (a module of its own, for example whatifs/plain.py: kind -> title, tap,
+   cost, leave, rank, with the row's own figures filled in). The senders' own texts stay as they are (tests pin them). A test lists
+   every kind that is sent with buttons and FAILS when one has no entry in the table, so no later card arrives without plain words.
+4. SETTLED BY ANY ROUTE LEAVES BY ITSELF. Each tick, every open row is asked "are you settled?" by a test its kind registers,
+   and a settled row closes with a plain reason and moves to Settled. At least: a pull-request card when its pull request is
+   merged or closed on GitHub by any means (today whatifs/builds.py line 368 logs "its card stays" for ever when check-runs
+   answers 403 to the pipeline's token: read the pull request's own state instead, and when even that is refused, whether its
+   head commit is already in main); a card answered on WhatsApp or by e-mail; a balance card once the reading is good again; a
+   card that asks for a step in the Sheet once the cell holds it; a video's card once the video is public, private or gone; a
+   "newer version" card once the setting already holds the newer value; a card past its deadline once its default was applied.
+5. A BALANCE ROW'S WORD COMES FROM WHAT IS LEFT NOW. whatifs/dash.py line 1050 shows EMPTY for GitHub whenever a "held" message
+   was sent at any time in the month (whatifs/machine_time.py line 175), even with USD 8 left and nothing held. EMPTY only when
+   nothing is left or a job is waiting now; LOW when what is left is under the clock's share; else OK. The once-a-month rule
+   for the messages themselves stays.
+
+PART 2 - THE SECTIONS. Home = the list, the information lines, then four tiles; the tabs carry the same names: Home, Videos, Money,
+Growth, Settled. "More" goes: what was decided and closed -> Settled (the last 7 days first; health and controls folded at its
+end); the goal, the channel and what was learnt -> Growth; the plan -> Videos; "Write to the pipeline" stays one tap from Home.
+Nothing he could reach before becomes unreachable.
+
+PART 3 - PLAIN WORDS EVERYWHERE HE READS. No cell name (WORDS_LIKE_THIS), no version date (2026-10-21), no pull-request number, no
+source line such as "the cost model's credit lines (Settings: the wide lanes' cells)" (whatifs/costguard.py line 240) on any text
+the page shows him. A test builds the page's data in fake mode with one row of every kind and FAILS on any such token.
+
+PART 4 - HIS PHONE. Widths 360 and 390: no sideways scroll, every button at least 44 px high, titles at least 15 px, lines at
+least 13 px, the first "Needs you" row fully visible without scrolling. tests/test_dash_panel.py keeps its meaning; where the new
+Home changes what one of its tests expects, prove it and change that test in a commit of its own.
+
+PART 5 - ONE SMALL MEND THAT RIDES ALONG: tools/tree_seen.py. After a Merge, main's commit has the very tree a green pull-request
+run tested, but the script answers "no" when the branch was behind main (compare gave behind_by 19 on 14 Dec), and the whole suite
+runs twice. Also answer yes when the green pull-request run's head tree equals this commit's tree, the pull request is merged into
+main as this very commit, and this commit's first parent was committed before that run was created (so the run tested the merge
+with that same parent). Any doubt still answers no. Tests beside the existing ones.
+
+NEVER, in this job as in all: a money or credit-safety setting changed in code (CLAUDE_CREDIT_LINES, CREDIT_TRUE_ZERO_OK,
+THINK_BOOST_VARIANTS, the month cap cells, MACHINE_LIMIT_USD, MONTH_CAP_OVERRIDES, PUSH_MONEY, PUSH_OFFERED,
+PUSH_SHORTS_PER_WEEK); a gate's limit loosened; a test deleted or skipped; a feature removed.
+
+PROOF, as .github/workflows/checks.yml does on Linux with Python 3.11: the whole unit suite in its six shards, every step outside
+pytest (the node tests of mission_control, Plan Guard, the L1 trial, the free rehearsal), ruff. Then render the new Home with
+sample data that holds at least: one held video, one video to approve, one low balance, one merged pull-request card, one "newer
+version" card and four information lines; commit that rendered page as DUET/DASH_HOME_RENDERED.html (self-contained, so the desk
+can open it and make the owner's picture before anything goes live).
+REPORT: DUET/REPORT_JOB_23.md on duet/dash-needs-you, pushed after EACH part. First line "JOB 23: GREEN on <commit>" or "JOB 23:
+RED on <commit>:" with every red id. Then: what each part changed (files, lines), the table's kinds, every kind you left without
+plain words and why, what is NOT done, your credit line at the start and at the end.
+END: 16 Dec 2026 18:00 UTC, or at USD 450 of the 500 credit, whichever comes first: push what stands with its report and stop.
+Part 1 alone, green, is worth more than five parts half done. Your calls on wording and layout go to the desk in the report.
