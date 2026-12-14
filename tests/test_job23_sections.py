@@ -30,7 +30,7 @@ def test_five_named_tabs_and_home_holds_the_list_the_lines_and_four_tiles(monkey
     assert -1 not in order and order == sorted(order), order                                          # the list, the information lines, then the tiles
     grid = home.split('class="glance-grid"')[1]
     assert re.findall(r'class="gh" href="#([a-z]+)"', grid) == ["videos", "money", "growth", "settled"]  # four tiles, each one tap from its tab
-    assert re.search(r'data-go="settled" data-anchor="box"[^>]*>.*?Write to the pipeline', home, re.S)  # writing: one tap from Home
+    assert re.search(r'data-go="settled" data-anchor="box"[^>]*>.*?Write to the pipeline', home, re.DOTALL)  # writing: one tap from Home
     assert 'id="box"' in d["settled"] and 'data-input="1"' in d["settled"]
     assert 'data-fold="plan"' in d["videos"] and 'id="goal"' not in d["videos"]                       # the plan goes to Videos
     assert 'id="goal"' in d["growth"] and 'id="channel"' in d["growth"] and 'data-fold="learning"' in d["growth"]
@@ -45,8 +45,9 @@ def test_nothing_reachable_on_the_older_page_becomes_unreachable(monkeypatch, se
     older page is on the new one. Cut a part from the new page and the test names what went missing."""
     snap_new = _full(monkeypatch, setting)
     setting("NEEDS_LIST_ON", "FALSE")
-    from whatifs import dash as DS
     import json
+
+    from whatifs import dash as DS
     snap_old = json.loads(json.dumps(DS.build_snapshot()))
     assert snap_old.get("needs") is None
     old, new = _render(snap_old, tmp_path, "old"), _render(snap_new, tmp_path, "new")
