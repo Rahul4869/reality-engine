@@ -84,6 +84,7 @@ def vet(cands, existing=(), now=None, own=(), counted=()):
         if len(ok) >= MAX_NEW: bad.append((rule[:80], f"weekly limit of {MAX_NEW} new rules")); continue
         row = {"rule_id": rule_id(rule), "department": dept, "rule": rule, "metric": metric, "source": url[:300], "evidence": evidence_label(url, c.get("evidence")),
                "status": "queued", "added": now or iso(), "plays_on": 0, "sum_on": 0, "plays_off": 0, "sum_off": 0, "note": str(c.get("why") or "")[:200]}
+        from whatifs import notdone as ND; row["mark"] = ND.label(*ND.mark(rule))      # UPDATE 1 U11: done by us / can do now / needs, by code
         ok.append(row); seen.append(row)
     return ok, bad
 

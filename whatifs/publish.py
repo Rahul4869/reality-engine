@@ -438,6 +438,17 @@ def yt_engaged_views(vid, start_date):
         return int(rows[0][0]) if rows and rows[0] and rows[0][0] is not None else None
     except Exception as e: log(f"engaged views unavailable for {vid}: {e}", "WARN"); return None
 
+def yt_retention(vid, start_date):
+    """UPDATE 1 U8/U5 (13 Dec): (engaged share, average percentage viewed) of one video since start_date - YouTube Analytics engagedViews / views and
+    averageViewPercentage; (None, None) when not readable yet (Analytics runs 48 to 72 hours late), offline, or on any fault."""
+    if FAKE: return None, None
+    try:
+        p = {"ids": "channel==MINE", "startDate": start_date, "endDate": now_utc().strftime("%Y-%m-%d"), "metrics": "views,engagedViews,averageViewPercentage", "filters": f"video=={vid}"}
+        rows = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json().get("rows") or []
+        if not rows or not rows[0] or not rows[0][0] or rows[0][1] is None or rows[0][2] is None: return None, None
+        return round(float(rows[0][1]) / float(rows[0][0]), 3), round(float(rows[0][2]), 1)
+    except Exception as e: log(f"retention unavailable for {vid}: {e}", "WARN"); return None, None
+
 def yt_read(vid):
     """v12 V2c-b2: what YouTube itself says about an upload, flattened to the rows of the release sheet ({} when it cannot be read). ONE videos.list
     call (1 quota unit). 'ai' is None when YouTube leaves the field out (it often does); 'processed' = processing has succeeded - only then may a

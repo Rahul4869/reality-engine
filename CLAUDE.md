@@ -75,7 +75,7 @@ pipeline run uses the new code. Nothing restarts.
   `episode.est_cost_inr`, `shorts2.est_inr` and `costguard.estimate_lines` only sum it. A new paid call = a line (count x price cell, `item` = its Cost_Log item, `calls` =
   what `tests/paid_calls.py:watch` counts for it); never add rupees to an estimate anywhere else, and never keep an allowance for a call that no longer runs. After a run
   `costguard.reconcile` sets what was paid against the lines (one summary row; the sweep's `money_of` makes an id bad when a picture or clip was paid without a line).
-  The month: `governor.split()` says how many Shorts fit beside the long videos and `shorts2.cadence` follows it; a plan that does not fit is said, never forced.
+  The month: `governor.split()` says how many Shorts fit beside the long videos and `shorts2.cadence` follows it; the count is never reduced for the plan's own money: a month short of it is bridged (the reserve, then fewer clip seconds in every Short) and said to him.
 - **Show format**: the Show Plan is part of the Showrunner's JSON (never a new AI role); validate with `show.validate`; show tags are data, never
   spoken; render devices live in `whatifs/showfx.py` (code only); community text is untrusted data.
 - **Flag-gated extras**: `v91.on(FLAG)` + `v91.guard(FLAG, episode)`; an extra never adds a paid call unless its own flag is on.
@@ -97,7 +97,7 @@ pipeline run uses the new code. Nothing restarts.
   DATA (`formats.SHORTS`: beats, ending, length cell, camera; picked by `formats.short_pick` over the last ten Shorts); a new Short format = a row + its brief + a `SHORT_SHARE_*`
   and a `SHORT_MAX_S_*` cell (levers of D14). Order in `shorts2.run`: D14 `write` (the playbook in the writer's prompt, variants, the seat before the blind jury, ONE fix) -> D7
   `short_voice` (the long video's voice job: the timeline is real) -> `shorts2.plan` (code: every second a hero clip, the loop shot last) -> D13 `short_seat` (`shortseat.shape`
-  repairs the plan) -> D8 `short_gate` (`contract.run("short", ...)`: `short_open`, `short_plain`, `short_shape`, `short_kept`, `short_contract`) -> D14 `make`. Nothing is paid for
+  repairs the plan) -> D8 `short_gate` (`contract.run("short", ...)`: `short_open`, `short_plain`, `short_shape`, `short_kept`; `short_contract` is a record, never a hold) -> D14 `make`. Nothing is paid for
   a picture before the gate; a held Short is not made and the owner is not asked. A new rule for a Short = a pure measure in `shortseat.py` (or `formats.short_kept_report`) + a line
   in `shortseat.script_issues` for the one fix + a repair in `shortseat.shape` where code can repair + the check; a rule must RECOGNISE what is wrong (an ask, a greeting, an expert
   word), never flag what it does not know. The offline writer (`fakes._fake_short`) must pass the seat for every premise: run `tools/sweep.py --mode short` after touching either.
@@ -143,7 +143,7 @@ pipeline run uses the new code. Nothing restarts.
   and leaves only through `palace.playbook` (the guard runs first). Never write the `Palace_Items` tab directly, never filter statuses yourself.
   A build's research and takeaway go into `whatifs/org/seed/build.json` (stable `key`); a new owner decision that replaces an old one uses `palace.supersede`.
 - **Organisation** (`whatifs/org/`): a production step that belongs to a department runs through `runner.work("<dept>", "<trigger>", episode, fn, measure=...)`
-  and is named in `registry.ENTRY` (a runner call that is not registered, or a registered one that is gone, fails check `dept_contract`). Memos go only through
+  and is named in `registry.ENTRY` (a runner call that is not registered, or a registered one that is gone, is written by check `dept_contract`: a record, never a hold). Memos go only through
   `memos.write` (types and clocks: `schemas.TYPES`) and are closed only by `memos.resolve` with proof. Never write the `Memos`, `Sessions` or `Takeaways` tabs directly.
   Wiring a pending department: add its call site, move it from `registry.PENDING` to `ENTRY`, run `python tools/gen_docs.py`.
 - **Execution Engine** (`whatifs/org/levers.py`, `execute.py`): whatever the organisation decides becomes a ticket, and a ticket becomes a change only
@@ -188,7 +188,7 @@ pipeline run uses the new code. Nothing restarts.
   `camera_path` (the shot list) and `camera_shown` (the render's record). The reference frames must not move with `sign` None. The older tests run with it off.
 - **Creative departments and the canon** (`whatifs/org/cite.py`, `canon.py`): Palace knowledge enters a creative model call only through the runner's
   ask tap and its proof leaves only through the reply tap (`models.REPLY_TAPS`) - never paste a playbook into a brief by hand and never count an id a
-  model typed: only `cite.verify` (the quote is found in the final output) makes an item "applied". A new creative call gets the playbook by adding its
+  model typed: only `cite.verify` (the quote is found in the final output) makes an item "applied" (check `palace_cited` records a miss, never holds). A new creative call gets the playbook by adding its
   task name to `registry.PROMPT` (tasks / key / propose / must); judges and mechanical passes are never added. A pre-production draft is adopted only
   through `runner.work(adopt=<its D4 draft run>)`. Case records are written by `canon.record` and become canon only through `canon.on_air`; never
   write a `world_canon` case by hand and never edit one that aired. A new fake reply that should cite needs nothing: `fakes.fake_cite` does it.

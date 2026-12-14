@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import numpy as np
 from PIL import Image, ImageDraw
-from whatifs.media import font
+from whatifs.media import font, caps_px      # THIRD PR T7: the capitals floor
 
 COLOURS = {"DIRECTOR": (80, 210, 190), "SKEPTIC": (255, 176, 40), "HOST_A": (120, 170, 255), "HOST_B": (255, 120, 160), "JUDGE": (235, 220, 190), "WITNESS": (150, 150, 165)}
 NAMES = {"DIRECTOR": "THE DIRECTOR", "SKEPTIC": "THE CURIOUS ONE", "HOST_A": "HOST A", "HOST_B": "HOST B", "JUDGE": "NANA ROSA", "WITNESS": "THE ARCHIVIST"}
@@ -12,6 +12,12 @@ def name_of(speaker):
     from whatifs import show as SHOW
     return (SHOW_NAMES.get(speaker) if SHOW.on() else None) or NAMES.get(speaker, speaker)
 
+def _chip_h(d0, name, f, s):
+    """THIRD PR T7: a chip's height and its name's top - the chip grows with its name's font (the capitals floor raised it), the name centred on it."""
+    b = d0.textbbox((0, 0), name, font=f); th = b[3] - b[1]; h = int(max(70 * s, th + 30 * s))
+    return h, int((h - th) / 2 - b[1])
+
+
 class SpeakerTag:
     FADE = 0.25
     def __init__(self, units, ww, wh, fps, drawn=None):
@@ -19,7 +25,7 @@ class SpeakerTag:
         self.spans = [(float(u["start"]), float(u["end"]), u.get("speaker", "NARRATOR")) for u in units if u.get("speaker", "NARRATOR") in COLOURS
                       and (drawn is None or u.get("speaker", "NARRATOR") in drawn)]
         self.W, self.H, self.fps = ww, wh, fps; self.s = wh / 1080.0; self._cache = {}
-        self.f = font(max(8, int(34 * self.s))); self.m = int(ww * 0.035)
+        self.f = font(max(8, int(34 * self.s), caps_px(wh))); self.m = int(ww * 0.035)      # THIRD PR T7: never under the long video's capitals floor
 
     def active(self): return bool(self.spans)
 
@@ -32,14 +38,14 @@ class SpeakerTag:
         key = (spk, levels)
         if key in self._cache: return self._cache[key]
         s = self.s; c = COLOURS[spk]; name = name_of(spk); d0 = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
-        w = int(d0.textlength(name, font=self.f) + 150 * s); h = int(70 * s)
+        w = int(d0.textlength(name, font=self.f) + 150 * s); h, ty = _chip_h(d0, name, self.f, s)      # THIRD PR T7: the chip holds its name at the floor
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
         d.rounded_rectangle([0, 0, w - 1, h - 1], radius=int(12 * s), fill=(6, 8, 12, 170))
         d.rectangle([0, 0, int(8 * s), h], fill=c + (255,))
         for i, lv in enumerate(levels):
             bh = int((10 + 34 * lv / 5.0) * s); x = int((26 + i * 16) * s)
             d.rounded_rectangle([x, int(h / 2 - bh / 2), x + int(9 * s), int(h / 2 + bh / 2)], radius=int(3 * s), fill=c + (255,))
-        d.text((int(100 * s), int(h / 2 - 20 * s)), name, font=self.f, fill=(255, 255, 255, 255))
+        d.text((int(100 * s), ty), name, font=self.f, fill=(255, 255, 255, 255))
         a = np.asarray(im); out = (a[..., :3][..., ::-1].astype(np.float32), a[..., 3:4].astype(np.float32) / 255.0)
         self._cache[key] = out; return out
 
@@ -72,7 +78,7 @@ class CtaChip:
             k = is_ask(u.get("text", "")) if own else kind_of_text(u.get("text", ""))
             if k and (not own or k in kinds): self.spans.append((float(u["start"]), float(u["end"]) + 0.5, k))
         self.W, self.H, self.fps = ww, wh, fps; self.s = wh / 1080.0; self._cache = {}
-        self.f = font(max(8, int(32 * self.s))); self.m = int(ww * 0.035)
+        self.f = font(max(8, int(32 * self.s), caps_px(wh))); self.m = int(ww * 0.035)      # THIRD PR T7: never under the long video's capitals floor
 
     def active(self): return bool(self.spans)
 
@@ -99,12 +105,12 @@ class CtaChip:
         key = (kind, pulse_q)
         if key in self._cache: return self._cache[key]
         s = self.s; c = self.COLOURS[kind]; name = self.NAMES[kind]; d0 = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
-        w = int(d0.textlength(name, font=self.f) + 128 * s); h = int(70 * s)
+        w = int(d0.textlength(name, font=self.f) + 128 * s); h, ty = _chip_h(d0, name, self.f, s)      # THIRD PR T7: the chip holds its name at the floor
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
         d.rounded_rectangle([0, 0, w - 1, h - 1], radius=int(12 * s), fill=(6, 8, 12, 178))
         d.rectangle([w - int(8 * s), 0, w, h], fill=c + (255,))
         self._icon(d, kind, int(46 * s), int(h / 2), 20 * s, c + (255,), (pulse_q - 2) / 2.0)
-        d.text((int(84 * s), int(h / 2 - 19 * s)), name, font=self.f, fill=(255, 255, 255, 255))
+        d.text((int(84 * s), ty), name, font=self.f, fill=(255, 255, 255, 255))
         a = np.asarray(im); out = (a[..., :3][..., ::-1].astype(np.float32), a[..., 3:4].astype(np.float32) / 255.0)
         self._cache[key] = out; return out
 

@@ -6,6 +6,7 @@ import datetime as dt
 import difflib, hashlib, json, re
 from whatifs.core import S, store, now_utc, iso
 
+TAB = "Gold"                # its tab: only this module names it (tests/test_v12_v4c_3.py, the bad-twin scan); the tick reads it in its one batch (manage)
 _PAIRS_PER_JOB = 5          # the most pairs one daily gold job makes (its estimate is that many x GOLD_PAIR_EST_INR)
 
 # ---------------------------------------------------------------- the cards: the judges the pipeline trusts, each ON A CLAUDE CHAIN (so every call is the credit's)

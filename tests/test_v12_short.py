@@ -54,7 +54,7 @@ def _writer(monkeypatch, first=None, fix=None):
 # ------------------------------------------------------------------ Short formats are data
 def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, monkeypatch):
     ids = {f[0] for f in CON.FEATURES}
-    assert set(FMT.SHORTS) == set(OLD) | {"A", "B"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
+    assert set(FMT.SHORTS) == set(OLD) | {"A", "B", "C"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
     assert not any(set(f) & ids for f in FMT.SHORTS.values()) and not any("devices" in f for f in FMT.SHORTS.values())     # a Short format can loosen no check
     assert "object_on_trial" not in FMT.SHORT_HOOKS and set(FMT.SHORT_HOOKS) <= set(__import__("whatifs.brain", fromlist=["x"]).HOOK_ARCHETYPES)
     assert FMT.short_shares() == {"S1": 40, "S2": 40, "S3": 20} and FMT.short_len("S1") == (20.0, 35.0) and FMT.short_len("S2") == (20.0, 45.0) and FMT.short_len("S3") == (20.0, 35.0)
@@ -140,7 +140,8 @@ def test_the_shape_of_a_short_length_hand_back_and_no_ask(setting):
     for fine in ("You would like it here.", "You follow the light across the full moon.", "Nobody will comment on it.", "You share the room with it."):
         assert not any("an ask" in p for p in SEAT.shape_report(with_line(sc, 2, "By evening the street is quiet. " + fine), "S1", t["units"])["problems"]), fine
 
-def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip():
+def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip(monkeypatch):
+    monkeypatch.setattr("whatifs.governor.short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut puts a still in (tests/test_third_bridged_short.py)
     for fmt in OLD:
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]
         assert shots[0]["start"] == 0.0 and shots[0]["src"] == "picture" and shots[-1]["end"] == pl["seconds"] == t["duration"]
@@ -330,6 +331,7 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
 def test_the_loop_is_closed_on_the_finished_file_and_an_open_loop_is_seen(monkeypatch, tmp_path):
     """The offline clips barely move, so they cannot tell a closed loop from an open one (a deliberate break showed it): here every clip scrolls."""
     import shutil
+    monkeypatch.setattr("whatifs.governor.short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut puts a still in (tests/test_third_bridged_short.py)
     n = [0]
     def moving(image_url, image_path, prompt, path, episode, hero=False, **k):
         n[0] += 1

@@ -282,7 +282,7 @@ def test_m5_the_research_job_has_no_road_to_a_merge_or_a_build_start_and_the_tic
     monkeypatch.setenv("GH_REPO", "owner/repo"); monkeypatch.setenv("GH_MERGE_TOKEN", "merge-token-of-the-tick"); setting("AUTO_MERGE_TWEAKS_ON", "TRUE")
     t1 = _code_ticket("D12", "Add a sound check for the pause before a punchline"); EXE.apply(MEM.get(t1["id"]))      # the tick's D12 run started a build
     BLD.build_ready("41", "feature", "", EXE._get(t1["id"], core.store())["request_id"]); pr["41"] = {"checks": "green"}      # its pull request: open, every check green, inside the scope
-    aid = BLD.build_ready("42", "tweak"); core.store().update("Owner_Actions", "id", aid, {"expires_at": "2026-12-01T00:00:00Z"})      # a tweak's card past its auto-merge time
+    aid = BLD.build_ready("42", "tweak"); core.store().update("Owner_Actions", "id", aid, {"expires_at": core.iso(core.now_utc() - dt.timedelta(hours=1))})      # a tweak's card past its auto-merge time (DASH1 L: by an hour - a running pipeline's card; one 48 hours late is one the pause left, which never merges by itself)
     t2 = _code_ticket("D2", "Add a sound check for the breath before a reveal")                 # a code ticket in D2's own inbox
     st = core.store(); row1, led1, cards, n = dict(EXE._get(t1["id"], st)), [r for r in st.rows("Lever_Changes") if r["ticket_id"] == t1["id"]], st.rows("Owner_Actions"), len(calls)
     assert row1["state"] == "pr_open" and calls == [("dispatch", "claude-build.yml")]

@@ -140,9 +140,9 @@ def holds_at(est, room, repair=False):
     try:
         from whatifs import governor as G
         if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
-        prod = G.production_room_inr(); sp = G.split()
+        prod = G.production_room_inr()
         maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
-        free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # JOINB: as build_room_inr reads it (M: never the reserve's part that bridges the month)
+        free = G.build_free_inr(repair)      # THIRD PR T9 follow-up: as build_room_inr reads it, by the same function (a bridge's saving is never a build's); JOINB: M, never the reserve's part that bridges the month)
         now_b = G.cap_inr() - G.breakout_fund_inr(); most = G.cells_most_inr()
     except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None
     y = int(math.ceil((now_b + max(0.0, est - (maint + free))) / 50.0 - 1e-9) * 50)
@@ -158,14 +158,19 @@ def wait(inputs, est, now=None, room=None):
     does not hold it, with the budget that would (when one inside Rs 6,350 does) and Drop it; his silence drops it after AGAIN_CARD_H hours."""
     from whatifs import notify as NT, governor as G
     now = now or now_utc(); m = now.strftime("%Y-%m"); k = _key(inputs)
+    had = _card_this_month(k, m)                                                     # DUET 20 (4): ONE card a month per waiting build, in ANY state
+    drop = had is not None and _dropped(had)
     again = any(x.get("key") == k and str(x.get("month") or "") < m for x in waiting())
-    q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
-    set_setting("BUILD_WAITING", json.dumps(q[-5:]))
+    if not drop:                                                                     # his Drop of this month stands: asked again, it is not queued again
+        q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
+        set_setting("BUILD_WAITING", json.dumps(q[-5:]))
     try:
         held = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
         if isinstance(held, list) and [x for x in held if isinstance(x, dict) and _key(x) == k]:
             set_setting("MACHINE_HELD_BUILDS", json.dumps([x for x in held if not (isinstance(x, dict) and _key(x) == k)]))
     except ValueError: pass
+    if had is not None:
+        log("a build asked again this month: " + ("he dropped it, so it is not built" if drop else "it waits for the 1st; his card of this month stands (no second card)")); return
     NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default)
     repair = inputs.get("kind") == "repair"
     what = "A repair of a failed run" if repair else f"Your change \"{scrub(str(inputs.get('spec') or ''))[:160].strip()}\""
@@ -175,12 +180,12 @@ def wait(inputs, est, now=None, room=None):
     try:
         if again:
             NT.send("build_wait", f"{what} could not be built on the 1st either: this month's budget does not hold it ({rs}). "
-                    + (f"A month's budget of Rs {y:,} would. " if y else f"No budget up to Rs {G.cells_most_inr():,.0f} holds it this month. ") + "If you do nothing, it is dropped.",
+                    + (f"A budget of Rs {y:,} would; Set makes it your budget for this month and every month after, until you change it. " if y else f"No budget up to Rs {G.cells_most_inr():,.0f} holds it this month. ") + "If you do nothing, it is dropped.",
                     ([(f"Set {y:,}", f"BUDGETSET {y} {k}")] if y else []) + [("Drop it", f"DROP {k}")], tier="now", urgent=False,
                     default="dropped: it is not built", expires_h=AGAIN_CARD_H, dedupe_key=f"build_wait|{k}|{m}")
         elif repair and y:
-            NT.send("build_wait", f"{what} waits: this month's budget does not hold it ({rs}). A month's budget of Rs {y:,} would, and it starts at once. "
-                    "If you do nothing, it is built on the 1st.",
+            NT.send("build_wait", f"{what} waits: this month's budget does not hold it ({rs}). A budget of Rs {y:,} would, and it starts at once; "
+                    "Set makes it your budget for this month and every month after, until you change it. If you do nothing, it is built on the 1st.",      # DUET 20 (14)
                     [(f"Set {y:,}", f"BUDGETSET {y} {k}"), ("Wait for the 1st", f"WAIT1ST {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
                     dedupe_key=f"build_wait|{k}|{m}")
         else:
@@ -190,15 +195,27 @@ def wait(inputs, est, now=None, room=None):
     except Exception as x: log(f"the card of a waiting build was not sent ({scrub(x)[:160]})", "WARN")
     log(f"a build waits for the 1st ({rs}): the month's build money does not hold it" + (" - the second month: his card asks" if again else ""))
 
+def _card_this_month(k, m):
+    """DUET 20 (4): this month's card of the waiting build k (its key build_wait|k|m) in any state (open, answered, lapsed, cleared), else None.
+    A read that fails is None: the card is asked of notify, whose own key still keeps an open card single."""
+    key = f"build_wait|{k}|{m}"
+    try: return next((r for r in store().rows("Owner_Actions") if r.get("kind") == "build_wait" and str(r.get("dedupe_key") or "") == key), None)
+    except Exception as e: log(f"this month's card of a waiting build was not read ({scrub(e)[:120]})", "WARN"); return None
+
+def _dropped(row):
+    """DUET 20 (4): did this card end in a drop - his tap "Drop it" (DROP <key>), or the second month's card's silence (its default drops it)?"""
+    return str(row.get("answer") or "").upper().startswith("DROP") or (row.get("status") == "DEFAULTED" and str(row.get("default_action") or "").startswith("dropped"))
+
 def _on_wait_answer(row, choice):
     c = str(choice).upper().split()
     if c and c[0] == "DROP" and len(c) > 1:
-        return "dropped: it will not be built" if _drop(str(choice).split()[1]) else "it was no longer waiting"
+        from whatifs import notify as NT
+        return "dropped: it will not be built" if _drop(str(choice).split()[1]) else NT.UNDONE + "it was no longer waiting"      # UPDATE2 D10 (20D finding 9)
     if c and c[0] == "BUDGETSET" and len(c) > 2:                                   # TO1 (b, g): his budget, as eleven's budget card sets it; then the build is asked at once
         from whatifs import eleven as EL
         said_ = EL._budget_answer(row, f"BUDGETSET {c[1]}")
         x = next((x for x in waiting() if x.get("key") == str(choice).split()[2]), None)
-        if not said_.startswith("done") or not x: return said_ if not x else said_ + "; the build still waits"
+        if not said_.startswith("the month's budget is") or not x: return said_ if not x else said_ + "; the build still waits"
         return said_ + ("; the build started" if dispatch(BUILD_WF, dict(x.get("inputs") or {})) else "; the build still waits")
     return "it will be built on the 1st"
 

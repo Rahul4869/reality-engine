@@ -139,11 +139,40 @@ def hold_scheduled(reason="paused"):
                 if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|pause|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: made private by the pause ({reason})"})
     return n
 
+KEPT_PRIVATE = "kept private after the pause (DASH1)"      # DASH1 H: the note that marks a held video kept private, so it is named to him once
+
+def _held_young(held, st):
+    """DASH1 H (the desk's ruling, 13 Dec 2026): of the HELD videos, those whose hold is younger than CARD_OLD_DAYS days - re-scheduled as before (a short
+    pause never loses an approved video). An older hold (its time = the earlier of its row's `updated` and its slot) is NOT re-scheduled by itself: it
+    stays HELD and private (kept, nothing deleted) and ONE line names it, once ("1 video approved before the pause stays private: <title>. Nothing
+    was posted."). CARD_OLD_DAYS 0 = every held video re-scheduled, as before."""
+    d = S("CARD_OLD_DAYS", float)
+    if d <= 0: return held
+    now = now_utc(); young, old = [], []
+    for e in held:
+        ts = [t for t in (parse_iso(e.get("updated")), parse_iso(e.get("slot_et"))) if t]
+        (old if ts and now - min(ts) > dt.timedelta(days=d) else young).append(e)
+    new = []
+    for e in [e for e in old if KEPT_PRIVATE not in str(e.get("notes") or "")]:      # MEND3 M8 (Duet R12): the notes are marked FIRST - a mark that failed is
+        try: st.update("Episodes", "episode_id", e["episode_id"], {"notes": _note(e, KEPT_PRIVATE)}); new.append(e)      # never a line repeated every tick
+        except Exception as x: log(f"{e.get('episode_id')}: its kept-private mark was not written: {scrub(x)[:120]}", "WARN")
+    if new:
+        names = "; ".join(str(e.get("title") or e.get("episode_id") or "a video")[:80] for e in new)
+        txt = f"{len(new)} video{'s' if len(new) != 1 else ''} approved before the pause {'stay' if len(new) != 1 else 'stays'} private: {names}. Nothing was posted."
+        try:
+            st.append("Owner_Actions", [{"id": NT._new_id(), "created": iso(), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
+                                         "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(), "answer": f"{NT.SELF_CLOSED}: nothing was needed",
+                                         "channel": "self", "delivered_at": "", "dedupe_key": "held_old|" + ",".join(str(e.get("episode_id")) for e in new), "urgent": ""}])
+            log(f"{len(new)} video(s) held more than {d:g} days stay private at the pause's end: " + ", ".join(str(e.get("episode_id")) for e in new))
+        except Exception as x: log(f"the line about videos kept private after the pause was not written: {scrub(x)[:120]}", "WARN")
+    return young
+
 def resume_held():
     """Pause is over: put held videos back on the schedule (their own slot if still ahead, else the next free slot)."""
     st = store(); eps = st.rows("Episodes")
     held = [e for e in eps if e.get("status") == "HELD" and e.get("yt_id")]
     if not held: return
+    held = _held_young(held, st)                                   # DASH1 H: a hold older than CARD_OLD_DAYS stays held and private, named to him once
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE")}
     for e in sorted(held, key=lambda x: x.get("slot_et", "")):
         t = parse_iso(e.get("slot_et")); new = e.get("slot_et")
@@ -361,6 +390,19 @@ def fix_sweep(now=None):
         state[num] = [int(n) + 1, iso(now)]; set_setting("FIX_RETRY_STATE", json.dumps(state)); return 1
     return 0
 
+DASH_TABS = ("Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar", "Risks", "Features",
+             "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab",
+             "LanguageWatch", "Candidates", "Technique_Library")      # THE ONE PR (13 Dec): + Technique_Library, read by the owner view's not-done lines (U11). THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
+#                                                         request each; the tick's one batch reads them with TICK_TABS (tick() below). LanguageWatch and Candidates: the
+#                                                         weekly line in the snapshot's plan (strategy.brief -> weekly) while it is due. Premise_Bench and Palace_Items are
+#                                                         also read in every tick by seedbook.judge once the seeds are in (Duet's F5) and by touches.follow (F6)
+WORD_TABS = ("Palace_Playbooks",)      # THIRD PR (Duet's F6): touches.follow reads it in every tick while a word of his waits to be used once
+
+def _exam_tab():
+    """THIRD PR T13: the snapshot's 24th tab, the exam's own, read in the same batch - named only by org/exam.py (the bad-twin scan, test_v12_v4c_3)."""
+    from whatifs.org import exam as EX
+    return (EX.TAB,)
+
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
              "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
@@ -370,7 +412,7 @@ TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
-    try: store().hold(TICK_TABS, TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
+    try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
     if S("TWO_SCREENS_ON", bool):
@@ -547,6 +589,9 @@ def tick():
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
         from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
+        if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
+    except Exception as x: log(f"own comment skipped: {scrub(x)}", "WARN")
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
@@ -736,11 +781,12 @@ def trend_scout():
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
     try: DR.run("weekly")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
+    found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
     if not FAKE:
         try:
             after = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             from whatifs import drift as DR
-            for q in ["what if", "what would happen if", "science explained", "space facts"]:
+            for q in [x.strip() for x in str(S("SCOUT_QUERIES") or "").split("|") if x.strip()]:      # UPDATE 1 U3: the niche's own words, a cell
                 if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
                 DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
@@ -750,23 +796,31 @@ def trend_scout():
                 if ids:
                     v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json()
                     for x in v.get("items", []):
-                        api.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
-                                    "len": x["contentDetails"]["duration"]})
+                        found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
+                                      "len": x["contentDetails"]["duration"]})
             ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
-            for x in ch.get("items", []): api.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
-            api += _outliers()
+            for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
+            outl = _outliers()
         except Exception as e: log(f"youtube trend pull failed: {e}", "WARN")
         try:
             rss = requests.get("https://trends.google.com/trending/rss?geo=US", timeout=30).text
-            api.append({"google_trends_us": re.findall(r"<title>([^<]+)</title>", rss)[1:20]})
+            gtr = [{"google_trends_us": re.findall(r"<title>([^<]+)</title>", rss)[1:20]}]
         except Exception as e: log(f"google trends failed: {e}", "WARN")
-    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api[:40])), "Research now. Return the JSON only.",
+    small = []
+    try:                                                         # UPDATE 1 U2 (c): this week's hits of the small channels (the daily watch's tab; no request here)
+        if S("SMALL_WATCH_ON", bool):
+            from whatifs import smallwatch as SW; small = SW.scout_items()
+    except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
+    api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
+    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
               search=True, fake_key="research", temperature=0.3)
     wk = now_utc().strftime("%G-W%V"); rows = []
-    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": json.dumps(x.get("patterns", {}))[:900], "source": x.get("channel", "")})
-    for x in rep.get("rules_for_room", [])[:8]: rows.append({"week": wk, "kind": "rule", "item": x, "detail": "", "source": "trend scout"})
-    for x in rep.get("rising_angles", [])[:6]: rows.append({"week": wk, "kind": "angle", "item": x, "detail": "", "source": "trend scout"})
+    from whatifs import notdone as ND                            # UPDATE 1 U11: every technique filed carries its mark (by code): done by us / can do now / needs
+    def _pat(x): p = x.get("patterns", {}); return list(p.values()) if isinstance(p, dict) else [p]
+    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": json.dumps(x.get("patterns", {}))[:900], "source": x.get("channel", ""), "mark": ND.row_mark(_pat(x))})
+    for x in rep.get("rules_for_room", [])[:8]: rows.append({"week": wk, "kind": "rule", "item": x, "detail": "", "source": "trend scout", "mark": ND.label(*ND.mark(x))})
+    for x in rep.get("rising_angles", [])[:6]: rows.append({"week": wk, "kind": "angle", "item": x, "detail": "", "source": "trend scout", "mark": ND.CAN})
     crit = []
     for x in rep.get("platform_changes", [])[:8]:
         rows.append({"week": wk, "kind": "platform", "item": x.get("change", ""), "detail": x.get("severity", ""), "source": x.get("source", "")})
@@ -789,6 +843,19 @@ def trend_scout():
             except Exception as x: log(f"the policy alarm did not go - the finding stays untold, a paused tick tells him: {scrub(x)[:120]}", "ERROR")
         else: log("policy items already acted on before - no new pause")
     flush_log(); return rep
+
+SCOUT_ITEMS = 40             # the most items the weekly scout's model sees (as before: api[:40])
+
+def _scout_items(groups, n=SCOUT_ITEMS):
+    """UPDATE 1 U1: what the weekly scout's model sees - each source its share of the `n` items: one of each source in turn (the first of each, then the
+    second of each ...), so the 8 channels' outliers, the small channels' hits, the US science chart and Google Trends are never cut off behind the
+    40 search results (before: api[:40] with the searches first). A source with fewer items leaves its room to the others."""
+    lists = [list(g) for g in groups if g]; out = []; i = 0
+    while len(out) < n and any(i < len(g) for g in lists):
+        for g in lists:
+            if i < len(g) and len(out) < n: out.append(g[i])
+        i += 1
+    return out
 
 def _official(src):
     """v8.3: the channel is paused only for a policy change reported by an official YouTube / Google page (a search headline alone could be planted by anyone).
@@ -884,6 +951,16 @@ def learn():
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
+    try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
+    except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
+    except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
+    try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
+        from whatifs import smallwatch as SWT; SWT.run()
+    except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+    try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
+        from whatifs import coldstart as COLD; COLD.cold_tell()
+    except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
@@ -1209,21 +1286,67 @@ def m8_watch_upgrade(st):
     if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
     return done
 
-J3_TOLD = "From today your Shorts come in two new shapes: 'If this happened to you' and 'Your first day'. Nothing to do."      # REVIEW1 A6: what he is told of the move
+J3_TOLD = "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."      # REVIEW1 A6: what he is told of the move (PART B C: three shapes)
+J3_MIX = {"A": 42, "B": 25, "C": 33}      # PART B C, THE DECIDED MIX (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts): of every 12 Shorts A 5, B 3, C 4 (of 22: 9 / 6 / 7)
 
 def j3_short_formats(st):
-    """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes,
-    turn by turn - SHORT_SHARE_A and SHORT_SHARE_B to 50, SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their cells). Never runs twice: a share moved
-    after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
+    """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes -
+    SHORT_SHARE_A, _B and _C to the decided mix J3_MIX (PART B C: 42 / 25 / 33, which formats.short_pick's fair count turns into 5 / 3 / 4 of every 12
+    Shorts; whole stories only as the month's money carries them, rule h10), SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their
+    cells). Never runs twice: a share moved after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
     if str(S("JOB3_SHORTS_DONE") or "").strip(): return []
     was = ",".join(f"{k[len('SHORT_SHARE_'):]}={S(k)}" for k in ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"))
-    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_A", "50"); set_setting("SHORT_SHARE_B", "50")
+    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0")
+    for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
-    log("JOB 3: the Shorts are made in formats A and B, turn by turn, from now on (" + was + " before)")
+    log("JOB 3: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (" + was + " before)")
     try:      # REVIEW1 A6: one Decided row (the two screens; TWO_SCREENS_ON FALSE = the log line only, as before); it leaves by itself after INFORM_KEEP_H
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|job3_short_formats")
     except Exception as e: log(f"JOB 3: the Decided row was not written: {scrub(e)[:120]}", "WARN")
-    return ["SHORT_SHARE_A", "SHORT_SHARE_B"]
+    return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+J3_LEFT = {"A": 50, "B": 50, "C": 0, "S1": 0, "S2": 0, "S3": 0}      # THIRD PR T4: the shares the JOB 3 move left before format C existed (his live Sheet)
+
+def mix_c_move(st):
+    """ONE time (THIRD PR T4, C-f), with its own done cell MIX_C_DONE: the decided mix J3_MIX reaches a Sheet whose JOB 3 move already ran before
+    format C existed (his live Sheet: JOB3_SHORTS_DONE set, the shares A 50 / B 50) - written only while the shares stand exactly as that move left
+    them (J3_LEFT); a share he or the learner moved since is never overwritten (the done cell keeps what it found). On a Sheet whose JOB 3 move ran
+    with the mix (j3_short_formats), nothing to write. Waits while the JOB 3 move has not run. Never runs twice. Returns the cells written."""
+    if str(S("MIX_C_DONE") or "").strip() or not str(S("JOB3_SHORTS_DONE") or "").strip(): return []
+    now = {k: S("SHORT_SHARE_" + k, int) for k in J3_LEFT}; found = ",".join(f"{k}={v}" for k, v in now.items())
+    if now == dict(J3_LEFT, **J3_MIX):
+        set_setting("MIX_C_DONE", iso() + " the mix was already there"); return []
+    if now != J3_LEFT:
+        set_setting("MIX_C_DONE", iso() + " kept " + found); log(f"JOB 3 mix: the Shorts' shares were moved after the JOB 3 move ({found}) - kept, not overwritten"); return []
+    for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
+    set_setting("MIX_C_DONE", iso() + " was " + found)
+    log("JOB 3 mix: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (A 50 / B 50 before)")
+    try:      # as the JOB 3 move: one Decided row on the two screens, leaving by itself after INFORM_KEEP_H
+        if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|mix_c_move")
+    except Exception as e: log(f"JOB 3 mix: the Decided row was not written: {scrub(e)[:120]}", "WARN")
+    return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
+UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
+UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("14", "14.0")), ("SHORT_VOICE_BY_S", ("1.0", "1")))      # UPDATE 1 U3, U13, U16: moved only while left at the old default
+
+def update1_move(st):
+    """ONE time (UPDATE 1, its own done cell UPDATE1_DONE), in the manner of mix_c_move: the small-channel watch's switch and list reach his Sheet as
+    rows of their own, at their shipped values (a key his Sheet lacks is read at its default; written so he sees them and can add a channel) - a row he
+    already has is never overwritten; and OUTLIER_LAB_QUERY (the niche's words), SHORT_BED_UNDER_DB (14 -> 17) and SHORT_VOICE_BY_S (1.0 -> 0.4) move
+    only while they still hold the old default (a value he typed stays). The done cell keeps what it found. Never runs twice. Returns the cells written."""
+    if str(S("UPDATE1_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    for k in UPDATE1_CELLS:
+        if k not in have: set_setting(k, DEFAULTS[k][0]); done.append(k)
+    for k, olds in UPDATE1_FLIPS:
+        if have.get(k) in olds: set_setting(k, DEFAULTS[k][0]); done.append(k)
+    kept = [f"{k}={have[k]}" for k in UPDATE1_CELLS + tuple(k for k, _o in UPDATE1_FLIPS) if k in have and k not in done]
+    set_setting("UPDATE1_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; kept " + ",".join(kept) if kept else ""))
+    if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+    return done
+
+UPDATE1_FLIPS = UPDATE1_FLIPS + (("ELEVEN_MONTH_USD", ("6", "6.0")),)      # THE ONE PR V1 (13 Dec): the month's ElevenLabs stop 6 -> 10 on a Sheet still at 6 (a re-take counted on every narration: USD 7.36 to 9.36 a month)
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
 # (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache
@@ -2051,6 +2174,8 @@ def setup():
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
+    try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
+    except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

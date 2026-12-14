@@ -38,15 +38,18 @@ KINDS = {
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
-    **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep the present plan; "push_on" (plan): his panel line with Stop
+    **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "money", "budget"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
+    **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
+    **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
     **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
     **_kinds(INFORM, "money", "voice_month", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line", "part_quiet"),      # PART O O5n: "part_quiet" - a paid part made quiet, its Turn back on
@@ -69,6 +72,7 @@ def group(kind):
     return KINDS.get(kind, (CARD, "needs"))[1]
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
+    "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private",
@@ -86,6 +90,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money",      # the tools join part B (h2)
+    "old_private": "Old video kept private",      # REST W4
 }
 
 def title_of(ref, start=False):
@@ -111,7 +116,7 @@ def group_rows(g, now=None, limit=20):
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows = [r for r in store().rows("Owner_Actions")
-                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED"))
+                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
                 or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
                 or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
     return sorted(rows, key=lambda r: str(r.get("created") or ""), reverse=True)[:limit]
@@ -133,9 +138,192 @@ def asks(row):
     return any(str(v).strip().split(" ")[0].upper() not in _SEEN_VERBS for _l, v in btns if str(v).strip())
 
 def needs(rows=None):
-    """THE one definition of "Needs you": open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know."""
+    """THE one definition of "Needs you": open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
+    DASH1 L: never a row whose deadline passed more than CARD_LAPSE_H hours ago (`stale`): it no longer waits for him - the next tick closes it with nothing done."""
     rows = open_rows() if rows is None else [r for r in rows if r.get("status") in ("OPEN", "QUEUED")]
-    return [r for r in rows if r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r))]
+    return [r for r in rows if not stale(r) and (r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r)))]
+
+# ------------------------------------------------------------------ DASH1 L (the desk's ruling, 13 Dec 2026): A CARD THAT WENT STALE WHILE THE PIPELINE WAS NOT RUNNING LAPSES WITH NOTHING DONE
+LAPSED = "LAPSED"      # the status of a row closed by `lapse`: its default did not run; the row and what it concerned are kept
+LAPSE_WORDS = "lapsed: its time ended while the pipeline was not running, so nothing was done"      # the row's answer (what a late tap is told: `settled`)
+
+def stale(row, now=None):
+    """DASH1 L: is this open row's deadline more than CARD_LAPSE_H hours past (0 = off)? A running pipeline ticks several times a day and runs a due
+    default within hours; a row this late is one whose time ended while nothing ran (a pause, an outage) - a card he never saw live."""
+    if row.get("kind") in PROTECTIVE: return False                    # MEND3 M2: a protective card is never stale - never lapsed, never hidden from either screen
+    h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
+    return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
+
+AGE_KINDS = ("org_stuck", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026)
+
+def aged(row, now=None):
+    """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, a decision's Undo) older than CARD_OLD_DAYS days
+    (0 = off): it closes as LAPSED with nothing done - the decision stays in force, the stuck
+    item stays with its department (a later reminder is a new, current card)."""
+    d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
+    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
+
+def when(s):
+    """MEND3 M6/M7: a time on record as a UTC datetime, or None - "...Z" with or without fractions, "+00:00" or no zone (UTC, as the Sheet keeps it)."""
+    t = parse_iso(str(s or "").strip())
+    if t is None and str(s or "").strip():
+        try: t = dt.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+        except ValueError: return None
+    return t if t is None or t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+def too_old(row, now=None, keys=("created",)):
+    """MEND3 M6 (the desk's ruling, 13 Dec 2026): is this row older than CARD_OLD_DAYS days (0 = off), by the first of `keys` that reads as a time
+    (a card: "created"; a Short: "made", then "ts")? What is that old is never re-asked, posted, approved or merged by a sweep or a default; a row
+    with no readable time is never called old by a guess."""
+    d = S("CARD_OLD_DAYS", float); c = next((t for t in (when((row or {}).get(k)) for k in keys) if t), None)
+    return bool(d > 0 and c and (now or now_utc()) - c > dt.timedelta(days=d))
+
+PROTECTIVE = {"risk_gone"}      # MEND3 M2 (the desk's ruling, 13 Dec 2026; Duet R4): a protective default (the uploads close for a video gone from YouTube: reversible - an upload after
+#                                a real take-down is not) is never lapsed, renewed or hidden by the stale filter; late, it RUNS at the first tick, as before DASH1 (the lock alarm says so, with its undo tap)
+
+OLD_KIND = "old_private"      # REST W4 (the desk's design, 13 Dec 2026): a video a sweep or the HD gate passes over for its age (M6, M7) - ONE row, asked once; neither in DEFAULTS nor PROTECTIVE
+OLD_PUBLISH, OLD_KEEP = "OLDVID PUBLISH", "OLDVID KEEP"
+
+def old_hold(row, ref, now=None, keys=("created",), what="video"):
+    """REST W4: is the video `ref` (a film's episode id, a special's id, a Short's YouTube id) passed over because `row` is older than CARD_OLD_DAYS
+    (`too_old`) and his "Publish it" has not waived that for it? Passed over: he is asked once (`old_ask`). After his "Publish it" the caller sends it
+    down its own checked path, the same as a fresh one - the tap itself publishes nothing."""
+    if not too_old(row, now, keys) or old_waived(ref): return False
+    old_ask(ref, what); return True
+
+def old_waived(ref):
+    """REST W4: did he tap "Publish it" on the one row about this video?"""
+    return any(r.get("kind") == OLD_KIND and r.get("episode_id") == str(ref) and r.get("status") == "ANSWERED" and str(r.get("answer") or "").upper().startswith(OLD_PUBLISH)
+               for r in store().rows("Owner_Actions"))
+
+def old_ask(ref, what="video"):
+    """REST W4: ONE row a video, whatever became of it (key old_private|<ref>): which video, that it is kept private, Publish it / Leave it private.
+    No tap: it stays private and the row leaves by itself after CARD_OLD_DAYS (item 638). Never raises; the row id or ""."""
+    key = f"{OLD_KIND}|{ref}"
+    try:
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
+        d = S("CARD_OLD_DAYS", float); vid = title_of(ref, start=True)
+        txt = (f"{vid} was made more than {d:g} days ago, so it was not published by itself: it is kept private. "
+               f"Publish it: it goes through the same checks as a new {what} and goes up only if they pass. Leave it private: it stays private.")
+        return send(OLD_KIND, txt, [("Publish it", f"{OLD_PUBLISH} {ref}"), ("Leave it private", f"{OLD_KEEP} {ref}")], episode=str(ref), tier="week",
+                    default="it stays private", expires_h=d * 24, dedupe_key=key)
+    except Exception as e: log(f"the old {what} {ref} kept private was not told: {scrub(e)[:120]}", "WARN"); return ""
+
+def _old_answer(row, choice):
+    if str(choice).upper().startswith(OLD_PUBLISH): return "it goes through its checks at the next run and goes up only if they pass."
+    return "it stays private."
+register(OLD_KIND, on_answer=_old_answer)
+
+def renewable(row, now=None):
+    """DASH1 L (the desk's rule, 13 Dec 2026): a row whose deadline ended more than CARD_LAPSE_H hours ago (a pause, an outage) but whose card is younger
+    than CARD_OLD_DAYS days, of a kind whose silence does something (a default handler): what it is about is current - a checked video of the running
+    pipeline is never lost to an outage - so the next tick gives the same card a fresh window (its own length) instead of closing it. Older: it lapses."""
+    _ensure_handlers()
+    d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at")); h = S("CARD_LAPSE_H", float)
+    late = bool(h > 0 and c and t and row.get("kind") in DEFAULTS and row.get("kind") not in PROTECTIVE and not aged(row, now) and (now or now_utc()) - t > dt.timedelta(hours=h))
+    return late and d > 0 and (now or now_utc()) - c <= dt.timedelta(days=d)
+
+def renew(row, now=None):
+    """DASH1 L: the card of `renewable` gets its window again from now (expires - created, at least one hour); nothing runs, nothing is closed."""
+    now = now or now_utc(); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at"))
+    w = max(dt.timedelta(hours=1), (t - c) if c and t and t > c else dt.timedelta(hours=24))
+    store().update("Owner_Actions", "id", row["id"], {"expires_at": (now + w).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    why = f"it is younger than {S('CARD_OLD_DAYS', float):g} days"
+    log(f"{row['id']} ({row.get('kind')}): its time ended while the pipeline was not running; {why}, so it waits a fresh window")
+
+def lapse_words(row, now=None):
+    """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
+    if not aged(row, now) and (stale(row, now) or not too_old(row, now)): return LAPSE_WORDS      # MEND3 M5: a card lapsed by its age alone (M1) is told so
+    d = S("CARD_OLD_DAYS", float)
+    if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
+    return f"closed after {d:g} days with nothing done"
+
+def overdue(row, now=None):
+    """DASH1 L (4): is this row's deadline past? Its default runs at the next tick (or it lapses): both screens offer it no live tap and never say "in now"."""
+    t = parse_iso(row.get("expires_at")); return bool(t and (now or now_utc()) >= t)
+
+def tap_gone(row, now=None):
+    """REST W3: does an open row past its deadline show no live tap? Yes (`overdue`), except a protective row (PROTECTIVE): his tap on it always runs
+    (`answer`), so both screens keep its taps while it is open, beside the words of what happens with no tap."""
+    return overdue(row, now) and row.get("kind") not in PROTECTIVE
+
+def overdue_words(row, now=None):
+    """DASH1 L (4): what an open row past its deadline does, in his words - the line both screens show in place of its taps.
+    MEND3 M4 (Duet R9): the handlers are registered first (a paused tick's dash.publish had DEFAULTS empty) and the words follow the rules as they
+    will stand at the check they speak of: a protective default runs (M2); a kind whose silence acts runs, waits a fresh window or closes by the
+    card's age then (CARD_LAPSE_H, CARD_OLD_DAYS: M1); any other kind runs by CARD_LAPSE_H alone."""
+    from whatifs.manage import paused
+    _ensure_handlers()
+    now = now or now_utc(); t = parse_iso(row.get("expires_at")); d = str(row.get("default_action") or "it closes").strip().rstrip(".")
+    if not t: return ""
+    h = S("CARD_LAPSE_H", float); k = row.get("kind"); shut = "it closes with nothing done"; again = "it waits for you again for as long as it did at first"
+    acts = k in DEFAULTS and k not in PROTECTIVE; dd = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
+    old_at = c + dt.timedelta(days=dd) if acts and dd > 0 and c else None                    # after this moment the card's default never runs (M1)
+    if not paused():
+        if k in PROTECTIVE or not stale(row, now): return f"Its time ended {his_time(t)}: " + (shut if acts and too_old(row, now) else d) + " at the next check."
+        return f"Its time ended {his_time(t)}: " + (again if renewable(row, now) else shut) + " at the next check."
+    if h <= 0 or k in PROTECTIVE:
+        return f"Its time ended {his_time(t)}, while paused: " + (f"if you resume by {his_time(old_at)}, {d} at the first check; later {shut}." if old_at and now <= old_at
+                                                                   else f"{shut} at the first check after the pause." if old_at else f"{d} at the first check after the pause.")
+    by = min(t + dt.timedelta(hours=h), old_at) if old_at else t + dt.timedelta(hours=h)
+    renew_by = old_at if acts and old_at and old_at > by else None                            # renewable: a card no older than CARD_OLD_DAYS when he resumes
+    head = f"Its time ended {his_time(t)}, while paused: "
+    if now <= by: return head + f"if you resume by {his_time(by)}, {d} at the first check; " + (f"if you resume by {his_time(renew_by)}, {again}; later {shut}." if renew_by else f"later {shut}.")
+    if renew_by and now <= renew_by: return head + f"if you resume by {his_time(renew_by)}, {again}; later {shut}."
+    return head + f"{shut} at the first check after the pause."
+
+def lapse(rows, now=None, tell=True):
+    """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
+    kind, text and episode, the made video and the branch stay where they are. `tell`: ONE closed row "Old items closed" (both screens show it 48 hours as
+    a row closed by itself, the digest lists it once, then it leaves) - never a flood. Never raises; returns how many were closed."""
+    now = now or now_utc(); n = 0
+    for r in rows:
+        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
+        except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
+    if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
+    if n and tell:
+        from whatifs.manage import paused
+        late = any(not aged(r, now) and stale(r, now) for r in rows)    # DASH1 B2: a row closed by age alone was not "from before the pause" (MEND3: nor one of M1)
+        ends = sorted(t for t in (parse_iso(r.get("expires_at")) for r in rows if not aged(r, now) and stale(r, now)) if t)
+        a, b = (ends[0].astimezone(IST), ends[-1].astimezone(IST)) if ends else (None, None)      # REST W5: the days his answers were due, in his dates
+        span = ("" if not ends else f"on {a.day} {a:%b}" if a.date() == b.date() else f"{a.day}-{b.day} {b:%b}" if (a.year, a.month) == (b.year, b.month)
+                else f"{a.day} {a:%b}-{b.day} {b:%b}")                                  # short: the line stays whole in the dashboard's 90-character title
+        when = "from before the pause" if paused() else (f"due {span}" if span else "whose time had long passed")      # MEND3 M5 (b): "the pause" only while it stands
+        txt = (f"{n} old item{'s' if n != 1 else ''} {when if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
+               f"{'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed.")
+        try:
+            store().append("Owner_Actions", [{"id": _new_id(), "created": iso(now), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
+                                              "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(now), "answer": f"{SELF_CLOSED}: nothing was needed",
+                                              "channel": "self", "delivered_at": "", "dedupe_key": f"lapsed|{iso(now)}", "urgent": ""}])
+        except Exception as e: log(f"the line about the closed old items was not written: {scrub(e)[:120]}", "WARN")
+    return n
+
+def tap_words(row):
+    """DASH1 B1 (his word of 13 Dec 2026: taps "like candies which may change things i may not know about"): one plain line saying what each tap of
+    an idea, a stuck item or a decision changes, what it costs and what no tap means - read from the cells; "" for any other kind (its own text says it)."""
+    if not S("DASH_TIDY_ON", bool): return ""
+    try: btns = [(str(l), str(v).strip().upper()) for l, v in json.loads(row.get("buttons") or "[]")]
+    except Exception: return ""
+    lab = lambda verb, d: next((l for l, v in btns if v.startswith(verb)), d)
+    k = row.get("kind"); verbs = {v.split(" ")[0] for _l, v in btns}
+    if k == "idea" and "BUILD" in verbs:
+        try:
+            from whatifs.builds import est_inr
+            est = f"about Rs {est_inr():,.0f}, "
+        except Exception: est = ""
+        return (f"{lab('BUILD', 'Build it')}: the pipeline writes this change ({est}at most Rs {S('BUILD_MAX_USD', float) * S('USD_INR', float):,.0f}, from the month's "
+                f"build money) and it comes back to you as a card with Merge and Reject" + (": a small change goes in by itself 24 hours after its checks pass unless you tap Reject; "      # MEND3 M9 (a): builds.py 453
+                "a larger one waits for your Merge." if S("AUTO_MERGE_TWEAKS_ON", bool) else " before it goes in.") + f" {lab('PARK', 'Park')}: nothing is built; your words stay on record.")
+    if k == "org_stuck" and {"KEEP", "DROP"} <= verbs:
+        return (f"{lab('KEEP', 'Keep pushing')}: one more window for it (a Short that never went up is sent once more) and you are told again if it is still stuck; "
+                f"the tap itself costs nothing. {lab('DROP', 'Drop it')}: it is closed as your decision. No tap: nothing happens until you tap.")
+    if k == "risk_gone" and "RISK" in verbs:                                             # DASH1 L: a renewed late one says when it was found
+        return (f"Found {his_time(parse_iso(row.get('created')))}. {lab('RISK MINE', 'I deleted it')}: the uploads stay open. "
+                f"{lab('RISK CLOSE', 'Close the uploads now')}: no video goes up until you open them again; it costs nothing.") if parse_iso(row.get("created")) else ""
+    if k == "strategy" and "STRATEGY" in verbs:
+        return (f"{lab('STRATEGY UNDO', 'Undo')}: this decision, and any later one on the same setting, is taken back and no rule moves that setting for "
+                f"{S('STRATEGY_UNDO_FREEZE_DAYS', int)} days; it costs nothing. No tap: it stays.")
+    return ""
 
 def _on():
     return S("TWO_SCREENS_ON", bool)
@@ -572,6 +760,8 @@ def flush():
     return n
 
 
+UNDONE = "Not done: "      # THIRD PR T14 (Duet's F7): the first words of a handler's answer when his tap did NOT do what it asked (a refused push Start);
+#                            dash.route answers it as not done, with the words after it
 SETTLED = "That was already settled: "      # REVIEW1 A11: the first words of the answer to a late or second tap
 
 def settled(row):
@@ -579,7 +769,8 @@ def settled(row):
     st, a = str(row.get("status") or ""), str(row.get("answer") or "").strip().rstrip(".")
     try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == a), "")
     except Exception: label = ""
-    if st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
+    if st == LAPSED: what = "its time ended while the pipeline was not running, so it closed with nothing done" if not a or a.startswith("lapsed:") else "it " + a      # DASH1 L, B2
+    elif st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
     elif st == "EXPIRED": what = "it closed by itself; nothing was needed"
     elif a.startswith(SELF_CLOSED): what = "it " + a
     elif a.startswith("done: "): what = a[len("done: "):]
@@ -600,6 +791,9 @@ def answer(aid, choice, who="owner"):
                     or (row["kind"] == "duty" and str(r.get("dedupe_key") or "").split("|", 1)[-1] == tail))), None)
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
+    if stale(row) and not renewable(row) and row.get("kind") in DEFAULTS:      # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so;
+        #                                                                         MEND3 M3 (Duet R8): only a kind whose silence acts - any other tap (decided_post "Take it down") is his own act and runs
+        lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=lapse_words(row)))
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
@@ -614,13 +808,23 @@ def answer(aid, choice, who="owner"):
 
 
 def expire_defaults(now=None):
-    """Silence = the default. Runs the registered default and marks the row DEFAULTED (or EXPIRED when there is no default); a default that raised is opened again for the next tick (P2-M3)."""
+    """Silence = the default. Runs the registered default and marks the row DEFAULTED (or EXPIRED when there is no default); a default that raised is opened again for the next tick (P2-M3).
+    DASH1 L: a row whose deadline passed more than CARD_LAPSE_H hours ago is never defaulted: it LAPSES (`lapse`) - no default runs, one line says so."""
     _ensure_handlers()
-    now = now or now_utc(); st = store(); n = 0
+    now = now or now_utc(); st = store(); n = 0; old = []
     for r in st.rows("Owner_Actions"):
         if r.get("status") not in ("OPEN", "QUEUED"): continue
+        if aged(r, now): old.append(r); continue                     # DASH1 B2: no clock of its own and older than CARD_OLD_DAYS - closed with nothing done
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
+        if stale(r, now):                                            # DASH1 L: late past CARD_LAPSE_H - a young card waits again, an old one lapses
+            if renewable(r, now):
+                try: renew(r, now)
+                except Exception as e: log(f"the late card {r.get('id')} was not given a fresh window: {scrub(e)[:120]}", "WARN")
+            else: old.append(r)
+            continue
+        if r.get("kind") in DEFAULTS and r.get("kind") not in PROTECTIVE and too_old(r, now):      # MEND3 M1 (Duet R1): THE ONE PLACE defaults run - never for a card made more
+            old.append(r); continue                                                                  # than CARD_OLD_DAYS ago (a renewed card is judged again when its fresh window ends): it lapses
         status = "DEFAULTED" if r.get("default_action") else "EXPIRED"
         st.update("Owner_Actions", "id", r["id"], {"status": status, "answered_at": iso(), "answer": r.get("default_action") or ""})
         d = DEFAULTS.get(r.get("kind"))
@@ -631,11 +835,12 @@ def expire_defaults(now=None):
                 try: st.update("Owner_Actions", "id", r["id"], {"status": r.get("status"), "answered_at": r.get("answered_at") or "", "answer": r.get("answer") or ""})
                 except Exception as x: log(f"the card {r['id']} whose default failed was not opened again: {scrub(x)[:120]}", "WARN")
                 try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied. "      # FACE2 T2: the error's name is in the log line above
-                          "The message stays open: you can still answer it, and the default is tried again at the next run.", tier="now", urgent=True,
+                          "The message stays open and the default is tried again at the next run.", tier="now", urgent=True,      # MEND3 M9 (b): its card shows no taps once past its time
                           episode=r.get("episode_id") or None, dedupe_key=f"pipeline_stop|default|{r['id']}")
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
                 continue
         n += 1
+    if old: lapse(old, now)
     _default_alarms_gone(now)
     return n
 
@@ -651,7 +856,8 @@ def _default_alarms_gone(now=None):
             if a.get("status") not in ("OPEN", "QUEUED") or not k.startswith(pre): continue
             c = by.get(k[len(pre):])
             if not c or c.get("status") in ("OPEN", "QUEUED"): continue      # a card not on record is never closed by a guess; an open card keeps its alarm
-            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "you answered the message" if c.get("channel") not in ("", "self", None)
+            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "its message closed with nothing done, so the default was not tried again"      # MEND3 M5 (a)
+                   if c.get("status") == LAPSED else "you answered the message" if c.get("channel") not in ("", "self", None)
                    and not str(c.get("answer") or "").startswith("done: ") else "the message was settled")
             store().update("Owner_Actions", "id", a["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + why)[:120], "channel": "self"}); n += 1
     except Exception as e: log(f"the alarms of failed defaults were not closed: {scrub(e)[:120]}", "WARN")

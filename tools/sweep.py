@@ -693,7 +693,8 @@ def _strategy_of(core, ep, org=True):
     for k, v in (("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40")): core.set_setting(k, v)
     own = next((r for r in st.rows("Ladder") if r.get("id") == "SH" + ep[2:]), None)
     t0 = core.parse_iso((own or {}).get("posted")) or core.now_utc(); base = t0 - dt.timedelta(hours=20)
-    plan = [("S1", v) for v in (20, 30, 50, 80)] + [("S3", v) for v in (90, 120, 200, 400)] + [("S2", v) for v in (10, 10, 20, 20, 30, 30, 40, 300)]
+    plan = [("S1", v) for v in (20, 30, 50, 80)] + [("S3", v) for v in (90, 120, 200, 400)] + [("S2", v) for v in (5, 5, 10, 10, 10, 10, 20, 300)]      # THIRD PR T8 (WS7, C-c):
+    #   S2 at a median 8.5 times under the others (10 against 85): a gap eight Shorts can tell (strategy.gap_need 7) - the old plant (25 against 85) needs 22
     st.append("Ladder", [{"id": f"SW{ep[-8:]}{i:02d}", "format": f, "posted": core.iso(base + dt.timedelta(hours=i)), "state": "POSTED", "evidence": "measured",
                           "first": _j.dumps({"days": 3, "engaged": v})} for i, (f, v) in enumerate(plan)])
     p = []

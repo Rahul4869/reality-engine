@@ -397,27 +397,60 @@ STALL_KEY = "pipeline_stop|stall|"
 MADE = PASSED + ("HOLD_QC", "HELD_BY_OWNER", "STUCK_PRIVATE")      # a long video that was made (uploaded or waiting with its film)
 STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds already told him why no long video starts (the ladder's Make it anyway; the month's money)
 
+def _made_at(r):
+    """DUET 20 (8): when this long video was MADE - its `uploaded_at`, written only by its upload (episode.py, the column's one writer); None for a
+    row not in MADE or never uploaded (a film held at QC is in PRODUCING instead). Never `updated`: the packaging check, the swap judge and
+    recover_stuck rewrite it on an old row with no new video, which closed a stall alarm falsely and opened a second one for the same stall.
+    UPDATE2 D6 (20D finding 6): a MADE row uploaded before that stamp existed (no `uploaded_at`, a `yt_id`) falls back as earn.py does - its
+    `public_at`, then its `slot_et` (the old key's own fallback; still never `updated`, for the reason above) - never "never made"."""
+    if r.get("status") not in MADE: return None
+    t = parse_iso(r.get("uploaded_at"))
+    return t or (parse_iso(r.get("public_at")) or parse_iso(r.get("slot_et")) if str(r.get("yt_id") or "").strip() else None)
+
+def _money_stops(rows, now):
+    """DUET 20 (9): was the month's money stop told THIS month (BUDGET_MAIL_MONTH, or its alarm money_stop|<month> in any state - answered, lapsed)
+    and does the month's money still hold a new long video back (governor.can_start_episode refused for money)? Then nothing starts until the 1st
+    or his tap, and the stall alarm is not sent. A refusal that cannot be read counts as still holding."""
+    mk = now.strftime("%Y-%m")
+    if str(S("BUDGET_MAIL_MONTH") or "") != mk and not any(str(r.get("dedupe_key") or "") == f"money_stop|{mk}" for r in rows): return False
+    try:
+        from whatifs import governor as G
+        ok, why = G.can_start_episode(); return not ok and G.start_reason(why) == "money"
+    except Exception as e: log(f"the stall check: the month's money was not read ({scrub(e)[:100]}) - its money alarm stands", "WARN"); return True
+
+def _count_met(slot, now):
+    """UPDATE2 D2 (20D finding 2): was this slot not due by design - its month's long videos all made? For a slot of this month the governor's
+    own door answers (can_start_episode refused for 'count', its make-up room counted); for a slot of an earlier month, that month's count
+    against the month's maximum. Then nothing starts until the next month and "tries again at every run" would be false. A read that fails
+    counts as not met: the stall alarm stands."""
+    try:
+        from whatifs import governor as G
+        if slot.strftime("%Y-%m") != now.strftime("%Y-%m"): return G.long_videos_this_month(slot) >= G.max_long_videos()
+        ok, why = G.can_start_episode(); return not ok and G.start_reason(why) == "count"
+    except Exception as e: log(f"the stall check: the month's count was not read ({scrub(e)[:100]}) - the stall alarm stands", "WARN"); return False
+
 def stall(st=None, now=None):
     """TOOLS PART B W12 (REVIEW1 area 3 no. 12): a stall reaches him ONCE. A long video was due (a slot passed in the last STALL_DAYS days), none
     was made in those days and none is in the making, the pipeline is not paused, and no open card already says why (STALL_TOLD_BY): ONE alarm
-    "Production stopped" (key pipeline_stop|stall|<the newest made video's time>: the stall's own start) - never a second for that stall, whatever
+    "Production stopped" (key pipeline_stop|stall|<the newest made video's upload time, _made_at>: the stall's own start) - never a second for that stall, whatever
     its state and however many slots it misses. When a long video is in the making or made again, an open stall alarm closes by itself
     (notify.close_key); a later stall starts from a newer made video, so it is a new key. Never raises. Returns the alarm's id, or ''."""
     from whatifs import notify as NT
     try:
         st = st or store(); now = now or now_utc(); since = now - dt.timedelta(days=STALL_DAYS); eps = st.rows("Episodes")
-        made = any(r.get("status") in MADE and (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) or now) >= since for r in eps)
+        made = any(t is not None and t >= since for t in map(_made_at, eps))      # DUET 20 (8): the upload's own stamp, never `updated`
         if made or _in_production(st, now):
             if any(r.get("status") in ("OPEN", "QUEUED") and str(r.get("dedupe_key") or "").startswith(STALL_KEY) for r in st.rows("Owner_Actions")):
                 NT.close_key(STALL_KEY, "a long video is in the making again", prefix=True)
             return ""
         if not any((parse_iso(r.get("updated")) or now) < since for r in eps): return ""      # the pipeline made no long video before these days: nothing has stopped
         from whatifs.manage import next_slots, paused
-        slot = next((s for s in next_slots(1, after=since) if s < now), None)
+        slot = next((s for s in next_slots(7, after=since) if s < now and not _count_met(s, now)), None)      # UPDATE2 D2: a slot of a month whose count is met was not due
         if slot is None or paused(): return ""
-        last = max((t for t in (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) for r in eps if r.get("status") in MADE) if t), default=None)
+        last = max((t for t in (_made_at(r) for r in eps) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
-        if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        if any(r.get("dedupe_key") == key or (str(r.get("dedupe_key") or "").startswith(STALL_KEY) and r.get("status") in ("OPEN", "QUEUED")) for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        if _money_stops(rows, now): return ""                       # DUET 20 (9): the month's money alarm told him why; "tries again at every run" would be a false cause
         return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
                        "The pipeline tries again at every run, and this message closes by itself when a video is in the making (Seen closes it now). Anything that needs you "
                        "is a card of its own on your list.", tier="now", dedupe_key=key)

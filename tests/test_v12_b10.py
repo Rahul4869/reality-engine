@@ -975,7 +975,7 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     st.d["Takeaways"] = []; rows = FR.check(st, now=N10); assert not _reds(rows) and "Takeaways: not yet" in [r["line"] for r in rows]
     monkeypatch.delitem(core.DEFAULTS, "RESTYLE_ID_EST_INR"); rows = FR.check(st, now=N10); assert not _reds(rows) and "the identity unit: not in this build" in [r["line"] for r in rows]
     # group 7 (a reading, typed with step 11; REV2 16 c): the seed is on the Sheet after setup; a duty due tomorrow is LISTED and the result is GREEN
-    assert len(st.rows("Duties")) == 4 and [r["date"] for r in st.rows("Duties") if r["cells"]] == ["2027-01-01"]
+    assert len(st.rows("Duties")) == 5 and [r["date"] for r in st.rows("Duties") if r["cells"]] == ["2027-01-01"]      # THIRD PR (the desk, 12 Dec 2026): + GitHub two-factor sign-in (pin moved BY DESIGN)
     st.append("Duties", [{"date": "2026-11-03", "what": "plant the tomorrow duty", "where": "nowhere", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
     rows = FR.check(st, now=N10); lines7 = [r["line"] for r in rows if r["group"] == 7]
     assert not _reds(rows) and "due 2026-11-03: plant the tomorrow duty" in lines7 and "waits for: first_weekly" in " ".join(lines7), lines7
@@ -1159,10 +1159,10 @@ def test_a_duty_whose_date_code_cannot_read_is_named_not_silent(tmp_path):
     assert any("1 Jan 2027" in r["line"] and "cannot be read" in r["line"] and r["ok"] for r in out)
 
 def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
-    st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 4 and DUT.seed(st, _d(2026, 11, 29)) == 0
+    st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 5 and DUT.seed(st, _d(2026, 11, 29)) == 0      # THIRD PR (the desk, 12 Dec 2026): + GitHub two-factor sign-in, setup + 30 days (pin moved BY DESIGN)
     rows = {r["date"]: r for r in st.rows("Duties")}
     assert rows["2027-01-01"]["cells"] == CELLS11 and "Flash" in rows["2027-01-01"]["what"] and rows["2027-02-27"]["every"] == "90", sorted(rows)       # the runner's price: setup day + 90
-    assert {r["date"] for r in st.rows("Duties")} - {"2027-01-01", "2027-02-27"} == {"after:first_e_ticket+EXEC_VERIFY_DAYS", "after:first_weekly+7"}
+    assert {r["date"] for r in st.rows("Duties")} - {"2027-01-01", "2027-02-27", "2026-12-29"} == {"after:first_e_ticket+EXEC_VERIFY_DAYS", "after:first_weekly+7"}
     assert not any(re.search(r"10 Jan|1 Feb|2027-01-10|2027-02-01", json.dumps(r)) for r in st.rows("Duties")), "no date of his own is in the seed (MISS B 313: the launch session reads each from its page)"
     import whatifs.manage as MG
     assert "DUT10.sweep()" in inspect.getsource(MG.tick) and "DUT10.seed(st)" in inspect.getsource(MG.setup), "the tick sweeps and setup seeds"
@@ -1875,7 +1875,7 @@ def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
     # the command itself: no WI_FAKE and a (useless) key in the environment - it sets fake mode itself, makes the two videos, prints the two paths and DEMO: GREEN
     out = tmp_path / "demo"; t0 = time.time()
     r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(out)], env={**_env_without("WI_FAKE", "WI_WORK", "WI_SMALL"), "FAL_KEY": "useless-key"},
-                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+                       cwd=ROOT, capture_output=True, text=True, timeout=2400)      # THE ONE PR: was 900 s - two whole fake films; a busy machine took it past 15 min (no test depends on machine speed)
     lines = r.stdout.strip().splitlines(); took = time.time() - t0
     assert r.returncode == 0 and lines[-1] == "DEMO: GREEN", (r.returncode, "seconds", round(took), lines[-4:], r.stderr[-300:])
     big, small = out / "long_video.mp4", out / "short.mp4"

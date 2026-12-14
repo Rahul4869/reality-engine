@@ -21,17 +21,26 @@ def prepare(out: str) -> None:
         except OSError: pass
     os.makedirs(out, exist_ok=True)
 
+def own_sheet() -> None:
+    """The demo's own Sheet (fake mode): set up as a new owner's, then its cells: no voice pick to wait for; no Short with numbers to wait for (the
+    ladder has its own rehearsal); THIRD PR: no whole-story Short (format C, about 2:20). The first Short of a Sheet is drawn by its id (formats.short_pick),
+    so a third of the minutes drew C, longer than the demo's small long video (tests/test_v12_b10.py: one long video and one Short). The rehearsal
+    makes the whole story; the owner's own Sheet keeps its share."""
+    from whatifs.core import set_setting
+    from whatifs import manage as MG
+    MG.setup(); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
+
 def run(out: str) -> dict:
     """Make ONE long video and ONE Short (the paths the rehearsal walks, on a Sheet of their own in fake mode), copy them to `out`, print their two paths and
     `DEMO: GREEN` - or `DEMO: RED - <why>` and exit 1. Returns {long, short} (the copies) and {work_long, work_short} (the files in the work folder)."""
-    from whatifs.core import FAKE, set_setting, now_utc
+    from whatifs.core import FAKE, now_utc
     if not FAKE: print("DEMO: RED - the demo runs in fake mode only"); raise SystemExit(1)
     from tools.rehearsal import ToneVoice
     import whatifs.voice as V
-    from whatifs import manage as MG, episode as EP, shorts2 as SH
+    from whatifs import episode as EP, shorts2 as SH
     real = V.KokoroBackend; V.KokoroBackend = lambda blend: ToneVoice()
     try:
-        MG.setup(); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE")          # no voice pick to wait for; no Short with numbers to wait for (the ladder has its own rehearsal)
+        own_sheet()
         from whatifs.org import craftbook as CARDS; CARDS.seed()          # FX-G2: the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); this call goes to EP.produce directly, on a Sheet of its own
         r = EP.produce((now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         s = SH.run(force=True, publish=False)

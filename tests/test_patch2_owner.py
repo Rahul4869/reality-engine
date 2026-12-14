@@ -14,6 +14,10 @@ def _desk_idea(n):
     """An idea row as the desk writes it (whatifs/org/desk.py 517): 300 characters of his line in its text, 500 in its key."""
     return NT.send("idea", f"Build this? {LINE[:300]}", TAPS, tier="week", dedupe_key=f"idea|desk{n}|" + json.dumps({"spec": LINE, "kind": "feature"}))
 
+def _tap(aid):
+    """DASH1 B1: the plain line a card offered with its taps carries AFTER the words the tap builds (what each tap does, costs, and what no tap means)."""
+    return " " + NT.tap_words(next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid))
+
 def _build_calls(monkeypatch):
     """Every build a tap starts, as (kind, words) - whatever road starts it (route's own, or the row's handler: both import builds.request_build)."""
     import whatifs.builds as BD
@@ -28,10 +32,10 @@ def test_an_idea_card_on_the_page_shows_the_words_its_tap_builds(monkeypatch, se
     setting("TWO_SCREENS_ON", "TRUE")
     aid = _desk_idea(7)
     card = next(c for c in DS._groups(True)["inputs"] if c["id"] == aid)
-    assert card["text"] == f"Build this? {LINE}" and card["verbs"] == {"Build it": f"ACT|{aid}|0", "Not now": f"ACT|{aid}|1"}, card
+    assert card["text"] == f"Build this? {LINE}{_tap(aid)}" and card["verbs"] == {"Build it": f"ACT|{aid}|0", "Not now": f"ACT|{aid}|1"}, card      # DASH1 B1: the words, whole, then the tap line
     calls = _build_calls(monkeypatch)
     assert DS.route(card["verbs"]["Build it"]) == (True, "build started")
-    assert calls == [("feature", LINE)] and card["text"] == f"Build this? {calls[0][1]}", calls
+    assert calls == [("feature", LINE)] and card["text"] == f"Build this? {calls[0][1]}{_tap(aid)}", calls
     assert all(c["id"] != aid for c in DS._groups(True)["inputs"])                                          # answered: the card is gone
 
 
@@ -50,9 +54,10 @@ def test_the_older_docket_shows_the_words_its_idea_tap_builds(monkeypatch, setti
         card = cards[aid]; calls.clear()
         assert card["verbs"]["Build it"] == f"ACT|{aid}|0" and card["title"] == card["why"][:90], card
         assert DS.route(card["verbs"]["Build it"]) == (True, "build started") and len(calls) == 1, calls
-        assert card["why"] in (calls[0][1], f"Build this? {calls[0][1]}"), (len(card["why"]), len(calls[0][1]))
-    assert cards[keyed]["why"] == f"Build this? {LINE}" and len(cards[keyed]["why"]) == 512
-    assert cards[own]["why"] == calls[0][1] and len(cards[own]["why"]) == 1230
+        words = card["why"][:len(card["why"]) - len(_tap(aid))]; assert card["why"].endswith(_tap(aid))      # DASH1 B1: the words, whole, then the tap line
+        assert words in (calls[0][1], f"Build this? {calls[0][1]}"), (len(words), len(calls[0][1]))
+    assert cards[keyed]["why"] == f"Build this? {LINE}{_tap(keyed)}" and len(cards[keyed]["why"]) == 512 + len(_tap(keyed))
+    assert cards[own]["why"] == calls[0][1] + _tap(own) and len(cards[own]["why"]) == 1230 + len(_tap(own))
 
 
 # ------------------------------------------------------------------ O3: one unread record keeps the other; the unknown one is neither done nor told

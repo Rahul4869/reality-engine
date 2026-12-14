@@ -31,7 +31,7 @@ def test_d2_his_good_his_silence_and_the_sweep_send_nothing_when_a_look_could_no
     for sid, how in (("SH209912120911", "good"), ("SH209912120912", "silence"), ("SH209912120913", "sweep")):
         n = _eye_short(monkeypatch, setting, sid); _void_look(sid); card = _cards(sid, "special_ready")[0]
         if how == "good": said = NT.answer(card["id"], f"SPECIAL GOOD {sid}")
-        elif how == "silence": NT.expire_defaults(core.now_utc() + dt.timedelta(hours=80)); said = _cards(sid, "special_ready")[0]["status"]
+        elif how == "silence": NT.expire_defaults(core.parse_iso(card["expires_at"]) + dt.timedelta(minutes=1)); said = _cards(sid, "special_ready")[0]["status"]      # DASH1 L: at its own end (80 h with no tick = a card the pause left, never posted by itself)
         else: core.store().update("Owner_Actions", "id", card["id"], {"status": "DEFAULTED"}); said = SP.ready_sweep()
         assert n == {"youtube": 0, "instagram": 0, "facebook": 0}, (how, n, said)                                   # FAILED before: posted on all three
         row = _row(sid); assert row["status"] == "HELD (short_look)" and SH._kept(row) and not row["yt_id"], (how, row["status"])      # kept: it costs the month no Short
@@ -69,7 +69,7 @@ def test_d1_post_it_is_his_word_over_a_judgement_only_asked_again_at_the_moment_
     def kept(sid, void):
         n = _eye_short(monkeypatch, setting, sid)
         st.update("Specials", "id", sid, {"status": "FILE_HELD (short_stranger)", "checks": ""}); NT.close_key(f"special|{sid}", "kept")
-        st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_stranger", "status": "FAIL", "evidence": "a stranger did not get it"}])
+        st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_stranger", "status": "FAIL", "evidence": "A stranger who saw only the film did not get it"}])      # DUET 20 (3): the judge's own first words (pin moved BY DESIGN)
         if void: _void_look(sid)
         return n
     n = kept("SH209912120941", void=True)

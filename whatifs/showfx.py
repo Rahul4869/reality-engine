@@ -5,7 +5,7 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw
 from whatifs.core import S, log
-from whatifs.media import font
+from whatifs.media import font, caps_px      # THIRD PR T7: the capitals floor
 
 def _tags(u): return [str(x).upper() for x in (u.get("show") or [])]
 
@@ -83,7 +83,7 @@ class ShowOverlay:
         self.portraits = {k: cv2.resize(v, (int(v.shape[1] * ph / v.shape[0]), ph)) for k, v in (portraits or {}).items() if v is not None}
     def active(self): return bool(self.recon or self.hud or self.cups or self.meter_on or self.hero or self.kinds or self.portraits)
     def _f(self, px):
-        px = max(10, int(px * self.s))
+        px = max(10, int(px * self.s), caps_px(self.H))      # THIRD PR T7: never under the long video's capitals floor
         if px not in self._font: self._font[px] = font(px)
         return self._font[px]
     def _glitches(self):
@@ -183,9 +183,11 @@ def show_qc(units, plan, cups=None):
         if c["t"] < 30.0: out.append(("teacup_early", f"teacup at {c['t']}s"))
     return out
 
+RED_SWING = 0.10        # a red change is a flash only when the red share of the frame moves this much across the 25 % line (the luminance guard's 10 % of full scale)
+
 def photosensitivity(path, max_flash=3, step=1):
     """Measured on the finished master: luminance flashes per second (a flash = an opposing pair of changes of >= 10 % of full scale in mean luminance)
-    and large-area red flashing (a red-dominant frame share above 25 % alternating within a second). Returns [(code, detail, t)]."""
+    and large-area red flashing (a red-dominant frame share above 25 % alternating within a second, each change moving the share RED_SWING or more). Returns [(code, detail, t)]."""
     cap = cv2.VideoCapture(path); fpsv = cap.get(cv2.CAP_PROP_FPS) or 30; lum, red = [], []; k = 0
     while True:
         ok, fr = cap.read()
@@ -201,8 +203,18 @@ def photosensitivity(path, max_flash=3, step=1):
     for i in flashes:
         if sum(1 for x in flashes if i <= x < i + n) > max_flash: out.append(("photosensitive_flash", f"more than {max_flash} flashes in one second near {i / n:.1f}s", round(i / n, 1))); break
     rd = [1 if r > 0.25 else 0 for r in red]
+    turns, a = [], 0                                    # DUET job 7: a change counts only when the red share really moves (RED_SWING of the frame) across its line - a still red picture drifting round 25 % never flashes
+    while a < len(rd):
+        b = a
+        while b < len(rd) and rd[b] == rd[a]: b += 1
+        if b < len(rd):
+            c = b
+            while c < len(rd) and rd[c] == rd[b]: c += 1
+            hi, lo = (red[a:b], red[b:c]) if rd[a] else (red[b:c], red[a:b])
+            if max(hi) - min(lo) >= RED_SWING: turns.append(b)
+        a = b
     for i in range(0, max(0, len(rd) - n)):
-        if sum(1 for j in range(i + 1, i + n) if rd[j] != rd[j - 1]) >= 4: out.append(("red_flash", f"large-area red flashing near {i / n:.1f}s", round(i / n, 1))); break
+        if sum(1 for j in turns if i < j < i + n) >= 4: out.append(("red_flash", f"large-area red flashing near {i / n:.1f}s", round(i / n, 1))); break
     return out
 
 def audio_drop(master, units, out_dir, ep):

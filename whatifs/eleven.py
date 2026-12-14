@@ -28,10 +28,11 @@ DOC_VOICES = ("Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", 
 CLOSEST = {"Brian": ("Roger", "George", "Daniel"), "Chris": ("Eric", "Will", "Liam"), "George": ("Daniel", "Brian", "Roger"), "Roger": ("Brian", "George", "Bill"),
            "Liam": ("Will", "Eric", "Chris"), "Alice": ("Laura", "Sarah", "Matilda"), "Jessica": ("Laura", "Sarah", "Matilda"), "Lily": ("Alice", "Laura", "Sarah")}
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
-MOOD = {"A": "Cinematic instrumental underscore for a short science story: a slow mysterious pulse that builds tension, then awe; minor key; "
-             "steady and unobtrusive so a voice can speak over it; no vocals",
-        "B": "Tense instrumental underscore: calm at first, then tightening steadily with a ticking pulse; minor key; steady and unobtrusive so a "
-             "voice can speak over it; no vocals"}
+MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
+             "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
+        "B": "Beat-led tense instrumental underscore: a dry ticking pulse of drums, plucked notes and short bass notes, calm at first, then tightening "
+             "steadily; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals"}      # UPDATE 1 U13: hits are drier (a held-note bed under 5 of 20 hits, 15 of 24 non-hits)
+KEEPS = {"C": "A"}      # PART B C (the desk's ruling 2, 12 Dec): a format that never buys a sound - the whole story takes the pieces kept for A's mood
 SOUND = {"rise": "A cinematic riser that swells and builds tension upward into an impact; no music, no voices",
          "hit": "A deep cinematic boom hit with a heavy wooden gavel strike and a short ringing tail; no music, no voices"}
 
@@ -149,7 +150,7 @@ def speakers(blend, speaker_blends, seed):
     f = _forced()
     if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|"):
         from whatifs import formats as FMT
-        v = (f[2] if f and f[2] else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() == "A" else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE
+        v = (f[2] if f and f[2] else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() in ("A", "C") else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE      # PART B C: the whole story speaks in A's voice
         return {str(k).upper(): v for k in list(roles) + ["NARRATOR"]}
     out = {}
     for role, b in roles.items():
@@ -402,8 +403,10 @@ def voice_need_usd():
     try:
         from whatifs import governor as G, shorts2 as SH, formats as FMT
         sh = max(0, S("SHORTS_PER_MONTH", int) - SH.made_this_month()); lg = max(0, G.max_long_videos() - G.long_videos_this_month())
-        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS)
-        return (sh * chars(top) + lg * chars(S("RUNTIME_MAX_SEC", float))) / 1000.0 * usd_1k(model_id())
+        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS if f != "C")      # THIRD PR (a join red, C x TV V3): every Short at the longest of the others,
+        mix = FMT.plan_shares(); tot = float(sum(mix.values()) or 1); c = float(mix.get("C") or 0) / tot      # as before format C; only the whole stories
+        per = (1 - c) * chars(top) + c * chars(float(FMT.short_len("C")[1]))       # the month's plan carries at C's longest (C at 0 had kept every sound piece unbought)
+        return (sh * per + lg * chars(S("RUNTIME_MAX_SEC", float))) / 1000.0 * usd_1k(model_id())
     except Exception as e:
         log(f"the voice's need this month was not read ({scrub(e)[:100]}): no sound is bought", "WARN"); return float("inf")
 
@@ -588,6 +591,13 @@ def _bucket(kind, sec):
     if kind == "music": return int(max(1, math.ceil(float(sec) / 60.0 - 1e-9)) * 60)      # fal bills music by the started minute
     return round(max(0.5, math.ceil(float(sec) * 2 - 1e-9) / 2.0), 1)
 
+def music_buckets(fmt, seconds):
+    """THIRD PR T11 (the desk, 12 Dec 2026): every music bed a Short of format `fmt` can take - the bucket of `seconds` and of EVERY length its band
+    reaches (formats.short_len; fal bills music by the started minute: a B Short of 50-64 s takes a 60 s or a 120 s bed). Its length is never cut for it."""
+    from whatifs import formats as FMT
+    lo, hi = FMT.short_len(fmt)
+    return sorted({_bucket("music", seconds), *range(_bucket("music", lo), _bucket("music", hi) + 1, 60)})
+
 def _price(kind, bucket):
     return bucket / 60.0 * S("PRICE_ELEVEN_MUSIC_USD_MIN", float) if kind == "music" else bucket * S("PRICE_ELEVEN_SFX_USD_S", float)
 
@@ -603,19 +613,28 @@ def _need(total, sounds):
 def sound_inr(fmt, seconds):
     """A Short's line in the cost model while the library still buys (it holds fewer than ELEVEN_SOUND_VARIANTS of a kind): the pieces it would buy,
     at most its share of the month's sound money (ELEVEN_SOUND_USD_MONTH over SHORTS_PER_MONTH) - the month never buys more than that cap, so twelve
-    Shorts are never counted as twelve minutes of music. 0 once the library holds what this Short needs."""
+    Shorts are never counted as twelve minutes of music. 0 once the library holds what this Short needs. THIRD PR T11: its music at every length its
+    format's band reaches (music_buckets), so a format lacks while any bed it can take lacks a piece."""
     if not sound_on() or fmt not in MOOD: return 0.0
     from whatifs import shortab as AB
-    need = [("music", _bucket("music", seconds)), ("rise", _bucket("rise", AB.RISE_S)), ("hit", _bucket("hit", AB.HIT_S))]
+    need = [("music", b) for b in music_buckets(fmt, seconds)] + [("rise", _bucket("rise", AB.RISE_S)), ("hit", _bucket("hit", AB.HIT_S))]
     usd = sum(_price(k, b) for k, b in need if len(_rows(k, fmt, b)) < S("ELEVEN_SOUND_VARIANTS", int))
     return min(usd, S("ELEVEN_SOUND_USD_MONTH", float) / max(1, S("SHORTS_PER_MONTH", int))) * S("USD_INR", float)
 
+def _name(kind, mood, bucket, seed): return f"sound_{kind}_{mood}_{str(bucket).replace('.', '_')}_{_tag(seed)}.wav"
+
 def _load(row, sr):
-    p = os.path.join(WORK, "_sound_lib", os.path.basename(str(row["file"]).replace("drive:", "")))
+    """DUET 20 (13): a row's file is "drive:<id>", or "drive:<id>#<name>" when Drive's id is not the piece's own name (live): the copy in the work
+    folder keeps the name, Drive is asked by the id."""
+    fid, _, nm = str(row["file"]).replace("drive:", "").partition("#")
+    p = os.path.join(WORK, "_sound_lib", os.path.basename(nm or fid))
     if not os.path.exists(p):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         from whatifs import publish as PUB
-        PUB.drive_download(str(row["file"]).replace("drive:", ""), p)
+        PUB.drive_download(fid, p)
+    return _read(p, sr)
+
+def _read(p, sr):
     import soundfile as sf
     a, r = sf.read(p, dtype="float32")
     if a.ndim > 1: a = a.mean(1)
@@ -637,16 +656,18 @@ def _buy(kind, mood, bucket, seed, sr):
     try:
         a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr)
         if a.size < int(0.4 * sr) or float(np.abs(a).max()) < 1e-3: raise RuntimeError("an empty or silent piece")
+    except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
+    try:                                                                # DUET 20 (13): from here the paid piece is never dropped - it plays in this Short
         import soundfile as sf
-        name = f"sound_{kind}_{mood}_{str(bucket).replace('.', '_')}_{_tag(seed)}.wav"
+        name = _name(kind, mood, bucket, seed)
         d = os.path.join(WORK, "_sound_lib"); os.makedirs(d, exist_ok=True); p = os.path.join(d, name); sf.write(p, a, sr, subtype="PCM_16")
         from whatifs import publish as PUB
-        fid = PUB.drive_upload(p, name)[0]
-        if fid != name: os.replace(p, os.path.join(d, os.path.basename(str(fid))))
-        safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}", "seconds": round(a.size / sr, 2),
-                                       "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}])
-        return a
-    except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
+        fid = str(PUB.drive_upload(p, name)[0])
+        if not safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}" + ("" if fid == name else f"#{name}"),
+                                              "seconds": round(a.size / sr, 2), "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}]):
+            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN")
+    except Exception as e: log(f"the {kind} bought plays in this Short, but the library could not keep it ({scrub(e)[:160]})", "WARN")
+    return a
 
 def piece(kind, mood, bucket, seed, sr=48000):
     """A piece of the library for this Short: looked up BEFORE anything is bought; a new one is bought only while the library holds fewer than
@@ -655,6 +676,10 @@ def piece(kind, mood, bucket, seed, sr=48000):
     mine = [r for r in rows if _tag(seed) in str(r.get("file"))]                # this Short's own piece (a remake buys nothing again)
     if mine:
         try: return _load(mine[-1], sr)
+        except Exception as e: log(f"this Short's {kind} could not be read again ({scrub(e)[:120]})", "WARN")
+    own = os.path.join(WORK, "_sound_lib", _name(kind, mood, bucket, seed))      # DUET 20 (13): bought in this work folder, its row or its Drive copy not written
+    if not mine and os.path.isfile(own):
+        try: return _read(own, sr)
         except Exception as e: log(f"this Short's {kind} could not be read again ({scrub(e)[:120]})", "WARN")
     from whatifs import governor as G      # hook (the tools join part B, h2 + h7): a yield stops BUYING, never playing a kept piece - the first piece of a kind only while the Shorts' music is on, a variety piece only while the month's sound line holds its price
     if len(rows) < max(1, S("ELEVEN_SOUND_VARIANTS", int)) and G.tool_on("short_music") and (not rows or (G.tool_on("sound_variety") and _price(kind, bucket) <= G.variety_left_usd() + 1e-9)):
@@ -665,6 +690,23 @@ def piece(kind, mood, bucket, seed, sr=48000):
     try: return _load(r, sr)
     except Exception as e: log(f"a kept {kind} could not be read ({scrub(e)[:120]})", "WARN"); return None
 
+def kept_piece(kind, mood, bucket, seed, sr=48000):
+    """PART B C: a piece the library ALREADY holds for `mood` - of this bucket first, else of any - chosen by the Short's id; NEVER bought. None = none kept."""
+    from whatifs.core import safe_rows
+    rows = _rows(kind, mood, bucket) or [r for r in safe_rows("Sound_Library") if r.get("kind") == kind and r.get("mood") == mood and r.get("file")]
+    if not rows: return None
+    rows.sort(key=lambda r: str(r.get("ts"))); r = rows[int(hashlib.md5(str(seed).encode()).hexdigest()[:8], 16) % len(rows)]
+    try: return _load(r, sr)
+    except Exception as e: log(f"a kept {kind} could not be read ({scrub(e)[:120]})", "WARN"); return None
+
+def repeat(a, n, sr=48000, fade_s=1.5):
+    """PART B C: a kept piece played again until it covers n samples, each join an equal-power crossfade of fade_s (no gap, no click, no dip)."""
+    a = np.asarray(a, np.float32); f = max(1, min(int(fade_s * sr), len(a) // 3))
+    if len(a) >= n: return a[:n]
+    t = np.linspace(0.0, np.pi / 2, f, dtype=np.float32); fo, fi = np.cos(t), np.sin(t); out = a.copy()
+    while len(out) < n: out = np.concatenate([out[:-f], out[-f:] * fo + a[:f] * fi, a[f:]])
+    return out[:n]
+
 def _lead(a, sr):
     """The piece from its first sound (a quiet start would leave the Short's first second without its bed)."""
     env_ = np.abs(a); thr = 10 ** (-40 / 20) * (float(env_.max()) + 1e-9); i = int(np.argmax(env_ > thr)) if (env_ > thr).any() else 0
@@ -674,11 +716,14 @@ def bed_pieces(total, sounds, seed, sr=48000):
     """{music, rise?, hit?} for a scenes Short's bed (shortab.music_bed), every piece from ElevenLabs, or None = the code-made sound, WHOLE (off, a
     format with no mood, or any piece missing). The music covers the Short; it is not looped."""
     from whatifs import formats as FMT
-    fmt = FMT.short_current()
-    if not sound_on() or fmt not in MOOD: return None
+    fmt = FMT.short_current(); mood = KEEPS.get(fmt, fmt)
+    if not sound_on() or mood not in MOOD: return None
     got = {}
     for kind, b in _need(total, sounds):
-        a = piece(kind, fmt, b, seed, sr)
+        a = piece(kind, fmt, b, seed, sr) if fmt in MOOD else kept_piece(kind, mood, b, seed, sr)      # PART B C: a whole story buys nothing
+        if a is not None and kind == "music" and fmt not in MOOD: a = repeat(_lead(a, sr), int(float(total) * sr) + sr, sr)      # ... its music is the kept piece repeated
+        if a is None and fmt not in MOOD:
+            log(f"Short {seed}: no {kind} kept for format {mood}'s mood - the whole story takes the code-made sound, whole (it never buys one)", "INFO"); return None
         if a is None or (kind == "music" and len(_lead(a, sr)) < int(float(total) * sr)):
             log(f"Short {seed}: the ElevenLabs {kind} is missing - the code-made sound, whole", "WARN"); return None
         got[kind] = _lead(a, sr) if kind != "hit" else a
@@ -771,13 +816,16 @@ def budget_card():
 
 def _budget_answer(row, choice):
     """His tap on the budget card, on the line of what yields (kind budget) or on the "budget reached" alarm (W5): BUDGETSET <figure> sets the cap
-    cells (never above governor.cells_most_inr()); KEEP keeps them. A line of what yields leaves by itself when nothing yields any more."""
+    cells (never above governor.cells_most_inr()); KEEP keeps them. A line of what yields leaves by itself when nothing yields any more.
+    UPDATE2 D10 (20D finding 9): a refused figure starts with notify.UNDONE (WhatsApp and the dashboard say "Not done: "), and the set budget is
+    said without its own "done:" (they put "Done: " before it)."""
+    from whatifs import notify as NT
     p = str(choice).split()
     if len(p) < 2 or p[0].upper() != "BUDGETSET" or p[1].upper() == "KEEP": return "kept: the month's budget stays as it is"
     try: y = int(p[1])
-    except ValueError: return "not a number"
+    except ValueError: return NT.UNDONE + "that is not a number"
     from whatifs import governor as G
-    if not (0 < y <= G.cells_most_inr()): return "that is not the offered budget"
+    if not (0 < y <= G.cells_most_inr()): return NT.UNDONE + "that is not the offered budget"
     for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): set_setting(k, str(y))      # the cells governor.cap_inr reads, as every budget change of his
     mk = now_utc().strftime("%Y-%m"); ov = G.month_override_inr(mk)
     if ov is not None and ov < y:                                            # this month's own cap of his, if one stands below the offer
@@ -785,7 +833,7 @@ def _budget_answer(row, choice):
                                                      for part in str(S("MONTH_CAP_OVERRIDES") or "").split(",") if part.strip()))
     try: G._YMEMO.clear(); G.yield_tell()                                    # what yields is read again at the new limit: its line leaves now when nothing yields
     except Exception as e: log(f"what yields was not read again after his tap: {scrub(e)[:100]}", "WARN")
-    return f"done: the month's budget is Rs {y:,}"
+    return f"the month's budget is Rs {y:,}"
 
 def register():
     from whatifs import notify as NT

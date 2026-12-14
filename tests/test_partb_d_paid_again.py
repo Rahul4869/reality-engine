@@ -13,6 +13,8 @@ def test_d3_a_retry_after_the_final_gate_pays_nothing_again(monkeypatch, setting
     import whatifs.voice as V
     from whatifs import manage as MG, episode as EP, publish as PUB, stranger as STRG
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    setting("ATMOSPHERE_MAX_OVERHEAD_PCT", "1000000")      # THE ONE PR M2 (13 Dec): the atmosphere's wall-clock switch held off for BOTH passes - on GitHub's slow runner it
+                                                            # dropped the particles in the first pass only, the two masters differed and the retry paid again; machine speed never changes the film here
     monkeypatch.setattr(EP, "now_utc", lambda: FROZEN)
     looks = []; real_look = STRG.look
     monkeypatch.setattr(STRG, "look", lambda *a, **k: (looks.append(a[3]), real_look(*a, **k))[1])

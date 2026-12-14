@@ -357,7 +357,8 @@ def test_k3_the_stop_after_three_kept_shorts_sends_one_card_and_either_answer_cl
     monkeypatch.setattr(SP, "approve", lambda sid, replace=False, kept=False: posted.append((sid, kept)) or f"posted {sid}")
     for run, answer in ((("SH209912110711", "SH209912110712", "SH209912110713"), "KEEP"), (("SH209912110721", "SH209912110722", "SH209912110723"), "POST")):
         _kept_rows(now, (run[0], 30, "HELD (short_stranger)"), (run[1], 29, "FILE_HELD (short_moving)"), (run[2], 28, "HELD (short_look, short_stranger)"))
-        core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": run[2], "stage": "short_file", "feature": f, "status": "FAIL"} for f in ("short_look", "short_stranger")])      # REVIEW1 S3: Post it only for judgements that ran and said FAIL
+        from whatifs import release as REL          # DUET 20 (3): a judgement's FAIL carries the judge's own first words (pin moved BY DESIGN)
+        core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": run[2], "stage": "short_file", "feature": f, "status": "FAIL", "evidence": dict(REL.JUDGED_SAYS)[f] + "x"} for f in ("short_look", "short_stranger")])      # REVIEW1 S3: Post it only for judgements that ran and said FAIL
         for _ in range(2):
             ok, why = SH.cadence(now); assert not ok and why.startswith("3 Shorts in a row were held or crashed: the next try waits 72 hours"), why
         c = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "shorts_kept" and r.get("status") not in ("ANSWERED",)]
@@ -412,7 +413,8 @@ def test_k12_a_default_never_says_ran_by_default_for_a_refused_merge_and_never_e
     BD.ensure_registered(); tw = _merge_cards(monkeypatch, setting, "21", kind="tweak")["21"]; ft = _merge_cards(monkeypatch, setting, "22", "23")
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="owner": (False, f"#{n} not merged: checks are red"))
     monkeypatch.setattr(BD, "pr_state", lambda n: {"merged": n == "23", "state": "closed" if n == "23" else "open", "checks": "red"})
-    NT.expire_defaults(now=_later(24 * 8))
+    NT.expire_defaults(now=_later(25))                                                                       # DASH1 L: a running pipeline ticks through the days - the tweak's 24 h end at its own tick
+    NT.expire_defaults(now=_later(24 * 8))                                                                   # (a card 48 h past its end with no tick between is one the pause left: it never runs by itself)
     c = _card(tw)
     assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c          # tried again in 24 h, never "ran by default"
     c = _card(ft["22"]); assert c["status"] == "OPEN" and c["expires_at"] and BD._left_h(c) > 0, c            # open on GitHub: it waits - TO2 (a pin moved BY DESIGN): until its 7 days from the card end, then the change and the card close (tests/test_partb_to.py)

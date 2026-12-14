@@ -181,8 +181,16 @@ def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, mo
     setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0])
     setting("MOVING_SHARE_MIN_LONG", "60"); p = CL.choice(); b = G.yields()["bridge"]                               # the desk's ruling (the tools join part B): the gap is bridged - the reserve, then fewer clip seconds in every Short - and SAID (yield_tell)
     aid = G.yield_tell(); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
-    assert b["short_inr"] > 0 and G.line_usd_s() < 0.02 and p["fits"] is False and "does not fit" in p["why"], b      # a floor the month cannot pay is SAID, never hidden (these Shorts' beats do not follow SHORT_CLIP_S_MAX: no cut)
-    assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still planned" in t and "money stop holds the last of them" in t, t      # ... and put to him: the count kept      # a floor the month cannot pay is SAID, never hidden
+    assert b["cut_s"] > 0 and b["short_inr"] == 0 and G.line_usd_s() >= CL.hero_usd_s() - 1e-9 and p["fits"], (b, p["why"])      # THIRD PR T9 (M-d, pin moved BY DESIGN; was short_inr > 0, a line under 0.02 and no fit): every Short now takes the even cut, which bridges this floor - the hero fits
+    assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still made" in t and "shorter clips cover the gap" in t, t      # ... and SAID to him: the gap, the count kept, how it is bridged (a floor past the cut: the next test)
+
+def test_third_t9_a_floor_the_even_cut_cannot_bridge_is_said_and_its_pick_does_not_fit(ladder, setting, monkeypatch):
+    """THIRD PR T9 (M-d): the floor the test above held unpaid before M-d (60) is now bridged by the even cut in every Short; a floor past what the
+    cut can bridge (70: every Short down to its first clip) keeps the test above's old lines - a floor the month cannot pay is SAID, never hidden."""
+    _december(monkeypatch); setting("MOVING_SHARE_MIN_LONG", "70"); p = CL.choice(); b = G.yields()["bridge"]
+    aid = G.yield_tell(); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
+    assert b["cut_s"] > 0 and b["short_inr"] > 0 and G.line_usd_s() < 0.02 and p["fits"] is False and "does not fit" in p["why"], b
+    assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still planned" in t and "money stop holds the last of them" in t, t      # the count kept
 
 def test_what_the_split_leaves_free_buys_more_seconds_up_to_the_target(ladder, setting, monkeypatch):
     setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350"); setting("SHORTS_PER_MONTH", "8")      # the tools join part B (h6): the cap and the Shorts this arithmetic was written at (the seeds are 6370 and 12 now)

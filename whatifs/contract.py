@@ -988,7 +988,7 @@ def p_short_moving(ctx):
 def p_short_first(ctx):
     """PR14 (D13): FRAME 1 READS ON A PHONE IN DAYLIGHT - the first frame of the finished file, in the band that never carries words, is at least
     SHORT_FIRST_LUMA_MIN bright with SHORT_FIRST_CONTRAST_MIN spread of grey (make() measures its picture before its clip is bought and makes it
-    once more in clear light when it is under the floor)."""
+    once more in clear light when it is under the floor plus SEAT.FIRST_MARGIN, the measured drift from picture to file - THIRD PR)."""
     from whatifs.org import shortseat as SEAT
     f, out = _short_file(ctx)
     if f is None: return out
@@ -998,6 +998,8 @@ def p_short_first(ctx):
     if not r["ok"]: return FAIL, (f"frame 1 is too dark or too flat for a phone in daylight: mean grey {r['luma']:g} (at least {r['luma_min']:g}), spread {r['contrast']:g} "
                                   f"(at least {r['contrast_min']:g})")
     return PASS, f"frame 1: mean grey {r['luma']:g} (at least {r['luma_min']:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"
+
+SHORT_VOICE_HOLD_S = 1.0      # THE ONE PR (the desk's ruling, 13 Dec): the guide's first word HOLDS a Short only past this (where it held before today); SHORT_VOICE_BY_S is the aim, reported
 
 def p_short_sound(ctx):
     """v12 V2d-b (Sound, D7): A SHORT SOUNDS FROM ITS FIRST FRAME - measured on its finished file: its level passes the floor inside SHORT_SOUND_BY_S
@@ -1015,11 +1017,24 @@ def p_short_sound(ctx):
     elif r["onset_s"] > by + 1e-6: p.append(f"the first sound comes at {r['onset_s']:g} s (inside {by:g} s of the first frame)")
     if r["onset_s"] is not None and r["db_200"] < mn - 1e-6: p.append(f"the first fifth of a second is only {r['db_200']:g} dBFS loud (at least {mn:g}): it fades in")
     if r["peak_db"] > -0.1: p.append(f"the first second clips ({r['peak_db']:g} dBFS)")
+    aim = []                                                        # THE ONE PR (the desk's ruling): today's new numbers AIM and are RECORDED on the row - never a new hold
     if v0 is None: p.append("no voice timeline reached the gate")
-    elif v0 > vb + 1e-6: p.append(f"the guide's first word starts at {v0:g} s (inside {vb:g} s)")
-    if p: return FAIL, "; ".join(p)[:380]
+    elif v0 > max(vb, SHORT_VOICE_HOLD_S) + 1e-6: p.append(f"the guide's first word starts at {v0:g} s (inside {max(vb, SHORT_VOICE_HOLD_S):g} s)")
+    elif v0 > vb + 1e-6: aim.append(f"the first word at {v0:g} s is past the aim of {vb:g} s (recorded, no hold)")      # UPDATE 1 U16: the aim
+    from whatifs import shortab as AB
+    lu = ed = None
+    if S("SHORT_LUFS", float) < 0:                                  # UPDATE 1 U15: the made file's loudness - outside -16 to -12 LUFS recorded, no hold
+        lu, _pk = AB.loudness(f["path"])
+        if lu is None: aim.append("the Short's loudness was not measured (recorded, no hold)")      # THE ONE PR R12 (Duet 21E): never "None LUFS"
+        elif not AB.LUFS_BAND[0] <= lu <= AB.LUFS_BAND[1]: aim.append(f"the Short is {lu} LUFS loud, outside {AB.LUFS_BAND[0]:g} to {AB.LUFS_BAND[1]:g} (recorded, no hold)")
+    if S("SHORT_END_WITHIN_DB", float) > 0 and units:               # UPDATE 1 U14: no fade-out - the last 0.3 s within SHORT_END_WITHIN_DB of the speaking level; past it recorded, no hold
+        ed = AB.end_db(f["path"], units)
+        if ed is not None and ed > S("SHORT_END_WITHIN_DB", float) + 1e-6: aim.append(f"its last {AB.END_S:g} s fade to {ed:g} dB under the speaking level (aim within {S('SHORT_END_WITHIN_DB', float):g}; recorded, no hold)")
+    if p: return FAIL, "; ".join(p + aim)[:380]
     return PASS, (f"sound from {r['onset_s']:g} s (limit {by:g} s), the first fifth of a second at {r['db_200']:g} dBFS (at least {mn:g}), the first second at {r['db_1000']:g} dBFS; "
-                  f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else ""))
+                  f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else "")
+                  + (f"; {lu:g} LUFS" if lu is not None else "") + (f"; the last {AB.END_S:g} s {ed:g} dB under the speaking level" if ed is not None else "")
+                  + ("; AIMS MISSED: " + "; ".join(aim) if aim else ""))
 
 def p_short_variety(ctx):
     """v12 V5 step 11 (D6; RUL-J2: not DRAWN-b's `p_short_look`): THE LOOK ACROSS UPLOADS FOR A SHORT - the Short's finished file, as `p_short_moving` reads it,
@@ -1064,7 +1079,9 @@ def p_short_type(ctx):
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + font)[:380]
     bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
     bar += f", the badge {r['badge_pct']:g}%" if "badge_pct" in r else ""              # TOOLS PART B W11: B's WRONG WAY / RIGHT WAY, under the captions, measured as its own block
-    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){font}"
+    bar += f", the verdict's stamp {r['stamp_pct']:g}%" if "stamp_pct" in r else ""    # THIRD PR T10: A's and C's verdict, measured in its own colour
+    cap = f"; {r['cap_row']}" if r.get("cap_row") else ""                             # THIRD PR T8 (WS1): the caption lines past the player's buttons, counted
+    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){cap}{font}"
 
 def p_short_open_move(ctx):
     """JOB 3 (D13; point 2): THE FIRST THREE SECONDS MOVE - on the made file, every half second of the first three seconds changes (the motion
@@ -1074,33 +1091,41 @@ def p_short_open_move(ctx):
     if f is None: return out
     try: r = AB.open_report(f["path"])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
-    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    still = (f"; the whole Short stands still for {r['still_pct']:g}% of its length (longest {r['still_long_s']:g} s" + (f", {AB.STILL_REPORT_PCT:g}% or more: reported - whether "
+             f"it holds a Short is decided after the first real Shorts)" if r['still_pct'] >= AB.STILL_REPORT_PCT else ")")) if "still_pct" in r else ""      # THIRD PR T8 (WS4)
+    if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + still)[:380]
     return PASS, (f"on the made file {r['moving']} of {r['cells']} half seconds of the first {AB.OPEN_S:g} s move (the least change {r['least']:g}, at least "
-                  f"{S('SHORT_CHANGE_MIN', float):g}); frame 1 to {AB.OPEN_S:g} s: {r['travel']:g} (at least {AB.OPEN_TRAVEL_MIN:g})")
+                  f"{S('SHORT_CHANGE_MIN', float):g}); frame 1 to {AB.OPEN_S:g} s: {r['travel']:g} (at least {AB.OPEN_TRAVEL_MIN:g}){still}")
 
 def p_short_scenes(ctx):
     """JOB 3 (D13; point 3): THE SCENES ON THE MADE FILE - its cuts before the loop, counted on the file, are the plan's scenes, inside the format's range."""
     from whatifs import shortab as AB
     f, out = _ab_file(ctx)
     if f is None: return out
+    import cv2; from whatifs import formats as FMT; _c = cv2.VideoCapture(f["path"]); sec = _c.get(cv2.CAP_PROP_FRAME_COUNT) / (_c.get(cv2.CAP_PROP_FPS) or 30.0); _c.release()      # PART B C: never past
+    if sec > FMT.PLATFORM_MAX_S: return FAIL, f"{sec:.1f} s on the made file is over the platform's three minutes (a Short is at most {FMT.PLATFORM_MAX_S:g} s): it is never uploaded"      # the platform's three minutes
     try: r = AB.scenes_report(f["path"], f["plan"], str(f.get("format")))
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
-    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    wk = f"; weakest planned cut {r['weakest']:g}, floor {r['floor']:g}" if r.get("weakest") is not None else ""      # SOUND S1: how near the pictures come to the floor (never a limit)
+    if r["problems"]: return FAIL, ("; ".join(r["problems"])[:380 - len(wk)] + wk)[:380]
     from whatifs import formats as FMT
     lo, hi = FMT.SHORTS[str(f.get("format"))]["scenes"]
-    return PASS, f"{r['found']} scenes counted on the made file, as planned (format {f.get('format')}: {lo} to {hi}); cuts at " + ", ".join(f"{c:g}" for c in r["cuts"][:16]) + " s"
+    return PASS, f"{r['found']} scenes counted on the made file, as planned (format {f.get('format')}: {lo} to {hi}){wk}; cuts at " + ", ".join(f"{c:g}" for c in r["cuts"][:16]) + " s"
 
 def p_short_bed(ctx):
     """JOB 3 (D7; point 4): A MUSIC BED UNDER THE VOICE, AN ACCENT ON EVERY SCENE CHANGE - on the made file, the level in the pauses away from a scene
-    change (the bed) against the level while the guide speaks: the bed 6 to 26 dB under the voice; at every scene change an accent above the bed."""
+    change (the bed) against the level while the guide speaks: the bed 6 to 26 dB under the voice; at every scene change an accent above the bed.
+    SOUND S2: with too little pause on the file, the two levels come from the mix's stems and the file must carry that bed (shortab.bed_report)."""
     from whatifs import shortab as AB
     f, out = _ab_file(ctx)
     if f is None: return out
     try: r = AB.bed_report(f["path"], f.get("units") or [], f["plan"])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
-    return PASS, (f"on the made file the voice is {r['voice_db']:g} dBFS and the bed {r['bed_db']:g} dBFS: {r['under_db']:g} dB under it ({AB.BED_UNDER[0]:g} to "
-                  f"{AB.BED_UNDER[1]:g}); an accent on {r['accents']} of {r['changes']} scene changes")
+    st = (f"; read on its stems ({r['pause_s']:g} s of pause on the file): the file carries that bed within {abs(r['carry_db']):g} dB at {r['carry_s']:g} s of pause"
+          if r.get("read") == "stems" else "")      # SOUND S2
+    return PASS, (f"{'on its stems' if st else 'on the made file'} the voice is {r['voice_db']:g} dBFS and the bed {r['bed_db']:g} dBFS: {r['under_db']:g} dB under it ({AB.BED_UNDER[0]:g} to "
+                  f"{AB.BED_UNDER[1]:g}); an accent on {r['accents']} of {r['changes']} scene changes" + st)
 
 # ------------------------------------------------------------------ v12 V2c: the short gate (stage "short": a standalone Short, before any picture is paid)
 def _short(ctx):
@@ -1389,7 +1414,7 @@ FEATURES = [
     ("short_shape",   "short",  p_short_shape,  "a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short)"),
     ("short_sights",  "short",  p_short_sights, "a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14)"),
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
-    ("short_story",   "short",  p_short_story,  "a Short of format A follows from its title's question: its format's count of scenes, the subject the title asks about in every scene's picture, the label of the time passed climbing, the verdict in two words, the last line unfinished (JOB 3; another format: not part of it)"),
+    ("short_story",   "short",  p_short_story,  "a Short of a scenes format (A, B, C) follows from its title's question as its format asks: its format's count of scenes, the subject the title asks about in every scene's picture, its labels climbing, A's and C's verdict in two words, A's last line unfinished, B's evening and C's finished last line (JOB 3, PART B C; another format: not part of it)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
     # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded
@@ -1402,11 +1427,11 @@ FEATURES = [
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
     ("short_variety", "short_file", p_short_variety, "the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts"),      # v12 V5 step 11 (miss 275; RUL-J2: the look bar's row `short_look` stays DRAWN-b's)
     ("short_look",    "short_file", p_short_look, "the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing"),      # v12 DRAWN-b (L1a)
-    ("short_type",    "short_file", p_short_type, "the top line and the captions of a Short of format A read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file (JOB 3; another format: not part of it)"),
-    ("short_open_move", "short_file", p_short_open_move, "the first three seconds of a Short of format A move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file (JOB 3)"),
-    ("short_scenes",  "short_file", p_short_scenes, "a Short of format A shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3)"),
+    ("short_type",    "short_file", p_short_type, "the top line and the captions of a Short of a scenes format (A, B, C) read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file; the caption lines past 0.82 of the width or 0.80 of the height counted, never held (JOB 3; THIRD PR T8 WS1; another format: not part of it)"),
+    ("short_open_move", "short_file", p_short_open_move, "the first three seconds of a Short of a scenes format (A, B, C) move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file; the whole Short's still share reported, never held yet (JOB 3; THIRD PR T8 WS4)"),
+    ("short_scenes",  "short_file", p_short_scenes, "a Short of a scenes format (A, B, C) shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3)"),
     ("short_stranger", "short_file", p_short_stranger, "a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (his item 623)"),
-    ("short_bed",     "short_file", p_short_bed, "a Short of format A sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3)"),
+    ("short_bed",     "short_file", p_short_bed, "a Short of a scenes format (A, B, C) sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3)"),
     # v12 V2c-b2: stage "release" = the release gate of a standalone Short (whatifs/release.py), judged AFTER the uploads from the platforms' own answers; the Short is public by then: nothing is held
     ("release_sheet", "release", p_release_sheet, "every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet)"),
 ]
@@ -1595,11 +1620,13 @@ def review_sweep():
     that ended or an upload check that passed lets it out; a failed check never does (the pattern of floor.eye_sweep). Returns the videos approved.
     PART F: only a card whose default was "approved by your silence" (CF-2); one video that raises never stops the others (CF-3 (a))."""
     if not S("TWO_SCREENS_ON", bool): return 0
+    from whatifs import notify as NT
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for e in st.rows("Episodes"):
         if e.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") == "creative_review" and m.get("episode_id") == e.get("episode_id")]
         if not (mine and mine[-1].get("status") == "DEFAULTED" and mine[-1].get("default_action") == "approved by your silence"): continue
+        if NT.old_hold(mine[-1], e["episode_id"]): continue       # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing approved; REST W4: he is asked once
         try: ans = approve_by_silence(e["episode_id"], mine[-1])
         except Exception as x: ans = ""; log(f"review sweep: {e['episode_id']} skipped: {scrub(x)[:160]}", "WARN", e["episode_id"])
         if ans.startswith("approved"): n += 1

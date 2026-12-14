@@ -191,6 +191,7 @@ def test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_a
 
 # ------------------------------------------------------------------ V1 (d): the month stop and its ONE plain note
 def test_v1_past_the_months_stop_the_voice_is_googles_and_one_plain_note_tells_him(tmp_path, fal, setting):
+    setting("ELEVEN_MONTH_USD", "6")      # THE ONE PR V1: ships 10; the door's mechanics are pinned at a stop of 6 (a pin moved by design)
     core.cost("eleven_tts", "fal", 70000, 5.99, "OLD"); core.flush_costs()
     assert EL.wanted() and EL.door(0.02)[0] is False                                        # the door: what is left cannot pay this narration
     v = voice_of(script("A"), "SHEL5A", tmp_path)
@@ -210,7 +211,7 @@ def test_v1_the_doctor_row_is_honest(monkeypatch, setting):
     assert EL.doctor()[1].startswith("Google's voice speaks: no fal key")
     monkeypatch.setenv("FAL_KEY", DUMMY); setting("VOICE_ENGINE_PICK", "google"); assert "VOICE_ENGINE_PICK" in EL.doctor()[1]
     setting("VOICE_ENGINE_PICK", "eleven"); core.cost("eleven_tts", "fal", 1000, 0.5, "X")
-    ok, why = EL.doctor(); assert ok and "elevenlabs/tts/eleven-v4" in why and "USD 0.50 of the month's USD 6" in why, why
+    ok, why = EL.doctor(); assert ok and "elevenlabs/tts/eleven-v4" in why and "USD 0.50 of the month's USD 10" in why, why      # THE ONE PR V1: the stop 6 -> 10 (a pin moved by design)
     assert 'add("voice pick", eok, ewhy, critical=False)' in inspect.getsource(PF.run)
 
 
@@ -230,7 +231,7 @@ def test_v4_the_cost_model_prices_the_voice_by_the_engine_in_use_before_and_afte
     assert L["voice"]["item"] == "eleven_tts" and L["voice"]["inr"] == pytest.approx(EL.chars(sec) / 1000 * 0.08 * u * rt, abs=0.01), L["voice"]
     assert LL["voice"]["item"] == "eleven_tts" and LL["voice"]["inr"] == pytest.approx(EL.chars(core.S("RUNTIME_MAX_SEC", float)) / 1000 * 0.08 * u * rt, abs=0.01)
     share = G.sound_line_usd() / core.S("SHORTS_PER_MONTH", int)      # the tools join part B (h7): an empty library - the month's sound line (the variety it lacks, at most ELEVEN_SOUND_USD_MONTH) over the month's Shorts
-    assert G.sound_line_usd() == core.S("ELEVEN_SOUND_USD_MONTH", float) and G.sound_plan()["first_usd"] == pytest.approx(2 * (0.6 + 2.0 * 0.002 + 1.5 * 0.002), abs=0.001)      # the first pieces are no line
+    assert G.sound_line_usd() == core.S("ELEVEN_SOUND_USD_MONTH", float) and G.sound_plan()["first_usd"] == pytest.approx(2 * (0.6 + 2.0 * 0.002 + 1.5 * 0.002) + 1.2, abs=0.001)      # the first pieces are no line (THIRD PR T11: + B's 120 s bed, USD 1.2 - moved BY DESIGN)
     assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx(share * u, abs=0.01), L["sound"]
     assert 12 * L["sound"]["inr"] <= core.S("ELEVEN_SOUND_USD_MONTH", float) * u * 12 / core.S("SHORTS_PER_MONTH", int) + 12 * 0.005 + 1e-9      # the line's rupees are rounded to the paisa
     assert "sound" not in LL                                                                 # a long video keeps its code-made bed
@@ -322,7 +323,7 @@ def test_v3_any_piece_missing_or_the_caps_make_the_whole_bed_code_made(tmp_path,
         setting("ELEVEN_SOUND_USD_MONTH", "0.5"); n = len(rows("eleven_sound"))
         p = AB.music_bed(31.0, [4.0, 9.5], "SHCAP", str(tmp_path / "cap.wav"), sounds=SOUNDS)[0]
         assert np.array_equal(sf.read(p)[0], code("SHCAP", "c2.wav")) and len(rows("eleven_sound")) == n      # the sound's month cap: nothing bought
-        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()
+        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); setting("ELEVEN_MONTH_USD", "6"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()      # THE ONE PR V1: the stop ships 10; pinned at 6 here
         assert EL.door(0.6, "sound")[0] is False and "voice keeps" in EL.door(0.6, "sound")[1]      # the voice has first call on the month's money
         monkeypatch.setattr(EL, "music", lambda pieces, n: np.asarray(pieces["music"][:n], np.float64) * 40)      # a bed so loud no accent stands out
         setting("ELEVEN_MONTH_USD", "50"); p = AB.music_bed(31.0, [4.0, 9.5], "SHLOUD", str(tmp_path / "loud.wav"), sounds=SOUNDS)[0]
@@ -371,7 +372,7 @@ def test_v5_the_budget_card_offers_the_months_need_once_and_his_tap_sets_his_bud
     assert json.loads(row["buttons"]) == [[f"Set Rs {offer:,}", f"BUDGETSET {offer}"], ["Keep Rs 900", "BUDGETSET KEEP"]] and row["expires_at"]
     from whatifs import voice_trial as VL; VL.register()
     assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET KEEP").startswith("kept") and core.S("BUDGET_CEILING_INR") == "1000"      # Keep: nothing changes
-    assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET 99999") == "that is not the offered budget"
+    assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET 99999") == NT.UNDONE + "that is not the offered budget"      # UPDATE2 D10: "Not done: "
     NT.answer(aid, f"BUDGETSET {offer}")
     assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == str(offer) and core.S("MONTH_CAP_OVERRIDES") == f"2020-01=10,{mk}={offer}"
     assert G.cap_inr() == pytest.approx(offer)

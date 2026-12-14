@@ -193,7 +193,7 @@ def _proof(sc, v, pl, m, wd, fmt, ep):
     u = v["timeline"]["units"]; sd = pl["sounds"]; total = float(pl["seconds"])
     paid = [s for s in pl["shots"] if s.get("src") != "loop" and s.get("type") != "still"]
     assert 1 <= m.get("clip_sounds", 0) == len(sd["clips"]) <= len(paid) and all(c in sd["skip"] for c in sd["clips"]), (m.get("clip_sounds"), sd)
-    assert sum(b - a for a, b in AB.bed_spans(u, pl)) >= CS.BED_MIN_S - 1e-9
+    assert sum(b - a for a, b in AB.bed_spans(u, pl)) >= CS.BED_MIN_S - 1e-9 or AB.bed_report(m["path"], u, pl).get("read") == "stems"      # SOUND S2: or the bed is read on the mix's stems
     fctx = {"ep": ep, "short_file": {"path": m["path"], "units": u, "sound": m["sound"], "format": fmt, "plan": pl}}
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, ep, write=False)["rows"]}
     for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
@@ -207,7 +207,7 @@ def _proof(sc, v, pl, m, wd, fmt, ep):
     assert din > 5 * dout and din > 1e-3, (din, dout)                                                                        # the clip's own sound is in the made file, and only in its seconds
     n = len(made); nobed = os.path.join(wd, "nomusic.wav"); sf.write(nobed, np.zeros((n, 2), np.float32), sr)
     r = AB.bed_report(again(m, pl, os.path.join(wd, "nomusic.mp4"), snd=AB.mix(nobed, v["wav"], os.path.join(wd, "nomusicmix.wav"), clips=pieces)), u, pl)
-    assert r["problems"] and any("no bed" in p or "under the voice" in p for p in r["problems"]), r                          # the clip sounds alone are no music bed: short_bed still fails
+    assert r["problems"] and any("no bed" in p or "under the voice" in p or "does not carry the bed" in p for p in r["problems"]), r                         # the clip sounds alone are no music bed: short_bed still fails
     for h in sd.get("hits") or []:                                                                                            # the moment stays the moment: the hit as loud as without the clip sounds,
         at = float(h["at"]); assert _rms(made[:, 0], at, at + 0.5, sr) >= 10 ** (-0.5 / 20) * _rms(base[:, 0], at, at + 0.5, sr), h      # and the clip sound hushed with the music before it
         assert _rms(d, at - AB.HUSH_S + 0.03, at - 0.03, sr) <= 0.35 * float(din), (h, _rms(d, at - AB.HUSH_S + 0.03, at - 0.03, sr), din)

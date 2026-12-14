@@ -37,9 +37,22 @@ def set_outside(notes, n):
 
 def counted(row):
     """JOB 19 (2): the tries that count against the slot's two: every try but those an outside service failed (switch OUTAGE_FREE_TRIES_ON; FALSE =
-    `attempts`, as before)."""
+    `attempts`, as before). DUET 20 (2): at most OUTAGE_FREE_TRIES_MAX free tries a SLOT, shared with the slot's earlier failed rows."""
     if not S("OUTAGE_FREE_TRIES_ON", bool): return attempts(row)
-    return max(0, attempts(row) - outside(row))
+    left = max(0, S("OUTAGE_FREE_TRIES_MAX", int) - _outside_before(row))
+    return max(0, attempts(row) - min(outside(row), left))
+
+def _outside_before(row):
+    """DUET 20 (2): the outside-failed tries the slot's OTHER failed rows used before this one (Sheet order; a row not on the Sheet comes after
+    them all): a try that failed before the first checkpoint starts a new row, so a cap per row alone would never stop an on-and-off outage."""
+    slot = str((row or {}).get("slot_et") or ""); ep = str((row or {}).get("episode_id") or ""); n = 0
+    if not slot: return 0
+    try: eps = store().rows("Episodes")
+    except Exception as e: log(f"the slot's earlier tries were not read ({scrub(e)[:120]}) - this row's own cap holds", "WARN"); return 0
+    for e in eps:
+        if ep and str(e.get("episode_id") or "") == ep: break
+        if e.get("slot_et") == slot and e.get("status") == "FAILED": n += outside(e)
+    return n
 
 def _assets_of(row):
     a = row.get("assets") or {}

@@ -38,7 +38,7 @@ def test_api_failures_are_bounded_and_never_double_billed(monkeypatch, code):
         posts.append(1)
         if code == "timeout": raise TimeoutError("read timed out")
         return F._Resp(code, {"error": {"message": f"status {code}"}})
-    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_post", post); monkeypatch.setattr(M.time, "sleep", lambda s: None)
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_post", post); monkeypatch.setattr(M.time, "sleep", lambda s: None); monkeypatch.setattr(M.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("no network in the tests")))      # THIRD PR (13 Dec 2026): the model lists (discover_models) had no fake - refused on the laptop, sent out on GitHub
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("gemini down")))
     for n in ("claude_allowed", "opus_allowed"): monkeypatch.setattr("whatifs.governor." + n, lambda: True)
     monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
@@ -61,7 +61,7 @@ def test_cache_control_rejection_falls_back_uncached_for_the_job(monkeypatch):
 def test_batch_failure_runs_the_normal_call_once(monkeypatch, setting):
     calls = []
     monkeypatch.setattr(M, "FAKE", False)
-    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("batch api down")))
+    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("batch api down"))); monkeypatch.setattr(M.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("no network in the tests")))      # THIRD PR (13 Dec 2026): the model lists (discover_models) had no fake
     monkeypatch.setattr(M, "ask", lambda *a, **k: (calls.append(a[0]), {"ok": 1})[1])
     for n in ("claude_allowed",): monkeypatch.setattr("whatifs.governor." + n, lambda: True)
     monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)

@@ -14,7 +14,7 @@ from __future__ import annotations
 import math, os, re, subprocess
 import numpy as np
 from whatifs import formats as FMT
-from whatifs.core import S
+from whatifs.core import S, channel_name
 
 TYPE_TOP = (0.02, 0.30)          # the share of the height the top line and the labels stand in (above the band that never carries words)
 TYPE_CAP = (0.45, 0.80)          # the share of the height the captions stand in (above the platform's buttons)
@@ -22,25 +22,40 @@ CAP_FS = 0.080                   # the captions' font size, as a share of the fr
 TOP_FS = 0.068                   # the top line's font size (it wraps to a second line, never runs off the frame)
 LABEL_FS = 0.058                 # the scene label's font size (the time passed)
 STAMP_FS = 0.075                 # the verdict's stamp
+STAMP_READ_S = 1.0               # THE ONE PR D8 (review 20D 10): the verdict's stamp shows at least this long - a last scene too short for it, it starts earlier
+MARK_PCT = 1.6                   # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's name mark - its capitals this share (%) of the frame height: small, a mark, not words to read
+MARK_W = 0.6                     # S1: ... never wider than this share of the frame
+MARK_AT = (3.0, 4.0)             # S1: it shows from second 3 (the opening words gone) for 4 seconds ...
+MARK_END_S = 3.0                 # ... and over the last 3 seconds before the loop; never in the first 2 seconds (frame 1 untouched)
+MARK_FADE_MS = 250               # S1: it fades in and out - gone on the last frame, so the loop shows no jump
 PAIR_CHARS = 12                  # J3: the letters a caption group should keep under when it is chosen (_sentence_groups); each group is fitted to its one line by _fit, never wrapped into the picture's band
 LINE_CHARS = 10                  # J3: the letters a caption line holds at CAP_FS without the film's own font (the stand-in font is wider than Anton)
 ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned-in words, as make() hands libass its folder (shorts2.make)
 BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
 BAR_Y = 0.135                    # J3: the top of that label (under the clock of the day, which ends near 0.13)
 BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its label
-BADGE_FS = 0.042                 # TOOLS PART B W11: format B's badge (WRONG WAY / RIGHT WAY), its designed size - raised to SHORT_TYPE_AIM_PCT by `sizes` as every style
+BADGE_FS = CAP_FS                # TOOLS PART B W11: the badge (WRONG WAY / RIGHT WAY: B's turn and C's), its designed size; THIRD PR T10: as tall as the caption word above it (it was 0.042: smaller than the captions in a wide font)
 BADGE_TOP = 0.64                 # W11 (the desk's ruling (b)): the badge stands under the captions, its box from here down, never touching their last line ...
 BADGE_LOW = 0.80                 # ... and its box never past this share of the height (TYPE_CAP's end: the platform's buttons below)
 BADGE_SPAN = (0.044, 0.82)       # JOINB J9: ... and its box between these shares of the width (YouTube's own drawing of a vertical video's safe area: 48 px left, 192 px right of 1080 - the Shorts player's buttons stand on the right), centred on that space; the words set smaller to fit, never under least_size (the readable floor wins, and type_report says so)
+FILL_TOL = 48                    # THIRD PR T10: how far (each channel, 0-255) a coloured word's fill may drift in the made file and still be read as its fill (text_height)
 FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
 RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
 TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?%'-:;&$/+#()"     # JOIN5: the letters whose widths _table measures (a lower-case letter counts as its capital)
 PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
 TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
+TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it SETTLES to one compact line kept to the last frame (SHORT_TITLE_KEPT_ON) - its ink from this share of the height ...
+TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's face and colours (its words: kept_line) ...
+TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, never under it; above the labels' highest ink or not kept (header)
+HEAD_TOP = 0.018                 # G19 (the desk's ruling 18:32): with the name mark in the Short, two tiers - the mark's ink from here, the kept line under it; no ink above it
+MARK_INK_MIN = 0.014             # ... to fit, the mark's size steps down first, its ink (letters and outline) never under this share of the height ...
+TIER_GAP = (0.008, 0.004)        # ... then the gap between the two tiers, from the first share down to the second; then the kept line's size (to TITLE_MIN_FS)
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
 _STYLE_FMT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
               "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
+STILL_REPORT_PCT = 20.0          # THIRD PR T8 (WS4): a Short still for this share of its length or more is REPORTED (hits 5 of 30, non-hits 12 of 30); whether it
+                                 # holds is decided after the first real Shorts - nothing is held on it today
 OPEN_S = 3.0                     # the first seconds that must move (camera push or motion in the picture) - the owner's verdict: six still seconds
 OPEN_TRAVEL_MIN = 0.02           # the least mean change (share of 255 grey levels) between the first frame and the frame at OPEN_S
 CUT_MIN = 0.06                   # a scene change on the file: the mean change between two neighbouring frames (share of 255) at least this ...
@@ -60,7 +75,7 @@ _STOP = set("the a an and or of to in on at by for with from into onto over unde
 
 
 def on(fmt):
-    """Is `fmt` a Short format whose camera is 'scenes' (A, B)?"""
+    """Is `fmt` a Short format whose camera is 'scenes' (A, B, C)?"""
     return str((FMT.SHORTS.get(str(fmt or "")) or {}).get("camera") or "") == "scenes"
 
 
@@ -136,12 +151,16 @@ def story_report(sc, fmt):
         secs = [clock_s(x) for x in labels]
         bad = [str(i + 2) for i, x in enumerate(secs) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no time passed as their label (a number and a unit: 0.3 seconds, 3 minutes, 6 days)")
+        elif f.get("stages"): p += _stages_report(beats, secs, labels, f)          # PART B C: a stage's scenes share their label; the stages climb
         elif any(b <= a for a, b in zip(secs, secs[1:])): p.append("the time passed does not climb from scene to scene: " + " -> ".join(labels[:10]))
     if f.get("label") == "hour":
         mins = [day_min(x) for x in labels]
         bad = [str(i + 2) for i, x in enumerate(mins) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no clock of the day as their label (07:00, 09:30)")
         elif any(b <= a for a, b in zip(mins, mins[1:])): p.append("the clock of the day does not climb from scene to scene: " + " -> ".join(labels[:16]))
+    if f.get("ending") != "next_day":                                       # PART B C (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts: 0 of 35
+        no = SERIES_NO.search(" ".join(str((sc or {}).get("title") or "").split()))      # numbered series passed 100,000, 7 of 10 faded); B's title names its day by its own rule
+        if no: p.append(f"the title carries a part or day number ('{no.group(0)}'): a numbered series does not break out on a small channel - one title, one whole idea")
     if f.get("ending") == "next_day":
         n = int((sc or {}).get("day") or 1); title = " ".join(str((sc or {}).get("title") or "").split())
         if not title.lower().startswith("your") or not re.search(rf"\bday {n}\b", title, re.I): p.append(f"the title '{title[:60]}' is not the series' stem ('Your ...') naming its part, Day {n}")
@@ -149,11 +168,58 @@ def story_report(sc, fmt):
         last = str(beats[-1].get("line") or "").lower() if beats else ""
         if "tomorrow" not in last and f"day {n + 1}" not in last: p.append("the last line does not say what tomorrow brings")
     verdict = " ".join(str((sc or {}).get("verdict") or "").split())
+    if f.get("ending") == "whole":                                          # PART B C: the whole story - told to its end, nothing held back
+        if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
+        last = str(beats[-1].get("line") or "").strip().rstrip("\"')") if beats else ""
+        if last.endswith(("...", "\u2026")) or not last.endswith((".", "!", "?")) or not re.search(r"\byou(r|rs)?\b", last, re.I):
+            p.append("the last line is not finished: the story ends in one whole sentence spoken to 'you', with a full stop, never '...'")
+        title = " ".join(str((sc or {}).get("title") or "").split())
+        if not title.endswith("?"):                                         # THE ONE PR (the desk): the form the title CAME OUT as is judged, never the arm drawn (U7) - a statement:
+            if len(title.split()) > 13 or WHOLE_PEG.search(title): p.append(f"the title '{title[:70]}' is not ONE plain statement of at most 13 words with no date, holiday or news in it")
+        elif not re.match(r"what if\b", title, re.I) or len(title.split()) > 13 or WHOLE_PEG.search(title):
+            p.append(f"the title '{title[:70]}' is not ONE plain 'What if ...' question of at most 13 words with no date, holiday or news in it")
+        tail = [str(b.get("line") or "") for b in beats[-int((f.get("tail") or (3, 4))[1]):]]
+        said = "\n".join([title] + [str(b.get("line") or "") for b in beats])
+        m = WHOLE_POINTER.search(said) or re.search(r"\btomorrow\b", "\n".join(tail), re.I)
+        if m: p.append(f"it points to another video ('{m.group(0)}'): the whole story is told inside this Short, nothing held back")
     if f.get("ending") == "unfinished":
         if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
         last = str(beats[-1].get("line") or "").strip() if beats else ""
         if not last.endswith("..."): p.append("the last line is finished; it is left unfinished ('...') so that the end runs into the start")
+    # UPDATE 1 U7 / G14 (THE ONE PR, the desk's ruling): the title arm's FORM ('you' or 'your' in its first three words, no question mark, one or two words in
+    # CAPITALS) is the writer's instruction only - never a hold and never a rewrite: a title that came out in the other form is kept when it passes the rules
+    # above, and the learning records the form it came out as (brain.title_pattern reads the title itself; shorts2.title_form counts made titles by _form_of).
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
+
+
+WHOLE_POINTER = re.compile(r"\b(full video|part (?:2|two|ii)\b|next time|next video|watch next|to be continued|stay tuned|follow (?:for|me|us)|link in)", re.I)      # PART B C
+WHOLE_PEG = re.compile(r"\b(january|february|march|april|june|july|august|september|october|november|december|christmas|halloween|easter|new year|valentine|"
+                       r"thanksgiving|diwali|holi|ramadan|eid|hanukkah|black friday|(?:19|20)\d\d|today|tonight's news|breaking)\b", re.I)      # PART B C: no date, holiday or news peg
+SERIES_NO = re.compile(r"\b(?:part|pt|day|ep|episode|chapter|vol|season)\.?\s*#?\s*\d+\b|#\s*\d+\b|\(\s*\d+\s*/\s*\d+\s*\)|\bpart\s+(?:two|three|four|five|ii|iii|iv)\b", re.I)      # PART B C: a part or day number
+
+
+def _stages_report(beats, secs, labels, f):
+    """PART B C: the stages of a whole story - every scene after the first carries the time passed; the scenes of a stage (a run of the same time)
+    share it, the stages climb (never back), there are at least f["stages"][0] of them before the verdict's scenes, each of about 4 to 7 scenes (3 to 8
+    held), and the turn (wrong, right) sits inside ONE middle stage. `secs`/`labels` are of beats[1:]."""
+    p = []
+    if any(b < a for a, b in zip(secs, secs[1:])): return ["the time passed runs backwards: " + " -> ".join(dict.fromkeys(labels))]
+    roles = [str(b.get("role") or "").strip().lower() for b in beats[1:]]
+    k = next((i for i, r in enumerate(reversed(roles)) if r != "verdict"), len(roles)); body = list(zip(secs, roles))[:len(roles) - k]
+    runs = []
+    for i, (t, r) in enumerate(body):
+        if runs and runs[-1][0] == t: runs[-1][1].append(i)
+        else: runs.append([t, [i]])
+    lo = int((f.get("stages") or (5, 6))[0])
+    if len(runs) < lo: p.append(f"only {len(runs)} stage(s) before the verdict: format C tells {lo} or {lo + 1} stages, each a later time passed shared by all its scenes, climbing")
+    small = [str(j + 1) for j, (_t, ix) in enumerate(runs) if not 3 <= len(ix) <= 8]
+    if small and len(runs) >= lo: p.append(f"stage(s) {', '.join(small[:6])} have too few or too many scenes: a stage is 4 to 7 scenes under one label")
+    turn = list(f.get("turn") or ())
+    if turn:
+        at = [j for j, (_t, ix) in enumerate(runs) if any(body[i][1] == turn[0] for i in ix)]
+        if at and (at[0] == 0 or at[0] == len(runs) - 1 or not any(body[i][1] == turn[1] for i in runs[at[0]][1])):
+            p.append(f"the turn ({turn[0]}, {turn[1]}) is not inside one middle stage: put both scenes in a stage that is neither the first nor the last, under its label")
+    return p
 
 
 def story_issues(sc, fmt):
@@ -223,13 +289,44 @@ def plan(sc, tl, fmt):
                       "picture": shots[0]["picture"], "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "label": shots[-1]["label"], "role": shots[-1]["role"],
                       "slow": round(max(1.0, ln / max(0.1, min(ln, float(shots[0]["buy"] or 1)))), 4)})
     scenes = [{"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"]} for s in shots if s.get("src") != "loop"]
+    sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
-            "sounds": moments(shots, fmt, total, (sc or {}).get("subject")),      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
+            "sounds": sounds,      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
             "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
-            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") == "unfinished" else "",
+            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
-               if f.get("ending") == "next_day" else {})}
+               if f.get("ending") == "next_day" else {}), **kept_name(sc, f)}      # LOOK G19: the Short's own short name for its kept line (cell on only)
+
+
+VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
+VIEW_ZOOM_MAX = 1.6
+
+def views(shots):
+    """UPDATE 1 U17 (SHORT_VIEW_S): the winners show a new view every 1.2 to 2 s, a scenes Short one picture a scene (3 to 4 s). A scene longer than
+    1.2 x SHORT_VIEW_S is cut into views of about that length, each the SAME picture or clip in a new framing (src 'same', part 1, 2..., `of` = its
+    scene's first view): a moving still's later view is its picture punched in (detail) under the other library move, a clip's later view the clip
+    running on, cropped closer. Nothing is bought: no new picture, no new clip (scene_s keeps the clip the scene buys). 0 = one view a scene."""
+    from whatifs.org import shortseat as SEAT
+    step = S("SHORT_VIEW_S", float)
+    if step <= 0: return shots
+    from whatifs import coldstart as COLD
+    if COLD.mode() == "pace": step = min(step, COLD.PACE_VIEW_S)      # 13 Dec ruling: cold start's PACE reading - a new view every 1.5 s
+    out = []
+    for s in shots:
+        a0, L = float(s["start"]), float(s["end"]) - float(s["start"])
+        n = math.ceil(L / step - 1e-6) if s.get("src") != "loop" and L > step * 1.2 else 1
+        first = len(out)
+        for q in range(n):
+            v = dict(s, i=len(out), start=round(a0 + L * q / n, 2), end=round(a0 + L * (q + 1) / n, 2) if q + 1 < n else s["end"])
+            if n > 1: v.update(scene_at=round(a0, 2), scene_s=round(L, 2))
+            if q:
+                v.update(src="same", part=q, of=first, buy=0)
+                if s.get("type") == "still":
+                    mv = SEAT.STILL_MOVES; v.update(move=mv[(mv.index(s["move"]) + q) % len(mv)] if s.get("move") in mv else s.get("move"), detail=q % 2 == 1)
+                else: v["zoom"] = round(min(VIEW_ZOOM_MAX, 1.0 + VIEW_ZOOM_STEP * q), 2)
+            out.append(v)
+    return out
 
 
 def moments(shots, fmt, total, subject=""):
@@ -249,9 +346,13 @@ def moments(shots, fmt, total, subject=""):
         if runs: runs[-1][2] = starts[i]
         runs.append([k, starts[i], float(total)])
     pay = len(sc) - 1; hits = []
-    if f.get("ending") == "unfinished": hits.append({"at": starts[pay], "why": "verdict"})
+    if f.get("ending") == "whole":                                         # PART B C: the rise into the verdict's FIRST scene; a hit where each stage begins
+        rl = [str(s.get("role") or "") for s in sc]; k = next((i for i, r in enumerate(reversed(rl)) if r != "verdict"), len(rl)); pay = len(sc) - k if 0 < k < len(sc) else len(sc) - 1
+        hits += [{"at": starts[i], "why": "stage"} for i in range(1, pay) if i == 1 or str(sc[i].get("label") or "") != str(sc[i - 1].get("label") or "")]
+    if f.get("ending") in ("unfinished", "whole"): hits.append({"at": starts[pay], "why": "verdict"})
     turn = next((i for i, s in enumerate(sc) if f.get("turn") and s.get("role") == f["turn"][0]), None)
-    if turn is not None: hits.append({"at": starts[turn], "why": "turn"})
+    if turn is not None and all(abs(h["at"] - starts[turn]) > 0.01 for h in hits): hits.append({"at": starts[turn], "why": "turn"})
+    hits.sort(key=lambda h: h["at"])
     end = starts[pay] - (HUSH_S if any(h["at"] == starts[pay] for h in hits) else 0.0); a = max(starts[pay - 1] + 0.2, end - RISE_S)
     rise = [round(a, 2), round(end, 2)] if end - a >= 0.5 else []
     skip = ([[rise[0], round(starts[pay], 2)]] if rise else []) + [[round(h["at"] - HUSH_S - 0.05, 2), round(h["at"] + HIT_S, 2)] for h in hits]
@@ -331,7 +432,35 @@ def _sentence_groups(ws, n, fits=None):
     return best[0][1] if best[0] else [ws[i:i + 1] for i in range(L)]
 
 
-def caption_groups(units, n, fits=None):
+def lit_colour():
+    """THE ONE PR E3 (13 Dec): the house accent (shorts2._accent, the kit's amber) as an ASS override colour &HBBGGRR&."""
+    from whatifs.shorts2 import _accent
+    r, g, b = _accent()[0]
+    return "&H%02X%02X%02X&" % (b, g, r)
+
+def lit_words(words, starts, a, e, colour):
+    """THE ONE PR E3 (13 Dec): a caption group of two or more words with the word being spoken in the accent - the same line, the same words and
+    widths, the same event and timing; only the colour moves (an instant \\t at each word's start, back to white at the next word's). One word, or
+    times that do not match the words: the words as they were."""
+    ws = words.split()
+    if len(ws) < 2 or len(ws) != len(starts): return words
+    ms = [max(0, int(round((float(t) - a) * 1000))) for t in starts] + [max(0, int(round((e - a) * 1000)))]
+    return " ".join("{\\1c&HFFFFFF&\\t(%d,%d,\\1c%s)\\t(%d,%d,\\1c&HFFFFFF&)}%s" % (ms[k], ms[k] + 1, colour, max(ms[k] + 1, ms[k + 1]), max(ms[k] + 2, ms[k + 1] + 1), w)
+                    for k, w in enumerate(ws))
+
+def mark_spans(loop_at):
+    """THE ONE PR S1: [(start, end)] of the name mark - from MARK_AT[0] for MARK_AT[1] seconds and over the last MARK_END_S seconds before the loop,
+    never before MARK_AT[0]; two spans less than a second apart are one, a span under half a second none."""
+    out = []
+    for a, e in ((MARK_AT[0], MARK_AT[0] + MARK_AT[1]), (float(loop_at) - MARK_END_S, float(loop_at))):
+        a, e = max(MARK_AT[0], a), min(float(loop_at), e)
+        if e - a < 0.5: continue
+        if out and a - out[-1][1] < 1.0: out[-1] = (out[-1][0], max(out[-1][1], e))
+        else: out.append((a, e))
+    return out
+
+
+def caption_groups(units, n, fits=None, times=False):
     """[(start, end, words)] of the captions: J3 - two or three words a group (n = the format's caption_words), a group of one word only at the end
     of a sentence (_sentence_groups), each group from its first word until the next group starts (inside its unit) or its last word ends.
     JOIN5: `fits` (ass and type_report pass the same, from the measured font) - a pair too wide for the line at the floor goes a word at a time,
@@ -349,7 +478,8 @@ def caption_groups(units, n, fits=None):
         if cur: gs += _sentence_groups(cur, max(1, n), fits)
         for j, g in enumerate(gs):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
-            out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g)))
+            out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g))
+                       + ((tuple(float(x["s"]) for x in g),) if times else ()))      # THE ONE PR E3: times=True adds each word's start (ass lights the spoken word)
     return out
 
 
@@ -528,6 +658,52 @@ def _block(lines, s, y_ink, H, m):
     return [(y0 + k * p, ln) for k, ln in enumerate(lines)], end
 
 
+def kept_name(sc, f):
+    """LOOK G19 (the desk's ruling 18:32): {"kept": {names, marker}} on the plan with SHORT_TITLE_KEPT_ON - the Short's own short names for its kept
+    line where the top line does not hold one line or is only a marker (format B's DAY n), first to last: B's series stem (its title less its day),
+    then the subject (the writer's shortest field naming what the Short is about, at most four words). No new call, no new field. Off: {}."""
+    if not S("SHORT_TITLE_KEPT_ON", bool): return {}
+    marker = f.get("ending") == "next_day"
+    names = [[k, " ".join(str((sc or {}).get(k) or "").split())] for k in (("series", "subject") if marker else ("subject",))]
+    return {"kept": {"names": [x for x in names if x[1]], "marker": marker}}
+
+
+def kept_line(pl, W, H, m):
+    """LOOK G19 (the desk's ruling 18:32): (line, the largest ASS size up to TITLE_FS it holds one line at, where it came from) of the kept line, in
+    this order: the full top line if it holds at TITLE_MIN_FS or more (never a top line that is a marker: B's DAY n); else the Short's first name
+    (kept_name) that holds; only else cut at a word with "..." (never mid-word; the top line, else the first name). None = nothing to keep."""
+    avail, hi, lo = avail_of(W), int(H * TITLE_FS), int(H * TITLE_MIN_FS); kp = pl.get("kept") or {}
+    pr = "" if kp.get("marker", bool(pl.get("bar"))) else _clean((pl.get("promise") or {}).get("text")).upper()
+    cands = ([("top line", pr)] if pr else []) + [(k, _clean(v).upper()) for k, v in kp.get("names") or [] if _clean(v).strip()]
+    for src, text in cands:
+        if _fit(text, hi, avail, W, H, m) >= lo: return text, _fit(text, hi, avail, W, H, m), src
+    ws = cands[0][1].split() if cands else []
+    while len(ws) > 1 and _width(" ".join(ws) + "...", lo, W, H, m) > avail: ws = ws[:-1]
+    return (" ".join(ws) + "...", lo, "cut") if ws and _width(" ".join(ws) + "...", lo, W, H, m) <= avail else None
+
+
+def header(s, W, H, m, room, ms=0):
+    """LOOK G19: where the kept line (at ASS size `s`) stands - ((size, box top, ink top, ink end), mark), rows in pixels to a fraction (libass
+    places a \\pos at a fraction of a pixel), every ink edge included, its last row by `room`. No name mark in the Short (ms 0): the kept line
+    alone, its ink from TITLE_Y, set smaller for the room down to TITLE_MIN_FS. With the mark (its S1 size `ms`; the desk's ruling 18:32): two
+    tiers from HEAD_TOP (no ink above it) - the mark, then the kept line; to fit, the mark's size steps down (its ink never under MARK_INK_MIN),
+    then the gap between the tiers (TIER_GAP), then the kept line's size; mark = (size, box top, ink top, ink end). None = it does not fit."""
+    r, tp, lo = float(m["ratio"]), float(m["top"]), int(H * TITLE_MIN_FS)
+    def th(s_): return r * s_ + 2 * max(3, int(s_) // 9)                   # the kept line's ink: its capitals and its edge (the Top style's)
+    def mh(s_): return r * s_ + 2 * max(2, int(s_) // 16)                  # the mark's ink: its capitals and its own thin outline (the Mark style's)
+    top, gap = (HEAD_TOP * H, TIER_GAP[0] * H) if ms else (TITLE_Y * H, 0.0)
+    def tier(): return mh(ms) + gap if ms else 0.0
+    def need(): return top + tier() + th(s) + 0.02                           # the hundredths a \pos is written to
+    while ms and need() > room and ms > 1 and mh(ms - 1) >= MARK_INK_MIN * H: ms -= 1
+    while ms and need() > room and gap > TIER_GAP[1] * H: gap = max(TIER_GAP[1] * H, gap - 1)
+    while need() > room and s > lo: s -= 1
+    if need() > room: return None
+    y1 = top + tier()
+    def at(y): return math.ceil(y * 100 - 1e-6) / 100.0                  # a box top to the hundredth, never above where its ink may start
+    kept = (s, at(y1 + max(3, s // 9) - tp * s), y1, y1 + th(s) + 0.01)
+    return kept, ((ms, at(top + max(2, ms // 16) - tp * ms), top, top + mh(ms) + 0.01) if ms else None)
+
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -558,19 +734,23 @@ def ass(tl, path, pl, W, H):
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
         return "{\\fscx%d\\fscy%d\\t(0,%d,\\fscx100\\fscy100)}" % (k, k, ms) if k > 100 else ""
     for k, sc_ in enumerate(scenes):
-        a = max(float(sc_["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(sc_["end"])
+        if k and _clean(sc_.get("label")).upper() == _clean(scenes[k - 1].get("label")).upper(): continue      # PART B C: a stage's label stays up once, it pops when it changes
+        j = k
+        while j + 1 < len(scenes) and _clean(scenes[j + 1].get("label")).upper() == _clean(sc_.get("label")).upper(): j += 1
+        a = max(float(sc_["start"]), top_s if pr else 0.0); e = loop_at if j == len(scenes) - 1 else float(scenes[j]["end"])
         lb = _clean(sc_.get("label")).upper()
         if lb and e - a > 0.1:                                 # REVIEW1 S10: fitted at its pop (125%); JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(lb, lab, avail, W, H, m, 1.0, 1 if pl.get("bar") else 2); pp = pop(lines, s, 1.25, 180)      # one line over B's bar (its clock of the day), two at most
-            blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if k == len(scenes) - 1 else last
+            blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if j == len(scenes) - 1 else last
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
-    vd = _clean(pl.get("verdict")).upper()
+    vd = _clean(pl.get("verdict")).upper(); stamp = {}
     if vd and scenes:
-        a = float(scenes[-1]["start"]) + 0.3
+        a = max(0.0, min(float(scenes[-1]["start"]) + 0.3, loop_at - STAMP_READ_S))      # D8: it always shows, long enough to be read
         if loop_at - a > 0.3:                                  # REVIEW1 S10: fitted at 160%; JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(vd, stp, avail, W, H, m, 1.0, 2); pp = pop(lines, s, 1.6, 220)
-            blk, _end = _block(lines, s, max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H), H, m)      # JOIN5: under the last scene's label
+            y_ink = max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H); blk, _end = _block(lines, s, y_ink, H, m)      # JOIN5: under the last scene's label
             for y, ln in blk: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, stp)}{pp}{ln}")
+            stamp = {"stamp_band": [round((y_ink - 0.006 * H) / H, 4), round((_end + 0.004 * H) / H, 4)], "stamp_at": [round(a, 3), round(loop_at, 3)], "stamp_s": s}      # THIRD PR T10: where type_report reads it
     bar = _clean(pl.get("bar")).upper(); band = None
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
         s = _fit(f"{bar} 100%", bfs, avail, W, H, m)           # REVIEW1 S10: one size for the whole run, fitted at its widest; JOIN5: one line always (a second would
@@ -589,10 +769,33 @@ def ass(tl, path, pl, W, H):
     for k, sc_ in enumerate(scenes):                           # format B: the one wrong way and right way, as a badge on its scene
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
-    fits = _fits(W, H, m)
-    for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits):
+    fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
+    for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
-        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}")
+        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
+    mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
+    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) else ""      # line's place (its words gone by then), above the labels - never over any other words
+    spans = mark_spans(loop_at) if name and scenes else []
+    ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m) if spans else 0
+    hd, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line
+    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
+        fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kl = kept_line(pl, W, H, m)      # under the name mark (two tiers, header) and above every label - nothing under it moves
+        hd = header(kl[1], W, H, m, ink(H * 0.07, LABEL_FS) - 0.5 - edge(lab) - PITCH_GAP * H, ms) if kl and fin - top_s > 0.1 else None
+        if hd:
+            ev.append(f"Dialogue: 2,{_ts(top_s)},{_ts(fin)},Kept,,0,0,0,,{{\\an8\\pos({x},{hd[0][1]})}}{kl[0]}")
+            kp_style = "Style: Kept,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,%d,1\n" % (FONT, hd[0][0], edge(hd[0][0]), int(H * TITLE_Y))
+            kp_ty = {"title_band": [round(hd[0][2] / H, 4), round(hd[0][3] / H, 4)], "title_at": [round(top_s, 3), round(fin, 3)], "title_s": hd[0][0], "title_line": kl[0], "title_from": kl[2]}
+        else: kp_ty = {"title_none": "nothing to keep at its least size" if not kl else "no room above the labels at the least sizes"}
+    if spans:
+        if hd and hd[1]: ms, mk_y, end_m, blk_m = hd[1][0], hd[1][2] + max(2, hd[1][0] // 16), hd[1][3], [(hd[1][1], name)]      # G19: the header's upper tier
+        else: mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
+        if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
+            al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
+            for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
+            mk_style = "Style: Mark,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,%d,0,8,40,40,%d,1\n" % (FONT, ms, max(2, ms // 16), int(H * 0.035))
+            mk = {"mark_band": [round((mk_y - 0.006 * H) / H, 4), round((end_m + 0.004 * H) / H, 4)], "mark_at": [[round(a, 3), round(e, 3)] for a, e in spans], "mark_s": ms}
+            if hd and hd[1]: mk["mark_band"] = [round(hd[1][2] / H, 4), round(hd[1][3] / H, 4)]      # G19: in the header, its ink itself (no ink above HEAD_TOP)
+        else: mk = {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
@@ -603,6 +806,9 @@ def ass(tl, path, pl, W, H):
     bw_ = max(("WRONG WAY", "RIGHT WAY"), key=lambda t: _width(t, bgs, W, H, m))
     bgs = max(least_size(H, m), min(bgs, _fit(bw_, bgs, br - bl, W, H, m)))      # set smaller to hold the span, never under least_size
     b_wide = _width(bw_, bgs, W, H, m) > br - bl                   # the floor won: the box reaches past the span (type_report's one row)
+    cap_low = (H - cap_mv + edge(cap)) / float(H)                  # THIRD PR T8 (WS1): the captions' lowest ink (they stand on the margin and grow upwards)
+    cap_n = {"cap_lines": len(cap_ws), "cap_past_w": sum(1 for w_ in cap_ws if x + w_ / 2.0 > W * BADGE_SPAN[1]),      # WS1: centred caption lines past
+             "cap_past_h": len(cap_ws) if cap_low > BADGE_LOW else 0}                                                  # 0.82 W and 0.80 H - counted, never held
     head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (W, H) + _STYLE_FMT
             + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, cap_mv)
             + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
@@ -610,11 +816,11 @@ def ass(tl, path, pl, W, H):
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y)
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style + kp_style
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}))      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -654,6 +860,14 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
             if q in (0, 2): kick[j0:j1] += np.sin(2 * np.pi * (45 + 50 * np.exp(-u * 25)) * u) * np.exp(-u * 9)
             k0 = j0 + int(beat * sr / 2); k1 = min(i1, k0 + int(0.05 * sr))
             if k1 > k0: hat[k0:k1] += np.diff(rng.standard_normal(k1 - k0 + 1)) * np.exp(-(t[k0:k1] - t[k0]) * 80)
+    if not S("SHORT_BED_PAD_ON", bool):                         # UPDATE 1 U13: beat-led - the chord is plucked on every beat and dies away inside it (no held note)
+        pad = np.zeros(n)
+        for b in range(int(math.ceil(total / bar)) + 1):
+            for q in range(4):
+                j0 = int((b * bar + q * beat) * sr); j1 = min(n, j0 + int(beat * sr))
+                if j1 <= j0: continue
+                u = t[j0:j1] - t[j0]
+                for st in prog[b % 4]: pad[j0:j1] += np.sin(2 * np.pi * hz(root + st) * u) * np.exp(-u * 9) * np.minimum(1.0, u / 0.004)
     pad /= np.sqrt(np.mean(pad ** 2)) + 1e-9
     bed = 0.55 * pad + 0.35 * bass + 0.3 * kick + 0.05 * hat
     bed *= BED_RMS / (np.sqrt(np.mean(bed ** 2)) + 1e-9)
@@ -666,13 +880,14 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
         if e > i0: bed[i0:e] += s[:e - i0] * 1.2
     for at in [0.0] + [float(c) for c in cuts or []]: accent(at)
     ramp = max(1, int(0.004 * sr)); bed[:ramp] *= np.linspace(0, 1, ramp)
-    tail = min(n, int(0.25 * sr)); bed[-tail:] *= np.linspace(1, 0.2, tail)
+    if S("SHORT_END_WITHIN_DB", float) <= 0:                    # UPDATE 1 U14: no fade-out at the end (the loop joins); 0 = the tail fades as before
+        tail = min(n, int(0.25 * sr)); bed[-tail:] *= np.linspace(1, 0.2, tail)
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
 def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
-    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip. Returns `out`."""
+    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip; its stems written beside it (stem_paths). Returns `out`."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float64")
     if x.ndim > 1: x = x.mean(1)
@@ -681,13 +896,89 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
     loud = np.abs(v) > 0.02 * (np.max(np.abs(v)) + 1e-9); vr_ = float(np.sqrt(np.mean(v[loud] ** 2))) if loud.any() else 0.1
     g = vr_ * 10 ** (-float(S("SHORT_BED_UNDER_DB", float) if under_db is None else under_db) / 20.0) / BED_RMS
-    y = x * g; e = min(len(y), len(v)); y[:e] += v[:e]
+    bd = x * g; y = bd.copy(); e = min(len(y), len(v)); y[:e] += v[:e]; cl = None
     if clips:                                                   # TOOLS S1: each clip's own sound, under the voice and ducked under its words (clipsound.layer)
         from whatifs import clipsound as CS
-        y += CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r))      # ... and hushed with the music before each hit (the moment stays the moment)
-    pk = float(np.max(np.abs(y))) + 1e-9
+        cl = CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r)); y += cl      # ... and hushed with the music before each hit (the moment stays the moment)
+    pk = float(np.max(np.abs(y))) + 1e-9; k = 0.89 / pk if pk > 0.89 else 1.0
     if pk > 0.89: y *= 0.89 / pk
-    sf.write(out, np.stack([y, y], 1).astype(np.float32), r); return out
+    sf.write(out, np.stack([y, y], 1).astype(np.float32), r)
+    try:                                                        # SOUND S2: the stems beside the mix, as mixed (check short_bed reads them when the pauses are too short)
+        vo = np.zeros(len(y)); vo[:e] = v[:e]; st = stem_paths(out)
+        for name, z in (("bed", bd), ("voice", vo)) + ((("clips", cl),) if cl is not None else ()): sf.write(st[name], (np.asarray(z, np.float64) * k).astype(np.float32), r, subtype="FLOAT")
+    except Exception as ex:
+        from whatifs.core import log; log(f"the Short's stems were not written ({str(ex)[:120]}): check short_bed reads the file alone", "WARN")
+    return out
+
+
+def stem_paths(out):
+    """SOUND S2: where shortab.mix writes the stems of a Short's mix, beside it (mono, as mixed: the same gains and final scale the mix got) -
+    {"bed": the music bed with its moments and accents, "voice": the guide, "clips": the clips' own sounds (only when there are some)}."""
+    b = os.path.splitext(str(out))[0]
+    return {"bed": b + "_bed.wav", "voice": b + "_voice.wav", "clips": b + "_clips.wav"}
+
+
+LUFS_BAND = (-16.0, -12.0)      # UPDATE 1 U15: check short_sound fails a made Short only outside it (43 of 54 winning Shorts sit between -16 and -13)
+END_S = 0.3                     # UPDATE 1 U14: the end of a Short that must not fade (the loop's join)
+END_LIFT_MAX_DB = 24.0          # ... lifted at most this much (a silent tail is never made loud: it has nothing to lift)
+
+def loudness(path):
+    """UPDATE 1 U15: (integrated loudness LUFS, true peak dBTP) of a sound or video file, read by ffmpeg's EBU R128 meter; (None, None) unread."""
+    pr = subprocess.run(["ffmpeg", "-nostats", "-hide_banner", "-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True, timeout=600)
+    i = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", pr.stderr); p = re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", pr.stderr)
+    def num(v):
+        try: return float(v)
+        except (TypeError, ValueError): return None
+    return (num(i[-1]) if i else None), (num(p[-1]) if p else None)
+
+def _speaking(x, units, sr):
+    """The RMS of the sound while the guide speaks (inside each sentence, 80 ms from its edges); None without a sentence."""
+    seg = [x[max(0, int((float(u["start"]) + 0.08) * sr)):max(0, int((float(u["end"]) - 0.08) * sr))] for u in units or [] if float(u["end"]) - float(u["start"]) > 0.2]
+    seg = [s for s in seg if len(s)]
+    return float(np.sqrt(np.mean(np.concatenate(seg) ** 2))) if seg else None
+
+def end_db(path, units, sr=16000):
+    """UPDATE 1 U14 ON THE MADE FILE: how many dB the last END_S seconds sit under the guide's speaking level (None when not measured)."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
+    x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; sp = _speaking(x, units, sr)
+    if sp is None or len(x) < int(END_S * sr): return None
+    return round(20 * math.log10(sp / (float(np.sqrt(np.mean(x[-int(END_S * sr):] ** 2))) + 1e-12)), 1)
+
+def master(path, units, stems=None):
+    """UPDATE 1 U14 + U15: the Short's mixed sound made ready, in place, with gain alone (the voice over the bed keeps its own balance):
+    (1) no fade-out - when the last END_S s sit more than SHORT_END_WITHIN_DB under the speaking level, the sound after the last word is lifted (a
+    0.15 s ramp) to 1 dB inside it; (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
+    Each step only with its cell above 0; SOUND S2: the same lift and gain on each of `stems` (the mix's stem files), so they stay as the file got
+    them. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
+    import soundfile as sf
+    out = {"end_db": None, "lufs": None, "peak": None}; env_, gain_, done = None, 1.0, False
+    try:
+        y, r = sf.read(path, dtype="float64"); mono = y.mean(1) if y.ndim > 1 else y
+        within = S("SHORT_END_WITHIN_DB", float); sp = _speaking(mono, units, r); k = int(END_S * r)
+        if within > 0 and sp and len(mono) > k and units:
+            tail = float(np.sqrt(np.mean(mono[-k:] ** 2))) + 1e-12; under = 20 * math.log10(sp / tail)
+            if under > within:
+                g = 10 ** (min(END_LIFT_MAX_DB, under - within + 1.0) / 20.0); a = min(len(mono) - k, int(float(units[-1]["end"]) * r)); ramp = max(1, min(int(0.15 * r), len(mono) - a))
+                env = np.ones(len(mono)); env[a:a + ramp] = np.linspace(1.0, g, ramp); env[a + ramp:] = g
+                y = y * (env[:, None] if y.ndim > 1 else env); env_ = env
+        if S("SHORT_LUFS", float) < 0:
+            sf.write(path, y.astype(np.float32), r); lu, pk = loudness(path)
+            if lu is not None and pk is not None:
+                gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0); gain_ = 10 ** (gain / 20.0)
+        sf.write(path, y.astype(np.float32), r); done = True
+        if S("SHORT_LUFS", float) < 0: out["lufs"], out["peak"] = loudness(path)
+        m2 = y.mean(1) if y.ndim > 1 else y; sp2 = _speaking(m2, units, r)
+        if sp2 and len(m2) > k: out["end_db"] = round(20 * math.log10(sp2 / (float(np.sqrt(np.mean(m2[-k:] ** 2))) + 1e-12)), 1)
+    except Exception as e:
+        from whatifs.core import log; log(f"the Short's sound was not mastered ({str(e)[:160]}): it goes on as mixed", "WARN")
+    for q in (stems or []) if done else []:                     # SOUND S2: each stem as the file got it
+        try:
+            z, zr = sf.read(q, dtype="float64")
+            if env_ is not None: z = z * np.pad(env_, (0, max(0, len(z) - len(env_))), mode="edge")[:len(z)]
+            sf.write(q, (z * gain_).astype(np.float32), zr, subtype="FLOAT")
+        except Exception as e:
+            from whatifs.core import log; log(f"a stem of the Short's sound was not mastered with it ({str(e)[:120]}): check short_bed finds it apart from the file", "WARN")
+    return out
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file
@@ -696,18 +987,34 @@ def _probe(path):
     w, h = (int(x) for x in pr.stdout.strip().split(",")[:2]); return w, h
 
 
+FRAME_TRIES = 3                  # SOUND S4 (the desk's ruling, 13 Dec 2026): a frame of a made file read short is read again, in all this many times ...
+FRAME_WAIT_S = 0.5               # ... this long apart; still short, the check that asked FAILS "the frame at X s could not be read" (never 0% words)
+
+
 def _frame(path, t, w, h):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
-    return np.frombuffer(raw[:w * h * 3], np.uint8).reshape(h, w, 3) if len(raw) >= w * h * 3 else None
+    """One frame of a made file at second t (h x w x 3, RGB). SOUND S4: ffmpeg's exit and the read's length are checked - a short read (a busy
+    machine) is tried again, FRAME_TRIES in all; still short it raises "the frame at X s could not be read", never None, so a check that could not
+    look fails with those words (check short_type: "could not measure: ...") and never reads 0% words."""
+    import time
+    why = ""
+    for k in range(FRAME_TRIES):
+        if k: time.sleep(FRAME_WAIT_S)
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120)
+        if r.returncode == 0 and len(r.stdout or b"") >= w * h * 3: return np.frombuffer(r.stdout[:w * h * 3], np.uint8).reshape(h, w, 3)
+        why = f"ffmpeg exit {r.returncode}, {len(r.stdout or b'')} of {w * h * 3} bytes"
+    raise RuntimeError(f"the frame at {t:g} s could not be read ({why}, {FRAME_TRIES} tries)")
 
 
-def text_height(img, y0, y1, boxed=False):
+def text_height(img, y0, y1, boxed=False, fill=None):
     """The height in pixels of the tallest line of burned-in words between rows y0 and y1: rows where at least two runs of white are edged by
     black on both sides (the words' fill and their thick edge), joined over gaps of two rows. 0 = no words found.
     TOOLS PART B W11: boxed=True reads format B's badge instead - white letters in a box of strong colour (its red or green): the edge is a
-    coloured pixel, never black, so the captions' black-edged words are never read as the badge, nor the badge as captions."""
+    coloured pixel, never black, so the captions' black-edged words are never read as the badge, nor the badge as captions.
+    THIRD PR T10: fill=(r, g, b) reads words of that fill instead of white (the verdict's stamp, in the house accent): every channel within
+    FILL_TOL of it, the same black edge."""
     if img is None: return 0
-    sub = img[y0:y1].astype(np.int16); white = sub.min(2) >= 215
+    sub = img[y0:y1].astype(np.int16)
+    white = (np.abs(sub - np.array(fill, np.int16)).max(2) <= FILL_TOL) if fill is not None else sub.min(2) >= 215
     black = (sub.max(2) - sub.min(2) >= 60) & (sub.min(2) <= 120) if boxed else sub.max(2) <= 60
     d = max(3, int(img.shape[0] * 0.012)); hh, ww = white.shape
     cb = np.cumsum(np.pad(black, ((0, 0), (d + 1, d + 1))).astype(np.int32), axis=1)
@@ -756,6 +1063,16 @@ def type_report(path, pl, units):
         if gp < mn - 1e-9: p.append(f"the badge (WRONG WAY / RIGHT WAY) is {gp:g}% of the frame height (at least {mn:g}%)")
         if m.get("badge_wide"):                                # JOINB J9: one plain row - the readable floor won over the player's buttons (not a problem: the words stay readable)
             out["badge_row"] = f"the badge (WRONG WAY / RIGHT WAY) is set at its readable floor and its box still reaches past {BADGE_SPAN[1]:g} of the width, near the player's buttons: the floor wins"
+    if m.get("stamp_band"):                                    # THIRD PR T10: the verdict's stamp measured as its own block (its fill the house accent), once its pop has settled
+        from whatifs.shorts2 import _accent
+        (y0, y1), (a, e) = m["stamp_band"][:2], m.get("stamp_at") or [0.0, 0.0]
+        t = min(float(e) - 0.05, float(a) + max(0.3, (float(e) - float(a)) / 2.0))
+        out["stamp_pct"] = sp = round(100.0 * text_height(_frame(path, t, w, h), max(0, int(h * float(y0))), min(h, int(h * float(y1)) + 1), fill=_accent()[0]) / h, 1)
+        if sp < mn - 1e-9: p.append(f"the verdict's stamp is {sp:g}% of the frame height (at least {mn:g}%)")
+    if m.get("cap_lines") is not None:                         # THIRD PR T8 (WS1): one plain row - how many caption lines pass the player's buttons (never a problem)
+        out["cap_lines"], out["cap_past_w"], out["cap_past_h"] = int(m["cap_lines"]), int(m.get("cap_past_w") or 0), int(m.get("cap_past_h") or 0)
+        out["cap_row"] = (f"{out['cap_past_w']} of {out['cap_lines']} caption lines reach past {BADGE_SPAN[1]:g} of the width (the player's buttons), "
+                          f"{out['cap_past_h']} past {BADGE_LOW:g} of the height")
     return out
 
 
@@ -771,11 +1088,18 @@ def open_report(path):
     if not cells: p.append("the first seconds of the file cannot be measured")
     if still: p.append(f"{len(still)} of {len(cells)} half seconds of the first {OPEN_S:g} s do not move (at {', '.join(f'{c:g}' for c in still[:6])} s)")
     if travel < OPEN_TRAVEL_MIN: p.append(f"the frame at {OPEN_S:g} s is only {travel:g} away from frame 1 (at least {OPEN_TRAVEL_MIN:g}): no push, no motion in the picture")
-    return {"cells": len(cells), "moving": len(cells) - len(still), "least": round(min((ch for _, ch in cells), default=0.0), 3), "travel": travel, "problems": p}
+    runs, cur = [], 0                                          # THIRD PR T8 (WS4): the whole Short - its still stretches (RUN half seconds in a row or more: one quiet
+    for _c, ch in MOT._cells(fr, 0.0, dur, MOT.GAP_SHORT) + [(None, lim)]:      # half second is no freeze), as a share of its length; reported, never a problem
+        if ch < lim: cur += 1
+        else: runs, cur = runs + ([cur] if cur >= MOT.RUN else []), 0
+    still_s = sum(runs) * MOT.CELL_S
+    return {"cells": len(cells), "moving": len(cells) - len(still), "least": round(min((ch for _, ch in cells), default=0.0), 3), "travel": travel, "problems": p,
+            "still_pct": round(100.0 * still_s / dur, 1) if dur else 0.0, "still_long_s": max(runs, default=0) * MOT.CELL_S}
 
 
-def cuts_of(path, until):
-    """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO)."""
+def cuts_of(path, until, strength=False):
+    """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO);
+    strength = True (SOUND S1): [(second, the jump)] - how far over the floor each cut is."""
     fps = 30.0; w, h = 64, 24
     raw = subprocess.run(["ffmpeg", "-v", "error", "-t", f"{max(0.1, until):.3f}", "-i", path, "-vf", f"fps={fps:g},crop=iw:ih*0.22:0:ih*0.30,scale={w}:{h}:flags=area,format=gray",
                           "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
@@ -785,18 +1109,22 @@ def cuts_of(path, until):
     d = np.mean(np.abs(np.diff(fr, axis=0)), axis=(1, 2)); out = []
     for k in range(len(d)):
         near = np.concatenate([d[max(0, k - 6):k], d[k + 1:k + 7]])
-        if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append(round((k + 1) / fps, 2))
+        if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append((round((k + 1) / fps, 2), round(float(d[k]), 3)) if strength else round((k + 1) / fps, 2))
     return out
 
 
 def scenes_report(path, pl, fmt):
-    """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems} - the scenes counted on the file (its cuts before the loop, plus one) are the scenes
-    the plan holds, and their count is inside the format's range."""
+    """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems, weakest, floor} - the scenes counted on the file (its cuts before the loop, plus
+    one) are the scenes the plan holds, and their count is inside the format's range. SOUND S1: `weakest` = the smallest jump of a cut found at a
+    planned scene change (None without one), `floor` = CUT_MIN - how near the pictures come to the floor (reported, never a limit)."""
     sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
-    cuts = [c for c in cuts_of(path, loop_at - 0.1) if c > 0.15]; found = len(cuts) + 1; p = []
+    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part")]      # UPDATE 1 U17: a cut between two views of one scene is no new scene
+    raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
+    cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
+    at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
     if found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
     if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
-    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p}
+    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN}
 
 
 def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2))) if len(x) else 1e-6)), 1)
@@ -826,7 +1154,10 @@ def bed_spans(units, pl):
 def bed_report(path, units, pl, sr=16000):
     """POINT 4 ON THE MADE FILE: {voice_db, bed_db, under_db, accents, changes, problems} - the file's level while the guide speaks against its level
     in the pauses away from a scene change and outside the plan's rise, hush and hits (COMPANY C5: the bed alone): the bed BED_UNDER dB under the voice; and on every scene change an accent at least
-    ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band."""
+    ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band. SOUND S2: with less than BED_MIN_S of such pause (the tight gaps
+    of SHORT_GAP_MAX_S) and the mix's stems at hand (stems_at_hand), the two levels are read on the stems - the voice's while it speaks, the bed's
+    over the whole Short away from every scene change, the rise, the hush and the hits - and the file must carry that bed (carry_report: within
+    CARRY_DB of its stems at the same pause instants); an older file without stems is read as before."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
     x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; p = []
     cuts = [float(s["start"]) for s in ((pl or {}).get("scenes") or [])[1:]]
@@ -834,8 +1165,19 @@ def bed_report(path, units, pl, sr=16000):
     us = [(float(u["start"]), float(u["end"])) for u in units or []]
     voice = np.concatenate([seg(a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)])
     sd = (pl or {}).get("sounds") or {}
-    quiet = [seg(a, b) for a, b in bed_spans(units, pl)]
-    bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed); under = round(vdb - bdb, 1)
+    spans = bed_spans(units, pl); st = None
+    if sum(b - a for a, b in spans) < _bed_min() - 1e-9: st = stems_at_hand(pl)       # SOUND S2: too little pause to read the bed on the file - its stems, when at hand
+    if st is None:
+        quiet = [seg(a, b) for a, b in spans]
+        bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed)
+    else:
+        z = {k: _pcm(q, sr) for k, q in st.items()}; n = min([len(x)] + [len(q) for q in z.values()])
+        z = {k: q[:n] for k, q in z.items()}; rest = z["voice"] + z["clips"] if "clips" in z else z["voice"]
+        def zseg(q, a, b): return q[max(0, int(a * sr)):max(0, int(b * sr))]
+        vdb = _db(np.concatenate([zseg(z["voice"], a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)]))
+        bed = np.concatenate([zseg(z["bed"], a, b) for a, b in stem_spans(pl, us[-1][1] if us else n / sr)] or [np.zeros(0)]); bdb = _db(bed)
+        carry = carry_report(x[:n], z["bed"], rest, us, n / sr, sr)
+    under = round(vdb - bdb, 1)
     hits = 0; tops = []
     for c in cuts:
         w = seg(c - 0.04, c + 0.12); step = int(0.03 * sr)
@@ -846,6 +1188,58 @@ def bed_report(path, units, pl, sr=16000):
     elif bdb <= -60: p.append(f"no bed: the pauses are {bdb:g} dBFS")
     elif not BED_UNDER[0] <= under <= BED_UNDER[1]: p.append(f"the bed is {under:g} dB under the voice (from {BED_UNDER[0]:g} to {BED_UNDER[1]:g} dB)")
     if hits < len(cuts): p.append(f"an accent on {hits} of {len(cuts)} scene changes (every one)")
+    if st is not None and carry["frames"] == 0: p.append("no pause on the file to prove it carries the bed its stems hold")
+    elif st is not None and abs(carry["db"]) > CARRY_DB: p.append(f"the file does not carry the bed its stems hold: {carry['db']:+.1f} dB against them at the same "
+                                                                   f"{carry['seconds']:g} s of pause (within {CARRY_DB:g} dB)")
     r = sd.get("rise") or []
     return {"voice_db": vdb, "bed_db": bdb, "under_db": under, "accents": hits, "changes": len(cuts), "problems": p, "accent_db": tops,
-            "hit_db": [_db(seg(float(h["at"]), float(h["at"]) + 0.5)) for h in sd.get("hits") or []], "rise_db": _db(seg(float(r[0]), float(r[1]))) if len(r) == 2 else None}
+            "hit_db": [_db(seg(float(h["at"]), float(h["at"]) + 0.5)) for h in sd.get("hits") or []], "rise_db": _db(seg(float(r[0]), float(r[1]))) if len(r) == 2 else None,
+            **({"read": "stems", "carry_db": carry["db"], "carry_s": carry["seconds"], "pause_s": round(sum(b - a for a, b in spans), 2)} if st is not None else {})}
+
+
+CARRY_DB = 3.0                   # SOUND S2: the file's level in the pauses within this many dB of its stems' at the same instants (it carries the bed)
+CARRY_FRAME_S = 0.02             # ... compared 20 ms at a time
+CARRY_BED_OVER = 2.0             # ... where the bed's energy is at least this many times the voice's and the clips' together (the bed is what sounds there)
+
+
+def _bed_min():
+    from whatifs import clipsound as CS
+    return CS.BED_MIN_S
+
+
+def _pcm(path, sr):
+    """A sound file decoded the way bed_report decodes the made file (ffmpeg, one channel, `sr`): like with like."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
+    return np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0
+
+
+def stems_at_hand(pl):
+    """SOUND S2: the stems shortab.mix wrote for this Short and shorts2.make named in its plan ({"bed", "voice"[, "clips"]} paths), when the bed's
+    and the voice's files are on disk; None otherwise (an older file: check short_bed reads the file alone)."""
+    st = (pl or {}).get("stems")
+    if not isinstance(st, dict) or not all(os.path.isfile(str(st.get(k) or "")) for k in ("bed", "voice")): return None
+    return {k: str(st[k]) for k in ("bed", "voice", "clips") if st.get(k) and os.path.isfile(str(st[k]))}
+
+
+def stem_spans(pl, total):
+    """SOUND S2: where the bed's stem is read - the Short up to `total` (its last word: the sound after it may be lifted, UPDATE 1 U14) by
+    bed_spans' own rule (away from the first frame and every scene change, outside the rise, the hush and the hits); the clips' sounds are not in
+    the bed's stem, so their seconds count."""
+    sd = dict((pl or {}).get("sounds") or {}); cl = sd.get("clips") or []; sd["skip"] = [q for q in sd.get("skip") or [] if q not in cl]
+    return [(a, min(b, total)) for a, b in bed_spans([{"start": total, "end": total}], dict(pl or {}, sounds=sd)) if min(b, total) - a > 0.04]
+
+
+def carry_report(x, bed, rest, us, total, sr=16000):
+    """SOUND S2: does the made file carry the bed its stems hold? At every pause between the guide's sentences (and before the first), however
+    short, 20 ms at a time where the bed is what sounds there (CARRY_BED_OVER), the file's level against the stems' sum at the SAME instants (a
+    quiet moment of a beat-led bed is quiet in both). Never after the last word: the end lift (UPDATE 1 U14) sets that level, not the bed.
+    {db: file minus stems, seconds, frames}."""
+    m = int(CARRY_FRAME_S * sr); ex = es = 0.0; k = 0
+    gaps = [(0.0, us[0][0])] + [(us[i][1], us[i + 1][0]) for i in range(len(us) - 1)] if us else [(0.0, total)]
+    for a, b in gaps:
+        i, j = max(0, int((a + 0.03) * sr)), min(len(x), int((b - 0.03) * sr))
+        for f in range(i, j - m + 1, m):
+            eb, er = float(np.sum(bed[f:f + m] ** 2)), float(np.sum(rest[f:f + m] ** 2))
+            if eb <= 1e-10 * m or eb < CARRY_BED_OVER * er: continue
+            ex += float(np.sum(x[f:f + m] ** 2)); es += float(np.sum((bed[f:f + m] + rest[f:f + m]) ** 2)); k += 1
+    return {"db": round(10 * math.log10((ex + 1e-12) / (es + 1e-12)), 1) if k else 0.0, "seconds": round(k * CARRY_FRAME_S, 2), "frames": k}
