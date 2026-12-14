@@ -1,4 +1,4 @@
-JOB 23: GREEN on 0c71d26 for every test file the parts touch (Parts 1 to 5); the whole suite in six shards is RUNNING on this head - see Proof
+JOB 23: RED on 7df709f: tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360 - here only, because this session has no Chrome (it cannot start one: no DevToolsActivePort; the install was refused); it is the Chrome test that measures Part 4 and runs on the Checks workflow. Every other test, step and check is GREEN on 7df709f.
 
 CREDIT at the start: USD 302 of 500 used (the last reading I was given).
 CREDIT now: USD 302 of 500 used (the last reading I was given; no newer reading reached me).
@@ -204,5 +204,17 @@ Older tests changed (own commit bbdff51, each proven):
 - Part 3: every test file that reads the page (22 files) plus test_job23_*: 385 passed, 1 deselected (the Chrome test, KNOWN).
 - Part 5: test_pr10_machine_time T7 tests 4 passed; the new one fails on the old script. Enforce/docs 51 passed; Plan Guard GREEN; gen_docs no diff.
 
-## Not done yet
-The full proof on the final head (RUNNING). A real-browser measurement at 360 and 390 (not possible here; CI runs it).
+## Final proof on 7df709f (the last code commit; the commit after it changes only this report)
+- Unit suite in six shards (RE_SHARD i/6, WI_NO_SKIPS=1, as checks.yml): 5904 passed, 1 failed - the Chrome test named on the first line.
+  Shards: 1005+1 / 997 / 973 / 968 / 972 / 989; 2 h 21 min to 2 h 36 min each.
+- node --test mission_control/test_worker.mjs: 17 pass, 0 fail.
+- Plan Guard: GREEN. gen_docs: no diff left.
+- L1 trial: rc 0 (winner skia, as before).
+- Free rehearsal (WI_FAKE=1 WI_SMALL=1, work dir outside the repo): REHEARSAL: GREEN, ORG REHEARSAL 14 / 14 links GREEN, rc 0.
+- ruff (no config in the repo, default rules): no finding that was not already there before JOB 23 in the files it changed; the new
+  JOB 23 test files keep only the repo's own kinds (SIM115, PLW1510, BLE001).
+
+## Not done
+- A real-browser measurement at 360 and 390: this session has no Chrome and installing one was refused, so the pixel checks
+  (taps 44, lines 13, titles 15, the first row above the tab bar, Home under 1700 px) run only in tests/test_dash_panel.py on the
+  Checks workflow. Everything else of Parts 1 to 5 is done.
