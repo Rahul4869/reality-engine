@@ -386,6 +386,27 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
   nav.tabs .dot { position: static; margin-left: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* JOB 23: the one "Needs you" list - a plain title, three plain lines, the buttons on the row */
+.nd { border: 1.5px solid var(--accent); }
+.nd .sec-head { display: flex; align-items: baseline; gap: 8px; }
+.nd-count { background: var(--accent); color: var(--on-accent); font-weight: 800; border-radius: 99px; padding: 0 9px; font-size: 14px; }
+.nd-note { margin-left: auto; color: var(--muted); font-size: 13px; }
+.nd-row { background: var(--panel-2); border-radius: 12px; padding: 11px 12px; margin-top: 8px; }
+.nd-row.urgent { border-left: 3px solid var(--grimm); }
+.nd-row.done { opacity: .75; }
+.nd-row h3 { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+.nd-line { font-size: 14px; margin: 4px 0 0; display: grid; grid-template-columns: 104px 1fr; column-gap: 6px; }
+.nd-line b { color: var(--muted); font-weight: 600; }
+.nd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.nd-btns .btn { min-height: 44px; }
+.nd-rule { color: var(--muted); font-size: 13px; margin: 9px 0 0; }
+.nd-more summary { color: var(--muted); font-size: 13px; margin-top: 8px; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.nd-more p { font-size: 14px; white-space: pre-line; margin: 4px 0 0; }
+.nd-info { border: 1px solid var(--line); border-radius: 14px; }
+.nd-info h2 { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
+.nd-info ul { padding: 0; margin: 0; }
+.nd-info li { font-size: 14px; margin: 6px 0 0 16px; }
 </style>
 </head>
 <body>
@@ -847,17 +868,48 @@ function needRow(it) {
   return nrow(c.id, (c.kind === "held" || c.kind === "expiry" ? "urgent" : "") + (two && !ruled[c.id] ? " two" : ""), headOf(c)[0], sub, main, ruled[c.id]);
 }
 function alarmPart() {
+  if (Array.isArray(S.needs)) return "";       // JOB 23: an alarm with a tap is first in "Needs you"; one with none is under "For your information"
   const al = S.alarms || [];
   return al.length ? `<div class="blk b-alarm"><div class="sec-head"><h2>Alarm</h2><span>${al.length} open</span></div>${al.map(alarmRow).join("")}</div>` : "";
 }
+const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
+function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
+  const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
+  if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
+  const links = (n.links || []).filter(u => /^https:\/\//.test(u));
+  const btns = n.kind === "pick" ? `<button class="btn primary" data-expand="${esc(n.id)}" aria-expanded="false">Pick a cover</button>`
+    : (b ? rechargeLink(b) + `<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button>`
+      : links.map(u => `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("") + verbButtons(n));
+  const whole = n.text && n.text !== n.title ? `<details class="nd-more"><summary>Read the whole card</summary><p>${esc(n.text)}</p></details>` : "";
+  return `<article class="nd-row ${n.rank === 1 ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(n.id)}">
+    <h3>${esc(n.title)}</h3>
+    <p class="nd-line"><b>Your tap:</b><span>${esc(n.tap)}</span></p>
+    <p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>
+    <p class="nd-line"><b>If you leave it:</b><span>${esc(n.leave)}</span></p>
+    ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : `<div class="nd-btns">${btns}</div>`}
+    ${b && funding === b.id ? fundBox(b) : ""}
+    ${whole}
+  </article>`;
+}
+function infoPart() {        // JOB 23: what he may like to know, with nothing to tap - five at most, newest first
+  const info = Array.isArray(S.info) ? S.info : [];
+  return info.length ? `<div class="blk nd-info" id="info"><h2>For your information - no tap</h2><ul>${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul></div>` : "";
+}
 function needsPart() {
+  if (Array.isArray(S.needs)) {
+    const items = S.needs;
+    return `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">only what your tap changes</span></div>
+      ${items.length ? items.map(planRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}
+      <p class="nd-rule">${NEED_RULE}</p></div>` + infoPart();
+  }
   const items = needItems(), open = items.filter(i => !(i.c && ruled[i.c.id])).length;
   return `<div class="blk b-needs" id="needs"><div class="sec-head"><h2>Needs you</h2><span>${open ? open + " waiting" : "All clear"}</span></div>
     ${items.length ? items.map(needRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}</div>`;
 }
 function glancePart() {      // four tiles, each one tap from its view
-  const items = needItems(), al = S.alarms || [], open = al.length + items.filter(i => !(i.c && ruled[i.c.id])).length;
-  const first = al.length ? headOf({ title: al[0].title, why: al[0].text })[0] : items.length ? (items[0].bal ? balHead(items[0].bal) : headOf(items[0].c)[0]) : "";
+  const items = needItems(), al = S.alarms || [], one = Array.isArray(S.needs);
+  const open = one ? S.needs.length : al.length + items.filter(i => !(i.c && ruled[i.c.id])).length;
+  const first = one ? (S.needs.length ? S.needs[0].title : "") : al.length ? headOf({ title: al[0].title, why: al[0].text })[0] : items.length ? (items[0].bal ? balHead(items[0].bal) : headOf(items[0].c)[0]) : "";
   const head = (view, anchor, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="${anchor}">${word}${ICON.right}</a>`;
   const needs = `<div class="glance ${open ? "hot" : ""}" data-go="home" data-anchor="needs">${head("home", "needs", "Needs you")}
     ${open ? `<b class="gbig">${open}</b><span class="gline">${esc(first)}</span>` : `<b class="gbig">${ICON.check}</b><span class="gline muted">Nothing waits. The safe defaults run.</span>`}</div>`;
@@ -962,7 +1014,10 @@ function publishedTile(head) {   // JOB 4 (b): what went out and how it did - th
   return `<div class="glance wide" id="published" data-go="videos" data-anchor="recent">${head("videos", "recent", "Published")}
     ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
 }
-function partHome() { return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines(); }
+function partHome() {
+  if (Array.isArray(S.needs)) return `<div class="blk b-status">${statusCard()}</div>` + needsPart() + glancePart() + homeLines();      // JOB 23: the list first, then the tiles
+  return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
+}
 
 /* ------------------------------------------------------------------ Videos */
 function partVideos() {
