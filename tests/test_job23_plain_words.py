@@ -91,3 +91,22 @@ def test_the_check_sees_a_planted_token(monkeypatch, setting, tmp_path):
     out = subprocess.run(["node", "mission_control/render_check.mjs", str(raw), str(js), "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
     seen = set(tokens(shown("".join(json.loads(out.strip().splitlines()[-1]).values()))))
     assert {"MONTH_CAP_INR", "2026-10-21", "PR #412", "(Settings:"} <= seen, seen                       # red without it
+
+
+def test_a_number_sign_is_a_pull_request_only_where_the_text_speaks_of_one_and_his_own_words_are_drawn_as_typed(monkeypatch, setting, tmp_path):
+    """DUET dash 23 mend 4: the last rule of the plain words turned EVERY "#<digits>" into "the change" - a title "The #1 Reason the Moon Fell" read
+    "The the change Reason ...", and the text of his own inputs was reworded as well. A bare "#<digits>" is a pull request's number only where the same
+    text speaks of one (a merge, a reject); the text of each of his inputs ("Your inputs") is drawn exactly as he typed it, as his typing in the box is."""
+    from tests.test_v12_owner_face import _full
+    from whatifs import core
+    from whatifs.org import desk as DESK
+    _full(monkeypatch, setting)
+    core.store().update("Episodes", "episode_id", "EP20261120F", {"title": "The #1 Reason the Moon Fell"})
+    NT.send("build_ready", "#41 is ready to merge", [("Merge", "MERGE #41"), ("Reject", "REJECT #41")], tier="week", expires_h=48, dedupe_key="plainwords|own41")
+    DESK.take("keep MONTH_CAP_INR as it is, see #3", "dashboard", ref="face-2")
+    snap = json.loads(json.dumps(DS.build_snapshot(), default=str)); snap["info"] = list(snap["info"]) + [{"text": "Episode #12 is out"}]
+    d = _render(snap, tmp_path, "own"); every = shown("".join(d.values()))
+    assert "The #1 Reason the Moon Fell" in every and "the change Reason" not in every, every[:400]                # a title keeps its number
+    assert "Episode #12 is out" in shown(d["home"])                                                                 # an information line keeps its number
+    assert "the change is ready to merge" in shown(d["home"]) and "#41 is ready" not in every                     # a pull request's number is still put in plain words
+    assert "keep MONTH_CAP_INR as it is, see #3" in shown(d["settled"])                                            # his own words, as he typed them

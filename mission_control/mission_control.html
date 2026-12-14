@@ -696,6 +696,7 @@ function dateWord(d) {      // a calendar date as he reads it: "12 Dec"
 /* JOB 23 Part 3: plain words - no Settings cell's name, version date, pull request number or source line on any text he reads.
    The senders' own words stay; only these tokens are put in plain words, on the drawn text (never inside a tag, an address or his own typing). */
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const PR_TALK = /\b(?:merg(?:e|es|ed|ing)|reject(?:ed)?|pull request)\b|\b(?:change|closed)\s+#\d/i;      // DUET dash 23 mend 4: a text that speaks of a pull request - the build card ("It merges by itself"), his Merge / Reject replies ("closed #41"); never "The #1 Reason", "Episode #12"
 function plainWords(t) {
   return String(t == null ? "" : t)
     .replace(/\s*\((?:Settings|Setting|cells?):[^()]*\)/g, "")                                             // "(Settings: the wide lanes' cells)" - a source note
@@ -704,11 +705,11 @@ function plainWords(t) {
     .replace(/\b[A-Z][a-z]+(?:_[A-Z0-9][A-Za-z0-9]*)+\b/g, "the pipeline's records")                            // a tab of the Sheet: Cost_Log, Run_Log
     .replace(/\b[A-Z][A-Z0-9]+_ON\b/g, "its switch").replace(/\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\b/g, "a setting")   // a Settings cell
     .replace(/\b(20\d\d)-(\d\d)-(\d\d)\b(?!T\d)/g, (m, y, mo, d) => (+mo >= 1 && +mo <= 12 ? `${+d} ${MON[+mo - 1]} ${y}` : m))       // a version date
-    .replace(/\b(?:pull request|PR)\s*#?\s*\d+\b/gi, "the change").replace(/(?<![&\w])#\d+\b/g, "the change")      // a pull request's number (never an &#39; entity)
+    .replace(/\b(?:pull request|PR)\s*#?\s*\d+\b/gi, "the change").replace(/(?<![&\w])#\d+\b/g, (m, at, all) => (PR_TALK.test(all) ? "the change" : m))      // a pull request's number (never an &#39; entity); a bare "#12" only where the text speaks of a merge
     .replace(/\b(the pipeline's (?:records|code))(?:(?:,| and) \1)+/g, "$1");
 }
-function plainHTML(html) {    // the drawn text only: between tags, never inside one, never in his own typing (a textarea)
-  return String(html).split(/(<textarea\b[\s\S]*?<\/textarea>)/i).map((part, i) => i % 2 ? part : part.replace(/>([^<]+)</g, (m, t) => ">" + plainWords(t) + "<")).join("");
+function plainHTML(html) {    // the drawn text only: between tags, never inside one, never in his own typing (a textarea, the text of his inputs: data-own)
+  return String(html).split(/(<textarea\b[\s\S]*?<\/textarea>|<span data-own>[^<]*<\/span>)/i).map((part, i) => i % 2 ? part : part.replace(/>([^<]+)</g, (m, t) => ">" + plainWords(t) + "<")).join("");
 }
 function toast(msg, ms = 2600) {
   const t = $("#toast"); t.textContent = plainWords(msg); t.classList.add("on");
@@ -1282,10 +1283,10 @@ function planFold() {
     ${pg.length ? `<p class="sub">Notes from the pipeline</p>${pg.map(openRow).join("")}` : ""}
     <p class="sub">Calendar (India time)</p>${listOr(slots, "No slot is planned yet.")}${noteLines(P)}`);
 }
-function inputsFold() {
+function inputsFold() {      // DUET dash 23 mend 4: the text of each input is his own, drawn as he typed it (data-own: plainHTML leaves it alone)
   const ins = S.inputs || [];
   const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med" }[v] || "");
-  const rows = ins.map(i => `<div class="li"><p>${esc(i.text)}<br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
+  const rows = ins.map(i => `<div class="li"><p><span data-own>${esc(i.text)}</span><br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
       <small>${esc(i.channel || "")}${i.at ? DOT + esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
   return fold("inputs", "Your inputs", plural(ins.length, "input"), listOr(rows, "Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered."));
 }
