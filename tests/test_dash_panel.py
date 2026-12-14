@@ -1,7 +1,7 @@
 """Dashboard redesign (NOTES/DASHBOARD_REDESIGN/BRIEF.md, P2): the phone panel's sections in dash.py (channel, goal, videos, balances, events,
 switches), the "I have recharged" tap, the switches the e-mails name, the one e-mail template, the four views and Home's height at a phone's width.
 Proven in fake mode; the page is rendered by mission_control/render_check.mjs and, for its height, by a real headless browser."""
-import datetime as dt, json, os, re, shutil, subprocess, time
+import datetime as dt, json, os, re, shutil, subprocess, tempfile, time
 import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB
 
@@ -360,7 +360,7 @@ def _browser():
 def _measure(tmp_path, width, views):
     exe = _browser()
     if not exe or not shutil.which("node"): pytest.skip("no headless Chrome or Edge, or no node")
-    prof = tmp_path / f"prof{width}"; js = tmp_path / "cdp.mjs"; js.write_text(CDP_JS, encoding="utf-8")
+    prof = tmp_path / tempfile.mkdtemp(prefix=f"prof{width}_", dir=tmp_path); js = tmp_path / "cdp.mjs"; js.write_text(CDP_JS, encoding="utf-8")   # a fresh profile each call: an earlier browser's DevToolsActivePort (a dead port) is never read
     page = tmp_path / "page.html"; shutil.copy(PAGE, page)                                                                  # file:// = the sample snapshot (DEMO)
     proc = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
                              f"--user-data-dir={prof}", "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
