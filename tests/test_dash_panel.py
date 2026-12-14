@@ -6,7 +6,7 @@ import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB
 
 PAGE = "mission_control/mission_control.html"
-VIEWS = ("home", "videos", "money", "more")
+VIEWS = ("home", "videos", "money", "more", "growth", "settled")      # JOB 23 Part 2: Growth and Settled join; More stays for the older page (NEEDS_LIST_ON off)
 PANEL = ("channel", "goal", "videos", "balances", "events", "switches")
 
 def _page():

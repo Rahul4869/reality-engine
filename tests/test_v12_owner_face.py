@@ -6,7 +6,7 @@ import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB, builds as BD
 
 PAGE = "mission_control/mission_control.html"
-TABS = ("home", "videos", "money", "more")      # dashboard redesign: the six tabs are four views; nothing was removed (learning, plan, inputs and controls are under More)
+TABS = ("home", "videos", "money", "more", "growth", "settled")      # JOB 23 Part 2: Growth and Settled join (More is the older page, NEEDS_LIST_ON off).    # dashboard redesign: the six tabs are four views; nothing was removed (learning, plan, inputs and controls are under More)
 
 def _page():
     return open(PAGE, encoding="utf-8").read()
@@ -119,7 +119,7 @@ def test_a_dump_many_times_a_pipes_64_kb_reaches_the_test_whole(monkeypatch, set
     pad = "PAD-START " + " ".join(f"w{i:05d}" for i in range(50000)) + " PAD-END"          # 350,017 characters
     s["health"]["wa_refused"] = pad
     d = _render(s, tmp_path, "pipe")
-    assert sum(len(v) for v in d.values()) > 6 * 65536 and d["more"].count(pad) == 2, sum(len(v) for v in d.values())     # each view is dumped twice: as it shows, then opened
+    assert sum(len(v) for v in d.values()) > 6 * 65536 and (d["more"] + d["settled"]).count(pad) == 2, sum(len(v) for v in d.values())      # JOB 23 Part 2: health is under Settled (More on the older page)     # each view is dumped twice: as it shows, then opened
     assert "process.stdout.write(out, () => process.exit(0))" in open("mission_control/render_check.mjs", encoding="utf-8").read()
 
 # ---------------- F3 ONE TAP, AND A FINGER CAN HIT IT
@@ -344,7 +344,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
         s = copy.deepcopy(base); s.update(over)
         if health is None: s.pop("health", None)
         else: s["health"] = health
-        d = _render(s, tmp_path, name); return d["home"], d["more"]      # dashboard redesign: health and Controls are under More
+        d = _render(s, tmp_path, name); return d["home"], d["more"] + d["settled"]      # JOB 23 Part 2: under Settled (More on the older page); dashboard redesign: health and Controls are under More
     home, ctl = page("fine", {"expiring": [], "last_runs": [run(True)], "read": "ok", "note": "", "expiry_read": True})
     assert all(g in home + ctl for g in GREEN) and "Not read" not in home + ctl         # dashboard redesign: the head "Every run fine" is in More's health card
     failed = {"expiring": [], "last_runs": [], "read": "failed", "note": DS.HEALTH_NOTE["failed"], "expiry_read": False}
@@ -391,7 +391,8 @@ def test_an_open_row_of_his_inputs_can_be_tapped(monkeypatch, setting, tmp_path)
     row = next(x for x in snap["groups"]["inputs"] if x["id"] == idea)
     assert row["verbs"] == {"Build it": f"ACT|{idea}|0", "Not now": f"ACT|{idea}|1"}, row
     assert next(x for x in snap["groups"]["inputs"] if x["id"] == taken)["verbs"] == {"Take it back": f"ACT|{taken}|0"}, snap["groups"]["inputs"]
-    part = _render(snap, tmp_path, "tap")["more"].split(f'id="case-{idea}"')[1].split("</article>")[0]
+    d = _render(snap, tmp_path, "tap"); part = (d["more"] + d["settled"]).split(      # JOB 23 Part 2: his inputs are under Settled
+        f'id="case-{idea}"')[1].split("</article>")[0]
     assert part.count("<button") == 2 and f'data-verb="ACT|{idea}|0"' in part and f'data-verb="ACT|{idea}|1"' in part, part
     ok, _note = DS.route(f"ACT|{idea}|1")                                                                   # the tap is one `dash.route` already answers
     assert ok and all(x["id"] != idea for x in DS.build_snapshot()["groups"]["inputs"])
@@ -408,11 +409,11 @@ def test_an_address_in_a_row_is_one_tap_on_the_page(monkeypatch, setting, tmp_pa
     dec = next(c for c in snap["decided"] if c["id"] == post); card = next(c for c in snap["docket"] if c["id"] == hold)
     assert dec["links"] == ["https://studio.youtube.com/video/abc123/edit"], dec
     assert card["links"] == ["https://support.google.com/youtube/contact/yt_api_form"], card                 # the sentence's full stop is not the address
-    d = _render(snap, tmp_path, "links"); home = d["home"] + d["more"]                 # dashboard redesign: "Decided for you" is under More
+    d = _render(snap, tmp_path, "links"); home = d["home"] + d["more"] + d["settled"]      # JOB 23 Part 2: "Decided for you" is under Settled; dashboard redesign: "Decided for you" is under More
     assert '<a class="btn ghost" href="https://studio.youtube.com/video/abc123/edit" target="_blank" rel="noopener">Open Studio</a>' in home
     assert 'href="https://support.google.com/youtube/contact/yt_api_form" target="_blank" rel="noopener">Open the page</a>' in home
     for c in snap["decided"] + snap["docket"]: c["links"] = ["javascript:alert(1)", 'https://x.test/"onmouseover="y']       # planted: a hostile snapshot
-    d = _render(snap, tmp_path, "badlinks"); home = d["home"] + d["more"]
+    d = _render(snap, tmp_path, "badlinks"); home = d["home"] + d["more"] + d["settled"]
     assert "javascript:" not in home and 'onmouseover="y' not in home
 
 
