@@ -1,6 +1,6 @@
 JOB 22 SUITE ENDED: GREEN on 86dfffe: six parts ended on cf51f96, red only R1 (2 tests, mended) and the known Chrome skip; step 3 green
 
-Written 01:04 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 01:05 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
