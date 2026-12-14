@@ -78,7 +78,7 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 | part | state | red |
 |---|---|---|
 | 1 | running, 494 tests so far, 0 failed so far | 0 |
-| 2 | running, 727 tests so far, 1 failed so far | 1 |
+| 2 | running, 728 tests so far, 1 failed so far | 1 |
 | 3 | running, 664 tests so far, 0 failed so far | 0 |
 | 4 | running, 513 tests so far, 0 failed so far | 0 |
 | 5 | running, 597 tests so far, 1 failed so far | 1 |
@@ -104,7 +104,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 
 ## 86dfffe after 00:05 UTC 14 Dec: the test files added or changed since bf188df
 
-- 23 files (git diff --name-only bf188df 86dfffe -- tests), started 00:09 UTC 14 Dec: rc=0, 333 passed in 1152.75s (0:19:12)
+- 22 test files and tests/conftest.py (git diff --name-only bf188df 86dfffe -- tests), started 00:09 UTC 14 Dec: rc=0, 333 passed in 1152.75s (0:19:12)
 
 ## Step 3: the free rehearsal (13 done; the rest dropped by the desk at 23:17 UTC, 13 ok; 0 Short(s) on the designed fallback, no Kept line)
 
