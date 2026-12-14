@@ -356,19 +356,58 @@ def tap(n, head, channel="dash"):
         else: _keep_open(r, _plain(msg))
     return bool(ok), msg if ok else f"#{n} is not merged: {_plain(msg)} - the card stays open"
 
+FAKE_GH = {"pulls": {}, "main": []}      # JOB 23: what the offline GitHub answers - pulls: n -> {"state", "merged"} or "refused"; main: the newest commit messages on main
+
+def _pull(n):
+    """Pull request n's own record (merged, state) - never its check runs, which a token may not read (403) while it reads the pull request."""
+    if FAKE:
+        p = FAKE_GH["pulls"].get(str(n))
+        if p == "refused": raise RuntimeError(f"could not read pull request #{n}: GitHub said 403")
+        return p or {"state": "open", "merged": False}
+    import requests
+    return _read(requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="state")
+
+def _main_messages():
+    """The messages of main's newest 100 commits."""
+    if FAKE:
+        if FAKE_GH["main"] == "refused": raise RuntimeError("could not read main: GitHub said 403")
+        return list(FAKE_GH["main"])
+    import requests
+    r = requests.get(f"{API}/repos/{env('GH_REPO')}/commits", headers=_h(), params={"sha": "main", "per_page": 100}, timeout=30)
+    if r.status_code >= 300: raise RuntimeError(f"could not read main: GitHub said {r.status_code}")
+    b = r.json()
+    if not isinstance(b, list): raise RuntimeError("could not read main: GitHub's answer has no commits")
+    return [str((c.get("commit") or {}).get("message") or "") for c in b if isinstance(c, dict)]
+
+def pr_settled(n):
+    """JOB 23: is pull request n settled by any route? Its own record first ("merged on GitHub", "closed on GitHub"); when even that is refused,
+    whether main already holds it (a commit named "(#n)" or "Merge pull request #n"): "its change is already in main". "" = open, or could not look."""
+    n = str(n).lstrip("#")
+    try:
+        p = _pull(n)
+        if p.get("merged"): return "merged on GitHub"
+        return "closed on GitHub" if str(p.get("state") or "").lower() == "closed" else ""
+    except Exception as e: log(f"#{n}: the pull request was not read ({scrub(e)[:100]}) - main is read instead", "WARN")
+    try: msgs = _main_messages()
+    except Exception as e: log(f"#{n}: main was not read either ({scrub(e)[:100]}) - its card stays", "WARN"); return ""
+    rx = re.compile(rf"(\(#{n}\)|Merge pull request #{n}\b)")
+    return "its change is already in main" if any(rx.search(m.split("\n", 1)[0]) for m in msgs) else ""
+
 def sweep():
-    """K12: at every tick each open Merge card asks GitHub once (pr_state): a pull request merged or closed on GitHub closes its card with one plain
-    line; an open one keeps it; GitHub unread = the card stays (could not look). Free: one GitHub read per open pull request. Returns cards closed."""
+    """K12: at every tick each open Merge card asks GitHub once: a pull request merged or closed on GitHub by any route closes its card with one plain
+    line; an open one keeps it. JOB 23: when the full read fails (a token that may not read check runs: 403) it reads the pull request's own record
+    (`pr_settled`), and main when even that is refused; GitHub unread = the card stays (could not look). Free: one or two GitHub reads per open pull request. Returns cards closed."""
     seen, n_ = {}, 0
     for r in _cards_all():
         n = str(r.get("text_ref") or "").strip() or _pr_of(r)
         if not n: continue
         if n not in seen:
-            try: seen[n] = pr_state(n)
-            except Exception as e: log(f"#{n}: GitHub not read ({scrub(e)[:100]}) - its card stays", "WARN"); seen[n] = None
-        s = seen[n] or {}
-        if s.get("merged"): _close(r, "merged on GitHub"); n_ += 1
-        elif str(s.get("state") or "").lower() == "closed": _close(r, "closed on GitHub"); n_ += 1
+            try:
+                s = pr_state(n)
+                seen[n] = "merged on GitHub" if s.get("merged") else "closed on GitHub" if str(s.get("state") or "").lower() == "closed" else ""
+            except Exception as e:                                       # JOB 23: check runs refused (403) must not keep a merged change's card for ever
+                log(f"#{n}: GitHub's full read failed ({scrub(e)[:100]}) - the pull request's own record is read", "WARN"); seen[n] = pr_settled(n)
+        if seen[n]: _close(r, seen[n]); n_ += 1
     return n_
 
 def _cards_all():
