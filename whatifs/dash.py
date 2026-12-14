@@ -639,7 +639,7 @@ def build_snapshot():
             "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
     needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)
     info, older = _info_list(on, needs)
-    snap.update({"needs": needs, "info": info, "settled": _settled_list(on, older)}) if needs is not None else None
+    snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)
