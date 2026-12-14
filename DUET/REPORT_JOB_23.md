@@ -1,4 +1,4 @@
-JOB 23: GREEN on 24ca140 for every test file the parts touch (Parts 1 and 2); the whole suite in six shards is RUNNING on it - see Proof
+JOB 23: GREEN on 6073f91 for every test file the parts touch (Parts 1, 2, 3 and 5); the whole suite in six shards is RUNNING on 24ca140 - see Proof
 
 CREDIT at the start: USD 302 of 500 used (the last reading I was given).
 CREDIT now: USD 302 of 500 used (the last reading I was given; no newer reading reached me).
@@ -107,6 +107,36 @@ Older tests changed (own commit bbdff51, each proven):
   test_13 pins the older Home's row layout and runs with NEEDS_LIST_ON off (the new rows are pinned in test_job23_needs.py).
 - Docs: one ENFORCEMENT_MATRIX row, the ledger, SYSTEM.md regenerated.
 
+## Part 3 - plain words (DONE)
+
+- mission_control/mission_control.html: plainWords(t) and plainHTML(html). Every view's drawn text (between tags, never inside a tag
+  and never inside his own typing in a textarea), every toast and the confirm sheet's title and body pass it:
+  "(Settings: ...)" notes are dropped; "the cost model's credit lines" reads "your credit lines"; a code path or .py file reads
+  "the pipeline's code"; a Sheet tab name (Cost_Log) reads "the pipeline's records"; a switch cell (X_ON) reads "its switch"; any other
+  cell name reads "a setting"; a date in code form (2026-10-21) reads "21 Oct 2026" (a time stamp with T is left alone); "PR #412",
+  "pull request 412" and "#41" read "the change" (never an &#39; entity). Repeats are folded into one.
+- The snapshot, the mails and the data keep their sources exactly as before (tests pin them); only what the page draws changes.
+- tests/test_job23_plain_words.py (new, 2 tests): the page's data built in fake mode with one row of EVERY kind of the table, sent
+  through notify with its own sender's text (found by reading the send calls), plus the sample's held video, money and balances;
+  it fails on any cell name, code date, PR number or source-line word in any view. Proven both ways: a row planted with
+  MONTH_CAP_INR, 2026-10-21, PR #412 and "(Settings: ...)" is drawn as "See a setting, changed 21 Oct 2026 by the change."; the same
+  page with the plain-words step taken out shows all four raw, and the test names them. Before the step the probe found "#41" on Home,
+  "(Settings:", "Cost_Log" and "cost model's" on Money and "STRATEGY_ON" on Settled.
+- Older tests changed in their own commit (fdb1237), each because it pinned a forbidden token the page now says plainly:
+  test_v12_owner_face credit row reads "until 17 Dec 2026" (was 2026-12-17); test_finish_7dec wide lanes reads the line as before and
+  its source as "your credit lines" (and still checks the data carries the Settings source).
+- Docs: one ENFORCEMENT_MATRIX row, the ledger line.
+
+## Part 5 - tree_seen (DONE)
+
+- tools/tree_seen.py (+15): merged_after(). A green pull-request run whose head tree is this commit's tree also answers yes when the
+  pull request is merged into main AS this very commit and this commit's first parent was committed before the run was created.
+  Every doubt answers no: the PR lookup fails, the parent's date is missing or unreadable, the parent was committed at or after the run,
+  merged as another commit, not merged, into another branch, another tree. A branch that held all of main is read as before (no extra call).
+- tests/test_pr10_machine_time.py: test_t7_a_branch_behind_main_is_seen_when_merged_as_this_commit_on_a_parent_older_than_its_run (new,
+  beside T7). It FAILS on the old script (checked by putting the old file back) and passes now. The older T7 tests are unchanged and green.
+- Docs: one ENFORCEMENT_MATRIX row.
+
 ## For the desk (my calls, yours to change)
 - A video card settles when the video is public or gone, NOT when it is uploaded private: a made video
   waits private for his Approve, so "private" would close the very card he must answer.
@@ -118,6 +148,9 @@ Older tests changed (own commit bbdff51, each proven):
 - Cards whose only taps are OK / Noted / Seen / Discuss go to information: no tap of his changes anything.
 - Part 2: the status card (pill, Pause, health line) stays on Home under the tiles - the picture has no status card, but Pause and the
   health line were one tap from Home before. The box lives in Settled beside "Your inputs" (his inputs and their answers are there).
+- Part 3: the words are changed where the page draws them, not in the senders: the senders' texts feed mails and records that other
+  tests and the desk read; the page is what he reads. A cell named in a row reads "a setting" (not its meaning): a table of 300 cells'
+  meanings would be a second truth that drifts.
 
 ## Proof
 - Targeted: test_job23_needs, test_v12_owner_face, test_dash_panel, test_mend_11dec, test_partb_to,
@@ -132,7 +165,8 @@ Older tests changed (own commit bbdff51, each proven):
   tests: 41 passed; the earlier run of the ten page-reading test files found the 8 reds named above, all mended.
 - node --test mission_control/test_worker.mjs: 17 pass, 0 fail on 24ca140. Plan Guard GREEN; gen_docs no diff; enforce/docs 51 passed.
 - Whole suite in six shards: the run on 8e2e1a8 was stopped (Part 2 found the v94b red first); RUNNING on 24ca140.
+- Part 3: every test file that reads the page (22 files) plus test_job23_*: 385 passed, 1 deselected (the Chrome test, KNOWN).
+- Part 5: test_pr10_machine_time T7 tests 4 passed; the new one fails on the old script. Enforce/docs 51 passed; Plan Guard GREEN; gen_docs no diff.
 
 ## Not done yet
-Part 3 (plain-words token test), Part 4 (phone sizes), Part 5 (tree_seen),
-the full proof and DUET/DASH_HOME_RENDERED.html.
+Part 4 (phone sizes), the full proof on the final head and DUET/DASH_HOME_RENDERED.html.
