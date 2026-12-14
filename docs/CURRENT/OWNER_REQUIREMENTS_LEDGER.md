@@ -265,3 +265,5 @@ Part 2 (same day): the page has five named tabs - Home, Videos, Money, Growth, S
 Growth; decided and closed things, his inputs and the box to Settled, health and controls folded at its end); "Write to the pipeline" stays one tap from Home.
 Part 3 (same day): no text the page shows carries a setting's name, a date in code form, a change's number or a code path - the page says them in plain words
 as it draws them (a setting, its switch, the pipeline's records, 21 Oct 2026, the change); the data and the mails keep their sources as they were.
+Part 4 (same day): on his phone, at 360 and 390 wide, nothing scrolls sideways, every tap is 44 px high, every line 13 px and every title 15 px, and the first
+"Needs you" row shows whole above the tab bar; the status card heads Settled, and Home shows health only when it is not a green light or the pipeline is paused.
