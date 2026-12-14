@@ -261,3 +261,5 @@ things are not understandable. its very hard to know open notifications in dashb
 closed by other means, say merge closed by mail, means its closed, so it should auto reflect in dashboard also)". Applied: Home opens on ONE "Needs you" list in his
 order with three plain lines a row (`whatifs/plain.py`, `dash._needs_list`, switch `NEEDS_LIST_ON`), "For your information - no tap" under it, and a card settled by
 any route closes by itself with its reason (`whatifs/settle.py`, `builds.pr_settled`, switch `SETTLE_ON`); GitHub's balance word reads what is left now (`dash.github_state`).
+Part 2 (same day): the page has five named tabs - Home, Videos, Money, Growth, Settled; More is split up (the plan to Videos; goal, channel and what was learnt to
+Growth; decided and closed things, his inputs and the box to Settled, health and controls folded at its end); "Write to the pipeline" stays one tap from Home.

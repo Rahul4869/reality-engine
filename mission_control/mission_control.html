@@ -172,6 +172,8 @@ article.case.done { opacity: .7; }
 .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
 .glance.hot { border-color: var(--accent); }
 .glance.warn { border-color: var(--brass); }
+.glance .gtwo { font-size: 15px; font-weight: 800; line-height: 1.5; }      /* JOB 23 Part 2: two counts in one tile */
+.glance .gline.ok { color: var(--vale); }
 .glance .gh { min-height: 32px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .glance .gh svg { width: 16px; height: 16px; }
 .glance .gbig { font-size: 26px; line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -441,6 +443,14 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         More
       </button>
+      <button data-tab="growth" aria-current="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l5-5 4 4 6-7"/></svg>
+        Growth
+      </button>
+      <button data-tab="settled" aria-current="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+        Settled
+      </button>
     </div>
   </nav>
   <main id="view" aria-live="polite">
@@ -448,6 +458,8 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
     <section class="part view cols" id="videos" aria-label="Videos"></section>
     <section class="part view cols" id="money" aria-label="Money"></section>
     <section class="part view cols" id="more" aria-label="More"></section>
+    <section class="part view cols" id="growth" aria-label="Growth"></section>
+    <section class="part view cols" id="settled" aria-label="Settled"></section>
   </main>
   <p class="foot" id="foot"></p>
 </div>
@@ -1015,7 +1027,7 @@ function publishedTile(head) {   // JOB 4 (b): what went out and how it did - th
     ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
 }
 function partHome() {
-  if (Array.isArray(S.needs)) return `<div class="blk b-status">${statusCard()}</div>` + needsPart() + glancePart() + homeLines();      // JOB 23: the list first, then the tiles
+  if (FIVE()) return needsPart() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>` + `<div class="blk b-status">${statusCard()}</div>`;      // JOB 23 Part 2: the list, the information lines, four tiles; writing one tap away
   return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
 }
 
@@ -1046,7 +1058,7 @@ function partVideos() {
       ${slots.length ? `<p class="small muted" style="margin:16px 0 0">Then</p><div class="chips">${slots.map(s => `<span class="chip">${esc(when(s.at))}</span>`).join("")}</div>` : ""}</div></div>
     <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
       ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
-    ${guard("channel", channelPart)}${guard("goal", goalPart)}`;
+    ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;      // JOB 23 Part 2: the plan here; goal and channel in Growth
 }
 
 /* ------------------------------------------------------------------ Money */
@@ -1241,12 +1253,54 @@ function healthFold() {
   return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
 }
 function partMore() {
+  if (FIVE()) return "";      // JOB 23 Part 2: More is split into Videos, Growth and Settled (no element is drawn twice)
   return `<div class="blk">${healthCard()}</div><div class="blk">${controlsCard()}</div><div class="blk">${boxCard()}</div>`
     + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
 }
 
+/* ------------------------------------------------------------------ JOB 23 Part 2: Growth, Settled and Home's four tiles */
+const FIVE = () => !!(S && Array.isArray(S.needs));      // the snapshot carries the one list (Settings: the list's switch) - then five tabs, else the older four
+function partGrowth() {       // goal, channel and what the channel learned
+  if (!FIVE()) return "";
+  return guard("goal", goalPart) + guard("channel", channelPart) + `<div class="blk"><div class="sec-head"><h2>What was learnt</h2><span>one tap each</span></div>` + learningFold() + labFold() + `</div>`;
+}
+const settledRows = () => (Array.isArray(S.settled) ? S.settled : []).filter(r => r && r.why !== "for your information");
+function partSettled() {      // what was decided or closed, newest first, with how; then his inputs and the box; health and controls folded at the end
+  if (!FIVE()) return "";
+  const all = (Array.isArray(S.settled) ? S.settled : []).filter(Boolean), done = settledRows(), old = all.filter(r => r.why === "for your information");
+  const row = r => `<div class="li"><p>${esc(r.title || "")}<br><small>${esc(cap(r.why || ""))}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p><span class="tag ${r.why === "for your information" ? "" : "high"}">${r.why === "for your information" ? "Note" : ICON.check + "Closed"}</span></div>`;
+  return `<div class="blk" id="closed"><div class="sec-head"><h2>Settled</h2><span>the last 7 days</span></div>
+      <div class="card">${listOr(done.map(row), "Nothing was settled in the last 7 days.")}</div>
+      ${old.length ? fold("oldinfo", "Older information", plural(old.length, "line"), listOr(old.map(row), "")) : ""}${decidedFold()}${inputsFold()}</div>
+    <div class="blk" id="box">${boxCard()}</div>
+    <div class="blk"><div class="sec-head"><h2>Health and controls</h2><span>one tap each</span></div>${fold("health", "Health", healthState().head, healthCard())}${fold("controls", "Controls", "pause, switches, undo", controlsCard())}${healthFold()}</div>`;
+}
+function tilesPart() {        // four tiles, each one tap from its view
+  const head = (view, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="">${word}${ICON.right}</a>`;
+  const v = S.videos || {}, mo = v.month || {}, nx = v.next || null, nr = (S.engine || {}).next_release || {};
+  const of = (x, w) => x && known(x.plan) ? `${known(x.done) ? x.done : 0}<small class="muted"> of ${x.plan} ${w}</small>` : "";
+  const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso } : null);
+  const vids = `<div class="glance" data-go="videos" data-anchor="">${head("videos", "Videos")}
+    <b class="gtwo">${[of(mo.long, "long videos"), of(mo.shorts, "Shorts")].filter(Boolean).join("<br>") || `<small class="muted">no plan read yet</small>`}</b>
+    <span class="gline muted">${n ? "Next: " + (n.kind === "short" ? "a Short" : "a long video") + (n.slot ? ", " + esc(when(n.slot)) : "") : "Nothing is scheduled yet"}</span></div>`;
+  const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
+  const low = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
+  const money = `<div class="glance ${low.length ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "Money")}
+    <b class="gbig">${spent != null ? inr(spent) : "-"}${capv ? `<small class="muted"> of ${inr(capv)}</small>` : ""}</b>
+    <span class="gline ${low.length ? "" : "ok"}">${low.length ? esc(low.map(b => b.name + (b.state === "EMPTY" ? " has run out" : " runs low")).join("; ")) : balRows().length ? "All balances are enough" : "Balances come with the next reading"}</span></div>`;
+  const g = S.goal || {}, bars = (Array.isArray(g.bars) ? g.bars : []).filter(b => b && typeof b === "object");
+  const grow = `<div class="glance" data-go="growth" data-anchor="">${head("growth", "Growth")}
+    <b class="gbig">${known(g.days_left) ? `${g.days_left}<small class="muted"> days left</small>` : "-"}</b>
+    <span class="gline muted">${bars.length ? esc(bars.map(b => b.label).filter(Boolean).join(", ")) : "The goal comes with the first daily reading"}</span></div>`;
+  const sr = settledRows();
+  const sett = `<div class="glance" data-go="settled" data-anchor="">${head("settled", "Settled")}
+    <b class="gbig">${sr.length}<small class="muted"> in 7 days</small></b>
+    <span class="gline muted">${sr.length ? esc(sr.slice(0, 2).map(r => r.title).join(". ")) + (sr.length > 2 ? ". " + plural(sr.length - 2, "more") : "") : "Nothing closed in the last 7 days"}</span></div>`;
+  return `<div class="blk b-glance"><div class="glance-grid">${vids}${money}${grow}${sett}</div></div>`;
+}
+
 /* ------------------------------------------------------------------ render */
-const PART = { home: partHome, videos: partVideos, money: partMoney, more: partMore };
+const PART = { home: partHome, videos: partVideos, money: partMoney, more: partMore, growth: partGrowth, settled: partSettled };
 function guard(k, f) {        // a part that cannot be drawn says so; the others still show
   try { return f(); } catch (e) { return `<div class="card"><p class="empty">This part could not be drawn from the latest reading. The rest of the page is current.</p></div>`; }
 }
@@ -1255,19 +1309,23 @@ function render() {
   const c = S.channel || {};
   $("#name").innerHTML = esc(c.name || "Mission Control") + (API.demo ? ' <span class="sample">SAMPLE</span>' : "");
   for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = guard(k, f);
-  const open = (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
+  const open = FIVE() ? S.needs.length : (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
   const dot = $("#needDot"); dot.hidden = !open; dot.textContent = open;
   const mlow = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length, md = $("#moneyDot"); md.hidden = !mlow; md.textContent = mlow;
   $("#foot").textContent = API.demo ? "SAMPLE data. Served by your relay, this page shows live numbers." : "Taps reach the pipeline in about a minute.";
   document.querySelectorAll("img[data-thumb]").forEach(i => i.addEventListener("error", () => i.remove(), { once: true }));
+  document.querySelectorAll("nav.tabs button").forEach(b => { b.hidden = !views().includes(b.dataset.tab); });      // JOB 23 Part 2: five tabs with the one list, else the older four
+  if (!views().includes(tab)) tab = tab === "more" ? "settled" : "home";
   show(tab);
 }
-const VIEWS = ["home", "videos", "money", "more"];
+const VIEWS = ["home", "videos", "money", "more", "growth", "settled"];
+const views = () => FIVE() ? ["home", "videos", "money", "growth", "settled"] : ["home", "videos", "money", "more"];
 function show(t) {            // ONE view at a time; the foot bar says which
   for (const k of VIEWS) { const e = $("#" + k); if (e && e.classList) e.classList.toggle("on", k === t); }
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === t));
 }
 function go(t, anchor) {      // a view by its name; the choice is kept in the address' # part, so a link can open a view
+  if (S && !views().includes(t)) t = t === "more" ? "settled" : "home";      // an old link to More opens Settled
   if (!VIEWS.includes(t)) t = "home";
   const moved = t !== tab; tab = t; show(t);
   try { if (location.hash !== "#" + t) history.pushState(null, "", "#" + t); } catch (e) {}
