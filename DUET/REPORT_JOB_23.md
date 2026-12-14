@@ -1,4 +1,4 @@
-JOB 23: GREEN on 6073f91 for every test file the parts touch (Parts 1, 2, 3 and 5); the whole suite in six shards is RUNNING on 24ca140 - see Proof
+JOB 23: GREEN on 0c71d26 for every test file the parts touch (Parts 1 to 5); the whole suite in six shards is RUNNING on this head - see Proof
 
 CREDIT at the start: USD 302 of 500 used (the last reading I was given).
 CREDIT now: USD 302 of 500 used (the last reading I was given; no newer reading reached me).
@@ -137,6 +137,37 @@ Older tests changed (own commit bbdff51, each proven):
   beside T7). It FAILS on the old script (checked by putting the old file back) and passes now. The older T7 tests are unchanged and green.
 - Docs: one ENFORCEMENT_MATRIX row.
 
+## Part 4 - his phone (DONE in code; the Chrome measurement runs only in CI)
+
+- mission_control/mission_control.html:
+  - every line at least 13 px (all 11 and 12 px sizes raised; small is 13 px), every title at least 15 px, every tap at least 44 px high;
+  - the tab bar takes one column per SHOWN tab (five with the one list, four on the older page), a hidden tab takes no room;
+  - rows, their lines and their buttons wrap and never push the page sideways (min-width 0, overflow-wrap, buttons wrap);
+  - the status card (pill, Pause, health, next video) heads "Health and controls" in Settled, as in the picture; Home shows a short
+    health card ONLY when health is not a green light (failed, missing, old, a run failed) or the pipeline is paused, with one tap to it;
+  - DEMO (the page opened as a file) holds the picture's Home: a held video, a Short to approve, two information lines.
+- whatifs/plain.py: contract_hold names its own buttons ("Fix or Rewrite uses a little of the month's money; the other answers cost
+  nothing"); a made video: "Approve costs nothing; Remake makes a new one from the month's money"; a default with a time reads
+  "at Mon 14 Dec, 9:07 pm: it goes out without an end screen"; a low balance says "it runs out about 20 Dec 2026; then new videos wait"
+  (whatifs/dash.py passes the date when the balance has one).
+- tests/test_job23_phone.py (new, 5 tests): sizes, taps, the tab bar, no sideways push, the DEMO Home in a real render. All 5 FAIL
+  on the Part 3 page (1e08407) and pass now.
+- tests/test_dash_panel.py (Chrome, CI only; its meaning kept): the 390 Home still at most 1700 px and no view scrolls sideways; it now
+  measures, at 360 AND 390 on all five views, taps under 44 px, lines under 13 px, titles under 15 px, and that the first "Needs you"
+  row ends above the tab bar.
+- Older tests changed in their own commit (3ffe384), same promise: owner_face f5 (the tab bar is one column per shown tab, was
+  repeat(4)); u3fix_260 (trend words are read under Growth, where Part 2 put the tiles - this was a Part 2 red the shards had not
+  reached); job4_face (pins the older Home with the list's switch off, and checks the new Home's order).
+  test_v12_owner_face's failed-health test is UNCHANGED: it found that moving the status card left Home silent on a failed read, and
+  Home now says it.
+- DUET/DASH_HOME_RENDERED.html: the new Home rendered with sample data, self-contained (title starts "RENDERED SAMPLE - not live"):
+  a held video, a Short to approve, a video one step from public, a LOW balance (fal), the week's plan, a visual idea; four information
+  lines; a merged change and a newer version under Settled.
+- Docs: one ENFORCEMENT_MATRIX row, the ledger line.
+- NOT measured here: a real browser. Installing Chromium (and a layout engine) was refused in this session, so the 360/390 pixel
+  checks were not run here; they run in tests/test_dash_panel.py on the Checks workflow. The 1700 px Home height is also unmeasured:
+  DEMO keeps the picture's two rows and the status card left Home to stay within it.
+
 ## For the desk (my calls, yours to change)
 - A video card settles when the video is public or gone, NOT when it is uploaded private: a made video
   waits private for his Approve, so "private" would close the very card he must answer.
@@ -146,8 +177,13 @@ Older tests changed (own commit bbdff51, each proven):
 - An alarm or hold with no tap shows under information (always, above the 5 newest), not in "Needs you".
 - A recharge card is folded into its balance row so the same money is never asked twice.
 - Cards whose only taps are OK / Noted / Seen / Discuss go to information: no tap of his changes anything.
-- Part 2: the status card (pill, Pause, health line) stays on Home under the tiles - the picture has no status card, but Pause and the
-  health line were one tap from Home before. The box lives in Settled beside "Your inputs" (his inputs and their answers are there).
+- Part 4 REVERSES the Part 2 note: the status card left Home for the head of Settled, as in the picture; Home says health only when it
+  is not a green light or the pipeline is paused. A stop of videos shows in the list or the information lines.
+- Plain words: contract_hold's cost line names its own buttons; "Approve costs nothing"; a default reads "at <time>: <what happens>";
+  a low balance with no date reads "when it runs out, new videos wait" (no date is guessed).
+- A sender that forgets its default or deadline puts a row in information, never in "Needs you" (the entry rule); seen in the sample.
+- The rendered sample shows "Fal runs low": the provider's name is capitalised as a title; the desk may prefer "fal".
+- DEMO shows the picture's two rows; the Chrome checks were extended but could not be run here.
 - Part 3: the words are changed where the page draws them, not in the senders: the senders' texts feed mails and records that other
   tests and the desk read; the page is what he reads. A cell named in a row reads "a setting" (not its meaning): a table of 300 cells'
   meanings would be a second truth that drifts.
@@ -169,4 +205,4 @@ Older tests changed (own commit bbdff51, each proven):
 - Part 5: test_pr10_machine_time T7 tests 4 passed; the new one fails on the old script. Enforce/docs 51 passed; Plan Guard GREEN; gen_docs no diff.
 
 ## Not done yet
-Part 4 (phone sizes), the full proof on the final head and DUET/DASH_HOME_RENDERED.html.
+The full proof on the final head (RUNNING). A real-browser measurement at 360 and 390 (not possible here; CI runs it).
