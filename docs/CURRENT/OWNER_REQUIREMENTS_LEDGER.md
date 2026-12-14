@@ -263,3 +263,5 @@ order with three plain lines a row (`whatifs/plain.py`, `dash._needs_list`, swit
 any route closes by itself with its reason (`whatifs/settle.py`, `builds.pr_settled`, switch `SETTLE_ON`); GitHub's balance word reads what is left now (`dash.github_state`).
 Part 2 (same day): the page has five named tabs - Home, Videos, Money, Growth, Settled; More is split up (the plan to Videos; goal, channel and what was learnt to
 Growth; decided and closed things, his inputs and the box to Settled, health and controls folded at its end); "Write to the pipeline" stays one tap from Home.
+Part 3 (same day): no text the page shows carries a setting's name, a date in code form, a change's number or a code path - the page says them in plain words
+as it draws them (a setting, its switch, the pipeline's records, 21 Oct 2026, the change); the data and the mails keep their sources as they were.

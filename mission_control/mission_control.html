@@ -675,13 +675,30 @@ function dateWord(d) {      // a calendar date as he reads it: "12 Dec"
   try { return new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }); }
   catch (e) { return String(d || ""); }
 }
+/* JOB 23 Part 3: plain words - no Settings cell's name, version date, pull request number or source line on any text he reads.
+   The senders' own words stay; only these tokens are put in plain words, on the drawn text (never inside a tag, an address or his own typing). */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function plainWords(t) {
+  return String(t == null ? "" : t)
+    .replace(/\s*\((?:Settings|Setting|cells?):[^()]*\)/g, "")                                             // "(Settings: the wide lanes' cells)" - a source note
+    .replace(/\bthe cost model(?:'|&#39;)s credit lines\b/g, "your credit lines").replace(/\bcost model(?:'|&#39;)s\b/g, "cost plan's")
+    .replace(/\b(?:whatifs|tools|tests|docs)\/[\w\/.-]*|\b\w+\.py\b/g, "the pipeline's code")
+    .replace(/\b[A-Z][a-z]+(?:_[A-Z0-9][A-Za-z0-9]*)+\b/g, "the pipeline's records")                            // a tab of the Sheet: Cost_Log, Run_Log
+    .replace(/\b[A-Z][A-Z0-9]+_ON\b/g, "its switch").replace(/\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\b/g, "a setting")   // a Settings cell
+    .replace(/\b(20\d\d)-(\d\d)-(\d\d)\b(?!T\d)/g, (m, y, mo, d) => (+mo >= 1 && +mo <= 12 ? `${+d} ${MON[+mo - 1]} ${y}` : m))       // a version date
+    .replace(/\b(?:pull request|PR)\s*#?\s*\d+\b/gi, "the change").replace(/(?<![&\w])#\d+\b/g, "the change")      // a pull request's number (never an &#39; entity)
+    .replace(/\b(the pipeline's (?:records|code))(?:(?:,| and) \1)+/g, "$1");
+}
+function plainHTML(html) {    // the drawn text only: between tags, never inside one, never in his own typing (a textarea)
+  return String(html).split(/(<textarea\b[\s\S]*?<\/textarea>)/i).map((part, i) => i % 2 ? part : part.replace(/>([^<]+)</g, (m, t) => ">" + plainWords(t) + "<")).join("");
+}
 function toast(msg, ms = 2600) {
-  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  const t = $("#toast"); t.textContent = plainWords(msg); t.classList.add("on");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), ms);
 }
 function confirmSheet(title, body, okLabel) {
   return new Promise(res => {
-    $("#sheetTitle").textContent = title; $("#sheetBody").textContent = body; $("#sheetOk").textContent = okLabel;
+    $("#sheetTitle").textContent = plainWords(title); $("#sheetBody").textContent = plainWords(body); $("#sheetOk").textContent = okLabel;
     $("#scrim").classList.add("on"); $("#sheet").classList.add("on"); $("#sheetOk").focus();
     const done = v => { $("#scrim").classList.remove("on"); $("#sheet").classList.remove("on"); $("#sheetOk").onclick = $("#sheetCancel").onclick = $("#scrim").onclick = null; res(v); };
     $("#sheetOk").onclick = () => done(true); $("#sheetCancel").onclick = () => done(false); $("#scrim").onclick = () => done(false);
@@ -1308,7 +1325,7 @@ function render() {
   if (!S) return;
   const c = S.channel || {};
   $("#name").innerHTML = esc(c.name || "Mission Control") + (API.demo ? ' <span class="sample">SAMPLE</span>' : "");
-  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = guard(k, f);
+  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = plainHTML(guard(k, f));      // JOB 23 Part 3: plain words on every drawn text
   const open = FIVE() ? S.needs.length : (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
   const dot = $("#needDot"); dot.hidden = !open; dot.textContent = open;
   const mlow = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length, md = $("#moneyDot"); md.hidden = !mlow; md.textContent = mlow;
