@@ -319,6 +319,17 @@ const call = (method, params = {}) => new Promise(r => { const i = ++id; waits[i
 await call("Emulation.setDeviceMetricsOverride", { width: Number(width), height: 844, deviceScaleFactor: 1, mobile: true });
 await call("Page.enable");
 const out = {};
+// JOB 23 Part 4: what his phone shows in the view - every tap under 44 px high, every title under 15 px, every line under 13 px (text inside a chart
+// drawing aside), and for Home where the first "Needs you" row ends against the top of the bottom bar.
+const LOOK = `(v) => { const root = document.querySelector("#" + v), bad = [];
+  for (const b of root.querySelectorAll("button, a.btn, summary, select, input")) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.height < 43.5) bad.push("tap " + Math.round(r.height) + " " + (b.textContent || b.className).trim().slice(0, 40)); }
+  for (const e of root.querySelectorAll("*")) {
+    if (e.closest("svg") || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const fs = parseFloat(getComputedStyle(e).fontSize), title = /^H[1-4]$/.test(e.tagName) || e.tagName === "SUMMARY";
+    if (fs < (title ? 15 : 13) - 0.01) bad.push((title ? "title " : "line ") + fs + " " + e.textContent.trim().slice(0, 40)); }
+  const row = root.querySelector(".nd-row"), nav = document.querySelector("nav.tabs");
+  return { bad: bad.slice(0, 20), row: row ? Math.round(row.getBoundingClientRect().bottom) : null, bar: nav ? Math.round(nav.getBoundingClientRect().top) : null }; }`;
 for (const v of views.split(",")) {
   await call("Page.navigate", { url: "about:blank" });                // a fresh load each view: the page opens on the view its address names
   await new Promise(r => setTimeout(r, 150));
@@ -327,7 +338,7 @@ for (const v of views.split(",")) {
   for (let i = 0; i < 100 && !got; i++) {
     await new Promise(r => setTimeout(r, 200));
     const r = await call("Runtime.evaluate", { returnByValue: true, expression:
-      `document.querySelector("#${v}.view.on") && document.querySelector("#${v}").innerHTML.length > 200 ? JSON.stringify([document.documentElement.scrollHeight, document.documentElement.scrollWidth, document.documentElement.clientWidth]) : ""` });
+      `document.querySelector("#${v}.view.on") && document.querySelector("#${v}").innerHTML.length > 200 ? JSON.stringify([document.documentElement.scrollHeight, document.documentElement.scrollWidth, document.documentElement.clientWidth, (${LOOK})("${v}")]) : ""` });
     got = (r.result && r.result.result && r.result.result.value) || "";
   }
   out[v] = got ? JSON.parse(got) : null;
@@ -365,9 +376,17 @@ def _measure(tmp_path, width, views):
         try: proc.wait(timeout=15)
         except subprocess.TimeoutExpired: proc.kill(); proc.wait(timeout=15)
 
+SHOWN = ("home", "videos", "money", "growth", "settled")      # JOB 23: the five views the sample snapshot (it carries the one list) offers; More is the older page's
+
 def test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360(tmp_path):
-    """BRIEF / the desk's P1 verdict: Home about two screens, under 1,700 px at 390 wide with the sample snapshot; no sideways scroll at 360 px."""
+    """BRIEF / the desk's P1 verdict: Home about two screens, under 1,700 px at 390 wide with the sample snapshot; no sideways scroll at 360 px.
+    JOB 23 Part 4, at 360 and at 390: no view scrolls sideways; every tap at least 44 px high, every title at least 15 px, every line at least 13 px;
+    the first "Needs you" row ends above the bottom bar on the first screen (844 px high)."""
     h = _measure(tmp_path, 390, ["home"])["home"]
     assert h and h[0] <= 1700 and h[1] <= h[2], h
-    got = _measure(tmp_path, 360, list(VIEWS))
-    assert all(got[v] and got[v][1] <= got[v][2] for v in VIEWS), got
+    for width in (360, 390):
+        got = _measure(tmp_path, width, list(SHOWN))
+        assert all(got[v] and got[v][1] <= got[v][2] for v in SHOWN), (width, got)
+        assert all(got[v][3]["bad"] == [] for v in SHOWN), (width, {v: got[v][3]["bad"] for v in SHOWN})
+        top = got["home"][3]
+        assert top["row"] and top["bar"] and top["row"] <= top["bar"], (width, top)

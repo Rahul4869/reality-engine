@@ -89,6 +89,7 @@ def test_a_quoted_comment_is_never_split_and_the_held_short_fits_three_lines(mon
 # ------------------------------------------------------------------ JOB 4 (b): the dashboard's first screen - what was published and how it did, what waits for a tap, the month's money
 def test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money(monkeypatch, setting, tmp_path):
     from tests.test_v12_owner_face import _full, _render
+    setting("NEEDS_LIST_ON", "FALSE")                                                                          # JOB 23: the older Home (behind the switch) keeps this order
     s = _full(monkeypatch, setting)
     s["videos"]["recent"] = [{"id": "vid1", "title": "Your Phone Weighs 400 Kilos", "kind": "long", "at": "2026-12-09T13:30:00Z", "views": 1840, "verdict": "Strong", "thumb": ""},
                              {"id": "sh1", "title": "You wake up at noon", "kind": "short", "at": "2026-12-10T05:00:00Z", "views": 912, "verdict": "Good", "thumb": ""},
@@ -104,6 +105,12 @@ def test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money
     assert "of " in home[money:goal] and "6,500" in home[money:goal]                                          # the month's money against the ceiling
     empty = _render(dict(s, videos=dict(s["videos"], recent=[])), tmp_path, "job4_home_empty")["home"]
     assert "Nothing is public yet" in empty
+    setting("NEEDS_LIST_ON", "TRUE")                                                                           # JOB 23: the new Home is the picture he approved -
+    new = _render(dict(_full(monkeypatch, setting), videos=s["videos"], money=s["money"]), tmp_path, "job4_new")      # the one list first, the Videos tile,
+    assert new["home"].find('id="needs"') < new["home"].find('href="#videos"') and 'id="published"' not in new["home"]     # and what went out sits in Videos
+    rec = new["videos"][new["videos"].find('id="recent"'):]
+    assert "Your Phone Weighs 400 Kilos" in rec and "1,840" in rec and "You wake up at noon" in rec and "Strong" in rec, rec[:600]
+    assert "6,500" in new["home"][new["home"].find('href="#money"'):]                                         # the month's money against the ceiling, on the Money tile
 
 
 # ------------------------------------------------------------------ JOB 4 (c): his optional one-taps - the pipeline never waits for any of them

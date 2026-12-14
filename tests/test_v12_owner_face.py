@@ -173,7 +173,7 @@ def test_f5_four_views_and_the_alarm_comes_first(monkeypatch, setting, tmp_path)
     setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     html = _page()
     assert tuple(re.findall(r'<button data-tab="([a-z]+)"', html)) == TABS
-    assert re.search(r"grid-template-columns:\s*repeat\(4, 1fr\)", _style(html))
+    assert re.search(r"grid-auto-flow:\s*column", _style(html)) and re.search(r"nav\.tabs button\[hidden\]\s*\{\s*display:\s*none", _style(html))      # JOB 23 Part 4: one column per SHOWN tab (four here; five with the one list), an unoffered tab takes no room
     assert '["home", "videos", "money", "more"]' in open("mission_control/render_check.mjs", encoding="utf-8").read()
     full = _full(monkeypatch, setting)
     home = _render(full, tmp_path, "alarm")["home"]
