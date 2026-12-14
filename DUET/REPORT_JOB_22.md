@@ -1,6 +1,6 @@
-JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 13 of 13 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: not run yet
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 13 of 13 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: green
 
-Written 00:09 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 00:29 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -77,12 +77,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 490 tests so far, 0 failed so far | 0 |
-| 2 | running, 642 tests so far, 1 failed so far | 1 |
-| 3 | running, 581 tests so far, 0 failed so far | 0 |
-| 4 | running, 476 tests so far, 0 failed so far | 0 |
-| 5 | running, 580 tests so far, 1 failed so far | 1 |
-| 6 | running, 603 tests so far, 0 failed so far | 0 |
+| 1 | running, 494 tests so far, 0 failed so far | 0 |
+| 2 | running, 727 tests so far, 1 failed so far | 1 |
+| 3 | running, 664 tests so far, 0 failed so far | 0 |
+| 4 | running, 513 tests so far, 0 failed so far | 0 |
+| 5 | running, 597 tests so far, 1 failed so far | 1 |
+| 6 | running, 693 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: shard 6: passed (test 159 of its shard; 70 files ran before it in this process, the last three: tests/test_patch2_owner.py, tests/test_patch2_publish.py, tests/test_patch2_shipped_s5.py)
 
@@ -104,7 +104,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 
 ## 86dfffe after 00:05 UTC 14 Dec: the test files added or changed since bf188df
 
-- 23 files (git diff --name-only bf188df 86dfffe -- tests), started 00:09 UTC 14 Dec: running
+- 23 files (git diff --name-only bf188df 86dfffe -- tests), started 00:09 UTC 14 Dec: rc=0, 333 passed in 1152.75s (0:19:12)
 
 ## Step 3: the free rehearsal (13 done; the rest dropped by the desk at 23:17 UTC, 13 ok; 0 Short(s) on the designed fallback, no Kept line)
 
