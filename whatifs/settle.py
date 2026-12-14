@@ -1,6 +1,7 @@
 """Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. See docs/CURRENT/SYSTEM.md."""
 import re
-from whatifs.core import S, store, iso, log, scrub
+
+from whatifs.core import S, iso, log, scrub, store
 
 PREFIX = "closed by itself: "      # the answer of a card this module closed (both screens name it with notify.closed_label)
 DEAD = ("KILLED", "DROPPED", "FAILED")

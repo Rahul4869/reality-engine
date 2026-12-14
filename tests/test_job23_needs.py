@@ -1,8 +1,17 @@
 """JOB 23 PART 1 (his word of 14 Dec 2026): ONE "Needs you" list - only what his tap changes, in his order, three plain lines a row - and a card
 settled by any route leaves by itself. Every rule is proven both ways on the real code path."""
-import datetime as dt, json
+import datetime as dt
+import json
+
 import pytest
-from whatifs import core, notify as NT, dash as D, plain as PL, settle as SE, builds as BD
+
+from whatifs import builds as BD
+from whatifs import core
+from whatifs import dash as D
+from whatifs import notify as NT
+from whatifs import plain as PL
+from whatifs import settle as SE
+
 
 def _iso(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 NOW = core.now_utc()
@@ -21,7 +30,7 @@ def _row(aid): return next(r for r in core.store().rows("Owner_Actions") if r["i
 @pytest.fixture
 def on(setting, monkeypatch):
     setting("TWO_SCREENS_ON", "TRUE"); setting("NEEDS_LIST_ON", "TRUE"); setting("SETTLE_ON", "TRUE")
-    monkeypatch.setattr(D, "_balance_rows", lambda: [])
+    monkeypatch.setattr(D, "_balance_rows", list)
     BD.FAKE_GH["pulls"].clear(); BD.FAKE_GH["main"] = []
     yield setting
     BD.FAKE_GH["pulls"].clear(); BD.FAKE_GH["main"] = []
@@ -31,7 +40,8 @@ def _missing(table):
     """Every kind sent with buttons (the scan of every NT.send / NT.mail call), every kind that can ask or alarm him, and the dashboard's own cards,
     that has no entry in `table`."""
     import ast
-    from tests.test_v12_owner import _sends, VARIABLE_KINDS
+
+    from tests.test_v12_owner import VARIABLE_KINDS, _sends
     sent = {a.value for _f, _l, a in _sends() if isinstance(a, ast.Constant)} | {k for ks in VARIABLE_KINDS.values() for k in ks}
     asking = {k for k in NT.KINDS if NT.klass(k) != NT.INFORM}
     with_buttons = set()
@@ -98,7 +108,7 @@ def test_a_recharge_card_rides_on_its_balance_row(on, monkeypatch):
     aid = _card("recharge", [("Seen", "SEEN")], key="recharge|fal", text="fal.ai ran out: https://fal.ai/dashboard/billing")
     ids = [n["id"] for n in D._needs_list(True)]
     assert ids == ["bal:fal"] and aid not in {i["id"] for i in D._info_list(True, D._needs_list(True))[0]}
-    monkeypatch.setattr(D, "_balance_rows", lambda: [])
+    monkeypatch.setattr(D, "_balance_rows", list)
     assert [n["id"] for n in D._needs_list(True)] == [aid]                                                 # no balance row: the card itself, with its link
 
 def test_the_switch_off_leaves_home_as_before(on):
@@ -181,8 +191,9 @@ def test_the_github_word_is_what_is_left_now(setting, monkeypatch):
 
 # ------------------------------------------------------------------ the page draws the one list (the meaning of the older Home's pins, on the new Home)
 def test_home_draws_the_one_list_first_with_three_lines_and_its_buttons(monkeypatch, setting, tmp_path):
-    from tests.test_v12_owner_face import _full, _render, _style, _min_height
     import re
+
+    from tests.test_v12_owner_face import _full, _min_height, _render, _style
     snap = _full(monkeypatch, setting)
     assert isinstance(snap.get("needs"), list) and snap["needs"], "the switch is on by default"
     snap["needs"].append({"id": "four", "kind": "advisor", "title": "Four answers", "tap": "x", "cost": "nothing", "leave": "y", "rank": 5, "due": "", "created": "",

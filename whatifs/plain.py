@@ -1,5 +1,6 @@
 """The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". See docs/CURRENT/SYSTEM.md."""
-import json, re
+import json
+import re
 
 STOPS, APPROVE, MONEY, DEADLINE, OPEN = 1, 2, 3, 4, 5      # the order of "Needs you" (JOB 23 PART 1): what stops videos now; a made video waiting for Approve; money that will stop videos; a choice with a deadline; a choice with none
 NOT_A_CHANGE = ("OK", "NOTED", "SEEN", "DISCUSS")          # a tap that only says "seen" or opens a talk changes nothing: such a card is for his information
