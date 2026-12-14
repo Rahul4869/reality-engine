@@ -121,3 +121,17 @@ def test_the_sample_the_browser_measures_is_the_five_tab_page_with_its_first_row
     assert re.findall(r"<h2[^>]*>([^<]*)</h2>", home)[0] == "Needs you" and home.index("<article class=\"nd-row") < home.index("For your information")
     assert home.count('<article class="nd-row') >= 2 and home.count('class="nd-row urgent') >= 1 and home.count("data-verb=") >= 5
     assert home.count("<li>") >= 2 and "merged on GitHub" in d["settled"] and "the newer version is already in use" in d["settled"]
+
+
+def _specificity(sel):
+    """(ids, classes and attributes, elements) of one simple selector chain - enough for this sheet's selectors."""
+    return (sel.count("#"), len(re.findall(r"\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+", sel)), len(re.findall(r"(?:^|[\s>+~])([a-z][a-z0-9]*)", sel)))
+
+
+def test_the_needs_you_count_is_dark_ink_on_the_accent_pill_and_wins_over_the_heads_pale_span():
+    """DUET dash 23 mend 2: the count beside "Needs you" was drawn pale on the pale pill - `.sec-head span` (muted, 13 px) outranked `.nd-count`. Its
+    rule sets the ink colour on the accent, bold as the tab badge (800), at least 13 px, and its selector outranks `.sec-head span`."""
+    css = _css(); sels = [s for s, _ in _rules(css) if s.endswith(".nd-count")]
+    assert len(sels) == 1 and "var(--accent)" in _prop(css, sels[0], "background") and _prop(css, sels[0], "color") == ["var(--ink)"], sels
+    assert _prop(css, sels[0], "font-weight") == ["800"] == _prop(css, "nav.tabs .dot", "font-weight") and all((_px(v) or 0) >= 13 for v in _prop(css, sels[0], "font-size"))
+    assert _prop(css, ".sec-head span", "color") == ["var(--muted)"] and _specificity(sels[0]) > _specificity(".sec-head span"), (sels[0], _specificity(sels[0]))
