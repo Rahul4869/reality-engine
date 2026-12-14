@@ -425,7 +425,7 @@ def test_the_money_page_draws_the_credit_field_one_row_per_open_line_and_nothing
     snap["money"]["credit"] = {"daily": "Videos Rs 90 a day", "src": "the Sheet's cell CLAUDE_CREDIT_LINES", "lines": [
         {"until": "2026-12-17", "amount_inr": 19800.0, "spent_inr": 990.0, "will_lapse_inr": 13860.0, "behind_inr": 0.0, "state": "open", "src": bad}]}
     money = _render(snap, tmp_path, "credit")["money"]
-    assert "Claude credit until 2026-12-17" in money and "990" in money and "19,800" in money and "13,860 will lapse" in money and "Videos Rs 90 a day" in money, money[-900:]
+    assert "Claude credit until 17 Dec 2026" in money and "990" in money and "19,800" in money and "13,860 will lapse" in money and "Videos Rs 90 a day" in money, money[-900:]
     assert "<script" not in money.lower() and "&lt;script&gt;" in money
     snap["money"]["credit"] = {}
     assert "Claude credit until" not in _render(snap, tmp_path, "nocredit")["money"]

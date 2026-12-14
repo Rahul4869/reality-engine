@@ -150,7 +150,8 @@ def test_the_dashboard_balances_show_the_wide_lanes_line_with_its_source(tmp_pat
     money = json.loads(lines[-1])["money"]
     import html
     esc = lambda s: html.escape(s).replace("&#x27;", "&#39;")                                         # the page's own esc()
-    assert esc(cr["line"]) in money and esc(cr["src"]) in money, money[-800:]
+    assert esc(cr["line"]) in money and "<small>your credit lines</small>" in money, money[-800:]   # JOB 23 Part 3: its source in plain words, never a cell name
+    assert cr["src"].startswith("the cost model's credit lines (Settings:")                         # the data keeps its source; only the page says it plainly
 
 # ---------------- 9a: the channel's views over 28 days - ONE Analytics request a day (channel report, dimension day, metric views) kept on the
 # day's Scoreboard row; the dashboard's views tile and daily line come from it; refused or unknown -> no tile, never 0 (desk ruling R-A)
