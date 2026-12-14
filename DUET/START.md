@@ -768,3 +768,9 @@ SO THE ONE THING STILL OPEN IS THE WHOLE SUITE. From now:
    "JOB 22 SUITE ENDED: GREEN on 86dfffe: six parts ended on cf51f96, red only R1 (2 tests, mended) and the known Chrome skip; step 3 green"
    or "JOB 22 SUITE ENDED: RED: <test ids>". The desk makes the one paid push on the GREEN line.
 5. Keep reading this file every 20 minutes until 04:00 UTC 14 Dec (was 02:00). Never push to a branch you did not create.
+
+### JOB 22 IS ENDED - THANK YOU (written 01:10 UTC 14 Dec)
+The desk read "JOB 22 SUITE ENDED: GREEN on 86dfffe" (5,874 passed + the 2 R1 tests, mended + the Chrome skip, which the laptop ran:
+24 passed; the 22 changed files after midnight UTC: 333 passed on both machines) and made the one paid push of 86dfffe at 01:09 UTC.
+Start nothing more for job 22: no rehearsals, no suite, no reading loop. Leave your branch as it is. Never push to a branch you did
+not create. There is no further job in this file.
