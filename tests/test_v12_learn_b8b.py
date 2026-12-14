@@ -22,7 +22,7 @@ def _rows(card=None):
 def _lane(monkeypatch, setting, open_=True):
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", "2026-12-31")
+    setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", (core.now_utc() + dt.timedelta(days=60)).strftime("%Y-%m-%d"))      # 21E (Duet E2-1): holds its own clock - 60 days ahead of the test's now, outside the last-14-days taper
     for c in ("HOOK", "TITLE", "SHORT"): setting(f"CHALLENGER_SHARE_{c}", "100")
     monkeypatch.setattr(FIN, "lane", lambda now=None: {"open": True} if open_ else None); monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True)
 

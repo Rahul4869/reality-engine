@@ -96,6 +96,7 @@ def test_a_short_keeps_its_line_map(monkeypatch):
     import json
     from whatifs import shorts2 as SH, publish as PUB, notify as NT
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    monkeypatch.setattr("whatifs.governor.short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut puts a still in (tests/test_third_bridged_short.py)
     store().append("Premise_Bench", [{"bench_id": "B0", "premise": "What if the Moon left tonight?", "status": "READY", "combined": 9}])
     assert SH.run(force=True)["ok"]
     row = next(r for r in store().rows("Specials") if r.get("kind") == "short")

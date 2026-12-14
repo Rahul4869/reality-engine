@@ -17,7 +17,7 @@ def test_free_money_is_proposed_on_monday_and_needs_the_owner(monkeypatch, setti
     row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "replan")
     assert "done" in NT.answer(row["id"], "REPLAN GO")
     assert core.S("SHORTS_PER_WEEK") == "4"
-    assert RPL.month_restore(dt.datetime(2027, 1, 2, tzinfo=dt.timezone.utc))                 # next month: the owner's values come back
+    assert RPL.month_restore((core.now_utc().replace(day=1) + dt.timedelta(days=32)).replace(day=2))                 # next month: the owner's values come back (THE ONE PR, Duet 21A: was 2 Jan 2027 typed in - red from 1 Jan)
     assert core.S("SHORTS_PER_WEEK") == "3"
 
 def test_no_proposal_when_the_money_is_not_free(monkeypatch, setting):

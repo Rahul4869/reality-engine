@@ -51,7 +51,7 @@ from whatifs import scoreboard as SB, digests as DG, notify as NT, owner_view as
 
 SB_NOW = dt.datetime(2026, 11, 16, 4, 0, tzinfo=dt.timezone.utc)
 WORKED = ("Scoreboard: 40 of 1,000 subscribers (about 960 days at this pace) | Shorts views that count: 200,000 of 10,000,000 in 90 days - 2,222 a day,"
-          " the bar needs 111,111 | long watch hours: 12.5 of 4,000 in 12 months - 0.03 a day, the bar needs 11.0. The bars rise on 01 Feb 2027: 8,000 hours"
+          " the bar needs 111,111 | long watch hours: 12.5 of 4,000 in 12 months - 0.03 a day, the bar needs 11.0. The bars rise on Mon 1 Feb 2027: 8,000 hours"
           " or 20,000,000 Shorts views.")
 def plant(*rows): core.store().append("Scoreboard", [dict({"hours": 12.5, "shorts_90": 200000, "src": "test"}, **r) for r in rows])
 
@@ -61,7 +61,7 @@ def test_the_scoreboard_line_is_the_partner_programs_own_numbers_word_for_word(s
     plant({"date": "2026-10-19", "subs": 12}, {"date": "2026-11-16", "subs": 40})
     assert SB.sub_pace(SB._rows(), SB_NOW) == 1.0 and SB.eta(40, 1000, 1.0) == 960 and SB.eta(1000, 1000, None) == 0 and SB.eta(5, 1000, 0) is None
     assert SB.line(SB_NOW) == WORKED
-    setting("SCOREBOARD_ELIGIBLE_PCT", "80"); assert "the bar needs 11.0 (counted at 80% eligible). The bars rise on 01 Feb 2027" in SB.line(SB_NOW)
+    setting("SCOREBOARD_ELIGIBLE_PCT", "80"); assert "the bar needs 11.0 (counted at 80% eligible). The bars rise on Mon 1 Feb 2027" in SB.line(SB_NOW)
 
 @pytest.mark.parametrize("old, today, says", [
     (None, 40, "40 of 1,000 subscribers (no pace yet: 28 days of readings are needed)"),
@@ -84,9 +84,9 @@ def test_the_pace_is_the_newest_readings_when_the_brief_leaves_before_the_days_r
 def test_a_reading_of_an_earlier_day_is_said_to_be_one(setting):
     """RUL-MU2fix 28: the line says whose day its numbers are when today's reading is missing; a reading of today says nothing more."""
     setting("STRATEGY_ON", "TRUE"); plant({"date": "2026-11-14", "subs": 40})
-    assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-14: today's could not be read)"), SB.line(SB_NOW)          # older than yesterday: a real failure
+    assert SB.line(SB_NOW).endswith("(the numbers of Sat 14 Nov: today's could not be read)"), SB.line(SB_NOW)      # DUET 20 (20): his kind of date (pin moved BY DESIGN)          # older than yesterday: a real failure
     plant({"date": "2026-11-15", "subs": 40})
-    assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-15: today's reading comes with the daily learning job)"), SB.line(SB_NOW)      # CR-MU2fix 4: yesterday's row is the normal morning
+    assert SB.line(SB_NOW).endswith("(the numbers of Sun 15 Nov: today's reading comes with the daily learning job)"), SB.line(SB_NOW)      # CR-MU2fix 4: yesterday's row is the normal morning
     plant({"date": "2026-11-16", "subs": 40})
     assert not SB.line(SB_NOW).endswith("today's could not be read)"), SB.line(SB_NOW)
     assert "(the numbers of" not in SB.line(SB_NOW), SB.line(SB_NOW)      # reader TG 3: a reading of today says nothing more
@@ -485,7 +485,7 @@ def test_a_decision_reaches_the_brief_only_with_its_undo_link_and_a_late_tell_st
 
 def test_a_day_without_a_decision_says_no_change_or_the_first_refusal(monkeypatch, setting):
     ceo(setting); setting("STRATEGY_WEEKLY_AT", core.iso(JAN))
-    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point (JOB 3: + format A, the arms in their order - a pin moved BY DESIGN)
+    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, C 0 of 8 Shorts, S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point (JOB 3: + format A, the arms in their order; PART B C: + format C - a pin moved BY DESIGN)
     monkeypatch.setattr(STR, "counting", lambda now=None: [])                                         # no rule counting
     assert STR.brief(JAN) == "*Decisions*\n- Strategy today: no change."
     setting("STRATEGY_TODAY", json.dumps({"refused": ["not taken: X 1 -> 2 changes nothing the code does (1)"], "counting": []}))
@@ -737,14 +737,15 @@ def ladder_row(i, fmt, engaged, measured=True, day=0):
     core.store().append("Ladder", [{"id": f"L{fmt}{i}", "format": fmt, "posted": core.iso(D0 + dt.timedelta(days=day)), "state": "POSTED", "evidence": "measured" if measured else "",
                                     "engaged": engaged * 3, "first": json.dumps({"days": 3, "engaged": engaged}) if measured else ""}])
 
-def test_a_short_format_is_judged_on_its_first_eight_against_the_others_first_quartile(setting):
+def test_a_short_format_is_judged_on_its_first_eight_on_a_gap_eight_shorts_can_tell(setting):
+    """THIRD PR T8 (WS7): the Short formats are judged on a 2x gap in median views and the Shorts that gap needs (8 tell only a gap of about 7.3x)."""
     setting("STRATEGY_ON", "TRUE"); setting("SHORT_SHARE_S2", "40")
     for i, v in enumerate([20, 30, 50, 80, 90, 120, 200, 400]): ladder_row(i, "S1", v, day=i)                 # the others: Q1 = 30 + 0.75 x (50 - 30) = 45
-    for i, v in enumerate([10, 10, 20, 20, 30, 30, 40, 300]): ladder_row(i, "S2", v, day=i)                   # X: median 25 (its mean 57.5 would have saved it)
-    assert STR.q1([20, 30, 50, 80, 90, 120, 200, 400]) == 45 and statistics.median([10, 10, 20, 20, 30, 30, 40, 300]) == 25
+    for i, v in enumerate([1, 1, 2, 2, 3, 3, 4, 300]): ladder_row(i, "S2", v, day=i)                          # X: median 2.5, 34x under the others' 85 (its mean 39.5 would have saved it)
+    assert STR.q1([20, 30, 50, 80, 90, 120, 200, 400]) == 45 and statistics.median([1, 1, 2, 2, 3, 3, 4, 300]) == 2.5 and STR.gap_need(85 / 2.5) == 3
     assert STR.judge(D0 + dt.timedelta(days=30)) >= 1
     j = [r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2"]; nb = json.loads(j[0]["numbers"])
-    assert len(j) == 1 and (nb["point"], nb["median"], nb["q1"], nb["verdict"], nb["target"]) == (8, 25.0, 45.0, "below", 20)
+    assert len(j) == 1 and (nb["point"], nb["median"], nb["q1"], nb["verdict"], nb["target"], nb["need"]) == (8, 2.5, 45.0, "below", 20, 3)
     assert STR.targets(D0 + dt.timedelta(days=30))["SHORT_SHARE_S2"]["target"] == "20"
     STR.judge(D0 + dt.timedelta(days=31)); assert len([r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2"]) == 1      # judged ONCE at a point
 
@@ -900,7 +901,7 @@ def test_the_replanner_steps_aside_and_the_spin_offs_are_paused_once(setting):
 def test_the_lever_table_is_strategys_where_the_plan_is(setting):
     for k in ("SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "MOVING_SHARE_LONG", "DEEP_TRIAL_ON", "CASEFILES_ON", "THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH"): assert LV.owner_of(k) == "D1", k
     assert (LV.LEVERS["SHORTS_PER_WEEK"]["lo"], LV.LEVERS["SHORTS_PER_WEEK"]["hi"], LV.LEVERS["SHORTS_PER_MONTH"]["lo"], LV.LEVERS["SHORTS_PER_MONTH"]["hi"]) == (2, 4, 8, 16)
-    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 128 and LV.issues() == []      # JOB 3: + SHORT_SHARE_A, SHORT_SHARE_B, 126 -> 128 (a pin moved BY DESIGN). RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 F302: 124 -> 125 (+ SHORT_LOCALIZE_ON, D9; a pin moved BY DESIGN)      # v12 V5 step 11: + LOOK_SIMILAR_MAX, 125 -> 126 (a pin moved BY DESIGN)
+    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 129 and LV.issues() == []      # PART B C: + SHORT_SHARE_C, 128 -> 129 (a pin moved BY DESIGN). JOB 3: + SHORT_SHARE_A, SHORT_SHARE_B, 126 -> 128 (a pin moved BY DESIGN). RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 F302: 124 -> 125 (+ SHORT_LOCALIZE_ON, D9; a pin moved BY DESIGN)      # v12 V5 step 11: + LOOK_SIMILAR_MAX, 125 -> 126 (a pin moved BY DESIGN)
     assert [r["id"] for r in STR.RULES] == ["CREDIT", "SHORT_ARMS", "SLOTS", "SPLIT", "ARMS", "TRIAL"]
     for k in ("SHORT_ARM_MIN", "ARM_MIN_VIDEOS", "RISK_MIN_VIEWS", "STRATEGY_WINDOW_END", "CREDIT_TAPER_DAYS"): assert k in core.DEFAULTS and k not in LV.LEVERS, k
     setting("STRATEGY_ON", "TRUE"); from whatifs import dash as DS
@@ -911,9 +912,9 @@ def test_the_lever_table_is_strategys_where_the_plan_is(setting):
 def test_a_point_judges_the_first_p_items_only(setting):
     setting("STRATEGY_ON", "TRUE"); setting("SHORT_SHARE_S2", "40")
     for i, v in enumerate([20, 30, 50, 80, 90, 120, 200, 400]): ladder_row(i, "S1", v, day=i)
-    for i, v in enumerate([10, 10, 20, 20, 30, 30, 40, 300] + [900] * 7): ladder_row(i, "S2", v, day=i)       # seven later winners do not rewrite the eighth item's verdict
+    for i, v in enumerate([1, 1, 2, 2, 3, 3, 4, 300] + [900] * 7): ladder_row(i, "S2", v, day=i)              # seven later winners do not rewrite the eighth item's verdict
     STR.judge(D0 + dt.timedelta(days=40))
-    nb = json.loads(next(r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2")["numbers"]); assert nb["verdict"] == "below" and nb["median"] == 25.0
+    nb = json.loads(next(r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2")["numbers"]); assert nb["verdict"] == "below" and nb["median"] == 2.5
 
 # ------------------------------------------------------------------ step 5: the watch book (whatifs/org/risk.py)
 from whatifs.org import risk as RISK
@@ -988,7 +989,7 @@ def test_a_failed_read_locks_nothing_and_a_limited_video_is_a_line_only(monkeypa
 
 def test_videos_list_answers_absent_only_inside_an_answer_and_never_from_a_failed_request(monkeypatch, setting):
     import requests
-    setting("STRATEGY_ON", "TRUE"); monkeypatch.setattr(RISK, "FAKE", False)
+    setting("STRATEGY_ON", "TRUE"); monkeypatch.setattr(RISK, "FAKE", False); monkeypatch.setattr("whatifs.publish.gheaders", lambda: {"Authorization": "Bearer t"})      # THIRD PR (13 Dec 2026): Google's sign-in (core.google_access) had no fake - refused on the laptop, sent out on GitHub; the failed request is now the videos.list itself
     monkeypatch.setattr(requests, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
     assert RISK._video_states(["v1"]) is None
 
@@ -1714,7 +1715,7 @@ def test_one_whole_month_of_daily_rounds_keeps_every_limit(monkeypatch, setting)
     monkeypatch.delenv("WI_SHORT_FORMAT", raising=False); monkeypatch.delenv("WI_FORMAT", raising=False)
     for k in ("FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3", "SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"): setting(k, core.DEFAULTS[k][0])   # 60 / 20 / 20 and 40 / 40 / 20: conftest's shares would be HIS hand
     day0 = dt.datetime(2027, 3, 1, 9, 0, tzinfo=dt.timezone.utc); s = core.store(); t0 = day0 - dt.timedelta(days=50)
-    shorts = [("S1", 100 + i) for i in range(8)] + [("S3", 40 + i) for i in range(8)] + [("S2", 10 + i) for i in range(8)]
+    shorts = [("S1", 100 + i) for i in range(8)] + [("S3", 5 + i) for i in range(8)] + [("S2", 1 + i) for i in range(8)]      # THIRD PR T8 (WS7): gaps of 12x, that 8 Shorts can tell
     s.append("Ladder", [{"id": f"WM{n:02d}", "format": f, "posted": core.iso(t0 + dt.timedelta(hours=n)), "state": "READ", "evidence": "measured",
                          "first": json.dumps({"days": 3, "engaged": v})} for n, (f, v) in enumerate(shorts)])
     longs = [("F1", 100 + i) for i in range(4)] + [("F3", 40 + i) for i in range(8)] + [("F2", 10 + i) for i in range(8)]

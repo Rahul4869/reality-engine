@@ -90,6 +90,51 @@ def _voice_item(short=False):
     from whatifs import eleven as EL, governor as G
     return "eleven_tts" if EL.picked() and G.tool_on("voice_short" if short else "voice_long") else "gemini_tts"
 
+# THIRD PR T8 (WS9, C-b; the desk's ruling 4): A SHORT'S WRITING ESTIMATE FOLLOWS ITS MEASURED BILL, by itself. With fewer than WRITE_MEASURED_MIN
+# Shorts of a format measured, the plan uses the written allowance (REPLAN_SHORT_INR x formats.short_scale: C Rs 94.5 of writing); from the
+# WRITE_MEASURED_MIN-th on, the average of the last WRITE_MEASURED_LAST measured writings of that format times WRITE_MARGIN - so the whole-story slots
+# are never held back (nor over-promised) by an unmeasured figure. The dashboard's whole-story line says which it is (dash._whole_line).
+WRITE_MEASURED_MIN = 3
+WRITE_MEASURED_LAST = 10
+WRITE_MARGIN = 1.15
+WRITE_ROLES = ("short_writer", "jury", "jury_flash", "jury_claude")      # the calls of the writing line: the scripts, the blind jury (room2.JURY), the fixes
+
+def write_measured(fmt):
+    """WS9: [Rs] the measured writing bill of each Short of format `fmt` that has one, oldest first - its Cost_Log rows of a measured basis whose
+    role is a call of the writing line (WRITE_ROLES)."""
+    from whatifs import shorts2 as SH
+    ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id")}
+    if not ids: return []
+    tot = {}
+    for r in store().rows("Cost_Log"):
+        e = str(r.get("episode_id") or "")
+        if e not in ids or not str(r.get("basis") or "").startswith("measured") or str(r.get("role") or "").rsplit(":", 1)[-1] not in WRITE_ROLES: continue
+        try: tot[e] = tot.get(e, 0.0) + float(r.get("inr") or 0)
+        except (TypeError, ValueError): continue
+    return [tot[e] for e in sorted(tot, key=lambda e: ids[e]) if tot[e] > 0]
+
+HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-line judge call of a Short (shorthook.JUDGE_ROLE: Gemini Flash first) - its rubric, the lines and one
+                                  # candidate in; the scores out WITH the model's thinking, billed as output (models: candidatesTokenCount + thoughtsTokenCount)
+HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) - the lines in, one sentence out
+
+def hook_call_inr(kind="judge"):
+    """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
+    price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
+    if kind == "judge": pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK
+    else:
+        from whatifs import models as MDL
+        p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
+    return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 99.0), 4)
+
+def write_inr(fmt):
+    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance until WRITE_MEASURED_MIN Shorts of the format are
+    measured, then the average of the last WRITE_MEASURED_LAST of them times WRITE_MARGIN."""
+    from whatifs import formats as FMT
+    est = S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt); m = write_measured(fmt)
+    if len(m) < WRITE_MEASURED_MIN: return {"inr": est, "n": len(m), "measured": False, "est": est}
+    last = m[-WRITE_MEASURED_LAST:]
+    return {"inr": sum(last) / len(last) * WRITE_MARGIN, "n": len(m), "measured": True, "est": est}
+
 def _sound_line(fmt, sec):
     """tools V3; the tools join part B (h7): a Short's share of the month's SOUND LINE - the library's real need, governor.sound_line_usd (the 2nd and
     3rd pieces of a kind it still lacks for the formats planned this month, at most ELEVEN_SOUND_USD_MONTH, less what yields), spread over the month's
@@ -98,8 +143,8 @@ def _sound_line(fmt, sec):
     from whatifs import eleven as EL, formats as FMT, governor as G
     fmt = fmt or FMT.short_current()
     if not EL.sound_on() or fmt not in EL.MOOD: return []
-    sh = FMT.short_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))
-    lack = {f for f in sh if f in EL.MOOD and EL.sound_inr(f, short_shots(f)[3]) > 0} or {f for f in sh if f in EL.MOOD}      # the formats whose library still lacks (all full: what this month bought is spread over every format)
+    sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))      # THIRD PR T2: the Shorts the PLAN makes (a C it does not carry is made as A or B)
+    lack = {f for f in sh if f in EL.MOOD and EL.sound_inr(f, short_shots(f)[3]) > 0} or {f for f in sh if f in EL.MOOD}      # the formats whose library still lacks (THIRD PR T11: any bed its band reaches; all full: what this month bought is spread over every format)
     if fmt not in lack: return []                                 # this format's pieces all on file: it carries no share
     w = sum(v for f, v in sh.items() if f in lack) / tot
     try: n = max(1, G.push_shorts(n))                            # while the push runs, the month's line is spread over ITS count of Shorts
@@ -124,7 +169,9 @@ def short_shots(fmt):
     if CL.hero(): per = sec / beats; nb = beats
     else: nb = beats - 1; per = max(0.0, sec - CL.OLD_CLIP_S) / nb      # the older way: 5-second clips, the loop is one of them and the last beat is free
     each = max(1, math.ceil(per / CL.longest() - 1e-6))
-    return nb * each, per / each, (nb if cut else 1), sec
+    from whatifs import governor as G                                     # THIRD PR T9 (M-d): the month's even cut reaches a Short of a clip every second too (shorts2.bridge_cut)
+    less = max(0.0, S("SHORT_CLIP_S_MAX", float) - float(G.short_clip_s_max())); b = float(CL.buy(per / each)[1]) if CL.hero() else float(CL.OLD_CLIP_S)
+    return max(1, nb * each - int(math.ceil(less / max(0.1, b) - 1e-6))), per / each, (nb if cut else 1), sec
 
 def _psyche_line(kind):
     """v12 V4b (step 7, memo 3.0 and 3.7): the psyche tag calls of one video (route psyche) - ONE a long video or a Short; a long video gets a second
@@ -226,6 +273,14 @@ def _compilation_lines(seconds, cases):
             _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
                   "text:jury_claude": 2})]
 
+def _trial_lines():
+    """UPDATE2 D3 (Duet 20D finding 3): the blind voice card's own line - at most ELEVEN_TRIAL_TRIES_MAX paid tries a month, each three takes of one
+    Short's lines (voice_trial.try_inr), asked of governor.extras_allowed before it pays. Never a line of a video or of month_fit; its takes are
+    written by eleven and tts_gemini, which the paid-call counter does not see: its `calls` is empty."""
+    from whatifs import voice_trial as VT
+    return [_line("voice_trial", "the blind voice card: one Short's lines said three ways (two ElevenLabs takes, one Google Pro), at most ELEVEN_TRIAL_TRIES_MAX paid tries a month, until it is sent once",
+                  max(0, S("ELEVEN_TRIAL_TRIES_MAX", int)), VT.try_inr(), "tts", "", None, None)]
+
 def _build_lines():
     """item 630 (TOOLS I2): ONE build of a change or a repair by Claude Code on the pipeline's own pay-per-use key, at BUILD_EST_USD (an estimate: the
     action reports no cost to the pipeline; one build's hard cap is BUILD_MAX_USD, handed to Claude Code). A maintenance job: never a line of a video
@@ -234,16 +289,27 @@ def _build_lines():
     return [_line("build", "one build of a change or a repair by Claude Code (an estimate; one build's hard cap is BUILD_MAX_USD)", 1,
                   S("BUILD_EST_USD", float) * S("USD_INR", float), "build", "", "build_claude", None)]
 
+def _outlier_lines():
+    """REST M2 (Duet 21E R10): the Outlier Lab's month is a line of the one table - up to OUTLIER_LAB_DAILY watched hits a day for 30 days, each
+    priced as outlier_lab.watch_inr; 0 while the lab cannot run (outlier_lab.month_watches). An extra the growth allowance pays (governor.extras_allowed
+    kind 'outlier'): never a line of a video or of month_fit, so no production total reads it. Its Cost_Log role is the line's own name."""
+    from whatifs import outlier_lab as OLB
+    n = OLB.month_watches()
+    return [_line(OLB.LINE, "the Outlier Lab: the first minute of a few small channels' hits a day, watched at low resolution (an extra: the growth allowance pays it)",
+                  n, OLB.watch_inr(), "ai_writing", "", "gemini_flash", {"text:" + OLB.LINE: n})]
+
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
-    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
+    if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
+    if kind == "outlier": return _outlier_lines()      # REST M2: the Outlier Lab's month - an extra, never a line of a video
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
@@ -252,9 +318,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         return [_line("obs_watch", "the first minute of each hit and of its sibling, watched at low resolution (one video a week twice)", n,
                       S("OBS_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:obs_watch": n})]
     if kind == "short":
-        from whatifs import shorts2 as SH
+        from whatifs import shorts2 as SH, formats as FMT                 # PART B C: the writing of a format of more scenes costs more (formats.short_scale)
         if shots is not None:
-            paid = [s for s in shots if s.get("src") != "loop" and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            paid = [s for s in shots if s.get("src") not in ("loop", "same") and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
             if any(s.get("sight") for s in shots): pics = sum(1 for s in shots if s.get("src") == "picture") + 1      # PR14: every sight is a made picture (a clip's start or a moving still) and frame 1 may be made once more
             hero_s = sum(int(s.get("buy") or CL.buy(float(s["end"]) - float(s["start"]))[1]) for s in paid)
             sec = float(seconds or (shots[-1]["end"] if shots else 0))
@@ -266,12 +332,17 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
-                _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
-                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
+                _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, write_inr(fmt or FMT.short_current())["inr"], "ai_writing", "", None, {"text:short_writer": n_var + 1}),      # THIRD PR T8 (WS9, C-b): follows the measured bill
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
         _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
+        if S("SHORT_HOOK_SCORE_ON", bool):                               # UPDATE2 H2: the first line's score (and its rewrites under the bar, at their worst case) at TRUE prices
+            tries = max(0, S("SHORT_HOOK_TRIES", int))                  # THE ONE PR (the desk's ruling): ships 0 - one judge call on Flash, about Rs 0.45
+            _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend" + (f"; under the bar scored again after each rewrite, at most {tries} (worst case)" if tries else ""),
+                                  1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:flash": 1 + tries}))
+            if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
@@ -295,7 +366,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
          _line("writing", "the writers' room, the juries and every edit of the script", 1, max(0.0, S("LLM_EST_INR", float) - S("HOOK_LAB_EST_INR", float)), "ai_writing", "", None, {t: None for t in TEXT}),
          _line("thinking", "thinking tokens of the text models", 1, S("THINK_EST_INR", float), "thinking"),
          _line("room_extras", "the premise judges, the Immersion Director, the Owner's Cut", 1, S("ROOM_EXTRA_EST_INR", float), "ai_writing")]
-    L.append(_line("hook_lab", "the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25)" if ladder else "the hook lab: ten opening lines and their judge", 1, S("HOOK_LAB_EST_INR", float), "ai_writing", "", None, {"text:hooks": 1}))     # v12 V4b step 0b (R2-F3): on a ladder video the lab is a CEILING
+    L.append(_line("hook_lab", "the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25)" if ladder else "the hook lab: ten opening lines and their judge" + (f" (up to {max(1, S('HOOK_TRIES', int))} rounds under the bar)" if max(1, S("HOOK_TRIES", int)) > 1 else ""), max(1, S("HOOK_TRIES", int)), S("HOOK_LAB_EST_INR", float), "ai_writing", "", None, {"text:hooks": max(1, S("HOOK_TRIES", int))}))     # v12 V4b step 0b (R2-F3): on a ladder video the lab is a CEILING
     from whatifs.org import salvo as SAL
     seq = 1 if SAL.role() == "flagship" else 0                      # v12 V4b (step 3b): the launch flagship's sequel record - ONE call; the line is shown only when above 0 (V4's boost pattern)
     if seq: L.append(_line("salvo_sequel", "the launch flagship's sequel record: Part 2's premise, its answer and the line (one call)", seq, S("SEQUEL_EST_INR", float), "ai_writing", "", None, {"text:sequel": seq}))

@@ -135,7 +135,7 @@ def decide(title):
         return NT.answer(ma.group(1), ma.group(2).strip())
     mm = re.match(r"^MODE (STANDARD|RUNWAY)$", str(title or "").strip().upper())
     if mm:                                                         # v9.4a (decision 8): the owner's one tap switches the budget mode
-        set_setting("BUDGET_MODE", mm.group(1).lower())
+        set_setting("BUDGET_MODE", mm.group(1).lower()); set_setting("BUDGET_MODE_TAPPED", "TRUE")      # REST W2: his tap wins - growth never moves it by itself
         try:
             from whatifs import publish as PUB, governor as G
             NT.mail("mode_ack", f"Budget mode: {mm.group(1).title()}", f"<p>Now {mm.group(1).title()}: cap about Rs {G.cap_inr():.0f} a month, at most {G.max_long_videos()} long videos, publishing {G.publish_days()}.</p>", dedupe_key=NT.said_key("mode_ack", "budget", mm.group(1)))

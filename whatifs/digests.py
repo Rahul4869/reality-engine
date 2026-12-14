@@ -1,7 +1,7 @@
 """The daily and weekly WhatsApp briefs, built only from the owner view. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub
+import datetime as dt, re
+from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub, parse_iso
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -77,9 +77,32 @@ def _send_old(kind="daily", demo=False, now=None):
     log(f"{kind} brief sent ({sent})"); return {"kind": kind, "via": sent, "chars": len(text), "chart": bool(chart)}
 
 # ------------------------------------------------------------------ v12 B-OWNER (PART 4, item 150): the morning message and the "Needs you" list
+POST_HEAD = "This week's community post, ready to paste:"      # UPDATE2 G11
+_LOWER_FIRST = ("the", "a", "an", "your", "you", "every", "all", "our", "its", "there", "no", "one")
+
+def community_post(now=None):
+    """UPDATE2 G11: the weekly message's one block, text only - POST_HEAD and ONE question about the next what-if, built by code (the brief has no
+    model call: none is added) from the next planned topic: the premise of the next long video not yet out (its slot ahead), else the bench's best
+    ready premise. '' when nothing is planned or a read fails (the message goes as before). Never raises."""
+    try:
+        now = now or now_utc(); far = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+        eps = [r for r in store().rows("Episodes") if str(r.get("premise") or "").strip() and (parse_iso(r.get("slot_et")) or far) >= now
+               and str(r.get("status") or "").upper() not in ("KILLED", "FAILED", "DROPPED", "SKIPPED")]
+        prem = str(min(eps, key=lambda r: parse_iso(r.get("slot_et")) or far)["premise"]) if eps else ""
+        if not prem.strip():
+            from whatifs import premise as PRM
+            prem = next((str(b["premise"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip()), "")
+        what = " ".join(re.sub(r"^\s*what\s+if\s+", "", prem.strip(), flags=re.I).split()).rstrip(" ?.!")
+        if not what: return ""
+        if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]
+        return POST_HEAD + "\n" + f"What would you do first if {what}?"
+    except Exception as e: log(f"the weekly community post was not built: {scrub(e)[:120]}", "WARN"); return ""
+
 def head(kind="daily", now=None):
     """The morning message's head: numbers and facts, at most 8 lines and 700 characters, no greeting and no filler - a line appears only when it
-    has something to say. Sunday's is the weekly message, with the week's numbers."""
+    has something to say. Sunday's is the weekly message, with the week's numbers. UPDATE2 G11: the weekly message carries its community
+    post (community_post, two lines) before the desk's line, only in the room its lines leave inside 8 lines and 700 characters - never in the
+    place of an alarm, "Needs you" or any line above it (a week without that room has no post)."""
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
@@ -92,10 +115,10 @@ def head(kind="daily", now=None):
             wk = next((l[2:] for l in OV.render("numbers", OV.build()).splitlines() if l.startswith("- ")), "")
             if wk: lines.append("This week: " + wk)
         except Exception as e: log(f"the weekly head's numbers were not built: {scrub(e)[:120]}", "WARN")
-    for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM]:
+    for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]:      # DASH1 L: one past its lapse is listed nowhere
         lines.append("ALARM open: " + NT.whole(r.get("text") or "", 120))
     need = sorted(NT.needs(), key=lambda r: str(r.get("expires_at") or "9999"))
-    first = next((r for r in need if r.get("expires_at")), None)
+    first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry")], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
     money = [r for i, r in enumerate(money) if r.get("kind") != "topup" or not any(x.get("kind") == "topup" for x in money[:i])]                   # one top-up line: the newest says today's state
@@ -105,13 +128,25 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # REST W7: his 15-day yardstick - the dashboard's own line (dash._yardstick), word for word
+        try:
+            from whatifs import dash as DS
+            y = DS._yardstick(now)
+            if y: lines.append(y)
+        except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
+        from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
+        lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)
     try:
         from whatifs.org import desk as DK; ans = len(DK.lines(now))
     except Exception as e: ans = 0; log(f"the morning head's answers were not counted: {scrub(e)[:120]}", "WARN")
     try: dl = DK.brief_line(now)
     except Exception as e: dl = ""; log(f"the morning head's desk line was not built: {scrub(e)[:120]}", "WARN")
     tail = dl or (f"Answers to your inputs: {ans}" if ans else "")
-    if tail: return NT.whole("\n".join(lines[:7]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
+    post = community_post(now) if kind == "weekly" else ""                           # UPDATE2 G11: only in the room the lines above leave
+    if post and len(lines) + 2 + bool(tail) <= 8 and len("\n".join(lines)) + len(post) + len(tail) + 2 <= 700: tail = post + ("\n" + tail if tail else "")
+    k = 8 - len(tail.splitlines()) if tail else 8
+    if tail: return NT.whole("\n".join(lines[:k]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
     return NT.whole("\n".join(lines[:8]), 700)
 
 def whole(now=None):
@@ -133,6 +168,10 @@ def _send_new(kind="daily", now=None):
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
     if took or mailed:
+        if kind == "weekly":                                                      # UPDATE 1 U11: a not-done line that WENT leaves; one the head's cut left out waits for next week
+            try:
+                from whatifs import notdone as ND; ND.told([(l, g) for l, g in ND.week_lines(now) if l in top], now)
+            except Exception as e: log(f"the not-done lines were not stamped told: {scrub(e)[:120]}", "WARN")
         try:
             from whatifs.org import strategy as STR; STR.briefed(now)
         except Exception as e: log(f"the message's rows were not stamped: {scrub(e)[:120]}", "WARN")

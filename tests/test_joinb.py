@@ -282,7 +282,8 @@ def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_th
     and the reserve still covers the bridge."""
     from tests.test_tools_partb_money import JAN
     BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
-    sp0 = G.split(); assert sp0["reserve_bridge_inr"] == 61 and sp0["fits"] and sp0["fit"] == 12, sp0
+    from whatifs import costguard as CG
+    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - (61 + 12 * CG.hook_call_inr("judge"))) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # 21E E1-3 under ruling (b): Rs 61 + the 12 Shorts' first-line judge calls at its true price (Flash, Rs 0.45 each)
     assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
     sp1 = G.split()
@@ -303,7 +304,8 @@ def test_j7_guard_d_when_the_reserves_free_part_is_under_the_repairs_need_the_ca
     from tests.test_partb_to import _month_short_by_a_little
     started = []; real = BLD._book; monkeypatch.setattr(BLD, "_book", lambda inputs, est: started.append(inputs) or real(inputs, est))
     _month_short_by_a_little(setting)
-    assert G.build_room_inr(repair=True) < BLD.est_inr(), G.build_room_inr(repair=True)
+    need = round(G.build_room_inr(repair=True) + 50.0, 2); monkeypatch.setattr(BLD, "est_inr", lambda *a, **k: need)      # THE ONE PR (13 Dec): the case held by
+    assert G.build_room_inr(repair=True) < BLD.est_inr(), G.build_room_inr(repair=True)                                     # construction - the room grows as the month's long slots pass (red from 13 Dec 05 UTC)
     assert not BLD.request_build("REPAIR. a traceback", "repair") and not started and len(_waits()) == 1
 
 

@@ -95,7 +95,8 @@ def test_to2_a_merge_card_unanswered_for_7_days_closes_its_change_and_itself(git
     assert "expires after 7 days" in _card(aid)["default_action"]
     NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 3))                                       # not due yet: nothing happens
     assert _card(aid)["status"] == "OPEN" and not [s for s in sent if s[0] == "patch"]
-    _age(aid, 7.01); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 7 + 1))
+    _age(aid, 7.01); core.store().update("Owner_Actions", "id", aid, {"expires_at": core.iso(core.now_utc() - dt.timedelta(hours=0.24))})      # sent 7.01 days ago: its 7-day window ended a quarter hour ago
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=1))      # 21E under MEND3 M1: one clock - the tick at now + 7 days + 1 h saw a card of 14.05 days (past CARD_OLD_DAYS), so no default ran
     c = _card(aid)
     assert c["status"] == "DEFAULTED" and c["answer"] == "closed after 7 days with no answer: change #22 is not merged", c
     assert [s for s in sent if s[0] == "patch"] == [("patch", "https://api.github.com/repos/owner/repo/pulls/22", {"state": "closed"})]
@@ -109,7 +110,7 @@ def test_to2_a_tweak_with_red_checks_is_tried_daily_only_inside_its_7_days(githu
     monkeypatch.setattr(BLD, "pr_state", lambda n: {"merged": False, "state": "open", "checks": "red"})
     _age(aid, 1.0); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25))
     c = _card(aid); assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c      # tried again in 24 h
-    _age(aid, 7.5); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 8))
+    _age(aid, 7.5); NT.expire_defaults(now=core.parse_iso(_card(aid)["expires_at"]) + dt.timedelta(minutes=1))      # DASH1 L: the tick at its own end (days past it with no tick = a card the pause left)
     c = _card(aid); assert c["status"] == "DEFAULTED" and c["answer"].startswith("closed after 7 days with no answer"), c     # never re-fired for ever
 
 
@@ -147,7 +148,7 @@ def _month_short_by_a_little(setting):
     setting("SHORTS_PER_MONTH", "11"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
     setting("BUDGET_FLOOR_INR", "6000"); setting("BUDGET_CEILING_INR", "6000")      # JOINB (TO x M): under M's split 10 Shorts at Rs 6,370 left Rs 200 (the build started); at Rs 6,000 with 11 the room is Rs 119 and a budget under M's ceiling Rs 6,375 holds it - set at the join
 
-def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting):
+def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting, clock):      # THE ONE PR (13 Dec): the clock held - the room grows as the month runs out (red from 13 Dec ~05 UTC)
     ans, sent = github; _month_short_by_a_little(setting)
     assert not BLD.request_build(SPEC, "tweak") and len(_rows("build_wait")) == 1
     k = BLD._key({"spec": SPEC, "kind": "tweak"}); now = core.now_utc(); _last_month(k, now)
@@ -156,13 +157,13 @@ def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_
     assert len(again) == 1, _rows("build_wait")
     c = again[0]; btn = json.loads(c["buttons"]); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr())
     assert y and y <= G.cells_most_inr() and btn == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Drop it", f"DROP {k}"]], btn      # JOINB: M's one ceiling (the cell ELEVEN_BUDGET_OFFER_INR is gone with the money list, h8; pin moved BY DESIGN at the join)
-    assert "could not be built on the 1st either" in c["text"] and f"A month's budget of Rs {y:,} would." in c["text"] and "If you do nothing, it is dropped." in c["text"]
+    assert "could not be built on the 1st either" in c["text"] and f"A budget of Rs {y:,} would; Set makes it your budget for this month and every month after, until you change it." in c["text"] and "If you do nothing, it is dropped." in c["text"]
     assert c["default_action"] == "dropped: it is not built" and c["expires_at"]
     said = NT.answer(c["id"], f"BUDGETSET {y} {k}")                                                           # his one tap: the budget, then the build at once
-    assert said == f"done: the month's budget is Rs {y:,}; the build started", said
+    assert said == f"the month's budget is Rs {y:,}; the build started", said      # UPDATE2 D10: no "Done: done:"
     assert G.cap_inr() - G.breakout_fund_inr() == y and [s for s in sent if s[0] == "post" and "claude-build.yml" in s[1]] and BLD.waiting() == []
 
-def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, setting):
+def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, setting, clock):      # THE ONE PR (Duet 21A): the clock held (as to1b)
     _month_short_by_a_little(setting); setting("SHORTS_PER_MONTH", "40")                                     # no budget inside Rs 6,350 holds it
     assert not BLD.request_build(SPEC, "tweak")
     k = BLD._key({"spec": SPEC, "kind": "tweak"}); now = core.now_utc(); _last_month(k, now)
@@ -173,14 +174,14 @@ def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, sett
     c = _card(c["id"]); assert c["status"] == "DEFAULTED" and c["answer"] == "dropped: it is not built" and BLD.waiting() == [], c
     assert BLD.start_waiting(BLD._first_of_next_month(now) + dt.timedelta(days=1)) == []                      # never a third month
 
-def test_to1g_a_repair_the_room_does_not_hold_gets_the_choice_at_once(github, setting):
+def test_to1g_a_repair_the_room_does_not_hold_gets_the_choice_at_once(github, setting, clock):      # THE ONE PR: the clock held (as to1b)
     _month_short_by_a_little(setting)
     assert not BLD.request_build("REPAIR. a traceback", "repair")
     c = _rows("build_wait")[0]; k = BLD._key({"spec": "REPAIR. a traceback", "kind": "repair"}); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr(repair=True), True)
     assert y and json.loads(c["buttons"]) == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Wait for the 1st", f"WAIT1ST {k}"]], c["buttons"]
-    assert c["default_action"] == "built on the 1st" and f"A month's budget of Rs {y:,} would, and it starts at once." in c["text"]
+    assert c["default_action"] == "built on the 1st" and f"A budget of Rs {y:,} would, and it starts at once; Set makes it your budget for this month and every month after, until you change it." in c["text"]
 
-def test_to1_the_budget_said_really_holds_the_build(setting):
+def test_to1_the_budget_said_really_holds_the_build(setting, clock):      # THE ONE PR: the clock held (as to1b)
     """holds_at is read on the safe side: with the budget it names, the door (governor.build_room_inr) holds the build."""
     _month_short_by_a_little(setting); est = BLD.est_inr()
     y = BLD.holds_at(est, G.build_room_inr()); assert y and G.build_room_inr() < est

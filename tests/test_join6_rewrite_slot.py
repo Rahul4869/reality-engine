@@ -31,8 +31,8 @@ def _production(monkeypatch, setting, held):
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
     core.store().append(LAD.TAB, [dict(TOPIC)])
     real = LAY.probe
-    def probe(seed, title, units, text="", episode=None):
-        r = real(seed, title, units, text, episode)
+    def probe(seed, title, units, text="", episode=None, premise=""):         # THIRD PR: probe's sixth parameter (T6, the line-up's decoys never say the premise's words)
+        r = real(seed, title, units, text, episode, premise)
         return dict(r, status="fail", why="from the first 30 s alone a first-time reader could not tell what the video is about: claude took it for another video") if held(episode) else r
     monkeypatch.setattr(LAY, "probe", probe)
     return MG.next_slots(1)[0].strftime("%Y-%m-%dT%H:%M:%SZ")

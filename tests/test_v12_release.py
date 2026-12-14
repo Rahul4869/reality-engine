@@ -117,19 +117,19 @@ ROW = {"id": "SHT", "kind": "short", "title": "The  Day the Moon Left", "format"
 
 def test_every_platform_gets_its_own_words_built_from_the_shorts_own_record(setting):
     t = REL.texts(ROW); yt, ig, fb = t["youtube"], t["instagram"]["caption"], t["facebook"]["description"]
-    assert yt["title"] == "The Day the Moon Left" and yt["description"].startswith("The Moon just left.\n") and yt["tags"] == ["whatif", "science", "what if"]
+    assert yt["title"] == "The Day the Moon Left" and yt["description"].startswith("The Moon just left.\n") and yt["tags"] == ["whatif", "science", "what if", "moon"]      # UPDATE2 G15
     assert ig.startswith("The Moon just left.\n") and fb.startswith("The Day the Moon Left\nThe Moon just left.")      # Instagram opens on the hook (its first line shows before 'more'); Facebook on the title
     assert len({yt["description"], ig, fb}) == 3 and all(REL.HOW in x for x in (yt["description"], ig, fb))                # three texts, each says how it was made
     assert all(REL.text_issues(p, x) == [] for p, x in (("youtube", yt["description"]), ("youtube", yt["title"]), ("instagram", ig), ("facebook", fb)))
     assert not [w for w in ("reality on trial", "subscribe", "#shorts", "link in bio", "Tuesday") if w.lower() in (yt["description"] + ig + fb + " ".join(yt["tags"])).lower()]
     setting("SHORT_HASHTAGS", "#a #b #c #d #e #f #g #a")
-    t = REL.texts(ROW); assert t["youtube"]["description"].count("#") == 3 and t["instagram"]["caption"].count("#") == 5 and t["facebook"]["description"].count("#") == 3
-    setting("SHORT_HASHTAGS", ""); assert "#" not in REL.texts(ROW)["instagram"]["caption"] and REL.texts(ROW)["youtube"]["tags"] == ["what if"]
+    t = REL.texts(ROW); assert t["youtube"]["description"].count("#") == 5 and t["instagram"]["caption"].count("#") == 5 and t["facebook"]["description"].count("#") == 3
+    setting("SHORT_HASHTAGS", ""); assert "#" not in REL.texts(ROW)["instagram"]["caption"] and REL.texts(ROW)["youtube"]["tags"] == ["what if", "moon"]
     assert REL.texts(dict(ROW, script=""))["youtube"]["description"].startswith("The Day the Moon Left")       # no script on the record: the title stands in, never an empty line
 
 def test_a_text_that_carries_an_ask_a_courtroom_word_a_link_or_too_many_hashtags_is_recognised_and_ordinary_words_are_not():
     assert "an ask" in REL.text_issues("youtube", "Subscribe for more.")[0] and "courtroom" in REL.text_issues("instagram", "Dr. Grimm objects.")[0]
-    assert REL.text_issues("instagram", "Watch https://youtu.be/x") == ["a link"] and REL.text_issues("youtube", "#a #b #c #d") == ["4 hashtags (at most 3)"]
+    assert REL.text_issues("instagram", "Watch https://youtu.be/x") == ["a link"] and REL.text_issues("youtube", "#a #b #c #d #e") == [] and REL.text_issues("youtube", "#a #b #c #d #e #f") == ["6 hashtags (at most 5)"]      # UPDATE2 G8: YouTube's 3 to 5 hashtags
     assert REL.text_issues("instagram", "#a #b #c #d #e") == [] and REL.text_issues("instagram", "#a #b #c #d #e #f")
     for fine in ("The Moon just left. You felt it in your knees.", "Would you follow the light?", "You like the quiet. It does not like you.", "The sea keeps its own counsel."):
         assert REL.text_issues("youtube", fine) == [], fine                                               # only what code can RECOGNISE as wrong is named
@@ -160,7 +160,7 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     for p in REL.PLATFORMS:
         assert set(rec[p]["receipts"]) == set(REL.rows_of(p)) and all(v[0] in REL.GOOD for v in rec[p]["receipts"].values()), (p, rec[p]["receipts"])
     yt = _sent(sid, "youtube"); ig = _sent(sid, "instagram"); fb = _sent(sid, "facebook")
-    assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"]
+    assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"] + REL.search_phrases(row)      # UPDATE2 G15
     assert yt["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True}
     assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == core.channel_name() and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
     assert fb["video_state"] == "PUBLISHED" and fb["is_ai_generated"] == "true" and len({yt["snippet"]["description"], ig["caption"], fb["description"]}) == 3      # never one text for all three
@@ -451,7 +451,7 @@ def test_the_release_is_wired_into_the_contract_the_registry_the_levers_and_the_
     assert REG.EPISODE_RUNS["release"] == (("D9", "short_publish"),) and REG.GATE_RUNS["release"] == ("D8", "release_gate") and "whatifs/release.py" in REG.DEPTS["D9"]["wraps"]
     for k in ("IG_TRIAL_REELS_ON", "SHORT_THUMB_ON"):
         assert REG.may_change("D9", k) and LV.LEVERS[k]["kind"] == "bool" and LV.LEVERS[k]["checks"] == ("release_sheet",) and not LV.LEVERS[k]["owner"]
-    assert "whatifs/release.py" in REP.PROTECTED and core.TABS["Release_Sheet"][:6] == ["ts", "id", "platform", "kind", "native_id", "state"] and core.TABS["Specials"][-7:] == ["made", "sha", "cover", "checks", "line_map", "stranger", "voice"]      # K11 (MEND list): the stranger's answers, a column at the end; JOINB J4 (TV-b): + voice, the engine that spoke (pin moved BY DESIGN)
+    assert "whatifs/release.py" in REP.PROTECTED and core.TABS["Release_Sheet"][:6] == ["ts", "id", "platform", "kind", "native_id", "state"] and core.TABS["Specials"][-11:] == ["made", "sha", "cover", "checks", "line_map", "stranger", "voice", "voice_tries", "draft", "hook_score", "hook_tries"]      # UPDATE2 H2: + hook_score, hook_tries (pin moved BY DESIGN); K11 (MEND list): the stranger's answers, a column at the end; JOINB J4 (TV-b): + voice, the engine that spoke (pin moved BY DESIGN); THIRD PR T9 (TV-b): + voice_tries, draft (pin moved BY DESIGN)
     for k in ("RELEASE_SHEET_ON", "IG_TRIAL_REELS_ON", "IG_AUDIO_NAME", "SHORT_THUMB_ON", "SHORT_THUMB_WAIT_S", "SHORT_HASHTAGS", "RELEASE_TRIES_MAX", "RELEASE_SETTLE_H"): assert k in core.DEFAULTS, k
     src = open(MG.__file__, encoding="utf-8").read(); assert "RELW.settle()" in src                     # the tick finishes what waits
     sh = open(SH.__file__, encoding="utf-8").read(); assert "SP._publish(" not in sh and "SP._held(ep, what=" in sh      # v12 B10 (REV1 6): no older door - behind the switch a Short is made and HELD

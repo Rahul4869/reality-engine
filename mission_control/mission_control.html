@@ -528,6 +528,7 @@ const DEMO = {
     series: { label: "Subscribers, last 28 days", src: "Scoreboard", points: Array.from({ length: 28 }, (_, i) => [day(now - (27 - i) * D), Math.round(146 + i * 2.1 + (i % 5 === 0 ? 3 : 0) + (i > 20 ? (i - 20) * 1.6 : 0))]) } },
   goal: { name: "YouTube Partner Programme", deadline: "2027-01-31", days_left: Math.ceil((Date.parse("2027-01-31T23:59:59Z") - now) / D),
           after: "From 1 Feb 2027 the bar is 8,000 watch hours or 20,000,000 Shorts views.",
+          odds: "Of 39 small channels like this one, counted in December 2026, 10 reached 1 million Shorts views in 90 days and 4 reached 10 million - the Shorts pool's bar from 1 Feb 2027: about 1 in 10. That is what others reached, never a promise.",
           bars: [ { id: "subs", label: "Subscribers", v: 214, of: 1000, change_7d: 12, unit: "", src: "Scoreboard" },
                   { id: "hours", label: "Public watch hours of long videos, 12 months", v: 486, of: 4000, change_7d: 38, unit: " h", src: "Scoreboard" },
                   { id: "shorts", label: "Or: Shorts views, 90 days", v: 128400, of: 10000000, change_7d: 21000, unit: "", src: "Scoreboard" } ],
@@ -773,6 +774,7 @@ function caseCard(c, say) {
   const ran = /^ran by default/.test(c.default_label || "");      // a card says what is true of it
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const fuse = c.kind === "decided" ? (ran ? `<div class="fuse"><p><b>${esc(c.default_label)}</b>${c.default_at ? ", " + esc(ago(c.default_at)) : ""}.</p></div>` : "")
+    : c.overdue ? `<div class="fuse"><p>${esc(c.default_label)}</p></div>`
     : deadline ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
       <p>If you don't tap: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
     : `<div class="fuse"><p class="muted">No deadline: it waits for your tap.</p></div>`;
@@ -836,7 +838,7 @@ function needRow(it) {
   if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
-  const sub = deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
+  const sub = c.overdue ? String(c.default_label || "") : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
   const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
   const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
   const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
@@ -915,7 +917,7 @@ function goalPart() {
       <div class="goal-head"><div><b>${esc(g.name || "YouTube Partner Programme")}</b><br><small>${g.deadline ? "Today's bar holds until " + esc(dateWord(g.deadline)) + " " + esc(String(g.deadline).slice(0, 4)) + "." : ""} ${esc(g.after || "")}</small></div>
         ${days != null ? `<div class="days"><b>${days}</b><small>days left</small></div>` : ""}</div>
       ${bars.map(meter).join("")}${fallback}
-      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}${measuresPart()}
+      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}${g.odds ? `<p class="small muted" style="margin-top:12px">${esc(g.odds)}</p>` : ""}${measuresPart()}
       <p class="small" style="margin-top:16px">${income}</p>
     </div></div>`;
 }
@@ -1044,6 +1046,7 @@ function partMoney() {
       <div class="stackbar" role="img" aria-label="Spent by line">${stack}</div>
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
       ${[m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
+      ${m.whole ? `<p class="small" style="margin:6px 0 0">${esc(m.whole)}</p>` : ""}
       ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div></div>
     <div class="blk">${balancesBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>
@@ -1112,7 +1115,7 @@ function controlsCard() {
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
       ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. About Rs 2.5 a Short. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
-      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
+      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. A tap sets how many a week at once, from the next Short on${known(((S.videos || {}).cost || {}).short_inr) ? `; each Short costs about ${inr(S.videos.cost.short_inr)}` : ""}.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
       <div class="actions"><button class="btn ghost wide" data-undo="1">Undo the last change</button>
         <a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>

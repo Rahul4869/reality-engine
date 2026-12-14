@@ -109,7 +109,24 @@ def fit(platform, p, small=None):
 # ------------------------------------------------------------------ the words next to a Short, per platform (code, from its own record)
 HOW = "Made with AI tools from an original script: the pictures, the motion and the voice."
 PROMISE = "One law of nature is different today, and it happens to you."
-LIMITS = {"youtube": 3, "instagram": 5, "facebook": 3}          # hashtags a platform's text may carry
+LIMITS = {"youtube": 5, "instagram": 5, "facebook": 3}          # hashtags a platform's text may carry (UPDATE2 G8: YouTube's description 3 to 5)
+TOPIC_STOP = set("a an the and or but so to of in on at by for with from into onto over under about after before if what when where who why how would could "
+                 "should will can may might must do does did is are was were be been being it its this that these those there then than you your yours "
+                 "we our they their he she his her one all every just only very much more most day days first last next time ever never happen happens "
+                 "happened suddenly".split())      # UPDATE2 G8: words that name no topic
+
+def topic_words(row, n=2):
+    """UPDATE2 G8: up to n words that name the Short's topic, by code from its own record - its "subject" if kept, else its premise, else its title:
+    a word capitalised inside the text first, in its order (the Moon, Mars), then the longest; never a word of TOPIC_STOP. Lower case, letters only."""
+    src = str(row.get("subject") or "").strip() or str(row.get("premise") or "").strip() or str(row.get("title") or "")
+    ws = re.findall(r"[A-Za-z][A-Za-z']*", src); out = []
+    mixed = any(w[0].islower() for w in ws)                    # a text in sentence case: a capital inside it names a thing (the Moon)
+    rank = sorted(range(len(ws)), key=lambda i: (0, i, 0) if (mixed and i > 0 and ws[i][0].isupper()) else (1, -len(ws[i]), i))      # named things in order, then the longest
+    for i in rank:
+        w = ws[i].lower().replace("'", "")
+        if len(w) >= 3 and w not in TOPIC_STOP and w not in out: out.append(w)
+        if len(out) >= n: break
+    return out
 
 def hashtags(n):
     seen = []
@@ -124,15 +141,55 @@ def _hook(row):
     s = SEAT.sentences(first)
     return (s[0] if s else first).strip()
 
+DANGER = set("fell fall falls falling hit hits crash crashes crashed explode explodes exploded explosion flood floods flooded fire fires burn burns "
+              "burning storm storms quake earthquake tsunami volcano erupts erupted asteroid meteor comet attack attacks collapse collapses collapsed freeze "
+              "freezes froze frozen drown drowning poison poisoned radiation shark sharks lightning heatwave blackout outbreak virus plague sinkhole avalanche "
+              "tornado hurricane stranded trapped vanish vanished vanishes disappears disappeared stops stopped".split())      # UPDATE2 G15: a premise that is a danger
+TAG_MAX = 30                     # publish.clean_meta cuts a longer tag: a phrase over it is left out, never cut
+
+def search_phrases(row, n=5):
+    """UPDATE2 G15: up to n search phrases as people type them, built by code from the Short's own premise and title (no model call; only its own
+    words, so never another channel's name): 'what if <it>', 'what would happen if <it>', 'what to do if <it>' when the premise is a danger
+    (DANGER), and the subject's own words (its "subject", else its first topic word). Each at most TAG_MAX characters."""
+    def low(t): return " ".join(re.sub(r"[^A-Za-z0-9' ]", " ", str(t or "")).lower().split())
+    src = str(row.get("premise") or "").strip() or str(row.get("title") or "").strip()
+    m = re.match(r"\s*what\s+if\s+(.+)", src, re.I); it = low(m.group(1)) if m else ""
+    cands = [f"what if {it}", f"what would happen if {it}"] + ([f"what to do if {it}"] if set(it.split()) & DANGER else []) if it else []
+    cands.append(low(row.get("subject")) or " ".join(topic_words(row, 1)))
+    out = []
+    for c in cands:
+        if c and len(c) <= TAG_MAX and c not in out: out.append(c)
+    return out[:n]
+
+def _second(row):
+    """UPDATE2 G8: one more sentence of the situation spoken to 'you' - the first sentence after the hook in the Short's script with 'you' or 'your'
+    in it (code, from its own record; no model call); '' when there is none."""
+    from whatifs.org import shortseat as SEAT
+    ss = SEAT.sentences(" ".join(l.strip() for l in str(row.get("script") or "").splitlines() if l.strip()))
+    return next((s.strip() for s in ss[1:] if re.search(r"\byou(r|rs|rself)?\b", s, re.I)), "")
+
+def yt_hashtags(row):
+    """UPDATE2 G8: a YouTube description's hashtags, 3 to 5 - the cell's (SHORT_HASHTAGS) first, then the Short's own topic words (topic_words) until
+    there are 3; at most LIMITS['youtube']. An empty cell (his choice) stays empty."""
+    have = hashtags(LIMITS["youtube"])
+    if not have: return []
+    for w in topic_words(row, 3):
+        if len(have) >= 3: break
+        if ("#" + w).lower() not in [x.lower() for x in have]: have.append("#" + w)
+    return have[:LIMITS["youtube"]]
+
 def texts(row):
     """What stands next to a Short on each platform, built by code from the Short's own record (title, script) - never one text for all three:
     {'youtube': {title, description, tags}, 'instagram': {caption}, 'facebook': {description}}. YouTube: the title is the title, the description
     opens on the hook. Instagram: the caption opens on the hook (its first line is what shows before 'more'); no link (a caption cannot carry one).
-    Facebook: title, then hook. No ask anywhere: a Short asks for nothing."""
+    Facebook: title, then hook. No ask anywhere: a Short asks for nothing. UPDATE2 G8: YouTube's description opens on the hook and, on a line
+    of its own, one more sentence of the situation spoken to 'you' (_second), then its lines, then 3 to 5 hashtags (yt_hashtags). UPDATE2 G15: its
+    tags are the three fixed words plus up to five search phrases from its own title and premise (search_phrases)."""
     title = " ".join(str(row.get("title") or "").split()); hook = _hook(row) or title
     def tags(p): return " ".join(hashtags(LIMITS[p]))
-    return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, "", PROMISE, HOW, tags("youtube")) if x is not None).strip(),
-                        "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"]))},
+    two = _second(row) if _hook(row) else ""
+    return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
+                        "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 
@@ -715,18 +772,26 @@ WORD = "his word"                       # `checks` of a kept Short he posted wit
 LOOKS = ("short_look", "short_stranger")      # the checks that LOOK at the finished film (the look bar, the stranger)
 NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off", "switched off (CONTRACT_OFF)")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
 
+JUDGED_SAYS = (("short_look", "below your look bar: "), ("short_stranger", "A stranger who "))      # DUET 20 (3): the first words ONLY the judge's own verdict writes (look.verdict, stranger.verdict)
+
+def judged(x):
+    """DUET 20 (3): is this Feature_Ledger row of a look check a JUDGEMENT that said FAIL - its evidence opens with the judge's own verdict words
+    (JUDGED_SAYS)? A crashed probe, the integrity fail (the stored verdict is not the code's) or no file at the gate is no judgement: his word never overrules it."""
+    x = x if isinstance(x, dict) else {}; say = dict(JUDGED_SAYS).get(str(x.get("feature") or ""))
+    return bool(say) and x.get("status") == "FAIL" and str(x.get("evidence") or "").startswith(say)
+
 def _names_in(text):
     import re as _re
     m = _re.search(r"\(([^()]*)\)\s*$", str(text or "")); return [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
 
 def looked_not(sid, word=False):
     """LIST D (D2): the look checks (LOOKS) of Short sid whose NEWEST row on Feature_Ledger did not look and pass - N/A because it COULD NOT LOOK (a
-    void judge, a stranger whose answer could not be read), WAIVED, or FAIL (a FAIL is no fault here only on `word`: his Post it overrules a judgement).
-    A look that is not part of the Short (NOT_PART) is none of them."""
+    void judge, a stranger whose answer could not be read), WAIVED, or FAIL (a FAIL is no fault here only on `word`, and only when it is a judgement:
+    `judged`, DUET 20 (3)). A look that is not part of the Short (NOT_PART) is none of them."""
     last = {}
     for x in store().rows("Feature_Ledger"):
         if x.get("episode_id") == sid and x.get("stage") == "short_file" and x.get("feature") in LOOKS: last[x["feature"]] = x
-    return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and x.get("status") == "FAIL")
+    return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and judged(x))
                                                or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
 
 def rule(sid, word=False):

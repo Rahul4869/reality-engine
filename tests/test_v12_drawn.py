@@ -44,8 +44,8 @@ def test_the_module_is_closed_and_clean_refuses_everything_outside_the_kit():
     assert bad(lambda s: s["slots"].pop("unit")) == (None, "a missing slot: unit")
     for evil in ("../etc", "http://x", "a\\b", "<script", "a..b"):
         assert bad(lambda s: s["slots"].update(label=evil)) == (None, "not in the scene language: label"), evil
-    assert bad(lambda s: s["slots"].update(label="x" * 49)) == (None, "a text over its bound: label")
-    assert DRAWN.clean(dict(gold["count"], slots=dict(gold["count"]["slots"], label="x" * 48)))[1] == ""
+    assert bad(lambda s: s["slots"].update(label="x" * (DRAWN.BOUND["label"] + 1))) == (None, "a text over its bound: label")      # THIRD PR T7: the bound read
+    assert DRAWN.clean(dict(gold["count"], slots=dict(gold["count"]["slots"], label="x" * DRAWN.BOUND["label"])))[1] == ""          # from its one place (moved BY DESIGN)
     assert bad(lambda s: s["slots"].update(to=float("inf"))) == (None, "not a number the kit can draw: to")
     assert bad(lambda s: s["slots"].update(to=2e15)) == (None, "not a number the kit can draw: to")
     assert bad(lambda s: s.update(cues=["x" * 41])) == (None, "not in the scene language: cues")
@@ -77,8 +77,8 @@ def test_from_graphic_draws_the_directors_own_pairs_and_never_cuts_a_unit_or_a_n
     assert abs(f["bar_a"]["value"] - logf) < 1e-9 and f["bar_a"]["value"] > 10 * lo / hi           # a ratio above 20: the card's own log form
     assert DRAWN.from_graphic(dict(G_COUNT, label="Earth’s pull — 9.8 m/s² × 2")) == (None, "a character the kit cannot draw: ²")
     sc, why = DRAWN.from_graphic(dict(G_COUNT, label="Earth’s pull — twice")); assert why == "" and sc["slots"]["label"] == "Earth's pull - twice"
-    long_ = "Pillows that leave the ground and float away into the sky tonight"            # 60+ characters: cut at the last space inside 48
-    sc, _ = DRAWN.from_graphic(dict(G_COUNT, label=long_)); assert sc["slots"]["label"] == long_[:long_.rfind(" ", 0, 49)] and len(sc["slots"]["label"]) <= 48
+    long_ = "Pillows that leave the ground and float away into the sky tonight"; n = DRAWN.BOUND["label"]      # 60+ characters: cut at the last space inside the bound
+    sc, _ = DRAWN.from_graphic(dict(G_COUNT, label=long_)); assert sc["slots"]["label"] == long_[:long_.rfind(" ", 0, n + 1)] and len(sc["slots"]["label"]) <= n      # (THIRD PR T7: 43, was 48)
     assert DRAWN.from_graphic(dict(cmp_, unit="kilometresss"))[0] is None                  # a unit of 12 characters (the bound is 8): refused, the card stays
     assert DRAWN.from_graphic(dict(cmp_, unit="light years")) == (None, "a text over its bound: light years")      # C4: never drawn as "light"
 
@@ -173,7 +173,9 @@ def test_layout_fits_measures_and_refuses_by_reason():
     w54, w43 = DRAWN.font(54, False).getlength(T), DRAWN.font(43, False).getlength(T)
     free = _one_text(T, ((w54 + w43) / 2) / cw)                                       # fits only below 5 % of the height
     with pytest.raises(DRAWN.Refused, match="a text does not fit"): DRAWN.layout(free, W, H, 6.0, None, **OPTS)
-    L = DRAWN.layout(free, W, H, 6.0, None, **dict(OPTS, text_min=4.0)); assert 43 <= L["items"][0]["px"] < 54
+    with pytest.raises(DRAWN.Refused, match="a text does not fit"): DRAWN.layout(free, W, H, 6.0, None, **dict(OPTS, text_min=4.0))      # THIRD PR T7: the lever
+    cap = DRAWN._caps_px(H, False); w_c = DRAWN.font(cap, False).getlength(T)                                                       # never sets words under the
+    L = DRAWN.layout(_one_text(T, (w_c * 1.02) / cw), W, H, 6.0, None, **dict(OPTS, text_min=4.0)); assert cap <= L["items"][0]["px"] < cap * 1.06      # capitals floor (moved BY DESIGN)
     two = _one_text("Same", 4); two["items"].append(dict(two["items"][0], id="y")); two["steps"][0]["show"].append("y")
     with pytest.raises(DRAWN.Refused, match="two texts overlap"): DRAWN.layout(two, W, H, 6.0, None, **OPTS)
     with pytest.raises(DRAWN.Refused, match="outside the safe area"): DRAWN.layout(_one_text("Out", 2, at=(11, 1)), W, H, 6.0, None, **OPTS)
@@ -186,11 +188,12 @@ def test_layout_fits_measures_and_refuses_by_reason():
 
 
 def test_every_gold_scene_at_its_full_bound_is_laid_out_at_both_work_sizes():
-    full = {"count": {"label": _full(48, 4), "from": 0, "to": 8000000000, "unit": _full(16)},
-            "ladder": {"label": _full(48, 4), "rungs": [{"t": _full(14), "text": _full(34, 2)} for _ in range(3)]},
-            "compare": {"label": _full(48, 4), "unit": _full(8), "a": {"name": _full(22, 2), "value": 384000}, "b": {"name": _full(22, 2), "value": 150000000}},
-            "flow": {"label": _full(48, 4), "links": [_full(34, 2)] * 3},
-            "part": {"label": _full(48, 4), "part": {"name": _full(22, 2), "value": 21}, "whole": {"name": _full(22, 2), "value": 100}}}
+    B = DRAWN.BOUND                                                                                  # THIRD PR T7: the bounds read from their one place
+    full = {"count": {"label": _full(B["label"], 4), "from": 0, "to": 8000000000, "unit": _full(B["unit"])},
+            "ladder": {"label": _full(B["label"], 4), "rungs": [{"t": _full(B["t"]), "text": _full(B["text"], 2)} for _ in range(3)]},
+            "compare": {"label": _full(B["label"], 4), "unit": _full(B["unit_cmp"]), "a": {"name": _full(B["name"], 2), "value": 384000}, "b": {"name": _full(B["name"], 2), "value": 150000000}},
+            "flow": {"label": _full(B["label"], 4), "links": [_full(B["text"], 2)] * 3},
+            "part": {"label": _full(B["label"], 4), "part": {"name": _full(B["name"], 2), "value": 21}, "whole": {"name": _full(B["name"], 2), "value": 100}}}
     for t, slots in full.items():
         for v in (0, 1):
             sc = dict(DRAWN.TEMPLATES[t]["gold"], slots=slots, variant=v)
@@ -198,7 +201,9 @@ def test_every_gold_scene_at_its_full_bound_is_laid_out_at_both_work_sizes():
             for W, H in ((1920, 1080), (640, 360)):
                 L = DRAWN.layout(DRAWN.expand(sc), W, H, 8.0, None, **OPTS)
                 assert min(i["px"] for i in L["items"] if i.get("px")) >= 0.05 * H - 1, (t, v, W)
-    big = dict(full["compare"], b={"name": _full(22, 2), "value": 1e12})      # "1000.00 billion Abcdefgh": 24 characters - over the value box: refused, never cut
+                assert all(i["px"] >= DRAWN._caps_px(H, i["bold"]) for i in L["items"] if i.get("px")), (t, v, W)      # THIRD PR T7: the capitals floor
+    big = dict(full["compare"], unit=_full(3 * B["unit_cmp"]), b={"name": _full(B["name"], 2), "value": 1e12})      # THIRD PR T7: "1000.00 billion " and a unit three times its
+                                                                                                                  # bound - past the value box on every font: refused, never cut
     for W, H in ((1920, 1080), (640, 360)):
         with pytest.raises(DRAWN.Refused, match="a text does not fit"):
             DRAWN.layout(DRAWN.expand(dict(DRAWN.TEMPLATES["compare"]["gold"], slots=big, variant=0)), W, H, 8.0, None, **OPTS)
@@ -206,14 +211,68 @@ def test_every_gold_scene_at_its_full_bound_is_laid_out_at_both_work_sizes():
 
 def test_the_word_limit_draws_a_real_three_rung_ladder_and_refuses_a_flood():
     lim = int(core.DEFAULTS["DRAWN_WORDS_MAX"][0])                                     # the cell's default, never a literal
-    rungs = [{"t": "After 1 minute", "text": "Pillows drift over the town roofs"}, {"t": "After 1 hour", "text": "They pass the cruising airliners"},
-             {"t": "After 1 day", "text": "The first ones reach outer space"}]        # 26 words: a Director's timeline of real length
+    rungs = [{"t": "In 1 minute", "text": "Pillows drift over the roofs"}, {"t": "In 1 hour", "text": "They pass the airliners"},
+             {"t": "In 1 day", "text": "The first reach outer space"}]                  # 23 words: a Director's timeline of real length at THIRD PR T7's bounds
     for W, H in ((1920, 1080), (640, 360)):
         sc = dict(DRAWN.TEMPLATES["ladder"]["gold"], slots={"label": "How high the pillows go", "rungs": rungs})
         DRAWN.layout(DRAWN.expand(sc), W, H, 9.0, None, **dict(OPTS, words_max=lim))
-        four = dict(sc, slots={"label": "How high the pillows go", "rungs": rungs + [{"t": "After 1 week", "text": "They drift past the Moon itself"}]})
+        four = dict(sc, slots={"label": "How high the pillows go", "rungs": rungs + [{"t": "In 1 week", "text": "They drift past the Moon"}]})
         with pytest.raises(DRAWN.Refused, match="too many words on screen"):
             DRAWN.layout(DRAWN.expand(four), W, H, 12.0, None, **dict(OPTS, words_max=lim))
+
+
+def test_t7_the_long_videos_capitals_are_at_least_4_pct_of_the_height_on_every_font(monkeypatch, tmp_path):
+    """THIRD PR T7 (C-i, the desk's ruling (a)): every word of the long video - the drawn kit's texts at their full (shorter) bounds, the number cards'
+    words, the speaker's name tag and the show's on-screen labels - has capital letters at least 4.0 % of the frame's height, measured on the drawn
+    pixels, with every font set media.font can take on a machine (Pillow's own font always; the render job's Anton and Inter, Inter alone, DejaVu alone
+    where the files are). At the old 5 % size floor the capitals were 3.5-3.98 % (red before T7)."""
+    from PIL import Image, ImageDraw, ImageFont
+    from whatifs import media as MED, overlay as OV, showfx as SFX
+    def _bold(f):                                                                                     # the variable Inter at its Bold instance, as media.font
+        try: f.set_variation_by_name("Bold")
+        except Exception: pass
+        return f
+    def ink(f, px, H):                                                                                   # the capitals as drawn: the rows the glyphs light
+        im = Image.new("L", (int(px * 8), int(px * 3)), 0); ImageDraw.Draw(im).text((px // 2, px // 2), "HXEZ", font=f, fill=255)
+        rows = np.where((np.asarray(im) > 0).any(1))[0]; return 100.0 * (rows[-1] - rows[0] + 1) / H
+    def tt(p_): return lambda px, bold=True: _bold(ImageFont.truetype(p_, max(1, int(round(px)))))
+    anton, inter, dejavu = "fonts/Anton-Regular.ttf", "fonts/Inter-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    sizers = {"Pillow's own font": lambda px, bold=True: ImageFont.load_default(size=max(1, int(round(px))))}      # the machine's fonts as media.font takes them:
+    if os.path.exists(anton) and os.path.exists(inter): sizers["Anton titles and values, Inter labels"] = lambda px, bold=True: tt(anton if bold else inter)(px)
+    if os.path.exists(inter): sizers["Inter only"] = tt(inter)                                                        # the render job's pair, then each fallback alone
+    if os.path.exists(dejavu): sizers["DejaVu only"] = tt(dejavu)
+    B = DRAWN.BOUND; W, H = 1920, 1080
+    full = {"count": {"label": _full(B["label"], 4), "from": 0, "to": 8 * 10**9, "unit": _full(B["unit"])},
+            "ladder": {"label": _full(B["label"], 4), "rungs": [{"t": _full(B["t"]), "text": _full(B["text"], 2)} for _ in range(3)]},
+            "compare": {"label": _full(B["label"], 4), "unit": _full(B["unit_cmp"]), "a": {"name": _full(B["name"], 2), "value": 384000}, "b": {"name": _full(B["name"], 2), "value": 150000000}}}
+    for name, sz in sizers.items():
+        MED._CAPS.clear(); DRAWN._FONTS.clear()
+        monkeypatch.setattr(DRAWN, "font", lambda px, bold=True, sz=sz: sz(px, bold)); monkeypatch.setattr(MED, "font", sz)
+        for t, slots in full.items():
+            L = DRAWN.layout(DRAWN.expand(dict(DRAWN.TEMPLATES[t]["gold"], slots=slots, variant=0)), W, H, 8.0, None, **OPTS)
+            low = min(ink(sz(i["px"], i["bold"]), i["px"], H) for i in L["items"] if i.get("px"))
+            assert low >= 4.0, (name, t, low)                                                  # the drawn kit: every text at the floor or above
+        for share, bold in ((0.04, False), (0.045, False), (0.05, True)):                              # the number cards' words (media.py)
+            f = MED.font_h(H, share, bold); assert ink(f, f.size, H) >= 4.0, (name, share)
+        monkeypatch.setattr(OV, "font", sz); monkeypatch.setattr(SFX, "font", sz)
+        tag = OV.SpeakerTag([{"start": 0.0, "end": 1.0, "text": "x", "speaker": "NARRATOR"}], W, H, 30); assert ink(tag.f, tag.f.size, H) >= 4.0, name
+        fx = SFX.ShowOverlay.__new__(SFX.ShowOverlay); fx.s, fx.H, fx._font = H / 1080.0, H, {}; f = fx._f(28); assert ink(f, f.size, H) >= 4.0, name
+        for g in ({"kind": "counter", "label": _full(48, 6), "from": 0, "to": 8e9, "unit": "pillows"},                    # the number cards' longest texts (media's
+                  {"kind": "timeline", "label": _full(48, 6), "events": [{"t": _full(14, 2), "text": _full(34, 5)} for _ in range(5)]},      # own bounds) stay
+                  {"kind": "compare", "label": _full(48, 6), "unit": _full(16, 2), "a": {"name": _full(22, 3), "value": 384000},          # inside the frame:
+                   "b": {"name": _full(22, 3), "value": 1.5e8}}):                                                                         # wrapped, never shrunk
+            im = np.asarray(MED.graphic_frame(MED.clean_graphic(g), 1.0, W, H).convert("L")); edge = im > 200; edge[:, int(W * 0.02):int(W * 0.98)] = False      # (texts kept to 3-97 %)
+            assert not edge.any(), (name, g["kind"])
+    MED._CAPS.clear(); DRAWN._FONTS.clear()
+    for n in (3, 4, 5):                                                                                       # a timeline card's events on one side of its
+        xs = [W * 0.1 + W * 0.8 * k / (n - 1) for k in range(n)]; c = MED._event_col(xs, W, W * 0.02)       # line never touch: each column centred on its
+        def left(px): return min(max(px - c / 2, W * 0.03), W * 0.97 - c)                                   # dot, kept inside the frame
+        assert c > W * 0.25 and all(left(xs[k]) + c + W * 0.02 <= left(xs[k + 2]) + 1e-6 for k in range(n - 2)), (n, c)
+    assert (B["label"], B["unit"], B["t"], B["text"], B["unit_cmp"], B["name"]) == (43, 14, 12, 30, 6, 20)          # the desk's numbers, unit_cmp 6 (were 48, 16, 14, 34, 8, 22)
+    for t, c in DRAWN.TEMPLATES.items(): assert DRAWN.clean(c["gold"])[1] == "", t                                 # the gold scenes are inside the new bounds
+    over = dict(DRAWN.TEMPLATES["ladder"]["gold"], slots={"label": "How high the pillows go", "rungs": [{"t": "After 1 minute", "text": "x"}, {"t": "1 h", "text": "y"}]})
+    assert DRAWN.clean(over)[1] == "a text over its bound: t"                                                      # 14 characters: over the new 12
+    sent = json.dumps(DRAWN.TEMPLATES); assert '"label": 43' in sent and '"t": 12' in sent and '"label": 48' not in sent      # the writer reads the same numbers
 
 
 # ------------------------------------------------------------------ 6. the timing
@@ -924,3 +983,25 @@ def test_the_plan_step_and_the_gate_keep_the_card_where_the_share_is_not_said(se
     assert rec["by"] == "code" and rec["why"] == "a percentage the script does not state" and out2[2]["scene"]["template"] == "count"      # the Director's card content stays, the reason on record
     st, why = CON.p_drawn_plan({"shots": [dict(s, scene=dict(out[2]["scene"])) if k == 2 else s for k, s in enumerate(out2)], "units": units2, "d": d2, "total": total})
     assert st == "FAIL" and "a percentage the script does not state" in why                 # the gate asks verify AGAIN: a planted mark does not pass
+
+
+def test_third_pr_t7_a_value_drawn_inside_its_compare_bar_stays_whole_inside_it():
+    """THIRD PR T7 (the frames looked at): a value too long for the room right of its bar is drawn inside the bar's end in dark words - the bar
+    holds those words whole (at the capitals floor they are taller than the old bar, and the part under it vanished on the dark ground)."""
+    from PIL import Image, ImageDraw
+    from whatifs import media as MED
+    W, H = 1920, 1080
+    img = Image.new("RGBA", (W, H), (5, 7, 10, 255)); real = ImageDraw.Draw(img); calls = []
+
+    class Rec:
+        def __getattr__(self, k): return getattr(real, k)
+        def text(self, xy, t, font=None, fill=None): calls.append(("t", xy, t, font, fill)); real.text(xy, t, font=font, fill=fill)
+        def rectangle(self, box, fill=None): calls.append(("r", box, fill)); real.rectangle(box, fill=fill)
+    g = {"kind": "compare", "label": "How far they are from your own front door now", "unit": "km away",      # a letter under the line (y): the tallest ink
+         "a": {"name": "The Moon at night", "value": 384000}, "b": {"name": "The Sun at its nearest", "value": 150000000}}
+    MED._compare_frame(g, 1.0, W, H, img, Rec(), None)
+    dark = [c for c in calls if c[0] == "t" and tuple(c[4]) == (8, 12, 18, 255)]
+    bar = [c[1] for c in calls if c[0] == "r" and tuple(c[2]) == (255, 190, 70, 255)]
+    assert dark and bar, (dark, bar)                                                          # the long value stands inside its bar
+    (_, (x, y), t, f, _), box = dark[0], bar[0]; bb = f.getbbox(t)
+    assert box[0] <= x + bb[0] and x + bb[2] <= box[2] and box[1] <= y + bb[1] and y + bb[3] <= box[3], ((x, y), bb, box)

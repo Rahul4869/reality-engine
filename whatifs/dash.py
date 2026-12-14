@@ -55,8 +55,10 @@ def _builds(r):
     return "" if words == str(r.get("text", "")) else f"Build this? {words}"
 
 def _verbs(r):
-    """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none."""
-    if r.get("status") not in ("OPEN", "QUEUED"): return {}
+    """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none.
+    DASH1 L (4): nor does a row past its deadline (its default runs at the next tick, or it lapses)."""
+    from whatifs import notify as NT
+    if r.get("status") not in ("OPEN", "QUEUED") or NT.overdue(r): return {}
     try: btns = json.loads(r.get("buttons") or "[]")
     except Exception: btns = []
     return {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
@@ -104,9 +106,12 @@ def _docket():
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
         txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" or two else txt[:400],      # TOOLS PART B W2: `_text` cut it already, never half a sentence
-                      "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
-                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
+        late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
+        tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
+                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
+                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
+                      **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
     # title/thumbnail picks still open (before the 2-hour freeze)
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
@@ -156,12 +161,12 @@ def _decided_two(now=None):
     since = ((now or now_utc()) - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ"); out = []
     for r in store().rows("Owner_Actions"):
         k = r.get("kind")
-        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided": ran = False
+        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided" and not NT.stale(r, now): ran = False      # DASH1 B2: never one past CARD_OLD_DAYS
         elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
         elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue
-        btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r)
-        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt,      # TOOLS PART B W2: `_text` cut it at 400, never half a sentence
+        btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r); tap = "" if ran else NT.tap_words(r)      # DASH1 B1
+        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it at 400, never half a sentence
                     "default_label": NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
                     "default_at": (r.get("answered_at") or "") if ran else "", "window_h": 0, "links": _links(r),
                     "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})
@@ -215,6 +220,23 @@ def _cover():
     from whatifs.org import finance as FIN
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
+def _whole_line():
+    """PART B C10; THIRD PR T2 (the desk's ruling 1, 12 Dec 2026): the whole-story line under the month's money, read from cell WHOLE_CARRIED (formats.whole_carried
+    writes it at each draw and at every tick, worked out by the month's plan at the real limit - never typed): 'Whole-story Shorts this month: the money carries
+    N of M.' and, while N is under M, the ONE all-in figure a month that carries them all; when all are carried: '... the money carries all M.' (the figure
+    leaves by itself) - '' when no whole story is wanted this month (M 0, the cell of another month, or format C at 0). One line on the page: no card, no button."""
+    from whatifs import formats as FMT
+    p = str(S("WHOLE_CARRIED") or "").split("|")
+    try: n, m = (int(x) for x in p[0].split(" of ")); x = int(float(p[1] or 0))
+    except (ValueError, IndexError): return ""
+    if m <= 0 or p[2:3] != [now_utc().strftime("%Y-%m")] or not FMT.short_shares().get("C"): return ""
+    from whatifs import costguard as CG                                               # THIRD PR T8 (WS9, C-b): once C's writing is measured, the line says it
+    try: w = CG.write_inr("C")
+    except Exception: w = {"measured": False}
+    ws9 = f" Their writing is priced on its real bill: Rs {w['inr']:,.0f} a Short." if w.get("measured") else ""
+    if n >= m: return f"Whole-story Shorts this month: the money carries all {m}." + ws9
+    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month, everything included, would carry all {m}." if x > 0 else "") + ws9
+
 def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -248,9 +270,20 @@ def _money():
                             else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}) = your Rs {allin:,.0f}, everything included"),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
-            "modes": [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
-                      {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
-                      {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]}
+            "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
+            "modes": _modes()}
+
+def _modes():
+    """The three spending modes his Money tab offers (his tap MODE). DASH1 C: each says what it makes from its own cells (RUNWAY_/STANDARD_/GROWTH_MAX_LONG_PER_MONTH,
+    SHORTS_PER_MONTH) and, as every tap must, what the tap changes and what staying put means; with DASH_TIDY_ON FALSE the words as before."""
+    if not S("DASH_TIDY_ON", bool):
+        return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
+                {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
+                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
+    sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
+    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
+            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -291,9 +324,12 @@ def _alarms(two):
     """The open rows of class ALARM, newest first (pinned first on Home): an incident with its count and the time of its newest firing."""
     from whatifs import notify as NT
     if not two: return []
-    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM]
-    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
-             "buttons": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
+    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
+    def said(r):                                                             # DASH1 L: a live alarm with taps says what each does and what no tap does, and when
+        tap = "" if NT.tap_gone(r) else NT.tap_words(r); t = parse_iso(r.get("expires_at"))      # REST W3: a protective row keeps its taps while open
+        return (" " + tap + (f" If you don't tap: {str(r.get('default_action')).rstrip('.')} {NT.his_time(t)}." if r.get("default_action") and t and not NT.overdue(r) else "")) if tap else ""
+    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
+             "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 
 def _groups(two, now=None):
@@ -301,7 +337,8 @@ def _groups(two, now=None):
     A row shows 300 characters of its text; PATCH2 O2: an idea row shows, whole, the words its "Build it" tap builds (`_builds`, else its own text)."""
     from whatifs import notify as NT
     if not two: return {g: [] for g in NT.GROUPS}
-    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": (_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300), "at": r.get("created") or "", "verbs": _verbs(r)}
+    tap = lambda r: (" " + NT.tap_words(r)) if _verbs(r) and NT.tap_words(r) else ""      # DASH1 B1: a row offered with its taps says what each does
+    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": ((_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300)) + tap(r), "at": r.get("created") or "", "verbs": _verbs(r)}
                 for r in NT.group_rows(g, now, limit=20)] for g in NT.GROUPS}
 
 def _inputs(two):
@@ -362,9 +399,64 @@ def _plan(two, now=None):
     brief = _section(lambda: {"lines": [x for x in str(STR.brief(now) or "").splitlines() if x.strip()]})
     rule = _section(OV.strategy)
     out["lines"] = (brief.get("lines") or []) + (rule.get("plan") or [])
+    if S("DASH_TIDY_ON", bool):                                                  # DASH1 P: a few plain lines he reads in ten seconds; the CEO's full brief stays in its own tab and on WhatsApp
+        out["lines"] = _section(lambda: {"lines": _plain_plan(now)}).get("lines") or []; out["department_line"] = {"note": ""}      # its note is a builder's line, not his
     try: out["slots"] = [{"at": s.strftime("%Y-%m-%dT%H:%M:%SZ")} for s in next_slots(5)]
     except Exception as e: log(f"dashboard: the next slots are not available ({type(e).__name__})", "WARN")
     return out
+
+def _plain_plan(now=None):
+    """DASH1 P (his word of 13 Dec 2026: the plan read like a log): at most six plain lines read from the rows and cells the page already shows -
+    this month's videos made of planned (`_videos`), the next slot and its topic, the next Short's topic (`owner_view.recommendations`, the
+    pipeline's own order), the month's money used of its cap (`governor`), the push while it runs (`push.terms`). No markup, no internal counts."""
+    from whatifs import governor as G, owner_view as OV, push as PU
+    now = now or now_utc(); out = []
+    m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
+    out.append(f"This month: {lg.get('done', 0)} of {lg.get('plan', 0)} long videos and {sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    rec = OV.recommendations(1); t = OV.today(now)
+    idea = ((rec.get("next_cases") or [{}])[0]).get("premise") or ""
+    slot = (t.get("next_slot") or {}).get("ist") or ""
+    if slot: out.append(f"Next long video: {slot}" + (f" - {idea}." if idea else " - its topic is chosen before it is written."))
+    if rec.get("shorts"): out.append(f"Next Short: {rec['shorts'][0].get('topic') or ''}.")
+    out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f}.")
+    if PU.on(now):
+        w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
+        end = dt.date.fromisoformat(PU._until())
+        out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+    y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
+    if y: out.append(y)
+    return [l.replace("*", "") for l in out][:6]
+
+def _big(n):
+    """DASH1 Y: a count as he says it - 1 crore, 25 lakh, else 21,500."""
+    n = int(n)
+    if n >= 10_000_000 and n % 10_000_000 == 0: return f"{n // 10_000_000} crore"
+    if n >= 100_000 and n % 100_000 == 0: return f"{n // 100_000} lakh"
+    return f"{n:,}"
+
+def _yardstick(now=None):
+    """DASH1 Y (the yardstick he set, 13 Dec 2026): for FIRST15_DAYS days from the first public post dated on or after FIRST15_FROM, one line - the best
+    post's views (the highest of the window's posts: Analytics `views` of a public long video by its Episodes `slot_et`, Specials `views_7d` of a
+    posted Short by its `ts`) and the subscribers gained (Scoreboard `subs`: the newest row less the newest row dated on or before the first post's
+    day) against FIRST15_VIEWS and FIRST15_SUBS; two more days a closing line; then nothing. Before the first post nothing. Rows only read."""
+    days = S("FIRST15_DAYS", int); frm = str(S("FIRST15_FROM") or "").strip()[:10]
+    if days <= 0 or not frm: return ""
+    now = now or now_utc()
+    posts = [p for p in _released_long(now) + _released_shorts() if parse_iso(p.get("at")) and (parse_iso(p["at"]) + dt.timedelta(hours=5, minutes=30)).date().isoformat() >= frm]
+    if not posts: return ""
+    first = min(parse_iso(p["at"]) for p in posts); d0 = (first + dt.timedelta(hours=5, minutes=30)).date()
+    n = (_ist_today() - d0).days + 1
+    if n > days + 2: return ""
+    end = first + dt.timedelta(days=days)
+    seen = [p["views"] for p in posts if parse_iso(p["at"]) < end and p.get("views") is not None]
+    _SBD, rows, last = _sb(); base = [r for r in rows if str(r.get("date") or "")[:10] <= d0.isoformat()]
+    subs = (last["subs"] - _SBD._num(base[-1].get("subs"), int)) if base and last.get("subs") is not None and _SBD._num(base[-1].get("subs"), int) is not None else None
+    if n > days:
+        return (f"Your first {days} days: best post {_big(max(seen)) + ' views' if seen else 'views not read yet'}"
+                + (f", {_big(max(0, subs))} subscribers gained." if subs is not None else "."))
+    return (f"Day {n} of {days}: your best post has {_big(max(seen)) + ' views' if seen else 'views not read yet'}"
+            + (f"; the channel gained {_big(max(0, subs))} subscribers." if subs is not None else ".")
+            + f" Your yardstick: {_big(S('FIRST15_VIEWS', int))} views on one post and {_big(S('FIRST15_SUBS', int))} subscribers by day {days}.")
 
 def _owner_money(two, now=None):
     """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line
@@ -530,7 +622,9 @@ def route(verb):
     if head == "PICK" and len(parts) == 3: return True, str(PV.decide(f"PICK {parts[1]} {parts[2]}"))
     if head == "MODE" and len(parts) == 2 and parts[1].lower() in MODE_IDS:
         m = MODE_IDS[parts[1].lower()]
-        if m == "growth": return False, "Growth switches on by itself when revenue arrives"
+        if m == "growth":                                                    # REST W2: his tap on Growth hands the mode back to the revenue (no tap of his kept)
+            set_setting("BUDGET_MODE", "standard"); set_setting("BUDGET_MODE_TAPPED", "FALSE")
+            return True, "Growth switches on by itself when revenue arrives; until then the mode is Standard"
         return True, str(PV.decide(f"MODE {m.upper()}"))
     if head in ("MERGE", "REJECT") and len(parts) == 2 and parts[1].isdigit():
         return BD.tap(parts[1], head, "dash")      # K12 (MEND list): the card closes only when GitHub really merged or closed it; #1 never closes #10 to #19
@@ -541,6 +635,7 @@ def route(verb):
         try: choice = btns[int(parts[2])][1]
         except (ValueError, IndexError): return False, "unknown button"
         out = NT.answer(parts[1], choice, who="dash")
+        if out.startswith(NT.UNDONE): return False, out[len(NT.UNDONE):]      # THIRD PR T14 (Duet's F7): his tap did not do what it asked - "Not done: " and why
         return not out.startswith(NT.SETTLED), out      # REVIEW1 A11: a late tap changed nothing - "Not done: That was already settled: ..."
     if head in ("BUILD", "PARK") and len(parts) == 2:
         row = next((r for r in store().rows("Owner_Actions") if r.get("id") == parts[1]), None)
@@ -881,6 +976,10 @@ def _views(SBD, rows, day0):
     tile = {"id": "views_28", "label": "Views, last 28 days", "v": SBD._num(r["views_28"], int), "change_7d": _change_7d(have, "views_28"), "unit": "", "src": src}
     return [tile], ({"views_series": {"label": "Views a day, last 28 days", "src": src, "points": pts}} if pts else {})
 
+# THIRD PR T8 (WS8; the research of 12 Dec 2026, NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md row 7): the Programme's odds, said plainly and never promised
+PROGRAMME_ODDS = ("Of 39 small channels like this one, counted in December 2026, 10 reached 1 million Shorts views in 90 days and 4 reached 10 million - "
+                  "the Shorts pool's bar from 1 Feb 2027: about 1 in 10. That is what others reached, never a promise.")
+
 def _goal():
     SBD, rows, last = _sb(); bar = SBD.bars(); allb = SBD._bars(); until = str(bar.get("until") or "")[:10]
     days = (dt.date.fromisoformat(until) - _ist_today()).days if until else None
@@ -896,7 +995,7 @@ def _goal():
         {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
         {"id": "shorts", "label": "Or: Shorts views, 90 days", "v": last["shorts"], "of": int(bar.get("shorts") or 0), "change_7d": _change_7d(rows, "shorts_90"), "unit": "", "src": "Scoreboard"}]
     return {"name": "YouTube Partner Programme", "deadline": until, "days_left": days, "after": after, "bars": bars,
-            "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""),
+            "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""), "odds": PROGRAMME_ODDS,
             "income": {"inr": round(inc), "src": "Revenue_Log", "earning": inc > 0}}
 
 def _videos():

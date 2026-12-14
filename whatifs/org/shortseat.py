@@ -44,6 +44,11 @@ def clip_count():
     from whatifs import governor as G
     return max(1, int(G.short_clip_s_max() // shortest))      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds in every Short while the month's gap is bridged past its reserve
 
+FIRST_MARGIN = 3      # THIRD PR (the desk's ruling, 12 Dec 2026): grey levels above SHORT_FIRST_LUMA_MIN that frame 1's PICTURE must reach before its
+                      # clip is bought (shorts2.make). MEASURED on 456 Shorts rendered offline on 12 Dec: the finished file's frame 1 is 0.8 darker
+                      # than its picture at the median, 1.4 at most (-0.1 at least); 1.4 rounded up + 1 = 3. A picture at 70.4 gave a file at 69.6,
+                      # held by short_first (rehearsal EP202612121523). The gate itself (contract.p_short_first) still holds at the floor.
+
 def light(gray):
     """PR14: {luma, contrast, ok} of one picture (a 2-D grey array), measured in the band of the picture that never carries words (motion.BAND): its
     mean grey and its spread against SHORT_FIRST_LUMA_MIN and SHORT_FIRST_CONTRAST_MIN - can a phone in daylight show it?"""
@@ -113,7 +118,11 @@ def hook(sc):
     lines = FMT.short_lines(sc); ss = sentences(lines[0]) if lines else []
     return ss[0] if ss else ""
 
-def _wps(): return max(60.0, S("WPM_ESTIMATE", float)) / 60.0
+def _wps():
+    """The words a second a Short is written for: SHORT_WPS (UPDATE 1 U12: 3.0, as winning Shorts speak), or WPM_ESTIMATE's with it at 0."""
+    if S("SHORT_WPS", float) <= 0: return max(60.0, S("WPM_ESTIMATE", float)) / 60.0
+    from whatifs import coldstart as COLD                     # 13 Dec ruling: cold start's PACE reading - tighter words for the next Shorts
+    return min(COLD.PACE_WPS_MAX, S("SHORT_WPS", float) + COLD.PACE_WPS_ADD) if COLD.mode() == "pace" else S("SHORT_WPS", float)
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""
@@ -347,7 +356,7 @@ def _moving_still(s, fmt=None):
     K6 (MEND list): a format whose camera is SCENES (A and B: shortab plans its scenes as moving stills by design) never needs the lever - with it
     FALSE the seat must not turn those stills into paid clips (the same paid clips and the same cost either way)."""
     scenes = str((FMT.SHORTS.get(str(fmt)) or {}).get("camera") or "") == "scenes"
-    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and (scenes or S("SHORT_SIGHTS_ON", bool))
+    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and (scenes or S("SHORT_SIGHTS_ON", bool) or bool(s.get("bridge")))      # THIRD PR T9 (M-d): a bridge still (shorts2.bridge_cut)
 
 def m_shape(plan):
     """Measures of D13's run for a Short (they become its takeaway)."""

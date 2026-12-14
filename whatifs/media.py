@@ -94,18 +94,20 @@ def _paid_dl(url, path):
 # ---------------- fake assets (rehearsal) ----------------
 FAKE_FINE = (500, 200, 60, 24, 40)   # PR14 step 4: an offline SHORT picture's fine detail - this many small spots, h/200 to h/60 across, each 24 to 40 grey levels lighter or darker than what lies under it
 
-def fake_image(path, w, h, seed, label="", fine=False):
+def fake_image(path, w, h, seed, label="", fine=False, tone=None):
     """An offline picture: a gradient and 18 large soft shapes. fine = True (a Short's picture, PR14 step 4): small spots on top as well, so that
     any part of it has detail as a real picture does - the long video's opening window cuts the middle of a Short's upright picture and enlarges
-    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture)."""
+    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture).
+    tone = (lo, hi) grey levels (SOUND S1, _fake_apart): every colour of the gradient and the shapes inside them; None = as before, byte for byte."""
     rng = random.Random(seed); img = Image.new("RGB", (w, h))
     d = ImageDraw.Draw(img)
-    c1 = (rng.randint(0, 60), rng.randint(20, 90), rng.randint(60, 140)); c2 = (rng.randint(150, 255), rng.randint(80, 180), rng.randint(20, 90))
+    def col(*rg): return tuple(rng.randint(*(tone or r)) for r in rg)
+    c1 = col((0, 60), (20, 90), (60, 140)); c2 = col((150, 255), (80, 180), (20, 90))
     for y in range(h):
         k = y / h; d.line([(0, y), (w, y)], fill=tuple(int(c1[i] * (1 - k) + c2[i] * k) for i in range(3)))
     for _ in range(18):
         x, y, r = rng.randint(0, w), rng.randint(0, h), rng.randint(h // 30, h // 6)
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=col((0, 255), (0, 255), (0, 255)))
     if fine:                                                   # drawn after the shapes from the same seed: the shapes and the gradient are as before
         px = img.load(); n, a, b, k0, k1 = FAKE_FINE
         for _ in range(n):
@@ -114,6 +116,31 @@ def fake_image(path, w, h, seed, label="", fine=False):
     img = img.filter(ImageFilter.GaussianBlur(2))
     if label: ImageDraw.Draw(img).text((20, 20), label[:60], fill=(255, 255, 255))
     img.save(path, quality=92); return path
+
+FAKE_APART = 0.20            # SOUND S1 (the desk's ruling, 13 Dec 2026): an offline Short's picture sits at least this far from the one before it in check short_scenes' band (mean change, share of 255; other pairs read 0.26 to 0.28)
+
+
+def _band(path):
+    """The band check short_scenes reads a picture in (shortab.cuts_of: 0.30 to 0.52 of the height, 64 x 24, grey), shares of 255."""
+    im = Image.open(path).convert("L"); w, h = im.size
+    return np.asarray(im.crop((0, int(h * 0.30), w, int(h * 0.30) + max(1, int(h * 0.22)))).resize((64, 24), Image.BOX), np.float32) / 255.0
+
+
+def _fake_apart(path, w, h, seed, label, fine):
+    """SOUND S1 (fake mode only): a Short's picture (f<i>.png, seed '<ep>|<i>') drawn too near the picture before it in its folder (less than
+    FAKE_APART in the band) is drawn again in the opposite tone: every colour at least FAKE_APART darker than a light neighbour's band mean, or
+    lighter than a dark one's - their band means, and so their mean change, then lie at least FAKE_APART apart by construction. Returns `path`."""
+    import re
+    m = re.fullmatch(r"f(\d+)\.png", os.path.basename(str(path))); dr = os.path.dirname(os.path.abspath(str(path)))
+    if not m or not str(seed).endswith(f"|{m.group(1)}"): return path
+    before = [int(q[1:-4]) for q in os.listdir(dr) if re.fullmatch(r"f\d+\.png", q) and int(q[1:-4]) < int(m.group(1))]
+    if not before: return path
+    prev = _band(os.path.join(dr, f"f{max(before)}.png"))
+    if float(np.mean(np.abs(_band(path) - prev))) >= FAKE_APART: return path
+    mp = float(np.mean(prev)); a = int(255 * FAKE_APART) + 8
+    tone = (0, max(8, int(255 * mp) - a)) if mp >= 0.5 else (min(247, int(255 * mp) + a), 255)
+    return fake_image(path, w, h, seed, label, fine=fine, tone=tone)
+
 
 FAKE_DRIFT_S = 16.0          # an offline clip crosses its picture once in this many seconds (longer than the longest clip any model sells)
 FAKE_ZOOM = 1.3              # an offline clip shows its picture this much larger than its frame (the room it travels in)
@@ -175,7 +202,7 @@ def video_args(model, image_url, prompt, hero=False):
 
 RETIRED_MODELS = ("fal-ai/veo3.1", "fal-ai/kling-video/v2.1/")          # v10.1: retired or being retired on fal (Nov 2026)
 
-def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None):
+def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None, tail=""):      # tail: THE ONE PR F1L - words that go LAST, after the style lock (a Short's first picture)
     w = w or S("STILL_W", int); h = h or S("STILL_H", int)
     from whatifs import v91 as V91
     if V91.on("LIGHTING_DIRECTIVE_ON"):                      # v9.1: lighting + composition directive (the style lock is added after it, never cut)
@@ -190,7 +217,8 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
             prompt = with_directive(prompt, S("IMAGE_PROMPT_MAX_CHARS", int) - (len(lock_) + 2 if lock_ and not premium else 0) - sw_len, vertical=h > w, keep=_nb)
     if FAKE:
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)
-        return fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH")), None      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
+        fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH"))      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
+        return _fake_apart(path, w, h, seed or prompt, prompt, str(episode or "").startswith("SH")), None      # SOUND S1: a Short's scene never looks like the one before it
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
     watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off
@@ -201,6 +229,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
         sw = style_words()
         if sw and sw not in prompt: prompt = prompt.rstrip(". ") + ". " + sw
     except Exception: pass
+    if str(tail or "").strip() and not premium: prompt = prompt.rstrip(". ") + ". " + str(tail).strip()      # THE ONE PR F1L: after the lock and the look, so they win for this picture
     args = {"prompt": prompt, "image_size": {"width": w, "height": h}, "num_images": 1, "enable_safety_checker": True}
     if not premium: args["num_inference_steps"] = 4
     else: args["safety_tolerance"] = "2"
@@ -290,6 +319,24 @@ def _code_motion(image_path, path, sec=5.0):
     W, H = S("STILL_W", int), S("STILL_H", int)
     return _portrait_motion(image_path, path, sec, W - W % 2, H - H % 2)
 
+URL_EXT = ".url"           # THIRD PR T9 (TV-e): beside a clip fal made, the address it was fetched from (one line)
+
+def keep_url(path, url):
+    """THIRD PR T9 (TV-e): the fal address of a clip just fetched, kept beside it (<clip>.url): clipsound sends that address first, before it uploads
+    the clip itself. Never raises (a clip without it is uploaded as before)."""
+    try:
+        u = str(url or "").strip()
+        if u.startswith("https://"):
+            with open(str(path) + URL_EXT, "w", encoding="utf-8", newline="\n") as f: f.write(u + "\n")
+    except OSError as e: log(f"the fal address of {os.path.basename(str(path))} was not kept ({str(e)[:80]}): its sound uploads the clip", "WARN")
+
+def kept_url(path):
+    """THIRD PR T9 (TV-e): the fal address kept beside a clip ('' = none)."""
+    try:
+        with open(str(path) + URL_EXT, encoding="utf-8") as f: u = f.read().strip()
+        return u if u.startswith("https://") else ""
+    except OSError: return ""
+
 def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_usd, seconds=None, market=None):
     market = hero if market is None else market                   # v12 V2d-b: a living clip of the motion ladder is a clip of the market too (its row, its seconds)
     if not image_url:
@@ -310,7 +357,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
             o = fal_settle(u, timeout=900)
             url_ = ((o or {}).get("video") or {}).get("url")
             if not url_: return None
-            _paid_dl(url_, path)
+            _paid_dl(url_, path); keep_url(path, url_)
             if market and CL.on() and image_path and os.path.exists(image_path):      # the same measured guard as a clip bought now (animate)
                 same, words = CL.shape_ok(path, image_path)
                 if not same: raise RuntimeError(f"the clip came back in another shape than its start picture ({words})")
@@ -319,7 +366,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
     cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
-    _paid_dl(url, path)
+    _paid_dl(url, path); keep_url(path, url)      # THIRD PR T9 (TV-e): its fal address kept - the clip's sound sends it first
     return path
 
 def restyle(video_path, prompt, path, episode, seconds):
@@ -444,6 +491,44 @@ def font(size, bold=True):
     _plain_font(want[0], "the built-in bitmap font")
     return ImageFont.load_default()
 
+LONG_CAPS_MIN_PCT = 4.0      # THIRD PR T7 (C-i): the long video's capital letters are at least this share of the frame's height on every font (the Shorts' floor)
+_CAPS = {}
+
+def caps_ratio(bold=True, fnt=None):
+    """THIRD PR T7: the capitals' height per pixel of font size of the font that draws here (`fnt`: a sizer px -> font; media.font by default) -
+    Anton, Inter or a fallback each has its own (at the old 5 % floor: Anton 3.98 %, Inter 3.61 %, fallbacks 3.52-3.61 % of the height). Measured
+    once a process on 'HXEZ' at 200 px; a font that cannot be sized (the bitmap default) counts 0.70."""
+    want = (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    key = (bool(bold), fnt, next((f for f in want if os.path.exists(f)), None))      # the file font() takes on this machine now (as font() picks it)
+    if key not in _CAPS:
+        try:
+            f = (fnt or font)(200, bold); b = f.getbbox("HXEZ") if getattr(f, "size", None) == 200 else None
+            _CAPS[key] = (b[3] - b[1]) / 200.0 if b and b[3] > b[1] else 0.70
+        except Exception: _CAPS[key] = 0.70
+    return _CAPS[key]
+
+def caps_px(H, bold=True, pct=None, fnt=None):
+    """THIRD PR T7: the smallest font size (px) whose capitals are at least `pct` (LONG_CAPS_MIN_PCT) of a frame `H` tall, on the font that draws -
+    started from the measured ratio (caps_ratio), then MEASURED at the size itself and grown a pixel at a time until the capitals drawn reach the
+    floor (a font's small sizes are hinted to whole pixels: the ratio alone left Anton at 3.98 %). Kept for the process, as caps_ratio."""
+    import math
+    want = float(LONG_CAPS_MIN_PCT if pct is None else pct) * float(H) / 100.0; r = caps_ratio(bold, fnt)
+    key = ("px", float(H), bool(bold), fnt, round(want, 6), r)
+    if key not in _CAPS:
+        px = max(1, int(math.ceil(want / r - 1e-9)))
+        for _ in range(12):
+            try:
+                f = (fnt or font)(px, bold); b = f.getbbox("HXEZ") if getattr(f, "size", None) == px else None
+            except Exception: b = None
+            if not b or b[3] - b[1] >= want - 1e-9: break
+            px += 1
+        _CAPS[key] = px
+    return _CAPS[key]
+
+def font_h(H, share, bold=True):
+    """THIRD PR T7: the long video's words at `share` of the frame's height, never under the capitals floor (caps_px)."""
+    return font(max(int(H * share), caps_px(H, bold)), bold)
+
 def _plain_font(wanted, used):
     """LONG L6 (G3): the house font was not on this machine although its folder was made (the job's download failed): the episode's notes say which
     font drew the text (core.note_degraded, once a kind - the drawing asks for a font many times)."""
@@ -461,57 +546,130 @@ def _cut(s, n):
     """A director's text bounded at n characters AT A WORD (open issue 248): the last space inside the bound, never mid-word; a text whose word ends at the
     bound is kept to it. v12 U1 (J 217): a first word longer than the bound (no space to cut at) is never hard-cut - ValueError, and clean_graphic refuses
     the graphic (the shot then becomes a normal still). v12 U1b (finding 6 (c)): the text is stripped FIRST, then measured - a leading space never
-    cuts inside the first word nor leaves an empty text."""
+    cuts inside the first word nor leaves an empty text. UPDATE2 D7 (Duet 20D finding 13): a number never loses its unit - when the cut would end on a
+    number (a word with a digit) and drop the word after it (its unit; not when the word before is its unit: "Day 3", "Second 9"), the text kept is
+    the run of whole words inside the bound that holds the number WITH its unit, from as near the start as fits ("After 1 minute" at 12 characters
+    is "1 minute", never "After 1"); a number and its unit alone over the bound - ValueError: the graphic is refused, never a bare number."""
     s = str(s if s is not None else "").strip()
     if len(s) <= n: return s
-    if s[n] == " ": return s[:n].rstrip()
-    sp = s[:n].rfind(" ")
-    if sp <= 0: raise ValueError(f"a first word longer than {n} characters: refused, never cut mid-word")
-    return s[:sp].rstrip()
+    if s[n] == " ": c = s[:n].rstrip()
+    else:
+        sp = s[:n].rfind(" ")
+        if sp <= 0: raise ValueError(f"a first word longer than {n} characters: refused, never cut mid-word")
+        c = s[:sp].rstrip()
+    w = s.split(); k = len(c.split())
+    if _keeps_unit(w, k): return c
+    for a in range(k):                                                   # UPDATE2 D7: the number with its unit, from as near the start as fits
+        for b in range(len(w), k, -1):
+            t = " ".join(w[a:b])
+            if len(t) <= n: return t
+    raise ValueError(f"a number and its unit longer than {n} characters: refused, never a number without its unit")
+
+UNIT_FIRST = ("second", "minute", "hour", "day", "night", "week", "month", "year", "decade", "century", "stage", "step", "phase", "level", "part", "round")
+
+def _keeps_unit(w, k):
+    """UPDATE2 D7: do the first k of the words w keep their last number with its unit? A number that ends the kept words with a word after it lost its
+    unit - unless the word before the number is its unit (UNIT_FIRST, singular or plural: "Day 3", "Year 2050")."""
+    if k <= 0 or k >= len(w) or not any(ch.isdigit() for ch in w[k - 1]): return True
+    if k < 2: return False
+    x = w[k - 2].lower().strip(".,:;")
+    return x in UNIT_FIRST or (x.endswith("s") and x[:-1] in UNIT_FIRST)
 
 def clean_graphic(g):
     """Validate a Director graphic. Returns a safe dict (kind counter | timeline | compare) or None when it cannot be drawn (the shot then becomes a normal still)."""
     if not isinstance(g, dict): return None
     kind = str(g.get("kind") or "counter").lower()
+    # THIRD PR T7 (the desk's ruling (a)): cut to drawn.BOUND, the one place of the numbers - a cleaned graphic is never over the kit's bound;
+    # a compare's unit over the kit's unit_cmp is still refused there: the number card stays
+    from whatifs.drawn import BOUND as B
     try:
         if kind == "timeline":
-            ev = [{"t": _cut(x.get("t", ""), 14), "text": _cut(x.get("text", ""), 34)} for x in (g.get("events") or []) if isinstance(x, dict) and str(x.get("text") or "").strip()][:5]
-            return {"kind": "timeline", "label": _cut(g.get("label", ""), 48), "events": ev} if len(ev) >= 2 else None
+            ev = [{"t": _cut(x.get("t", ""), B["t"]), "text": _cut(x.get("text", ""), B["text"])} for x in (g.get("events") or []) if isinstance(x, dict) and str(x.get("text") or "").strip()][:5]
+            return {"kind": "timeline", "label": _cut(g.get("label", ""), B["label"]), "events": ev} if len(ev) >= 2 else None
         if kind == "compare":
             a, b = g.get("a") or {}, g.get("b") or {}
             av, bv = float(a.get("value")), float(b.get("value"))
             if av <= 0 or bv <= 0: return None
-            return {"kind": "compare", "label": _cut(g.get("label", ""), 48), "unit": _cut(g.get("unit", ""), 16),
-                    "a": {"name": _cut(a.get("name", "A"), 22), "value": av}, "b": {"name": _cut(b.get("name", "B"), 22), "value": bv}}
+            return {"kind": "compare", "label": _cut(g.get("label", ""), B["label"]), "unit": _cut(g.get("unit", ""), B["unit"]),
+                    "a": {"name": _cut(a.get("name", "A"), B["name"]), "value": av}, "b": {"name": _cut(b.get("name", "B"), B["name"]), "value": bv}}
         float(g.get("from", 0)); float(g.get("to", 100))
-        return dict(g, kind="counter", **({"label": _cut(g["label"], 48)} if "label" in g else {}))       # U1b finding 5: its label at a word, like the others
+        return dict(g, kind="counter", **({"label": _cut(g["label"], B["label"])} if "label" in g else {}))       # U1b finding 5: its label at a word, like the others
     except Exception: return None
+
+def _wrap(d, text, f, maxw):
+    """THIRD PR T7 (the desk's ruling): a number card's text as the fewest lines of at most `maxw` pixels at its OWN size - never shrunk below the
+    capitals floor (font_h) - balanced (the narrowest width that keeps that many lines: no one-word last line); a word wider than `maxw` stays whole."""
+    words = str(text).split()
+    if not words: return [""]
+    def lines(w):
+        out = []
+        for x in words:
+            if out and d.textlength(out[-1] + " " + x, font=f) <= w: out[-1] += " " + x
+            else: out.append(x)
+        return out
+    n = len(lines(maxw)); lo, hi = max(d.textlength(x, font=f) for x in words), float(maxw)
+    if n == 1 or lo >= hi: return lines(maxw)
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        if len(lines(mid)) <= n: hi = mid
+        else: lo = mid
+    return lines(hi)
+
+def _adv(f, H, share):
+    """THIRD PR T7: the step from one line of a number card to the next - the card's own step at its old size, grown with the font (the floor)."""
+    return max(H * share, getattr(f, "size", H * share) * 1.13)
+
+def _event_col(xs, W, gap):
+    """THIRD PR T7: the widest column an event's lines may take so that no two events on the same side of the line (every second one) touch, each
+    column centred on its dot and kept inside 3-97 % of the width as the text is."""
+    def box(px, c): lx = min(max(px - c / 2, W * 0.03), W * 0.97 - c); return lx, lx + c
+    lo, hi = W * 0.05, W * 0.84
+    if len(xs) < 3: return hi
+    for _ in range(24):
+        c = (lo + hi) / 2
+        if all(box(xs[k], c)[1] + gap <= box(xs[k + 2], c)[0] for k in range(len(xs) - 2)): lo = c
+        else: hi = c
+    return lo
 
 def _timeline_frame(g, t, W, H, img, d, ov):
     e = 1 - (1 - min(1, t * 1.15)) ** 3; ev = g["events"]; n = len(ev)
-    lab = font(int(H * 0.05)); big = font(int(H * 0.075)); small = font(int(H * 0.04), bold=False)
-    d.text((W * 0.08, H * 0.14), str(g.get("label", "")).upper(), font=lab, fill=(120, 220, 255, 255))
+    lab = font_h(H, 0.05); big = font_h(H, 0.075); small = font_h(H, 0.04, bold=False)      # THIRD PR T7: never under the capitals floor
+    yl = H * 0.14
+    for ln in _wrap(d, str(g.get("label", "")).upper(), lab, W * 0.84):                       # THIRD PR T7: a long label takes a second line, never a smaller size
+        d.text((W * 0.08, yl), ln, font=lab, fill=(120, 220, 255, 255)); yl += _adv(lab, H, 0.065)
     y = H * 0.55; x0, x1 = W * 0.1, W * 0.9
     d.rectangle([x0, y, x1, y + H * 0.008], fill=(255, 255, 255, 70)); d.rectangle([x0, y, x0 + (x1 - x0) * e, y + H * 0.008], fill=(120, 220, 255, 255))
+    xs = [x0 + (x1 - x0) * (k / max(1, n - 1)) for k in range(n)]; col = _event_col(xs, W, W * 0.02)
     for k, x in enumerate(ev):
-        px = x0 + (x1 - x0) * (k / max(1, n - 1)); shown = e * (n - 1) + 0.05 >= k
+        px = xs[k]; shown = e * (n - 1) + 0.05 >= k
         if not shown: continue
         d.ellipse([px - H * 0.014, y - H * 0.011, px + H * 0.014, y + H * 0.019], fill=(255, 255, 255, 255))
-        up = k % 2 == 0; ty = y - H * 0.19 if up else y + H * 0.06
-        tw = d.textlength(x["t"], font=big); d.text((min(max(px - tw / 2, W * 0.03), W * 0.97 - tw), ty), x["t"], font=big, fill=(255, 255, 255, 255))
-        tx = x["text"]; sw = d.textlength(tx, font=small); d.text((min(max(px - sw / 2, W * 0.03), W * 0.97 - sw), ty + H * 0.085), tx, font=small, fill=(215, 225, 235, 255))
+        tl, xl = _wrap(d, x["t"], big, col), _wrap(d, x["text"], small, col); ab, asm = _adv(big, H, 0.085), _adv(small, H, 0.05)      # THIRD PR T7: an event's
+        up = k % 2 == 0; ty = (y - H * 0.19 - (len(tl) - 1) * ab - (len(xl) - 1) * asm) if up else y + H * 0.06                        # lines inside its column,
+        bw = max([d.textlength(ln, font=big) for ln in tl] + [d.textlength(ln, font=small) for ln in xl])                              # one block centred on its
+        bx = min(max(px - bw / 2, W * 0.03), W * 0.97 - bw)                                                                             # dot, each line centred in
+        for ln in tl:                                                                                                                   # it; above the line the
+            tw = d.textlength(ln, font=big); d.text((bx + (bw - tw) / 2, ty), ln, font=big, fill=(255, 255, 255, 255)); ty += ab        # block grows upward
+        for ln in xl:
+            sw = d.textlength(ln, font=small); d.text((bx + (bw - sw) / 2, ty), ln, font=small, fill=(215, 225, 235, 255)); ty += asm
 
 def _compare_frame(g, t, W, H, img, d, ov):
     e = 1 - (1 - min(1, t * 1.2)) ** 3; a, b = g["a"], g["b"]; hi = max(a["value"], b["value"]); lo = min(a["value"], b["value"])
     ratio = hi / lo; logscale = ratio > 20
     def frac(v): return (np.log10(v) - np.log10(lo) + 0.35) / (np.log10(hi) - np.log10(lo) + 0.35) if logscale else v / hi
-    lab = font(int(H * 0.05)); big = font(int(H * 0.07)); small = font(int(H * 0.045), bold=False)
-    d.text((W * 0.08, H * 0.12), str(g.get("label", "")).upper(), font=lab, fill=(120, 220, 255, 255))
+    lab = font_h(H, 0.05); big = font_h(H, 0.07); small = font_h(H, 0.045, bold=False)      # THIRD PR T7: never under the capitals floor
+    yl = H * 0.12
+    for ln in _wrap(d, str(g.get("label", "")).upper(), lab, W * 0.84):                       # THIRD PR T7: a long label takes a second line, never a smaller size
+        d.text((W * 0.08, yl), ln, font=lab, fill=(120, 220, 255, 255)); yl += _adv(lab, H, 0.065)
     for k, (r, col) in enumerate(((a, (120, 220, 255, 255)), (b, (255, 190, 70, 255)))):
         y = H * (0.35 + 0.26 * k); wmax = W * 0.62 * frac(r["value"]) * e
         d.text((W * 0.1, y - H * 0.075), r["name"].upper(), font=small, fill=(230, 235, 240, 255))
-        d.rectangle([W * 0.1, y, W * 0.1 + max(4, wmax), y + H * 0.07], fill=col)
-        d.text((W * 0.1 + max(4, wmax) + W * 0.015, y + H * 0.004), _fmt(r["value"] * e, g.get("unit", "")), font=big, fill=(255, 255, 255, 255))
+        bb = d.textbbox((0, 0), _fmt(r["value"], g.get("unit", "")), font=big); ink = bb[3] - bb[1]      # THIRD PR T7 (the frames looked at): the bar holds its value's
+        bh = max(H * 0.07, ink + 2 * H * 0.008); ty = y + (bh - ink) / 2 - bb[1]                          # words whole, centred in it (dark words inside it never run past it)
+        d.rectangle([W * 0.1, y, W * 0.1 + max(4, wmax), y + bh], fill=col)
+        vt = _fmt(r["value"] * e, g.get("unit", "")); vw = d.textlength(vt, font=big); vx = W * 0.1 + max(4, wmax) + W * 0.015
+        if vx + vw > W * 0.97 and wmax >= vw + W * 0.03: d.text((W * 0.1 + wmax - W * 0.015 - vw, ty), vt, font=big, fill=(8, 12, 18, 255))      # THIRD PR T7: a
+        else: d.text((min(vx, W * 0.97 - vw), ty), vt, font=big, fill=(255, 255, 255, 255))          # value too long for the room right of its bar goes inside the bar's end
     if e > 0.9: d.text((W * 0.1, H * 0.86), f"{ratio:,.0f}x" if ratio >= 10 else f"{ratio:.1f}x", font=big, fill=(255, 255, 255, 255))
 
 def graphic_frame(g, t, W, H, bg=None):
@@ -528,11 +686,12 @@ def graphic_frame(g, t, W, H, bg=None):
     try: a, b = float(g.get("from", 0)), float(g.get("to", 100))
     except Exception: a, b = 0.0, 100.0
     v = a + (b - a) * e
-    big = font(int(H * 0.16)); small = font(int(H * 0.045), bold=False)
+    big = font_h(H, 0.16); small = font_h(H, 0.045, bold=False)      # THIRD PR T7: never under the capitals floor
     txt = _fmt(v, g.get("unit", ""))
     tw = d.textlength(txt, font=big); d.text(((W - tw) / 2, H * 0.34), txt, font=big, fill=(255, 255, 255, 255))
-    lab = str(g.get("label", ""))[:48].upper(); lw = d.textlength(lab, font=small)
-    d.text(((W - lw) / 2, H * 0.25), lab, font=small, fill=(120, 220, 255, 255))
+    labs = _wrap(d, str(g.get("label", ""))[:48].upper(), small, W * 0.84); ad = _adv(small, H, 0.055); yl = H * 0.25 - (len(labs) - 1) * ad      # THIRD PR T7: a long
+    for ln in labs:                                                                                                                                # label takes a line above,
+        lw = d.textlength(ln, font=small); d.text(((W - lw) / 2, yl), ln, font=small, fill=(120, 220, 255, 255)); yl += ad                       # never a smaller size
     x0, x1, y = W * 0.2, W * 0.8, H * 0.62
     d.rectangle([x0, y, x1, y + H * 0.012], fill=(255, 255, 255, 60))
     d.rectangle([x0, y, x0 + (x1 - x0) * e, y + H * 0.012], fill=(120, 220, 255, 255))

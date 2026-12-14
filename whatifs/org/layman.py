@@ -30,7 +30,7 @@ _AFFIX = re.compile(r"^(?:electro|magneto|photo|thermo|hydro|geo|bio|neuro|cardi
                     r"scopy|genesis|genic|plasm|morphic|morphism|kinesis|tron|lysis|lytic|synthesis|voltaic|zoic|phyll|cyte|itis)s?$")
 # titles of our kind that are NOT ours: the line-up a first-time reader picks from (none shares a word with a planted opening - a test proves it)
 DECOYS = ("What If Your Shadow Arrived One Second Late?", "What If Every Door Opened Into Yesterday?", "What If Rain Fell Upward For One Hour?",
-          "What If Your Echo Answered Before You Spoke?", "What If Stairs Got Longer Each Time You Climbed?", "What If Clocks Ran Backward After Midnight?",
+          "What If Your Echo Answered Before You Spoke?", "What If Stairs Got Longer Each Time You Climbed?", "What If Every Lake Became A Mirror?",
           "What If Your Coffee Never Cooled Down?", "What If Streets Rearranged Themselves Overnight?", "What If Sleep Lasted Only Four Seconds?",
           "What If Fire Burned Cold?")
 # planted openings about something else: a reader who names a title for one of these is guessing, and the session is void
@@ -169,11 +169,18 @@ def plain_issues(text, promise=None):
 # ------------------------------------------------------------------ the promise line-up: do the first 30 seconds say what the video is about?
 def _h(seed): return int(hashlib.sha1(str(seed).encode("utf-8")).hexdigest(), 16)
 
-def lineup(seed, title):
-    """{options {A-D: title}, correct, foreign, real_first}: our title among three titles of our kind (none shares a word with it), at a place chosen
-    by the session, plus the planted opening about something else and which of the two openings comes first."""
+def _ours(decoy, texts):
+    """THIRD PR T6 (C-g): does this decoy say half or more of its words (its stems) with one of `texts` (this episode's title or premise)? Then it is
+    no other channel's video for this episode: a reader who took our opening for it would not be wrong."""
+    d = _stems(decoy)
+    return bool(d) and any(2 * len(d & _stems(t)) >= len(d) for t in texts if str(t or "").strip())
+
+def lineup(seed, title, own=()):
+    """{options {A-D: title}, correct, foreign, real_first}: our title among three titles of our kind (none shares a word with it, and - THIRD PR T6,
+    C-g - none says half or more of its words with this episode's own premise, `own`), at a place chosen by the session, plus the planted opening
+    about something else and which of the two openings comes first. Fewer decoys left: fewer options (`probe` is NA with none)."""
     ts = _stems(title)
-    pool = sorted((t for t in DECOYS if not (_stems(t) & ts)), key=lambda t: _h(f"{seed}|{t}"))[:len(LETTERS) - 1]
+    pool = sorted((t for t in DECOYS if not (_stems(t) & ts) and not _ours(t, own)), key=lambda t: _h(f"{seed}|{t}"))[:len(LETTERS) - 1]
     pos = _h(f"{seed}|pos") % (len(pool) + 1); opts = list(pool); opts.insert(pos, title)
     used = set().union(*(_stems(o) for o in opts))
     foreign = next((f for f in sorted(FOREIGN, key=lambda f: _h(f"{seed}|{f}")) if not (_stems(f) & used)), "")
@@ -193,7 +200,7 @@ def _says(v):
     t = re.sub(r"\s+", " ", str(v or "")).strip()[:160]
     return "[removed: read like an instruction]" if PAL.INJECT.search(t) else t
 
-def probe(seed, title, units, text="", episode=None):
+def probe(seed, title, units, text="", episode=None, premise=""):
     """One line-up session. {status: pass | fail | void | off | na, why, correct, picks, canary, says, readers}. Void when fewer than two families
     answered (a reader answered by another family is not counted) or when a reader named a title for the planted opening; otherwise PASS only when
     every reader picked our title from the first PLAIN_OPENING_SEC seconds alone. The verdict is computed here, never typed by a model."""
@@ -201,7 +208,8 @@ def probe(seed, title, units, text="", episode=None):
     if not on() or not S("LAYMAN_PROBE_ON", bool): return {"status": "off", "why": "the promise line-up is switched off (LAYMAN_PROBE_ON / LAYMAN_ON)"}
     title = str(title or "").strip(); op = _open_text(units, text)
     if not title or len(op.split()) < 8: return {"status": "na", "why": "no title or no opening to read"}
-    lu = lineup(seed, title)
+    lu = lineup(seed, title, [premise])                                  # THIRD PR T6 (C-g): never a decoy that is this episode's own premise
+    if len(lu["options"]) < 2: return {"status": "na", "why": "no title of another channel is left to hide this title among (its words and its premise's)"}
     if not lu["foreign"]: return {"status": "na", "why": "no planted opening is free of this title's words"}
     rk, ck = ("X", "Y") if lu["real_first"] else ("Y", "X")
     picks, canary, says, used, notes = {}, {}, {}, {}, []
@@ -227,13 +235,13 @@ def probe(seed, title, units, text="", episode=None):
     return dict(res, status="pass", why=f"{len(fams)} first-time readers ({', '.join(fams)}) picked our title out of {len(lu['options'])} from the first 30 s alone; "
                                         "the planted opening got no title")
 
-def probe_run(brief, title, units, text, episode, exempt=""):
+def probe_run(brief, title, units, text, episode, exempt="", premise=""):
     """D13's `probe` run: the line-up plus the plain-words measure as the run's own numbers. A void session is reported as D13's own problem (the
     video is not held for it) and the next valid session closes that report."""
     from whatifs.org.runner import Out
     from whatifs.org import memos as MEM
     now = now_utc(); sid = getattr(brief, "session_id", "") or "S-" + iso(now)
-    res = probe(sid, title, units, text, episode); res["session"] = sid
+    res = probe(sid, title, units, text, episode, premise); res["session"] = sid
     rep = plain_report(text, units, exempt or title) if on() else {"hard": [], "per_min": 0.0, "opening": [], "median_words": 0}
     memos = []
     acts = {m["id"]: ("deferred", "read by Audience: the promise line-up judges openings only; anything else is for its addressed departments") for m in getattr(brief, "memos", None) or []}

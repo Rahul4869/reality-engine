@@ -106,10 +106,10 @@ def _challenger_lines(script, spine, ask_fn, episode):
     try: return _generate(script, spine, max(1, S("CHALLENGER_HOOK_LINES", int)), [], ask_fn, episode, role=M.challenger_role(), fake_key="challenger_hook")
     except Exception as e: log(f"hook challenger skipped: {scrub(e)}", "WARN", episode); return []
 
-def _judge(script, cands, ask_fn, episode):
+def _judge(script, cands, ask_fn, episode, role="critic"):      # THE ONE PR (the desk's ruling (b), 13 Dec): role = the chain that judges; the lab keeps "critic"
     from whatifs import prompts as P
     payload = [{"id": c["id"], "line": c["line"]} for c in cands]
-    out = ask_fn("critic", P.fill(P.HOOK_SCORE, script=_script_text(script)[:24000]),
+    out = ask_fn(role, P.fill(P.HOOK_SCORE, script=_script_text(script)[:24000]),
                  "Score them now. CANDIDATES (JSON): " + json.dumps(payload, ensure_ascii=False), episode=episode, fake_key="hook_score", temperature=0.1, max_tokens=3000)
     got = {}
     for s in (out.get("scores") if isinstance(out, dict) else None) or []:
@@ -119,8 +119,10 @@ def _judge(script, cands, ask_fn, episode):
         except Exception: pass
     return got
 
-def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
-    """Generate -> validate -> score -> rank -> choose. Pure of side effects except model calls. Raises only if nothing can be generated.
+def _build_once(script, spine=None, episode="", ask_fn=None, behind=None, avoid=(), first=True):
+    """ONE round of the lab (UPDATE2 LH: build_record runs it up to HOOK_TRIES times; avoid = the lines of the rounds before, first = the round that
+    asks the challenger). Returns (record, the challenger's line keys); the learning's rows are filed by build_record for the kept round.
+    Generate -> validate -> score -> rank -> choose. Pure of side effects except model calls. Raises only if nothing can be generated.
     behind = the Short's line this lab's line will stand before (V4's repair C25): the lab is told not to repeat it, and only a line with a stake may lead.
     V4b step 1b (P-A; HOOK_STAKE_ON): on EVERY road only a line with a stake may lead - the one refill asks for one when no kept line holds it."""
     if ask_fn is None:
@@ -136,8 +138,8 @@ def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
             seen.add(key); c["maker"] = maker or wk; c["issues"] = validate_line(c["line"], _script_text(script)); c["words"] = count_words(c["line"])
             hard = [i for i in c["issues"] if i.startswith(("too_long", "empty", "greeting", "hype", "ad_unsafe"))]
             (rejected if hard else kept).append(c)
-    take(_generate(script, spine, WANT, [behind] if behind else [], ask_fn, episode))      # the Fable re-audit of C25 (R2-F1): never an echo of the line that follows
-    chal = _challenger_lines(script, spine, ask_fn, episode); take(chal, ck)      # v12 V4b step 8b: before its own validation of the rest and the blind judging; the family stays here, never in a prompt
+    take(_generate(script, spine, WANT, ([behind] if behind else []) + list(avoid), ask_fn, episode))      # the Fable re-audit of C25 (R2-F1): never an echo of the line that follows
+    chal = _challenger_lines(script, spine, ask_fn, episode) if first else []; take(chal, ck)      # v12 V4b step 8b: before its own validation of the rest and the blind judging; the family stays here, never in a prompt
     chal_keys = {re.sub(r"\W+", " ", c["line"].lower()).strip() for c in chal}
     need = S("HOOK_STAKE_ON", bool) and not any(stake(c["line"]) for c in kept)      # v12 V4b step 1b (P-A): no kept line holds a question or a 'you'
     if len(kept) < WANT or need:        # one refill for the shortfall - or for the stake (never a second refill, never a second judge call)
@@ -182,6 +184,14 @@ def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
         notes.append("The top-scored line holds no question and no 'you': the first three seconds' rule would hold the film. The best line that holds one leads.")
     if S("HOOK_STAKE_ON", bool) and not chosen and not behind:
         notes.append("No candidate that passed every check holds a question or a 'you': the film waits at its script gate, before any picture.")
+    return {"episode_id": episode, "created": iso(), "scored_by": scored_by, "mode": S("HOOK_APPLY_MODE").lower(), "min_score": min_score,
+            "candidates": kept, "rejected": rejected, "type_mix": mix, "chosen_id": chosen["id"] if chosen else None,
+            "status": "pending", "applied": False, "notes": notes}, chal_keys
+
+def _file_rows(rec, chal_keys, episode):
+    """The learning's rows of the KEPT round (UPDATE2 LH: filed once, after the last round; with one round exactly as before)."""
+    kept, scored_by = rec["candidates"], rec["scored_by"]
+    chosen = next((c for c in kept if c["id"] == rec.get("chosen_id")), None)
     # v12 B8b step 2 point 3: the duel of the two makers - on `kept` as it was judged, in that order; a heuristic run files the no-duel row
     # RUL-GJ J9-3: every run files its row; one maker = the no-duel row
     try:
@@ -199,9 +209,29 @@ def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
             k = sum(1 for c in kept if nk(c) in chal_keys)
             if k: SAL.contest("hook", episode, len(kept), k, nk(chosen) in chal_keys, "family: " + ("challenger" if nk(chosen) in chal_keys else "writer") + " won")
         except Exception as e: log(f"hook contest not written: {scrub(e)}", "WARN", episode)
-    return {"episode_id": episode, "created": iso(), "scored_by": scored_by, "mode": S("HOOK_APPLY_MODE").lower(), "min_score": min_score,
-            "candidates": kept, "rejected": rejected, "type_mix": mix, "chosen_id": chosen["id"] if chosen else None,
-            "status": "pending", "applied": False, "notes": notes}
+
+def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
+    """Generate -> validate -> score -> rank -> choose (one round: _build_once). Raises only if nothing can be generated in the first round.
+    UPDATE2 LH (his order, 13 Dec: every script's hook is scored before any money; under the bar it is rewritten, up to 3 tries): when a JUDGED round
+    chose no line, a FRESH set is written (told not to repeat the lines already judged) and judged again - at most HOOK_TRIES rounds in all. The
+    record kept is the first round that chose a line, else the round with the best top total; a line is applied only when it reaches the bar,
+    exactly as before. After the last round all is as before: the writer's own opening stays (needs_human_choice) and the film goes on. A failed
+    call or a round the judge did not score ends the loop. HOOK_TRIES 1 = the one round of before."""
+    rec, chal_keys = _build_once(script, spine, episode, ask_fn, behind)
+    most = max(1, S("HOOK_TRIES", int)); n = 1; said = [c["line"] for c in rec["candidates"]]
+    top = lambda r: max((c["total"] for c in r["candidates"]), default=-1.0)
+    while n < most and rec["chosen_id"] is None and rec["scored_by"] == "judge":
+        try: nxt, keys = _build_once(script, spine, episode, ask_fn, behind, avoid=said, first=False)
+        except Exception as e: log(f"hook round {n + 1} skipped: {scrub(e)}", "WARN", episode); break
+        n += 1
+        if nxt["scored_by"] != "judge": break
+        said += [c["line"] for c in nxt["candidates"]]
+        if nxt["chosen_id"] is not None or top(nxt) > top(rec): rec, chal_keys = nxt, keys
+    if n > 1:
+        rec["rounds"] = n
+        if rec["chosen_id"] is None: rec["notes"].append(f"No line reached the bar in {n} rounds of fresh lines: the best round is kept.")
+    _file_rows(rec, chal_keys, episode)
+    return rec
 
 # ---------------- applying ----------------
 def apply_to_script(script, line):

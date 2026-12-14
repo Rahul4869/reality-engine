@@ -61,6 +61,32 @@ def test_the_line_up_hides_our_title_among_titles_of_our_kind_and_plants_a_forei
     for f in LAY.FOREIGN:
         for d in LAY.DECOYS: assert not (_stems(f) & _stems(d)), (f[:40], d)                                       # a planted opening belongs to NO title in any line-up
     assert a["foreign"] in LAY.FOREIGN and not (_stems(a["foreign"]) & _stems(TITLE))
+    from whatifs.data import premise_rows                                                                            # THIRD PR T6 (C-h, the desk's ruling): the lake
+    lake = "What If Every Lake Became A Mirror?"; seed = [r["premise"] for r in premise_rows()]                       # replaces the clocks ('clock' is our own format's
+    assert lake in LAY.DECOYS and not any("Clock" in d for d in LAY.DECOYS) and len(LAY.DECOYS) == 10                 # word) and says half its words with no seed premise
+    assert len(seed) > 1000 and not [t for t in seed if 2 * len(_stems(lake) & _stems(t)) >= len(_stems(lake))]
+
+def test_t6_cg_a_decoy_saying_half_its_words_with_this_episodes_premise_is_never_drawn(monkeypatch, setting):
+    """THIRD PR T6. C-g: layman.lineup never draws, for this episode, a decoy that shares half or more of its words (its stems) with the episode's own
+    title or premise (a decoy stands for ANOTHER channel's video: a reader who took our opening for it was not wrong); a decoy sharing less still
+    stands; with no premise the line-up is the one of before; with no decoy left the session is NA and no reader is paid. The probe gets the premise
+    from the episode (episode._probe: the spine's premise). (C-h is pinned in the line-up test above.)"""
+    import inspect
+    from whatifs import episode as EP
+    rain_d, rain = "What If Rain Fell Upward For One Hour?", "What if rain fell upward for an hour?"
+    drawn = lambda own: set().union(*(LAY.lineup(f"S-{i}", TITLE, own)["options"].values() for i in range(200)))
+    assert rain_d in drawn(()) and rain_d not in drawn([rain]) and all(len(LAY.lineup(f"S-{i}", TITLE, [rain])["options"]) == 4 for i in range(200))
+    assert rain_d in drawn(["What if a tiny rain appeared on your table?"])                                      # one word of its four is not half
+    assert all(LAY.lineup(f"S-{i}", TITLE) == LAY.lineup(f"S-{i}", TITLE, ()) == LAY.lineup(f"S-{i}", TITLE, [""]) for i in range(50))      # no premise: as before
+    for k in ("LAYMAN_ON", "LAYMAN_PROBE_ON"): setting(k, "TRUE")
+    seen = []; real = LAY._prompt
+    monkeypatch.setattr(LAY, "_prompt", lambda lu, op: seen.append(lu) or real(lu, op))
+    for i in range(30): LAY.probe(f"S-{i}", TITLE, U(GOOD), premise=rain)
+    assert len(seen) == 30 * len(LAY.READERS) and not any(rain_d in lu["options"].values() for lu in seen)
+    seen.clear(); monkeypatch.setattr(LAY, "DECOYS", (rain_d,)); r = LAY.probe("S-1", TITLE, U(GOOD), premise=rain)
+    assert r["status"] == "na" and "another channel" in r["why"] and not seen, r                                 # nothing left to hide our title among: no reader paid
+    src = inspect.getsource(EP._probe); assert "premise" in src and "LAY.probe_run(" in src
+
 
 def test_the_readers_must_pick_our_title_from_the_first_30_seconds_alone(setting):
     r = LAY.probe("S-7", TITLE, U(GOOD)); assert r["status"] == "pass" and r["picks"] == {"claude": r["correct"], "gemini": r["correct"]} and set(r["canary"].values()) == {"E"}

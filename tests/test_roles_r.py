@@ -165,8 +165,9 @@ def test_r2_the_occasion_heads_up_goes_to_him_only_when_a_special_will_really_be
 
 # ------------------------------------------------------------------ R3: what a Short paid for is used - its drives reach the learning core
 def _whole_short(monkeypatch, sid, when):
-    from whatifs import shorts2 as SH, publish as PUB, notify as NT
+    from whatifs import shorts2 as SH, publish as PUB, notify as NT, premise as PRM
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    monkeypatch.setattr(PRM, "now_utc", lambda: when)      # 21E (Duet E2-4): holds its own clock - the bench row added at `when` is judged for age at `when`, never by the machine's date
     st().append("Premise_Bench", [{"bench_id": f"B{sid}", "premise": f"What if the Moon left tonight {sid}?", "headline": "x", "family": "", "ptype": "collective",
                                    "status": "READY", "claude_score": 9, "gemini_score": 9, "combined": 9, "added": iso(when)}])
     core.set_setting("SHORTS_REVIEW_FIRST_N", "3"); core.set_setting("PSYCHE_TAGS_ON", "TRUE")
@@ -235,14 +236,16 @@ def _verdicts():
     from whatifs.org import strategy as STR
     return {r["key"]: json.loads(r["numbers"])["verdict"] for r in st().rows(STR.TAB) if r.get("rule") == "SHORT_ARMS" and r["state"] == "judged"}
 
-@pytest.mark.parametrize("w, want", [("0", {"SHORT_SHARE_S1": "not below", "SHORT_SHARE_S2": "below"}), ("0.3", {"SHORT_SHARE_S1": "below", "SHORT_SHARE_S2": "not below"})])
+@pytest.mark.parametrize("w, want", [("0", {"SHORT_SHARE_S1": "not below", "SHORT_SHARE_S2": "not below"}), ("0.3", {"SHORT_SHARE_S1": "below", "SHORT_SHARE_S2": "not below"})])
 def test_r4_the_format_share_judgement_weighs_subscribers_beside_engaged_views(w, want):
+    """THIRD PR T8 (WS7): the judgement moves on a 2x gap in median views with the Shorts that gap needs - the same engaged views, and S2's 11x the
+    subscribers lifts it 2.05x over S1 (11 ** 0.3): S1 is below at its 66th (the gap needs 62), never on engaged views alone."""
     from whatifs.org import strategy as STR
     core.set_setting("SUBS_EVIDENCE_WEIGHT", w)
-    for i in range(8): _ladder("S1", i, 100, 0); _ladder("S2", i, 90, 10)                                               # S1 holds more, S2 earns the subscribers
+    for i in range(66): _ladder("S1", i, 100, 0); _ladder("S2", i, 100, 10)                                             # the same views; S2 earns the subscribers
     STR.judge(dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc))
-    assert {k: v for k, v in _verdicts().items() if k in want} == want
-    assert STR._first_days(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)) == 95.0                                 # the scoreboard's measure stays engaged views
+    assert {k: v for k, v in _verdicts().items() if k in want} == want                                                 # the newest point's verdict of each
+    assert STR._first_days(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)) == 100.0                                # the scoreboard's measure stays engaged views
 
 def test_r4_the_format_share_needs_the_minimum_sample_of_subscriber_readings():
     from whatifs.org import strategy as STR

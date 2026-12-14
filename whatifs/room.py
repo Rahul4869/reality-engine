@@ -311,6 +311,12 @@ def run_room(draw, episode):
     log(f"format of this episode: {draw['format'] + ' (' + FMT.name(draw['format']) + ')' if draw['format'] else 'none (made as before formats existed)'}", episode=episode)
     with FMT.using(draw["format"]): return _run_room(draw, episode)
 
+def _moves():
+    """THIRD PR T9 (TO-c): the camera moves the director may give a still - a format on the camera path (F1, F3) only path.MOVES (never pull, never
+    kb_roll: path refuses them), the trial all of them, word for word."""
+    from whatifs import path as PATH
+    return " | ".join(PATH.MOVES) if PATH.on() else P.MOVES_ALL
+
 def _run_room(draw, episode):
     import time as _t
     from whatifs import formats as FMT                       # v12 V2b: the asks, the ending and the rewrite orders follow the format in the making
@@ -343,7 +349,7 @@ def _run_room(draw, episode):
         INS.roi_note(episode, "objections", notes=len(tr["objections"]), accepted=len(tr["objections"]))      # v9.1 role ROI: all objections reach the bible
         log(f"table read: {len(tr['objections'])} objection(s) raised", episode=episode)
     _mark(d, "memos + table read")
-    bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible"),
+    bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections, cta=P.bible_asks(FMT.asks())), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible"),
                 "Write the bible.", episode=episode, fake_key="bible")
     wmin, wmax = int(d["words"] * 0.93), int(d["words"] * 1.07)
     wbrief = P.fill(P.WRITER, words=d["words"], wmin=wmin, wmax=wmax, story=stg["story"], storydef=FMT.story_def(defs.get(stg["story"], "")),
@@ -781,7 +787,7 @@ def plan_shots(room, units, draw, plan, episode):
         allow = max(1, round(draw.get("stills", 40) * len(ch) / max(1, len(units))))
         pk = [i for i in peaks if ch[0]["i"] <= i <= ch[-1]["i"]]
         jobs.append(dict(role="director", system=P.pack(P.DIRECTOR, episode=dpack, labels={"notes": "DIRECTOR'S SCRIPT-READ NOTES AND PRODUCTION MATERIAL"}, nshots=len(ch), kling=kl, living=lv,
-                                           ptype=draw["ptype"], units=U, allow=allow, peaks=pk or "none", sounds=_sound_cap(draw, len(ch))).map_role(lambda t: FE.inject(t, "director")),
+                                           ptype=draw["ptype"], units=U, allow=allow, peaks=pk or "none", sounds=_sound_cap(draw, len(ch)), moves=_moves()).map_role(lambda t: FE.inject(t, "director")),
                          prompt=f"Shot list for units {ch[0]['i']}-{ch[-1]['i']} (use these exact unit numbers).", episode=episode, fake_key="director", max_tokens=8000))
     shots = []
     for res in ask_many(jobs, workers=3): shots += res.get("shots", [])

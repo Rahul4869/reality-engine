@@ -24,7 +24,7 @@ def test_routing_only_in_preprod_for_claude_without_search(monkeypatch, setting)
 def test_batch_failure_falls_back_once_without_recursion(monkeypatch):
     seen = []
     monkeypatch.setattr(M, "FAKE", False)
-    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("network down")))
+    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("network down"))); monkeypatch.setattr(M.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("no network in the tests")))      # THIRD PR (13 Dec 2026): the model lists (discover_models) had no fake - refused on the laptop, sent out on GitHub
     monkeypatch.setattr(M, "ask", lambda *a, **k: seen.append(k) or "DIRECT")
     import whatifs.governor as G
     monkeypatch.setattr(G, "claude_allowed", lambda: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False)
@@ -92,6 +92,7 @@ def test_runway_by_tap_and_growth_by_revenue(setting, monkeypatch):
     PV.decide("MODE STANDARD"); assert G.budget_mode() == "standard"
     last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     core.store().append("Revenue_Log", [{"month": last, "inr_received": "10000"}])
+    assert G.budget_mode() == "standard"; setting("BUDGET_MODE_TAPPED", "FALSE")      # REST W2 (a pin moved by design): his tap holds; growth by itself only for a mode he did not tap
     assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(6370 + 10000 * 0.25)      # his item 379: cap 5200: 5200 + 2500 = 7700; his item 395 (RULING_PR1C RED A): cap 5350: 5350 + 2500 = 7850; the tools join part B (h6): the seed is the standing need, 6370
     setting("GROWTH_AUTO_ON", "FALSE"); assert G.budget_mode() == "standard"
 

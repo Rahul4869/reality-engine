@@ -92,6 +92,14 @@ def typed(r):
     if not ok: VER.note(r["ref"], f"refused|{_sha(line)}", "maker_line", f"Your line for '{title}' is not used: {why}. Your words stay in your Sheet's Owner_Verdicts tab, on the row of '{title}'; type another there.")
     elif late(r.get("topic")): VER.note(r["ref"], "late", "maker_line", f"Your line for '{title}' came after its long video was planned: it is kept, but that video carries none.")
 
+def _tapped_in_app(row):
+    """THIRD PR T9 (W-e): True when the card's tap came from WhatsApp or the dashboard (notify.answer stamps the card's channel "dash"); the e-mail's
+    link (channel "owner") can carry his words in its title."""
+    aid = str((row or {}).get("id") or "")
+    if not aid: return False
+    r = next((x for x in store().rows("Owner_Actions") if str(x.get("id") or "") == aid), None) or row
+    return str(r.get("channel") or "") == "dash"
+
 def _answer(row, choice):
     """His tap: LINE <ref> <words>. Words replace his older ones; a tap without words asks once more; a choice longer than MAIL_MAX may have been cut on
     the mail route and is refused unspoken."""
@@ -106,6 +114,9 @@ def _answer(row, choice):
     if len(str(choice or "")) > MAIL_MAX:
         return f"Your sentence may have been cut on the mail route: type it in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line'."
     if len(p) < 3 or p[0].upper() != "LINE" or not p[2].strip():
+        if _tapped_in_app(row):                                         # THIRD PR T9 (W-e): a tap on WhatsApp or the dashboard never carries words - it says where
+            return (f"A tap here carries no words: type your sentence in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line' "      # to type them, and no
+                    f"(or end the e-mail's My line link's title with it).")      # second ask is sent (it would carry none either)
         if not VER.told(ref, "line2"):
             ask(ref, title, key=f"makerline|{ref}|2")                   # the same ask, once more
             return f"No words came with your tap: type your sentence in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line' (or at the end of the new e-mail's link)."

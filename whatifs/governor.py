@@ -39,10 +39,11 @@ def last_month_revenue():
     return rec
 
 def budget_mode():
-    """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'."""
+    """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'.
+    REST W2 (the desk's ruling, 13 Dec 2026): a mode he tapped (BUDGET_MODE_TAPPED) is kept until he taps another - growth never moves it by itself."""
     m = str(S("BUDGET_MODE") or "standard").strip().lower()
     if m == "runway": return "runway"
-    if m == "growth" or (S("GROWTH_AUTO_ON", bool) and last_month_revenue() > 0): return "growth"
+    if m == "growth" or (S("GROWTH_AUTO_ON", bool) and not S("BUDGET_MODE_TAPPED", bool) and last_month_revenue() > 0): return "growth"
     return "standard"
 
 def month_override_inr(mk=None):
@@ -123,7 +124,8 @@ def rollover_month(now=None):
 
 def record_month_close():
     """Keeps LAST_MONTH_* current every tick (the values at month end are what rollover uses)."""
-    set_setting("LAST_MONTH_CAP_INR", f"{cap_inr():.0f}"); set_setting("LAST_MONTH_SPEND_INR", f"{own_spend_inr():.0f}")      # v12 V4: his own money (the credit's cover is his unspent money)
+    for k, v in (("LAST_MONTH_CAP_INR", f"{cap_inr():.0f}"), ("LAST_MONTH_SPEND_INR", f"{own_spend_inr():.0f}")):      # v12 V4: his own money (the credit's cover is his unspent money)
+        if str(S(k) or "") != v: set_setting(k, v)                     # THIRD PR T13: written only when it changed (unchanged, an idle tick spent 4 Sheet requests on it)
 
 def cap_inr():
     rec = last_month_revenue()
@@ -312,7 +314,7 @@ def build_reserve_used_inr(now=None):
     if spent <= 0 or whole <= 0 or getattr(build_reserve_used_inr, "_busy", False): return 0.0
     build_reserve_used_inr._busy = True
     try:
-        sp = split(now); free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"]
+        free = build_free_inr(False, now)      # THIRD PR T9 follow-up: build_room_inr's `free` by the same function (a bridge's saving is never a build's)
     except Exception as e:
         from whatifs.core import scrub
         log(f"the free money was not read ({scrub(e)[:120]}): this month's builds are counted on the maintenance part first", "WARN"); free = -spent
@@ -329,10 +331,19 @@ def build_room_inr(repair=False, now=None):
     if monthly_cap_reached(maintenance=True): return 0.0
     room = production_room_inr()
     maint = max(0.0, max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
-    sp = split(now)
-    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # every planned Short counts, not only those that fit; a repair never takes the reserve's part that bridges the month (part B)
+    free = build_free_inr(repair, now)
     stop = float("inf") if repair else max(0.0, S("BUILDS_MONTH_INR", float) - builds_spent_inr())
     return round(max(0.0, min(stop, maint + max(0.0, free))), 2)
+
+def build_free_inr(repair=False, now=None):
+    """Part (2) and (3) of build_room_inr WITHOUT its floor at 0 (builds.holds_at reads the same): the month's money free after the videos still to make."""
+    sp = split(now)
+    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # every planned Short counts, not only those that fit; a repair never takes the reserve's part that bridges the month (part B)
+    if (sp.get("bridge") or {}).get("clip_s_max") is not None:      # THIRD PR T9 follow-up (item 557): while the bridge shrinks every Short's clip seconds, what that saves is the plan's, never a
+        y = yields(now)                                              # build's - the Shorts still to make count at their whole price (else a poorer month, cut deeper, showed MORE room for a build)
+        with assume(y.get("off") or (), y.get("variety_usd")): whole = max(1.0, short_inr())
+        free -= max(0, max(sp["fit"], sp["plan"]) - sp["made"]) * max(0.0, whole - sp["short_inr"])
+    return free
 
 def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total
@@ -526,8 +537,8 @@ def full_episode_inr(kling=None, kind=None, ep=None):
 def short_inr():
     """What one Short costs as the month's plan counts it: the estimate of each Short format, weighted by the formats' shares."""
     from whatifs import costguard as CG, formats as FMT
-    sh = FMT.short_shares(); tot = sum(sh.values()) or 1
-    return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items()) / tot
+    sh = FMT.plan_shares(); tot = sum(sh.values()) or 1                # PART B C, rule h10: a whole story is counted as the month carries it (formats.whole_carried)
+    return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items() if w) / tot
 
 def _org_caps_inr():
     """The monthly caps of the wired departments that think for money (their whole caps: the month's plan is made before anything is spent)."""
@@ -564,7 +575,7 @@ def plan_parts():
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
         return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
-    lo, ls = split_of(CG.lines("long")); sh = FMT.short_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0
+    lo, ls = split_of(CG.lines("long")); sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
         o, s_ = split_of(CG.lines("short", fmt=f)); so += o * w / tot; ss += s_ * w / tot
     room = month_room_inr(); res = max(0.0, S("MONTH_RESERVE_INR", float))
@@ -621,13 +632,14 @@ def _assumed(): return getattr(_ASSUME, "v", None)
 
 def _sound_pieces():
     """h7: [(format, kind, bucket, usd, held)] - the pieces a Short of each format planned this month (a share above 0, a mood of its own) takes
-    from the library: its music (the length of the format's Short), the rise and the hit; their price and how many the library holds."""
+    from the library: its music, the rise and the hit; their price and how many the library holds. THIRD PR T11 (the desk, 12 Dec 2026): its music
+    at EVERY length the format's band reaches (formats.short_len; fal bills music by the started minute - a B Short of 50-64 s takes a 60 s or a
+    120 s bed), so every bed a Short can need has its first piece and its variety in the plan; a format's length is never shortened for it."""
     from whatifs import eleven as EL, formats as FMT, shortab as AB, costguard as CG
     out = []
     for f, w in FMT.short_shares().items():
         if w <= 0 or f not in EL.MOOD: continue
-        sec = CG.short_shots(f)[3]
-        for kind, b in (("music", EL._bucket("music", sec)), ("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))):
+        for kind, b in [("music", m) for m in EL.music_buckets(f, CG.short_shots(f)[3])] + [("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))]:
             out.append((f, kind, b, EL._price(kind, b), len(EL._rows(kind, f, b))))
     return out
 
@@ -790,6 +802,9 @@ def yielded_words(off):
     """The plain words of what yields (h2), in YIELD_STEPS' order; the sound variety alone is the library filling as the money allows - not told."""
     return [YIELD_WORDS[i] for s in YIELD_STEPS for i in s if i in off and i != "sound_variety"]
 
+TAP_HOLDS = "your budget from this month on, until you change it"      # THIRD PR (the desk, 12 Dec 2026; DUET 20 (14)): his Set Rs X tap writes the cap cells
+#                                                                  (eleven._budget_answer) - the month's budget line says so in few words, inside the tap's sentence (his phone keeps it whole)
+
 def yield_tell(now=None):
     """h2: ONE plain line to him while a tool he would hear yields this month (his limit is too small for every new tool), naming the tap that
     restores it (the budget card's: Set Rs <figure>); it leaves by itself when nothing yields any more. The sound variety alone is not told (nothing
@@ -823,11 +838,11 @@ def yield_tell(now=None):
         text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan; all {n_s} Shorts and {max_long_videos()} long videos are "
                 + (f"still planned, but Rs {br['short_inr']:,.0f} stays uncovered and the month's money stop holds the last of them." if rest else "still made.")
                 + f" Until you tap, {cover}."
-                + (f" Tap Set Rs {fig:,} to cover it{back}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
+                + (f" Tap Set Rs {fig:,} to cover it{back} ({TAP_HOLDS}). {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
     else:
         made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
         text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
-                + (f" Tap Set Rs {fig:,} to bring them back; {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
+                + (f" Tap Set Rs {fig:,} to bring them back ({TAP_HOLDS}); {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), ("OK", "OK")] if can else [("OK", "OK")]
     import calendar
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
@@ -846,6 +861,7 @@ def cap_reached_tell(why):
     tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included);"
             f" Keep Rs {lim:,.0f} leaves it as it is until the 1st."      # JOINB J8 (W-b, the cards proof of 0424ca0): his second button said too
             if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
+    if can: tail = tail.replace(" to go on now (", " to go on now: it becomes your budget for this month and every month after, until you change it (", 1)      # DUET 20 (14): the tap writes the cap cells (eleven._budget_answer) - the alarm says it is his budget for every later month too; a line of its own, so the tools head's lines stay whole (THIRD PR: merges into main without a conflict)
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
     log(f"the month's money is used up ({str(why)[:200]}): his one alarm is sent", "WARN")      # JOINB J8 (W's words rule): the reason stays in the log - the alarm says it once, in its own sentence
     aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",
@@ -888,6 +904,10 @@ def split_tell(now=None):
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     try: yield_tell(now)                                         # the tools join part B (h2): what yields is told (and leaves) at every tick, before the Shorts' count is read
     except Exception as e: log(f"the line about what yields this month was not written: {str(e)[:100]}", "WARN")
+    try:                                                         # THIRD PR T2: the dashboard's whole-story line follows the plan at every tick (formats.whole_carried; nothing sent)
+        from whatifs import formats as FMT
+        FMT.whole_carried(now, write=True)
+    except Exception as e: log(f"the whole-story reading was not refreshed: {str(e)[:100]}", "WARN")
     if not S("SHORTS_TRACK_ON", bool) or str(S("SPLIT_TOLD_MONTH") or "") == mk: return False
     sp = split(now)
     if sp["fits"]: return False

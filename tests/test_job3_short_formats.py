@@ -184,9 +184,10 @@ def test_setup_switches_the_shorts_to_format_a_once_and_the_strategy_can_judge_i
     from whatifs import manage as MG
     from whatifs.org import strategy as STR, levers as LV
     st = core.store()
-    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B"] and FMT.short_shares() == {"A": 50, "B": 50} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"] and FMT.short_shares() == {"A": 42, "B": 25, "C": 33} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")      # PART B C: the decided mix (a pin moved BY DESIGN)
+    setting("SHORT_SHARE_C", "0")      # PART B C: with C at 0, A and B turn by turn as before (the mix's draw: tests/test_format_c.py)
     assert {FMT.short_pick(f"SH{i}") for i in range(20)} == {"A", "B"} and FMT.short_pick("SH9", ["A"]) == "B" and FMT.short_pick("SH9", ["B", "A"]) == "A"      # turn by turn
-    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 50, "B": 50}      # never twice: a share moved after it stays
+    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 42, "B": 25}      # never twice: a share moved after it stays
     assert set(FMT.SHORTS) >= {"S1", "S2", "S3"} and all(FMT.SHORTS[k]["status"] == "on" for k in ("S1", "S2", "S3"))      # S1-S3 stay in the code, behind their cells
     assert "SHORT_SHARE_A" in STR.rule_of("SHORT_SHARE_A")["keys"] and LV.owner_of("SHORT_SHARE_A") == LV.owner_of("SHORT_SHARE_B") == "D14" and "Short format A: 25%" in STR.WORDS["SHORT_SHARE_A"].format(new=25, old=50)
 
@@ -241,10 +242,10 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     v = SH.voice(sc, "SHJ3B", wd); u = v["timeline"]["units"]; pl = SEAT.shape(SH.plan(sc, v["timeline"], "B"), sc, "B")
     assert pl["promise"]["text"] == "DAY 1" and pl["bar"] == "PANIC" and len(pl["scenes"]) == 15 and FMT.short_len("B")[0] <= pl["seconds"] <= FMT.short_len("B")[1], pl["seconds"]
     paid = sum(float(s["buy"]) for s in pl["shots"] if s["type"] == "kling" and s["src"] != "loop"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float)
-    from whatifs import costguard as CG                       # K11/K14 (MEND list): the stranger's eye and ear are priced BY THE SECOND of every Short (the one rise the
+    from whatifs import costguard as CG                       # K11/K14 (MEND list; the desk, 13 Dec 2026, E2-3 (a)): the voice and the stranger's eye and ear are priced BY THE SECOND (the rise the month plan judges, never this rule)
     def est(f, pl=None):                                      # bar allows): B, the longest, pays a little more for them - the rule compares the making
         ls = CG.lines("short", fmt=f, shots=(pl or {}).get("shots"), seconds=(pl or {}).get("seconds"))
-        return round(CG.total(ls) - sum(l["inr"] for l in ls if l["key"] in ("stranger", "stranger_ear")), 1)
+        return round(CG.total(ls) - sum(l["inr"] for l in ls if l["key"] in ("voice", "stranger", "stranger_ear")), 1)
     today = {f: est(f) for f in ("S1", "S2", "S3")}; shares = {f: float(core.DEFAULTS["SHORT_SHARE_" + f][0]) for f in today}
     assert est("B", pl) <= est("B") <= max(today.values()), (est("B", pl), est("B"), today)      # no Short dearer to MAKE than today's dearest
     assert (est("A") + est("B")) / 2 <= sum(today[f] * shares[f] for f in today) / sum(shares.values()), (est("A"), est("B"), today)      # A and B turn by turn: no dearer a Short than today's mix

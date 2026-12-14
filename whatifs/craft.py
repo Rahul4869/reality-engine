@@ -145,7 +145,7 @@ def fetch_videos(n=None):
     for dur, k in (("medium", n), ("short", int(n * SHORTS_SHARE))):      # COMPANY C2 (d): the Short's own niche too, never in place of the long videos
         if k <= 0 or (dur == "short" and not DR.yt_allowed("search")): continue
         DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
-        s = _yt("search", {"part": "snippet", "q": "what if", "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": k,
+        s = _yt("search", {"part": "snippet", "q": str(S("TECHNIQUE_QUERY") or "what if you"), "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": k,
                            "relevanceLanguage": "en", "videoDuration": dur})
         got = [i["id"]["videoId"] for i in s.get("items", []) if i.get("id", {}).get("videoId") and i["id"]["videoId"] not in ids]
         ids += got; short |= set(got) if dur == "short" else set()
@@ -219,8 +219,10 @@ def research_techniques():
             v = by.get(o.get("video_id"))
             if not v: continue                                          # only videos we actually fetched (no invented sources)
             clean = {k: re.sub(r"\s+", " ", str(o.get(k) or "unknown"))[:200] for k in ("hook_device", "first_3s_visual", "cut_rhythm", "sound_moment", "payoff_structure", "evidence")}
+            from whatifs import notdone as ND
             rows.append({"ts": iso(), "video_id": v["video_id"], "title": v["title"], "channel": v["channel"], "views": v["views"], **clean,
-                         "source_url": "https://www.youtube.com/watch?v=" + v["video_id"]})
+                         "source_url": "https://www.youtube.com/watch?v=" + v["video_id"],
+                         "mark": ND.row_mark([clean[k] for k in ("hook_device", "first_3s_visual", "cut_rhythm", "sound_moment", "payoff_structure")])})      # UPDATE 1 U11
         safe_append("Technique_Library", rows); log(f"technique library: {len(rows)} observation(s) filed"); return len(rows)
     except Exception as e:
         log(f"technique research skipped: {scrub(e)[:200]}", "WARN"); return 0

@@ -220,6 +220,8 @@ def test_a_used_seed_is_marked_used_and_a_day_one_seed_starts_a_series_whose_day
     assert PR.bench_mark_used("SHM1", t["premise"]) and _bench()["SD04"]["status"] == "USED"
     store().append("Specials", [{"ts": core.iso(), "id": "SHM1", "kind": "short", "format": "B", "status": "POSTED", "made": core.iso(), "premise": t["premise"],
                                  "hook": "you_pov", "yt_id": "yM1", "script": "Day one on Mars.\nTomorrow, the dust storm arrives."}])
+    assert "series" not in SH.pick_topic(None, None, "B")      # THIRD PR T5 (C-d): no 48-hour reading yet - Day 2 not earned (both sides: tests/test_company_short.py::test_t5_a_next_day_...)
+    store().append("Monitor48", [{"yt_id": "yM1", "video_key": "SHM1", "kind": "short", "v24": "", "v48": str(core.S("SHORTS_WINNER_MIN_VIEWS", float))}])      # THIRD PR T5 (pin moved BY DESIGN): Day 1 at the winner line at 48 hours - Day 2 earned
     t2 = SH.pick_topic(None, None, "B")
     assert (t2["premise"], t2["series"]) == ("Your first day on Mars", 2), t2
     assert SEED.hints(t2) == "" and SH.pick_topic(None, None, "A")["bench_id"] == "SD01"

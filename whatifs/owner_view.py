@@ -29,7 +29,8 @@ def today(now=None):
     nxt = None
     try: nxt = (MG.next_slots(1, now) or [None])[0]
     except Exception: pass
-    making = [e for e in eps if str(e.get("status", "")).upper() in ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "AWAITING_APPROVAL", "HOLD_QC", "HELD")]
+    making = [e for e in eps if str(e.get("status", "")).upper() in ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "AWAITING_APPROVAL", "HOLD_QC", "HELD")
+              and MG.KEPT_PRIVATE not in str(e.get("notes") or "")]      # MEND3 M8: a video kept private after the pause is not in progress
     out = {"now": iso(now), "paused": MG.paused() if hasattr(MG, "paused") else False}
     if nxt:
         hrs = max(0.0, (nxt - now).total_seconds() / 3600)
@@ -79,9 +80,34 @@ def hot_topics(n=5):
         out["empty"] = "No hot topics yet: the research job writes them every week (Trend_Brief), the outlier scan daily."
     return out
 
+def _tidy():
+    return bool(S("DASH_TIDY_ON", bool))
+
+def coming_shorts(n=3):
+    """DASH1 D: the Short topics in the order the next Shorts take them - the Shorts' own road (shorts2.short_topic): a topic he sent first, then the
+    bench's READY rows that are not too old (premise.bench_rows: PREMISE_BENCH_MAX_AGE_DAYS, the seed's prior), less every premise already made or
+    dropped, his weekly picks weighed and the families' lean. Rows are only read: an old row is passed over, never marked or deleted here."""
+    from whatifs import premise as PRM, shorts2 as SH, touches as TO
+    made, dropped = SH._spent_premises(); spent = made | dropped
+    rows = [b for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip() and b["premise"].strip().lower() not in spent]
+    own = sorted((b for b in rows if b.get("src") == "owner"), key=lambda b: str(b.get("added") or "")) if TO.readback_on() else []
+    return (own + [b for b in SH._lean_order(TO.weigh_picks(rows)) if b not in own])[:n]
+
+def coming_long(n=3):
+    """DASH1 D: the premises the next long video's room is offered, in its order (premise.bench_pitches: the pipeline's own READY rows, never a seed, not
+    too old, at least PREMISE_MIN_SCORE, the source mix) - rows only read."""
+    from whatifs import premise as PRM
+    rows = [r for r in PRM._mix_order(PRM.own_rows(PRM.bench_rows(mark_stale=False))) if (_f(r.get("combined"), 0) or 0) >= S("PREMISE_MIN_SCORE", float)]
+    return rows[:n]
+
 def recommendations(n=3):
     bench = [b for b in _rows("Premise_Bench") if str(b.get("status")) == "READY"]
     bench.sort(key=lambda b: -(_f(b.get("combined"), 0) or 0))
+    if _tidy():                                                              # DASH1 D: what the pipeline will really make next - never an old, made or dropped row
+        try: bench = coming_long(n)
+        except Exception as e:
+            from whatifs.core import log
+            log(f"owner view: the coming topics were not read ({type(e).__name__}) - the bench is listed as it stands", "WARN")
     nxt = []
     for b in bench[:n]:
         try: dj = json.loads(b.get("demand_json") or "{}")
@@ -89,6 +115,11 @@ def recommendations(n=3):
         nxt.append({"premise": b.get("headline") or b.get("premise", "")[:80], "score": _f(b.get("combined")), "search_demand": dj.get("search_score"),
                     "src": "Premise_Bench (writers' + Gemini scores" + (", YouTube search demand" if "search_score" in dj else "") + ")"})
     shorts = [{"idea": f"Pilot test: {p.get('hook') or p.get('premise', '')[:60]}", "result_views": _f(p.get("views")), "src": "Pilots"} for p in _rows("Pilots")[-3:]]
+    if _tidy():                                                              # DASH1 D: the Shorts coming next, never a past pilot test read as one to make
+        try: shorts = [{"idea": f"{t} (next to make)", "topic": t, "src": "Premise_Bench (the Shorts' own order)"} for t in (str(x.get('headline') or x.get('premise') or '')[:80] for x in coming_shorts(2))]
+        except Exception as e:
+            from whatifs.core import log
+            log(f"owner view: the coming Shorts were not read ({type(e).__name__})", "WARN"); shorts = []
     techniques = [{"technique": r.get("title")[:80], "status": r.get("status"), "src": "Outlier_Lab"} for r in _rows("Outlier_Lab")[-3:] if r.get("title")]
     out = {"next_cases": nxt, "shorts": shorts, "watch_for_craft": techniques}
     if not nxt: out["empty"] = "The idea bench is filling: the scout adds scored premises before each slot."
@@ -121,6 +152,10 @@ def observations(n=6):
     for m in _board():                                                       # v12 B9 (step 7b, issue 43): a verdict exactly as the code computed it
         obs.append({"text": f"Review Board: {m['body'].get('verdict')} - {m['what']}", "kind": "observed",
                     "src": "Review Board (the verdict is computed by code from its judges' answers)", "date": _date(m.get("created"))})
+    try:                                                                     # UPDATE 1 U11: what winning channels do and we cannot yet (at most 3; they leave once told or done)
+        from whatifs import notdone as ND
+        for l, g in ND.week_lines(): obs.append({"text": l, "kind": "observed", "src": "the outside watch", "date": _date(g["newest"].isoformat() if g.get("newest") else "")})
+    except Exception: pass
     nums = numbers()
     vids = nums.get("videos") or []
     if len(vids) >= 2:
@@ -137,14 +172,24 @@ def observations(n=6):
     if not obs: out["empty"] = "Observations start after the first videos have 48-72 hours of analytics."
     return out
 
+WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+def _per_week():
+    """DASH1 C: the Shorts a week in force, read from its cells - the push's rate while his push runs (push.terms: PUSH_SHORTS_PER_WEEK), else
+    SHORTS_PER_WEEK - as a word up to ten ("three"), else digits."""
+    from whatifs import push as PU
+    w = PU.terms(now_utc(), max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
+    return WORDS[w] if 0 <= w < len(WORDS) else str(w)
+
 def strategy():
     from whatifs import governor as G
     t = today(); rec = recommendations(2); mode = "standard"
     try: mode = G.budget_mode()
     except Exception: pass
     plan = []
-    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).")
-    if rec.get("next_cases"): plan.append("Strongest idea on the bench: " + rec["next_cases"][0]["premise"])
+    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({_per_week() if _tidy() else 'three'} Shorts a week, each a topic of its own).")      # DASH1 C: the cadence in force, never typed
+    if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
+    if _tidy() and rec.get("shorts"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
     if rules: plan.append("Briefs follow the latest data rules: " + "; ".join(str(r.get("text"))[:70] for r in rules))
     plan.append(f"Budget mode: {mode} (cap Rs {G.cap_inr():.0f}).")                          # v12 V4: the cap in force, not the ceiling cell

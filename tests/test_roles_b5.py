@@ -38,7 +38,7 @@ def test_one_card_once_and_only_his_start_turns_it_on_through_the_month_cap_over
     aid = PU.daily(NOW)
     card = rows("push"); assert len(card) == 1 and card[0]["id"] == aid
     assert card[0]["text"].startswith(f"Push to 31 Jan: 5 Shorts a week, limit Rs {cap0 + add:,.0f} December / Rs {lim:,.0f} January"), card[0]["text"]
-    assert json.loads(card[0]["buttons"]) == [["Start", "PUSH START"], ["Keep the present plan", "PUSH KEEP"]]
+    assert json.loads(card[0]["buttons"]) == [["Start", "PUSH START"], ["Keep present plan", "PUSH KEEP"]]
     assert PU.daily(NOW) is None and len(rows("push")) == 1 and not core.S("PUSH_ON", bool)        # once; silence keeps the present plan
     NT.answer(aid, "PUSH START")
     ov = PU._parse(core.S("MONTH_CAP_OVERRIDES"))

@@ -25,7 +25,7 @@ SILENT_RMS = 1e-3            # a reply quieter than this (about -60 dBFS) is no 
 FADE_IN_S, FADE_OUT_S = 0.15, 0.10      # each clip sound comes in and goes out softly (no click on a scene change; the accent stays on top)
 XFADE_S = 0.30               # the code-made place texture hands over to a clip sound (and back) over this long
 PEAK_OVER_DB = 12.0          # a clip sound's peak stays within this many dB above its own level (a slam never jumps over the voice)
-BED_MIN_S = 1.0              # a Short of format A or B keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music
+BED_MIN_S = 1.0              # a Short of a scenes format (A, B, C) keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music (SOUND S2: under it, its stems)
 SR = 48000
 
 
@@ -139,34 +139,57 @@ class Billed(RuntimeError):
     """A request fal billed (its Cost_Log row is written) that gave no sound to keep: the clip is marked, never bought again (_mark_paid)."""
 
 
+def _by_url(clip, a, sec, text, seed, ep):
+    """THIRD PR T9 (TV-e): one request on the clip's own fal address (media.keep_url) when the part is the whole clip - the model fetches it, nothing
+    is uploaded. None = no address, a part of a longer clip, or fal refused it before taking the job (the clip is then uploaded as before); a job
+    fal took and may bill raises Billed, as the upload's does."""
+    from whatifs import media as MD
+    u = MD.kept_url(clip)
+    if not u or a > 0.01 or float(sec) > MAX_S or abs(float(sec) - _probe(clip)) > 0.05: return None
+    try: out = MD.fal_run(model(), args(u, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+    except MD.FalUnsettled as e:
+        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
+    except Exception as e:
+        log(f"the clip sound of {os.path.basename(str(clip))} by its fal address was refused ({scrub(e)[:100]}): the clip is uploaded", "WARN", ep); return None
+    cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep)      # logged before the download (it is billed)
+    return out
+
+
 def _buy(clip, a, sec, text, seed, ep, tmp):
     """One request (one part of a clip): the money door, the call, its Cost_Log row before the download, the reply's sound track as a wav. A failure
-    after the row is written raises Billed."""
+    after the row is written raises Billed (DUET 20 (1): the download, the decode, a time-out included)."""
     from whatifs import media as MD
-    reply = os.path.join(tmp, f"reply_{a:.0f}.mp4")
-    if FAKE:
-        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), 0.0, ep)      # offline: the seconds that WOULD be paid, without a rupee
-        out = _fake_reply(clip, a, sec, text, seed, reply + ".fake.mp4")
-    else:
-        from whatifs.governor import fal_allowed
-        if not fal_allowed(): raise RuntimeError("fal credit exhausted")
-        small = os.path.join(tmp, f"part_{a:.0f}.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
-                        "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
-        with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
-        try: out = MD.fal_run(model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
-        except MD.FalUnsettled as e:                                  # fal took the job and may bill it: its row, marked unsettled, then the clip keeps the code-made sound
-            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
-        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep)      # logged before the download (it is billed)
-    url = ((out or {}).get("video") or {}).get("url")
-    if not url: raise Billed(f"no video in the reply: {str(out)[:160]}")
-    if FAKE: shutil.copyfile(url, reply)
-    else: MD._paid_dl(url, reply)
-    wav = os.path.join(tmp, f"part_{a:.0f}.wav")
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", reply, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-t", f"{float(sec):.3f}", wav],
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode or not os.path.isfile(wav): raise Billed("the reply carries no sound track: " + (r.stderr or "")[-160:])
-    return wav
+    reply = os.path.join(tmp, f"reply_{a:.0f}.mp4"); rowed = False
+    try:
+        if FAKE:
+            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), 0.0, ep); rowed = True      # offline: the seconds that WOULD be paid, without a rupee
+            out = _fake_reply(clip, a, sec, text, seed, reply + ".fake.mp4")
+        else:
+            from whatifs.governor import fal_allowed
+            if not fal_allowed(): raise RuntimeError("fal credit exhausted")
+            out = _by_url(clip, a, sec, text, seed, ep); rowed = out is not None      # THIRD PR T9 (TV-e): the clip's own fal address first - nothing uploaded; a reply = its row is written
+        if not FAKE and out is None:
+            small = os.path.join(tmp, f"part_{a:.0f}.mp4")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
+                            "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
+            with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
+            try: out = MD.fal_run(model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+            except MD.FalUnsettled as e:                                  # fal took the job and may bill it: its row, marked unsettled, then the clip keeps the code-made sound
+                cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
+            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep); rowed = True      # logged before the download (it is billed)
+        url = ((out or {}).get("video") or {}).get("url")
+        if not url: raise Billed(f"no video in the reply: {str(out)[:160]}")
+        if FAKE: shutil.copyfile(url, reply)
+        else: MD._paid_dl(url, reply)
+        wav = os.path.join(tmp, f"part_{a:.0f}.wav")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", reply, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-t", f"{float(sec):.3f}", wav],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode or not os.path.isfile(wav): raise Billed("the reply carries no sound track: " + (r.stderr or "")[-160:])
+        return wav
+    except Billed: raise
+    except Exception as e:                                                # DUET 20 (1): its row is written - paid: never bought again
+        if rowed: raise Billed(f"failed after its row was written: {type(e).__name__}: {scrub(e)[:120]}") from e
+        raise
 
 
 def sound_of(clip, seen, ep):
@@ -174,7 +197,7 @@ def sound_of(clip, seen, ep):
     failure, a time-out or a silent reply (the clip keeps the code-made sound). A kept sound is never bought again. Never raises."""
     import soundfile as sf
     if not on() or not clip or not os.path.isfile(clip): return None
-    tmp = None
+    tmp = None; paid = False
     try:
         k = key(clip); hit = _found(clip, k)
         if hit: return hit if loud(hit) else None
@@ -184,7 +207,8 @@ def sound_of(clip, seen, ep):
         if sec < 0.5: return None
         tmp = os.path.join(_cache_dir(), f"tmp_{k}"); os.makedirs(tmp, exist_ok=True); seed = int(k[:7], 16); got = []
         for a, ln in parts(sec):
-            x, _ = sf.read(_buy(clip, a, ln, seen, seed, ep, tmp), dtype="float32")
+            w = _buy(clip, a, ln, seen, seed, ep, tmp); paid = True              # DUET 20 (1): a part bought - whatever fails from here on, the clip is paid
+            x, _ = sf.read(w, dtype="float32")
             x = x if x.ndim > 1 else np.stack([x, x], 1); n = int(round(ln * SR)); got.append(np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0))))
         snd = np.concatenate(got); dst = os.path.join(os.path.dirname(os.path.abspath(clip)), _name(k))
         sf.write(dst, snd, SR, format="FLAC", subtype="PCM_16")
@@ -194,7 +218,7 @@ def sound_of(clip, seen, ep):
             log(f"the clip sound of {os.path.basename(clip)} came back silent: the clip keeps the code-made sound", "WARN", ep); return None
         return dst
     except Exception as e:
-        if isinstance(e, Billed): _mark_paid(clip, k, e)
+        if isinstance(e, Billed) or paid: _mark_paid(clip, k, e)
         log(f"no clip sound for {os.path.basename(str(clip))} ({scrub(e)[:140]}): the clip keeps the code-made sound", "WARN", ep); return None
     finally:
         if tmp: shutil.rmtree(tmp, ignore_errors=True)
@@ -285,28 +309,42 @@ def _stretch(src, slow, dst):
 def short_pieces(shots, clips, pl, units, wd, ep):
     """THE CLIP SOUNDS OF A SHORT (shorts2.make, after its clips exist): [(sound, start, seconds)] - one for each paid clip (never a still moved by
     code, never the loop) whose sound came back, placed where its shot plays and stretched as its picture is slowed. A Short whose camera is scenes
-    (A, B) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
-    at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound). [] = none."""
+    (A, B, C) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
+    at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound) - unless its
+    plan names its mix's stems (SOUND S2: check short_bed then reads the bed on them, and every clip sound is laid). SOUND S3: one request a clip -
+    a later view of a clip's scene lays that clip's sound from its own place in the scene (_from), nothing bought again. [] = none."""
     if not on(): return []
     from whatifs import shorts2 as SH
     paid = [(s, c) for s, c in zip(shots or [], clips or []) if s.get("src") != "loop" and s.get("type") != "still" and c and os.path.isfile(c)]
-    got = sounds([(c, s.get("picture") or s.get("said") or "") for s, c in paid], ep)
-    if paid and not any(got.get(c) for _s, c in paid): _missed(ep)
-    out = []
+    own = {int(s["i"]): c for s, c in paid if s.get("src") != "same"}      # SOUND S3: ONE paid sound a clip - a later view (src "same", UPDATE 1 U17) is a new file of the same clip, never a new request
+    got = sounds([(c, s.get("picture") or s.get("said") or "") for s, c in paid if s.get("src") != "same"], ep)
+    if paid and not any(got.values()): _missed(ep)
+    out, whole = [], {}
     for s, c in paid:
-        p = got.get(c)
-        if not p: continue
-        a, ln, slow = float(s["start"]), float(s["end"]) - float(s["start"]), SH.slow_of(s)
-        if slow > 1.01:
-            try: p = _stretch(p, slow, os.path.join(wd, f"csnd_{s['i']}.wav"))
-            except Exception as e: log(f"the clip sound of shot {s.get('i')} was not stretched ({scrub(e)[:80]}): the clip keeps the code-made sound", "WARN", ep); continue
-        out.append((p, round(a, 3), round(ln, 3)))
+        k0 = int(s["of"]) if s.get("src") == "same" else int(s["i"]); a, ln, slow = float(s["start"]), float(s["end"]) - float(s["start"]), SH.slow_of(s)
+        if k0 not in whole:                                     # the clip's sound, stretched once as its picture is slowed
+            whole[k0] = got.get(own.get(k0))
+            if whole[k0] and slow > 1.01:
+                try: whole[k0] = _stretch(whole[k0], slow, os.path.join(wd, f"csnd_{k0}.wav"))
+                except Exception as e: log(f"the clip sound of shot {k0} was not stretched ({scrub(e)[:80]}): the clip keeps the code-made sound", "WARN", ep); whole[k0] = None
+        p = whole[k0]
+        if p and s.get("src") == "same": p = _from(p, a - float(shots[k0]["start"]), ln, os.path.join(wd, f"csnd_{s['i']}.wav"))      # SOUND S3: from its own place in the scene
+        if p: out.append((p, round(a, 3), round(ln, 3)))
     if out and (pl or {}).get("scenes"):
-        out = _room_for_the_bed(out, pl, units, ep)
+        if not (pl or {}).get("stems"): out = _room_for_the_bed(out, pl, units, ep)      # SOUND S2: a Short whose plan names its mix's stems lays every clip sound (short_bed reads the bed on them)
         if out:
             sd = dict(pl.get("sounds") or {}); sd["skip"] = list(sd.get("skip") or []) + [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]
             sd["clips"] = [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]; pl["sounds"] = sd
     return out
+
+
+def _from(src, at, ln, dst):
+    """SOUND S3: a later view's sound - its clip's own sound (bought once) from second `at` of its scene for `ln` seconds, written to `dst`; None
+    when the sound has less than 0.1 s left there."""
+    import soundfile as sf
+    x, r = sf.read(src, dtype="float32"); i0 = max(0, int(round(float(at) * r))); x = x[i0:i0 + max(1, int(round(float(ln) * r)))]
+    if len(x) < int(0.1 * r): return None
+    sf.write(dst, x, r, subtype="FLOAT"); return dst
 
 
 def _bed_s(pl, units, extra):

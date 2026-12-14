@@ -23,7 +23,7 @@ def test_his_line_shows_both_gates_have_and_need_and_the_pace_in_weeks():
     assert s.startswith("Scoreboard: first tier (500 subscribers and 3,000 long watch hours or 3,000,000 Shorts views): 40 / 500 subscribers, 12.5 / 3,000 hours, "
                         "200,000 / 3,000,000 Shorts views - at this pace: about 80 weeks | full gate (1,000 subscribers and 4,000 long watch hours or 10,000,000 Shorts views): "
                         "40 / 1,000 subscribers, 12.5 / 4,000 hours, 200,000 / 10,000,000 Shorts views - at this pace: about 280 weeks."), s
-    assert "The bars rise on 01 Feb 2027: 8,000 hours or 20,000,000 Shorts views." in s and "(the numbers of" not in s
+    assert "The bars rise on Mon 1 Feb 2027: 8,000 hours or 20,000,000 Shorts views." in s and "(the numbers of" not in s
     # subscribers 460 at 1 a day = 460 days; hours 2,987.5 at 0.29 a day = 10,457 days; Shorts 2.8 M at 5,000 a day = 560 days: the faster road (560) and
     # the subscribers (460) - the later of the two is the gate's: 560 days = 80 weeks. The full gate: max(960, min(13,957, 1,960)) = 1,960 days = 280 weeks.
     assert SB.gate_days(SB._rows(), {"subs": 500, "hours": 3000, "shorts": 3000000}) == 560

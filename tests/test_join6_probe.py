@@ -38,8 +38,8 @@ def test_join6_a_decoy_word_of_the_stand_in_filler_never_takes_the_line_up(setti
 def test_join6_the_reader_discounts_only_decoy_words_that_the_filler_alone_says(setting):
     """The topic's words always count, and so do the filler's words of no decoy: the pillow film's 4th word 'once' comes only from the filler
     ('all of you do it at once') and must stay - without it the callback's rain title (4 of 4) would beat ours (3 of 4), the case RULING_B10N rules."""
-    assert FK._filler_only("At hour 1 the tide clock stalls.") == {"hour", "clock"}
-    assert FK._filler_only("The tide clock of the harbour. At hour 1 the tide clock stalls.") == {"hour"}          # 'clock' is said outside the filler too: it counts
+    assert FK._filler_only("At hour 1 the tide clock stalls.") == {"hour"}                                         # THIRD PR T6 (C-h): the clocks decoy is gone - "clock" is no decoy's word (moved BY DESIGN)
+    assert FK._filler_only("The hour of the harbour. At hour 1 the tide clock stalls.") == set()                    # 'hour' is said outside the filler too: it counts
     assert FK._filler_only("Remember the last case: if rain fell upward for an hour.") == set()                     # the callback is no filler (RULING_B10N)
     assert FK._filler_only("But at exactly noon, all of you do it at once.") == set()                               # no decoy word: nothing is discounted
 

@@ -119,7 +119,9 @@ def test_s2_the_job_clock_is_the_first_step_of_the_shorts_job_and_its_limit_is_t
 
 # ------------------------------------------------------------------ S3: "Post it" only for a judgement - never a measured fault, never a check that did not run
 def _ledger(sid, stage, feature, status):
-    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": feature, "status": status, "evidence": "x"}])
+    from whatifs import release as REL          # DUET 20 (3): a judgement's FAIL carries the judge's own first words (REL.JUDGED_SAYS); a measured fault's does not (pin moved BY DESIGN)
+    ev = (dict(REL.JUDGED_SAYS).get(feature, "") if status == "FAIL" else "") + "x"
+    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": feature, "status": status, "evidence": ev}])
 
 
 def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_last_one(monkeypatch, setting):
@@ -185,7 +187,7 @@ def test_s5_a_kept_part_of_a_series_is_not_a_day_viewers_saw(monkeypatch, settin
     """Review 1 area 1 no. 5: day_of counted every MADE format-B Short - a kept part (never posted) was a day too: viewers saw Day 1 then Day 3, and
     "yesterday ended on" a part they never saw. MENDED: a part counts when it went out or is on its way out (made and not kept)."""
     from whatifs import shorts2 as SH, shortab as AB
-    monkeypatch.setattr(SH, "_below_usual", lambda r: False); now = core.now_utc(); P = "What if you woke up as a cat?"
+    monkeypatch.setattr(SH, "_earned", lambda r: True); now = core.now_utc(); P = "What if you woke up as a cat?"      # THIRD PR T5: each day earned it (moved BY DESIGN)
     core.store().append("Specials", [
         {"ts": core.iso(now - dt.timedelta(hours=72)), "id": "SH209912120901", "kind": "short", "format": "B", "premise": P, "status": "POSTED", "made": core.iso(), "yt_id": "yt1", "script": "Day one.\nYou find a sunbeam."},
         {"ts": core.iso(now - dt.timedelta(hours=48)), "id": "SH209912120902", "kind": "short", "format": "B", "premise": P, "status": "FILE_HELD (short_type)", "made": core.iso(), "script": "Day two.\nA dog appears."},
@@ -227,7 +229,8 @@ def test_s10_a_long_label_verdict_or_bar_word_is_set_smaller_and_a_short_one_kee
         assert len({fs(l) for l in big[st]}) == 1, big[st][:3]                                                                       # one size for the whole run of a bar
         for l in big[st]:                                                                                                          # was: no size of its own - it ran off the edges
             body = _re.sub(r"\{[^}]*\}", "", l.split(",,", 1)[1].split(",,", 1)[1]); s = fs(l) or size
-            assert (s >= lo if st != "Bar" else s < size) and scale(l) <= peak and AB._width(body, s * scale(l), W, H, m) <= AB.avail_of(W), (st, l, lo)              # JOIN5: at its largest moment inside the line, never under least_size
+            whole = AB._width(body, size, W, H, m) <= AB.avail_of(W)            # THE ONE PR (Duet 21A): the font that draws here may fit the bar's word at its own size (Anton: OVERWHELMING does)
+            assert (s >= lo if st != "Bar" else (s < size or whole)) and scale(l) <= peak and AB._width(body, s * scale(l), W, H, m) <= AB.avail_of(W), (st, l, lo)              # JOIN5: at its largest moment inside the line, never under least_size
         assert small[st] and all(fs(l) is None for l in small[st]), (st, small[st][:2])                                         # a short one keeps the style's own size
     for st in ("Label", "Stamp"):                                                                                                  # JOIN5: too long for one line at least_size - two lines
         assert len(big[st]) == 2 or AB._width(_re.sub(r"\{[^}]*\}", "", big[st][0].split(",,", 1)[1].split(",,", 1)[1]), lo, W, H, m) <= AB.avail_of(W), big[st]
