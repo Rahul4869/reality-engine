@@ -1,6 +1,6 @@
-JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 5 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 13 of 13 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: green
+JOB 22 SUITE ENDED: GREEN on 86dfffe: six parts ended on cf51f96, red only R1 (2 tests, mended) and the known Chrome skip; step 3 green
 
-Written 01:01 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 01:04 UTC 14 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -72,12 +72,20 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
   part 4 on cf51f96). I restarted the run at 00:09 UTC with the setting. For the desk, information only: the unit step has no fonts
   folder, so this test's band depends on the system's sans-serif font, with less than one pixel to spare under another font.
 
+### The suite's end (01:04 UTC 14 Dec): what each rc=1 is
+- Part 1 rc=1: its only non-pass is the skip of tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360
+  (no headless Chrome here; WI_NO_SKIPS=1 makes the run end 1). 997 passed.
+- Part 2 rc=1: tests/test_dash1_yardstick.py::test_nothing_before_the_first_post_a_closing_line_then_nothing (R1, mended on 86dfffe). 991 passed.
+- Part 5 rc=1: tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post (R1, mended on 86dfffe). 967 passed.
+- Parts 3, 4, 6 rc=0. Together 5,874 passed + 2 R1 + 1 Chrome skip = 5,877, every test of the suite.
+- The watched test, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video, ran in part 6 here (not part 1) and passed.
+
 
 ## Step 1: the unit suite, six parts as checks.yml splits them (RE_SHARD=i/6, WI_NO_SKIPS=1, python -m pytest tests -q)
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 959 tests so far, 0 failed so far | 0 |
+| 1 | done rc=1 in 217 min: 997 passed, 1 skipped, 4879 deselected in 13043.39s (3:37:23) | 0 |
 | 2 | done rc=1 in 204 min: 1 failed, 991 passed, 4885 deselected in 12256.90s (3:24:16) | 1 |
 | 3 | done rc=0 in 208 min: 967 passed, 4910 deselected in 12513.53s (3:28:33) | 0 |
 | 4 | done rc=0 in 213 min: 964 passed, 4913 deselected in 12817.22s (3:33:37) | 0 |
