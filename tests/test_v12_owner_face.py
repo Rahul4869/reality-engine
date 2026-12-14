@@ -139,6 +139,7 @@ def _answers_per_card(html):
     return [len(re.findall(r"\b(?:data-verb|data-chosen|data-rule)=", part.split("</article>")[0])) for part in html.split("<article")[1:]]
 
 def test_f3_one_tap_and_a_finger_can_hit_it(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     css = _style()
     for sel in TARGETS: assert _min_height(css, sel) >= 44, sel
     snap = _full(monkeypatch, setting)
@@ -156,6 +157,7 @@ def test_f3_one_tap_and_a_finger_can_hit_it(monkeypatch, setting, tmp_path):
 
 # ---------------- F4 IT RENDERS WHATEVER COMES
 def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     full = _full(monkeypatch, setting)
     _render(full, tmp_path, "full")
     _render(_empty(full), tmp_path, "empty")
@@ -168,6 +170,7 @@ def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
 
 # ---------------- F5 FOUR VIEWS, THE ALARM FIRST (dashboard redesign: the six tabs became four views; the pins are the same, by four)
 def test_f5_four_views_and_the_alarm_comes_first(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     html = _page()
     assert tuple(re.findall(r'<button data-tab="([a-z]+)"', html)) == TABS
     assert re.search(r"grid-template-columns:\s*repeat\(4, 1fr\)", _style(html))
@@ -362,6 +365,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
 def test_a_card_never_reads_nan_or_a_deadline_it_does_not_have(monkeypatch, setting, tmp_path):
     """PART 6 (Home: "the countdown and the default"; "Decided for you"). FOUND AT THE FINISH: a card without a deadline read "in NaN m", and a row
     his silence had already decided read "If you don't rule: ran by default: ... in now". A card says what is true of it."""
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     import datetime as dt
     _full(monkeypatch, setting)
     hold = NT.send("api_audit", "Send the YouTube API audit form.", dedupe_key="api_audit|face2")           # a hold has no deadline

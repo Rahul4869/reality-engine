@@ -176,7 +176,8 @@ def test_each_balance_row_reads_its_state_at_its_threshold(monkeypatch, setting)
     assert _bal(monkeypatch, fal=(0.0, 0.0))[0]["fal"]["state"] == "EMPTY"
     low = core.S("GEMINI_LOW_USD", float); setting("GEMINI_FUNDED_USD", "10")
     assert [_bal(monkeypatch, gem=g)[0]["google"]["state"] for g in (low + 1, low - 0.5, 0.0)] == ["OK", "LOW", "EMPTY"]
-    assert [_bal(monkeypatch, gh={"tag": t})[0]["github"]["state"] for t in ("", "Low", "Held")] == ["OK", "LOW", "EMPTY"]
+    assert [_bal(monkeypatch, gh=g)[0]["github"]["state"] for g in ({"reserve": 5.0}, {"left": 3.0, "reserve": 5.0}, {"left": 0.0}, {"tag": "Held", "reserve": 5.0})] \
+        == ["OK", "LOW", "EMPTY", "OK"]      # JOB 23: the word is what is left NOW (under the clock's share: LOW; nothing: EMPTY); an older "held" message no longer keeps it EMPTY
     gh = _bal(monkeypatch, gh={"fresh": False})[0]["github"]; assert (gh["state"], gh["v"]) == ("UNTRACKED", None)
     gh = _bal(monkeypatch, gh={"tag": "Low", "wall": today + dt.timedelta(days=9)})[0]["github"]
     assert gh["until"] == (today + dt.timedelta(days=9)).isoformat() and f"the limit is reached on {DS._dword(gh['until'])}" in gh["note"]
