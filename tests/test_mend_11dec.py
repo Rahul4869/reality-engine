@@ -371,6 +371,22 @@ def test_k3_the_stop_after_three_kept_shorts_sends_one_card_and_either_answer_cl
         now = now + dt.timedelta(hours=40)                                                                  # the next run comes after his answer
     assert posted == [("SH209912110723", True)], posted                                                      # Post it: the existing approve path, his word over the check
 
+def test_k3_a_breaker_card_closed_by_itself_is_no_answer_of_his_and_never_clears_the_stop():
+    """DUET dash 23 (mend 3): whatifs/settle.py closes a shorts_kept card BY ITSELF (ANSWERED, channel "self", "closed by itself: ...") when its Short
+    goes public or is dropped; _breaker_said read every ANSWERED card of the run as his answer, so that close cleared the Shorts stop without his word.
+    MENDED: a self-closed card is no answer; the same card answered by his tap (channel "dash") still is."""
+    import datetime as dt
+    from whatifs import shorts2 as SH, settle as SE
+    now = core.now_utc(); run = ("SH209912140101", "SH209912140102", "SH209912140103")
+    _kept_rows(now, (run[0], 30, "HELD (short_stranger)"), (run[1], 29, "FILE_HELD (short_moving)"), (run[2], 28, "HELD (short_look)"))
+    run_rows = [(core.parse_iso(r["ts"]), r) for r in core.store().rows("Specials") if r.get("id") in run]; at = core.iso(now - dt.timedelta(hours=1))
+    core.store().append("Owner_Actions", [{"id": "OA_K3_SELF", "created": core.iso(now - dt.timedelta(hours=27)), "kind": SH.BREAKER, "episode_id": run[2], "dedupe_key": f"{SH.BREAKER}|{run[2]}",
+                                           "status": "ANSWERED", "answered_at": at, "answer": SE.PREFIX + "the video is public", "channel": "self"}])
+    assert len(run_rows) == 3 and SH._breaker_said(run_rows) is None                                          # closed by itself: the stop stands
+    core.store().update("Owner_Actions", "id", "OA_K3_SELF", {"channel": ""}); assert SH._breaker_said(run_rows) is None      # no channel, the self-closed words: still not his
+    core.store().update("Owner_Actions", "id", "OA_K3_SELF", {"channel": "dash", "answer": f"SHORTS KEPT KEEP {run[2]}"})
+    assert SH._breaker_said(run_rows) == core.parse_iso(at)                                                   # his tap on the same card: its time, as before
+
 
 # ------------------------------------------------------------------ K12 (his item 625): a Merge card lives exactly as long as its pull request is open
 def _merge_cards(monkeypatch, setting, *prs, kind="feature"):

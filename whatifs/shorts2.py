@@ -150,10 +150,14 @@ def cadence(now=None, skip_wait=False):
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept
 
 def _breaker_said(run_rows):
-    """K3 (c): the newest time he answered a breaker card of this run of held or kept Shorts (a card's key names a Short of the run), else None."""
+    """K3 (c): the newest time he answered a breaker card of this run of held or kept Shorts (a card's key names a Short of the run), else None.
+    DUET dash 23 (mend 3): a card closed BY ITSELF is no answer of his - settle.run closes the card when its Short went public or was dropped
+    (channel "self", "closed by itself: ..."); a card close_key closed ("done: ...") reads as before."""
     if not run_rows: return None
+    from whatifs import notify as NT
     keys = {f"{BREAKER}|{r.get('id')}" for _, r in run_rows}
-    t = [parse_iso(r.get("answered_at")) for r in store().rows("Owner_Actions") if r.get("kind") == BREAKER and r.get("dedupe_key") in keys and r.get("status") == "ANSWERED"]
+    t = [parse_iso(r.get("answered_at")) for r in store().rows("Owner_Actions") if r.get("kind") == BREAKER and r.get("dedupe_key") in keys and r.get("status") == "ANSWERED"
+         and r.get("channel") != "self" and not (not r.get("channel") and str(r.get("answer") or "").startswith(NT.SELF_CLOSED))]      # DUET dash 23 (mend 3): a self-closed card (channel "self", or no channel and notify's SELF_CLOSED words, which settle.PREFIX starts with) never clears the stop without his word
     t = [x for x in t if x]
     return max(t) if t else None
 
