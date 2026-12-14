@@ -1,0 +1,86 @@
+"""Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. See docs/CURRENT/SYSTEM.md."""
+import re
+from whatifs.core import S, store, iso, log, scrub
+
+PREFIX = "closed by itself: "      # the answer of a card this module closed (both screens name it with notify.closed_label)
+DEAD = ("KILLED", "DROPPED", "FAILED")
+VIDEO_KINDS = ("special_ready", "special_review", "contract_hold", "floor_hold", "look_hold", "creative_review", "floor_eye", "shorts_kept",
+               "title_pick", "short_title", "prepublic", "hd_blocked", "old_private")      # settled once the video is public or gone (an upload alone is not: most wait, private, for his Approve)
+SHEET_LINE = re.compile(r"on the line ([A-Z][A-Z0-9_]{2,}) in your Sheet")
+
+def _video(ref):
+    """(tab, row) of the long video or Short `ref` names (its id or its YouTube id); (None, None) when no row names it."""
+    ref = str(ref or "").strip()
+    if not ref: return None, None
+    for tab, keys in (("Episodes", ("episode_id", "yt_id")), ("Specials", ("id", "yt_id"))):
+        for r in store().rows(tab):
+            if any(str(r.get(k) or "") == ref for k in keys): return tab, r
+    return None, None
+
+def _public(tab, r):
+    s = str(r.get("status") or "").upper()
+    if tab == "Episodes":
+        from whatifs.dash import PUBLIC_LONG
+        return s in PUBLIC_LONG or bool(str(r.get("public_at") or "").strip())
+    return s.startswith("POSTED") and bool(str(r.get("yt_id") or "").strip())
+
+def video_settled(row):
+    """A video's card: the video gone (killed, dropped, failed) or public settles it; uploaded and still private does not (it waits for his Approve)."""
+    if row.get("kind") not in VIDEO_KINDS: return ""
+    tab, r = _video(row.get("episode_id"))
+    if not r: return ""
+    if str(r.get("status") or "").upper() in DEAD: return "the video was dropped"
+    if _public(tab, r): return "the video is public"
+    return ""
+
+def merge_settled(row):
+    """A Merge card: its pull request merged or closed on GitHub by any route, or its change already in main."""
+    from whatifs import builds as BD
+    n = str(row.get("text_ref") or "").strip() or BD._pr_of(row)
+    return BD.pr_settled(n) if n else ""
+
+def balance_settled(row):
+    """A ran-out card: the balance reads good again."""
+    from whatifs import dash as D
+    p = str(row.get("dedupe_key") or "").split("|", 1)[-1]
+    ids = {"anthropic": "claude"}.get(p, p)
+    b = next((b for b in D._balance_rows() if b.get("id") == ids), None)
+    return f"{b['name']} reads enough again" if b and b.get("state") == "OK" else ""
+
+def newer_settled(row):
+    """A "newer version" card: the setting already holds the newer one."""
+    m = re.match(r"^drift\|(?:cand|avnew|preview)\|([^|]+)\|(.+)$", str(row.get("dedupe_key") or ""))
+    if not m: return ""
+    from whatifs import drift as DR
+    return "the newer version is already in use" if str(DR._current().get(m.group(1)) or "") == m.group(2) else ""
+
+def sheet_settled(row):
+    """A card that asks for a step in his Sheet: the cell it names holds a value (the YouTube audit: "sent" or "approved")."""
+    if row.get("kind") == "api_audit":
+        return "the audit form is marked sent in your Sheet" if str(S("API_AUDIT_STATUS") or "").strip().lower() in ("sent", "approved") else ""
+    m = SHEET_LINE.search(str(row.get("text") or ""))
+    return "your Sheet holds it now" if m and str(S(m.group(1)) or "").strip() else ""
+
+TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "recharge": balance_settled,
+         "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled}
+
+def register(kind, fn):
+    """A kind's own test: fn(row) -> a plain reason when the card is settled, else ""."""
+    TESTS[kind] = fn
+
+def run():
+    """Ask every open card its kind's test; close the settled ones (ANSWERED, channel "self", the reason). A test that cannot look leaves its card. Returns how many closed."""
+    if not S("SETTLE_ON", bool): return 0
+    from whatifs import notify as NT
+    n = 0
+    for r in NT.open_rows():
+        fn = TESTS.get(r.get("kind"))
+        if not fn: continue
+        try: why = fn(r)
+        except Exception as e: log(f"settle: {r.get('id')} could not be checked ({scrub(e)[:100]}) - it stays open", "WARN"); continue
+        if not why: continue
+        try:
+            store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": (PREFIX + why)[:120], "channel": "self"}); n += 1
+        except Exception as e: log(f"settle: {r.get('id')} was not closed ({scrub(e)[:100]})", "WARN")
+    if n: log(f"settle: {n} card(s) closed by themselves: their matter was settled by another route")
+    return n

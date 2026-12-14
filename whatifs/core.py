@@ -1744,6 +1744,8 @@ DEFAULTS = {
  "FIRST15_DAYS": ("15", "DASH1 Y: how many days his yardstick line counts (then a closing line two more days, then it leaves by itself); 0 = off"),
  "FIRST15_VIEWS": ("10000000", "DASH1 Y: his yardstick's views on one post by the last day (his figure: 1 crore)"),
  "FIRST15_SUBS": ("21500", "DASH1 Y: his yardstick's subscribers gained by the last day (his figure)"),
+ "NEEDS_LIST_ON": ("TRUE", "JOB 23 (his word of 14 Dec 2026: the dashboard unorganised, open things hard to find): TRUE = Home shows ONE \"Needs you\" list - only a card whose tap changes something, open, not settled and his to decide - in priority order with three plain lines a row, and \"For your information - no tap\" under it; FALSE = Home's lists as before"),
+ "SETTLE_ON": ("TRUE", "JOB 23: TRUE = at every tick each open card asks the test its kind registers (whatifs/settle.py) whether its matter was settled by another route - a change merged on GitHub, a balance good again, a video already public, a newer version already in use, a Sheet step done - and closes by itself with the reason; FALSE = cards wait for a tap or their deadline as before"),
  "DASH_TIDY_ON": ("TRUE", "DASH1 (his word of 13 Dec 2026: the dashboard in bad shape): TRUE = what both screens list as coming next is what the pipeline will really make (the bench's topics in its own order, a made or dropped one never), and the plan's figures are readings of their cells; FALSE = the lists and words as before"),
  "NEEDS_HOUR_IST": ("18", "v12 B-OWNER: WhatsApp's \"Needs you\" list goes out at the first tick at or after this hour (India time), once a day and only when a decision is open"),
  "NEEDS_SENT": ("", "auto - the India date of the last \"Needs you\" list"),
