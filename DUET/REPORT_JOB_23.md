@@ -1,4 +1,4 @@
-JOB 23: GREEN on c8cf735 (Part 1 only; the whole suite in six shards is running on it now - see Proof)
+JOB 23: GREEN on 24ca140 for every test file the parts touch (Parts 1 and 2); the whole suite in six shards is RUNNING on it - see Proof
 
 CREDIT at the start: USD 302 of 500 used (the last reading I was given).
 CREDIT now: USD 302 of 500 used (the last reading I was given; no newer reading reached me).
@@ -83,6 +83,30 @@ Older tests changed (own commit bbdff51, each proven):
 - tests/test_dash_panel.py line 179 pinned the GitHub word on the old "tag" rule; it now pins the job's
   rule (left/reserve/held), proven both ways in test_the_github_word_is_what_is_left_now.
 
+## Part 2 - the sections (DONE)
+
+- mission_control/mission_control.html: five named tabs - Home, Videos, Money, Growth, Settled - when the snapshot carries the one list
+  (NEEDS_LIST_ON); with the switch off the older four tabs (More included) are drawn exactly as before.
+  - Home: "Needs you", "For your information - no tap", then four tiles (Videos: the month's long videos and Shorts and the next one;
+    Money: spent of the month's money and the balances' word; Growth: days left and the goal's three measures; Settled: how many in
+    7 days and the newest two), then a "Write to the pipeline" row (one tap: it opens Settled at the box), then the status card.
+  - Videos: as before plus "The plan" (moved from More). Goal and Channel moved to Growth.
+  - Growth: the goal, the channel, "What was learnt" (lessons, research, the lab).
+  - Settled: what was closed in the last 7 days with how (his tap and where, his silence, settled by itself), older information folded,
+    Decided for you, Your inputs, the box, then Health, Controls and Runs and keys folded at its end.
+  - An old link to #more opens Settled. No element is drawn twice (More is empty when the five tabs show).
+- mission_control/render_check.mjs: also dumps growth and settled (the older four names stay first, as the tests pin).
+- whatifs/dash.py: the snapshot always carries needs, info and settled (needs is null with the switch off). This MENDS Part 1:
+  tests/test_v94b.py::test_every_field_the_page_reads_exists was RED on c8cf735 / 8e2e1a8 (the page reads S.info; the snapshot
+  lacked it with two screens off). Found when Part 2's run started; fixed in 0400ed7.
+- tests/test_job23_sections.py (new, 3 tests): the five tabs and Home's order; nothing reachable on the older page is lost (every fold,
+  switch, tap, anchor of the older page is on the new one; cutting one part from the new page makes it red); an old #more link opens Settled.
+- Older tests changed in their own commit (24ca140), each because its content moved, never loosened: the view list in
+  test_dash_panel.py and test_v12_owner_face.py is six names; the health / inputs / decided / plan assertions read Settled or Videos as
+  well as More (the older page) - test_v12_owner_face (4 tests), test_v12_u3fix_319 (1), test_finish_7dec_b test_14; test_finish_7dec_b
+  test_13 pins the older Home's row layout and runs with NEEDS_LIST_ON off (the new rows are pinned in test_job23_needs.py).
+- Docs: one ENFORCEMENT_MATRIX row, the ledger, SYSTEM.md regenerated.
+
 ## For the desk (my calls, yours to change)
 - A video card settles when the video is public or gone, NOT when it is uploaded private: a made video
   waits private for his Approve, so "private" would close the very card he must answer.
@@ -92,6 +116,8 @@ Older tests changed (own commit bbdff51, each proven):
 - An alarm or hold with no tap shows under information (always, above the 5 newest), not in "Needs you".
 - A recharge card is folded into its balance row so the same money is never asked twice.
 - Cards whose only taps are OK / Noted / Seen / Discuss go to information: no tap of his changes anything.
+- Part 2: the status card (pill, Pause, health line) stays on Home under the tiles - the picture has no status card, but Pause and the
+  health line were one tap from Home before. The box lives in Settled beside "Your inputs" (his inputs and their answers are there).
 
 ## Proof
 - Targeted: test_job23_needs, test_v12_owner_face, test_dash_panel, test_mend_11dec, test_partb_to,
@@ -102,8 +128,11 @@ Older tests changed (own commit bbdff51, each proven):
 - ruff (no config in the repo, default rules): the new files are clean except BLE001 (a blind except
   on purpose: a settle test that fails keeps the card); dash.py and builds.py add only the repo's own
   style findings (BLE001, I001, TRY004), same kinds as before.
-- Whole suite in six shards on c8cf735: RUNNING (result added here when done).
+- Part 2 targeted: test_job23_sections, test_job23_needs, test_v94b, test_v12_u3fix_319, the changed owner_face and finish_7dec_b
+  tests: 41 passed; the earlier run of the ten page-reading test files found the 8 reds named above, all mended.
+- node --test mission_control/test_worker.mjs: 17 pass, 0 fail on 24ca140. Plan Guard GREEN; gen_docs no diff; enforce/docs 51 passed.
+- Whole suite in six shards: the run on 8e2e1a8 was stopped (Part 2 found the v94b red first); RUNNING on 24ca140.
 
 ## Not done yet
-Part 2 (tabs), Part 3 (plain-words token test), Part 4 (phone sizes), Part 5 (tree_seen),
+Part 3 (plain-words token test), Part 4 (phone sizes), Part 5 (tree_seen),
 the full proof and DUET/DASH_HOME_RENDERED.html.
