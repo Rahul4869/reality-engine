@@ -294,9 +294,10 @@ def test_f3_the_money_door_refusing_the_retry_holds_the_short_as_today_with_one_
     from whatifs import shorts2 as SH
     spy = _f3(monkeypatch, money=lambda n: (n == 1, "Rs 10 left after this, Rs 900 kept for 1 long slot(s)")); ep = "SH" + T0.strftime("%Y%m%d%H%M")
     r = SH.run(force=True, now=T0)
-    assert r["held"] and len(spy["money"]) == 2 and spy["gates"] == [("short", ["short_open"])] and "short_open_line" not in [k for k, _, _ in spy["asks"]]
+    assert r["held"] and len(spy["money"]) == 3 and spy["gates"] == [("short", ["short_open"])] and "short_open_line" not in [k for k, _, _ in spy["asks"]]
+    assert spy["money"][1] == core.S("SHORT_VARIANT_EST_INR", float)                                                  # JOB 24 A1: the writer's round 2 asks its own door first (refused here: not paid)
     from whatifs import costguard as CG
-    pl_rest = spy["money"][1] - (core.S("SHORT_VARIANT_EST_INR", float) + core.S("PSYCHE_EST_INR", float))
+    pl_rest = spy["money"][2] - (core.S("SHORT_VARIANT_EST_INR", float) + core.S("PSYCHE_EST_INR", float))
     assert pl_rest > CG.voice_inr(1.0)                                                                                 # the voice and the pictures still to buy are in the amount asked
     why = [l for l in spy["log"] if "not tried again" in l]; assert len(why) == 1 and "the month's money refused the retry" in why[0] and "kept for 1 long slot" in why[0]
     assert len(_specials(ep)) == 1 and _specials(ep)[0]["status"] == "HELD (short_open)"
