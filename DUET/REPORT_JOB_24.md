@@ -1,4 +1,4 @@
-JOB 24: RED on bc864ef: part C and the proof not done yet (no red test known after the mends of parts A and B)
+JOB 24: RED on f53e200: the proof not run yet (no red test known after the mends of parts A, B and C)
 
 CREDIT at start: USD 421 of 500 used (the last reading I was given, 14 Dec). This session has no meter tool, so I cannot read a live figure; the stop at USD 490 is kept on the coordinator's readings.
 
@@ -104,9 +104,38 @@ Searched in whatifs/: HELD, FILE_HELD, HOLD_QC, HELD_BY_OWNER, SKIPPED, DROPPED,
 - A small mismatch for the desk: makeup.short_made counts a Short kept by the release rule ("HELD (<checks>)") as made, while the cadence (made_this_month) does not; only the carry into the next month reads short_made.
 
 ## PART C - every outside service beside its stand-in
-Not done yet.
+Every limit below is one the repo records (the file named). "Code keeps" = the code never sends a value outside it (where it is cut, folded or refused before the request). "Stand-in refuses" = the offline stand-in refuses it as the service does - before 65c8fc7 / now. Each mend is its own commit with a test in tests/test_audit_15dec_partc.py that is red on the old stand-in and green now (each red seen). A limit the repo does not record is UNKNOWN: no real call and no browsing was made to find it.
+
+| Service and call | Stand-in | Limit (where recorded) | Code keeps | Stand-in refuses (before / now) | Mend |
+|---|---|---|---|---|---|
+| YouTube videos.insert (publish.yt_upload) | yt_upload FAKE branch | title at most 100 characters, no < or >; description at most 5,000 bytes, no < or > (growth.py:65, hours.py:38, clean_meta) | Y (clean_meta in yt_body) | N / Y (RuntimeError "YouTube start 400") | 94463e2 |
+| YouTube videos.update title, description (yt_set_title, yt_set_description) | FAKE branches | the same | Y (clean_meta) | N / Y (False, nothing recorded) | 94463e2 |
+| YouTube tags | yt_upload FAKE | YouTube's own tag limit is not recorded (clean_meta keeps its own: 30 characters a tag, 450 in all, 30 tags) | own limit Y | UNKNOWN | - |
+| YouTube thumbnails.set (yt_thumbnail) | FAKE branch | at most 2 MB (episode.py:1466, qc.check_thumb) | was N (only the long video's key art was weighed; a Short's cover, the packaging test, the rescue were not) / now Y (_thumb_fit) | N / Y (False) | 934fe59 |
+| YouTube thumbnails.set before processing (Shorts) | FAKE branch | "might not be applied", no error (PLATFORM_FACTS) | Y (release waits for yt_read processed) | the stand-in records it even while processing; it cannot tell a Short from a long video, which is set at once. NOT mended (no refusal to copy: YouTube answers 200) | - |
+| YouTube videos.insert quota | drift.yt_exceeded | the upload bucket (drift.py) | Y (QuotaHeld before any request) | Y (the same door runs before the stand-in) | - |
+| fal hero and living clip (media._fal_video, clips.args) | media.animate FAKE | duration inside the row's min_s..max_s, a size the row's page lists (CLIP_MODELS; PLATFORM_FACTS 3 to 15 s) | Y (clips.secs) | N / Y ("fal result 422", before the cost row) | a0db2e6 |
+| fal clip sound seed (clipsound) | clipsound._fake_refusal | seed 0-65535 | Y | Y (20d5565, before this job) | - |
+| ElevenLabs on fal: voice, sound, music (eleven._call) | eleven._fake | voice text at most 5,000; sound text 450, 0.5-30 s; music prompt 4,100, 3,000-600,000 ms (eleven.py lines 4-10) | sound and music length was N (a rise over 30 s, a bed over 10 min went as asked) / now Y (_bucket); voice text: chunks keep requests to TEXT_MAX, but ONE line over 5,000 characters would go whole (it would be refused and the narration falls to Google's voice) | N / Y ("fal result 422") | f53e200 |
+| Instagram Reel container (ig_reel) | FAKE branch | trial_params graduation_strategy MANUAL or SS_PERFORMANCE (PLATFORM_FACTS) | Y (release.py:493 sends only SS_PERFORMANCE) | N / Y (RuntimeError "IG container") | b91a76a |
+| Instagram Reel file | FAKE branch | 3 s to 15 min, 23-60 frames, at most 1,920 wide (release.fit) | Y (fit: SKIPPED, never sent) | N / Y | b91a76a |
+| Instagram caption, audio name | FAKE branch | Instagram's caption limit and audio-name limit are not recorded (the code keeps its own 2,100 and 100) | own limit Y | UNKNOWN | - |
+| Facebook Reel (fb_reel) | FAKE branch | 3 to 90 s, upright, at least 540 x 960, 24-60 frames (PLATFORM_FACTS) | Y (fit) | N / Y (RuntimeError "FB upload") | b91a76a |
+| Facebook description | fb_reel_finish | Facebook's limit not recorded (the code keeps its own 2,000) | own limit Y | UNKNOWN | - |
+| Meta posts a day (FB 30, IG 100) | - | PLATFORM_FACTS | a Short a day at most (cadence) | no stand-in counts it. NOT mended: the pipeline posts far under it | - |
+| Gemini inline video or voice look (models.ask_video) | FAKE branch | a request at most 20 MB (models.INLINE_MAX) | Y on the real road (stranger._door and ask_video keep the small copy under 20 MB) | N, left as is. A door before the stand-in (f2f4643) refused the offline judge, which sends the full master on purpose (stranger._judge: the small copy is made only on the real road), and turned tests/test_v12_owner.py row9 red; it was withdrawn in 723e0c8. The real road was never at fault | withdrawn |
+| Claude Messages (models._claude) | fakes.FakeAnthropic | at most 4 cache breakpoints, a 1-hour one never after a 5-minute one, no cache on an empty block, max_tokens 0 not with stream or thinking, no output_config inside a message without the beta (fakes.py, models.py) | Y | Y (it answers 400 already) | - |
+| Claude max_tokens ceiling | FakeAnthropic | the service's own ceiling is not recorded (the code's OUT_CEILING 64000 is its own) | own limit Y | UNKNOWN | - |
+| WhatsApp Cloud API (wa.wire_raw) | FAKE branch | at most 3 reply buttons, a title of 20; at most 10 list rows, a row title of 24, a description of 72; an interactive body of 1,024; a template parameter with no line break, tab or run of spaces (wa.py) | Y (send_buttons, send_list, _body, _one_line) | N / Y ("" and a WARN line, as on a 400) | e9d0603 |
+| WhatsApp outside the 24-hour window | wa._post | only a template (131047) | Y | Y (before this job) | - |
+| Google Sheets (SheetStore, LocalStore) | LocalStore | 50,000 characters a cell (shorts2.py:42, drift.py) | Y (core._cell cuts at 49,000 in both stores) | the stand-in never receives a longer value (the same cut runs before it) | - |
+| Gmail send, Google Drive upload, GitHub, Cloudflare KV, Pexels (200 an hour, 20,000 a month: a rate, not a field) | fake branches | no request-field limit recorded | - | UNKNOWN | - |
 
 ## NOT DONE
-Part C and the proof. (A1 and A2 mended in e61b10e, A3's tests in test_audit_15dec.py.)
+- The proof (every step of checks.yml) runs next, on the last commit.
+- A thumbnail set before YouTube has processed a Short: no refusal to copy (YouTube answers 200), not mended.
+- The UNKNOWN limits above (YouTube tags, Instagram caption and audio name, Facebook description, Claude max_tokens ceiling, Gmail, Drive, GitHub, Cloudflare KV, Pexels): the repo does not record them; no real call or browsing was made.
+- ONE voice line over 5,000 characters would go to ElevenLabs whole and fall back to Google's voice; no line that long is written today. A desk choice whether to split it.
+- Part B's S7, S8, S9 and the makeup mismatch, as written above.
 
-CREDIT at end of part B: USD 421 of 500 used (the last reading I was given, 14 Dec; no live meter here).
+CREDIT at end of part B and part C: USD 421 of 500 used (the last reading I was given, 14 Dec; no live meter here).
