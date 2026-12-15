@@ -1,4 +1,4 @@
-JOB 24: RED on f53e200: the proof not run yet (no red test known after the mends of parts A, B and C)
+JOB 24: RED on 23695aa: tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360 (needs Chrome, which this machine has not; red on every head before this job too). Every other step green.
 
 CREDIT at start: USD 421 of 500 used (the last reading I was given, 14 Dec). This session has no meter tool, so I cannot read a live figure; the stop at USD 490 is kept on the coordinator's readings.
 
@@ -114,13 +114,13 @@ Every limit below is one the repo records (the file named). "Code keeps" = the c
 | YouTube thumbnails.set (yt_thumbnail) | FAKE branch | at most 2 MB (episode.py:1466, qc.check_thumb) | was N (only the long video's key art was weighed; a Short's cover, the packaging test, the rescue were not) / now Y (_thumb_fit) | N / Y (False) | 934fe59 |
 | YouTube thumbnails.set before processing (Shorts) | FAKE branch | "might not be applied", no error (PLATFORM_FACTS) | Y (release waits for yt_read processed) | the stand-in records it even while processing; it cannot tell a Short from a long video, which is set at once. NOT mended (no refusal to copy: YouTube answers 200) | - |
 | YouTube videos.insert quota | drift.yt_exceeded | the upload bucket (drift.py) | Y (QuotaHeld before any request) | Y (the same door runs before the stand-in) | - |
-| fal hero and living clip (media._fal_video, clips.args) | media.animate FAKE | duration inside the row's min_s..max_s, a size the row's page lists (CLIP_MODELS; PLATFORM_FACTS 3 to 15 s) | Y (clips.secs) | N / Y ("fal result 422", before the cost row) | a0db2e6 |
+| fal hero and living clip (media._fal_video, clips.args) | media.animate FAKE | duration inside the row's min_s..max_s, a size the row's page lists (CLIP_MODELS; PLATFORM_FACTS 3 to 15 s) | Y (clips.secs) | N / Y ("fal result 422", before the cost row) | a0db2e6 + 23695aa (no placeholder web address) |
 | fal clip sound seed (clipsound) | clipsound._fake_refusal | seed 0-65535 | Y | Y (20d5565, before this job) | - |
 | ElevenLabs on fal: voice, sound, music (eleven._call) | eleven._fake | voice text at most 5,000; sound text 450, 0.5-30 s; music prompt 4,100, 3,000-600,000 ms (eleven.py lines 4-10) | sound and music length was N (a rise over 30 s, a bed over 10 min went as asked) / now Y (_bucket); voice text: chunks keep requests to TEXT_MAX, but ONE line over 5,000 characters would go whole (it would be refused and the narration falls to Google's voice) | N / Y ("fal result 422") | f53e200 |
 | Instagram Reel container (ig_reel) | FAKE branch | trial_params graduation_strategy MANUAL or SS_PERFORMANCE (PLATFORM_FACTS) | Y (release.py:493 sends only SS_PERFORMANCE) | N / Y (RuntimeError "IG container") | b91a76a |
-| Instagram Reel file | FAKE branch | 3 s to 15 min, 23-60 frames, at most 1,920 wide (release.fit) | Y (fit: SKIPPED, never sent) | N / Y | b91a76a |
+| Instagram Reel file | FAKE branch | 3 s to 15 min, 23-60 frames, at most 1,920 wide (release.fit) | Y (fit: SKIPPED, never sent) | N / Y | b91a76a + b3a717b (an unreadable file is judged by no recorded limit) |
 | Instagram caption, audio name | FAKE branch | Instagram's caption limit and audio-name limit are not recorded (the code keeps its own 2,100 and 100) | own limit Y | UNKNOWN | - |
-| Facebook Reel (fb_reel) | FAKE branch | 3 to 90 s, upright, at least 540 x 960, 24-60 frames (PLATFORM_FACTS) | Y (fit) | N / Y (RuntimeError "FB upload") | b91a76a |
+| Facebook Reel (fb_reel) | FAKE branch | 3 to 90 s, upright, at least 540 x 960, 24-60 frames (PLATFORM_FACTS) | Y (fit) | N / Y (RuntimeError "FB upload") | b91a76a + b3a717b (an unreadable file is judged by no recorded limit) |
 | Facebook description | fb_reel_finish | Facebook's limit not recorded (the code keeps its own 2,000) | own limit Y | UNKNOWN | - |
 | Meta posts a day (FB 30, IG 100) | - | PLATFORM_FACTS | a Short a day at most (cadence) | no stand-in counts it. NOT mended: the pipeline posts far under it | - |
 | Gemini inline video or voice look (models.ask_video) | FAKE branch | a request at most 20 MB (models.INLINE_MAX) | Y on the real road (stranger._door and ask_video keep the small copy under 20 MB) | N, left as is. A door before the stand-in (f2f4643) refused the offline judge, which sends the full master on purpose (stranger._judge: the small copy is made only on the real road), and turned tests/test_v12_owner.py row9 red; it was withdrawn in 723e0c8. The real road was never at fault | withdrawn |
@@ -131,11 +131,19 @@ Every limit below is one the repo records (the file named). "Code keeps" = the c
 | Google Sheets (SheetStore, LocalStore) | LocalStore | 50,000 characters a cell (shorts2.py:42, drift.py) | Y (core._cell cuts at 49,000 in both stores) | the stand-in never receives a longer value (the same cut runs before it) | - |
 | Gmail send, Google Drive upload, GitHub, Cloudflare KV, Pexels (200 an hour, 20,000 a month: a rate, not a field) | fake branches | no request-field limit recorded | - | UNKNOWN | - |
 
+## PROOF (every step of checks.yml, on 23695aa)
+- Six shards (RE_SHARD 1/6 to 6/6, WI_NO_SKIPS=1, after the restore): 5,970 passed, 1 failed (the Chrome test above), nothing skipped. Shard times 2:07 to 2:20.
+- A first pass on 2527f68 found three reds made by my own Part C stand-ins, each mended and then green on 23695aa: tests/test_v12_b10.py::test_a_platform_copy_is_deleted_but_never_the_recorded_master and ::test_a_platform_copy_drive_will_not_delete_is_a_warn_row_never_quiet (the Meta stand-in refused a placeholder file; b3a717b), tests/test_v12_drift.py::test_every_outside_host_in_code_has_a_book_row (a made-up web address in the clip check; 23695aa).
+- Worker tests (node --test test_worker.mjs): 17 passed, 0 failed.
+- Plan Guard: GREEN. gen_docs: no diff left.
+- Free rehearsal (WI_FAKE=1 WI_SMALL=1, work folder outside the repo): REHEARSAL: GREEN.
+- tools/l1_trial.py: winner skia, rc 0.
+- For the desk: during the shards something in the code under test reached for trends.google.com three times (whatifs/manage.py:807 or whatifs/research.py:88); this machine's network refused it, so no live call was made, and the tests stayed green. A test that can reach a live address is against NO LIVE SYSTEM; it was there before this job.
+
 ## NOT DONE
-- The proof (every step of checks.yml) runs next, on the last commit.
 - A thumbnail set before YouTube has processed a Short: no refusal to copy (YouTube answers 200), not mended.
 - The UNKNOWN limits above (YouTube tags, Instagram caption and audio name, Facebook description, Claude max_tokens ceiling, Gmail, Drive, GitHub, Cloudflare KV, Pexels): the repo does not record them; no real call or browsing was made.
 - ONE voice line over 5,000 characters would go to ElevenLabs whole and fall back to Google's voice; no line that long is written today. A desk choice whether to split it.
 - Part B's S7, S8, S9 and the makeup mismatch, as written above.
 
-CREDIT at end of part B and part C: USD 421 of 500 used (the last reading I was given, 14 Dec; no live meter here).
+CREDIT at end: USD 421 of 500 used (the last reading I was given, 14 Dec; no live meter here).
