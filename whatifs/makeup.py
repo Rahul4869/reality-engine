@@ -6,7 +6,7 @@ from whatifs.core import S, log, store, now_utc, parse_iso, set_setting, scrub
 
 ET = ZoneInfo("America/New_York")
 NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-LOST_LONG = ("FAILED", "HOLD_QC", "KILLED")      # a long video's slot is lost when its video failed, was held (or held and dropped), its time passed and no video of that slot went up
+LOST_LONG = ("FAILED", "HOLD_QC", "KILLED", "SKIPPED", "DROPPED")      # a long video's slot is lost when its video failed, was held (or held and dropped), was skipped below the bar or dropped (JOB 24 B: both left the month a video short), its time passed and no video of that slot went up
 MADE_LONG_BAD = ("KILLED", "FAILED", "SKIPPED")   # governor.long_videos_this_month leaves these out
 LEAD_H = 12                                       # a make-up slot is at least this many hours away: the making has its retries before it
 
