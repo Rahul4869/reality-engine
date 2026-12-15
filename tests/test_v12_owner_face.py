@@ -6,7 +6,7 @@ import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB, builds as BD
 
 PAGE = "mission_control/mission_control.html"
-TABS = ("home", "videos", "money", "more")      # dashboard redesign: the six tabs are four views; nothing was removed (learning, plan, inputs and controls are under More)
+TABS = ("home", "videos", "money", "more", "growth", "settled")      # JOB 23 Part 2: Growth and Settled join (More is the older page, NEEDS_LIST_ON off).    # dashboard redesign: the six tabs are four views; nothing was removed (learning, plan, inputs and controls are under More)
 
 def _page():
     return open(PAGE, encoding="utf-8").read()
@@ -119,7 +119,7 @@ def test_a_dump_many_times_a_pipes_64_kb_reaches_the_test_whole(monkeypatch, set
     pad = "PAD-START " + " ".join(f"w{i:05d}" for i in range(50000)) + " PAD-END"          # 350,017 characters
     s["health"]["wa_refused"] = pad
     d = _render(s, tmp_path, "pipe")
-    assert sum(len(v) for v in d.values()) > 6 * 65536 and d["more"].count(pad) == 2, sum(len(v) for v in d.values())     # each view is dumped twice: as it shows, then opened
+    assert sum(len(v) for v in d.values()) > 6 * 65536 and (d["more"] + d["settled"]).count(pad) == 2, sum(len(v) for v in d.values())      # JOB 23 Part 2: health is under Settled (More on the older page)     # each view is dumped twice: as it shows, then opened
     assert "process.stdout.write(out, () => process.exit(0))" in open("mission_control/render_check.mjs", encoding="utf-8").read()
 
 # ---------------- F3 ONE TAP, AND A FINGER CAN HIT IT
@@ -139,6 +139,7 @@ def _answers_per_card(html):
     return [len(re.findall(r"\b(?:data-verb|data-chosen|data-rule)=", part.split("</article>")[0])) for part in html.split("<article")[1:]]
 
 def test_f3_one_tap_and_a_finger_can_hit_it(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     css = _style()
     for sel in TARGETS: assert _min_height(css, sel) >= 44, sel
     snap = _full(monkeypatch, setting)
@@ -156,6 +157,7 @@ def test_f3_one_tap_and_a_finger_can_hit_it(monkeypatch, setting, tmp_path):
 
 # ---------------- F4 IT RENDERS WHATEVER COMES
 def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     full = _full(monkeypatch, setting)
     _render(full, tmp_path, "full")
     _render(_empty(full), tmp_path, "empty")
@@ -168,9 +170,10 @@ def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
 
 # ---------------- F5 FOUR VIEWS, THE ALARM FIRST (dashboard redesign: the six tabs became four views; the pins are the same, by four)
 def test_f5_four_views_and_the_alarm_comes_first(monkeypatch, setting, tmp_path):
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     html = _page()
     assert tuple(re.findall(r'<button data-tab="([a-z]+)"', html)) == TABS
-    assert re.search(r"grid-template-columns:\s*repeat\(4, 1fr\)", _style(html))
+    assert re.search(r"grid-auto-flow:\s*column", _style(html)) and re.search(r"nav\.tabs button\[hidden\]\s*\{\s*display:\s*none", _style(html))      # JOB 23 Part 4: one column per SHOWN tab (four here; five with the one list), an unoffered tab takes no room
     assert '["home", "videos", "money", "more"]' in open("mission_control/render_check.mjs", encoding="utf-8").read()
     full = _full(monkeypatch, setting)
     home = _render(full, tmp_path, "alarm")["home"]
@@ -341,7 +344,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
         s = copy.deepcopy(base); s.update(over)
         if health is None: s.pop("health", None)
         else: s["health"] = health
-        d = _render(s, tmp_path, name); return d["home"], d["more"]      # dashboard redesign: health and Controls are under More
+        d = _render(s, tmp_path, name); return d["home"], d["more"] + d["settled"]      # JOB 23 Part 2: under Settled (More on the older page); dashboard redesign: health and Controls are under More
     home, ctl = page("fine", {"expiring": [], "last_runs": [run(True)], "read": "ok", "note": "", "expiry_read": True})
     assert all(g in home + ctl for g in GREEN) and "Not read" not in home + ctl         # dashboard redesign: the head "Every run fine" is in More's health card
     failed = {"expiring": [], "last_runs": [], "read": "failed", "note": DS.HEALTH_NOTE["failed"], "expiry_read": False}
@@ -362,6 +365,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
 def test_a_card_never_reads_nan_or_a_deadline_it_does_not_have(monkeypatch, setting, tmp_path):
     """PART 6 (Home: "the countdown and the default"; "Decided for you"). FOUND AT THE FINISH: a card without a deadline read "in NaN m", and a row
     his silence had already decided read "If you don't rule: ran by default: ... in now". A card says what is true of it."""
+    setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home (still reached with the switch off); the one list's own proof is tests/test_job23_needs.py
     import datetime as dt
     _full(monkeypatch, setting)
     hold = NT.send("api_audit", "Send the YouTube API audit form.", dedupe_key="api_audit|face2")           # a hold has no deadline
@@ -387,7 +391,8 @@ def test_an_open_row_of_his_inputs_can_be_tapped(monkeypatch, setting, tmp_path)
     row = next(x for x in snap["groups"]["inputs"] if x["id"] == idea)
     assert row["verbs"] == {"Build it": f"ACT|{idea}|0", "Not now": f"ACT|{idea}|1"}, row
     assert next(x for x in snap["groups"]["inputs"] if x["id"] == taken)["verbs"] == {"Take it back": f"ACT|{taken}|0"}, snap["groups"]["inputs"]
-    part = _render(snap, tmp_path, "tap")["more"].split(f'id="case-{idea}"')[1].split("</article>")[0]
+    d = _render(snap, tmp_path, "tap"); part = (d["more"] + d["settled"]).split(      # JOB 23 Part 2: his inputs are under Settled
+        f'id="case-{idea}"')[1].split("</article>")[0]
     assert part.count("<button") == 2 and f'data-verb="ACT|{idea}|0"' in part and f'data-verb="ACT|{idea}|1"' in part, part
     ok, _note = DS.route(f"ACT|{idea}|1")                                                                   # the tap is one `dash.route` already answers
     assert ok and all(x["id"] != idea for x in DS.build_snapshot()["groups"]["inputs"])
@@ -404,11 +409,11 @@ def test_an_address_in_a_row_is_one_tap_on_the_page(monkeypatch, setting, tmp_pa
     dec = next(c for c in snap["decided"] if c["id"] == post); card = next(c for c in snap["docket"] if c["id"] == hold)
     assert dec["links"] == ["https://studio.youtube.com/video/abc123/edit"], dec
     assert card["links"] == ["https://support.google.com/youtube/contact/yt_api_form"], card                 # the sentence's full stop is not the address
-    d = _render(snap, tmp_path, "links"); home = d["home"] + d["more"]                 # dashboard redesign: "Decided for you" is under More
+    d = _render(snap, tmp_path, "links"); home = d["home"] + d["more"] + d["settled"]      # JOB 23 Part 2: "Decided for you" is under Settled; dashboard redesign: "Decided for you" is under More
     assert '<a class="btn ghost" href="https://studio.youtube.com/video/abc123/edit" target="_blank" rel="noopener">Open Studio</a>' in home
     assert 'href="https://support.google.com/youtube/contact/yt_api_form" target="_blank" rel="noopener">Open the page</a>' in home
     for c in snap["decided"] + snap["docket"]: c["links"] = ["javascript:alert(1)", 'https://x.test/"onmouseover="y']       # planted: a hostile snapshot
-    d = _render(snap, tmp_path, "badlinks"); home = d["home"] + d["more"]
+    d = _render(snap, tmp_path, "badlinks"); home = d["home"] + d["more"] + d["settled"]
     assert "javascript:" not in home and 'onmouseover="y' not in home
 
 
@@ -420,7 +425,7 @@ def test_the_money_page_draws_the_credit_field_one_row_per_open_line_and_nothing
     snap["money"]["credit"] = {"daily": "Videos Rs 90 a day", "src": "the Sheet's cell CLAUDE_CREDIT_LINES", "lines": [
         {"until": "2026-12-17", "amount_inr": 19800.0, "spent_inr": 990.0, "will_lapse_inr": 13860.0, "behind_inr": 0.0, "state": "open", "src": bad}]}
     money = _render(snap, tmp_path, "credit")["money"]
-    assert "Claude credit until 2026-12-17" in money and "990" in money and "19,800" in money and "13,860 will lapse" in money and "Videos Rs 90 a day" in money, money[-900:]
+    assert "Claude credit until 17 Dec 2026" in money and "990" in money and "19,800" in money and "13,860 will lapse" in money and "Videos Rs 90 a day" in money, money[-900:]
     assert "<script" not in money.lower() and "&lt;script&gt;" in money
     snap["money"]["credit"] = {}
     assert "Claude credit until" not in _render(snap, tmp_path, "nocredit")["money"]

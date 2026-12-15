@@ -35,6 +35,6 @@ def test_the_page_prints_no_trend_word_for_a_tile_without_a_trend(monkeypatch, s
     s = _full(monkeypatch, setting)
     tiles = {"ctr": "up", "rel30": "down", "apv": "flat", "stay": ""}
     s["progress"]["kpis"] = {n: {"v": "-", "unit": "", "label": f"Tile {n}", "good": f"good words {n}", "trend": tr} for n, tr in tiles.items()}
-    plan = _render(s, tmp_path, "trend")["videos"]
+    d = _render(s, tmp_path, "trend"); plan = d["videos"] + d.get("growth", "")      # JOB 23 Part 2: with the one list the tiles are under Growth (Videos on the older page)
     assert "Rising. Good words ctr" in plan and "Slipping. Good words rel30" in plan and "Steady. Good words apv" in plan, plan[-900:]
     assert "Good words stay" in plan and "Steady. Good words stay" not in plan, plan[-900:]

@@ -15,7 +15,7 @@ globalThis.errors = []; globalThis.dumped = {};
 const harness = js.replace(/\bload\(\);?\s*$/m, "") + `
 ;(async () => {
   try { S = await API.snapshot(); } catch (e) { errors.push("snapshot: " + e.message); }
-  for (const t of ["home", "videos", "money", "more"]) {      // the four views: each as it first shows, then with every row of Needs you opened (the full cards)
+  for (const t of ["home", "videos", "money", "more"].concat(["growth", "settled"])) {      // the four views, and JOB 23's Growth and Settled (empty on the older page): each as it first shows, then with every row of Needs you opened (the full cards)
     try {
       tab = t; expanded.clear(); render(); let html = document.querySelector("#" + t).innerHTML;
       for (const x of (S && S.alarms) || []) expanded.add(x && x.id);

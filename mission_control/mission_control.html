@@ -73,12 +73,13 @@ svg { flex: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); }
 .num { font-variant-numeric: tabular-nums; }
+small { font-size: 13px; }      /* JOB 23 Part 4: a small note is never under 13 px, whatever it sits in */
 .wrap { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 24px; }
 .top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .top .who { flex: 1; min-width: 0; }
 .top h1 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
 .top p { margin: 0; color: var(--muted); font-size: 13px; }
-.sample { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: var(--brass-soft); color: var(--brass); font-size: 12px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; }
+.sample { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: var(--brass-soft); color: var(--brass); font-size: 13px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; }
 .icon-btn { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
 .icon-btn svg { width: 20px; height: 20px; }
 main { display: block; }
@@ -86,7 +87,7 @@ main { display: block; }
 .view:not(.on) { display: none; }
 .blk { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 0 -8px; }
-.sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sec-head h2 { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sec-head span { font-size: 13px; color: var(--muted); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
 .card > :first-child { margin-top: 0; }
@@ -123,7 +124,7 @@ main { display: block; }
 .checked { font-size: 13px; color: var(--muted); margin: 0; }
 .checked.warn { color: var(--brass); }
 /* tags: always colour + icon + word */
-.tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 750; letter-spacing: .04em; background: var(--panel-2); color: var(--muted); }
+.tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px; border-radius: 8px; font-size: 13px; font-weight: 750; letter-spacing: .04em; background: var(--panel-2); color: var(--muted); }
 .tag svg { width: 12px; height: 12px; }
 .tag.high { background: var(--vale-soft); color: var(--vale); }
 .tag.med, .tag.low-money { background: var(--brass-soft); color: var(--brass); }
@@ -172,7 +173,9 @@ article.case.done { opacity: .7; }
 .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
 .glance.hot { border-color: var(--accent); }
 .glance.warn { border-color: var(--brass); }
-.glance .gh { min-height: 32px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.glance .gtwo { font-size: 15px; font-weight: 800; line-height: 1.5; }      /* JOB 23 Part 2: two counts in one tile */
+.glance .gline.ok { color: var(--vale); }
+.glance .gh { min-height: 44px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 .glance .gh svg { width: 16px; height: 16px; }
 .glance .gbig { font-size: 26px; line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; }
 .glance .gbig svg { width: 26px; height: 26px; color: var(--vale); }
@@ -180,7 +183,7 @@ article.case.done { opacity: .7; }
 .glance .gline.muted, .glance .muted { color: var(--muted); }
 .glance .bar { margin: 4px 0; height: 6px; }
 .glance .btn { margin-top: auto; min-height: 44px; padding: 0 12px; font-size: 14px; }
-.mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .mini .bar { margin: 0; }
 .nrow { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 0 8px 0 0; min-width: 0; }
 .nrow.urgent { border-left-color: var(--grimm); }
@@ -209,9 +212,9 @@ article.case.done { opacity: .7; }
 .thumb { min-height: 44px; position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--panel-2); cursor: pointer; }
 .thumb[aria-pressed="true"] { border-color: var(--accent); }
 .thumb .art, .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.thumb .key { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.7); color: #FFFFFF; font-size: 12px; font-weight: 800; padding: 0 8px; border-radius: 8px; }
-.thumb .txt { position: absolute; left: 4px; right: 4px; bottom: 4px; color: #FFFFFF; font-size: 11px; font-weight: 800; text-shadow: 0 1px 2px #000000; }
-.option-title { margin: 8px 0 0; font-size: 14px; }
+.thumb .key { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.7); color: #FFFFFF; font-size: 13px; font-weight: 800; padding: 0 8px; border-radius: 8px; }
+.thumb .txt { position: absolute; left: 4px; right: 4px; bottom: 4px; color: #FFFFFF; font-size: 13px; font-weight: 800; text-shadow: 0 1px 2px #000000; }
+.option-title { margin: 8px 0 0; font-size: 15px; }
 /* goal and channel */
 .meter + .meter { margin-top: 16px; }
 .meter .row { align-items: baseline; }
@@ -242,7 +245,7 @@ article.case.done { opacity: .7; }
 .kpi { background: var(--panel-2); border-radius: 12px; padding: 16px; }
 .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .kpi span { display: block; font-size: 13px; }
-.kpi em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi em { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 4px; }
 .kpi em.up { color: var(--vale); } .kpi em.down { color: var(--grimm); }
 /* videos */
 .steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 16px; }
@@ -251,12 +254,12 @@ article.case.done { opacity: .7; }
 .step.done i { background: var(--vale); }
 .step.now i { background: var(--accent); }
 .step.held i { background: var(--brass); }
-.step span { display: block; font-size: 11px; line-height: 1.3; margin-top: 4px; color: var(--muted); }
+.step span { display: block; font-size: 13px; line-height: 1.3; margin-top: 4px; color: var(--muted); }
 .step.now span, .step.held span { color: var(--chalk); font-weight: 700; }
 .vrow { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
 .vrow:first-child { border-top: 0; padding-top: 0; }
 .vrow:last-child { padding-bottom: 0; }
-.vthumb { position: relative; width: 80px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), var(--panel-2)); display: grid; place-items: center; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.vthumb { position: relative; width: 80px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), var(--panel-2)); display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 800; letter-spacing: .06em; }
 .vthumb.short { aspect-ratio: auto; height: 45px; }
 .vthumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .vrow p { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; }
@@ -293,17 +296,17 @@ article.case.done { opacity: .7; }
 .mode b { font-size: 15px; } .mode em { font-style: normal; color: var(--muted); font-size: 13px; } .mode span { font-size: 13px; color: var(--muted); }
 /* more */
 details.fold { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
-details.fold > summary { min-height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; font-weight: 650; }
+details.fold > summary { min-height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; font-weight: 650; font-size: 15px; }
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary svg { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
 details.fold[open] > summary svg { transform: rotate(180deg); }
 details.fold > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 13px; }
 details.fold > .in { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px; }
-details.inline > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--accent); font-weight: 650; font-size: 14px; list-style: none; }
+details.inline > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--accent); font-weight: 650; font-size: 15px; list-style: none; }
 details.inline > summary::-webkit-details-marker { display: none; }
 details.inline > summary svg { width: 16px; height: 16px; transition: transform .15s; }
 details.inline[open] > summary svg { transform: rotate(180deg); }
-.sub { margin: 8px 0 0; font-size: 14px; font-weight: 750; }
+.sub { margin: 8px 0 0; font-size: 15px; font-weight: 750; }
 .note-line { color: var(--muted); font-size: 13px; margin: 0; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
 .switch-row:first-child { border-top: 0; }
@@ -322,14 +325,15 @@ textarea.box { width: 100%; min-height: 96px; border-radius: 12px; border: 1px s
 .event .light { margin-top: 7px; }
 .event p { margin: 0; font-size: 14px; }
 .empty { color: var(--muted); font-size: 14px; margin: 0; }
-.foot { text-align: center; color: var(--muted); font-size: 12px; margin: 32px 0 0; }
+.foot { text-align: center; color: var(--muted); font-size: 13px; margin: 32px 0 0; }
 /* the jump bar */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
-nav.tabs button { min-height: 56px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 650; cursor: pointer; position: relative; }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }      /* JOB 23 Part 4: as many columns as tabs shown (four or five) */
+nav.tabs button { min-height: 56px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 650; cursor: pointer; position: relative; min-width: 0; }
+nav.tabs button[hidden] { display: none; }      /* JOB 23 Part 4: a tab the snapshot does not offer is not drawn (display:flex beat the hidden attribute) */
 nav.tabs button svg { width: 22px; height: 22px; }
 nav.tabs button[aria-current="true"] { color: var(--accent); }
-nav.tabs .dot { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--grimm); color: #FFFFFF; font-size: 11px; line-height: 18px; font-weight: 800; }
+nav.tabs .dot { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--grimm); color: #FFFFFF; font-size: 13px; line-height: 20px; font-weight: 800; }
 /* overlays */
 .scrim { position: fixed; inset: 0; background: rgba(4,6,10,.6); z-index: 40; display: none; }
 .scrim.on { display: block; }
@@ -375,7 +379,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
   .wrap { max-width: 1240px; padding: 24px 32px; }
   body { padding-bottom: 32px; }
   nav.tabs { position: sticky; top: 0; bottom: auto; left: auto; right: auto; max-width: none; margin: 0 0 24px; border: 1px solid var(--glass-line); border-radius: 24px; }
-  nav.tabs .in { max-width: none; grid-template-columns: repeat(4, 1fr); }
+  nav.tabs .in { max-width: none; }
   nav.tabs button { flex-direction: row; gap: 8px; font-size: 14px; min-height: 52px; }
   #home.on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   #home.on > .blk { grid-column: 1; } #home.on > .b-needs { grid-column: 2; grid-row: 1 / span 4; }
@@ -386,6 +390,29 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
   nav.tabs .dot { position: static; margin-left: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* JOB 23: the one "Needs you" list - a plain title, three plain lines, the buttons on the row */
+.nd { border: 1.5px solid var(--accent); border-radius: 16px; padding: 12px; background: var(--panel); gap: 8px; min-width: 0; }      /* JOB 23 Part 4: the list as one panel */
+.nd .sec-head h2 { font-size: 17px; letter-spacing: .02em; text-transform: none; color: var(--chalk); }
+.nd .sec-head { display: flex; align-items: baseline; gap: 8px; }
+.nd .sec-head .nd-count { background: var(--accent); color: var(--ink); font-weight: 800; border-radius: 99px; padding: 0 9px; font-size: 14px; }      /* DUET dash 23 mend 2: ink on the pill; the rule outranks .sec-head span, which drew the digit pale (muted, 13 px) */
+.nd-note { margin-left: auto; color: var(--muted); font-size: 13px; }
+.nd-row { background: var(--panel-2); border-radius: 12px; padding: 12px; margin-top: 0; min-width: 0; overflow-wrap: anywhere; }
+.nd-row.urgent { border-left: 3px solid var(--grimm); }
+.nd-row.done { opacity: .75; }
+.nd-row h3 { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+.nd-line { font-size: 14px; margin: 4px 0 0; display: grid; grid-template-columns: 104px 1fr; column-gap: 6px; }
+.nd-line b { color: var(--muted); font-weight: 600; }
+.nd-line span { min-width: 0; overflow-wrap: anywhere; }
+.nd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.nd-btns .btn { min-height: 44px; max-width: 100%; white-space: normal; flex: 1 1 auto; }
+.nd-rule { color: var(--muted); font-size: 13px; margin: 9px 0 0; }
+.nd-more summary { color: var(--muted); font-size: 15px; margin-top: 8px; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.nd-more p { font-size: 14px; white-space: pre-line; margin: 4px 0 0; }
+.nd-info { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
+.nd-info h2 { font-size: 15px; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
+.nd-info ul { padding: 0; margin: 0; }
+.nd-info li { font-size: 14px; margin: 6px 0 0 16px; }
 </style>
 </head>
 <body>
@@ -420,6 +447,14 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         More
       </button>
+      <button data-tab="growth" aria-current="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l5-5 4 4 6-7"/></svg>
+        Growth
+      </button>
+      <button data-tab="settled" aria-current="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+        Settled
+      </button>
     </div>
   </nav>
   <main id="view" aria-live="polite">
@@ -427,6 +462,8 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
     <section class="part view cols" id="videos" aria-label="Videos"></section>
     <section class="part view cols" id="money" aria-label="Money"></section>
     <section class="part view cols" id="more" aria-label="More"></section>
+    <section class="part view cols" id="growth" aria-label="Growth"></section>
+    <section class="part view cols" id="settled" aria-label="Settled"></section>
   </main>
   <p class="foot" id="foot"></p>
 </div>
@@ -563,6 +600,20 @@ const DEMO = {
 DEMO.money.whatsapp = { spent: 6, cap: 100, templates: 6, replies: 14, free_left: 986, src: "Cost_Log (item whatsapp)" };
 DEMO.money.machine = { line: "Machine time (GitHub): USD 4.12 of 12.00 used this month. The clock and your taps need about USD 5.30 more until 1 Jan. At this pace it lasts the month.", tag: "", src: "GitHub Actions job times, counted by the pipeline" };
 DEMO.money.treasury = { note: "The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you." };
+DEMO.needs = [      // JOB 23: the one list in his order - the picture he approved: two rows, two information lines (a file:// view shows it)
+  { id: "d-hold", kind: "contract_hold", rank: 1, title: "'The Day the Moon Fell Into the Sea' is held by a check", tap: "Rewrite or Approve anyway or Discuss",
+    cost: "Fix or Rewrite uses a little of the month's money; the other answers cost nothing", leave: "the video stays where it is; nothing goes out", due: iso(now + 20 * H), created: iso(now - 40 * MIN),
+    verbs: { "Rewrite": "ACT|d-hold|0", "Approve anyway": "ACT|d-hold|1", "Discuss": "ACT|d-hold|2" }, links: [],
+    text: "'The Day the Moon Fell Into the Sea' is held at the script check: nothing goes public. It did not pass: two numbers are shown that the voice never says." },
+  { id: "d-short", kind: "special_ready", rank: 2, title: "'Rain That Falls Upwards' is ready", tap: "Approve or Remake", cost: "Approve costs nothing; Remake makes a new one from the month's money",
+    leave: "it is posted by itself in 6 hours", due: iso(now + 6 * H), created: iso(now - 2 * H), verbs: { "Approve": "ACT|d-short|0", "Remake": "ACT|d-short|1" }, links: [] } ];
+DEMO.info = [
+  { id: "d-i1", kind: "pipeline_stop", text: "Production paused for one hour: a health check failed and is being retried.", at: iso(now - 20 * MIN), links: [] },
+  { id: "d-i2", kind: "budget_pct", text: "Budget: 40% of this month's money is used, on pace.", at: iso(now - 20 * H), links: [] } ];
+DEMO.settled = [
+  { id: "d-s1", kind: "build_ready", title: "A change to the pipeline is ready", why: "closed by itself: merged on GitHub", at: iso(now - 5 * H) },
+  { id: "d-s2", kind: "model_new", title: "A newer model appeared", why: "closed by itself: the newer version is already in use", at: iso(now - 30 * H) },
+  { id: "d-s3", kind: "pick", title: "Pick the cover for The Day the Moon Came 10 km Closer", why: "you answered B", at: iso(now - 26 * H) } ];
 
 /* ------------------------------------------------------------------ API adapter */
 const API = {
@@ -642,13 +693,31 @@ function dateWord(d) {      // a calendar date as he reads it: "12 Dec"
   try { return new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }); }
   catch (e) { return String(d || ""); }
 }
+/* JOB 23 Part 3: plain words - no Settings cell's name, version date, pull request number or source line on any text he reads.
+   The senders' own words stay; only these tokens are put in plain words, on the drawn text (never inside a tag, an address or his own typing). */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const PR_TALK = /\b(?:merg(?:e|es|ed|ing)|reject(?:ed)?|pull request)\b|\b(?:change|closed)\s+#\d/i;      // DUET dash 23 mend 4: a text that speaks of a pull request - the build card ("It merges by itself"), his Merge / Reject replies ("closed #41"); never "The #1 Reason", "Episode #12"
+function plainWords(t) {
+  return String(t == null ? "" : t)
+    .replace(/\s*\((?:Settings|Setting|cells?):[^()]*\)/g, "")                                             // "(Settings: the wide lanes' cells)" - a source note
+    .replace(/\bthe cost model(?:'|&#39;)s credit lines\b/g, "your credit lines").replace(/\bcost model(?:'|&#39;)s\b/g, "cost plan's")
+    .replace(/\b(?:whatifs|tools|tests|docs)\/[\w\/.-]*|\b\w+\.py\b/g, "the pipeline's code")
+    .replace(/\b[A-Z][a-z]+(?:_[A-Z0-9][A-Za-z0-9]*)+\b/g, "the pipeline's records")                            // a tab of the Sheet: Cost_Log, Run_Log
+    .replace(/\b[A-Z][A-Z0-9]+_ON\b/g, "its switch").replace(/\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\b/g, "a setting")   // a Settings cell
+    .replace(/\b(20\d\d)-(\d\d)-(\d\d)\b(?!T\d)/g, (m, y, mo, d) => (+mo >= 1 && +mo <= 12 ? `${+d} ${MON[+mo - 1]} ${y}` : m))       // a version date
+    .replace(/\b(?:pull request|PR)\s*#?\s*\d+\b/gi, "the change").replace(/(?<![&\w])#\d+\b/g, (m, at, all) => (PR_TALK.test(all) ? "the change" : m))      // a pull request's number (never an &#39; entity); a bare "#12" only where the text speaks of a merge
+    .replace(/\b(the pipeline's (?:records|code))(?:(?:,| and) \1)+/g, "$1");
+}
+function plainHTML(html) {    // the drawn text only: between tags, never inside one, never in his own typing (a textarea, the text of his inputs: data-own)
+  return String(html).split(/(<textarea\b[\s\S]*?<\/textarea>|<span data-own>[^<]*<\/span>)/i).map((part, i) => i % 2 ? part : part.replace(/>([^<]+)</g, (m, t) => ">" + plainWords(t) + "<")).join("");
+}
 function toast(msg, ms = 2600) {
-  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  const t = $("#toast"); t.textContent = plainWords(msg); t.classList.add("on");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), ms);
 }
 function confirmSheet(title, body, okLabel) {
   return new Promise(res => {
-    $("#sheetTitle").textContent = title; $("#sheetBody").textContent = body; $("#sheetOk").textContent = okLabel;
+    $("#sheetTitle").textContent = plainWords(title); $("#sheetBody").textContent = plainWords(body); $("#sheetOk").textContent = okLabel;
     $("#scrim").classList.add("on"); $("#sheet").classList.add("on"); $("#sheetOk").focus();
     const done = v => { $("#scrim").classList.remove("on"); $("#sheet").classList.remove("on"); $("#sheetOk").onclick = $("#sheetCancel").onclick = $("#scrim").onclick = null; res(v); };
     $("#sheetOk").onclick = () => done(true); $("#sheetCancel").onclick = () => done(false); $("#scrim").onclick = () => done(false);
@@ -847,17 +916,48 @@ function needRow(it) {
   return nrow(c.id, (c.kind === "held" || c.kind === "expiry" ? "urgent" : "") + (two && !ruled[c.id] ? " two" : ""), headOf(c)[0], sub, main, ruled[c.id]);
 }
 function alarmPart() {
+  if (Array.isArray(S.needs)) return "";       // JOB 23: an alarm with a tap is first in "Needs you"; one with none is under "For your information"
   const al = S.alarms || [];
   return al.length ? `<div class="blk b-alarm"><div class="sec-head"><h2>Alarm</h2><span>${al.length} open</span></div>${al.map(alarmRow).join("")}</div>` : "";
 }
+const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
+function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
+  const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
+  if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
+  const links = (n.links || []).filter(u => /^https:\/\//.test(u));
+  const btns = n.kind === "pick" ? `<button class="btn primary" data-expand="${esc(n.id)}" aria-expanded="false">Pick a cover</button>`
+    : (b ? rechargeLink(b) + `<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button>`
+      : links.map(u => `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("") + verbButtons(n));
+  const whole = n.text && n.text !== n.title ? `<details class="nd-more"><summary>Read the whole card</summary><p>${esc(n.text)}</p></details>` : "";
+  return `<article class="nd-row ${n.rank === 1 ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(n.id)}">
+    <h3>${esc(n.title)}</h3>
+    <p class="nd-line"><b>Your tap:</b><span>${esc(n.tap)}</span></p>
+    <p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>
+    <p class="nd-line"><b>If you leave it:</b><span>${esc(n.leave)}</span></p>
+    ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : `<div class="nd-btns">${btns}</div>`}
+    ${b && funding === b.id ? fundBox(b) : ""}
+    ${whole}
+  </article>`;
+}
+function infoPart() {        // JOB 23: what he may like to know, with nothing to tap - five at most, newest first
+  const info = Array.isArray(S.info) ? S.info : [];
+  return info.length ? `<div class="blk nd-info" id="info"><h2>For your information - no tap</h2><ul>${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul></div>` : "";
+}
 function needsPart() {
+  if (Array.isArray(S.needs)) {
+    const items = S.needs;
+    return `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">only what your tap changes</span></div>
+      ${items.length ? items.map(planRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}
+      <p class="nd-rule">${NEED_RULE}</p></div>` + infoPart();
+  }
   const items = needItems(), open = items.filter(i => !(i.c && ruled[i.c.id])).length;
   return `<div class="blk b-needs" id="needs"><div class="sec-head"><h2>Needs you</h2><span>${open ? open + " waiting" : "All clear"}</span></div>
     ${items.length ? items.map(needRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}</div>`;
 }
 function glancePart() {      // four tiles, each one tap from its view
-  const items = needItems(), al = S.alarms || [], open = al.length + items.filter(i => !(i.c && ruled[i.c.id])).length;
-  const first = al.length ? headOf({ title: al[0].title, why: al[0].text })[0] : items.length ? (items[0].bal ? balHead(items[0].bal) : headOf(items[0].c)[0]) : "";
+  const items = needItems(), al = S.alarms || [], one = Array.isArray(S.needs);
+  const open = one ? S.needs.length : al.length + items.filter(i => !(i.c && ruled[i.c.id])).length;
+  const first = one ? (S.needs.length ? S.needs[0].title : "") : al.length ? headOf({ title: al[0].title, why: al[0].text })[0] : items.length ? (items[0].bal ? balHead(items[0].bal) : headOf(items[0].c)[0]) : "";
   const head = (view, anchor, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="${anchor}">${word}${ICON.right}</a>`;
   const needs = `<div class="glance ${open ? "hot" : ""}" data-go="home" data-anchor="needs">${head("home", "needs", "Needs you")}
     ${open ? `<b class="gbig">${open}</b><span class="gline">${esc(first)}</span>` : `<b class="gbig">${ICON.check}</b><span class="gline muted">Nothing waits. The safe defaults run.</span>`}</div>`;
@@ -962,7 +1062,18 @@ function publishedTile(head) {   // JOB 4 (b): what went out and how it did - th
   return `<div class="glance wide" id="published" data-go="videos" data-anchor="recent">${head("videos", "recent", "Published")}
     ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
 }
-function partHome() { return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines(); }
+function homeHealth() {      // JOB 23: Home shows health only when it is NOT a green light (failed, missing, old, a run failed) or the pipeline is paused; the full card heads Settled
+  const hs = healthState(), paused = (S.engine || {}).status === "paused";
+  if (hs.k === "ok" && !paused) return "";
+  return `<div class="blk"><div class="card status" id="home-health">
+    ${hs.k === "ok" ? "" : `<p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>`}
+    ${paused ? `<p class="fact">Paused: nothing new is made or released until you resume.</p>` : ""}
+    <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
+}
+function partHome() {
+  if (FIVE()) return needsPart() + homeHealth() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>`;      // JOB 23: the list, the information lines, four tiles; writing one tap away (the status card, Pause with it, heads Health and controls in Settled: the picture's Home)
+  return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
+}
 
 /* ------------------------------------------------------------------ Videos */
 function partVideos() {
@@ -991,7 +1102,7 @@ function partVideos() {
       ${slots.length ? `<p class="small muted" style="margin:16px 0 0">Then</p><div class="chips">${slots.map(s => `<span class="chip">${esc(when(s.at))}</span>`).join("")}</div>` : ""}</div></div>
     <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
       ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
-    ${guard("channel", channelPart)}${guard("goal", goalPart)}`;
+    ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;      // JOB 23 Part 2: the plan here; goal and channel in Growth
 }
 
 /* ------------------------------------------------------------------ Money */
@@ -1172,10 +1283,10 @@ function planFold() {
     ${pg.length ? `<p class="sub">Notes from the pipeline</p>${pg.map(openRow).join("")}` : ""}
     <p class="sub">Calendar (India time)</p>${listOr(slots, "No slot is planned yet.")}${noteLines(P)}`);
 }
-function inputsFold() {
+function inputsFold() {      // DUET dash 23 mend 4: the text of each input is his own, drawn as he typed it (data-own: plainHTML leaves it alone)
   const ins = S.inputs || [];
   const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med" }[v] || "");
-  const rows = ins.map(i => `<div class="li"><p>${esc(i.text)}<br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
+  const rows = ins.map(i => `<div class="li"><p><span data-own>${esc(i.text)}</span><br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
       <small>${esc(i.channel || "")}${i.at ? DOT + esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
   return fold("inputs", "Your inputs", plural(ins.length, "input"), listOr(rows, "Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered."));
 }
@@ -1186,12 +1297,54 @@ function healthFold() {
   return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
 }
 function partMore() {
+  if (FIVE()) return "";      // JOB 23 Part 2: More is split into Videos, Growth and Settled (no element is drawn twice)
   return `<div class="blk">${healthCard()}</div><div class="blk">${controlsCard()}</div><div class="blk">${boxCard()}</div>`
     + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
 }
 
+/* ------------------------------------------------------------------ JOB 23 Part 2: Growth, Settled and Home's four tiles */
+const FIVE = () => !!(S && Array.isArray(S.needs));      // the snapshot carries the one list (Settings: the list's switch) - then five tabs, else the older four
+function partGrowth() {       // goal, channel and what the channel learned
+  if (!FIVE()) return "";
+  return guard("goal", goalPart) + guard("channel", channelPart) + `<div class="blk"><div class="sec-head"><h2>What was learnt</h2><span>one tap each</span></div>` + learningFold() + labFold() + `</div>`;
+}
+const settledRows = () => (Array.isArray(S.settled) ? S.settled : []).filter(r => r && r.why !== "for your information");
+function partSettled() {      // what was decided or closed, newest first, with how; then his inputs and the box; health and controls folded at the end
+  if (!FIVE()) return "";
+  const all = (Array.isArray(S.settled) ? S.settled : []).filter(Boolean), done = settledRows(), old = all.filter(r => r.why === "for your information");
+  const row = r => `<div class="li"><p>${esc(r.title || "")}<br><small>${esc(cap(r.why || ""))}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p><span class="tag ${r.why === "for your information" ? "" : "high"}">${r.why === "for your information" ? "Note" : ICON.check + "Closed"}</span></div>`;
+  return `<div class="blk" id="closed"><div class="sec-head"><h2>Settled</h2><span>the last 7 days</span></div>
+      <div class="card">${listOr(done.map(row), "Nothing was settled in the last 7 days.")}</div>
+      ${old.length ? fold("oldinfo", "Older information", plural(old.length, "line"), listOr(old.map(row), "")) : ""}${decidedFold()}${inputsFold()}</div>
+    <div class="blk" id="box">${boxCard()}</div>
+    <div class="blk" id="status"><div class="sec-head"><h2>Health and controls</h2><span>one tap each</span></div><div class="b-status">${statusCard()}</div>${fold("health", "Health", healthState().head, healthCard())}${fold("controls", "Controls", "pause, switches, undo", controlsCard())}${healthFold()}</div>`;
+}
+function tilesPart() {        // four tiles, each one tap from its view
+  const head = (view, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="">${word}${ICON.right}</a>`;
+  const v = S.videos || {}, mo = v.month || {}, nx = v.next || null, nr = (S.engine || {}).next_release || {};
+  const of = (x, w) => x && known(x.plan) ? `${known(x.done) ? x.done : 0}<small class="muted"> of ${x.plan} ${w}</small>` : "";
+  const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso } : null);
+  const vids = `<div class="glance" data-go="videos" data-anchor="">${head("videos", "Videos")}
+    <b class="gtwo">${[of(mo.long, "long videos"), of(mo.shorts, "Shorts")].filter(Boolean).join("<br>") || `<small class="muted">no plan read yet</small>`}</b>
+    <span class="gline muted">${n ? "Next: " + (n.kind === "short" ? "a Short" : "a long video") + (n.slot ? ", " + esc(when(n.slot)) : "") : "Nothing is scheduled yet"}</span></div>`;
+  const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
+  const low = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
+  const money = `<div class="glance ${low.length ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "Money")}
+    <b class="gbig">${spent != null ? inr(spent) : "-"}${capv ? `<small class="muted"> of ${inr(capv)}</small>` : ""}</b>
+    <span class="gline ${low.length ? "" : "ok"}">${low.length ? esc(low.map(b => b.name + (b.state === "EMPTY" ? " has run out" : " runs low")).join("; ")) : balRows().length ? "All balances are enough" : "Balances come with the next reading"}</span></div>`;
+  const g = S.goal || {}, bars = (Array.isArray(g.bars) ? g.bars : []).filter(b => b && typeof b === "object");
+  const grow = `<div class="glance" data-go="growth" data-anchor="">${head("growth", "Growth")}
+    <b class="gbig">${known(g.days_left) ? `${g.days_left}<small class="muted"> days left</small>` : "-"}</b>
+    <span class="gline muted">${bars.length ? esc(bars.map(b => b.label).filter(Boolean).join(", ")) : "The goal comes with the first daily reading"}</span></div>`;
+  const sr = settledRows();
+  const sett = `<div class="glance" data-go="settled" data-anchor="">${head("settled", "Settled")}
+    <b class="gbig">${sr.length}<small class="muted"> in 7 days</small></b>
+    <span class="gline muted">${sr.length ? esc(sr.slice(0, 2).map(r => r.title).join(". ")) + (sr.length > 2 ? ". " + plural(sr.length - 2, "more") : "") : "Nothing closed in the last 7 days"}</span></div>`;
+  return `<div class="blk b-glance"><div class="glance-grid">${vids}${money}${grow}${sett}</div></div>`;
+}
+
 /* ------------------------------------------------------------------ render */
-const PART = { home: partHome, videos: partVideos, money: partMoney, more: partMore };
+const PART = { home: partHome, videos: partVideos, money: partMoney, more: partMore, growth: partGrowth, settled: partSettled };
 function guard(k, f) {        // a part that cannot be drawn says so; the others still show
   try { return f(); } catch (e) { return `<div class="card"><p class="empty">This part could not be drawn from the latest reading. The rest of the page is current.</p></div>`; }
 }
@@ -1199,20 +1352,24 @@ function render() {
   if (!S) return;
   const c = S.channel || {};
   $("#name").innerHTML = esc(c.name || "Mission Control") + (API.demo ? ' <span class="sample">SAMPLE</span>' : "");
-  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = guard(k, f);
-  const open = (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
+  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = plainHTML(guard(k, f));      // JOB 23 Part 3: plain words on every drawn text
+  const open = FIVE() ? S.needs.length : (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
   const dot = $("#needDot"); dot.hidden = !open; dot.textContent = open;
   const mlow = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length, md = $("#moneyDot"); md.hidden = !mlow; md.textContent = mlow;
   $("#foot").textContent = API.demo ? "SAMPLE data. Served by your relay, this page shows live numbers." : "Taps reach the pipeline in about a minute.";
   document.querySelectorAll("img[data-thumb]").forEach(i => i.addEventListener("error", () => i.remove(), { once: true }));
+  document.querySelectorAll("nav.tabs button").forEach(b => { b.hidden = !views().includes(b.dataset.tab); });      // JOB 23 Part 2: five tabs with the one list, else the older four
+  if (!views().includes(tab)) tab = tab === "more" ? "settled" : "home";
   show(tab);
 }
-const VIEWS = ["home", "videos", "money", "more"];
+const VIEWS = ["home", "videos", "money", "more", "growth", "settled"];
+const views = () => FIVE() ? ["home", "videos", "money", "growth", "settled"] : ["home", "videos", "money", "more"];
 function show(t) {            // ONE view at a time; the foot bar says which
   for (const k of VIEWS) { const e = $("#" + k); if (e && e.classList) e.classList.toggle("on", k === t); }
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === t));
 }
 function go(t, anchor) {      // a view by its name; the choice is kept in the address' # part, so a link can open a view
+  if (S && !views().includes(t)) t = t === "more" ? "settled" : "home";      // an old link to More opens Settled
   if (!VIEWS.includes(t)) t = "home";
   const moved = t !== tab; tab = t; show(t);
   try { if (location.hash !== "#" + t) history.pushState(null, "", "#" + t); } catch (e) {}

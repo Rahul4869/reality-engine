@@ -32,18 +32,20 @@ def _cadence_rows(mk):
     return [r for r in SH._rows() if not SH._followup(r) and str(r.get("ts") or "").startswith(mk)]
 
 def short_lost(mk):
-    """Shorts of the cadence of month mk that were NOT made (held at the short gate, or their job crashed): a place each. A Short that was made and
-    could not be posted is made - never made again (no video is paid twice). A winner's follow-up is outside the cadence."""
+    """Shorts of the cadence of month mk that were NOT made (held at the short gate, or their job crashed) and, LOST SHORT 15 Dec, those MADE and kept
+    back by the gate of their finished file (FILE_HELD, shorts2._file_held): such a Short is never posted, so its place is made up (the money doors of
+    the make-up decide as for any other lost place): a place each. Any other Short that was made (kept by the release rule, which his own tap can
+    still post, or not posted on a platform) is made - never made again (no video is paid twice). A winner's follow-up is outside the cadence."""
     from whatifs import shorts2 as SH
-    return sum(1 for r in _cadence_rows(mk) if SH._unmade(r))
+    return sum(1 for r in _cadence_rows(mk) if SH._unmade(r) or SH._file_held(r))      # LOST SHORT 15 Dec: a Short kept back after it was made is a lost place
 
 def short_made(mk):
     from whatifs import shorts2 as SH
-    return sum(1 for r in _cadence_rows(mk) if SH._made(r))
+    return sum(1 for r in _cadence_rows(mk) if SH._made(r) and not SH._file_held(r))      # LOST SHORT 15 Dec: a FILE_HELD Short is lost, not made
 
 def _made_first_week(mk):
     from whatifs import shorts2 as SH
-    return sum(1 for r in _cadence_rows(mk) if SH._made(r) and str(r.get("ts") or "")[8:10] <= "07")
+    return sum(1 for r in _cadence_rows(mk) if SH._made(r) and not SH._file_held(r) and str(r.get("ts") or "")[8:10] <= "07")      # LOST SHORT 15 Dec: nor in the first week's count
 
 def short_terms(now, per_w, per_m, made_month):
     """(Shorts a week, Shorts this month, the longest gap in hours or None) the cadence runs on. In the first seven days of a month the carried

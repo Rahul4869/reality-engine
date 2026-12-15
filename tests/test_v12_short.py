@@ -41,13 +41,14 @@ def _quiet(monkeypatch):
 def _bench(*premises):
     core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "premise": p, "status": "READY", "combined": 9 - i} for i, p in enumerate(premises)])
 
-def _writer(monkeypatch, first=None, fix=None):
-    """Replace what the offline writer answers (first = every variant, fix = the one fix); returns the list of keys asked."""
+def _writer(monkeypatch, first=None, fix=None, mend=None):
+    """Replace what the offline writer answers (first = every variant, fix = the one fix, mend = the gate's mend: QC MEND 15 Dec); returns the list of keys asked."""
     asked = []; real = FK.fake_reply
     def fr(key, prompt):
         asked.append(key)
         if key == "short_script" and first is not None: return json.dumps(first(prompt) if callable(first) else first)
         if key == "short_fix" and fix is not None: return json.dumps(fix(prompt) if callable(fix) else fix)
+        if key == "short_gate_mend" and mend is not None: return json.dumps(mend(prompt) if callable(mend) else mend)      # QC MEND 15 Dec
         return real(key, prompt)
     monkeypatch.setattr(FK, "fake_reply", fr); return asked
 
@@ -379,14 +380,14 @@ def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
     flawed = with_line(with_line(good(), 1, "By breakfast two cups and three plates have slid off the table. Subscribe for more."), 3, "So tonight, do you sleep?")
-    _writer(monkeypatch, first=flawed, fix=flawed)                                             # the writers' one fix does not repair it
+    _writer(monkeypatch, first=flawed, fix=flawed, mend=flawed)                                # the writers' fixes do not repair it - QC MEND 15 Dec: nor do the gate's two mends
     paid = []; monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("still"))
     sent = []; rsend = NT.send; monkeypatch.setattr(NT, "send", lambda kind, *a, **k: (sent.append(kind), rsend(kind, *a, **k))[1])
     r = SH.run(force=True, now=T0)
     assert r["ok"] is False and r["held"] and set(r["failed"]) == {"short_plain", "short_shape"} and r["premise"] == MOON and paid == [] and sent == []
     row = st.rows("Specials")[-1]; assert row["status"] == "HELD (short_plain, short_shape)" and row["format"] == "S1" and row["yt_id"] == ""
     ses = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions")]
-    assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok")]          # D14 never made it
+    assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok")] + [("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok")] * SH.GATE_MEND_TRIES          # D14 never made it - QC MEND 15 Dec (a pin moved to the new truth): the gate's two mends ran the whole road again, still held
     memos = MEM.find(type="problem_memo", from_dept="D8"); assert sorted(m["body"]["check"] for m in memos) == ["short_plain", "short_shape"]
     assert all(m["to_depts"] == ["D13"] and m["episode_id"] == "" and m["status"] not in ("resolved", "rejected") for m in memos)
     assert SH.history() == [] and not st.rows("Video_Features")                                # a held Short is no part of what was made

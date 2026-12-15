@@ -1,7 +1,7 @@
 """Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). See docs/CURRENT/SYSTEM.md."""
 # TOOLS S1 (Fable desk e60af892, 11 Dec 2026; his item 629): every moving clip the pipeline buys from fal (a Short's clips, a long video's
 # clips) is heard by the model of cell FAL_CLIP_SOUND_MODEL (fal-ai/mmaudio-v2; its fal page read 11 Dec 2026: video_url, prompt, negative_prompt,
-# seed, num_steps 4-50 (25), duration 1-30 s (8), cfg_strength 0-20 (4.5); it returns {"video": {"url", "content_type", "file_name",
+# seed 0-65535 (the model's own refusal, 15 Dec 2026), num_steps 4-50 (25), duration 1-30 s (8), cfg_strength 0-20 (4.5); it returns {"video": {"url", "content_type", "file_name",
 # "file_size"}} - the clip with its sound on it; USD 0.001 a second; commercial use permitted). The sound track is taken with ffmpeg, kept by the
 # clip's own hash (never bought twice) and laid UNDER the voice: CLIP_SOUND_UNDER_DB under its speaking level, CLIP_SOUND_DUCK_DB lower under
 # every spoken word, in place of the code-made place texture for the seconds it lasts (the rise, the hit, the music, the accents stay). Any
@@ -45,8 +45,9 @@ def prompt(seen):
 
 
 def args(url, text, sec, seed):
-    """The request body, field by field as the model's fal page names them."""
-    return {"video_url": url, "prompt": prompt(text), "negative_prompt": NEG, "seed": int(seed), "num_steps": STEPS,
+    """The request body, field by field as the model's fal page names them. QC MEND 15 Dec: the seed SENT is the clip's seed folded into 0-65535
+    (the one place both requests pass through - by the clip's fal address and by upload); the clip's key and its kept sound are unchanged."""
+    return {"video_url": url, "prompt": prompt(text), "negative_prompt": NEG, "seed": int(seed) % 65536, "num_steps": STEPS,      # QC MEND 15 Dec: the model refused every seed over 65535
             "duration": round(min(MAX_S, max(MIN_S, float(sec))), 2), "cfg_strength": CFG}
 
 
@@ -115,6 +116,19 @@ def loud(path):
     return bool(len(x)) and float(np.sqrt(np.mean(np.square(x)))) > SILENT_RMS
 
 
+SEED_MAX = 65535             # QC MEND 15 Dec: the model's own limit of a request's seed (its refusal of 15 Dec 2026: "less than or equal to 65535")
+
+
+def _fake_refusal(body):
+    """QC MEND 15 Dec: THE OFFLINE STAND-IN REFUSES AS THE MODEL DOES - a request whose seed is not a whole number in 0-SEED_MAX raises what
+    media.fal_run raises on the model's answer 422 (fal result 422, its own words), before any row is written (fal bills no refused request). None = taken."""
+    s = body.get("seed")
+    if isinstance(s, int) and not isinstance(s, bool) and 0 <= s <= SEED_MAX: return None
+    kind, msg = (("less_than_equal", f"Input should be less than or equal to {SEED_MAX}") if isinstance(s, int) and s > SEED_MAX else
+                 ("greater_than_equal", "Input should be greater than or equal to 0") if isinstance(s, int) else ("int_type", "Input should be a valid integer"))
+    raise RuntimeError(f'fal result 422: {{"detail":[{{"type":"{kind}","loc":["body","seed"],"msg":"{msg}","input":{s!r}}}]}}')
+
+
 def _fake_reply(part, a, sec, text, seed, path):
     """THE OFFLINE REPLY, shaped as the page documents it: the clip's picture with a sound track on it (the place's texture its words suggest and a
     few soft events), and {"video": {"url", "content_type", "file_name", "file_size"}}. Nothing is bought."""
@@ -162,6 +176,7 @@ def _buy(clip, a, sec, text, seed, ep, tmp):
     reply = os.path.join(tmp, f"reply_{a:.0f}.mp4"); rowed = False
     try:
         if FAKE:
+            _fake_refusal(args(clip, text, sec, seed))                    # QC MEND 15 Dec: the request as it would be SENT - refused as the model refuses it, before its row
             cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), 0.0, ep); rowed = True      # offline: the seconds that WOULD be paid, without a rupee
             out = _fake_reply(clip, a, sec, text, seed, reply + ".fake.mp4")
         else:

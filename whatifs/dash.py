@@ -332,6 +332,101 @@ def _alarms(two):
              "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 
+INFO_MAX = 5      # JOB 23: "For your information - no tap" shows this many rows, newest first; older ones are under Settled
+SETTLED_DAYS = 7      # JOB 23: Settled lists what closed in this many days, newest first
+
+def _act_verbs(r):
+    """The taps an open row offers on the page: {label: "ACT|<id>|<i>"}; a Merge card's own two; none once its deadline passed (a protective row keeps them)."""
+    from whatifs import notify as NT
+    if NT.tap_gone(r): return {}
+    if r.get("kind") == "build_ready":
+        n = (re.search(r"#(\d+)", r.get("text", "")) or [None, ""])[1]
+        return {"Merge now": f"MERGE|{n}", "Reject": f"REJECT|{n}"} if n else {}
+    try: btns = json.loads(r.get("buttons") or "[]")
+    except Exception: btns = []
+    return {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
+
+def asks_him(r):
+    """JOB 23 (the entry rule of "Needs you"): an open row, not settled (not past its lapse), of a kind that is his to decide (never the pipeline's own
+    decisions or the desk's memos), that carries a tap that changes something or the one link he must act on."""
+    from whatifs import notify as NT, plain as PL
+    k = r.get("kind")
+    if r.get("status") not in ("OPEN", "QUEUED") or NT.stale(r) or NT.klass(k) == NT.INFORM or k in ("title_pick", "sheets_review"): return False
+    if NT.tap_gone(r): return False
+    return PL.changes(r) or (k in PL.BY_LINK and bool(_links(r)))
+
+def _need_row(r):
+    from whatifs import plain as PL
+    kind = "merge" if r.get("kind") == "build_ready" else r.get("kind")
+    w = PL.words(r)
+    return {"id": r["id"], "kind": kind, **w, "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
+
+def _needs_list(two):
+    """JOB 23 (PART 1): the ONE "Needs you" list - every row `asks_him` lets in, the dashboard's own cover and portrait cards, and a balance that is
+    EMPTY or LOW - each with its plain words (whatifs/plain.py) and its buttons, in his order: what stops videos now, a made video waiting for his
+    Approve (soonest first), money that will stop videos (by its date), any other choice with a deadline (soonest first), choices with none."""
+    from whatifs import plain as PL
+    if not two or not S("NEEDS_LIST_ON", bool): return None
+    out = []
+    rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
+    shown = {b["id"] for b in bal}
+    for r in store().rows("Owner_Actions"):
+        if not asks_him(r): continue
+        if r.get("kind") == "recharge" and {"anthropic": "claude"}.get(str(r.get("dedupe_key") or "").split("|", 1)[-1], str(r.get("dedupe_key") or "").split("|", 1)[-1]) in shown: continue      # its balance row says it, with the recharge link
+        out.append(_need_row(r))
+    for c in _docket():
+        if c.get("kind") not in ("pick", "sheets"): continue
+        w = PL.words({"kind": c["kind"], "default_label": c.get("default_label"), "default_at": c.get("default_at"), "episode_id": str(c["id"])[5:] if c["kind"] == "pick" else ""})
+        if c["kind"] == "sheets": w["title"] = c["title"]
+        out.append({"id": c["id"], "kind": c["kind"], **w, "due": c.get("default_at") or "", "created": "", "verbs": c.get("verbs") or {}, "links": [], "card": c})
+    for b in bal:
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait")
+        out.append({"id": "bal:" + b["id"], "kind": "balance", **w, "due": b.get("until") or "", "created": "", "verbs": {}, "links": [b["url"]] if b.get("url") else [], "fund": b["id"], "state": b["state"]})
+    return sorted(out, key=lambda x: (x["rank"], x["due"] or "9999", x["created"]))
+
+def _info_list(two, needs):
+    """JOB 23: "For your information - no tap" - his open rows that ask nothing (no tap that changes something), newest first, at most INFO_MAX (an
+    alarm or a held video among them always shows); never the pipeline's own decisions or the desk's memos. Returns (shown, older)."""
+    from whatifs import notify as NT
+    if needs is None: return None, []
+    ids = {n["id"] for n in needs}; rows = []
+    for r in store().rows("Owner_Actions"):
+        k = r.get("kind")
+        if r.get("status") not in ("OPEN", "QUEUED") or r["id"] in ids or NT.stale(r) or k in NT.STANDING_KINDS or k in ("title_pick", "sheets_review"): continue
+        if NT.klass(k) == NT.INFORM and NT.group(k) in ("decided", "inputs"): continue
+        if r.get("kind") == "recharge" and asks_him(r): continue                    # its balance row is in the list
+        rows.append(r)
+    rows.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
+    must = [r for r in rows if NT.klass(r.get("kind")) in (NT.ALARM, NT.HOLD)]
+    shown = (must + [r for r in rows if r not in must])[:max(INFO_MAX, len(must))]
+    shown.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
+    item = lambda r: {"id": r["id"], "kind": r.get("kind"), "text": _text(r, 200) + (" " + NT.overdue_words(r) if NT.overdue(r) else ""), "at": r.get("created") or "", "links": _links(r)}
+    return [item(r) for r in shown], [item(r) for r in rows if r not in shown]
+
+def _settle_reason(r):
+    """How Settled names what closed a row: his tap and where, his silence, or the matter settled by itself."""
+    from whatifs import notify as NT
+    st, ch, ans = r.get("status"), str(r.get("channel") or ""), str(r.get("answer") or "")
+    if st == "DEFAULTED": return NT.ran_label(r)
+    if st in ("LAPSED", "EXPIRED") or ch in ("self", "lapse", ""): return ans or "its time ended"
+    try: lab = next((str(l) for l, v in json.loads(r.get("buttons") or "[]") if str(v).strip().upper() == ans.strip().upper()), "")
+    except Exception: lab = ""
+    said = f" {lab}" if lab else ""
+    return {"dash": f"you tapped{said}", "sheet": "you answered in your Sheet"}.get(ch, f"you answered{said}")
+
+def _settled_list(two, older, now=None):
+    """JOB 23: "Settled" - every row closed in the last SETTLED_DAYS days by any route (his tap on any screen, his silence, the matter settled by
+    itself), newest first, each with its reason; then the information rows older than the newest INFO_MAX."""
+    from whatifs import notify as NT, plain as PL
+    if older is None or not two: return None
+    since = ((now or now_utc()) - dt.timedelta(days=SETTLED_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ"); out = []
+    for r in store().rows("Owner_Actions"):
+        if r.get("status") in ("OPEN", "QUEUED") or str(r.get("answered_at") or "") < since or r.get("kind") in NT.INFORM_KINDS: continue
+        if NT.klass(r.get("kind")) == NT.INFORM and NT.group(r.get("kind")) == "inputs": continue
+        out.append({"id": r["id"], "kind": r.get("kind"), "title": PL.words(r)["title"] if NT.klass(r.get("kind")) != NT.INFORM else _text(r, 90), "why": _settle_reason(r), "at": r.get("answered_at") or ""})
+    out.sort(key=lambda x: x["at"], reverse=True)
+    return out[:40] + [{"id": i["id"], "kind": i["kind"], "title": i["text"], "why": "for your information", "at": i["at"]} for i in older[:20]]
+
 def _groups(two, now=None):
     """The eight groups of the morning message (`notify.GROUPS`), each its newest 20 rows by `notify.group_rows` - the rows WhatsApp's groups show.
     A row shows 300 characters of its text; PATCH2 O2: an idea row shows, whole, the words its "Build it" tap builds (`_builds`, else its own text)."""
@@ -542,6 +637,9 @@ def build_snapshot():
                          "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
             "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
             "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
+    needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)
+    info, older = _info_list(on, needs)
+    snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)
@@ -1019,6 +1117,15 @@ def _videos():
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"}}
 
+def github_state(r):
+    """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for
+    machine time now; LOW when what is left is under the clock's share until the month renews; else OK. A "held" message sent earlier this month no
+    longer keeps it EMPTY (the once-a-month rule for the messages themselves stays in machine_time)."""
+    try: waiting = bool(json.loads(S("MACHINE_HELD_BUILDS") or "[]"))
+    except Exception: waiting = False
+    if r["left"] <= 0 or waiting: return "EMPTY"
+    return "LOW" if r["left"] < float(r.get("reserve") or 0.0) else "OK"
+
 def _balance_rows():
     from whatifs import governor as G, manage as MG
     fx = S("USD_INR", float) or 99.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
@@ -1047,7 +1154,7 @@ def _balance_rows():
     try:
         from whatifs import machine_time as MT
         r = MT.reading()
-        gst = "EMPTY" if r["tag"] == "Held" else "LOW" if r["tag"] == "Low" else "OK"
+        gst = github_state(r)
         gh = row("github", r["left"] if r["fresh"] else None, None, gst if r["fresh"] else "UNTRACKED", r["src"],
                  (f"USD {r['used']:.2f} of {r['limit']:.2f} used this month." + (f" At this pace the limit is reached on {r['wall'].day} {r['wall']:%b}." if r["wall"] else "")) if r["fresh"] else "Not counted recently.")
         if r["wall"]: gh["until"] = r["wall"].isoformat()

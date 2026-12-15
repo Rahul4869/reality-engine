@@ -1,12 +1,12 @@
 """Dashboard redesign (NOTES/DASHBOARD_REDESIGN/BRIEF.md, P2): the phone panel's sections in dash.py (channel, goal, videos, balances, events,
 switches), the "I have recharged" tap, the switches the e-mails name, the one e-mail template, the four views and Home's height at a phone's width.
 Proven in fake mode; the page is rendered by mission_control/render_check.mjs and, for its height, by a real headless browser."""
-import datetime as dt, json, os, re, shutil, subprocess, time
+import datetime as dt, json, os, re, shutil, subprocess, tempfile, time
 import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB
 
 PAGE = "mission_control/mission_control.html"
-VIEWS = ("home", "videos", "money", "more")
+VIEWS = ("home", "videos", "money", "more", "growth", "settled")      # JOB 23 Part 2: Growth and Settled join; More stays for the older page (NEEDS_LIST_ON off)
 PANEL = ("channel", "goal", "videos", "balances", "events", "switches")
 
 def _page():
@@ -176,7 +176,8 @@ def test_each_balance_row_reads_its_state_at_its_threshold(monkeypatch, setting)
     assert _bal(monkeypatch, fal=(0.0, 0.0))[0]["fal"]["state"] == "EMPTY"
     low = core.S("GEMINI_LOW_USD", float); setting("GEMINI_FUNDED_USD", "10")
     assert [_bal(monkeypatch, gem=g)[0]["google"]["state"] for g in (low + 1, low - 0.5, 0.0)] == ["OK", "LOW", "EMPTY"]
-    assert [_bal(monkeypatch, gh={"tag": t})[0]["github"]["state"] for t in ("", "Low", "Held")] == ["OK", "LOW", "EMPTY"]
+    assert [_bal(monkeypatch, gh=g)[0]["github"]["state"] for g in ({"reserve": 5.0}, {"left": 3.0, "reserve": 5.0}, {"left": 0.0}, {"tag": "Held", "reserve": 5.0})] \
+        == ["OK", "LOW", "EMPTY", "OK"]      # JOB 23: the word is what is left NOW (under the clock's share: LOW; nothing: EMPTY); an older "held" message no longer keeps it EMPTY
     gh = _bal(monkeypatch, gh={"fresh": False})[0]["github"]; assert (gh["state"], gh["v"]) == ("UNTRACKED", None)
     gh = _bal(monkeypatch, gh={"tag": "Low", "wall": today + dt.timedelta(days=9)})[0]["github"]
     assert gh["until"] == (today + dt.timedelta(days=9)).isoformat() and f"the limit is reached on {DS._dword(gh['until'])}" in gh["note"]
@@ -318,6 +319,17 @@ const call = (method, params = {}) => new Promise(r => { const i = ++id; waits[i
 await call("Emulation.setDeviceMetricsOverride", { width: Number(width), height: 844, deviceScaleFactor: 1, mobile: true });
 await call("Page.enable");
 const out = {};
+// JOB 23 Part 4: what his phone shows in the view - every tap under 44 px high, every title under 15 px, every line under 13 px (text inside a chart
+// drawing aside), and for Home where the first "Needs you" row ends against the top of the bottom bar.
+const LOOK = `(v) => { const root = document.querySelector("#" + v), bad = [];
+  for (const b of root.querySelectorAll("button, a.btn, summary, select, input")) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.height < 43.5) bad.push("tap " + Math.round(r.height) + " " + (b.textContent || b.className).trim().slice(0, 40)); }
+  for (const e of root.querySelectorAll("*")) {
+    if (e.closest("svg") || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const fs = parseFloat(getComputedStyle(e).fontSize), title = /^H[1-4]$/.test(e.tagName) || e.tagName === "SUMMARY";
+    if (fs < (title ? 15 : 13) - 0.01) bad.push((title ? "title " : "line ") + fs + " " + e.textContent.trim().slice(0, 40)); }
+  const row = root.querySelector(".nd-row"), nav = document.querySelector("nav.tabs");
+  return { bad: bad.slice(0, 20), row: row ? Math.round(row.getBoundingClientRect().bottom) : null, bar: nav ? Math.round(nav.getBoundingClientRect().top) : null }; }`;
 for (const v of views.split(",")) {
   await call("Page.navigate", { url: "about:blank" });                // a fresh load each view: the page opens on the view its address names
   await new Promise(r => setTimeout(r, 150));
@@ -326,7 +338,7 @@ for (const v of views.split(",")) {
   for (let i = 0; i < 100 && !got; i++) {
     await new Promise(r => setTimeout(r, 200));
     const r = await call("Runtime.evaluate", { returnByValue: true, expression:
-      `document.querySelector("#${v}.view.on") && document.querySelector("#${v}").innerHTML.length > 200 ? JSON.stringify([document.documentElement.scrollHeight, document.documentElement.scrollWidth, document.documentElement.clientWidth]) : ""` });
+      `document.querySelector("#${v}.view.on") && document.querySelector("#${v}").innerHTML.length > 200 ? JSON.stringify([document.documentElement.scrollHeight, document.documentElement.scrollWidth, document.documentElement.clientWidth, (${LOOK})("${v}")]) : ""` });
     got = (r.result && r.result.result && r.result.result.value) || "";
   }
   out[v] = got ? JSON.parse(got) : null;
@@ -348,7 +360,7 @@ def _browser():
 def _measure(tmp_path, width, views):
     exe = _browser()
     if not exe or not shutil.which("node"): pytest.skip("no headless Chrome or Edge, or no node")
-    prof = tmp_path / f"prof{width}"; js = tmp_path / "cdp.mjs"; js.write_text(CDP_JS, encoding="utf-8")
+    prof = tmp_path / tempfile.mkdtemp(prefix=f"prof{width}_", dir=tmp_path); js = tmp_path / "cdp.mjs"; js.write_text(CDP_JS, encoding="utf-8")   # a fresh profile each call: an earlier browser's DevToolsActivePort (a dead port) is never read
     page = tmp_path / "page.html"; shutil.copy(PAGE, page)                                                                  # file:// = the sample snapshot (DEMO)
     proc = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
                              f"--user-data-dir={prof}", "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -364,9 +376,17 @@ def _measure(tmp_path, width, views):
         try: proc.wait(timeout=15)
         except subprocess.TimeoutExpired: proc.kill(); proc.wait(timeout=15)
 
+SHOWN = ("home", "videos", "money", "growth", "settled")      # JOB 23: the five views the sample snapshot (it carries the one list) offers; More is the older page's
+
 def test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360(tmp_path):
-    """BRIEF / the desk's P1 verdict: Home about two screens, under 1,700 px at 390 wide with the sample snapshot; no sideways scroll at 360 px."""
+    """BRIEF / the desk's P1 verdict: Home about two screens, under 1,700 px at 390 wide with the sample snapshot; no sideways scroll at 360 px.
+    JOB 23 Part 4, at 360 and at 390: no view scrolls sideways; every tap at least 44 px high, every title at least 15 px, every line at least 13 px;
+    the first "Needs you" row ends above the bottom bar on the first screen (844 px high)."""
     h = _measure(tmp_path, 390, ["home"])["home"]
     assert h and h[0] <= 1700 and h[1] <= h[2], h
-    got = _measure(tmp_path, 360, list(VIEWS))
-    assert all(got[v] and got[v][1] <= got[v][2] for v in VIEWS), got
+    for width in (360, 390):
+        got = _measure(tmp_path, width, list(SHOWN))
+        assert all(got[v] and got[v][1] <= got[v][2] for v in SHOWN), (width, got)
+        assert all(got[v][3]["bad"] == [] for v in SHOWN), (width, {v: got[v][3]["bad"] for v in SHOWN})
+        top = got["home"][3]
+        assert top["row"] and top["bar"] and top["row"] <= top["bar"], (width, top)

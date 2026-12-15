@@ -988,7 +988,8 @@ def tick():
         from whatifs import visual_lab as VL; VL.register()            # v9.4a: Visual Lab answers
     except Exception: pass
     out = {}
-    for name, fn in (("alarms", alarm_retry), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
+    for name, fn in (("alarms", alarm_retry), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out
