@@ -1084,6 +1084,8 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
     the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
+    if os.path.isfile(str(youtube_url)) and os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # JOB 24 part C: kept in fake mode too -
+        log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None          # Gemini refuses a request over 20 MB
     if FAKE:
         if fake is not None: return fake
         from whatifs.fakes import fake_reply

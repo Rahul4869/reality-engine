@@ -94,3 +94,13 @@ def test_c_meta_stand_ins_refuse_a_file_meta_refuses_and_the_release_never_sends
     assert REL.fit("facebook", pr, small=False) and REL.fit("instagram", pr, small=False)    # the release never sends it: it is SKIPPED by fit
     assert not REL.fit("facebook", REL.probe(good), small=False)
 
+
+def test_c_gemini_inline_look_over_20_mb_is_never_sent_in_fake_mode_either(tmp_path):
+    """GAP (65c8fc7): Gemini refuses a request over 20 MB (models.INLINE_MAX); the real road kept the copy under it, the offline road answered for
+    any size - so a too-large copy was judged offline and never in production. MENDED: the size door stands before the stand-in."""
+    from whatifs import models as M
+    big = tmp_path / "big.mp4"
+    with open(big, "wb") as f: f.truncate(M.INLINE_MAX)                                     # 20 MB: over the three quarters that base64 leaves
+    small = tmp_path / "small.mp4"; small.write_bytes(b"x" * 1000)
+    assert M.ask_video("s", "p", str(small), fake={"ok": 1}) == {"ok": 1}
+    assert M.ask_video("s", "p", str(big), fake={"ok": 1}) is None
