@@ -5,6 +5,8 @@ face or hand or garbled text". A Short's pictures were never looked at when they
 the spot, at most PICTURE_FIX_TRIES times, BEFORE its moving clip is bought; SHORT_PICTURE_MEND_ON FALSE or a shut money door = today's make().
 No keys, no network: fake mode; the eye (models.ask_vision) is driven by each test."""
 import os
+import threading
+import time
 
 import cv2
 import pytest
@@ -143,3 +145,58 @@ def test_h_each_look_and_each_remade_picture_is_counted_under_short_picture_mend
     assert [e[2] for e in ev if e[0] == "still" and e[5]] == [f"{ep}|{k['i']}|eye1"] and all(e[5] == "short_picture_mend" for e in ev if e[0] == "still" and e[5]), ev
     core.flush_costs(); roles = [str(r.get("role") or "") for r in core.store().rows("Cost_Log") if r.get("episode_id") == ep]
     assert roles.count("short_picture_mend:gem_flash") == len(made) + 1 and roles.count("short_picture_mend:image") == 1, roles
+
+
+# ------------------------------------------------------------------ PICTURE CLOCK 15 Dec: the picture eye never costs the Short's job its clock
+def _clock(monkeypatch, left):
+    """The Short's job clock as make() reads it (shorts2.time_left_min): `left` minutes, None = no clock. Returns the count of its reads."""
+    n = {"reads": 0}
+    def tl(): n["reads"] += 1; return left
+    monkeypatch.setattr(SH, "time_left_min", tl); return n
+
+
+def test_i_a_look_slower_than_picture_look_s_keeps_its_picture_closes_the_eye_and_the_short_is_made(tmp_path, monkeypatch, setting):
+    """BROKEN (15 Dec, found by reading 1e7dd8e): one look (models.ask_vision: three tries of up to 600 s each and a sleep) could hang about 30 minutes
+    AFTER earlier clips were paid, and GitHub cuts the Short's job at 60: the money spent and the Short lost. Now a look is waited on PICTURE_LOOK_S at most."""
+    ep = "SHPMI"; slow = []
+    monkeypatch.setattr(SH, "PICTURE_LOOK_S", 0.2, raising=False)
+    def answer(i, n, mk):
+        if i == 0 and n == 1: slow.append(threading.current_thread()); time.sleep(1.5); return DIRTY      # a faulty answer, too late to count
+        return FINE
+    try: ev, made, lines, m = _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
+    finally:
+        for t in slow:
+            if t is not threading.current_thread(): t.join(5)
+    assert len(made) > 1 and [e for e in ev if e[0] == "eye"] == [("eye", 0, "short_picture_mend")], ev      # the slow look alone (its row marked); no later picture looked at
+    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev                       # its picture kept as made: no re-make paid
+    warn = [l for lv, l in lines if lv == "WARN" and "picture eye" in l]
+    assert warn == [f"Short {ep}: the picture eye did not answer in 0.2 s - the remaining pictures are kept as made; the make goes on"], lines
+    assert m and os.path.exists(m["path"]) and m["pictures"] == len(made), m                                   # made, not held
+    assert ("INFO", f"Short {ep}: 0 pictures looked at as made, 0 made again, 0 still faulty; then the eye was closed (no answer in 0.2 s) and the rest kept as made") in lines, lines
+
+
+def test_j_under_picture_eye_left_min_of_the_jobs_clock_no_picture_is_looked_at_and_the_make_goes_on(tmp_path, monkeypatch, setting):
+    """BROKEN (15 Dec): make() read the job's clock once (MAKE_MIN) and then looked at every picture, whatever the job still had."""
+    ep = "SHPMJ"; _clock(monkeypatch, 24)
+    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY)
+    assert not [e for e in ev if e[0] == "eye"] and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev      # no look, no re-make
+    assert {s["i"] for s in made if s.get("type") == "kling"} <= {e[1] for e in ev if e[0] == "clip"}, ev                               # every clip bought: the make went on to its captions
+    warn = [l for lv, l in lines if lv == "WARN" and "picture eye" in l]
+    assert warn == [f"Short {ep}: 24 minutes of the job are left (the picture eye needs 25) - the remaining pictures are kept as made; the make goes on"], lines
+    assert ("INFO", f"Short {ep}: 0 pictures looked at as made, 0 made again, 0 still faulty; then the eye was closed (too little of the job's time left) and the rest kept as made") in lines, lines
+
+
+@pytest.mark.parametrize("left", [40, None])
+def test_k_with_time_to_spare_or_no_job_clock_the_pictures_are_looked_at_as_before_the_clock_read_before_each_look(tmp_path, monkeypatch, setting, left):
+    ep = "SHPMK"; reads = _clock(monkeypatch, left)
+    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY if (i == _kling(mk)["i"] and n == 1) else FINE)
+    k = _kling(made)["i"]; looks = sum(1 for e in ev if e[0] == "eye")
+    assert looks == len(made) + 1 and [e[2] for e in ev if e[0] == "still" and e[1] == k] == [f"{ep}|{k}", f"{ep}|{k}|eye1"], ev
+    assert reads["reads"] == looks, (reads, looks)                                                             # the job's clock read before EACH look
+    assert not [l for lv, l in lines if lv == "WARN" and "picture eye" in l], lines
+    assert ("INFO", f"Short {ep}: {len(made)} pictures looked at as made, 1 made again, 0 still faulty") in lines, lines
+
+
+def test_l_the_picture_clock_pins():
+    assert SH.PICTURE_EYE_LEFT_MIN > SH.MAKE_MIN and SH.PICTURE_EYE_LEFT_MIN == SH.MAKE_MIN + 5 and 0 < SH.PICTURE_LOOK_S <= 60
+    assert SH.PICTURE_LOOK_S / 60 < SH.PICTURE_EYE_LEFT_MIN - SH.MAKE_MIN      # one look at its bound stays inside the eye's margin over MAKE_MIN

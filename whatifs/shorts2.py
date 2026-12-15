@@ -1135,6 +1135,9 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
 PICTURE_MEND = "short_picture_mend"  # PICTURE MEND 15 Dec: the Cost_Log mark of the picture eye's looks and re-made pictures (core.cost_mark): role "short_picture_mend:<role or item>", episode = the Short's id
 PICTURE_FIX_TRIES = 2                # PICTURE MEND 15 Dec: a faulty picture is made again at most 2 times, BEFORE its moving clip is bought; then the make goes on with the last one
+PICTURE_LOOK_S = 60                  # PICTURE CLOCK 15 Dec: the most seconds ONE look of the picture eye may take; slower, the eye is closed for the Short and its pictures kept as made
+PICTURE_EYE_LEFT_MIN = MAKE_MIN + 5  # PICTURE CLOCK 15 Dec: the eye looks only while the Short's job still has this many minutes (25); fewer, the rest of its pictures are kept as made
+PICTURE_SLOW = "slow"                # PICTURE CLOCK 15 Dec: what _picture_eye returns when its look did not answer within PICTURE_LOOK_S
 PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
                'Answer two questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
@@ -1146,15 +1149,27 @@ PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and
 def _picture_eye(img, say, picture, ep):
     """PICTURE MEND 15 Dec: the eye - ONE picture of a Short sent to the vision model (models.ask_vision) with the words the voice speaks over its scene
     and what the picture was asked to show. Returns {"ok", "shows", "clean", "why"} (CODE decides: ok = shows and clean), or None when it could not
-    look (no file, a failed or timed-out call, an answer that cannot be read): the picture is then KEPT - a failure of the eye never stops or holds a Short."""
-    import base64
+    look (no file, a failed or timed-out call, an answer that cannot be read): the picture is then KEPT - a failure of the eye never stops or holds a Short.
+    PICTURE CLOCK 15 Dec: the look runs on its own thread (it carries the cost mark) and is waited on PICTURE_LOOK_S seconds at most; not answered by
+    then -> PICTURE_SLOW (the caller closes the eye; a late answer is never used)."""
+    import base64, threading
+    from whatifs.core import cost_mark, COST_MARK
     from whatifs.models import ask_vision
     def q(x): return " ".join(str(x or "").split()).replace('"', "'")
     try:
         with open(img, "rb") as f: raw = f.read()
         mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"      # PICTURE MEND 15 Dec: the type the picture's bytes are, whatever its name says
-        r = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                       PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+        got, mk = {}, getattr(COST_MARK, "name", "")
+        def look():
+            try:
+                with cost_mark(mk):
+                    got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
+                                          PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+            except Exception as e: got["e"] = e
+        t = threading.Thread(target=look, name=f"picture-eye-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
+        if t.is_alive(): return PICTURE_SLOW                                                           # PICTURE CLOCK 15 Dec: no answer in time - the picture kept, the eye closed by the caller
+        if "e" in got: raise got["e"]
+        r = got.get("r")
     except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given"}
@@ -1163,20 +1178,23 @@ def _picture_door(shots, ep, brk, w, h):
     """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
     1 + PICTURE_FIX_TRIES times (a look at its bound: ask_vision's 4,000 output tokens and as many in, at the Flash price) and made again
     PICTURE_FIX_TRIES times (costguard's Short picture price) - the door of the opening retry and the gate mend (a push or breakout Short pays from
-    its own part). Shut = no look and no re-make: make() as before. Returns the Short's tally {open, looked, remade, faulty}."""
+    its own part). Shut = no look and no re-make: make() as before. Returns the Short's tally {open, looked, remade, faulty, closed} (closed: PICTURE
+    CLOCK 15 Dec - why the eye was closed mid-way, empty while it is not)."""
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
     u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
     est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * MD.still_usd(w, h) * u)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
-    return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0}
+    return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": ""}
 
 def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
     """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
     spot with a new seed (<ep>|<i>|eye<k>) and the fault's words at the END of the words it was made with (frame 1 keeps its light words and its F1L
     tail), then looked at again - at most PICTURE_FIX_TRIES re-makes. After them the make GOES ON with the last picture (one WARN, no hold: the
-    finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here."""
+    finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here.
+    PICTURE CLOCK 15 Dec: before EACH look the job's clock is read - under PICTURE_EYE_LEFT_MIN minutes left, or a look not answered in PICTURE_LOOK_S,
+    the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
     pic = " ".join(str(s.get("picture") or "").split()); said = s.get("said")
@@ -1184,7 +1202,14 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
     say = " ".join(str(said or "").split()) or pic                                                     # the words the voice speaks over this scene; none = the picture text alone
     n = 0; ns = nc = False
     for k in range(PICTURE_FIX_TRIES + 1):
+        left = time_left_min()                                                                         # PICTURE CLOCK 15 Dec: None (a laptop, the sweep, a test) = no clock, nothing changes
+        if left is not None and left < PICTURE_EYE_LEFT_MIN:
+            eye["open"] = False; eye["closed"] = "too little of the job's time left"
+            log(f"Short {ep}: {left:.0f} minutes of the job are left (the picture eye needs {PICTURE_EYE_LEFT_MIN}) - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep)
+        if r == PICTURE_SLOW:
+            eye["open"] = False; eye["closed"] = f"no answer in {PICTURE_LOOK_S} s"
+            log(f"Short {ep}: the picture eye did not answer in {PICTURE_LOOK_S} s - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         eye["looked"] += not k
         if r is None or r["ok"]: return n
         if k == PICTURE_FIX_TRIES:
@@ -1233,7 +1258,8 @@ def make(sc, v, pl, ep, wd, brk=False):
                 MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
-    if eye and eye["open"]: log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty", "INFO", ep)      # PICTURE MEND 15 Dec
+    if eye and (eye["open"] or eye["closed"]): log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty"
+                                                  + (f"; then the eye was closed ({eye['closed']}) and the rest kept as made" if eye["closed"] else ""), "INFO", ep)      # PICTURE MEND 15 Dec | PICTURE CLOCK 15 Dec: also when the eye was closed mid-way
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     from whatifs import shortab as AB
