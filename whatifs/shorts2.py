@@ -1695,7 +1695,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
-            made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
+            t_make = dt.datetime.now().timestamp() - 1.0             # JOB 24 B: what this make writes is newer than this (a file system's clock is coarse)
+            try: made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
+            except Exception as e_make:                             # JOB 24 B: a make that broke after clips were paid is made again once, the paid clips kept
+                made = _make_again(sc, v, pl, ep, wd, brk, fmt, e_make, since=t_make)
+                if not made: raise
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
             gf = None
@@ -1819,6 +1823,45 @@ def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
         with cost_mark(FILE_MEND): return make(sc, v, pl, ep, wd, brk=brk, redo=redo)
     except Exception as e:
         log(f"Short {ep}: its file mend failed ({scrub(e)[:120]}) - it is held as it was made", "WARN", ep); return None
+
+MAKE_AGAIN = "short_make_again"                              # JOB 24 B: Cost_Log mark of a broken make made again
+_MADE_AGAIN = set()
+
+
+def _make_again(sc, v, pl, ep, wd, brk, fmt, err, since=None):
+    """JOB 24 B (the desk, 15 Dec: nothing ends "not posted" without a repair): a make that BROKE after some of its pictures and clips were paid
+    (a provider's error, a failed download, ffmpeg) ended FAILED and every paid clip was lost - the make-up made a new Short and paid it all again.
+    Now it is made again ONCE in the same job: every clip already made in its folder is kept (nothing bought again), only the missing shots are made,
+    then the film is put together by code. Asked first: the money door with what the missing shots can cost and the job's clock (MAKE_MIN). Nothing
+    paid yet (a make held before its first clip, as frame 1's light) = nothing to keep: not made again. SHORT_MAKE_AGAIN_ON FALSE = never. Its paid
+    calls are Cost_Log rows marked MAKE_AGAIN. since = when the broken make began: a clip file older than it is not this make's and is removed
+    first, never kept. Returns the new `made`, or None (the caller raises the first error: FAILED as before)."""
+    try:
+        if not S("SHORT_MAKE_AGAIN_ON", bool) or ep in _MADE_AGAIN: return None
+        own = [x for x in pl.get("shots") or [] if x.get("src") not in ("same", "loop")]
+        for x in pl.get("shots") or []:
+            c = os.path.join(wd, f"c{x['i']}.mp4")
+            if since is not None and os.path.isfile(c) and os.path.getmtime(c) < since: os.remove(c)      # not made by the make that broke: never kept
+        kept = [x for x in own if os.path.isfile(os.path.join(wd, f"c{x['i']}.mp4"))]
+        if not own or not kept: return None
+        from whatifs import governor as G, costguard as CG, push as PU
+        from whatifs.core import cost_mark
+        vis = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+        est = vis * (len(own) - len(kept)) / len(own)
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - the month's money refused it (Rs {est:.0f}; {why})", "WARN", ep); return None
+        if not _time_for(ep, 0):
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - less than {MAKE_MIN} minutes of the job are left", "WARN", ep); return None
+    except Exception as e:
+        log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - its cost could not be weighed ({scrub(e)[:80]})", "WARN", ep); return None
+    _MADE_AGAIN.add(ep)
+    log(f"Short {ep}: its make broke ({scrub(err)[:100]}) after {len(kept)} of {len(own)} shots were made - made again once, the made ones kept as paid", "WARN", ep)
+    try:
+        with cost_mark(MAKE_AGAIN): return make(sc, v, pl, ep, wd, brk=brk, redo={})
+    except Exception as e:
+        log(f"Short {ep}: made again, its make broke again ({scrub(e)[:120]}) - it fails as before", "WARN", ep); return None
+
 
 def _file_hold(rec, gf, publish):
     """v12 V2d-b: a finished Short whose FILE failed a check (a second that does not move, no sound in its first frame). Its clips are paid, so it is

@@ -202,3 +202,62 @@ def test_b_a_file_hold_a_scene_remake_cannot_mend_or_a_refused_door_is_held_as_b
     assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None
     monkeypatch.setattr(SH, "time_left_min", lambda: None); setting("SHORT_FILE_MEND_ON", "FALSE")
     assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None and "SHM" not in SH._FILE_MENDED
+
+
+# ---------------------------------------------------------------- B: a make that broke after paid clips is made again once (MAKE AGAIN)
+def _broken_make(monkeypatch, setting, breaks):
+    """A whole offline Short whose clip purchase raises at the purchases named in `breaks` (1-based, counted over the whole job)."""
+    from whatifs import shorts2 as SH, media as MD
+    spy = _made_short(monkeypatch, setting, [PASS]); monkeypatch.setattr(SH, "_MADE_AGAIN", set())
+    n = [0]; real = MD.animate
+    def anim(u, img, prompt, path, ep, **k):
+        n[0] += 1
+        if n[0] in breaks: raise RuntimeError("fal: 502 bad gateway")
+        return real(u, img, prompt, path, ep, **k)                                        # the spy of _made_short records it
+    monkeypatch.setattr(MD, "animate", anim); spy["n"] = n
+    return spy
+
+
+def test_b_a_make_that_broke_after_paid_clips_is_made_again_keeping_them_and_goes_on(monkeypatch, setting):
+    """DEAD END (65c8fc7): a provider's error on the third clip ended the Short FAILED - the two clips already bought were thrown away and the
+    make-up paid a whole new Short. MENDED: made again once in the same job; no clip already made is bought again (the two clips and the sight
+    between them are kept); the Short is made and goes on."""
+    from whatifs import shorts2 as SH
+    spy = _broken_make(monkeypatch, setting, {3})
+    r = SH.run(force=True, publish=False, now=T0); ep = r["id"]
+    row = _specials(ep)[0]
+    assert r.get("ok") and SH._made(row) and not str(row["status"]).startswith(("FAILED", "FILE_HELD")), row["status"]
+    assert len(spy["clips"]) == len(set(spy["clips"])), spy["clips"]                     # every clip bought once: the two made before the break are kept
+    assert [l for l in spy["log"] if "its make broke (fal: 502 bad gateway) after 3 of 8 shots" in l and "made again once" in l], spy["log"][-6:]
+    assert SH.MAKE_AGAIN in {x.get("role", "").split(":")[0] for x in core.store().rows("Cost_Log") if x.get("episode_id") == ep}
+
+
+def test_b_a_make_that_breaks_again_fails_once_as_before_and_is_never_made_a_third_time(monkeypatch, setting):
+    """The failed repair played to the end: it breaks again - the Short is FAILED once (one row), the make-up counts its place lost, nothing
+    more is bought; a make held before any clip (nothing paid), a refused money door, too little time or SHORT_MAKE_AGAIN_ON FALSE = no re-make."""
+    from whatifs import shorts2 as SH, makeup as MU
+    spy = _broken_make(monkeypatch, setting, {3, 4})
+    r = SH.run(force=True, publish=False, now=T0); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    rows = _specials(ep)
+    assert not r.get("ok") and len(rows) == 1 and str(rows[0]["status"]).startswith("FAILED") and SH._unmade(rows[0]), rows
+    assert spy["n"][0] == 4 and len(spy["clips"]) == 2 and ep in SH._MADE_AGAIN, (spy["n"], spy["clips"])      # two bought, the break, the one more try that broke: nothing else
+    assert MU.short_lost(T0.strftime("%Y-%m")) == 1
+    assert [l for l in spy["log"] if "made again, its make broke again (fal: 502 bad gateway) - it fails as before" in l]
+    pl = {"shots": [{"i": 0, "src": "picture", "start": 0, "end": 4}, {"i": 1, "src": "frame", "start": 4, "end": 8}, {"i": 2, "src": "loop", "start": 8, "end": 10}], "seconds": 10}
+    monkeypatch.setattr(SH, "make", lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid")))
+    import os, tempfile
+    wd = tempfile.mkdtemp(); monkeypatch.setattr(SH, "_MADE_AGAIN", set())
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None      # nothing made yet: nothing to keep, not made again
+    old = os.path.join(wd, "c0.mp4"); open(old, "wb").close(); os.utime(old, (1, 1))
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x"), since=100.0) is None and not os.path.exists(old)      # a file older than the make is not its own: removed, never kept
+    open(old, "wb").close()
+    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (False, "Rs 2 left"))[1])
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and asked and asked[0] > 0      # the door was asked with what the missing shots can cost: refused
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: 19.0)
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and "SHN" not in SH._MADE_AGAIN      # too little of the job left
+    calls = []; monkeypatch.setattr(SH, "make", lambda *a, **k: (calls.append(k.get("redo")), {"path": "p"})[1])
+    monkeypatch.setattr(SH, "time_left_min", lambda: 21.0)
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) == {"path": "p"} and calls == [{}]      # the made clips kept, the rest made
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and calls == [{}]          # once per Short
+    monkeypatch.setattr(SH, "_MADE_AGAIN", set()); setting("SHORT_MAKE_AGAIN_ON", "FALSE")
+    assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and calls == [{}]
