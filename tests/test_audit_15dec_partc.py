@@ -57,3 +57,40 @@ def test_c_fal_stand_in_refuses_a_clip_length_or_size_outside_the_models_row_and
     core.flush_costs(); assert rows() == [] and not os.path.exists(str(tmp_path / "b.mp4"))               # fal bills no refused request: no row, no clip
     assert CL.refused(dict(r), {"duration": hi}) == "" and "enum" in CL.refused(dict(r, res_field="resolution", usd_s={"768p": 0.02}), {"resolution": "9999p", "duration": hi})
 
+
+def _video(tmp_path, name, w, h, sec, fps=30):
+    import subprocess
+    p = str(tmp_path / name)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c=gray:s={w}x{h}:r={fps}:d={sec}", "-pix_fmt", "yuv420p", p], check=True)
+    return p
+
+
+def test_c_instagram_stand_in_refuses_a_graduation_strategy_instagram_does_not_take_and_the_code_never_sends_one(monkeypatch):
+    """GAP (65c8fc7): Instagram takes a Trial Reel's graduation_strategy MANUAL or SS_PERFORMANCE only (PLATFORM_FACTS); the offline container took
+    any. MENDED: the stand-in refuses another value as Instagram does; release.py only ever sends SS_PERFORMANCE (or no trial)."""
+    assert PUB.ig_reel(None, "cap", trial="SS_PERFORMANCE", ref="SC1") == "FAKE_IG_SC1"
+    assert PUB.ig_reel(None, "cap", trial="MANUAL", ref="SC2") == "FAKE_IG_SC2" and PUB.ig_reel(None, "cap", ref="SC3") == "FAKE_IG_SC3"
+    with pytest.raises(RuntimeError, match="IG container: .*graduation_strategy"):
+        PUB.ig_reel(None, "cap", trial="PERFORMANCE", ref="SC4")
+    assert PUB.ig_read("FAKE_IG_SC4") == {}                                                 # a refused container left nothing behind
+    import inspect
+    from whatifs import release as REL
+    assert 'trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""' in inspect.getsource(REL)      # the one value the code sends
+
+
+def test_c_meta_stand_ins_refuse_a_file_meta_refuses_and_the_release_never_sends_one(monkeypatch, tmp_path):
+    """GAP (65c8fc7): a Facebook Reel is 3 to 90 s, upright, at least 540 x 960, 24 to 60 frames a second; an Instagram Reel 3 s to 15 min, 23 to 60
+    frames, at most 1,920 wide (PLATFORM_FACTS); the offline uploads took any file. MENDED: both stand-ins measure the file sent and refuse as Meta
+    does; release.fit keeps every real send inside (a file that does not fit is SKIPPED for that platform, never sent)."""
+    from whatifs import release as REL
+    good, wide = _video(tmp_path, "good.mp4", 540, 960, 4), _video(tmp_path, "wide.mp4", 640, 360, 2)
+    assert PUB.fb_reel(None, "d", video_path=good, ref="SF1") == "FAKE_FB_SF1" and PUB.ig_reel(None, "c", video_path=good, ref="SF1") == "FAKE_IG_SF1"
+    with pytest.raises(RuntimeError, match="FB upload: .*(outside 3 to 90|upright)"):
+        PUB.fb_reel(None, "d", video_path=wide, ref="SF2")
+    with pytest.raises(RuntimeError, match="IG container: .*outside 3 to 900"):
+        PUB.ig_reel(None, "c", video_path=wide, ref="SF2")
+    assert PUB.fb_read("FAKE_FB_SF2") == {} and PUB.ig_read("FAKE_IG_SF2") == {}
+    pr = REL.probe(wide)
+    assert REL.fit("facebook", pr, small=False) and REL.fit("instagram", pr, small=False)    # the release never sends it: it is SKIPPED by fit
+    assert not REL.fit("facebook", REL.probe(good), small=False)
+

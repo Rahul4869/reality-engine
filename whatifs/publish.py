@@ -800,6 +800,32 @@ def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="",
     if str(audio_name or "").strip(): base["audio_name"] = str(audio_name).strip()[:100]
     return base
 
+IG_GRADUATION = ("MANUAL", "SS_PERFORMANCE")      # JOB 24 part C: the two graduation strategies of a Trial Reel Instagram takes (PLATFORM_FACTS, IG User Media reference)
+META_FILE = {"facebook": {"sec": (3, 90), "fps": (24, 60), "min": (540, 960), "upright": True},      # JOB 24 part C: the file limits Meta publishes
+             "instagram": {"sec": (3, 900), "fps": (23, 60), "max_w": 1920}}                         # (PLATFORM_FACTS; Facebook Reels guide, Instagram media reference)
+
+def _meta_refusal(platform, params=None, video_path=None):
+    """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS META DOES - the reason Instagram or Facebook would give for these parameters or this file ("" =
+    taken): a graduation strategy Instagram does not take, a file outside the limits Meta publishes (measured on the file; the rehearsal's third-size
+    render counts three times, as release.fit counts it). It never asks release.fit: it reads what is sent."""
+    tp = (params or {}).get("trial_params")
+    if tp:
+        try: g = json.loads(tp).get("graduation_strategy")
+        except Exception: g = None
+        if g not in IG_GRADUATION: return f"(#100) Invalid parameter: trial_params graduation_strategy must be one of {', '.join(IG_GRADUATION)}"
+    if video_path and os.path.isfile(str(video_path)):
+        from whatifs.core import SMALL
+        from whatifs.release import probe
+        lim, p = META_FILE[platform], probe(str(video_path)); k = 3 if SMALL else 1
+        w, h, sec, fps = int(p.get("w") or 0) * k, int(p.get("h") or 0) * k, float(p.get("sec") or 0), float(p.get("fps") or 0)
+        if w <= 0 or h <= 0 or sec <= 0: return "the video could not be processed"
+        if not lim["sec"][0] <= sec <= lim["sec"][1]: return f"the video is {sec:g} s, outside {lim['sec'][0]} to {lim['sec'][1]} s"
+        if not lim["fps"][0] <= fps <= lim["fps"][1]: return f"the video is {fps:g} frames a second, outside {lim['fps'][0]} to {lim['fps'][1]}"
+        if lim.get("upright") and h <= w: return f"the video is {w} x {h}: a Reel is upright"
+        if lim.get("min") and (w < lim["min"][0] or h < lim["min"][1]): return f"the video is {w} x {h}, under {lim['min'][0]} x {lim['min'][1]}"
+        if lim.get("max_w") and w > lim["max_w"]: return f"the video is {w} pixels wide, over {lim['max_w']}"
+    return ""
+
 def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, thumb_offset_ms=None, audio_name="", trial="", ref=None):
     """Instagram Reel. v8.9.1: with video_path the file is sent directly (Instagram's resumable upload), so Meta never has to fetch it from a Drive
     link (Drive can answer crawlers with an HTML page). Only if that fails is a public link used (url_fn makes it on demand; the caller makes it private).
@@ -807,6 +833,8 @@ def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, th
     base = ig_reel_params(caption, cover_url, thumb_offset_ms, audio_name, trial)
     if FAKE:
         if ref and (_fault("instagram", "fail") or (_fault("instagram", "fail_cover") and base.get("cover_url"))): raise RuntimeError("IG container: offline fault")
+        why = _meta_refusal("instagram", base, video_path)                                                 # JOB 24 part C: refused as Instagram refuses it
+        if why: raise RuntimeError(f"IG container: {{'error': {{'message': '{why}', 'code': 100}}}} (offline stand-in)")
         mid = "FAKE_IG" + (f"_{ref}" if ref else "")
         if ref: _fake_put("instagram", mid, sent=base)
         return mid
@@ -870,6 +898,8 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None):
     ref = what this Reel is (a Short's id): offline, the stand-in platform keeps the request under it so the read-back can answer."""
     if FAKE:
         if ref and _fault("facebook", "fail"): raise RuntimeError("FB start: offline fault")
+        why = _meta_refusal("facebook", None, video_path)                                                  # JOB 24 part C: refused as Facebook refuses it
+        if why: raise RuntimeError(f"FB upload: {{'error': {{'message': '{why}'}}}} (offline stand-in)")
         vid = "FAKE_FB" + (f"_{ref}" if ref else "")
         if ref: _fake_put("facebook", vid, sent=fb_reel_finish(description, vid))
         return vid
