@@ -273,6 +273,10 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
     lr = None if (hero or model is not None) else CL.living()          # v12 V2d-b: a still is brought to life by a row of the SAME table, bought by the second (None = the older way)
     n = CL.buy(seconds)[1] if hero else (CL.secs(lr, CL.SCENE_S if seconds is None else seconds) if lr else int(CL.OLD_CLIP_S))
     if FAKE:
+        rq = (CL.buy(seconds)[0] if hero else lr) if CL.on() else None                                 # JOB 24 part C: the stand-in reads the body the real call would send
+        if rq is not None and CL.usd_s(rq) is not None and model is None:                              # (media._fal_video: the row's own args) and refuses it as fal does,
+            why = CL.refused(rq, CL.args(rq, "https://offline.invalid/start.jpg", prompt, n))          # before any row is written
+            if why: raise RuntimeError(why)
         cost("hero_clip" if hero else "living_clip", "fal", n if (hero or lr) else 1, 0.0, episode)      # offline: the seconds that WOULD be paid, without a rupee (costguard.reconcile reads them)
         if image_path and os.path.isfile(image_path):                                            # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
             with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema(); upright = im.height > im.width      # measured before the buy), in the offline clip's own frame

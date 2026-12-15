@@ -100,6 +100,24 @@ def args(r, image_url, prompt, seconds):
     body.update(r.get("extra") or {})
     return body
 
+def refused(r, body):
+    """JOB 24 part C: what fal's 422 would say about this request body for the model of row `r` ("" = taken): a length outside the row's shortest
+    and longest clip (min_s, max_s, read on the model's own page), or a size the row's page does not list (the keys of usd_s). Pure; it reads the
+    body as sent, never `secs`. The offline stand-in (media.animate) raises it before any row is written (fal bills no refused request)."""
+    det = []
+    if "duration" in body:
+        lo = int(r.get("min_s") or SCENE_S); hi = max(lo, int(r.get("max_s") or lo)); d = body.get("duration")
+        try: v = float(d)
+        except (TypeError, ValueError): v = None
+        if v is None or v != int(v): det.append(("int_parsing", "duration", f"Input should be a valid integer, got {d!r}"))
+        elif v < lo: det.append(("greater_than_equal", "duration", f"Input should be greater than or equal to {lo}"))
+        elif v > hi: det.append(("less_than_equal", "duration", f"Input should be less than or equal to {hi}"))
+    f = str(r.get("res_field") or "")
+    if f and f in body and str(body[f]) not in {str(k) for k in (r.get("usd_s") or {})}:
+        det.append(("enum", f, f"Input should be one of {sorted(str(k) for k in (r.get('usd_s') or {}))}"))
+    if not det: return ""
+    return "fal result 422: " + json.dumps({"detail": [{"type": t, "loc": ["body", loc], "msg": m, "input": body.get(loc)} for t, loc, m in det]})
+
 # ------------------------------------------------------------------ the rule
 def issues(r, dead=(), role="hero"):
     """Why this row cannot be the hero ([] = it can): it takes a start picture, gives an upright clip for an upright picture, has a price at the size
