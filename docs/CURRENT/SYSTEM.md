@@ -521,7 +521,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
-| whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise. |
+| whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). |
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
 | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |

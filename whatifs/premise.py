@@ -1,4 +1,4 @@
-"""Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise. See docs/CURRENT/SYSTEM.md."""
+"""Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). See docs/CURRENT/SYSTEM.md."""      # IDEAS 15 Dec: the line SYSTEM.md shows
 from __future__ import annotations
 import datetime as dt, hashlib, json, random, re
 from whatifs.core import S, store, safe_rows, safe_append, log, iso, set_setting, now_utc, parse_iso, scrub
