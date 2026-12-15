@@ -849,3 +849,55 @@ RED on <commit>:" with every red id. Then: what each part changed (files, lines)
 plain words and why, what is NOT done, your credit line at the start and at the end.
 END: 16 Dec 2026 18:00 UTC, or at USD 450 of the 500 credit, whichever comes first: push what stands with its report and stop.
 Part 1 alone, green, is worth more than five parts half done. Your calls on wording and layout go to the desk in the report.
+
+## JOB 24 - NOTHING ENDS "NOT POSTED" WITHOUT A REPAIR; NO STAND-IN ACCEPTS WHAT THE REAL SERVICE REFUSES (written by the desk, 15 Dec 2026 07:38 UTC)
+THE OWNER'S WORD OF 15 DEC: for this job the week's credit may be used up to USD 490 of the 500 (it replaces "four fifths" and the
+USD 450 of job 23). Read your meter first; at USD 490 push what stands and stop. Never past it.
+WHAT HAPPENED: on 14 and 15 Dec no Short was posted. 14 Dec: the short gate held the script after ONE rewrite; nothing repaired it.
+15 Dec: the Short was made, every clip paid, and the gate of the finished file kept it back (3 scenes did not show what the voice
+says; a deformed first picture). In the same run the clip-sound model refused EVERY clip (a seed above 65535) while the offline
+stand-in accepted it. The owner: "making cheap things and trying to make them pass high QC"; "how many ... which i keep having to
+discover later"; "make sure nothing bites me please and nothing is wasted".
+START FROM branch fix-15dec-1 (head 456c5e7 = main 955e2e5 + the dashboard of job 23 as mended + six commits of 15 Dec: IDEAS,
+QC MEND parts 1-2, the clip-sound seed, PICTURE MEND, LOST SHORT). Create duet/audit-15dec from it. Read those six commits whole first.
+
+PART A - A SECOND READING OF THE SIX COMMITS (report first, mend second). For each: is it right, and what could bite:
+(1) MONEY: the worst-case rupees ONE Short can now spend (every new paid call summed: the writer's rounds, the gate's mends with the
+voice again, the picture looks and the re-made pictures) against the door that guards each; a path that spends without a door is RED.
+(2) TIME: the worst-case minutes of one Short job against special.yml's timeout-minutes (and shorts2.MAKING_STALE_MIN). If the worst
+case can pass it, say by how much and mend the smallest sure way (a time budget the repairs respect; never a larger timeout: the
+tests pin workflow numbers and machine time is money).
+(3) EVERY OTHER FEATURE these commits touch (the opening retry, the ear rewrite, the stop after Shorts held in a row, the make-up,
+the push, the dashboard's rows), played together with the new repairs in one test each.
+(4) The idea rules (prompts.IDEA_EVIDENCE) were measured on Shorts and are given to the long video's idea makers too: say where
+that could hurt a long video's idea and how the prompt should say it, if it should.
+
+PART B - EVERY PLACE A VIDEO CAN END NOT POSTED. Search whatifs/ for every hold, keep, skip, drop and failure of a long video, a
+Short, a reel, a special, a compilation, a carousel (statuses HELD, FILE_HELD, HOLD_QC, HELD_BY_OWNER, SKIPPED, DROPPED, FAILED,
+STUCK_PRIVATE, UPLOAD_WAITING; the words "not made", "kept", skip_slot; every CON.run gate). One table row each: file:line; what
+triggers it; what REPAIRS before it and how many rounds; what was already PAID when it stops; what happens after (hours of wait,
+retry, make-up, a card to him); does the month's count (4 long videos, 12 Shorts) stay whole. VERDICT each: REPAIRS FIRST / DEAD
+END / HIS HAND ONLY. Then, for each DEAD END, the most money lost first: mend it the smallest sure way - a repair before the stop,
+or the place made up - each in its own commit with a test that plays the FAILED REPAIR THROUGH TO THE END (the day still ends with
+a posted video or an owed place). Known already: a Short's finished file that fails (shorts2._file_hold) has no re-make of its
+faulty scenes; shortab.scenes_report fails a file when it finds MORE cuts than planned (a flash inside a clip may read as a cut:
+settle it with evidence on frames, do not loosen the limit); a long video held at the final check waits for his click
+(episode._hold, fix_held) and HOLD_BLOCK_AFTER 2 then stops new long videos.
+
+PART C - NO STAND-IN ACCEPTS WHAT THE REAL SERVICE REFUSES. List every outside service call in whatifs/ (the fal models, Gemini,
+the voices, YouTube, Instagram, Facebook, WhatsApp, Sheets, Drive, e-mail) beside its offline stand-in (whatifs/fakes.py and the
+fake paths in media.py, clipsound.py, models.py and others). For each request field whose limit the code's own comments or docs/
+record from the service's page (ranges, lengths, sizes, counts, formats), check that (1) the code can never send a value outside
+it and (2) the stand-in REFUSES such a value the way the service does. Do not call any real service and do not browse: work from
+the limits written in the repository; a limit you cannot find there is listed as UNKNOWN, never guessed. Mend each gap as
+clipsound.py was mended in commit 20d5565 (the value folded or clamped where it is sent; the stand-in refusing; a test red before,
+green after).
+
+RULES as always (RULES THAT NEVER BEND above): no gate's limit loosened, no test deleted or skipped, no money or credit-safety cell
+changed, no workflow number changed, ASCII and LF, small commits. Push ONLY duet/audit-15dec. No pull request, no workflow run.
+PROOF at the end, once: every step of .github/workflows/checks.yml on Linux with Python 3.11 (the six shards, the node tests, Plan
+Guard, the free rehearsal).
+REPORT: DUET/REPORT_JOB_24.md on duet/audit-15dec, pushed after EACH part (part A first: the desk needs it soonest). First line
+"JOB 24: GREEN on <commit>" or "JOB 24: RED on <commit>:" with every red id. Then part A's findings (each: bites / does not bite,
+with its number), part B's table, part C's table, what is NOT done, your credit line at the start and at the end.
+END: 17 Dec 2026 12:00 UTC, or at USD 490 of the 500 credit, whichever comes first: push what stands with its report and stop.
