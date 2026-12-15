@@ -131,3 +131,20 @@ def test_c_youtube_thumbnail_over_2_mb_is_made_smaller_before_it_is_sent_and_the
     sent = PUB._fake_get("youtube", "FAKE_T1")["thumbnail"]; assert sent != "cover.jpg" and os.path.getsize(str(tmp_path / sent)) <= 2_000_000
     monkeypatch.setattr(PUB, "_thumb_fit", lambda p: p, raising=False)             # a caller that skipped the size door: the stand-in must refuse it
     assert PUB.yt_thumbnail("FAKE_T2", big) is False and "thumbnail" not in PUB._fake_get("youtube", "FAKE_T2")
+
+
+def test_c_elevenlabs_stand_in_refuses_a_field_outside_the_models_page_and_the_code_never_sends_one():
+    """GAP (65c8fc7): the voice takes a text of at most 5,000 characters, the sound model a text of 450 and a length of 0.5 to 30 s, the music model a
+    prompt of 4,100 and a length of 3,000 to 600,000 ms (eleven.py, read on fal's pages 11 Dec 2026); the offline stand-in took any, and a rise
+    longer than 30 s, or a bed longer than ten minutes, would have been asked for as it was. MENDED: the lengths are kept inside where they are
+    sent (_bucket), and the stand-in refuses as the model does (fal result 422)."""
+    from whatifs import eleven as EL
+    assert EL._bucket("rise", 45) == 30.0 and EL._bucket("hit", 0.1) == 0.5 and EL._bucket("music", 900) == 600 and EL._bucket("music", 50) == 60
+    assert all(len(t) <= 450 for t in EL.SOUND.values()) and all(len(t) <= 4100 for t in EL.MOOD.values())
+    assert EL._call(EL.SFX, {"text": "a riser", "duration_seconds": 30.0})["audio"]["url"]
+    with pytest.raises(RuntimeError, match=r"fal result 422: .*duration_seconds"):
+        EL._call(EL.SFX, {"text": "a riser", "duration_seconds": 31.0})
+    with pytest.raises(RuntimeError, match=r"fal result 422: .*music_length_ms"):
+        EL._call(EL.MUSIC, {"prompt": "calm", "music_length_ms": 660000})
+    with pytest.raises(RuntimeError, match=r"fal result 422: .*\"text\""):
+        EL._call("elevenlabs/tts/eleven-v4", {"text": "x" * (EL.TEXT_MAX + 1), "voice": "Rachel"})
