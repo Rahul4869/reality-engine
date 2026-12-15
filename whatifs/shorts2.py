@@ -1126,12 +1126,80 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True, timeout=900)
     return out
 
-def make(sc, v, pl, ep, wd):
+# ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
+PICTURE_MEND = "short_picture_mend"  # PICTURE MEND 15 Dec: the Cost_Log mark of the picture eye's looks and re-made pictures (core.cost_mark): role "short_picture_mend:<role or item>", episode = the Short's id
+PICTURE_FIX_TRIES = 2                # PICTURE MEND 15 Dec: a faulty picture is made again at most 2 times, BEFORE its moving clip is bought; then the make goes on with the last one
+PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
+               'Answer two questions about the picture as a viewer sees it on a phone:\n'
+               "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
+               "2. clean - is it free of the faults a viewer notices at once: a deformed or extra face, hand, finger or limb; garbled or nonsense text, letters or signs; a melted or doubled object?\n"
+               'Return ONLY JSON: {{"shows": true|false, "clean": true|false, "why": "<one short line: what is wrong, or fine>"}}')      # PICTURE MEND 15 Dec: the eye's words (the desk's brief, exact); CODE decides ok = shows and clean
+PICTURE_NOT_SHOWN = " Show exactly this, clearly, as the main subject: {picture}."      # PICTURE MEND 15 Dec: added at the END of a re-made picture's words when the eye saw it not show its scene
+PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and simple, or out of frame."      # PICTURE MEND 15 Dec: added at the END when the eye saw a deformed face or hand or garbled text
+
+def _picture_eye(img, say, picture, ep):
+    """PICTURE MEND 15 Dec: the eye - ONE picture of a Short sent to the vision model (models.ask_vision) with the words the voice speaks over its scene
+    and what the picture was asked to show. Returns {"ok", "shows", "clean", "why"} (CODE decides: ok = shows and clean), or None when it could not
+    look (no file, a failed or timed-out call, an answer that cannot be read): the picture is then KEPT - a failure of the eye never stops or holds a Short."""
+    import base64
+    from whatifs.models import ask_vision
+    def q(x): return " ".join(str(x or "").split()).replace('"', "'")
+    try:
+        with open(img, "rb") as f: raw = f.read()
+        mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"      # PICTURE MEND 15 Dec: the type the picture's bytes are, whatever its name says
+        r = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
+                       PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+    except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
+    if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
+    return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given"}
+
+def _picture_door(shots, ep, brk, w, h):
+    """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
+    1 + PICTURE_FIX_TRIES times (a look at its bound: ask_vision's 4,000 output tokens and as many in, at the Flash price) and made again
+    PICTURE_FIX_TRIES times (costguard's Short picture price) - the door of the opening retry and the gate mend (a push or breakout Short pays from
+    its own part). Shut = no look and no re-make: make() as before. Returns the Short's tally {open, looked, remade, faulty}."""
+    from whatifs import governor as G, push as PU, media as MD
+    n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
+    u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
+    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * MD.still_usd(w, h) * u)
+    ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
+    if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
+    return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0}
+
+def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
+    """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
+    spot with a new seed (<ep>|<i>|eye<k>) and the fault's words at the END of the words it was made with (frame 1 keeps its light words and its F1L
+    tail), then looked at again - at most PICTURE_FIX_TRIES re-makes. After them the make GOES ON with the last picture (one WARN, no hold: the
+    finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here."""
+    from whatifs import media as MD
+    from whatifs.core import cost_mark
+    pic = " ".join(str(s.get("picture") or "").split()); said = s.get("said")
+    if not said and isinstance(s.get("beat"), int): ls = FMT.short_lines(sc); said = ls[s["beat"]] if 0 <= s["beat"] < len(ls) else ""      # a plan without 'said': its beat's spoken line
+    say = " ".join(str(said or "").split()) or pic                                                     # the words the voice speaks over this scene; none = the picture text alone
+    n = 0; ns = nc = False
+    for k in range(PICTURE_FIX_TRIES + 1):
+        with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep)
+        eye["looked"] += not k
+        if r is None or r["ok"]: return n
+        if k == PICTURE_FIX_TRIES:
+            eye["faulty"] += 1; log(f"Short {ep}: picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}) - the make goes on with it; the finished film's gate judges it", "WARN", ep); return n
+        ns, nc = ns or not r["shows"], nc or not r["clean"]
+        try:
+            with cost_mark(PICTURE_MEND): MD.still(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
+        except Exception as e:
+            log(f"Short {ep}: picture {s['i'] + 1} could not be made again ({scrub(e)[:100]}) - the make goes on with the picture it has", "WARN", ep); return n
+        n += 1; eye["remade"] += not k
+        log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - {k + 1} of {PICTURE_FIX_TRIES}", "INFO", ep)
+    return n
+
+def make(sc, v, pl, ep, wd, brk=False):
     """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
     loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
-    {path, seconds, clips, pictures, loop_diff, cover}."""
+    {path, seconds, clips, pictures, loop_diff, cover}. PICTURE MEND 15 Dec: with SHORT_PICTURE_MEND_ON each MADE picture is looked at in its final
+    form and a faulty one made again BEFORE its clip is bought (_picture_mend); brk = a breakout or push Short (its money door)."""
     from whatifs import specials as SP, media as MD
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
+    eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
     for s in shots:
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -1150,11 +1218,16 @@ def make(sc, v, pl, ep, wd):
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
+            if (s.get("src") == "picture" or not clips) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
+                eye = eye or _picture_door(shots, ep, brk, sw, sh)
+                n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
+                if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
             if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
             else:
                 MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
+    if eye and eye["open"]: log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty", "INFO", ep)      # PICTURE MEND 15 Dec
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     from whatifs import shortab as AB
@@ -1539,7 +1612,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
-            made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd), measure=m_make, lesson=make_lessons)
+            made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
             gf = None

@@ -1519,7 +1519,7 @@ def test_the_psyche_tags_one_vocabulary_one_call_one_retry_the_house_never_leads
     assert sok({"title": "Two suns"})[0] == "FAIL" and sok({"title": "Two suns", "_drives": PSY.tag("SHPS1", shi)})[0] == "PASS"
     stage = {f[0]: f[1] for f in CON.FEATURES}; assert stage["psyche_tags"] == "script" and stage["short_psyche"] == "short"     # held where nothing is paid yet
     src = open(os.path.join(ROOT, "whatifs", "shorts2.py"), encoding="utf-8").read(); run = src[src.index("\ndef run("):]
-    assert run.index("PSY.tag(") < run.index('CON.run("short"') < run.index("make(sc, v, pl, ep, wd)")                      # a MADE Short is never held over a tag
+    assert run.index("PSY.tag(") < run.index('CON.run("short"') < run.index("make(sc, v, pl, ep, wd, brk=brk)")                      # a MADE Short is never held over a tag | PICTURE MEND 15 Dec: make() is told brk (its picture eye's money door)
     assert [l["key"] for l in CG.lines("long")].count("psyche_tags") == 1
     full = {"premise": "awe_scale", "title": "curiosity_gap", "thumb": "awe_scale", "hook": "curiosity_gap", "beats": {"1": "awe_scale", "2": "threat_survival", "3": "empathy_loss"}, "lead": "awe_scale"}
     miss = dict(full, beats={"1": "awe_scale", "3": "empathy_loss"}); calls, replies = [], []
