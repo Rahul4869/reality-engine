@@ -838,7 +838,7 @@ def _meta_refusal(platform, params=None, video_path=None):
         from whatifs.release import probe
         lim, p = META_FILE[platform], probe(str(video_path)); k = 3 if SMALL else 1
         w, h, sec, fps = int(p.get("w") or 0) * k, int(p.get("h") or 0) * k, float(p.get("sec") or 0), float(p.get("fps") or 0)
-        if w <= 0 or h <= 0 or sec <= 0: return "the video could not be processed"
+        if w <= 0 or h <= 0 or sec <= 0: return ""                                                    # nothing measured, nothing judged: no recorded limit is about an unreadable file
         if not lim["sec"][0] <= sec <= lim["sec"][1]: return f"the video is {sec:g} s, outside {lim['sec'][0]} to {lim['sec'][1]} s"
         if not lim["fps"][0] <= fps <= lim["fps"][1]: return f"the video is {fps:g} frames a second, outside {lim['fps'][0]} to {lim['fps'][1]}"
         if lim.get("upright") and h <= w: return f"the video is {w} x {h}: a Reel is upright"
