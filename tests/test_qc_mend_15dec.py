@@ -166,8 +166,10 @@ def test_5_the_money_door_refusing_the_mend_holds_the_short_as_before_with_one_l
     from whatifs import costguard as CG
     spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], money=lambda n: (n == 1, "Rs 10 left after this, Rs 900 kept for 1 long slot(s)")); ep = _ep()
     r = SH.run(force=True, now=T0)
-    assert r["held"] and r["failed"] == ["short_story"] and len(spy["money"]) == 2 and spy["gates"] == [("short", ["short_story"])] and "short_gate_mend" not in _keys(spy)
-    assert spy["money"][1] > STRG.miss_inr(1.0, True, "A") + CG.voice_inr(1.0)                                         # the rewrite, the tags, the voice and the pictures still to buy
+    assert r["held"] and r["failed"] == ["short_story"] and len(spy["money"]) == 3 and spy["gates"] == [("short", ["short_story"])] and "short_gate_mend" not in _keys(spy)
+    from whatifs.core import S
+    assert spy["money"][1] == S("SHORT_VARIANT_EST_INR", float)                                                        # JOB 24 A1: the writer's round 2 asks the door first (refused here: not paid)
+    assert spy["money"][2] > STRG.miss_inr(1.0, True, "A") + CG.voice_inr(1.0)                                         # the rewrite, the tags, the voice and the pictures still to buy
     why = [l for l in spy["log"] if "not mended" in l]
     assert len(why) == 1 and "held for short_story; not mended - the month's money refused the mend" in why[0] and "kept for 1 long slot" in why[0], spy["log"]
     assert [x["status"] for x in _specials(ep)] == ["HELD (short_story)"] and spy["voices"] == [("voice", "")] and ep not in SH._GATE_MENDED
