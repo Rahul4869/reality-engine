@@ -494,8 +494,28 @@ def yt_read(vid):
                 "localizations": {l: v.get("title") for l, v in (it.get("localizations") or {}).items() if isinstance(v, dict)}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
 
+THUMB_MAX, YT_THUMB_LIMIT = 2_000_000, 2 * 1024 * 1024      # JOB 24 part C: YouTube refuses a thumbnail over 2 MB (episode.py: "YouTube's 2 MB thumbnail limit"; qc.check_thumb)
+
+def _thumb_fit(path):
+    """JOB 24 part C: the file a thumbnail sends - the file itself when it is at most THUMB_MAX bytes, else a JPEG copy beside it made smaller (lower
+    quality first, then at most 1,280 pixels on its long side) until it is. Never raises: a file that cannot be read is sent as it is."""
+    try:
+        if os.path.getsize(path) <= THUMB_MAX: return path
+        from PIL import Image
+        out = os.path.splitext(str(path))[0] + "_2mb.jpg"
+        with Image.open(path) as im0: im = im0.convert("RGB")
+        for step in range(8):
+            if step >= 4: im.thumbnail((1280, 1280))
+            im.save(out, "JPEG", quality=(88, 80, 72, 64)[step % 4], optimize=True)
+            if os.path.getsize(out) <= THUMB_MAX: log(f"thumbnail {os.path.basename(str(path))} was over 2 MB: a smaller copy is sent", "WARN"); return out
+        return out
+    except Exception as e: log(f"thumbnail size not checked: {e}", "WARN"); return path
+
 def yt_thumbnail(vid, path):
+    path = _thumb_fit(path)                                                       # JOB 24 part C: never over YouTube's 2 MB, real or offline
     if FAKE:
+        if os.path.isfile(str(path)) and os.path.getsize(path) > YT_THUMB_LIMIT:      # JOB 24 part C: the stand-in refuses as YouTube does (mediaBodyTooBig)
+            log(f"thumbnail failed 400: the file is {os.path.getsize(path)} bytes, over 2 MB (offline stand-in)", "WARN"); return False
         ok = "thumbnail" not in (_fault("youtube", "refuse") or ())
         if ok: _fake_put("youtube", vid, thumbnail=os.path.basename(str(path)))
         return ok

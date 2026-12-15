@@ -127,3 +127,18 @@ def test_c_whatsapp_stand_in_refuses_a_message_whatsapp_refuses_and_the_senders_
            {"type": "template", "template": {"name": "n", "components": [{"type": "body", "parameters": [{"type": "text", "text": "a\nb"}]}]}}]
     for b in bad: assert WA.wire_raw("v1", b) == "", b
     assert WA.wire_raw("v1", {"type": "text", "text": {"body": "hello"}}).startswith("wamid.FAKE.")
+
+
+def test_c_youtube_thumbnail_over_2_mb_is_made_smaller_before_it_is_sent_and_the_stand_in_refuses_one(monkeypatch, tmp_path):
+    """GAP (65c8fc7): YouTube refuses a thumbnail over 2 MB (episode.py, qc.check_thumb); only the long video's key art was weighed (qc) - a Short's
+    cover, a packaging test's picture and the rescue's picture went as they were, and the offline stand-in took any size. MENDED: yt_thumbnail sends
+    a copy made smaller when the file is over 2 MB, and the stand-in refuses a larger file as YouTube does."""
+    import numpy as np
+    from PIL import Image
+    big = str(tmp_path / "cover.jpg")
+    Image.fromarray(np.random.default_rng(7).integers(0, 255, (2200, 2200, 3), dtype=np.uint8)).save(big, "JPEG", quality=100)
+    assert os.path.getsize(big) > 2 * 1024 * 1024
+    assert PUB.yt_thumbnail("FAKE_T1", big) is True
+    sent = PUB._fake_get("youtube", "FAKE_T1")["thumbnail"]; assert sent != "cover.jpg" and os.path.getsize(str(tmp_path / sent)) <= 2_000_000
+    monkeypatch.setattr(PUB, "_thumb_fit", lambda p: p, raising=False)             # a caller that skipped the size door: the stand-in must refuse it
+    assert PUB.yt_thumbnail("FAKE_T2", big) is False and "thumbnail" not in PUB._fake_get("youtube", "FAKE_T2")
