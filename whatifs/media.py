@@ -275,7 +275,7 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
     if FAKE:
         rq = (CL.buy(seconds)[0] if hero else lr) if CL.on() else None                                 # JOB 24 part C: the stand-in reads the body the real call would send
         if rq is not None and CL.usd_s(rq) is not None and model is None:                              # (media._fal_video: the row's own args) and refuses it as fal does,
-            why = CL.refused(rq, CL.args(rq, "https://offline.invalid/start.jpg", prompt, n))          # before any row is written
+            why = CL.refused(rq, CL.args(rq, "start.jpg", prompt, n))          # before any row is written
             if why: raise RuntimeError(why)
         cost("hero_clip" if hero else "living_clip", "fal", n if (hero or lr) else 1, 0.0, episode)      # offline: the seconds that WOULD be paid, without a rupee (costguard.reconcile reads them)
         if image_path and os.path.isfile(image_path):                                            # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
