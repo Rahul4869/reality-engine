@@ -669,7 +669,7 @@ def fake_reply(key, prompt):
         ending = fill("That is the month, and you have seen every case. Keep the question in mind and watch again with the answer in your pocket. ", 110)
         return json.dumps({"question": "What do these cases tell you about how the world really works?", "title": "What This Month's Cases Tell You About the World",
                            "open": opening, "before": bef, "after": aft, "end": ending})
-    if key in ("short_script", "short_fix"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one)
+    if key in ("short_script", "short_fix", "short_gate_mend"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one; QC MEND 15 Dec: so does the gate's mend)
     if key == "punchup":
         import re as _re
         m = _re.search(r"SLOTS: (\[.*\])\s*$", prompt, _re.S)

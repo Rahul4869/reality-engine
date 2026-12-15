@@ -674,7 +674,8 @@ def _small_offer(now=None):
 
 def write(topic, fmt, hook, ep, hist, title=""):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
-    blind jury (strong judges of two model families see every candidate); the winner gets ONE fix with every measured problem named."""
+    blind jury (strong judges of two model families see every candidate); the winner gets a fix with every measured problem named - QC MEND 15 Dec: up to
+    WRITE_FIX_TRIES rounds while measured problems remain, a later round taken only when valid and leaving FEWER of them."""
     from whatifs.models import ask_many, ask
     from whatifs import room2 as R2
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
@@ -733,8 +734,25 @@ def write(topic, fmt, hook, ep, hist, title=""):
         if day: sc["day"] = day
         if title: sc["title_form"] = title
         left = SEAT.script_issues(sc, fmt, hist)
+        rounds = 1                                                     # QC MEND 15 Dec: round 1 is today's call above, its acceptance rule K15b unchanged
+        while left and rounds < WRITE_FIX_TRIES:                       # QC MEND 15 Dec: measured problems remain - the same writer again, before the voice is paid
+            rounds += 1
+            try: fx = ask("short_writer", system, base + f"REWRITE this Short again (round {rounds} of {WRITE_FIX_TRIES}). Keep the idea and what works; repair EXACTLY these measured problems:\n- "
+                          + "\n- ".join(left) + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))      # QC MEND 15 Dec: the NEWEST problems only, no judges' note
+            except Exception as e:                                    # QC MEND 15 Dec: a later round never costs the Short its script - the rounds stop, the script as it stands goes on
+                log(f"Short {ep}: round {rounds} of the writer's fix failed ({scrub(e)[:120]}) - the script as it stands goes on", "WARN", ep); break
+            fx = _carried(sc, fx)                                     # QC MEND 15 Dec: K4 as round 1
+            if valid(fx, fmt): continue                               # QC MEND 15 Dec: a rewrite without the shape asked for never replaces the script
+            fx = dict(fx, **({"day": day} if day else {}), **({"title_form": title} if title else {}))      # QC MEND 15 Dec: the code's own fields, measured as they will be carried
+            now_left = SEAT.script_issues(fx, fmt, hist)
+            if len(now_left) < len(left): sc, left, fixed = fx, now_left, 1      # QC MEND 15 Dec: taken only when it leaves FEWER measured problems - never a worse script
+    else: rounds = 0                                                   # QC MEND 15 Dec: a clean winner with no judges' note needs no rewrite
+    log(f"Short {ep}: the writer's fix ran {rounds} round(s) of at most {WRITE_FIX_TRIES} before the voice; " + (f"{len(left)} measured problem(s) left: " + " | ".join(x[:120] for x in left[:3])      # QC MEND 15 Dec: one line a Short
+        if left else "nothing measured is left"), "WARN" if left else "INFO", ep)
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc
+
+WRITE_FIX_TRIES = 3          # QC MEND 15 Dec: the writer's rewrite of a Short's measured problems, up to 3 rounds before the voice is paid (round 1 = the K15b fix)
 
 SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict", "series", "bar")      # K4: every field of a Short's script the writer writes
 
@@ -1255,10 +1273,10 @@ OPEN_RETRY_TRIES = 3                 # LIVE_AUDIT M1 (desk order 10 Dec): a hook
 
 def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault)."""
-    from whatifs import contract as CON, governor as G, costguard as CG
+    from whatifs import governor as G, costguard as CG                  # QC MEND 15 Dec: the road's own imports moved with it to _road_again
     from whatifs.core import cost_mark
     from whatifs.models import ask
-    from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    from whatifs.org import psyche as PSY
     r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
@@ -1288,16 +1306,86 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
             if len(new.split()) < 3 or new == first:
                 log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return None
             sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
-            if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
-            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, "voice_open_retry"), measure=m_voice)
-            pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
-            ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
-            g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_open_retry")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
     except Exception as e:
         log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
     a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
     log(f"Short {ep}: held for its opening line alone, so the writer shortened that line (try {i} of {OPEN_RETRY_TRIES}) and the whole road ran again (tags, voice, plan, every check of the short gate): "
         f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
+    return sc2, v2, pl2, g2
+
+def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
+    """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
+    tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
+    the same ORG.work wrappers, measures, lessons, emit and settle. Runs inside the caller's cost_mark. Returns (v2, pl2, g2)."""
+    from whatifs import contract as CON
+    from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
+    v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
+    pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
+    ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
+    g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    return v2, pl2, g2
+
+def _brief_of(ep, fmt, arch, topic):
+    """QC MEND 15 Dec: the writer's own brief of the Short (write(): its system and its base) for a rewrite after the voice - the ear rewrite's and the
+    gate mend's; a Short whose script was kept from an earlier job (no brief in this job) gets the format's brief and its premise."""
+    return _BRIEF.get(ep) or (FMT.short_brief(fmt, arch, []), f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n")
+
+# ------------------------------------------------------------------ QC MEND 15 Dec (owner, 15 Dec: QC does not pass cheap things - quality is made in): the gate's fault mended on the spot
+GATE_MEND = "short_gate_mend"        # QC MEND 15 Dec: the Cost_Log mark of the gate mend's paid calls (core.cost_mark): role "short_gate_mend:<role or item>", episode = the Short's id
+GATE_MEND_TRIES = 2                  # QC MEND 15 Dec: a Short the short gate holds gets up to 2 rewrites from the gate's own words before the hold
+_GATE_MENDED = set()                 # QC MEND 15 Dec: the Short ids mended at the gate in this job: one round per id
+
+def _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
+    """QC MEND 15 Dec: a Short the short gate still holds (after the opening retry) is mended, never thrown away for a fault the gate can name: up to
+    GATE_MEND_TRIES rewrites (one round per id per job). Each try: the same writer with the same brief, told to keep the idea and everything that works
+    and to repair EXACTLY the gate's own words of each failed check; then the WHOLE normal road again (_road_again: the tags, the voice whole in its own
+    folder, the plan, the seat, every check of the short gate). The same money door as the opening retry (the rewrite, the tags, the voice and the
+    pictures still to buy); its paid calls are Cost_Log rows of the Short marked GATE_MEND. Never tried: a hold that includes short_contract (a process
+    check, not a script fault), a hold for short_open ALONE (the opening retry's, which runs first and alone), SHORT_GATE_MEND_ON FALSE. Returns
+    (sc, v, pl, g): the newest when the road ran again, else the given ones - a Short still held is held by the caller exactly as before (one Specials row)."""
+    def why(gg): return [f for f, _ in gg["failed"]]
+    if g["ok"] or not S("SHORT_GATE_MEND_ON", bool) or "short_contract" in why(g) or why(g) == ["short_open"] or ep in _GATE_MENDED: return sc, v, pl, g
+    for i in range(1, GATE_MEND_TRIES + 1):
+        if g["ok"] or "short_contract" in why(g): break           # passed, or a process check holds it: the hold as the short gate said
+        out = _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i)
+        if out is None: break
+        sc, v, pl, g = out
+    return sc, v, pl, g
+
+def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
+    """QC MEND 15 Dec: one rewrite from the short gate's own words (try i of GATE_MEND_TRIES) and the whole road again; None = not tried (the money
+    door, a rewrite without the shape asked for, a fault)."""
+    from whatifs import governor as G, costguard as CG, stranger as STRG, push as PU
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    from whatifs.org import psyche as PSY
+    held = ", ".join(f for f, _ in g["failed"])
+    psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy, fmt)      # one whole rewrite at the format's size, the tags again, the voice again (the ear rewrite's sum)
+    rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+    ok, why = G.extras_allowed(est + rest, kind=PU.kind(ep)) if brk else _budget_ok(est + rest)      # the opening retry's door: a push Short is paid from the winner's part too
+    if not ok:
+        log(f"Short {ep}: held for {held}; not mended - the month's money refused the mend (Rs {est:.0f}, the pictures Rs {rest:.0f} after it; {why})", "WARN", ep)
+        return None
+    _GATE_MENDED.add(ep)
+    said = "\n".join(f"- {f}: {' '.join(str(e).split())[:600]}" for f, e in g["failed"])
+    system, base = _brief_of(ep, fmt, arch, topic)
+    try:
+        with cost_mark(GATE_MEND):
+            fx = ask("short_writer", system, base + f"THE SHORT GATE HELD THIS SHORT (mend {i} of {GATE_MEND_TRIES}). REWRITE it: keep the idea and everything that works, and repair "
+                     "EXACTLY what each failed check of the gate says:\n" + said + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_gate_mend", max_tokens=FMT.short_tokens(fmt))
+            fx = _carried(sc, fx)                                     # K4: what the writer was not asked to change is never lost
+            if valid(fx, fmt):
+                log(f"Short {ep}: held for {held}; the mend had not the shape asked for ({', '.join(valid(fx, fmt))[:120]}) - held as the short gate said", "WARN", ep); return None
+            sc2 = dict(fx)
+            if sc.get("day"): sc2["day"] = sc["day"]
+            if sc.get("title_form"): sc2["title_form"] = sc["title_form"]
+            v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, f"voice_gate_mend_{i}")
+    except Exception as e:
+        log(f"Short {ep}: held for {held}; its mend failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
+    log(f"Short {ep}: held for {held}, so the writer mended exactly that (try {i} of {GATE_MEND_TRIES}) and the whole road ran again (tags, voice, plan, every check of the short gate) -> "
+        + ("passed" if g2["ok"] else "held: " + "; ".join(f"{f}: {' '.join(str(e).split())[:90]}" for f, e in g2["failed"][:4])), episode=ep)
     return sc2, v2, pl2, g2
 
 # ------------------------------------------------------------------ K14 (MEND list; the Short audit's S-c): THE EAR TEST - the stranger hears the voice take alone, before any picture is paid
@@ -1322,13 +1410,13 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
         from whatifs import contract as CON, governor as G, costguard as CG
         from whatifs.core import cost_mark
         from whatifs.models import ask
-        from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+        from whatifs.org import psyche as PSY                         # QC MEND 15 Dec: the road's own imports moved with it to _road_again
         psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy, fmt)      # D9: at the format's real size
         rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
         ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
         if not ok:
             log(f"Short {ep}: the stranger's ear missed it, and the month's money refused its rewrite (Rs {est:.0f}; {why}) - the first version is made", "WARN", ep); return sc, v, pl, g
-        system, base = _BRIEF.get(ep) or (FMT.short_brief(fmt, arch, []), f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n")
+        system, base = _brief_of(ep, fmt, arch, topic)                 # QC MEND 15 Dec: the one brief of a rewrite after the voice (the gate mend's too)
         a = res.get("answer") or {}; vo = a.get("voice") if isinstance(a.get("voice"), dict) else {}
         heard = (f"WHAT A STRANGER UNDERSTOOD, hearing ONLY your voice take (no title, no pictures): \"{a.get('about')}\"; understood at "
                  f"{a.get('understood_at_s') if a.get('understood_at_s') is not None else 'never'} s; would keep listening {a.get('watch')}/10 because \"{a.get('watch_why')}\"; "
@@ -1343,11 +1431,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             sc2 = dict(fx)
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
-            if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
-            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, "voice_ear"), measure=m_voice)
-            pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
-            ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
-            g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
     if not g2["ok"]:
@@ -1422,6 +1506,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
+            sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
