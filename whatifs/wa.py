@@ -29,10 +29,37 @@ def _wire(body):
     """The wire itself: one POST to Meta (the stand-in answers in fake mode). Returns the message id or ''."""
     return wire_raw(S('WA_GRAPH_VERSION'), body)
 
+WA_LIMITS = {"buttons": 3, "button_title": 20, "rows": 10, "row_title": 24, "row_desc": 72, "interactive_body": 1024}      # JOB 24 part C: WhatsApp's limits as
+                                                                                                                       # this file records them (send_buttons, send_list, LIST_DESC, line 501)
+def _wa_refusal(body):
+    """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS META DOES - the reason WhatsApp's 400 would give for this message body ("" = taken): more than
+    three reply buttons or a title over 20 characters, more than ten list rows or a row title over 24 / description over 72 characters, an interactive
+    body over 1,024 characters, a template parameter holding a line break, a tab or more than four spaces in a row (_one_line). Reads the body as sent."""
+    L = WA_LIMITS
+    if body.get("type") == "interactive":
+        it = body.get("interactive") or {}; act = it.get("action") or {}
+        if len(str((it.get("body") or {}).get("text") or "")) > L["interactive_body"]: return f"(#131009) interactive body over {L['interactive_body']} characters"
+        bs = act.get("buttons") or []
+        if len(bs) > L["buttons"]: return f"(#131009) more than {L['buttons']} reply buttons"
+        if any(not 1 <= len(str((b.get("reply") or {}).get("title") or "")) <= L["button_title"] for b in bs): return f"(#131009) a button title is empty or over {L['button_title']} characters"
+        rows = [r for sec in act.get("sections") or [] for r in sec.get("rows") or []]
+        if len(rows) > L["rows"]: return f"(#131009) more than {L['rows']} list rows"
+        if any(not 1 <= len(str(r.get("title") or "")) <= L["row_title"] for r in rows): return f"(#131009) a row title is empty or over {L['row_title']} characters"
+        if any(len(str(r.get("description") or "")) > L["row_desc"] for r in rows): return f"(#131009) a row description over {L['row_desc']} characters"
+    if body.get("type") == "template":
+        for c in (body.get("template") or {}).get("components") or []:
+            for p in c.get("parameters") or []:
+                if p.get("type") == "text" and re.search(r"[\n\t]| {5,}", str(p.get("text") or "")):
+                    return "(#132018) a template parameter holds a new line, a tab or more than 4 consecutive spaces"
+    return ""
+
 def wire_raw(version, body):
     """v12 DRIFT S8 step 23: the wire with its Graph version passed in - it reads no Setting, so the alarm that must not need Google
     (notify.out_of_band) posts through it while the Sheet is gone. Returns the message id or ''."""
-    if FAKE: return "wamid.FAKE." + now_utc().strftime("%H%M%S%f")
+    if FAKE:
+        why = _wa_refusal(body)                                                   # JOB 24 part C: refused as WhatsApp refuses it
+        if why: log(f"WhatsApp send failed 400: {why} (offline stand-in)", "WARN"); return ""
+        return "wamid.FAKE." + now_utc().strftime("%H%M%S%f")
     import requests
     url = f"https://graph.facebook.com/{version}/{env('WA_PHONE_ID')}/messages"
     r = requests.post(url, headers={"Authorization": f"Bearer {env('WA_TOKEN')}"}, json={"messaging_product": "whatsapp", "to": env("OWNER_WA"), **body}, timeout=30)
