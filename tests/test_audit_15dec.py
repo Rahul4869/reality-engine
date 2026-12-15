@@ -124,3 +124,81 @@ def test_a3_every_new_door_charges_a_push_or_breakout_short_to_its_own_part(monk
     """The push's and the follow-up's Shorts (PSH, BRK ids) are charged to their own part by every door these commits added: push.kind names it."""
     from whatifs import push as PU
     assert PU.kind("BRK202612030600") == "breakout" and PU.kind(PU.EP_PREFIX + "202612030600") != PU.kind("SH202612030600")
+
+
+# ---------------------------------------------------------------- B: a Short held at its finished file is mended before it is kept (FILE MEND)
+def _made_short(monkeypatch, setting, looks, fmt="A"):
+    """A whole offline Short of `fmt` to its finished file; the stranger's looks are `looks` in order (the last again). Spies: every picture's seed
+    and words, every clip's picture, the log."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    from tests.test_v12_ladder import _quiet, _bench
+    from whatifs import shorts2 as SH, stranger as STRG, media as MD
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+    _quiet(monkeypatch); _bench(MOON); setting("SHORT_FORMAT_FORCE", fmt)
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "_ROAD_S", {}); monkeypatch.setattr(SH, "_ASK_S", {})
+    spy = {"stills": [], "clips": [], "looks": 0, "log": []}
+    def look(*a, **k):
+        spy["looks"] += 1; return looks[min(spy["looks"], len(looks)) - 1]
+    monkeypatch.setattr(STRG, "look", look)
+    real_still, real_anim = MD.still, MD.animate
+    monkeypatch.setattr(MD, "still", lambda prompt, path, ep, seed=None, **k: (spy["stills"].append((str(seed), prompt)), real_still(prompt, path, ep, seed=seed, **k))[1])
+    monkeypatch.setattr(MD, "animate", lambda u, img, prompt, path, ep, **k: (spy["clips"].append(path), real_anim(u, img, prompt, path, ep, **k))[1])
+    real_log = SH.log; monkeypatch.setattr(SH, "log", lambda m, *a, **k: (spy["log"].append(str(m)), real_log(m, *a, **k))[1])
+    return spy
+
+
+FAIL = {"status": "fail", "why": "3 scenes do not show what the voice says (at most 1); the first scene shows a deformed face or hand or garbled text",
+        "line": "a stranger missed three scenes", "answer": {"about": "a tiny moon", "mismatch": [2, 3, 4], "defects": [1]}}
+PASS = {"status": "pass", "why": "", "line": "a stranger got it", "answer": {"about": "a tiny moon", "mismatch": [], "defects": []}}
+
+
+def test_b_a_file_held_short_has_its_named_scenes_made_again_and_goes_on(monkeypatch, setting):
+    """BROKEN (15 Dec): the Short was made, every clip paid, then kept for three scenes that did not show the voice's words and a deformed first
+    picture - no re-make, a lost place. MENDED: the scenes the stranger named are made again once (new pictures told what was missed, their clips),
+    every other picture and clip is kept as paid, the film is judged again and passes; nothing is kept."""
+    from whatifs import shorts2 as SH
+    spy = _made_short(monkeypatch, setting, [FAIL, PASS])
+    r = SH.run(force=True, publish=False, now=T0); ep = r["id"]
+    row = _specials(ep)[0]
+    assert r.get("ok") and not str(row["status"]).startswith("FILE_HELD") and spy["looks"] == 2, (row["status"], spy["looks"])
+    again = [(sd, p) for sd, p in spy["stills"] if sd.endswith("|file")]
+    shots = {int(sd.split("|")[1]) for sd, _ in again}
+    assert len(shots) >= 4 and 0 in shots and all(SH.PICTURE_NOT_SHOWN.split("{")[0].strip() in p for sd, p in again if int(sd.split("|")[1]) != 0), again
+    assert SH.PICTURE_NOT_CLEAN.strip() in dict(again)[f"{ep}|0|file"]
+    first = [sd for sd, _ in spy["stills"] if not sd.endswith("|file") and "|eye" not in sd and "|light" not in sd]
+    assert len(spy["stills"]) - len(again) >= len(first) and len([c for c in spy["clips"]]) <= 2 * len(set(spy["clips"]))      # each clip bought at most twice: once, and once if its scene was made again
+    marks = {x.get("role", "").split(":")[0] for x in core.store().rows("Cost_Log") if x.get("episode_id") == ep}
+    assert SH.FILE_MEND in marks, marks
+    assert [l for l in spy["log"] if "held at its finished file (short_stranger) - shot(s)" in l] and [l for l in spy["log"] if "after its file mend the gate of the finished file passed it" in l]
+
+
+def test_b_a_file_mend_that_fails_is_held_once_with_the_newest_reason_and_never_mended_twice(monkeypatch, setting):
+    """The failed repair played to the end: the scenes are made again, the stranger still misses them - the Short is FILE_HELD once (one row, one
+    special_held card as before), the make-up counts its place lost, and a second run of the same id is not mended again."""
+    from whatifs import shorts2 as SH, makeup as MK
+    spy = _made_short(monkeypatch, setting, [FAIL])
+    r = SH.run(force=True, publish=False, now=T0); ep = r["id"]
+    rows = _specials(ep)
+    assert len(rows) == 1 and rows[0]["status"] == "FILE_HELD (short_stranger)" and spy["looks"] == 2 and SH._file_held(rows[0]), rows
+    assert ep in SH._FILE_MENDED and SH._file_mend({}, {}, {}, ep, ".", False, {"ok": False, "failed": [("short_stranger", "x")]}, FAIL, "A") is None
+    assert [l for l in spy["log"] if "after its file mend the gate of the finished file still holds it: short_stranger" in l], spy["log"][-8:]
+
+
+def test_b_a_file_hold_a_scene_remake_cannot_mend_or_a_refused_door_is_held_as_before(monkeypatch, setting):
+    """Only the stranger's named scenes are mended: a hold that includes another check, a look with no scene named, a refused money door or too
+    little time = no re-make; SHORT_FILE_MEND_ON FALSE = never."""
+    from whatifs import shorts2 as SH
+    pl = {"shots": [{"i": 0, "src": "picture", "scene": 0, "picture": "a"}, {"i": 1, "src": "picture", "scene": 1, "picture": "b"},
+                    {"i": 2, "src": "frame", "scene": 1, "picture": "b"}, {"i": 3, "src": "same", "of": 1, "scene": 1}, {"i": 4, "src": "loop", "scene": 1}], "seconds": 20}
+    st_ = {"ok": False, "failed": [("short_stranger", "x")]}
+    assert SH._file_redo(st_, {"answer": {"mismatch": [2], "defects": []}}, pl) == {1: SH.PICTURE_NOT_SHOWN.format(picture="b"), 2: SH.PICTURE_NOT_SHOWN.format(picture="b")}
+    pl1 = {"shots": [{k: v for k, v in s.items() if k != "scene"} for s in pl["shots"]]}
+    assert SH._file_redo(st_, {"answer": {"mismatch": [2], "defects": []}}, pl1) == {1: SH.PICTURE_NOT_SHOWN.format(picture="b"), 2: ""}      # no scenes: the 2nd own picture, and the shot that continues it
+    assert SH._file_redo({"ok": False, "failed": [("short_stranger", "x"), ("short_scenes", "y")]}, FAIL, pl) == {}
+    assert SH._file_redo(st_, {"answer": {"mismatch": [], "defects": []}}, pl) == {} and SH._file_redo(st_, {"status": "fail"}, pl) == {}
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "make", lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid")))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 2 left")); assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: SH.MAKE_MIN - 1)
+    assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None
+    monkeypatch.setattr(SH, "time_left_min", lambda: None); setting("SHORT_FILE_MEND_ON", "FALSE")
+    assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None and "SHM" not in SH._FILE_MENDED

@@ -1261,11 +1261,14 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
         log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - {k + 1} of {PICTURE_FIX_TRIES}", "INFO", ep)
     return n
 
-def make(sc, v, pl, ep, wd, brk=False):
+def make(sc, v, pl, ep, wd, brk=False, redo=None):
     """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
     loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
     {path, seconds, clips, pictures, loop_diff, cover}. PICTURE MEND 15 Dec: with SHORT_PICTURE_MEND_ON each MADE picture is looked at in its final
-    form and a faulty one made again BEFORE its clip is bought (_picture_mend); brk = a breakout or push Short (its money door)."""
+    form and a faulty one made again BEFORE its clip is bought (_picture_mend); brk = a breakout or push Short (its money door).
+    JOB 24 B (FILE MEND): redo = {shot index: words added at the END of its picture} - the shots made AGAIN (each from a new picture of its own,
+    then its clip); every other shot keeps the picture and clip already made and paid (nothing bought again); the views, the loop, the sound and
+    the captions are made again by code. None = the whole Short as before."""
     from whatifs import specials as SP, media as MD
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
@@ -1276,10 +1279,13 @@ def make(sc, v, pl, ep, wd, brk=False):
             k0 = int(s["of"])
             if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
             else: _closer(clips[k0], clip, (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s), float(s.get("zoom") or 1.2))
+        elif redo is not None and s["i"] not in redo and os.path.isfile(clip): pass      # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
-            if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
+            again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
+            if again: pp = pp + str(redo[s["i"]] or "")
+            if s.get("src") == "picture" or not clips or again: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = _first_light(img)
@@ -1287,7 +1293,7 @@ def make(sc, v, pl, ep, wd, brk=False):
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
-            if (s.get("src") == "picture" or not clips) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
+            if (s.get("src") == "picture" or not clips or again) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
                 eye = eye or _picture_door(shots, ep, brk, sw, sh)
                 n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
                 if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
@@ -1695,26 +1701,34 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             gf = None
             # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
             # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
-            lk = None
-            from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
-            if LOOK.on():
-                again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
-                if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
-                    try: made.update(regrade(made, pl["shots"]))                  # D1: a grade set aside leaves the Short as made; the judge then looks at it fresh
-                    except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
-                if again_ok:
-                    lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
-                    if lk.get("status") == "fail" and not lk.get("fix"):
-                        fx = "none" if always else "grade"
-                        try:
-                            rg = regrade(made, pl["shots"]) if fx == "grade" else {}; made.update(rg)
-                            if not rg.get("grade_aside"): lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))      # D1: set aside = the first verdict stands, a judgement he may overrule
-                        except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
-            from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
-            sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
-            fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
-            fctx["stranger"] = sg
-            gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+            def _judged():                                       # JOB 24 B: the look, the stranger and the file gate - once, and again after a file mend
+                lk = None
+                from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
+                if LOOK.on():
+                    again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
+                    if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
+                        try: made.update(regrade(made, pl["shots"]))                  # D1: a grade set aside leaves the Short as made; the judge then looks at it fresh
+                        except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
+                    if again_ok:
+                        lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
+                        if lk.get("status") == "fail" and not lk.get("fix"):
+                            fx = "none" if always else "grade"
+                            try:
+                                rg = regrade(made, pl["shots"]) if fx == "grade" else {}; made.update(rg)
+                                if not rg.get("grade_aside"): lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))      # D1: set aside = the first verdict stands, a judgement he may overrule
+                            except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
+                from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
+                sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
+                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
+                fctx["stranger"] = sg
+                gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+                return lk, sg, gf
+            lk, sg, gf = _judged()
+            if gf is not None and not gf["ok"]:                     # JOB 24 B (FILE MEND): the stranger named the scenes it missed - those scenes are made again, ONCE, then judged again
+                m2 = _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt)
+                if m2:
+                    made = m2; lk, sg, gf = _judged()
+                    log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
@@ -1753,6 +1767,58 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
 def _ev(e, n=150, tail=70):
     """A check's words for his card: whole when they fit; else their start and their END, ' ... ' between - a check says last what was tried."""
     e = str(e); return e if len(e) <= n else e[:n - tail - 5].rstrip() + " ... " + e[-tail:].lstrip()
+
+FILE_MEND = "short_file_mend"        # JOB 24 B: the Cost_Log mark of a file mend's re-made pictures and clips and its second look (core.cost_mark)
+FILE_MEND_CHECKS = ("short_stranger",)    # JOB 24 B: the file holds a scene re-make can mend - the stranger named the scenes whose picture missed the voice or is deformed
+_FILE_MENDED = set()                 # JOB 24 B: the Short ids mended at the file in this job: one mend per id
+
+def _file_redo(gf, sg, pl):
+    """JOB 24 B: {shot index: words for its new picture} - the shots to make again for a Short held at its finished file ONLY for checks of
+    FILE_MEND_CHECKS, from the scenes the stranger named itself (mismatch: the picture does not show what the voice says; defects: a deformed face or
+    hand, garbled text). A scene of a scenes format (A, B, C) is its own picture's shot (`scene`); else the n-th shot with a picture of its own. A shot
+    that continues a re-made one on its last frame is made again too (its start changed). {} = nothing a scene re-make can mend."""
+    failed = [f for f, _ in (gf or {}).get("failed") or []]
+    if not failed or any(f not in FILE_MEND_CHECKS for f in failed): return {}
+    a = ((sg or {}).get("answer") or {}) if isinstance(sg, dict) else {}
+    def nums(k): return sorted({int(str(x).strip()) for x in (a.get(k) if isinstance(a.get(k), list) else []) if str(x).strip().isdigit() and int(str(x).strip()) > 0})
+    mm, dd = nums("mismatch"), nums("defects")
+    if not mm and not dd: return {}
+    shots = pl.get("shots") or []; own = [s for s in shots if s.get("src") not in ("same", "loop")]
+    scened = any("scene" in s for s in own)
+    def of(n): return [s for s in own if s.get("scene") == n - 1] if scened else own[n - 1:n]
+    redo = {}
+    for n in sorted(set(mm) | set(dd)):
+        for s in of(n):
+            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + (PICTURE_NOT_CLEAN if n in dd else "")
+    for s in shots:                                        # a shot that starts on the frame a re-made clip ended on is made again with it
+        if s.get("src") not in ("picture", "same", "loop") and int(s["i"]) not in redo and int(s["i"]) - 1 in redo: redo[int(s["i"])] = ""
+    return redo
+
+def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
+    """JOB 24 B (the desk, 15 Dec: nothing ends "not posted" without a repair): a Short MADE and held at its finished file ONLY because the stranger
+    found scenes whose picture does not show the voice's words or shows a deformed face or hand (15 Dec: three scenes and a deformed first picture)
+    was kept with every clip paid - no re-make. Now those scenes are made AGAIN, once (one mend per id per job): a new picture told what was missed,
+    its clip, the film put together again by code; every other paid picture and clip is kept. The money door is asked first with what it can cost
+    (every picture and clip of the Short again, the most, and the second look) and the job's clock must still hold MAKE_MIN minutes; refused =
+    held as before. Its paid calls are Cost_Log rows marked FILE_MEND. SHORT_FILE_MEND_ON FALSE = never. Returns the new `made` or None. Never raises."""
+    try:
+        if not S("SHORT_FILE_MEND_ON", bool) or ep in _FILE_MENDED: return None
+        redo = _file_redo(gf, sg, pl)
+        if not redo: return None
+        from whatifs import governor as G, costguard as CG, stranger as STRG, push as PU
+        from whatifs.core import cost_mark
+        est = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals") + STRG.inr(float(pl.get("seconds") or 0))
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: held at its finished file; its scenes are not made again - the month's money refused it (Rs {est:.0f}; {why})", "WARN", ep); return None
+        if not _time_for(ep, 0):
+            log(f"Short {ep}: held at its finished file; its scenes are not made again - less than {MAKE_MIN} minutes of the job are left", "WARN", ep); return None
+        _FILE_MENDED.add(ep)
+        held = ", ".join(f for f, _ in gf["failed"])
+        log(f"Short {ep}: held at its finished file ({held}) - shot(s) {', '.join(str(i + 1) for i in sorted(redo))} are made again from new pictures; the rest is kept as paid", "INFO", ep)
+        with cost_mark(FILE_MEND): return make(sc, v, pl, ep, wd, brk=brk, redo=redo)
+    except Exception as e:
+        log(f"Short {ep}: its file mend failed ({scrub(e)[:120]}) - it is held as it was made", "WARN", ep); return None
 
 def _file_hold(rec, gf, publish):
     """v12 V2d-b: a finished Short whose FILE failed a check (a second that does not move, no sound in its first frame). Its clips are paid, so it is
