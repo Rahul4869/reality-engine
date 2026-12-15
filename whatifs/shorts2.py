@@ -87,6 +87,12 @@ def _kept(r):
     s = str(r.get("status") or "")
     return _made(r) and (s.startswith("FILE_HELD") or s.startswith("HELD ("))
 
+def _file_held(r):
+    """LOST SHORT 15 Dec: a Short MADE and kept back by the gate of its finished file ('FILE_HELD (<checks>)'). Nothing ever posts it, so the month's
+    make-up counts it as a LOST place, never as made (makeup.short_lost, short_made). A Short kept by the release rule ('HELD (', specials.kept_status)
+    is not one: his own tap can still post it."""
+    return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
+
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
