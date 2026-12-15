@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 183 code modules, 1434 settings, 121 Sheet tabs, 25 GitHub workflows.
+- Size: 185 code modules, 1438 settings, 121 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -518,9 +518,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
+| whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
-| whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise. |
+| whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). |
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
 | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
@@ -540,6 +541,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/scoreboard.py | The scoreboard: the Partner Program's own numbers every morning, each beside the pace its bar needs. |
 | whatifs/scout.py | The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. |
 | whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
+| whatifs/settle.py | Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
 | whatifs/shorthook.py | A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. |

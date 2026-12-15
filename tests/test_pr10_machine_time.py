@@ -273,6 +273,39 @@ def test_t7_a_closed_pull_request_is_found_by_its_head_commit():
     assert not any(p.endswith("/pulls") for p in asked), asked                                      # a list GitHub kept is read as before: no lookup
 
 
+def _gh7c(runs, pulls, parent_date, behind=19):
+    """_gh7b whose commits carry a committer date: S1's first parent P1 committed at `parent_date` (None: GitHub gives no date; an exception: the read raises)."""
+    get0, asked = _gh7b(runs, pulls, behind)
+    def get(path):
+        if path.endswith("/git/commits/P1"):
+            asked.append(path)
+            if isinstance(parent_date, Exception): raise parent_date
+            return {"tree": {"sha": "TP"}, "committer": {"date": core.iso(parent_date) if isinstance(parent_date, dt.datetime) else parent_date}}
+        return get0(path)
+    return get, asked
+
+def test_t7_a_branch_behind_main_is_seen_when_merged_as_this_commit_on_a_parent_older_than_its_run():
+    """JOB 23 Part 5 (14 Dec 2026: compare gave behind_by 19 after a Merge, and the whole suite ran twice): a green pull-request run whose head tree is this
+    commit's tree also counts when the pull request is merged into main AS this commit and this commit's first parent was committed before the run was
+    created - the run's merge with main was made on that same parent. Any doubt answers no."""
+    run = _run7(9, "pull_request", head="H9", age_h=2)                                              # created two hours before NOW7
+    before, after = NOW7 - dt.timedelta(hours=3), NOW7 - dt.timedelta(hours=1)
+    seen = lambda pulls, date, runs=None: TS.seen("o/r", "S1", "99", _gh7c(runs or [run], pulls, date)[0], NOW7)
+    assert seen([_pr7()], before) == (True, "9")                                                    # merged as S1 on a parent older than the run: the tested merge is this tree
+    assert seen([_pr7()], after) == (False, "")                                                     # main moved after the run started: another merge was tested
+    assert seen([_pr7()], NOW7 - dt.timedelta(hours=2)) == (False, "")                              # committed the same second the run was made: doubt
+    assert seen([_pr7(merge_sha="S0")], before) == (False, "") and seen([_pr7(merged=False)], before) == (False, "")     # merged as another commit; not merged
+    assert seen([_pr7(base="v12-organisation")], before) == (False, "") and seen([], before) == (False, "")             # into another branch; no pull request found
+    assert seen(OSError("GitHub does not answer"), before) == (False, "")                          # the pull request lookup fails
+    assert seen([_pr7()], None) == (False, "") and seen([_pr7()], "yesterday") == (False, "") and seen([_pr7()], OSError("no")) == (False, "")  # no date, an unreadable one, a read that fails
+    assert seen([_pr7()], before, [_run7(9, "pull_request", head="H9", tree="T2")]) == (False, "")  # the run tested another tree
+    assert seen([_pr7()], before, [_run7(9, "pull_request", head="H9", base="v12-organisation")]) == (False, "")   # a run of a pull request into another branch
+    closed = _run7(9, "pull_request", base="", head="H9")                                          # the list GitHub empties once the pull request is closed
+    assert seen([_pr7()], before, [closed]) == (True, "9") and seen([_pr7()], after, [closed]) == (False, "")
+    get, asked = _gh7c([run], [_pr7()], before, behind=0); assert TS.seen("o/r", "S1", "99", get, NOW7) == (True, "9")
+    assert not any(p.endswith("/git/commits/P1") for p in asked), asked                             # a branch that held all of main is read as before
+
+
 # ------------------------------------------------------------------ T8: green only once the suite's own check ran
 class _R:
     def __init__(self, body): self._b, self.status_code, self.text = body, 200, ""

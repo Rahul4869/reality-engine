@@ -255,3 +255,15 @@ asking authors, never a share), the fire and its acts read back through the one 
 check `short_plain`; item 124 (the doors: nothing public is uploaded again, no edit inside a test) - tab `Upload_Hashes`, `ANTI_MYTH_ON`. The sweep walks all of it:
 `tools/sweep.py` `appetite_of` on every long-video id, `plain_of` on every Short id, `--salvo` for the one pair; the rehearsal prints its own "appetite:" line. What
 is NOT yet built is named in `NOTES/TYPED_V4b.md` (the salvo's walk after the flagship) and stays a NEEDS RULING there.
+
+**His dashboard, his way (14 Dec 2026, JOB 23).** His words: "the dashboard is very unorganized and unsectional and many things buried and not visible and many
+things are not understandable. its very hard to know open notifications in dashboard" and "The need you section also, in priority order and closed things (even if
+closed by other means, say merge closed by mail, means its closed, so it should auto reflect in dashboard also)". Applied: Home opens on ONE "Needs you" list in his
+order with three plain lines a row (`whatifs/plain.py`, `dash._needs_list`, switch `NEEDS_LIST_ON`), "For your information - no tap" under it, and a card settled by
+any route closes by itself with its reason (`whatifs/settle.py`, `builds.pr_settled`, switch `SETTLE_ON`); GitHub's balance word reads what is left now (`dash.github_state`).
+Part 2 (same day): the page has five named tabs - Home, Videos, Money, Growth, Settled; More is split up (the plan to Videos; goal, channel and what was learnt to
+Growth; decided and closed things, his inputs and the box to Settled, health and controls folded at its end); "Write to the pipeline" stays one tap from Home.
+Part 3 (same day): no text the page shows carries a setting's name, a date in code form, a change's number or a code path - the page says them in plain words
+as it draws them (a setting, its switch, the pipeline's records, 21 Oct 2026, the change); the data and the mails keep their sources as they were.
+Part 4 (same day): on his phone, at 360 and 390 wide, nothing scrolls sideways, every tap is 44 px high, every line 13 px and every title 15 px, and the first
+"Needs you" row shows whole above the tab bar; the status card heads Settled, and Home shows health only when it is not a green light or the pipeline is paused.

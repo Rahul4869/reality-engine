@@ -14,7 +14,8 @@ def seen(repo, sha, own_run, get, now):
     """(True, run id) when a successful Checks run of the last DAYS days tested this commit's own tree (the same tree id: the tests and checks.yml are
     part of it): a push or a start by hand tested its head commit's tree; a pull request run into main (its pull_requests name base main; once the pull
     request is closed GitHub empties that list, and then it counts only when merged_into_main finds it merged into main as this very commit) tested the
-    merge with main, which is the branch's own tree only when the branch held all of this commit's parent (behind_by 0). Anything else: (False, "")."""
+    merge with main, which is the branch's own tree when the branch held all of this commit's parent (behind_by 0), or when merged_after finds the pull request merged
+    into main as this commit on a parent committed before the run. Anything else: (False, "")."""
     c = get(f"/repos/{repo}/git/commits/{sha}"); tree = c["tree"]["sha"]; parent = ((c.get("parents") or [{}])[0] or {}).get("sha", "")
     for run in get(f"/repos/{repo}/actions/workflows/checks.yml/runs?status=success&per_page=100")["workflow_runs"]:
         if str(run.get("id")) == str(own_run) or (run.get("head_commit") or {}).get("tree_id") != tree: continue
@@ -25,7 +26,20 @@ def seen(repo, sha, own_run, get, now):
         into_main = any(((p or {}).get("base") or {}).get("ref") == "main" for p in prs)      # R4 (M2): a pull request into another branch tested that branch's commits too
         if run.get("event") == "pull_request" and parent and not prs: into_main = merged_into_main(repo, sha, run, get)      # PR12: the list a closed pull request leaves empty
         if run.get("event") == "pull_request" and parent and into_main and get(f"/repos/{repo}/compare/{parent}...{run['head_sha']}").get("behind_by") == 0: return True, str(run["id"])
+        if run.get("event") == "pull_request" and parent and into_main and merged_after(repo, sha, parent, run, t, get): return True, str(run["id"])
     return False, ""
+
+
+def merged_after(repo, sha, parent, run, created, get):
+    """JOB 23 Part 5: a branch that was behind main when its pull request run started. The run tested the merge of its head with main as it stood then;
+    that merge is this commit's own tree (the loop matched the tree) when the pull request is merged into main AS this commit and this commit's first
+    parent was committed before the run was created (the run's merge was made on that same parent). Any doubt - a lookup that fails, a date that is
+    missing or unreadable, a parent committed at or after the run - answers False."""
+    try:
+        if not merged_into_main(repo, sha, run, get): return False
+        when = _t(((get(f"/repos/{repo}/git/commits/{parent}") or {}).get("committer") or {}).get("date"))
+    except Exception: return False
+    return bool(when and created and when < created)
 
 
 def merged_into_main(repo, sha, run, get):

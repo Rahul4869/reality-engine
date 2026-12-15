@@ -248,3 +248,38 @@ def test_switched_off_a_made_short_asks_for_no_clip_sound_and_mixes_as_today(tmp
     assert asked and outs[0] == outs[1]                                                                                       # every clip failing = today's sound, byte for byte
     setting("CLIP_SOUND_ON", "FALSE"); assert CS.long_pieces(types.SimpleNamespace(segmeta=[{"i": 0, "clip": True, "f0": 0, "nf": 30}], shots=[{"type": "kling"}], units=[{}], files={"clips": {0: "x.mp4"}}, ep="E")) is None
     assert CS.prefetch([{"type": "kling"}], [{}], {"clips": {0: "x.mp4"}}, "E") == {} and CS.short_pieces([{"type": "kling", "start": 0, "end": 1}], ["x.mp4"], {}, [], str(tmp_path), "E") == []
+
+
+# ------------------------------------------------------------------ QC MEND 15 Dec (the real run of 15 Dec, Short SH202612150312): the seed inside the model's range
+# fal refused EVERY clip: 'fal result 422: {"detail":[{"type":"less_than_equal","loc":["body","seed"],"msg":"Input should be less than or equal to 65535", ...'
+# - the seed of a clip is int(key[:7], 16) (up to 268,435,455) and went into the request unchanged; the offline stand-in had no such limit, so no test saw it.
+def test_qc_mend_the_seed_sent_is_inside_the_models_range_and_the_same_every_time():
+    a, b = CS.args("u", "rain", 2.0, 268435455), CS.args("u", "rain", 2.0, 268435455)
+    assert isinstance(a["seed"], int) and 0 <= a["seed"] <= 65535 and a["seed"] == b["seed"], (a["seed"], b["seed"])      # the same clip, the same seed: its sound is the same
+    assert all(0 <= CS.args("u", "rain", 2.0, s)["seed"] <= 65535 for s in (0, 1, 65535, 65536, 70000, 16 ** 7 - 1))
+
+
+def test_qc_mend_a_clip_whose_key_gives_a_seed_above_the_range_gets_its_sound_from_the_stand_in(setting, tmp_path):
+    """The real road of a seed (int(key[:7], 16)) for a clip whose key gives a seed above 65535: the stand-in, which refuses as the model does, accepts
+    the request and the clip GETS its own sound (red on the args() of 955e2e5: the stand-in refused it and the clip kept the code-made sound)."""
+    _on(setting); clip = _clip(str(tmp_path / "c0.mp4")); seed = int(CS.key(clip)[:7], 16)
+    assert seed > 65535, seed
+    p = CS.sound_of(clip, "waves slap the hull of a small boat", "SHQS1")
+    assert p and p.endswith(".flac") and CS.loud(p), p
+    assert len(_rows()) == 1                                                                                                  # one request, its row
+
+
+def test_qc_mend_the_stand_in_refuses_a_seed_out_of_range_and_the_clip_keeps_the_code_made_sound(monkeypatch, setting, tmp_path):
+    """The stand-in refuses seed 70000 as the model did (media.fal_run's 'fal result 422', less_than_equal) - before any row is written (fal bills no
+    refused request); a make whose every clip is refused so finishes with the code-made sound under every clip, never raising out of the make."""
+    with pytest.raises(RuntimeError, match=r"fal result 422: .*less_than_equal.*65535"): CS._fake_refusal(dict(CS.args("u", "rain", 2.0, 1), seed=70000))
+    assert CS._fake_refusal(CS.args("u", "rain", 2.0, 70000)) is None                                                         # the seed args() sends is taken
+    real = CS.args; monkeypatch.setattr(CS, "args", lambda url, text, sec, seed: dict(real(url, text, sec, seed), seed=70000))      # the request of 955e2e5, every clip
+    lines = []; rl = CS.log; monkeypatch.setattr(CS, "log", lambda m, *a, **k: (lines.append(str(m)), rl(m, *a, **k))[1])
+    _on(setting); clip = _clip(str(tmp_path / "c0.mp4"))
+    assert CS.sound_of(clip, "rain", "SHQS2") is None and _rows() == [] and not CS._paid_before(clip, CS.key(clip))          # refused: no sound, no row, never marked paid
+    said = [l for l in lines if l.startswith("no clip sound for c0.mp4 (fal result 422") and "less_than_equal" in l and l.endswith("the clip keeps the code-made sound")]
+    assert len(said) == 1, lines
+    sc, v, pl, m, wd = _made(tmp_path, setting, "A", "SHQS3")                                                                # a whole made Short, every clip refused
+    assert os.path.isfile(m["path"]) and not m.get("clip_sounds") and not pl["sounds"].get("clips") and _rows() == [], (m.get("clip_sounds"), pl["sounds"].get("clips"))
+    assert len([l for l in lines if "fal result 422" in l]) >= 2

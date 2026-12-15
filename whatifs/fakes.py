@@ -669,7 +669,7 @@ def fake_reply(key, prompt):
         ending = fill("That is the month, and you have seen every case. Keep the question in mind and watch again with the answer in your pocket. ", 110)
         return json.dumps({"question": "What do these cases tell you about how the world really works?", "title": "What This Month's Cases Tell You About the World",
                            "open": opening, "before": bef, "after": aft, "end": ending})
-    if key in ("short_script", "short_fix"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one)
+    if key in ("short_script", "short_fix", "short_gate_mend"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one; QC MEND 15 Dec: so does the gate's mend)
     if key == "punchup":
         import re as _re
         m = _re.search(r"SLOTS: (\[.*\])\s*$", prompt, _re.S)
@@ -776,6 +776,7 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":

@@ -213,7 +213,7 @@ def _row(home, cid):
 def test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row(monkeypatch, setting, tmp_path):
     """BROKEN (item 596's card): a card with two answers (the Short's Approve, Remake) showed none on its row - two taps to answer. MENDED: one or
     two answers sit on the row itself (two: side by side under the title); three or more open the card, as before; the cover pick stays a picker."""
-    setting("TWO_SCREENS_ON", "TRUE")
+    setting("TWO_SCREENS_ON", "TRUE"); setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home's rows; the one list's rows are pinned in tests/test_job23_needs.py
     two = NT.send("special_ready", "Your new Short waits for your Approve (nothing is posted yet).", TWO, tier="week", episode="SPD1",
                   default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SPD1")
     one = NT.send("creative_review", "A film waits for your review.", [("Approve", "APPROVE EPD1")], tier="week", episode="EPD1", default="held", expires_h=24)
@@ -235,7 +235,7 @@ def test_14_machine_times_budget_taps_and_the_plan_groups_rows_are_on_the_page(m
     pl = NT.send("org_cap", "Research has used its thinking budget for this month (Rs 300). Urgent work continues.", tier="week", dedupe_key="org_cap|research|2026-12")
     snap = _snap(monkeypatch); views = _views(snap, tmp_path, "t14")
     assert _taps(views["money"], mt) == ["Budget +5 USD", "Budget -5 USD"] * 2, views["money"][-1500:]      # the dump holds the view twice (as it shows, every card opened)
-    assert "Research has used its thinking budget" in views["more"] and pl in [r["id"] for r in snap["groups"]["plan"]], snap["groups"]["plan"]
+    assert "Research has used its thinking budget" in views["more"] + views["videos"] and pl in [r["id"] for r in snap["groups"]["plan"]], snap["groups"]["plan"]      # JOB 23 Part 2: The plan is under Videos (More on the older page)
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
     tap = next(x for x in page.splitlines() if "async function tapVerb" in x); body = page[page.index(tap):page.index(tap) + 600]
     assert "g.money" in body and "g.plan" in body, body
