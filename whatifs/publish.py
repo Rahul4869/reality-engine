@@ -84,6 +84,19 @@ def _fake_get(platform, nid):
 
 def _fault(platform, key, default=None): return (FAKE_FAULTS.get(platform) or {}).get(key, default)
 
+YT_TITLE_MAX, YT_DESC_MAX_BYTES = 100, 5000      # JOB 24 part C: YouTube's own limits as the repo records them (growth.py: the 100-character title; hours.py DESC_MAX_BYTES: a description over 5,000 bytes is refused with a 400; clean_meta: '<' and '>' are refused)
+
+def _yt_refusal(snippet):
+    """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS YOUTUBE DOES - the reason YouTube's 400 would give for this snippet's title or description
+    ("" = taken). It reads the snippet as sent: the code's own cut (clean_meta) is never asked."""
+    t, d = str((snippet or {}).get("title", "x")), str((snippet or {}).get("description", ""))
+    if not t.strip(): return "invalidTitle: the title is empty"
+    if len(t) > YT_TITLE_MAX: return f"invalidTitle: the title is {len(t)} characters, over {YT_TITLE_MAX}"
+    if re.search(r"[<>]", t): return "invalidTitle: the title holds '<' or '>'"
+    if len(d.encode("utf-8")) > YT_DESC_MAX_BYTES: return f"invalidDescription: the description is {len(d.encode('utf-8'))} bytes, over {YT_DESC_MAX_BYTES}"
+    if re.search(r"[<>]", d): return "invalidDescription: the description holds '<' or '>'"
+    return ""
+
 # ------------------------------------------------------------------ v12 V4b step 2 (B4 the doors, item 124; ALGORITHM A1): the upload ledger
 LEDGER = "Upload_Hashes"          # one row per upload: its file's hash, its spoken script's hash, and the minute code first SAW it public
 
@@ -277,6 +290,8 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy)
     if FAKE:
         if _fault("youtube", "fail"): raise RuntimeError("YouTube start 503: offline fault")
+        why = _yt_refusal(body.get("snippet"))                                                              # JOB 24 part C: refused as YouTube refuses it, before any record
+        if why: raise RuntimeError(f"YouTube start 400: {why} (offline stand-in)")
         later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
         vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body))
         if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)
@@ -611,7 +626,11 @@ def yt_views(vid):
 
 def yt_set_title(vid, title):
     """v8.5: change ONLY the title of a published video (the packaging rescue). The rest of the snippet is sent back exactly as YouTube returned it."""
-    if FAKE: return True
+    if FAKE:                                                                    # JOB 24 part C: the stand-in sends what the real call sends and refuses as YouTube does
+        t, _, _ = clean_meta(title, "", [])
+        why = _yt_refusal({"title": t, "description": ""})
+        if why: log(f"title change failed 400: {why} (offline stand-in)", "WARN"); return False
+        return True
     r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): return False
     sn = r["items"][0]["snippet"]
@@ -655,7 +674,9 @@ def yt_set_description(vid, text):
     refuses it and records nothing."""
     if FAKE:
         ok = "description" not in (_fault("youtube", "refuse") or ())
-        if ok: _, d, _ = clean_meta("", text, []); _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "description": d})
+        _, d, _ = clean_meta("", text, []); why = _yt_refusal({"title": "x", "description": d})      # JOB 24 part C: refused as YouTube refuses it
+        if why: log(f"description change failed 400: {why} (offline stand-in)", "WARN"); return False
+        if ok: _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "description": d})
         return ok
     r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): return False
