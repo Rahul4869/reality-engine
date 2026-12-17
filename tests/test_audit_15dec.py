@@ -261,3 +261,33 @@ def test_b_a_make_that_breaks_again_fails_once_as_before_and_is_never_made_a_thi
     assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and calls == [{}]          # once per Short
     monkeypatch.setattr(SH, "_MADE_AGAIN", set()); setting("SHORT_MAKE_AGAIN_ON", "FALSE")
     assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and calls == [{}]
+
+
+# ---------------------------------------------------------------- T8 of the mends plan of 18 Dec (F14): a request fal refused is never bought again
+REFUSED_422 = 'fal result 422: {"detail": [{"type": "literal_error", "loc": ["body", "duration"], "msg": "Input should be \'5\' or \'10\'", "input": "6"}]}'      # clips.refused / media.fal_run's own words
+
+
+def test_a_make_broken_by_a_refusal_is_not_made_again(monkeypatch):
+    """BROKEN (bc864ef): a make that broke on a request fal REFUSED (media.fal_run: "fal result 4xx: ..." or "fal submit 4xx: ...", before any row is
+    written) was made again once - the same refused request bought again. MENDED: not made again, the money door not even asked, one line says why.
+    An account's answer (401, 402, 403), a time-out (408), a rate limit (429), a provider's 5xx and a bare number elsewhere in the text are made again as before."""
+    import os, tempfile, time
+    from whatifs import shorts2 as SH
+    pl = {"shots": [{"i": 0, "src": "picture", "start": 0, "end": 4}, {"i": 1, "src": "frame", "start": 4, "end": 8}, {"i": 2, "src": "loop", "start": 8, "end": 10}], "seconds": 10}
+    wd = tempfile.mkdtemp(); since = time.time() - 60
+    open(os.path.join(wd, "c0.mp4"), "wb").close()                                       # a clip the broken make wrote (newer than its start): kept, as run() passes t_make
+    asked, calls, lines = [], [], []
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(SH, "make", lambda *a, **k: (calls.append(k.get("redo")), {"path": "p"})[1])
+    monkeypatch.setattr(SH, "time_left_min", lambda: 21.0)
+    real_log = SH.log; monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1])
+    def again(err):
+        monkeypatch.setattr(SH, "_MADE_AGAIN", set()); asked.clear(); calls.clear(); lines.clear()
+        return SH._make_again({}, {}, pl, "SHR", wd, False, "A", RuntimeError(err), since=since)
+    for err in (REFUSED_422, 'fal submit 422: {"detail": "duration"}', "fal submit 400: bad request", "fal result 404: no such model"):
+        assert again(err) is None and asked == [] and calls == [], (err, asked, calls)
+        assert [l for l in lines if "it is not made again - fal refused the request, and the same request is refused again" in l], (err, lines)
+    for err in ("fal: 502 bad gateway", "fal submit 401: no key", "fal submit 402: balance exhausted", "fal submit 403: locked", "fal result 408: timeout",
+                "fal submit 429: too many requests", "fal: 502 bad gateway after 422 frames"):
+        assert again(err) == {"path": "p"} and asked and calls == [{}], (err, asked, calls)
+    assert os.path.isfile(os.path.join(wd, "c0.mp4"))

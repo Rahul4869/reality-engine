@@ -1835,6 +1835,8 @@ MAKE_AGAIN = "short_make_again"                              # JOB 24 B: Cost_Lo
 _MADE_AGAIN = set()
 
 
+FAL_REFUSED = re.compile(r"fal (submit|result) (?!40[1238]:|429:)4\d\d:")      # T8 (F14): fal's 4xx answer to a request (media.fal_run) - not an account's (401-403), a time-out (408) or a rate limit (429)
+
 def _make_again(sc, v, pl, ep, wd, brk, fmt, err, since=None):
     """JOB 24 B (the desk, 15 Dec: nothing ends "not posted" without a repair): a make that BROKE after some of its pictures and clips were paid
     (a provider's error, a failed download, ffmpeg) ended FAILED and every paid clip was lost - the make-up made a new Short and paid it all again.
@@ -1845,6 +1847,8 @@ def _make_again(sc, v, pl, ep, wd, brk, fmt, err, since=None):
     first, never kept. Returns the new `made`, or None (the caller raises the first error: FAILED as before)."""
     try:
         if not S("SHORT_MAKE_AGAIN_ON", bool) or ep in _MADE_AGAIN: return None
+        if FAL_REFUSED.search(str(err)):                              # T8 (F14): fal refused the request (media.fal_run's own words) - the same request is never bought again
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - fal refused the request, and the same request is refused again", "WARN", ep); return None
         own = [x for x in pl.get("shots") or [] if x.get("src") not in ("same", "loop")]
         for x in pl.get("shots") or []:
             c = os.path.join(wd, f"c{x['i']}.mp4")
