@@ -1427,6 +1427,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     from whatifs.core import cost_mark
     from whatifs.models import ask
     from whatifs.org import psyche as PSY
+    from whatifs.voice import NewVoiceOnce
     r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
@@ -1457,6 +1458,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
                 log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return None
             sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_open_retry")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
     except Exception as e:
         log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
     a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
@@ -1514,6 +1516,7 @@ def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     from whatifs.core import cost_mark
     from whatifs.models import ask
     from whatifs.org import psyche as PSY
+    from whatifs.voice import NewVoiceOnce
     held = ", ".join(f for f, _ in g["failed"])
     psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy, fmt)      # one whole rewrite at the format's size, the tags again, the voice again (the ear rewrite's sum)
     rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
@@ -1535,6 +1538,7 @@ def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, f"voice_gate_mend_{i}")
+    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
     except Exception as e:
         log(f"Short {ep}: held for {held}; its mend failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
     log(f"Short {ep}: held for {held}, so the writer mended exactly that (try {i} of {GATE_MEND_TRIES}) and the whole road ran again (tags, voice, plan, every check of the short gate) -> "
@@ -1552,13 +1556,15 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     and the making goes on (the finished film is still judged by K11); a pass goes on. A MISS sends the stranger's OWN WORDS to the writer for ONE
     rewrite on the existing road (the opening retry's: psyche tags again, the voice again whole in its own folder, the plan, the seat, the WHOLE
     short gate); a rewrite the gate holds = the passing first version is kept and made. The rewrite asks the same money door as the Short. Every
-    answer is on the Short's record (rec['stranger']). Returns (sc, v, pl, g). Never raises."""
+    answer is on the Short's record (rec['stranger']). Returns (sc, v, pl, g). Never raises, but for the rewrite's voice failing its first try (T6:
+    NewVoiceOnce carries the rewrite's script out - the version that failed the ear is never made)."""
     if not g.get("ok") or ep in _EAR_HEARD: return sc, v, pl, g
     from whatifs import stranger as STRG
     _EAR_HEARD.add(ep)
     res = STRG.hear(v.get("wav"), topic["premise"], sc.get("title", ""), ep)
     rec["stranger"] = STRG.record(rec.get("stranger"), "ear", res)
     if res["status"] != "fail": return sc, v, pl, g          # passed, or could not hear (logged by the judge): the making goes on
+    from whatifs.voice import NewVoiceOnce
     try:
         from whatifs import contract as CON, governor as G, costguard as CG
         from whatifs.core import cost_mark
@@ -1586,6 +1592,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
     if not g2["ok"]:
@@ -1759,7 +1766,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     except Exception as e:
         from whatifs.voice import NewVoiceOnce
         if isinstance(e, NewVoiceOnce) and not wait and "sc" in locals():      # THIRD PR T9 (TV-b, ruling A): kept with its script, voiced first at the next run
-            r_ = _voice_wait(rec, sc, topic, choice, brk, e, now)
+            r_ = _voice_wait(rec, getattr(e, "script", None) or sc, topic, choice, brk, e, now)      # T6 (F8): a repair road's failed voice carries its own script
             if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
