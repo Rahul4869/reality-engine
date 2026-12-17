@@ -1949,7 +1949,9 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         return upd
 
 HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
-HANDOVER_OLD = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: kept as it is, never handed again
+HANDOVER_OLD = "HELD (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: never handed again; T9 (F15): KEPT (_kept) - it no longer counts as made, one grouped line tells him
+HANDOVER_OLD_WORDS = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # T9 (F15): what THE ONE PR R1 wrote - such a row is converted to HANDOVER_OLD once
+HANDOVER_RETRY = "UPLOAD_WAITING (the hand-over failed; tried again {when})"      # T9 (F38): a failed retry - tried again once a day until CARD_OLD_DAYS from its making
 
 def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     """The road of a FULLY CHECKED Short (from _hand_over; LIST D (D6): its one retry, `hand_again`, takes the same road). out = None on the retry:
@@ -1975,21 +1977,23 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
 def hand_again(now=None):
     """LIST D (D6; job 8 F6): a checked Short whose hand-over failed (HANDOVER_FAILED) was stuck - no retry, no line to him. Every tick (from
     specials.ready_sweep) it is handed over ONCE more, on the same road (`_route`: his eye card, his Approve card or Publishing, where the release rule
-    is asked at sending); a retry that fails too KEEPS it (it costs the month no Short) and he gets ONE plain line (the held line he knows). Never
-    raises. Returns the ids handed over again."""
-    from whatifs import specials as SP
+    is asked at sending). T9 (F38, F15; ruling 7 of v2): a retry that fails too stays retryable (HANDOVER_RETRY) and is tried once a day until
+    CARD_OLD_DAYS from its making; then - and a row still carrying the old words HANDOVER_OLD_WORDS - it is KEPT once (HANDOVER_OLD), and he gets
+    ONE grouped line a tick that asks nothing. Never raises. Returns the ids handed over again."""
     from whatifs import stranger as STRG
-    now = now or now_utc(); st = store(); done = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
-    for r in [x for x in _rows() if str(x.get("status") or "") == HANDOVER_FAILED and _made(x)]:
-        ep = r["id"]; fid = str(r.get("file") or "").replace("drive:", "") or None
-        from whatifs import notify as NT
-        born = NT.when(r.get("made")) or NT.when(r.get("ts"))                 # MEND3's reader: "...Z" with fractions too (Duet R12: parse_iso read only the plain Z form)
-        if NT.too_old(r, now, keys=("made", "ts")):                            # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
+    from whatifs import notify as NT
+    now = now or now_utc(); st = store(); done = []; kept = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
+    retry = HANDOVER_RETRY.split("{")[0]
+    for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry))]:
+        ep = r["id"]; s = str(r.get("status") or "")
+        if s == HANDOVER_OLD_WORDS or NT.too_old(r, now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
             try:                                                              # whose silence posts it, no Publishing - its row kept, marked once, the film stays in Drive
-                st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
-                log(f"Short {ep}: made {(now - born).days} days ago, more than CARD_OLD_DAYS ({old}) - its failed hand-over is not done again; kept, nothing posted", episode=ep)
+                st.update("Specials", "id", ep, {"status": HANDOVER_OLD}); kept.append(ep)
+                log(f"Short {ep}: made more than CARD_OLD_DAYS ({old}) days ago - its failed hand-over is not done again; kept, nothing posted", episode=ep)
             except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
             continue
+        last = NT.when(s[len(retry):].rstrip(")")) if s.startswith(retry) else None
+        if last and now - last < dt.timedelta(days=1): continue           # T9 (F38): tried again once a day
         try:
             if str(r.get("checks") or "").strip().lower() != "pass": raise RuntimeError("its record carries no pass of every check")      # an older row: never sent without its pass (D2)
             reviewed = sum(1 for x in _rows() if x.get("id") != ep and not _unmade(x) and not _kept(x))
@@ -1997,9 +2001,13 @@ def hand_again(now=None):
             _route(r, str(r.get("title") or ""), [l for l in str(r.get("script") or "").split("\n") if l.strip()], None, None, reviewed, now, seen); done.append(ep)
             log(f"Short {ep}: its failed hand-over was done once more", episode=ep)
         except Exception as e:
-            log(f"Short {ep}: its hand-over failed again ({scrub(e)[:160]}) - it is kept, not posted, and he is told once", "WARN", ep)
-            try:
-                upd = SP.keep_short(None, ep, "its hand-over failed twice, so it is not posted", fid=fid); upd.pop("file", None)
-                st.update("Specials", "id", ep, dict(upd, status="HELD (the hand-over failed twice)"))
-            except Exception as x: log(f"Short {ep}: kept, but its record or its line was not written ({scrub(x)[:120]})", "WARN", ep)
+            log(f"Short {ep}: its hand-over failed again ({scrub(e)[:160]}) - nothing posted; it is tried again in a day, until {old} days from its making", "WARN", ep)
+            try: st.update("Specials", "id", ep, {"status": HANDOVER_RETRY.format(when=iso(now))})
+            except Exception as x: log(f"Short {ep}: its next try was not written ({scrub(x)[:120]})", "WARN", ep)
+    if kept:                                                                  # T9 (F15): ONE line for every Short kept this tick - no button, nothing asked
+        n = len(kept)
+        said = (f"{n} Shorts are kept, not posted: their hand-over failed and they were made more than {old} days ago. Nothing is asked." if n > 1
+                else f"1 Short is kept, not posted: its hand-over failed and it was made more than {old} days ago. Nothing is asked.")
+        try: NT.send("special_held", said, (), tier="now", dedupe_key=f"special_held|hand_over_old|{iso(now)}")
+        except Exception as x: log(f"the line about {n} kept Short(s) was not sent ({scrub(x)[:120]})", "WARN")
     return done

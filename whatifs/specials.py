@@ -578,9 +578,17 @@ def _answer(row, choice):
         return approve(p[2], replace=len(p) > 3 and p[3].upper() == "REPLACE")
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "REMAKE":
         try:
-            from whatifs import builds as BL; BL.dispatch("special.yml", {"kind": p[2]}); return f"a new {p[2]} is being made"
+            from whatifs.manage import paused
+            if paused(): return f"nothing was started: the pipeline is paused, and no new {p[2]} is made while it is paused"      # T9 (F48): no paid job starts in a pause
+            from whatifs import builds as BL, notify as NT
+            ep = str(row.get("episode_id") or "")
+            store().update("Specials", "id", ep, {"status": REMADE}); NT.close_key(f"special|{ep}", "a new one was asked for")      # T9 (F16): the old one is his refusal - kept, never posted
+            if not BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"}): return "remake could not start: GitHub did not take the job; the old one is kept, not posted"
+            return f"a new {p[2]} is asked for: it is made at the next start the cadence allows; you get its card"
         except Exception as e: return f"remake could not start: {scrub(e)[:80]}"
     return "recorded"
+
+REMADE = "HELD (his word: a new one was asked for)"      # T9 (F16): a Short he tapped Remake on - his word's family (shorts2._refused): kept, never posted
 
 def _kept_answer(row, choice):
     """K3 (c): his answer to the breaker card. "Post it" posts the last kept Short through the existing approve path (his word over its failed
