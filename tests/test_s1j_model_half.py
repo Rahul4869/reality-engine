@@ -8,7 +8,7 @@ GOOD = {"opening_act": "yes", "same_figure": "yes", "explaining": "yes", "captio
 def test_ours_and_theirs_get_the_same_question(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(M, "FAKE", False, raising=False)
-    monkeypatch.setattr(FJ, "FAKE", False)
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})      # the world says who answered: the strong model
     monkeypatch.setattr(M, "ask_video", lambda system, prompt, src, **k: seen.append((system, prompt, "file", k)) or GOOD)
     monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: seen.append((system, prompt, "addr", k)) or __import__("json").dumps(GOOD))
     f = make_film(tmp_path / "o.mp4", 6, shot=2)
@@ -50,3 +50,15 @@ def test_a_failed_look_prints_nothing_of_the_error_where_anyone_can_read_it(monk
     out = capsys.readouterr().out
     assert "film judge: a look failed" in out and "example.com" not in out and "abc123" not in out, out
     assert any("abc123" in r["message"] for r in core._logbuf)
+
+def test_a_look_answered_by_a_weaker_model_is_void(tmp_path, monkeypatch):
+    """models._gemini falls to the cheap model when the strong one is missing: a taste call a cheap model made is never counted (models.last_call says who answered)."""
+    monkeypatch.setattr(FJ, "FAKE", False); f = make_film(tmp_path / "o.mp4", 6, shot=2)
+    monkeypatch.setattr(M, "ask_video", lambda system, prompt, src, **k: GOOD)
+    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: __import__("json").dumps(GOOD))
+    monkeypatch.setattr(M, "last_call", lambda: {"role": "gem_flash", "usd": 0.01})
+    assert FJ.look(f) is None and FJ.look(FJ.address("abcdefghijk")) is None
+    monkeypatch.setattr(M, "last_call", lambda: {})
+    assert FJ.look(f) is None                                                      # nobody on record = nobody strong
+    monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE, "usd": 0.01})
+    assert FJ.look(f)["score"] == 7 and FJ.look(FJ.address("abcdefghijk"))["score"] == 7

@@ -129,3 +129,52 @@ def test_a_public_film_of_ours_is_read_by_both_roads_and_the_two_scores_are_a_re
     msg, pub = rec[0]
     assert "SH202612150000" in msg and "by file 2.0, 2.0" in msg and "by address 7.0, void" in msg and "never a mark" in msg, msg
     assert pub and "SH2026" not in pub and "ytPUB" not in pub and "ytPUB" not in msg           # the log anyone can read names no film; no line names its address
+
+def test_m2_counts_only_a_gate_failed_on_a_measured_number(monkeypatch, tmp_path):
+    """A film with no script has no words a second: that holds the film, it never proves the judge. M2 asks for a gate failed on a number that was read."""
+    assert FJ.code_gates(dict(GOOD, words_per_s=None)) == ["words_per_s"] and FJ.failed_measured(dict(GOOD, words_per_s=None)) == []
+    assert FJ.failed_measured(dict(GOOD, length_s=30.0, words_per_s=None)) == ["length_s"] and FJ.failed_measured(dict(GOOD, fade=True)) == ["fade"]
+    m = dict(GOOD); m.pop("fade"); assert FJ.code_gates(m) == ["fade"] and FJ.failed_measured(m) == []
+    rig = Rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": dict(GOOD, words_per_s=None, fade="fade" in os.path.basename(str(path))))
+    row = rig.run(); ev = json.loads(row["evidence"]); assert row["status"] == "fail" and ev["marks"]["M2"] == "0/3", ev
+
+def test_a_master_that_cannot_be_read_is_left_out_and_never_breaks_the_run(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, ours=4); mock = FJ.measures
+    def some(path, script=""):
+        if "SH202612150001" in str(path): raise ValueError("moov atom not found")
+        return mock(path, script)
+    monkeypatch.setattr(FJ, "measures", some); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and ev["marks"]["M2"] == "3/3" and "SH202612150001.mp4" not in rig.calls, ev          # three are left: the run goes on without the fourth
+
+def test_fewer_than_three_readable_masters_stop_before_any_paid_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); mock = FJ.measures
+    def some(path, script=""):
+        if "SH202612150001" in str(path): raise ValueError("moov atom not found")
+        return mock(path, script)
+    monkeypatch.setattr(FJ, "measures", some); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "fewer than 3" in ev["why"] and rig.n == 0 and len(rows()) == 1, ev
+
+def test_a_run_that_breaks_after_the_door_writes_fail_with_what_it_spent(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.cost = 0.5
+    def broke(s): raise KeyError("a secret-looking text from https://files.example.com/d/abc123")
+    monkeypatch.setattr(FJ, "judge_marks", broke); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"] == "the run broke: KeyError" and ev["rupees"] == round(0.5 * rig.n, 2) and rig.n > 0 and len(rows()) == 1, ev
+
+def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(monkeypatch, tmp_path):
+    """Nothing of the judge is stubbed but the set's recorded numbers: real masters from the offline Drive, real measures, real plants by ffmpeg, the real money door,
+    the offline answers. The offline eye says yes to everything, so only the code half can flag a plant: the three fades are found, the run fails M3 and says so."""
+    js = FJ.load_set()
+    for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD)
+    monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(js))
+    film = make_film(tmp_path / "base.mp4", 9, shot=1.5); os.makedirs(P._fake_drive(), exist_ok=True)
+    for i in range(3):
+        shutil.copy(film, os.path.join(P._fake_drive(), f"w{i}"))
+        core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": f"SH20261215{i:04d}", "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:w{i}",
+                                          "yt_id": "pubAAAAAAAA" if i == 0 else "", "script": "one two three four five six", "status": "FILE_HELD"}])
+    n = []; real = FJ.look; monkeypatch.setattr(FJ, "look", lambda src, seconds=FJ.SECONDS: n.append(src) or real(src, seconds))
+    w = tmp_path / "w"; row = FJ.calibrate("D", work=str(w)); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "why" not in ev and len(rows()) == 1, ev
+    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/10 planted, 10/10 clean", ev          # 9-s films fail the length gate on a read number
+    assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 20)      # theirs + the design top + ours + one of ours by address + 20 copies
+    assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}.mp4" for i in range(3)] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(10)] + [f"clean{i}.mp4" for i in range(10)])

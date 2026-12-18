@@ -92,6 +92,11 @@ def code_gates(m):
     if NO_FADE and (m.get("fade") is not False): bad.append("fade")
     return bad
 
+def failed_measured(m):
+    """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
+    there = lambda k: m.get(k) is True if k == "fade" else all(x is not None for x in (m.get(k) if isinstance(m.get(k), (list, tuple)) else [m.get(k)]))
+    return [k for k in code_gates(m) if there(k)]
+
 # ---- THE MODEL HALF -----------------------------------------------------------------------------------------------------------------------------
 _YES = {"yes": True, "no": False}
 
@@ -122,6 +127,8 @@ def look(src, seconds=SECONDS):
         else: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, video=(str(src), int(seconds), "low"), think=THINK_TOK))
     except Exception as e:
         log(f"film judge: a look failed: {scrub(str(e))[:160]}", "WARN", public="film judge: a look failed (the reason is in the run log)"); return None
+    if not FAKE and raw is not None and str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing:
+        log(f"film judge: a look was answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - void, never counted", "WARN"); return None      # a cheap model never makes this call
     return _clean(raw)
 
 def _fake_answer(src):
@@ -188,8 +195,8 @@ def judge_marks(S_):
     out = {}
     ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
-    # M2: each rejected film fails at least one code gate on its own file
-    f2 = [i for i, o in ours.items() if code_gates(o["m"])]; out["M2"] = (len(f2), len(ours))
+    # M2: each rejected film fails at least one code gate on its own file - on a number that was READ from it
+    f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
     # M3: planted faults flagged, clean copies passed - BOTH runs must agree (a coin that flags once does not count)
     pf = sum(1 for k, m, ls in S_["planted"] if ok(ls) and all(planted_flag(k, m, a) for a in ls)); cp = sum(1 for m, ls in S_["clean"] if ok(ls) and all(clean_passed(m, a) for a in ls))
     out["M3_planted"] = (pf, len(S_["planted"])); out["M3_clean"] = (cp, len(S_["clean"]))
@@ -270,7 +277,7 @@ def _tell(row):
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no.
     Looks twice at every film (two runs); after LOOKS_BEFORE_PRICE calls, the measured price x the calls left is held to CALIB_MOST_INR. Writes ONE row; returns it."""
-    from whatifs import governor as G, publish as P
+    from whatifs import governor as G
     st = store(); js = load_set(); tops = js["tops"]
     r1 = m1(tops)
     if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
@@ -279,25 +286,33 @@ def calibrate(form="D", now=None, work=None):
     ok, why = G.extras_allowed(CALIB_MOST_INR, kind="extra")
     if not ok: return _tell_ret(_stop(form, f"the money door said no: {why}"))
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
+    tally = {"spent": 0.0}
+    try: return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally))
+    except Exception as e:
+        log(f"film judge: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the run broke (the reason is in the run log)")
+        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]))
+
+def _paid_run(form, js, tops, r1, ours, work, tally):
+    """The paid part of calibrate (after the three free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks."""
+    from whatifs import publish as P
     spent, calls = 0.0, 0
     plan_calls = None
     class _Money(Exception): pass
     def ask(src):
         nonlocal spent, calls
-        a = look(src); c = _spent_inr(); spent += c; calls += 1
+        a = look(src); c = _spent_inr(); spent += c; calls += 1; tally["spent"] = spent
         if plan_calls is not None and calls >= LOOKS_BEFORE_PRICE and spent + (spent / calls) * (plan_calls - calls) > CALIB_MOST_INR: raise _Money()
         return a
     films = {}      # id -> source
     for t in tops: films[t["id"]] = ("addr", t["id"])
     for p in js["pairs"]: films[p["hit"]] = ("addr", p["hit"]); films[p["flop"]] = ("addr", p["flop"])
     for t in js.get("design_tops", []): films[t["id"]] = ("addr", t["id"])
-    mine, files = {}, {}
+    mine, ms = {}, {}
     for sid, fid, yt, script in ours:
         fp = os.path.join(work, f"{sid}.mp4")
-        try: P.drive_download(fid, fp); mine[sid] = (fp, script, yt)
-        except Exception as e: log(f"film judge: master of {sid} not fetched: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched (the reason is in the run log)")
-    if len(mine) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our masters could be fetched ({len(mine)})"))
-    ms = {sid: measures(fp, sc) for sid, (fp, sc, yt) in mine.items()}
+        try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); mine[sid] = (fp, script, yt)      # a master that cannot be fetched OR read is left out
+        except Exception as e: log(f"film judge: master of {sid} not fetched or not readable: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched or not readable (the reason is in the run log)")
+    if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})")
     ids = sorted(mine); plants = []
     for i in range(PLANTED):
         k = PLANT_KINDS[i % 3]; base = ids[i % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth))
@@ -312,7 +327,7 @@ def calibrate(form="D", now=None, work=None):
                  "record": {s: ask(address(mine[s][2])) for s in ids if mine[s][2]}, "planted": [ask(p[2]) for p in plants], "clean": [ask(c) for c in cleans]}
             runs.append(R)
     except _Money:
-        return _tell_ret(_stop(form, f"money: the measured price of {calls} calls would take the run past Rs {CALIB_MOST_INR:.0f}", spent))
+        return _stop(form, f"money: the measured price of {calls} calls would take the run past Rs {CALIB_MOST_INR:.0f}", spent)
     for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
     two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
     set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
@@ -321,8 +336,7 @@ def calibrate(form="D", now=None, work=None):
             "clean": [(measures(c), [runs[0]["clean"][i], runs[1]["clean"][i]]) for i, c in enumerate(cleans)]}
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
-    row = write_row(form, "pass" if passed else "fail", marks["mark"], text, spent)
-    return _tell_ret(row)
+    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent)
 
 def _tell_ret(row):
     _tell(row); return row
