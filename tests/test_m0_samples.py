@@ -1,5 +1,5 @@
 """M0 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md S0): the special command refuses a kind it does not make, before the pause, an import or a key is read."""
-import ast, glob, hashlib, json, os, re, subprocess, sys
+import ast, glob, hashlib, json, math, os, re, subprocess, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -169,7 +169,7 @@ LEDGER = json.load(open(os.path.join(FIX, "sample_ledger.json"), encoding="utf-8
 
 def _r1s2(**kw):
     c = dict(CARD, step="r1s2", prev_runs=["101"], voice_text="TEST WORDS 10", voices={"el1": "TEST 1", "el2": "TEST 2", "google": "TEST 3"},
-             clip_prompts={"V1": "TEST WORDS 11", "V2": "TEST WORDS 12", "V3": "TEST WORDS 13"}, music="TEST WORDS 14", retry=["V1.fig1"])
+             clip_prompts={"V1": "TEST WORDS 11", "V2": "TEST WORDS 12"}, music="TEST WORDS 14", retry=["V1.fig1"])      # R12: V1 (all three tools), V2
     c.update(kw); return c
 
 
@@ -239,6 +239,8 @@ BROKEN = {"missing": ({k: v for k, v in CARD.items() if k != "sheet"}, None, "mi
           "prev_runs": (dict(CARD, prev_runs=["101"]), None, "prev_runs: [] for r1s1"), "r1s2_no_prev": (_r1s2(prev_runs=[]), None, "prev_runs: 1-3"),
           "voice_text_501": (_r1s2(voice_text="x" * 501), None, "voice_text:"), "retry_unknown": (_r1s2(retry=["V9.fig1"]), None, "retry:"),
           "a_4th_try": (_r1s2(), {"V1.fig1": 3}, "past 3"), "r2_until_S8": (dict(CARD, step="r2"), None, "step r2"),
+          "clip_V3": (_r1s2(clip_prompts={"V1": "TEST WORDS 11", "V2": "TEST WORDS 12", "V3": "TEST WORDS 13"}), None, "clip_prompts:"),
+          "clip_no_V2": (_r1s2(clip_prompts={"V1": "TEST WORDS 11"}), None, "clip_prompts:"),
           "8001_bytes": (CARD_RAW + b" " * (8001 - len(CARD_RAW)), None, "8001 bytes")}
 
 
@@ -422,6 +424,26 @@ def test_bounds_are_never_below_mains_price_cells():
     assert B["clip_768_5s"] >= 5 * hg["768p"] and B["clip_480_5s"] >= 5 * hg["480p"]
     assert B["voice_el_v4"] >= 0.5 * S("PRICE_ELEVEN_V4_USD_1K", float) and B["voice_el_turbo"] >= 0.5 * S("PRICE_ELEVEN_TURBO_USD_1K", float)
     assert B["music_1min"] >= S("PRICE_ELEVEN_MUSIC_USD_MIN", float)
+    audio = math.ceil(500 / 5.6 * 25)          # the card's longest voice_text (500 characters) at 5.6 a second, 25 audio tokens a second: 2,233 tokens
+    text = 500 + 40                             # voice_text and its voice words, at most one text token a character
+    out, inp = max(S("PRICE_GEM_TTS_OUT", float), S("PRICE_GEM_TTS_OUT_2027", float)), max(S("PRICE_GEM_TTS_IN", float), S("PRICE_GEM_TTS_IN_2027", float))
+    assert out >= 18 and B["voice_google"] >= (audio * out + text * inp) / 1e6      # USD 18 a million audio tokens from 1 Jan 2027: USD 0.0407
+
+
+def test_the_moving_tool_pair_is_priced_at_its_bounds(world):
+    """R12: MiniMax H3 Max at 768P and Muse Video 2 at 720p, 5 s on V1.fig1, priced at the most one call can cost; a row of each counts at its bound
+    until it is paid; gate.json hands the maker exactly main's bounds, so a kind with no bound has no price to be bought by (the refusal is S1's buy())."""
+    from whatifs import samples as SMP, core
+    B = SMP.BOUND_USD
+    assert B["clip_h3max_768_5s"] == 0.45 and B["clip_muse_720_5s"] == 0.40
+    h3 = next(m for m in json.loads(core.S("CLIP_MODELS")) if m["id"] == "minimax/h3-max/image-to-video")["usd_s"]
+    assert B["clip_h3max_768_5s"] >= round(5 * h3["768P"] + 0.05, 6)            # billed on the requested 5 s, plus at most USD 0.05 for references
+    for kind, inr in (("clip_h3max_768_5s", 44.55), ("clip_muse_720_5s", 39.60)):
+        for state in ("asked", "unsettled"):
+            assert SMP.count_inr(dict(LEDGER, rows=[_row("V1.fig1", state, kind=kind, bound=B[kind])])) == pytest.approx(inr)
+        assert SMP.count_inr(dict(LEDGER, rows=[_row("V1.fig1", "paid", kind=kind, bound=B[kind], usd=0.3)])) == pytest.approx(0.3 * 99)
+    g, gh, p = _gate(world)
+    assert g["go"] and json.load(open(p, encoding="utf-8"))["bounds"] == B and "clip_h3max_1080_5s" not in B and "clip_muse_1080_5s" not in B
 
 
 def test_samples_calls_no_setting_or_message():
