@@ -94,3 +94,9 @@ This file is pushed after each task; the last section says what was not reached.
 ## The restart of 18 Dec 05:00 UTC
 - The machine restarted at about 05:00 UTC and every background run ended: the pins of D3-D9 (31 of 45 files had ended green; test_v12_release had timed out under load), D10-D14 (7 green), T7, T1-T5, the T0 base split, and job 25's dated suite.
 - What replaced them (RAN, started 05:10 UTC): ONE pin run at head 5a70948 of 80 files, the union of every list named above plus the files that hold the T5/T5b lines, each file alone, two lanes (logs pins/headA.log, pins/headB.log). The last 12 files of the D3-D9 list and the T0 base split are not re-run on their own: the whole suite at the end covers them, and a red there is run again on 8054dba to tell an old red from a new one.
+
+## T5c - a long start waits when machine time cannot be counted (lane B) - commit 7840530
+- RED on f668f6f (RAN: `pytest tests/test_m4_pause_owed.py -k room_check`): `AssertionError: assert '2026-12-18T07:05:00Z' is None` (MT.room raised "the Sheet hiccuped" and the long video due in 2 h was started).
+- MEND (whatifs/manage.py, _produce_slot): an exception from MT.room is ok_m None (not an open gate); the existing hold reads `ok_m is False`; at the point a slot would start (after the ladder gate), ok_m None writes ONE Episodes row for that slot, status SKIPPED, notes "machine time could not be counted", a WARN line, and returns None. A slot not yet due is left alone.
+- GREEN (RAN): `pytest tests/test_m4_pause_owed.py tests/test_pr10_machine_time.py` -> `42 passed in 214.50s`. The test also proves the skipped slot is a lost place (makeup.long_lost 1 once its time passed) and is not started late when the check works again.
+- NOT DONE: the plan names "the blind mail (machine_time.py:226-229) tells him after 24 h" - that file is lane C's; it is READ, not changed here.
