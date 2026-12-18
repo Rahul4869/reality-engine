@@ -7,6 +7,8 @@
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
 # JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
+# JOB 32: what each look ANSWERED (the form's own fields and 80 characters of its reason: kept) is written to the private run log after the two passes and before
+# the marks, and a void look names its film and its road there (_whose) - so why a mark failed is seen. The public log still names no film and holds no answer.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
