@@ -271,7 +271,7 @@ def test_the_legacy_door_list_only_shrinks():
     """The test files that still see the door as it was before (tests/conftest.py) were found by running the whole suite with the door on; the
     list may only shrink (lower this ceiling with it), and the door's own tests are never on it."""
     from tests import conftest as C
-    CEILING = 125
+    CEILING = 107
     files = C.LEGACY_DOOR_FILES
     assert len(files) == len(set(files)) <= C.LEGACY_DOOR_MAX <= CEILING, (len(files), C.LEGACY_DOOR_MAX)
     assert not {"test_m9_public_door.py", "test_m_judge_ready.py"} & set(files)
