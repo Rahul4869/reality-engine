@@ -1214,7 +1214,7 @@ def _picture_eye(img, say, picture, ep):
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given"}
 
-def _picture_door(shots, ep, brk, w, h):
+def _picture_door(shots, ep, brk, w, h, usd=None):
     """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
     1 + PICTURE_FIX_TRIES times (a look at its bound: ask_vision's 4,000 output tokens and as many in, at the Flash price) and made again
     PICTURE_FIX_TRIES times (costguard's Short picture price) - the door of the opening retry and the gate mend (a push or breakout Short pays from
@@ -1223,18 +1223,19 @@ def _picture_door(shots, ep, brk, w, h):
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
     u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
-    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * MD.still_usd(w, h) * u)
+    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
     return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": ""}
 
-def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
+def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
     spot with a new seed (<ep>|<i>|eye<k>) and the fault's words at the END of the words it was made with (frame 1 keeps its light words and its F1L
     tail), then looked at again - at most PICTURE_FIX_TRIES re-makes. After them the make GOES ON with the last picture (one WARN, no hold: the
     finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here.
     PICTURE CLOCK 15 Dec: before EACH look the job's clock is read - under PICTURE_EYE_LEFT_MIN minutes left, or a look not answered in PICTURE_LOOK_S,
-    the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on."""
+    the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on.
+    STAGE 1 D5: still = the buyer of this shot's picture (form D: looks.buyer - a re-made picture is bought as its first was); None = media.still."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
     pic = " ".join(str(s.get("picture") or "").split()); said = s.get("said")
@@ -1256,7 +1257,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
             eye["faulty"] += 1; log(f"Short {ep}: picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}) - the make goes on with it; the finished film's gate judges it", "WARN", ep); return n
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         try:
-            with cost_mark(PICTURE_MEND): MD.still(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
+            with cost_mark(PICTURE_MEND): (still or MD.still)(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
         except Exception as e:
             log(f"Short {ep}: picture {s['i'] + 1} could not be made again ({scrub(e)[:100]}) - the make goes on with the picture it has", "WARN", ep); return n
         n += 1; eye["remade"] += not k
@@ -1271,8 +1272,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     JOB 24 B (FILE MEND): redo = {shot index: words added at the END of its picture} - the shots made AGAIN (each from a new picture of its own,
     then its clip); every other shot keeps the picture and clip already made and paid (nothing bought again); the views, the loop, the sound and
     the captions are made again by code. None = the whole Short as before."""
-    from whatifs import specials as SP, media as MD
+    from whatifs import specials as SP, media as MD, looks as LK
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
+    sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
     for s in shots:
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
@@ -1285,19 +1287,21 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
+            still = MD.still
+            if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
             again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
             if again: pp = pp + str(redo[s["i"]] or "")
-            if s.get("src") == "picture" or not clips or again: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
+            if s.get("src") == "picture" or not clips or again: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = _first_light(img)
-                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
+                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
             if (s.get("src") == "picture" or not clips or again) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
-                eye = eye or _picture_door(shots, ep, brk, sw, sh)
-                n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
+                eye = eye or _picture_door(shots, ep, brk, sw, sh, **({"usd": LK.usd()} if sheet else {}))
+                n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
                 if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
             if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
             else:
@@ -1644,6 +1648,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
+    if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
+        from whatifs import looks as LK
+        why_d = LK.ready()
+        if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:

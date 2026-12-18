@@ -1,0 +1,92 @@
+"""STAGE 1 D5: the look and the figure of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture. See docs/CURRENT/SYSTEM.md."""
+from __future__ import annotations
+import json, os, re, unicodedata
+from whatifs.core import S
+from whatifs import samplekinds as SK
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "looks.json")
+LOOKS = ("A", "B")                               # cell SHORT_LOOK: the two looks of the sample card
+FIGURE_KIND = "pic_google"                       # a shot that SHOWS the figure: the maker that takes the figure's sheet - never another
+PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the makers of a shot WITHOUT the figure
+SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
+# the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
+PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
+_PLAIN = {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u00a0": " "}
+_CARD = {}
+
+
+def card():
+    """The sample card's texts: {looks: {A, B}, figure, nobody, sheet: {A, B}} (looks.json, read once)."""
+    if not _CARD:
+        with open(FILE, encoding="utf-8") as f: _CARD.update(json.load(f))
+    return _CARD
+
+def look(): return str(S("SHORT_LOOK") or "").strip()
+
+def plain_kind(): return str(S("SHORT_PLAIN_KIND") or "").strip()
+
+def ready():
+    """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
+    shots without the figure, the figure's sheet. A cell's value is never guessed or mended."""
+    if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
+    if plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
+    if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
+    return ""
+
+def shows_figure(shot):
+    """Does this picture show the figure? Yes - unless its writer marked it figure-free ("figure": false) AND its words name no person (PERSON):
+    an unmarked or unclear shot is a figure shot, so the plain maker is never asked for a person."""
+    return not (isinstance(shot, dict) and shot.get("figure") is False and not PERSON.search(str(shot.get("picture") or "")))
+
+def plain(text):
+    """One line of plain letters, as the sellers take words (samplekinds: ASCII only)."""
+    t = "".join(_PLAIN.get(c, c) for c in str(text or ""))
+    return " ".join(unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode("ascii").split())
+
+def _cut(text, most):
+    """`text` at a word's end, inside `most` characters."""
+    if len(text) <= most: return text
+    return text[:max(0, most) + 1].rsplit(" ", 1)[0].rstrip(" ,;:-") if most > 0 else ""
+
+def _lead(shot):
+    c = card(); return c["looks"][look()] + " " + (c["figure"] if shows_figure(shot) else c["nobody"])
+
+def words(shot, tail=""):
+    """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
+    sellers' limit, the shot's words giving way to `tail` (a first picture's light words, a mend's words) down to SHOT_LEAST characters."""
+    lead = _lead(shot); tail = plain(tail)
+    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 1 if tail else 0)
+    return _cut(lead + " " + _cut(plain(shot.get("picture")), max(SHOT_LEAST, room)) + (" " + tail if tail else ""), SK.TEXT_MOST)
+
+def usd(figure=True):
+    """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's)."""
+    return float(SK.KINDS[FIGURE_KIND if figure else plain_kind()]["bound"])
+
+def sheet(wd):
+    """The figure's sheet as a picture file in the Short's folder (cell SHORT_SHEET_FILE: a file, or 'drive:<its Drive id>'), read BEFORE any
+    picture is bought. No cell, no file, or a file that is no picture: it raises - no sheet, no paid picture."""
+    from PIL import Image
+    ref = str(S("SHORT_SHEET_FILE") or "").strip()
+    if not ref: raise RuntimeError("the figure's sheet is not filed (SHORT_SHEET_FILE is empty): no picture is bought without it")
+    path = os.path.join(wd, "sheet.png")
+    try:
+        if ref.startswith("drive:"):
+            from whatifs import publish as PUB
+            src = PUB.drive_download(ref[6:], os.path.join(wd, "sheet.src"))
+        else: src = ref
+        with Image.open(src) as im: im.convert("RGB").save(path, "PNG")
+    except Exception as e: raise RuntimeError(f"the figure's sheet could not be read ({type(e).__name__}): no picture is bought without it") from e
+    return path
+
+def buyer(shot, sheet_path):
+    """The one buy of this shot's picture, in the call shape of media.still (make() and the picture check's re-make call it as they call that):
+    a shot that shows the figure from FIGURE_KIND with the sheet, any other from the cell's maker with no sheet. Words added behind the shot's
+    own (light, mend) are kept; the shot's words give way to them."""
+    from whatifs import sellers as SL
+    fig = shows_figure(shot); kind = FIGURE_KIND if fig else plain_kind(); base = words(shot)
+    def still(prompt, path, episode, seed=None, w=None, h=None, tail=""):
+        if not fig and kind not in PLAIN_KINDS: raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
+        more = prompt[len(base):] if str(prompt).startswith(base) else ""
+        more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
+        return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+    return still

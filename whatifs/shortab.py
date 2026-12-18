@@ -248,7 +248,7 @@ def plan(sc, tl, fmt):
     from the middle of the pause before its first sentence to the middle of the pause after its last (the first from 0.0); the first scene a paid
     clip of the hero model, then more paid clips spread over the scenes while their seconds fit SHORT_CLIP_S_MAX (the same clip seconds as a
     Short of S1), every other scene a made picture moved by the camera library; the loop is the first clip played backwards for at most SHORT_LOOP_S."""
-    from whatifs import clips as CL
+    from whatifs import clips as CL, looks as LK
     from whatifs.org import shortseat as SEAT
     from whatifs.voice import parse_script
     f = FMT.SHORTS[fmt]; units = tl.get("units") or []; beats = beats_of(sc)
@@ -280,7 +280,7 @@ def plan(sc, tl, fmt):
         b = beats[i]
         base = {"i": len(shots), "beat": i, "scene": i, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
-                "role": str(b.get("role") or "").strip().lower()}
+                "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
         if i in paid: n = CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[stills % len(SEAT.STILL_MOVES)], buy=0, slow=1.0)); stills += 1
     if shots:

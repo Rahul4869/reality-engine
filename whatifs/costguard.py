@@ -153,6 +153,20 @@ def _sound_line(fmt, sec):
     return [_line("sound", "the Short's share of the month's sound line: the library's variety pieces still to buy (music, rise, hit), bought once and kept", 1,
                   usd * S("USD_INR", float), "sound", "", "eleven_sound", None)] if usd > 0 else []
 
+def _picture_lines(fmt, shots, pics, u):
+    """The pictures of one Short as lines. STAGE 1 D5 (the desk, 18 Dec 2026): a form-D Short buys them from the sellers' kinds at their bounds -
+    a picture that shows the figure from looks.FIGURE_KIND, one without him from the maker cell SHORT_PLAIN_KIND names (`shots` = its real plan:
+    each shot says which it is; frame 1's one remake is counted with the figure's). Before the plan exists nobody knows which shots are without
+    the figure: every picture is counted at the dearer of the two makers (the estimate may only err upward). Every other form: as before."""
+    from whatifs import media as MD, shorts2 as SH
+    if fmt != "D": return [_line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics})]
+    from whatifs import looks as LK
+    free = sum(1 for s in (shots or []) if s.get("src") == "picture" and s.get("figure") is False); fig = pics - free
+    return [_line("pictures", "the picture of each scene that shows the figure, bought with his sheet" if shots is not None else "the picture of each scene, counted at the dearer maker until the plan says which show the figure",
+                  fig, (LK.usd() if shots is not None else max(LK.usd(), LK.usd(False))) * u, "visuals", "", "image", {"sell:" + LK.FIGURE_KIND: fig})] + (
+           [_line("pictures_plain", "the picture of each scene without the figure, from the maker the cell SHORT_PLAIN_KIND names", free, LK.usd(False) * u, "visuals", "", "image",
+                  {"sell:" + LK.plain_kind(): free})] if free else [])
+
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
     format's band; a beat longer than one clip can cover is split. With clips bought by the second EVERY beat is counted as paid: the loop (the
@@ -331,7 +345,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import stranger as STRG                              # K11 (MEND list): the stranger's one look at the finished Short
         boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
-                _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
+                *_picture_lines(fmt or FMT.short_current(), shots, pics, u),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, write_inr(fmt or FMT.short_current())["inr"], "ai_writing", "", None, {"text:short_writer": n_var + 1}),      # THIRD PR T8 (WS9, C-b): follows the measured bill
                 _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
@@ -469,7 +483,7 @@ def stage_of(item, provider=""):
     if i in ("gemini_tts", "eleven_tts"): return "tts"                  # tools V1: ElevenLabs' voice is bought on fal, but it is a voice, never a picture
     if i.startswith("eleven_sound"): return "sound"                     # tools V3: a Short's bed and moment sounds from ElevenLabs on fal
     if i.startswith(("comment_", "community")): return "community"
-    if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb")) or provider == "fal": return "visuals"
+    if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb", "hero_clip")) or provider == "fal": return "visuals"      # STAGE 1 D4: a clip is a clip whoever sells it (sellers.buy books a Google clip too)
     return "other"
 
 # ---------------------------------------------------------------- spend monitor
