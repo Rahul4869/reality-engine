@@ -901,3 +901,64 @@ REPORT: DUET/REPORT_JOB_24.md on duet/audit-15dec, pushed after EACH part (part 
 "JOB 24: GREEN on <commit>" or "JOB 24: RED on <commit>:" with every red id. Then part A's findings (each: bites / does not bite,
 with its number), part B's table, part C's table, what is NOT done, your credit line at the start and at the end.
 END: 17 Dec 2026 12:00 UTC, or at USD 490 of the 500 credit, whichever comes first: push what stands with its report and stop.
+
+## JOB 25 - THE SECOND INDEPENDENT AUDIT BEFORE THE ONE PULL REQUEST: THE CALENDAR, EVERY ROAD TO PUBLIC, THE SAMPLE-MAKER, THE MENDS (written by the desk, 18 Dec 2026 01:26 UTC)
+THE OWNER'S WORDS: "I keep seeing many production flaws. Please ensure we are tight and strict there" (17 Dec). And on 18 Dec: "We're on
+18 dec already ... So you will post 18 shorts from 24 dec? Same for the dec budgets and all? I don't think you are working on real
+time data ... And many such things may be there". He paused the pipeline on 16 Dec; his Resume comes after the one pull request
+(the desk plans for 24-26 Dec).
+YOUR CREDIT: read your meter first. This week's credit may be used up to USD 490 of the 500; at USD 490 push what stands and stop.
+Never past it. The week ends 24 Dec 18:00 UTC; end this job by 24 Dec 12:00 UTC at the latest.
+HARD RULES: work only on branch duet/audit-18dec, created from main. NEVER open a pull request (one costs a paid check), never
+push to main, never start a workflow, never make a real paid or live call (offline, fake mode only), never read or print a secret,
+nothing of this repo goes to an outside service, nothing deleted. THIS IS A REPORT JOB: you mend NOTHING. Every fault you find is
+proven by ONE RED TEST that fails on the code as it is (tests/test_duet25_*.py, each test's docstring says in one plain sentence what
+the owner would see go wrong), committed on your branch. The desk's typists do the mends from your red tests.
+REPORT: DUET/REPORT_JOB_25.md on your branch, PUSHED AFTER EACH PART (the desk reads it part by part). Each finding: file:line read,
+what happens, what his order says, the red test's name, the worst it costs him (rupees, a lost video, a wrong line on his screen),
+and the smallest sure mend in one sentence. Say for every claim whether you RAN it, READ it or INFERRED it. No finding without a
+file:line. A part with no fault says what you ran to look.
+
+PART A - THE CALENDAR UNDER A FAKED CLOCK (do this first). Play the tick, the daily jobs and the month's first look offline with
+the clock set at each of: a pause from 16 Dec 2026 and a Resume on 22, 24 and 26 Dec; 31 Dec 23:50 IST and 1 Jan 2027 00:10 IST,
+paused and running; 10 and 11 Jan; 31 Jan and 1 Feb; 28 Feb and 1 Mar. Answer each with what the code DOES:
+(1) THE MONTH'S SHORTS: his counts are 18 for December 2026, 6 a week in January 2027, 12 a month from February, and no count is
+ever reduced. After a pause the code makes one Short a day and owes only Shorts that were held (makeup.short_lost): how many are
+made and public by the month's end for each Resume day, and what happens to the rest at the month's first look (makeup.turn,
+short_terms)? Is anything dropped in silence?
+(2) THE LONG VIDEOS: 4 a month, Saturdays. A Saturday that passed in a pause, or was held for machine time: is it ever made up
+(makeup.py), when, and what if the month ends first?
+(3) NO MONTH ABOVE HIS ALL-IN FIGURE: can governor.cap_inr() plus GitHub's month part ever exceed BUDGET_ALL_IN_INR in any budget
+mode, with a carried breakout or quality fund, with the push on and off, with and without a MONTH_CAP_OVERRIDES entry?
+(4) THE CLAUDE CREDIT LINE (org/finance.py): his "It has arrived" tap while paused; what is covered a month and in all; what the
+code does on the line's last day and the day after; which lanes spend it and which cells keep them shut; how much of USD 200 is
+used by 10 Jan for each Resume day as the cells ship.
+(5) MACHINE TIME (machine_time.py): the month's count and limit over 31 Dec to 1 Jan; can a stale count hold or wrongly free a video.
+(6) NOTHING STALE ON HIS SCREEN: for the dashboard, the daily and monthly brief, every card and every WhatsApp line: after a pause
+of 10 days, and after a month's end, is any line shown whose date has passed or whose matter is settled? On 17 Dec his brief still
+showed: a machine-time alarm of a USD 24 limit "reached on 9 Dec"; "This week: spend Rs 644 of Rs 5800"; "Your all-in Rs 6,500 is
+the most"; a credit line that ended 13 Dec as a late duty; "credit line ends 2026-12-09"; 15 old decisions. Find the line of code
+behind each and every other one like them.
+(7) PRICES WITH A DATE: every price cell and price row (core.py, manage.py): which have a dated step, which service's own page
+shows a dated step the cells do not hold (say only what you can read without an account; never guess a price).
+(8) THE WHOLE TEST SUITE UNDER EACH FAKED DATE ABOVE: every test that fails only because of the date, with its cause.
+
+PART B - EVERY ROAD TO PUBLIC. His standing order: the pipeline is the quality check; a video that fails its gate is remade or
+held, NEVER posted. List every path by which a Short, a long video, a reel, a special, a community post, a comment, a title or a
+description can become public or change in public: the normal publish, his silence after a wait, a card's default when it expires
+(above all the cards that all expire at the first tick after a Resume), a retry, a make-up, an upload resumed after a timeout, a
+repair job, a re-publish. One row each: file:line; the gate before it; the test that proves the gate cannot be passed around; RED
+TEST where there is none or where you can walk around it.
+
+PART C - THE SAMPLE-MAKER'S MONEY SAFETY. Only if branch m0-sample-workflow exists on GitHub when you reach this part (the desk
+pushes it on 18 Dec; if it is not there, say so and go on). Read whatifs/samples.py, .github/workflows/sample.yml and their tests.
+Can any card file make one run spend more than its ceiling, or both runs more than Rs 500? Is every paid call booked at its upper
+bound BEFORE it is sent, on every path (a timeout, a 4xx, a crash between booking and sending, a second run of a finished step)?
+Do only the making job's steps hold the two service keys? Can any string of the card reach a shell or a file path? Red test each.
+
+PART D - THE MENDS, A SECOND READING. Only if branch mends-18dec exists on GitHub when you reach this part. For each commit on it
+above main: undo its change in a scratch copy and see its own tests go red; then look for an error swallowed, a check that passes
+when it could not look, and behaviour changed without a test that would fail if it broke. Red test each.
+
+ORDER AND STOP: A, then B, then C, then D. Push the report after each part. If your meter reaches USD 490, or 24 Dec 12:00 UTC
+comes, push what stands with a last line saying what was not reached.
