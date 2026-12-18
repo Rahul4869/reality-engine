@@ -13,7 +13,7 @@ ffprobe run1.mp4 -> h264 1080x1920, 30 fps, 270 frames, 9.000 s; ONE sound strea
 The same run with the network taken away (unshare -n, loopback only) -> "made ... in 26 s", same sum. Loopback down as well -> "not made: the caption layer: net::ERR_INTERNET_DISCONNECTED at http://localhost..." exit 1 (the tool serves its page to its own browser on this machine).
 Peak memory of one render, all its processes together: 949 MB.
 Refused, one line each, exit 1: no clips folder; 0 clips; a broken mark; a broken word; a voice that cannot be read; setup not run. Also made: no marks; a 20-second voice (cut at 15.000 s, 450 frames); one wide 25 fps clip (cropped to fill); eight clips; words with quotes and page code (drawn as plain letters).
-python tools/plan_guard.py -> "PLAN GUARD: GREEN". python tools/gen_docs.py -> no diff left. python -m pytest tests/test_v12_b10.py -q -> "126 passed in 588.18s". The 53 other test files that scan files or judge the docs: still running when this was pushed (no failure so far); their last line follows in the next commit.
+python tools/plan_guard.py -> "PLAN GUARD: GREEN". python tools/gen_docs.py -> no diff left. python -m pytest tests/test_v12_b10.py -q -> "126 passed in 588.18s". The 53 other test files that scan files or judge the docs, RAN on 58c7759 as four groups side by side (python -m pytest <13 or 14 files> -q): "342 passed in 1294.02s", "427 passed in 1315.25s", "319 passed in 1435.94s", "190 passed in 1187.86s" - 1,278 passed, 0 failed.
 
 THE THREE FRAMES (looked at, each):
 1 s: the test pattern and its shape in the middle, untouched; in the lower third "THIS IS A" in heavy white letters with a thin dark edge, the spoken word "A" yellow on a dark chip. Nothing over the middle.
