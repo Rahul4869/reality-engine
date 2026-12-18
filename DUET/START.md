@@ -1135,3 +1135,52 @@ A close look at the sample clips (the head cut out, frame by frame) showed that 
 - The default of SHORT_CLIP_KIND is "clip_heygen_768_5s". The other kinds stay valid values of the cell; nothing is removed.
 - Test (red first): test_the_default_clip_kind_is_the_heygen_kind.
 Nothing else of job 29 changes.
+
+## JOB 30 - STAGE 1 FINISHED: THE JOINS, T24b, THE CARD'S TRUE RUPEES, HIS PICKS, P1, THE FIRST FILMS, D-TG (the desk, 18 Dec 2026, 11:40 UTC)
+WHY: the film judge is on main since 11:32 UTC 18 Dec (merge 5ee56b8); job 26's T10, T11 and T12 are on duet/mends-26 (860fc42). Job 29 stopped
+at D-TG and D12 for want of both. Stage 1 goes to ONE pull request when this job is green; the desk opens it.
+BRANCH: duet/stage1-formd - go on from its head (the RESTART rule above). If job 29's chat already pushed D12 there, start after it. If job 26's
+chat pushes more to duet/mends-26 while you work, merge it again before E10. MODEL: as jobs 28 and 29 (first line of the report).
+STOP: USD 150; the priority section and the shared USD 490 rule. WI_FAKE=1 throughout: no paid or live call, no workflow, no pull request.
+EACH TASK: test first (its red seen and quoted), then green, one commit, push. A task whose words and the code disagree: STOP that task, write
+what you found with file:line, go on. Three tries a fault. No test deleted, skipped or loosened; no money stop lowered; nothing typed that names
+a person, a Sheet id or a Drive id.
+- E1 THE CHECKS INSTALL WHAT THE TESTS IMPORT (report 29, item 4): .github/workflows/checks.yml:62 installs time_machine. Test: every third-party
+  module imported under tests/ is on checks.yml's install line (red today on time_machine).
+- E2 D12, as job 29's plan says: merge origin/main and origin/duet/mends-26; row D's pace READS filmjudge.GATES (no copy kept); the joins with
+  publicdoor (T11, T12) and pre_voice (T10).
+- E3 T24b, RULED BY THE DESK (what the money buys is the desk's choice, his item 629; his items 547 and 624 put the voice and the sound first):
+  what he hears is never turned off to buy motion. When the month cannot pay everything, voice_short, voice_long, short_music, sound_variety and
+  clip_sound stay ON and the moving seconds give way first (fewer moving shots a Short, down to the code's motion floor); below the floor the
+  month's one-figure card says so. The count of Shorts and long videos is never lowered. The rehearsal's line "at the seed limit a tool he
+  hears yields" (tools/rehearsal.py) is NOT edited: it turns green by this change. The tests that held the old order (test_tools_partb_money's
+  11, test_v12_f305's 1, test_v12_learn_16's 1, test_v12_motion's two left red by T24a) move to this rule, each keeping what he hears ON. If the
+  floor itself does not fit at the rehearsal's seed limit: STOP this task and report the seed limit, the month's cost at the floor and what is
+  left. Then T24a and T24b are one: T24a's rule "not merged before T24b" is met.
+- E4 THE RUPEES HIS CARD REALLY PAYS (stage 1, a): USD_INR becomes 117 - note: "rupees his card pays for a dollar: Rs 92.2 on 18 Dec plus the
+  card's 3.5% and its GST plus margin = 99, times 1.18 for India's GST on a foreign online service (Google's own page, read 18 Dec; the other
+  sellers counted the same until each one's page is read)". The default at core.py:498 AND his live cell once, the way T24a's clipprice_upgrade
+  moves a cell: only where it still holds "99", stamped, never twice, one WARN line for any other figure. Tests: the default, the upgrade, a
+  pin that USD_INR is never below 113.3 (92.2 x 1.0413 x 1.18). Every older test that pins 99 moves to 117 (each counts more, never less).
+- E5 HIS PICKS - D10's placeholders, now seen and heard by him: SHORT_LOOK "B"; SHORT_VOICE_D "voice_el_v4|George" (his item 874: ElevenLabs
+  George, not Brian; ElevenLabs' own word timings kept for the captions); SHORT_CLIP_KIND "clip_heygen_768_5s"; SHORT_PLAIN_KIND by date:
+  "pic_google" in December - but "pic_plain" for the rest of December once a form-D Short after the first 3 has fewer than 12 moving shots -
+  "pic_plain" in January 2027, "pic_google" from 1 Feb 2027. core.py:1125 MODEL_LADDERS' living heygen usd 0.10 becomes 0.175 (the true price of
+  5 s; never lower). Report 29, item 6: D's writer aims at the judge's 2.6 to 3.2 words a second; a clip is never slowed past 30% - a first line
+  longer than its clip takes a second shot instead. Tests: the shipped values and the two rules.
+- E6 THE FIGURE'S SHEET (report 29, item 1): its address is never typed in this public repository. The pipeline fills SHORT_SHEET_FILE itself, at
+  run time, from the record the 18 Dec sample run left of the sheet he saw (read the sample-maker for where it saved it); until it is set the
+  dashboard says "not yet set" and why. If no record holds it: STOP this task and report what the record holds.
+- E7 P1 WITH G24, AND THE FIRST THREE: if origin/duet/mends-26 has no P1 commit when you reach this, type P1 here from
+  DUET/JOB26/PLAN_MENDS_18DEC.md with DUET/JOB26/TAP_FIGURES.md section 2. G24b's 4 hours rule: gap = max(4.0, 24 x days left / owed); that
+  section's "7.0" and "seven hours" are its older text. ONE rule more: the first 3 form-D Shorts after a Resume are one an India day, as long as
+  the month's count can still be reached at 3 a day after them; else G24 alone. Tests: the plan's, plus test_the_first_three_are_one_a_day
+  (Resume 21 Dec 07:00 IST, owed 16: one a day 21-23 Dec, then at most 3 a day, 18 reached by 31 Dec).
+- E8 THE FIRST FILMS GO TO HIM WITH SOUND (stage 1, c; NOT a manual gate - his item 768): for the first 3 form-D Shorts, the card that reaches him
+  before a Short is public (read the code for it first - his optional "Good" / "Don't publish") carries the film itself with its sound (a link
+  that plays on his phone), the public address of one top Short of the niche beside it, and the hour it goes public; his silence publishes what
+  the gate passed. Add only what is missing. Test.
+- E9 D-TG (the topic gate), from DUET/STAGE1/DTG_PAPERS.md on this branch duet-jobs (the papers job 29 could not find): as job 29's plan says,
+  with those papers. Theirs are read by public address only; titles are fetched at run time and never stored - only scores.
+- E10 END, as job 29's J7: gen_docs; the whole suite; plan_guard; the node test; the free rehearsal - every one green locally; ONE push; the
+  report DUET/REPORT_JOB_30.md on the branch, at most 50 lines, each claim RAN, READ or INFERRED.
