@@ -953,6 +953,8 @@ def learn():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
+    except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
@@ -1325,6 +1327,19 @@ def mix_c_move(st):
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|mix_c_move")
     except Exception as e: log(f"JOB 3 mix: the Decided row was not written: {scrub(e)[:120]}", "WARN")
     return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+STAGE1_SHARES = {"S1": 0, "S2": 0, "S3": 0, "A": 0, "B": 0, "C": 0, "D": 100}      # STAGE 1 D1: from the first tick of stage 1 every Short is form D
+
+def stage1_form_d(st):
+    """ONE time (STAGE 1 D1, DUET/STAGE1/PLAN.md; its own done cell STAGE1_D_DONE): form D takes every Short - SHORT_SHARE_D 100, every other share 0 (their
+    formats stay in the code behind their cells). The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy
+    or by hand) stays. Returns the cells written."""
+    if str(S("STAGE1_D_DONE") or "").strip(): return []
+    was = ",".join(f"{k}={S('SHORT_SHARE_' + k)}" for k in STAGE1_SHARES)
+    for k, v in STAGE1_SHARES.items(): set_setting("SHORT_SHARE_" + k, str(v))
+    set_setting("STAGE1_D_DONE", iso() + " was " + was)
+    log("STAGE 1: the Shorts are made in form D from now on (" + was + " before)")
+    return ["SHORT_SHARE_" + k for k in STAGE1_SHARES]
 
 UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
 UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
@@ -2176,6 +2191,8 @@ def setup():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
+    except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

@@ -339,6 +339,11 @@ SHORTS = {
           "beats": ("shock", "stage", "verdict"), "turn": ("wrong", "right"), "ending": "whole", "scenes": (30, 42), "tail": (3, 4), "stages": (5, 6),
           "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",),
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
+    # STAGE 1 D1 (DUET/STAGE1/PLAN.md): form D, the counted what-if of the named top Shorts - 45 to 75 s in 12 to 20 scenes (a shot every 1.3 to 1.9 s once
+    # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
+    "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
+          "beats": ("condition", "count", "surprise"), "ending": "counted", "scenes": (12, 20), "caption_words": 3, "top_s": 2.8, "hooks": ("you_pov",),
+          "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
 # UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first
 # second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
@@ -480,6 +485,7 @@ def scenes_cells(key):
     """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
     if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
     if key == "C": return S("SHORT_SHARE_C", int), S("SHORT_MIN_S_C", float), S("SHORT_MAX_S_C", float)      # PART B C: the whole story
+    if key == "D": return S("SHORT_SHARE_D", int), S("SHORT_MIN_S_D", float), S("SHORT_MAX_S_D", float)      # STAGE 1 D1: the counted what-if
     return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
 
 WRITE_SCENES = 16            # PART B C: the most scenes the writing allowance of one Short (REPLAN_SHORT_INR) and its 1,500 answer tokens were set for (format B)

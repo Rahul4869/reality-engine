@@ -185,10 +185,10 @@ def _blind(row):
     import os, subprocess
     from whatifs import eleven as EL, tts_gemini as TG, publish as PUB, formats as FMT
     fmt = str(row.get("format") or "").strip(); lines = _lines(row)
-    v1 = str((S("ELEVEN_VOICE_A") if fmt in ("A", "C") else S("ELEVEN_VOICE_B")) or "").strip() or EL.DEFAULT_VOICE
+    v1 = str((S("ELEVEN_VOICE_A") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_B")) or "").strip() or EL.DEFAULT_VOICE
     if EL.turbo_ok(): two = ("eleven", "turbo", v1, "ELEVEN turbo")
     else:
-        v2 = str((S("ELEVEN_VOICE_B") if fmt in ("A", "C") else S("ELEVEN_VOICE_A")) or "").strip() or EL.DEFAULT_VOICE
+        v2 = str((S("ELEVEN_VOICE_B") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_A")) or "").strip() or EL.DEFAULT_VOICE
         two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C') else 'B'}")
     gv, gs = todays_voice(fmt)
     if not gv: raise RuntimeError("no Google voice for the guide of a Short")

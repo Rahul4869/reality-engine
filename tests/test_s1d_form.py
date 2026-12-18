@@ -1,0 +1,31 @@
+"""STAGE 1, task D1 (DUET/STAGE1/PLAN.md): form D, a Short of 45 to 75 seconds in 12 to 20 scenes, is DATA with cells of its own and ships at 0;
+a one-time job sets it to 100 beside every other share at 0, once. Each rule is proven both ways."""
+from whatifs import core, formats as FMT, manage as MG
+
+
+def test_d_is_a_form_with_its_own_cells(setting):
+    d = FMT.SHORTS["D"]
+    assert d["camera"] == "scenes" and d["status"] == "on" and d["scenes"] == (12, 20) and d["share"] == "SHORT_SHARE_D" and d["caption_words"] == 3
+    assert (core.DEFAULTS["SHORT_SHARE_D"][0], core.DEFAULTS["SHORT_MIN_S_D"][0], core.DEFAULTS["SHORT_MAX_S_D"][0]) == ("0", "45", "75")
+    assert FMT.scenes_cells("D") == (0, 45.0, 75.0) and FMT.short_len("D") == (45.0, 75.0) and "D" not in FMT.short_shares()      # ships 0
+    setting("SHORT_SHARE_D", "100"); assert FMT.short_shares().get("D") == 100
+    setting("SHORT_MAX_S_D", "300"); assert FMT.short_len("D") == (45.0, FMT.PLATFORM_MAX_S)                                    # never past the platform's three minutes
+    assert FMT.short_len("A") == (28.0, 35.0) and FMT.short_len("B") == (50.0, 64.0) and FMT.short_len("C") == (125.0, 165.0)   # the others as before
+
+
+def test_d_never_takes_as_cells(setting):
+    """D reads its OWN cells by name: moving A's, B's or C's cells never moves D, and moving D's never moves theirs."""
+    for k, v in (("SHORT_SHARE_A", "40"), ("SHORT_MIN_S_A", "10"), ("SHORT_MAX_S_B", "99"), ("SHORT_SHARE_C", "50"), ("SHORT_MAX_S_C", "170")): setting(k, v)
+    assert FMT.scenes_cells("D") == (0, 45.0, 75.0)
+    setting("SHORT_SHARE_D", "30"); setting("SHORT_MIN_S_D", "50"); setting("SHORT_MAX_S_D", "70")
+    assert FMT.scenes_cells("A")[0] == 40 and FMT.scenes_cells("A")[1] == 10.0 and FMT.scenes_cells("B")[2] == 99.0 and FMT.scenes_cells("C")[0] == 50
+    assert FMT.scenes_cells("D") == (30, 50.0, 70.0)
+
+
+def test_the_one_time_job_sets_d_to_100_once(setting):
+    st = core.store()
+    for k, v in (("SHORT_SHARE_A", "42"), ("SHORT_SHARE_B", "25"), ("SHORT_SHARE_C", "33"), ("SHORT_SHARE_S1", "7")): setting(k, v)
+    assert MG.stage1_form_d(st) == ["SHORT_SHARE_" + k for k in ("S1", "S2", "S3", "A", "B", "C", "D")]
+    assert FMT.short_shares() == {"D": 100} and core.S("STAGE1_D_DONE").strip()
+    setting("SHORT_SHARE_A", "10"); setting("SHORT_SHARE_D", "60")                      # a share moved later (by the learner or by him) stays
+    assert MG.stage1_form_d(st) == [] and FMT.short_shares() == {"A": 10, "D": 60}
