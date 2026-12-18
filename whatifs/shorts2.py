@@ -447,13 +447,15 @@ def pick_topic(order=None, now=None, fmt=None):
             order_ = sorted(order_, key=lambda b: 0 if str(_demand(b).get("video_id") or "") in fresh else 1)
             if order_ and str(_demand(order_[0]).get("video_id") or "") in fresh: log(f"Shorts: cold start - the topic answers a small channel's hit ({order_[0].get('bench_id')})")
     if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
-    for b in order_:
+    from whatifs import topicgate as TPG
+    for b in TPG.sieve(order_, "short"):                                # JOB 30 E9 (D-TG): only a premise the topic gate passed is picked (until it is proven: its free step 0 alone)
         if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
         if week is None: week = _viewer_week(now)
         if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
         ok, why = _viewer_ok(b)
         if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
         return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
+    if order_ and TPG.proven() and not TPG.bank("short"): log("Shorts: no premise on the bench has passed the topic gate - none is picked, none is made", "WARN")      # JOB 30 E9: the bank is empty
     return None
 
 def _owner_topic(made, dropped):
@@ -891,7 +893,8 @@ def m_write(sc):
 # ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
 def voice(sc, ep, wd, sub="voice"):
     """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
-    from whatifs import episode as EPI
+    from whatifs import episode as EPI, topicgate as TPG
+    TPG.voice_guard((FMT.short_lines(sc) or [""])[0], ep)               # JOB 30 E9 (D-TG): the voice step - a first line the topic gate did not judge and pass for this Short buys nothing
     from whatifs.voice import narrate, Blend
     from whatifs import shortvoice as SV, tts_gemini as TG
     with FMT.using("F1"):                                                # a Short is never a trial: only the guide's voice is prepared, not the court's
@@ -1535,7 +1538,7 @@ def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
     if not held: return None
     from whatifs import ladder as LAD
     rec = dict(rec, title=sc.get("title", "") if isinstance(sc, dict) else "", script="\n".join(FMT.short_lines(sc)) if isinstance(sc, dict) else "")
-    if held[0][0] in ("time", "paused"):
+    if held[0][0] in ("time", "paused", "topic_void"):                 # JOB 30 E9: no verdict from the topic gate says nothing about the topic - it ends as a stop, never as a hold
         why = held[0][1]; _put(dict(rec, status=("FAILED (" + why + ")")[:120]))
         if brk: LAD.order_tried(topic["follow_of"], why, now)
         log(f"Short {ep}: {why}", "WARN", ep); return {"ok": False, "skipped": held[0][0], "why": why, "id": ep}
@@ -1552,7 +1555,7 @@ def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     from whatifs import contract as CON
     from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
     from whatifs import shorthook as SHH
-    SHH.pre_voice(sc2, fmt, ep, hist, arch)                           # T10 (job 26): every new script is checked free before its tags and its voice - a fail raises, nothing paid
+    SHH.pre_voice(sc2, fmt, ep, hist, arch, topic)                    # T10 (job 26): every new script is checked free before its tags and its voice - a fail raises, nothing paid; JOB 30 E9: its first line goes back through the topic gate
     t_road = time.monotonic()                                         # JOB 24 A2: a later road's time counts too (the longest is the clock)
     if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
     v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
@@ -1755,7 +1758,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             if stop: return stop
             sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
-            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch), rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked
+            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
             if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
             if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))

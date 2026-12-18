@@ -219,6 +219,9 @@ VOID_LINE = ("No Short or video is made or paid for meanwhile: the film judge ca
              "What is not made is owed afterwards within the month's number.")
 VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot pass a Short of the kind now made yet ({why}). "
                   "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
+TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
+TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
+                   "What is not made is owed afterwards within the month's number.")
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
 
 
@@ -256,6 +259,17 @@ def may_start(kind, now=None, form=None):
     if ok:
         try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
+        if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
+            from whatifs import topicgate as TPG
+            if TPG.proven():
+                ok_t, why_t = TPG.ready()
+                if not ok_t:
+                    log(f"{kind}: not started - {why_t}", "WARN")
+                    try: NT.send("judge_void", TOPIC_VOID_LINE.format(why=why_t), dedupe_key=f"{VOID_KEY}|topic")
+                    except Exception as x: log(f"the line that nothing is made was not sent: {scrub(x)[:120]}", "WARN")
+                    return False, why_t
+                try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate is ready")
+                except Exception: pass
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
     try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)

@@ -382,6 +382,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         if FMT.pace(fmt or FMT.short_current()):                         # JOB 30 E2 (stage 1 D12): a form made to the film judge's own table (formats.pace) is the form the judge is proven for - its looks at the finished Short before it may go public (filmjudge.film_verdict)
             from whatifs import filmjudge as FJ
             _short_L.append(_line("film_judge", f"the film judge looks at the finished Short {FJ.LIVE_LOOKS} times before it may go public", FJ.LIVE_LOOKS, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": FJ.LIVE_LOOKS}))
+        from whatifs import topicgate as TPG
+        if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
+            _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
+                                  {"text:" + TPG.JUDGE_ROLE: TPG.RUNS, "text:" + TPG.CLAIM_ROLE: 1}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)

@@ -112,9 +112,19 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
     return out
 
 
-def pre_voice(sc, fmt, ep, hist=(), arch=""):
-    """Right before EVERY paid voice of a Short, after its last text change: the free checks once more - the line voiced is the line checked.
-    Raises FreeHeld with the checks that failed."""
-    held = free_text(sc, fmt, ep, hist, arch)
+def topic_held(sc, ep, topic=None, kind="short"):
+    """JOB 30 E9 (D-TG): [] = the topic gate lets this first line be voiced; else [("topic_gate", why)] - it failed, the script is held - or
+    [("topic_void", why)] - no verdict could be had, and nothing is voiced unjudged. Step 0 is free; the model half is paid once for a card
+    (topicgate.judge keeps its fingerprint) and only once the gate is proven."""
+    from whatifs import topicgate as TPG
+    t = topic if isinstance(topic, dict) else {"premise": str(topic or "")}
+    st, why = TPG.judge(str(t.get("premise") or sc.get("title") or ""), _first(sc), kind, title=str(sc.get("title") or ""), family=str(t.get("family") or sc.get("family") or ""), episode=ep)
+    return [] if st == "pass" else [("topic_gate" if st == "fail" else "topic_void", str(why)[:300])]
+
+
+def pre_voice(sc, fmt, ep, hist=(), arch="", topic=None):
+    """Right before EVERY paid voice of a Short, after its last text change: the free checks once more, then the topic gate on the first line
+    (JOB 30 E9) - the line voiced is the line checked and judged. Raises FreeHeld with the checks that failed."""
+    held = free_text(sc, fmt, ep, hist, arch) or topic_held(sc, ep, topic)
     if held: raise FreeHeld("a free check held the script before its voice: " + "; ".join(f"{f}: {str(e)[:120]}" for f, e in held))
     return sc
