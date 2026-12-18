@@ -1,5 +1,5 @@
 """M0 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md S0): the special command refuses a kind it does not make, before the pause, an import or a key is read."""
-import ast, glob, hashlib, json, math, os, re, subprocess, sys
+import ast, glob, hashlib, json, os, re, subprocess, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,100 +64,8 @@ def test_every_kind_the_code_dispatches_is_known():
     assert not unknown, unknown
 
 
-# ------------------------------------------------------------------ S0.3 the workflow sample.yml (read as text; never started)
+# ------------------------------------------------------------------ the workflow sample.yml: its tests are tests/test_m0_workflow.py (M0 v3, T-D)
 SAMPLE_YML = os.path.join(ROOT, ".github", "workflows", "sample.yml")
-GATE_KEYS = {"SHEET_ID", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"}
-MAKE_KEYS = {"FAL_KEY", "GEMINI_KEY"}
-SEND_KEYS = {"G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH_DRIVE"}
-PIP = 'pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"'
-
-
-def _sample():
-    import yaml
-    return yaml.safe_load(open(SAMPLE_YML, encoding="utf-8"))
-
-
-def _keys(env):
-    """The secret names an env block holds."""
-    return {k for k, v in (env or {}).items() if str(v).startswith("${{ secrets.")}
-
-
-def _uses(job, action):
-    return [s for s in job["steps"] if str(s.get("uses", "")).startswith(action)]
-
-
-def test_the_sample_workflow_has_no_inputs_and_four_jobs():
-    from whatifs import machine_time as MT
-    y = _sample(); on = y.get("on", y.get(True)); j = y["jobs"]
-    assert y["name"] == "Sample" and on == {"workflow_dispatch": None}, on                     # started by hand only; the card names the step
-    assert y["permissions"] == {} and y["concurrency"] == {"group": "sample", "cancel-in-progress": False}
-    assert list(j) == ["gate", "make", "send", "book"] and "needs" not in j["gate"] and "if" not in j["gate"]
-    assert j["make"]["needs"] == "gate" and j["make"]["if"] == "needs.gate.outputs.ok == 'true'"
-    for n in ("send", "book"): assert j[n]["needs"] == ["gate", "make"] and j[n]["if"] == "always() && needs.gate.outputs.ok == 'true'", n
-    assert {n: (j[n]["runs-on"], j[n]["timeout-minutes"]) for n in j} == {"gate": ("ubuntu-slim", 10), "make": ("ubuntu-latest", 60),
-                                                                         "send": ("ubuntu-slim", 10), "book": ("ubuntu-slim", 10)}
-    assert {MT.klass("Sample", n) for n in j} == {"base"}                                      # machine_time.py:47-51: base time, never a video's
-    assert j["gate"]["outputs"] == {"ok": "${{ steps.ok.outputs.ok }}", "step": "${{ steps.gate.outputs.step }}", "prev": "${{ steps.gate.outputs.prev }}"}
-    runs = {n: " ".join(str(s.get("run", "")) for s in j[n]["steps"]) for n in j}
-    assert "python -m whatifs.samples gate branch" in runs["gate"] and "python -m whatifs.samples send full" in runs["send"]
-    assert "python -m whatifs.samples book ledger/ledger.json" in runs["book"] and "whatifs.samples" not in runs["make"]
-
-
-def test_each_job_names_only_its_keys():
-    j = _sample()["jobs"]; txt = open(SAMPLE_YML, encoding="utf-8").read()
-    for n, want in (("gate", GATE_KEYS), ("book", GATE_KEYS), ("send", SEND_KEYS)):
-        assert _keys(j[n]["env"]) == want, n
-        assert not [s for s in j[n]["steps"] if _keys(s.get("env"))], n                          # no step adds a key of its own
-    assert j["gate"]["env"]["GH_TOKEN"] == j["book"]["env"]["GH_TOKEN"] == "${{ github.token }}" and "GH_TOKEN" not in j["send"]["env"]
-    assert "env" not in j["make"]
-    paid = [s for s in j["make"]["steps"] if s.get("id") == "paid"]; assert len(paid) == 1
-    assert paid[0]["env"] == {k: "${{ secrets.%s }}" % k for k in MAKE_KEYS}
-    assert not [s for s in j["make"]["steps"] if s.get("id") != "paid" and s.get("env")], "a make step other than the paid one holds an env"
-    assert set(re.findall(r"secrets\.([A-Z_]+)", txt)) == GATE_KEYS | MAKE_KEYS | SEND_KEYS and txt.count("github.token") == 2
-    for bad in ("WA_", "META_", "CF_", "OWNER_", "GH_MERGE_TOKEN", "ANTHROPIC_KEY", "AA_API_KEY", "GH_ACTIONS_TOKEN", "github.repository"):
-        assert bad not in txt, bad                                                                # tests/test_v11_audit.py:12-21 keys off GH_REPO
-
-
-def test_every_job_token_is_cut():
-    j = _sample()["jobs"]
-    assert j["gate"]["permissions"] == j["book"]["permissions"] == {"contents": "read", "actions": "read"}
-    assert j["make"]["permissions"] == j["send"]["permissions"] == {"contents": "read"}
-    co = [(n, s) for n in j for s in _uses(j[n], "actions/checkout")]
-    assert len(co) == 5 and all((s.get("with") or {}).get("persist-credentials") is False for _n, s in co), co
-    assert [(s.get("with") or {}).get("ref") for n, s in co] == ["main", "${{ github.sha }}", "${{ github.sha }}", "main", "main"]
-    br = _uses(j["gate"], "actions/checkout")[1]["with"]
-    assert br["path"] == "branch" and br["sparse-checkout"].split() == ["samples/card.json", ".github/workflows/sample.yml"] and br["sparse-checkout-cone-mode"] is False
-
-
-def test_make_buys_only_after_a_whole_dry_pass_on_attempt_1():
-    st = _sample()["jobs"]["make"]["steps"]; ids = [s.get("id") for s in st]
-    assert st[0]["run"] == 'echo "SAMPLE_T0=$(date +%s)" >> "$GITHUB_ENV"'
-    dry, paid = st[ids.index("dry")], st[ids.index("paid")]
-    assert ids.index("dry") < ids.index("paid") and "continue-on-error" not in dry and "if" not in dry and "env" not in dry
-    assert dry["run"].startswith("python tools/sample_maker.py --dry ") and "--out dry" in dry["run"]
-    assert paid["if"] == "steps.dry.outcome == 'success' && github.run_attempt == '1'"
-    assert paid["run"].startswith("python tools/sample_maker.py ") and "--dry" not in paid["run"] and "--out out" in paid["run"]
-    assert [s["run"] for s in st if "pip install" in str(s.get("run", ""))] == [PIP]               # tests/test_v12_b0b.py:193-215
-    heavy = [s for s in st if s.get("uses") == "./.github/actions/ffmpeg" or str(s.get("uses", "")).startswith("actions/cache") or "fonts" in str(s.get("run", ""))]
-    assert len(heavy) == 3 and all(s["if"] == "needs.gate.outputs.step != 'r1s1'" for s in heavy), heavy
-    assert all(PIP in str(s.get("run", "")) for n in ("gate", "send", "book") for s in _sample()["jobs"][n]["steps"] if "pip install" in str(s.get("run", "")))
-
-
-def test_artifacts_and_retention():
-    j = _sample()["jobs"]
-    ups = {(n, s["with"]["name"]): s for n in j for s in _uses(j[n], "actions/upload-artifact")}
-    assert {k: v["with"]["retention-days"] for k, v in ups.items()} == {("gate", "sample-prev"): 1, ("gate", "sample-gate-${{ github.run_attempt }}"): 90,
-                                                                       ("make", "sample-ledger-${{ github.run_attempt }}"): 90, ("make", "sample-small"): 3, ("make", "sample-full"): 3}
-    assert all(s["uses"] == "actions/upload-artifact@v6" for s in ups.values())
-    assert {k: v["with"]["path"] for k, v in ups.items() if k[0] == "make"} == {("make", "sample-ledger-${{ github.run_attempt }}"): "out/ledger/",
-                                                                               ("make", "sample-small"): "out/small/", ("make", "sample-full"): "out/full/"}
-    assert ups[("make", "sample-ledger-${{ github.run_attempt }}")]["if"] == "always()"
-    g = j["gate"]["steps"]; gate_up = g.index(ups[("gate", "sample-gate-${{ github.run_attempt }}")])
-    assert ups[("gate", "sample-gate-${{ github.run_attempt }}")]["if"] == "steps.gate.outputs.go == 'true'"          # a go=false run keeps no gate figure (R4)
-    assert g[-1]["id"] == "ok" and g[-1]["if"] == "steps.gate.outputs.go == 'true'" and gate_up == len(g) - 2 and g[-1]["run"] == 'echo "ok=true" >> "$GITHUB_OUTPUT"'
-    downs = {(n, s["with"]["name"]): s for n in j for s in _uses(j[n], "actions/download-artifact")}
-    assert set(downs) == {("make", "sample-gate-${{ github.run_attempt }}"), ("make", "sample-prev"), ("send", "sample-full"), ("book", "sample-ledger-${{ github.run_attempt }}")}
-    assert all(s["uses"] == "actions/download-artifact@v7" for s in downs.values()) and downs[("make", "sample-prev")]["if"] == "needs.gate.outputs.prev == 'true'"
 
 
 # ------------------------------------------------------------------ S0.2 GATE, SEND, BOOK - whatifs/samples.py (in-process, fake mode, no socket)
@@ -167,18 +75,27 @@ CARD = json.loads(CARD_RAW)
 LEDGER = json.load(open(os.path.join(FIX, "sample_ledger.json"), encoding="utf-8"))
 
 
-def _r1s2(**kw):
-    c = dict(CARD, step="r1s2", prev_runs=["101"], voice_text="TEST WORDS 10", voices={"el1": "TEST 1", "el2": "TEST 2", "google": "TEST 3"},
-             clip_prompts={"V1": "TEST WORDS 11", "V2": "TEST WORDS 12"}, music="TEST WORDS 14", retry=["V1.fig1"])      # R12: V1 (all three tools), V2
-    c.update(kw); return c
+R1S2_RAW = open(os.path.join(FIX, "sample_card_r1s2_test.json"), "rb").read()
+R1S2 = json.loads(R1S2_RAW)
+KNOWN = {"sheet_B": "101/sheet_B.png", "V1.fig1": "101/V1.fig1.png"}          # what GATE hands check_card: the prev run's paid keys -> their files
 
 
-def _row(key, state, kind="pic_google", bound=0.1, usd=0.0, t=1):
-    return {"key": key, "try": t, "kind": kind, "state": state, "bound_usd": bound, "usd": usd, "model": ""}
+def _card(base=None, items=None, **kw):
+    """A card from the fixture `base` (r1s1 by default) with its items replaced or the fields changed."""
+    c = json.loads(json.dumps(base or CARD)); c.update(kw)
+    if items is not None: c["items"] = items
+    return c
+
+
+def _item(key, kind="pic_google", text="TEST WORDS", **kw): return dict({"key": key, "kind": kind, "text": text}, **kw)
+
+
+def _row(key, state, kind="pic_google", bound=0.06, usd=0.0):
+    return {"key": key, "kind": kind, "state": state, "bound_usd": bound, "usd": usd, "model": "", "file": ""}
 
 
 def _ledger(rid, card="test-card", step="r1s1", rows=(), h=None):
-    return {"run_id": str(rid), "card_id": card, "step": step, "card_hash": hashlib.sha256(CARD_RAW).hexdigest() if h is None else h, "usd_inr": 99, "dry": False, "rows": list(rows)}
+    return {"run_id": str(rid), "card_id": card, "step": step, "card_hash": hashlib.sha256(CARD_RAW).hexdigest() if h is None else h, "usd_inr": 99, "rows": list(rows)}
 
 
 def _worth(inr, key="sheet_B"): return [_row(key, "paid", usd=inr / 99.0)]          # one paid row that counts `inr` rupees at Rs 99
@@ -233,28 +150,48 @@ def _gate(w, hub=None, **kw):
     return g, gh, (w.tmp / "out" / "gate.json")
 
 
-BROKEN = {"missing": ({k: v for k, v in CARD.items() if k != "sheet"}, None, "missing: sheet"), "extra": (dict(CARD, colour="TEST"), None, "not a field of r1s1: colour"),
-          "too_long": (dict(CARD, figure="x" * 401), None, "figure:"), "non_ascii": (dict(CARD, sheet="TEST WORDS \u00e9"), None, "printable ASCII"),
-          "link": (dict(CARD, sheet="TEST youtu.be/x"), None, "youtu.be"), "wrong_step": (dict(CARD, step="r9"), None, "is not r1s1 or r1s2"),
-          "prev_runs": (dict(CARD, prev_runs=["101"]), None, "prev_runs: [] for r1s1"), "r1s2_no_prev": (_r1s2(prev_runs=[]), None, "prev_runs: 1-3"),
-          "voice_text_501": (_r1s2(voice_text="x" * 501), None, "voice_text:"), "retry_unknown": (_r1s2(retry=["V9.fig1"]), None, "retry:"),
-          "a_4th_try": (_r1s2(), {"V1.fig1": 3}, "past 3"), "r2_until_S8": (dict(CARD, step="r2"), None, "step r2"),
-          "clip_V3": (_r1s2(clip_prompts={"V1": "TEST WORDS 11", "V2": "TEST WORDS 12", "V3": "TEST WORDS 13"}), None, "clip_prompts:"),
-          "clip_no_V2": (_r1s2(clip_prompts={"V1": "TEST WORDS 11"}), None, "clip_prompts:"),
-          "8001_bytes": (CARD_RAW + b" " * (8001 - len(CARD_RAW)), None, "8001 bytes")}
+_S1 = CARD["items"]; _CLIP = _item("clip.h3max.V1", "clip_h3max_768_3s", refs=["sheet_B"], start="V1.fig1")
+BROKEN = {"missing": ({k: v for k, v in CARD.items() if k != "items"}, None, "missing: items"), "extra": (_card(colour="TEST"), None, "not a field of the card: colour"),
+          "non_ascii": (_card(items=[_item("sheet_B", text="TEST WORDS \u00e9")]), None, "printable ASCII"),
+          "link": (_card(items=[_item("sheet_B", text="TEST youtu.be/x")]), None, "youtu.be"), "wrong_step": (_card(step="r9"), None, "is not r1s1, r1s2 or r2"),
+          "prev_runs": (_card(prev_runs=["101"]), None, "prev_runs: [] for r1s1"), "r1s2_no_prev": (_card(R1S2, prev_runs=[]), None, "prev_runs: 1-3"),
+          "unknown_kind": (_card(items=[_item("sheet_B", "pic_magic")]), None, "kind 'pic_magic' is not one main buys"),
+          "duplicate_key": (_card(items=_S1 + [_item("sheet_B")]), None, "key used twice"),
+          "bad_key_chars": (_card(items=[_item("sheet B!")]), None, "key: 1-40 of"),
+          "items_41": (_card(items=[_item(f"k{i}", "pic_plain") for i in range(41)]), None, "items: 1-40"),
+          "items_none": (_card(items=[]), None, "items: 1-40"),
+          "text_901": (_card(items=[_item("sheet_B", text="x" * 901)]), None, "text: 1-900"),
+          "voice_text_501": (_card(R1S2, items=[_item("voice.el1", "voice_el_v4", text="x" * 501, voice="v1")]), None, "text: 1-500"),
+          "refs_over_max": (_card(R1S2, items=[dict(_CLIP, refs=["sheet_B", "V1.fig1", "V2.fig1"])]), None, "refs: 3 past clip_h3max_768_3s's 2"),
+          "start_on_a_picture": (_card(items=[_item("sheet_B", start="V1.fig1")]), None, "takes no first frame"),
+          "ref_to_a_later_item": (_card(items=[_item("V1.fig1", refs=["sheet_B"]), _item("sheet_B")]), {}, "'sheet_B' is no earlier item"),
+          "ref_unknown": (_card(items=[_item("V1.fig1", refs=["nowhere"])]), {}, "'nowhere' is no earlier item"),
+          "ref_no_picture": (_card(R1S2, items=[_item("voice.el1", "voice_el_v4", voice="v1"), _item("V1.fig1#2", refs=["voice.el1"])]), KNOWN, "'voice.el1' is no picture"),
+          "clip_start_made_this_run": (_card(R1S2, items=[_item("V1.fig1#2", refs=["sheet_B"]), dict(_CLIP, start="V1.fig1#2")]), KNOWN, "a clip moves only a picture"),
+          "a_4th_try": (_card(items=[_item("V1.fig1#4")]), None, "try 4 is past 3"),
+          "voice_on_a_picture": (_card(items=[_item("sheet_B", voice="v1")]), None, "speaks no voice"),
+          "24001_bytes": (CARD_RAW + b" " * (24001 - len(CARD_RAW)), None, "24001 bytes")}
 
 
 @pytest.mark.parametrize("case", sorted(BROKEN))
 def test_check_card_refuses_each_broken_field(case):
     from whatifs import samples as SMP
-    card, tries, want = BROKEN[case]
-    assert SMP.check_card(CARD_RAW) == [] and SMP.check_card(_r1s2()) == [] and SMP.check_card(_r1s2(), {"V1.fig1": 2}) == []
-    got = SMP.check_card(card, tries); assert any(want in p for p in got), got
+    card, known, want = BROKEN[case]
+    assert SMP.check_card(CARD_RAW) == [] and SMP.check_card(CARD_RAW, {}) == [] and SMP.check_card(R1S2_RAW) == [] and SMP.check_card(R1S2_RAW, KNOWN) == []
+    got = SMP.check_card(card, known); assert any(want in p for p in got), got
+
+
+def test_r2_card_needs_no_main_change():
+    """R13 (1): one schema for every step - a run-2 card of purchases passes main's check as it is (N7 closed)."""
+    from whatifs import samples as SMP
+    r2 = _card(R1S2, step="r2", prev_runs=["101", "102"], items=[_item("open2.fig1", refs=["sheet_B"]), dict(_CLIP, key="clip.open2"),
+                                                                 _item("long.voice", "voice_google", voice="Kore"), _item("long.bed", "music_1min")])
+    assert SMP.check_card(r2) == [] and SMP.check_card(r2, KNOWN) == []
 
 
 def test_count_inr_counts_every_state():
     from whatifs import samples as SMP
-    assert SMP.count_inr(LEDGER) == pytest.approx((0.07 + 0.1 + 0.1 + 0.12) * 99)            # paid, asked, unsettled, over; failed and refused 0
+    assert SMP.count_inr(LEDGER) == pytest.approx((0.04 + 0.06 + 0.06 + 0.07) * 99)            # paid, asked, unsettled, over; failed and held 0
     rows = [_row("a", "clock"), _row("b", "held"), _row("c", "unsettled", bound=0.175)]
     assert SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=95)) == pytest.approx(0.175 * 99) and SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=101)) == pytest.approx(0.175 * 101)
     with pytest.raises(SMP.Refused): SMP.count_inr(dict(LEDGER, rows=[_row("a", "maybe")]))
@@ -301,24 +238,32 @@ def test_gate_hands_held_keys_for_the_same_card_and_step(world):
     mine = _ledger(101, rows=[_row("sheet_B", "paid", usd=0.07), _row("sheet_A", "failed"), _row("V1.fig1", "asked"), _row("V1.fig2", "refused")])
     other = _ledger(102, card="other-card", rows=[_row("V2.fig1", "paid", usd=0.07)])
     g, gh, p = _gate(world, Hub({101: _run(ledger=mine), 102: _run(ledger=other)}))
-    assert g["go"] and g["held"] == ["V1.fig1#1", "sheet_B#1"] and json.load(open(p))["held"] == g["held"]
-    assert g["ceiling_inr"] == pytest.approx(300 - 0.17 * 99 - 0.07 * 99, abs=0.01)
+    assert g["go"] and g["held"] == ["V1.fig1", "sheet_B"] and json.load(open(p))["held"] == g["held"]
+    assert g["ceiling_inr"] == pytest.approx(300 - 0.13 * 99 - 0.07 * 99, abs=0.01)
 
 
-@pytest.mark.parametrize("case", ["another_card", "not_stage1", "bought_nothing", "pictures_gone", "unknown_run", "r2_card", "in_order"])
+@pytest.mark.parametrize("case", ["another_card", "not_stage1", "bought_nothing", "pictures_gone", "unknown_run", "r2_before_r1s2", "in_order", "r2_in_order",
+                                  "picture_not_bought"])
 def test_gate_refuses_steps_out_of_order(world, case):
-    s1 = _ledger(101, rows=_worth(20))
+    s1 = _ledger(101, rows=[_row("sheet_B", "paid", usd=0.05), _row("V1.fig1", "paid", usd=0.05)])
+    s2 = dict(_ledger(102, step="r1s2", h=""), rows=[_row("clip.heygen.V1", "paid", kind="clip_heygen_768_5s", usd=0.175)])
     runs = {"another_card": {101: _run(ledger=dict(s1, card_id="other-card"), full=True)},
             "not_stage1": {101: _run(ledger=dict(s1, step="r1s2", card_hash=""), full=True)},
             "bought_nothing": {101: _run(make="skipped", full=True)},
             "pictures_gone": {101: _run(ledger=s1, full=True, expired=["sample-full"])},
-            "unknown_run": {102: _run(ledger=s1, full=True)}, "r2_card": {101: _run(ledger=s1, full=True)}, "in_order": {101: _run(ledger=s1, full=True)}}[case]
-    card = dict(_r1s2(), step="r2") if case == "r2_card" else _r1s2()
+            "unknown_run": {102: _run(ledger=s1, full=True)}, "r2_before_r1s2": {101: _run(ledger=s1, full=True)}, "in_order": {101: _run(ledger=s1, full=True)},
+            "r2_in_order": {101: _run(ledger=s1, full=True), 102: _run(ledger=s2, full=True)},
+            "picture_not_bought": {101: _run(ledger=dict(s1, rows=[_row("sheet_B", "paid", usd=0.05), _row("V1.fig1", "failed")]), full=True)}}[case]
+    card = {"r2_before_r1s2": _card(R1S2, step="r2"), "r2_in_order": _card(R1S2, step="r2", prev_runs=["101", "102"])}.get(case, R1S2_RAW)
     g, gh, p = _gate(world, Hub(runs), card=card)
-    if case == "in_order":
-        assert g["go"] and gh == {"go": "true", "step": "r1s2", "prev": "true"} and g["prev_runs"] == ["101"]
+    if case in ("in_order", "r2_in_order"):
+        step, prev = ("r1s2", ["101"]) if case == "in_order" else ("r2", ["101", "102"])
+        assert g["go"] and gh == {"go": "true", "step": step, "prev": "true"} and g["prev_runs"] == prev, g
+        assert g["known"]["V1.fig1"] == "101/V1.fig1.png" and (case == "in_order" or g["known"]["clip.heygen.V1"] == "102/clip.heygen.V1.mp4")
         assert (world.tmp / "out" / "prev" / "101" / "V1" / "V1.fig1.png").read_bytes() == b"PNG"
     else: assert not g["go"] and gh["go"] == "false" and not p.exists(), g
+    if case == "r2_before_r1s2": assert "before r1s2" in g["why"], g
+    if case == "picture_not_bought": assert "'V1.fig1' is no picture an earlier run bought" in g["why"], g
 
 
 def test_gate_reads_and_writes_nothing(world):
@@ -350,18 +295,16 @@ def test_book_adds_only_sample_cost_rows(world):
     assert SMP.book([LEDGER]) == 4
     new = [r for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1001"]
     assert [(r["item"], r["provider"], r["basis"], r["role"]) for r in new] == [
-        ("sample_pic_google", "google", "measured", "sample:test-card:r1s1:sheet_B#1"), ("sample_pic_google", "google", "bound", "sample:test-card:r1s1:sheet_A#1"),
-        ("sample_pic_google", "google", "bound", "sample:test-card:r1s1:V1.fig1#1"), ("sample_pic_google", "google", "measured", "sample:test-card:r1s1:V1.fig2#1")]
+        ("sample_pic_google", "google", "measured", "sample:test-card:r1s1:sheet_B"), ("sample_pic_google", "google", "bound", "sample:test-card:r1s1:sheet_A"),
+        ("sample_pic_google", "google", "bound", "sample:test-card:r1s1:V1.fig1"), ("sample_pic_google", "google", "measured", "sample:test-card:r1s1:V1.fig2")]
     assert {t: json.dumps(world.st.d[t]) for t in world.st.d if t != "Cost_Log"} == before
     assert governor.own_spend_inr() - own == pytest.approx(SMP.count_inr(LEDGER), abs=0.02)
     assert specials.spent_this_month() == sp and governor.breakout_spend_inr() == brk
-
-
-def test_a_dry_ledger_books_nothing(world, tmp_path, capsys):
-    from whatifs import samples as SMP
-    p = tmp_path / "dry.json"; p.write_text(json.dumps(dict(LEDGER, dry=True)), encoding="utf-8")
-    assert SMP.main(["book", str(p)]) == 0 and "dry ledger: nothing booked" in capsys.readouterr().out
-    assert not [r for r in world.st.rows("Cost_Log") if r["episode_id"].startswith("SMP")]
+    clips = _ledger(1002, step="r1s2", rows=[_row("clip.omni.V1", "paid", kind="clip_omni_720_3s", bound=0.25, usd=0.2),
+                                             _row("clip.heygen.V1", "asked", kind="clip_heygen_768_5s", bound=0.175)])
+    assert SMP.book([clips]) == 2                                  # each kind is booked under the provider main's table names
+    assert [(r["item"], r["provider"]) for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1002"] == [
+        ("sample_clip_omni_720_3s", "google"), ("sample_clip_heygen_768_5s", "fal")]
 
 
 def test_send_makes_only_private_drive_files(world, tmp_path):
@@ -416,34 +359,12 @@ def test_no_command_touches_an_owner_road(world, tmp_path, monkeypatch):
     assert SMP.main(["tick"]) == 2
 
 
-def test_bounds_are_never_below_mains_price_cells():
-    from whatifs import samples as SMP, core, media
-    B, S = SMP.BOUND_USD, core.S
-    hg = next(m for m in json.loads(S("CLIP_MODELS")) if m["id"] == "heygen/heygen-video/image-to-video")["usd_s"]
-    assert B["pic_google"] >= S("PRICE_GEM_IMAGE_USD", float) and B["pic_plain"] >= media.still_usd(720, 1280)
-    assert B["clip_768_5s"] >= 5 * hg["768p"] and B["clip_480_5s"] >= 5 * hg["480p"]
-    assert B["voice_el_v4"] >= 0.5 * S("PRICE_ELEVEN_V4_USD_1K", float) and B["voice_el_turbo"] >= 0.5 * S("PRICE_ELEVEN_TURBO_USD_1K", float)
-    assert B["music_1min"] >= S("PRICE_ELEVEN_MUSIC_USD_MIN", float)
-    audio = math.ceil(500 / 5.6 * 25)          # the card's longest voice_text (500 characters) at 5.6 a second, 25 audio tokens a second: 2,233 tokens
-    text = 500 + 40                             # voice_text and its voice words, at most one text token a character
-    out, inp = max(S("PRICE_GEM_TTS_OUT", float), S("PRICE_GEM_TTS_OUT_2027", float)), max(S("PRICE_GEM_TTS_IN", float), S("PRICE_GEM_TTS_IN_2027", float))
-    assert out >= 18 and B["voice_google"] >= (audio * out + text * inp) / 1e6      # USD 18 a million audio tokens from 1 Jan 2027: USD 0.0407
-
-
-def test_the_moving_tool_pair_is_priced_at_its_bounds(world):
-    """R12: MiniMax H3 Max at 768P and Muse Video 2 at 720p, 5 s on V1.fig1, priced at the most one call can cost; a row of each counts at its bound
-    until it is paid; gate.json hands the maker exactly main's bounds, so a kind with no bound has no price to be bought by (the refusal is S1's buy())."""
-    from whatifs import samples as SMP, core
-    B = SMP.BOUND_USD
-    assert B["clip_h3max_768_5s"] == 0.45 and B["clip_muse_720_5s"] == 0.40
-    h3 = next(m for m in json.loads(core.S("CLIP_MODELS")) if m["id"] == "minimax/h3-max/image-to-video")["usd_s"]
-    assert B["clip_h3max_768_5s"] >= round(5 * h3["768P"] + 0.05, 6)            # billed on the requested 5 s, plus at most USD 0.05 for references
-    for kind, inr in (("clip_h3max_768_5s", 44.55), ("clip_muse_720_5s", 39.60)):
-        for state in ("asked", "unsettled"):
-            assert SMP.count_inr(dict(LEDGER, rows=[_row("V1.fig1", state, kind=kind, bound=B[kind])])) == pytest.approx(inr)
-        assert SMP.count_inr(dict(LEDGER, rows=[_row("V1.fig1", "paid", kind=kind, bound=B[kind], usd=0.3)])) == pytest.approx(0.3 * 99)
+def test_bounds_are_mains_one_table(world):
+    """R14 (3): the bounds are the table of whatifs/samplekinds.py and nothing else; gate.json hands exactly them (the bounds' prices: tests/test_m0_kinds.py)."""
+    from whatifs import samples as SMP, samplekinds as SK
+    assert SMP.BOUND_USD == {k: v["bound"] for k, v in SK.KINDS.items()}
     g, gh, p = _gate(world)
-    assert g["go"] and json.load(open(p, encoding="utf-8"))["bounds"] == B and "clip_h3max_1080_5s" not in B and "clip_muse_1080_5s" not in B
+    assert g["go"] and json.load(open(p, encoding="utf-8"))["bounds"] == SMP.BOUND_USD
 
 
 def test_samples_calls_no_setting_or_message():
@@ -451,7 +372,7 @@ def test_samples_calls_no_setting_or_message():
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not names & {"set_setting", "flush_log", "log", "notify", "wa", "send_message", "dispatch", "email", "yt_upload", "ig_reel", "fb_reel"}, names
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "whatifs" for a in n.names}
-    assert mods == {"core", "governor", "publish"}, mods
+    assert mods == {"core", "governor", "publish", "samplekinds"}, mods
 
 
 def test_a_book_that_died_partway_is_finished_once(world):
