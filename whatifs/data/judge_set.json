@@ -1,47 +1,107 @@
 {
- "note": "Ids, channels, view counts and roles ONLY (G21: nothing of theirs is stored). 'recorded' = the numbers of the 5.1 gates as recorded for each top, to be filled by the desk from DESIGN_18DEC.md 179-190; null = M1 unproven and the run does not start. 'realistic' (the four tops the same-figure question is asked of) is the builder's reading by channel, for the desk to confirm.",
+ "note": "Ids, channels, view counts and roles ONLY (G21: nothing of theirs is stored). 'recorded' = each top's own values as DESIGN_18DEC.md 5.1 (179-190) gives them film by film: length, median shot, longest shot, first picture change. Words a second, last shot, thirds, frame-0 light and the fade have only a range for the tops there, no value of each film: they stay null and M1 is not proven on them (the row says 'm1_range_only'). 'realistic' (the four tops the same-figure question is asked of) is the builder's reading by channel, for the desk to confirm.",
  "tops": [
   {
    "id": "9_WNQtFkz3U",
    "channel": "sixequalsthree",
    "views": 29984877,
    "realistic": true,
-   "recorded": null
+   "recorded": {
+    "length_s": 74,
+    "median_shot_s": 1.75,
+    "longest_shot_s": 4.4,
+    "first_change_s": 1.1,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   },
   {
    "id": "jXH8kEj7Lks",
    "channel": "sixequalsthree",
    "views": 17800000,
    "realistic": true,
-   "recorded": null
+   "recorded": {
+    "length_s": 73,
+    "median_shot_s": 1.7,
+    "longest_shot_s": 4.7,
+    "first_change_s": 1.9,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   },
   {
    "id": "T2IXHs8UKd0",
    "channel": "MolliKroni3D",
    "views": 16300000,
    "realistic": true,
-   "recorded": null
+   "recorded": {
+    "length_s": 46,
+    "median_shot_s": 1.5,
+    "longest_shot_s": 4.2,
+    "first_change_s": 2.1,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   },
   {
    "id": "hzKoTQZznos",
    "channel": "MolliKroni3D",
    "views": 9400000,
    "realistic": true,
-   "recorded": null
+   "recorded": {
+    "length_s": 59,
+    "median_shot_s": 1.4,
+    "longest_shot_s": 3.0,
+    "first_change_s": 0.8,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   },
   {
    "id": "GNI6NRZRIes",
    "channel": "StickManiaw",
    "views": 1653278,
    "realistic": false,
-   "recorded": null
+   "recorded": {
+    "length_s": 70,
+    "median_shot_s": 1.7,
+    "longest_shot_s": 5.0,
+    "first_change_s": 1.4,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   },
   {
    "id": "0hZsdQiiGtc",
    "channel": null,
    "views": null,
    "realistic": false,
-   "recorded": null
+   "recorded": {
+    "length_s": 63,
+    "median_shot_s": 1.7,
+    "longest_shot_s": 6.4,
+    "first_change_s": 2.5,
+    "third_rate_per_10s": null,
+    "last_shot_s": null,
+    "frame0_light": null,
+    "words_per_s": null,
+    "fade": null
+   }
   }
  ],
  "design_tops": [

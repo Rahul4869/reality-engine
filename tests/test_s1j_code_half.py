@@ -40,3 +40,14 @@ def test_no_gate_is_wider_than_the_table():
 def test_a_number_that_is_missing_fails_its_gate():
     v = copy.deepcopy(GOOD); v["words_per_s"] = None; v["fade"] = None
     assert "words_per_s" in FJ.code_gates(v) and "fade" in FJ.code_gates(v)
+
+def test_m1_holds_a_top_only_to_the_gates_it_has_a_value_for():
+    """R1: a range-only gate (no value of the top's own) never fails a top in M1; a missing value on one of the four proven gates does; a value that IS
+    recorded is always held to its gate. OUR measured film is held as before: a missing number fails its gate."""
+    rec = dict({k: None for k in list(FJ.GATES) + ["fade"]}, length_s=60.0, median_shot_s=1.6, longest_shot_s=4.0, first_change_s=1.5)
+    tops = [{"id": f"t{i}", "recorded": dict(rec)} for i in range(6)]
+    assert FJ.m1(tops)[:2] == (6, 6)
+    tops[0]["recorded"]["first_change_s"] = None; assert FJ.m1(tops)[:2] == (5, 6)
+    tops[1]["recorded"]["words_per_s"] = 3.5; assert FJ.m1(tops)[:2] == (4, 6)
+    tops[2]["recorded"]["fade"] = True; assert FJ.m1(tops)[:2] == (3, 6)
+    assert set(FJ.code_gates(rec)) == {"third_rate_per_10s", "last_shot_s", "frame0_light", "words_per_s", "fade"}

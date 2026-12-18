@@ -115,10 +115,13 @@ def test_the_money_door_is_asked_once_before_the_first_call(monkeypatch, tmp_pat
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append((est, rig.n)) or (False, "the month is full"))
     row = rig.run(); assert asked == [(600.0, 0)] and row["status"] == "fail" and rig.n == 0
 
-def test_the_real_set_stops_the_run_today(monkeypatch, tmp_path):
-    """Until the desk puts the tops' recorded numbers in the set, the shipped judge refuses to start: M1 is unproven, nothing is paid."""
-    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", FJ.load_set.__wrapped__ if hasattr(FJ.load_set, "__wrapped__") else lambda: json.load(open(FJ.SET_PATH)))
-    row = rig.run(); assert row["status"] == "fail" and rig.n == 0
+def test_the_real_set_passes_m1_on_the_four_gates_and_the_row_names_them(monkeypatch, tmp_path):
+    """R1: the shipped set (the design's own four values a top) passes M1 6/6; the row names the gates M1 was proven on and the gates that are a range only."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", lambda: json.load(open(FJ.SET_PATH, encoding="utf-8")))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert ev["marks"]["M1"] == "6/6" and rig.n > 0, ev
+    assert ev["m1_proven_on"] == ["length_s", "median_shot_s", "longest_shot_s", "first_change_s"]
+    assert ev["m1_range_only"] == ["third_rate_per_10s", "last_shot_s", "frame0_light", "words_per_s", "fade"]
 
 def test_a_public_film_of_ours_is_read_by_both_roads_and_the_two_scores_are_a_record_never_a_mark(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path, public=1); rig.script["ytPUB0"] = lambda run: _ans(7) if run == 0 else None; seen = []

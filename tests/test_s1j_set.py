@@ -31,3 +31,16 @@ def test_the_bar_is_in_code_not_in_the_set():
     assert FJ.MIN_OURS == 3 and FJ.CALIB_MOST_INR == 600.0
     raw = open(FJ.SET_PATH, encoding="utf-8").read().lower()
     for word in ("threshold", "bar", "mark\"", "limit"): assert word not in raw.replace("the numbers", ""), word
+
+FOUR = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")
+DESIGN_5_1 = {"9_WNQtFkz3U": (74, 1.75, 4.4, 1.1), "jXH8kEj7Lks": (73, 1.7, 4.7, 1.9), "T2IXHs8UKd0": (46, 1.5, 4.2, 2.1),
+              "hzKoTQZznos": (59, 1.4, 3.0, 0.8), "GNI6NRZRIes": (70, 1.7, 5.0, 1.4), "0hZsdQiiGtc": (63, 1.7, 6.4, 2.5)}      # DESIGN_18DEC 5.1, film by film
+
+def test_the_tops_recorded_numbers_are_the_designs_own_and_nothing_is_invented():
+    """R1: each top carries ONLY the four values the design gives film by film (length, median shot, longest shot, first change); words a second,
+    the last shot, the thirds, frame-0 light and the fade have a range for the tops and no value of their own: they stay null, never filled."""
+    assert [t["id"] for t in SET["tops"]] == list(DESIGN_5_1) and FJ.M1_PROVEN_ON == FOUR
+    for t in SET["tops"]:
+        r = t["recorded"]; assert set(r) == set(FJ.GATES) | {"fade"}, r
+        assert tuple(r[k] for k in FOUR) == DESIGN_5_1[t["id"]], t["id"]
+        assert all(r[k] is None for k in r if k not in FOUR), t["id"]

@@ -15,6 +15,7 @@ GATES = {"length_s": (45.0, 75.0), "median_shot_s": (1.3, 1.9), "longest_shot_s"
          "first_change_s": (None, 2.8), "last_shot_s": (None, 4.1), "frame0_light": (75.0, None), "words_per_s": (2.6, 3.2)}      # no fade: GATES["fade"] is False
 NO_FADE = True
 SCENE_T = 0.30             # ffmpeg's scene score above which two frames are two shots
+M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")      # the gates the design gives EACH top's own value for (5.1); the rest are a range only
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
        "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10)}
@@ -177,8 +178,10 @@ def clean_passed(m, a):
 
 # ---- THE MARKS -----------------------------------------------------------------------------------------------------------------------------------
 def m1(tops):
-    """M1 (free): every top passes every code gate on its RECORDED numbers. A top with no recorded numbers is unproven: the run does not start."""
-    ok = [t["id"] for t in tops if isinstance(t.get("recorded"), dict) and not code_gates(t["recorded"])]
+    """M1 (free): every top passes each code gate it has a RECORDED value for. A gate the design gives the tops a range for, but no value of each film's own
+    (outside M1_PROVEN_ON), never fails a top here; a missing value on a gate of M1_PROVEN_ON does. A top with no recorded numbers is unproven: the run does not start."""
+    held = lambda r, k: k in M1_PROVEN_ON or r.get(k) is not None
+    ok = [t["id"] for t in tops if isinstance(t.get("recorded"), dict) and not [k for k in code_gates(t["recorded"]) if held(t["recorded"], k)]]
     return len(ok), len(tops), ok
 
 def mark_between(top_scores, ours_scores):
@@ -244,7 +247,8 @@ def verdict(m1res, marks):
 # ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------
 def write_row(form, status, mark, marks_text, rupees, why=""):
     """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise '']."""
-    ev = {"form": form, "version": version(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", "")}
+    ev = {"form": form, "version": version(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
+          "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON]}
     if why: ev["why"] = str(why)[:160]
     row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
