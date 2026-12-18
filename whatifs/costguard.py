@@ -167,6 +167,15 @@ def _picture_lines(fmt, shots, pics, u):
            [_line("pictures_plain", "the picture of each scene without the figure, from the maker the cell SHORT_PLAIN_KIND names", free, LK.usd(False) * u, "visuals", "", "image",
                   {"sell:" + LK.plain_kind(): free})] if free else [])
 
+def _hero_line(fmt, n_clips, hero_s, hero_inr):
+    """The paid clips of one Short as a line. STAGE 1 D2: a form-D Short buys them in the kind the cell SHORT_CLIP_KIND names, each at the kind's
+    bound and booked with the kind's own seconds (sellers.buy), so the line counts seconds as Cost_Log does. Every other form: as before."""
+    if fmt != "D": return _line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips})
+    from whatifs import looks as LK
+    secs = LK.clip_s()
+    return _line("hero_clips", f"{n_clips} clips of the kind the cell SHORT_CLIP_KIND names, each counted at the kind's bound", n_clips * secs, LK.clip_usd() / secs * S("USD_INR", float),
+                 "visuals", "s", "hero_clip", {"sell:" + LK._clip_row(): n_clips})
+
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
     format's band; a beat longer than one clip can cover is split. With clips bought by the second EVERY beat is counted as paid: the loop (the
@@ -177,6 +186,9 @@ def short_shots(fmt):
     lo, hi = FMT.short_len(fmt); sec = (lo + hi) / 2; beats = max(2, len(FMT.SHORTS[fmt]["beats"])); cut = FMT.SHORTS[fmt]["camera"] == "cut"
     from whatifs.org import shortseat as SEAT
     if FMT.SHORTS[fmt]["camera"] == "scenes":                             # JOB 3: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest (as S1), a picture for every scene of the most scenes and one remake of frame 1
+        if fmt == "D":                                                    # STAGE 1 D2: its clips are of the cell's kind - that kind's seconds, that many clips
+            from whatifs import looks as LK
+            return LK.clip_count(), LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
     if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward
@@ -344,7 +356,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs.org import finance as FIN, look as LOOK              # v12 DRAWN-b: the look bar's session is in every Short's estimate
         from whatifs import stranger as STRG                              # K11 (MEND list): the stranger's one look at the finished Short
         boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
-        _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
+        _short_L = [_hero_line(fmt or FMT.short_current(), n_clips, hero_s, hero_inr),
                 *_picture_lines(fmt or FMT.short_current(), shots, pics, u),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, write_inr(fmt or FMT.short_current())["inr"], "ai_writing", "", None, {"text:short_writer": n_var + 1}),      # THIRD PR T8 (WS9, C-b): follows the measured bill
                 _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]

@@ -63,8 +63,27 @@ def words(shot, tail=""):
     return _cut(lead + " " + _cut(plain(shot.get("picture")), max(SHOT_LEAST, room)) + (" " + tail if tail else ""), SK.TEXT_MOST)
 
 def usd(figure=True):
-    """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's)."""
-    return float(SK.KINDS[FIGURE_KIND if figure else plain_kind()]["bound"])
+    """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
+    mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
+    if figure: return float(SK.KINDS[FIGURE_KIND]["bound"])
+    return float(SK.KINDS[plain_kind()]["bound"]) if plain_kind() in PLAIN_KINDS else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+
+def _clip_row():
+    """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
+    k = clip_kind(); return k if k in CLIP_KINDS else max(CLIP_KINDS, key=lambda x: float(SK.KINDS[x]["bound"]))
+
+def clip_usd(): return float(SK.KINDS[_clip_row()]["bound"])      # STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound
+
+def clip_s():
+    """The seconds one clip of the cell's kind is booked with (sellers.SECONDS: what the kind's request buys)."""
+    from whatifs import sellers as SL
+    return float(SL.SECONDS[_clip_row()])
+
+def clip_count():
+    """STAGE 1 D2: the clips one form-D Short is counted with before its plan exists - the clip seconds a Short may buy (governor.short_clip_s_max)
+    in clips of the kind's own seconds, at least one (as shortseat.clip_count counts the hero model's)."""
+    from whatifs import governor as G
+    return max(1, int(float(G.short_clip_s_max()) // clip_s()))
 
 def sheet(wd):
     """The figure's sheet as a picture file in the Short's folder (cell SHORT_SHEET_FILE: a file, or 'drive:<its Drive id>'), read BEFORE any
