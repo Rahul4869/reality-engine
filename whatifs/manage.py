@@ -1428,10 +1428,14 @@ def stage1_form_d(st):
     if not S("STAGE1_FORM_D_ON", bool) or str(S("STAGE1_D_DONE") or "").strip(): return []
     from whatifs import looks as LK
     why = LK.ready()
-    if why: log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN"); return []
+    if why:
+        if str(S("STAGE1_D_WAIT") or "").strip() != why:         # JOB 30 E10: a reason is SAID once (its cell), not at every setup and every tick; another reason is said again
+            set_setting("STAGE1_D_WAIT", why); log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN")
+        return []
     was = ",".join(f"{k}={S('SHORT_SHARE_' + k)}" for k in STAGE1_SHARES)
     for k, v in STAGE1_SHARES.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("STAGE1_D_DONE", iso() + " was " + was)
+    if str(S("STAGE1_D_WAIT") or "").strip(): set_setting("STAGE1_D_WAIT", "")
     log("STAGE 1: the Shorts are made in form D from now on (" + was + " before)")
     return ["SHORT_SHARE_" + k for k in STAGE1_SHARES]
 
