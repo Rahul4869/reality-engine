@@ -122,3 +122,10 @@ This file is pushed after each task; the last section says what was not reached.
 - READ: slop.score itself reads the Sheet (slop.py:24, :39); when that READ fails there is still no score and p_slop still holds the film - could not look is held, as the plan says.
 - GREEN (RAN): `79 passed in 120.16s` (test_m_qc_slop, test_v83, test_duet20_f11_qc_not_looked, test_v10_growth).
 - PINS (queued after T15's, log pins/t16.log): the files that hold the touched text - test_v82, test_v932, test_v12_v4c_8, test_v12_owner, test_v12_look, test_v12_drawn_b, test_m_safety_cells.
+
+### T17 - a message says only what happened - commit e6f94ae
+- RED on 7f1e4c7 (RAN: `pytest tests/test_m_notify_truth.py`): `3 failed, 1 passed`. Quoted: `assert ('OPEN', '202...55Z', 'email') == ('OPEN', '', 'dashboard')` (notify.py:749); `assert 2 == 3` (the third row was QUEUED, not tried: notify.py:738-739); `assert 'QUEUED' == 'OPEN'`. The fourth test (an alarm never reaches _deliver_now; `_alarm` has no call to it) is a guard and passed before and after, as the plan says alarms are already right.
+- MEND (whatifs/notify.py, one line): _deliver_now writes channel "email" and delivered_at only when the mail went; else status OPEN, channel "dashboard", no delivered_at. No retry added; nothing in flush or digests changed.
+- F50 CLOSED BY READING, as the plan reads it: a QUEUED row stays on his dashboard (open_rows takes OPEN and QUEUED) and goes by flush at the next unpaused tick. READ notify.flush: with this mend a failed mail returns False and flush stops at it, as before.
+- GREEN (RAN): `13 passed in 7.30s` (test_m_notify_truth, test_mend3_lapse_words, test_job2b_quiet, test_dash1_aged).
+- PINS (queued after T16's, log pins/t17.log): the plan's five plus every test file that names delivered_at or the email channel (22 files).
