@@ -193,3 +193,23 @@ This file is pushed after each task; the last section says what was not reached.
 - PINS (RAN, each file alone, 27 files that name the touched lists, cells or kinds): no red. The one pin moved by design: test_v12_owner's count of asked kinds 79 -> 80.
 - FOR THE DESK (RAN): the button's label is 21 characters; WhatsApp shows 20. The plan's words kept; shorten it if the desk prefers.
 - FOR THE DESK (READ): T27's fixture of his Sheet holds CLAUDE_CREDIT_LINES as text ("24.68 2026-12-05 2026-12-09; 200.0 2026-12-13 2027-01-10"); finance._data reads ONLY JSON, so with that text there are no lines and the lane reads closed - the second card would never be offered. T27's tests check the cell byte for byte and are not affected; T27b's tests set the cell as JSON. If his live cell is that text, the lane is closed today for every reader.
+
+## Second part of the job: T28, T10, T11, T12 (the desk's order of 05:37 UTC: T10, T11, T12 next)
+
+### T28 - his inbox closes its stale lines on a paused tick - commit b0f3821
+- RED before any change (RAN: `pytest tests/test_m28_stale_lines.py`, the file first): `8 failed, 1 passed`. The one that passed is the guard: a late duty still undone stays open.
+- MEND: the paused tick (manage.tick's paused branch) now runs the settle pass; each family of rows closes by its own rule in settle.py (a line whose limit or date has passed, a month that is over, an answer that settled it). machine_time, governor, digests, allin and notify each give their rule one function.
+- GREEN (RAN, 18 Dec, with T10, T11 and T12 in the tree): `tests/test_m28_stale_lines.py` 9 passed.
+- FOR THE DESK (READ): two rows of the desk's list of 45 (rows 78 and 106) have no T28 rule; they stay open and the test says so. The test's rows carry neutral words where the desk's list named models (the repository is public from 18 Dec; plan_guard K11).
+
+### T10 - no money before any free check; the line voiced is the line checked - commit 0bc47b8
+- RED (RAN): the 8 tests of tests/test_m_t10_free_first.py red at b0f3821, green at 0bc47b8.
+- MEND (READ, the commit): Short - shorthook.free_text (short_plain, short_kept, short_story, the hook's words, the time and pause stops) runs before before_spend's paid score and again right before every voice after the last rewrite (shorthook.pre_voice; the retry roads too). Long video - the script gate's text-only checks run on the room's script before any repair, right before the voice and on every extended script; a fail is SKIPPED (a lost place, made up). The floor is estimated from the words first. Compilation - spinoff.fills tries the layout over the guide's pace band before the word judges and the voice.
+- PINS moved (RAN): two tests of tests/test_m5_voice_roads.py (the open-retry road and the gate-mend road) planted a script the free check now holds BEFORE any voice, so the road they test never ran. In those two tests only, shorthook.free_text is stubbed to pass, with a comment naming the free check's own tests. tests/test_v12_f301.py `test_cases_that_cannot_fill_the_film_after_the_voice_is_bought_say_so`: the same, spinoff.fills stubbed to True. Nothing else in those tests changed. Commit 6517c2a. RAN on T10's own code (0bc47b8 plus these edits): `pytest tests/test_m5_voice_roads.py tests/test_v12_f301.py` -> `42 passed in 1004.83s`; tests/test_v12_b10.py `126 passed`; plan_guard `PLAN GUARD: GREEN`.
+- The rest of T10's pins (every test file holding a touched line's text) runs inside the whole-suite run of T11/T12 below; a first pin run, stopped early when T11 began, had found only the three above.
+- INFERRED (for the desk):
+  - The after-room free check may stop a script that the script doctor or the hook lab would have mended later; the plan asks the check first, so I kept the plan's order.
+  - The word estimate may add an extend call a short room script did not need before.
+  - A free fail on the retry road (_road_again) ends the Short as FAILED, like the road's other stops.
+  - The compilation's check uses the whole guide band (GUIDE_WPS, 1.5 to 4.5 words a second) in quarter steps.
+  - The free check now stops the open-retry and gate-mend roads for a fail that is text only, before they can mend it; that is why the two pins above moved.
