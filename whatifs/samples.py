@@ -11,7 +11,8 @@ RUN1_MOST_INR = 300.0                # run 1 (r1s1 + r1s2) of EVERY card togethe
 BOTH_MOST_INR = 500.0                # run 1 and run 2 of every card together
 USD_INR_FLOOR = 99.0                 # a row counts at the higher of the live USD_INR cell and this (core.DEFAULTS["USD_INR"])
 BOUND_USD = {"pic_google": 0.10, "pic_plain": 0.003, "clip_768_5s": 0.175, "clip_480_5s": 0.10, "voice_el_v4": 0.04, "voice_el_turbo": 0.02,
-             "voice_google": 0.04, "music_1min": 0.6, "clip_happywan_480_5s": 0.25}      # the most one call can cost (plan H; the maker gets them only from gate.json)
+             "voice_google": 0.05, "music_1min": 0.6, "clip_happywan_480_5s": 0.25,
+             "clip_h3max_768_5s": 0.45, "clip_muse_720_5s": 0.40}      # the most one call can cost (plan H, ruling R12; the maker gets them only from gate.json)
 COUNT_AT = {"asked": "bound", "unsettled": "bound", "paid": "usd", "over": "usd", "failed": None, "refused": None, "clock": None, "held": None}
 RUN1 = ("r1s1", "r1s2")
 STAGE1_KEYS = ("sheet_B", "sheet_A", "V1.fig1", "V1.fig2", "V1.plain1", "V1.plain2", "V2.fig1", "V2.fig2", "V2.plain1", "V2.plain2",
@@ -38,7 +39,7 @@ def _opening(v):
             and bool(re.fullmatch(r"[a-z0-9-]{1,40}", v["id"])) and _texts(2, 400)(v["figure_shots"]) and _texts(2, 400)(v["plain_shots"]) and _text(60)(v["title"]))
 def _retry(v): return isinstance(v, list) and len(v) <= 8 and len(set(map(str, v))) == len(v) and all(k in STAGE1_KEYS for k in v)
 R1S1 = {"looks": _named(("A", "B"), 400), "sheet": _text(600), "figure": _text(400), "opening": _opening}
-FIELDS = {"r1s1": R1S1, "r1s2": dict(R1S1, voice_text=_text(500), voices=_named(("el1", "el2", "google"), 40), clip_prompts=_named(("V1", "V2", "V3"), 300),
+FIELDS = {"r1s1": R1S1, "r1s2": dict(R1S1, voice_text=_text(500), voices=_named(("el1", "el2", "google"), 40), clip_prompts=_named(("V1", "V2"), 300),
                                      music=_text(300), retry=_retry)}
 
 
