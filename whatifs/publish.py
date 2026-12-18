@@ -723,7 +723,7 @@ def drive_upload(path, name, public=False, parent=None):
         import shutil; shutil.copyfile(path, os.path.join(_fake_drive(), name)); return name, "https://example.invalid/" + name
     h = gdrive_headers(); meta = {"name": name}
     if parent or S("DRIVE_FOLDER_ID"): meta["parents"] = [parent or S("DRIVE_FOLDER_ID")]          # v12: parent = a sub-folder (the Knowledge Palace keeps its files in palace/)
-    mime = ("video/mp4" if path.endswith(".mp4") else "image/jpeg" if path.endswith(".jpg") else "audio/mpeg" if path.endswith(".mp3")
+    mime = ("video/mp4" if path.endswith(".mp4") else "image/jpeg" if path.endswith(".jpg") else "image/png" if path.endswith(".png") else "audio/wav" if path.endswith(".wav") else "audio/mpeg" if path.endswith(".mp3")
             else "text/plain" if path.endswith((".srt", ".md")) else "application/zip" if path.endswith(".zip") else "application/json")
     h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime})
     def go():      # PATCH1 B2 (B11): the start and the file, tried again as one step (a lost start never ends the archive)

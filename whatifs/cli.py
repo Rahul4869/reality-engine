@@ -1,6 +1,13 @@
 """Entry point for every GitHub workflow: python -m whatifs.cli <command>. See docs/CURRENT/SYSTEM.md."""
 import sys, os, json, traceback
 from whatifs.core import FAKE, JOB, log, flush_log
+SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short")      # M0: the kinds `special` makes (main below); any other is refused before an import
+
+def _special_kind(argv):
+    """M0: the word after --kind; "special" when there is no --kind, "" when --kind is the last word."""
+    if "--kind" not in argv: return "special"
+    i = argv.index("--kind") + 1
+    return argv[i] if i < len(argv) else ""
 
 def _on_stop(signum, frame):
     """v8.3: GitHub cancels a job with SIGTERM / SIGINT. Write the spend and the log first, so a cancelled or timed-out job never loses its Cost_Log rows."""
@@ -139,6 +146,8 @@ def main():
     try:
         import signal; signal.signal(signal.SIGTERM, _on_stop); signal.signal(signal.SIGINT, _on_stop)
     except Exception: pass
+    if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
+        print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped)
@@ -277,7 +286,7 @@ def main():
             from whatifs import bakeoff as BKO; print(BKO.run(force="--force" in sys.argv))
         elif cmd == "special":                                           # v10: a special reel (--kind cast_intro|special; --if-due = only on SPECIALS_DAYS)
             from whatifs import specials as SP
-            kind = sys.argv[sys.argv.index("--kind") + 1] if "--kind" in sys.argv else "special"
+            kind = _special_kind(sys.argv)
             if "--check" in sys.argv: due = SP.due(); flush_log(); print("yes" if due else "no"); return      # PR10: the 1-core machine's look (special.yml job due): is a reel due today? Makes nothing; the answer is the last line
             if kind == "casefiles":                                      # v11 (K160): the monthly Case Files countdown
                 from whatifs import spinoff as SPO
