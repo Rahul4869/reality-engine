@@ -1185,7 +1185,7 @@ a person, a Sheet id or a Drive id.
 - E10 END, as job 29's J7: gen_docs; the whole suite; plan_guard; the node test; the free rehearsal - every one green locally; ONE push; the
   report DUET/REPORT_JOB_30.md on the branch, at most 50 lines, each claim RAN, READ or INFERRED.
 
-## JOB 31 - THE FILM JUDGE READS GEMINI'S REAL ANSWERS (the desk, 18 Dec 2026, 12:10 UTC; branch duet/judge-read-18dec cut from origin/main)
+## JOB 31 - THE FILM JUDGE READS GEMINI'S REAL ANSWERS (the desk, 18 Dec 2026, 11:56 UTC; branch duet/judge-read-18dec cut from origin/main)
 WHAT HAPPENED (READ on his Sheet and in run 50286521688, 11:33-11:52 UTC): the first real proving run of the judge (calibrate.yml, form D) made 68
 paid looks on gemini-3.1-pro-preview (Rs 153.26 at Rs 99 a dollar; out tokens 709 to 2,019, median 1,002) and FAILED: 32 looks void "unread"
 ("the answer cannot be read", filmjudge.py:167), 2 void "error" (Gemini 403 PERMISSION_DENIED, both on the address road), marks M4 0/6, M5 0/8
