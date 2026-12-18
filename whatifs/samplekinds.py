@@ -2,6 +2,8 @@
 Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples."""
 from __future__ import annotations
+import base64, io, os, time, wave
+import requests
 
 # bound = the most one call of the kind may cost, USD (the sellers' pages, read by the desk 18 Dec 2026); provider = whose key asks it;
 # max_refs = reference pictures it takes; start = it takes a first frame; voice = it takes a voice name; ext = the file it gives.
@@ -19,7 +21,213 @@ KINDS = {
     "music_1min":          {"bound": 0.6,   "provider": "fal",    "model": "elevenlabs/music/v2.5",               "max_refs": 0, "start": False, "voice": False, "ext": "wav"},
 }
 
+FAL = "https://queue.fal.run/"
+GEM = "https://generativelanguage.googleapis.com/v1beta/interactions"
+SEED = 20261218                 # one fixed seed where the model takes one (the same words give the same take)
+WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
+TEXT_MOST, VOICE_TEXT_MOST = 900, 500
+VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
+_sleep, _clock = time.sleep, time.monotonic      # tests hand their own
+
+
+def _key(provider):
+    """The only two keys this module reads: FAL_KEY and GEMINI_KEY."""
+    return (os.environ.get("FAL_KEY", "") if provider == "fal" else os.environ.get("GEMINI_KEY", "")).strip()
+
+
+def _uri(pair): return "data:%s;base64,%s" % (pair[1], base64.b64encode(pair[0]).decode("ascii"))      # media.py:261-267 from bytes: fal takes data URIs
+
+
+def _img(pair): return {"type": "image", "mime_type": pair[1], "data": base64.b64encode(pair[0]).decode("ascii")}
+
+
+def _gem_body(model, items, fmt, extra=None):
+    body = {"model": model, "input": items, "response_format": fmt}
+    if extra: body.update(extra)
+    return body
+
+
+def _voice_google(text, voice):
+    from whatifs import tts_gemini as TG
+    return TG._body([("A", text, "")], {"A": voice}, KINDS["voice_google"]["model"])      # tts_gemini.py:290-302, the model named: no live lookup
+
+
+# THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
+BODY = {
+    "pic_plain": lambda t, s, r, v: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
+                                     "num_inference_steps": 4},                                                        # media.py:233-234
+    "clip_heygen_768_5s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": SEED},      # clips.args on core.py:1515
+    "clip_h3max_768_3s": lambda t, s, r, v: dict({"prompt": t, "image_url": _uri(s)}, **({"reference_image_urls": [_uri(x) for x in r]} if r else {}),
+                                                 duration=3.0, resolution="768P", aspect_ratio="9:16", prompt_expansion_mode="disabled", seed=SEED),
+    "clip_h3turbo_768_3s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 3.0, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": SEED},
+    "clip_h3turbo_768_2s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 1.5, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": SEED},
+    "voice_el_v4": lambda t, s, r, v: {"text": t, "voice": v, "stability": 0.5, "seed": SEED, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
+    "voice_el_turbo": lambda t, s, r, v: {"text": t, "voice": v, "stability": 0.5, "seed": SEED, "output_format": "pcm_24000", "timestamps": True},
+    "music_1min": lambda t, s, r, v: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
+    # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
+    "pic_google": lambda t, s, r, v: _gem_body(KINDS["pic_google"]["model"], [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                               {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
+    # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
+    "clip_omni_720_3s": lambda t, s, r, v: _gem_body(KINDS["clip_omni_720_3s"]["model"], [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                                     {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
+    "voice_google": lambda t, s, r, v: _voice_google(t, v),
+}
+RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
+FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
+
+
+def _out(kind, state, why, usd=None, data=None, extra=None):
+    usd = 0.0 if state == "failed" else KINDS[kind]["bound"] if usd is None or state == "unsettled" else round(float(usd), 6)
+    return {"state": state, "usd": usd, "data": data if state == "paid" else None, "extra": extra if state == "paid" else None,
+            "model": KINDS.get(kind, {}).get("model", ""), "why": why}
+
+
+def _refused(kind, text, start, refs, voice):
+    """Why the call may not be asked at all ("" = it may): nothing is sent for a refused call and it costs 0."""
+    k = KINDS[kind]
+    if not isinstance(text, str) or not text.strip() or not text.isascii() or len(text) > (VOICE_TEXT_MOST if k["voice"] else TEXT_MOST): return "the words are empty, not plain or too long"
+    if not isinstance(refs, (list, tuple)) or len(refs) > k["max_refs"]: return "more references than the kind takes (%d)" % k["max_refs"]
+    if (start is not None) != k["start"]: return "a first frame is needed for a clip and only for a clip"
+    if (voice is not None) != k["voice"]: return "a voice is needed for a voice and only for a voice"
+    if voice is not None and (not isinstance(voice, str) or not 1 <= len(voice) <= 40 or not set(voice) <= VOICE_CHARS): return "the voice name is not plain"
+    for p in ([start] if start is not None else []) + list(refs):
+        if not (isinstance(p, tuple) and len(p) == 2 and isinstance(p[0], bytes) and p[0] and p[1] in ("image/png", "image/jpeg")): return "a picture is not (bytes, png or jpeg)"
+    if not _key(k["provider"]): return "no key for " + k["provider"]
+    return ""
+
+
+def _fal(model, args, http):
+    """ONE fal job: submit, status, result (media.py:9-48 without steward or retries of the submit). -> (state, reply, why).
+    R2: a refused submit (4xx) or no connection = failed; anything after that which is not a readable finished result = unsettled."""
+    h = {"Authorization": "Key " + _key("fal"), "Content-Type": "application/json"}
+    try: r = http.post(FAL + model, headers=h, json=args, timeout=(10, 60))
+    except requests.exceptions.ConnectTimeout: return "failed", None, "fal: no connection"
+    except Exception as e: return "unsettled", None, "fal submit unanswered (%s): it may be queued and billed" % type(e).__name__
+    if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code
+    if not 200 <= r.status_code < 300: return "unsettled", None, "fal submit answered %d: it may be queued and billed" % r.status_code
+    try: j = r.json(); st, res = j.get("status_url"), j.get("response_url")
+    except Exception: return "unsettled", None, "fal took the job; its answer is unreadable"
+    if not all(isinstance(u, str) and u.startswith(FAL) for u in (st, res)): return "unsettled", None, "fal took the job; no job address on fal"
+    t0 = _clock()
+    while True:
+        if _clock() - t0 > WAIT_S: return "unsettled", None, "fal: no finished result in %d s" % WAIT_S
+        try: s = http.get(st, headers=h, timeout=(10, 30)).json()
+        except Exception: s = {}
+        s = s.get("status") if isinstance(s, dict) else None
+        if s == "COMPLETED": break
+        if s in ("FAILED", "ERROR"): return "unsettled", None, "fal: the job ended %s" % s
+        _sleep(3)
+    res_r = None
+    for a in range(3):
+        try: res_r = http.get(res, headers=h, timeout=(10, 60))
+        except Exception: res_r = None
+        if res_r is not None and res_r.status_code < 500: break
+        if a < 2: _sleep(5 * (a + 1))
+    if res_r is None or not 200 <= res_r.status_code < 300: return "unsettled", None, "fal result %s" % (getattr(res_r, "status_code", None) or "unanswered")
+    try:
+        j = res_r.json()
+        if isinstance(j, dict): return "paid", j, ""
+    except Exception: pass
+    return "unsettled", None, "fal result unreadable"
+
+
+def _gem(body, http):
+    """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a 4xx or no connection = failed; else not readable = unsettled."""
+    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}
+    try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
+    except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
+    except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
+    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
+    try:
+        j = r.json()
+        if isinstance(j, dict): return "paid", j, ""
+    except Exception: pass
+    return "unsettled", None, "Google answer unreadable"
+
+
+def _fetch(url, http):
+    """The bought file, fetched again (three tries), never bought again (media.py:83-92); no key goes to the file's host."""
+    if not isinstance(url, str) or not url.startswith("https://"): return None
+    for a in range(3):
+        try:
+            r = http.get(url, timeout=(10, 300))
+            if 200 <= r.status_code < 300 and r.content: return r.content
+        except Exception: pass
+        if a < 2: _sleep(5 * (a + 1))
+    return None
+
+
+def _part(j, typ):
+    """Inline base64 of the last `typ` item in the reply's steps (Google's pages: steps[] model_output content), or None."""
+    data = None
+    for st in j.get("steps") or []:
+        for c in (st.get("content") or []) if isinstance(st, dict) else []:
+            if isinstance(c, dict) and c.get("type") == typ and c.get("data"): data = c["data"]
+    try: return base64.b64decode(data, validate=True) if data else None
+    except Exception: return None
+
+
+def _png(b):
+    if b[:8] == b"\x89PNG\r\n\x1a\n": return b
+    from PIL import Image
+    out = io.BytesIO(); Image.open(io.BytesIO(b)).save(out, "PNG"); return out.getvalue()
+
+
+def _wav(b, sr):
+    if b[:4] == b"RIFF": return b
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(b[: len(b) // 2 * 2])
+    return out.getvalue()
+
+
+def _usage(j):
+    """(output incl. thinking, input) tokens when the reply says them (tts_gemini.py:318-322 and the thinking count), else (None, None)."""
+    u = j.get("usage") or j.get("usageMetadata") or {}
+    out = next((u[k] for k in ("total_output_tokens", "output_tokens", "candidatesTokenCount") if isinstance(u.get(k), int)), None)
+    if out is None: return None, None
+    th = next((u[k] for k in ("total_thought_tokens", "thought_tokens", "thoughtsTokenCount") if isinstance(u.get(k), int)), 0)
+    inp = next((u[k] for k in ("total_input_tokens", "input_tokens", "promptTokenCount") if isinstance(u.get(k), int)), 0)
+    return out + th, inp
+
+
+def _usd(kind, text, j):
+    """THE SETTLE RULE: the real cost where the reply shows it, else the bound (None)."""
+    if kind in FIXED_USD: return FIXED_USD[kind]
+    if kind in RATE: return len(text) / 1000.0 * RATE[kind]
+    if kind == "clip_h3max_768_3s":            # fal's page: the requested seconds x 0.08 at 768P; 4,096 reference tokens included, then 0.02 a 1,000
+        rt = j.get("reference_tokens")
+        return 3 * 0.08 + max(0, rt - 4096) * 0.02 / 1000 if isinstance(rt, int) and not isinstance(rt, bool) and rt >= 0 else None
+    if kind in ("voice_google", "pic_google"):
+        out, inp = _usage(j)
+        if out is None: return None
+        if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
+        return out * 30e-6 + inp * 1.5e-6      # input 1.50 a million (page); output 30 a million = 0.0336 / 1,120 tokens a 1K picture: INFERRED, thinking at the picture rate
+    return None                                 # H3 Turbo and Omni: their pages show no billed figure
+
 
 def call(kind, text, start=None, refs=(), voice=None, http=None):
-    """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"} (T-B; typed next)."""
-    raise NotImplementedError("samplekinds.call is typed in T-B")
+    """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
+    start and each of refs = (bytes, mime). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
+    in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
+    if kind not in KINDS: return {"state": "failed", "usd": 0.0, "data": None, "extra": None, "model": "", "why": "not a kind of the table"}
+    refs = tuple(refs) if isinstance(refs, (list, tuple)) else refs
+    why = _refused(kind, text, start, refs, voice)
+    if why: return _out(kind, "failed", why)
+    k = KINDS[kind]
+    try: body = BODY[kind](text, start, refs, voice)
+    except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__)
+    try:
+        state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
+        if state != "paid": return _out(kind, state, why)
+        if k["provider"] == "fal":
+            node = (j.get("images") or [{}])[0] if k["ext"] == "png" else j.get("video" if k["ext"] == "mp4" else "audio")
+            raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
+        else:
+            raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
+        if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched")
+        data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
+        extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
+        return _out(kind, "paid", "", _usd(kind, text, j), data, extra)
+    except Exception as e:
+        return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__)
