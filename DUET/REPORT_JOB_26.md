@@ -31,3 +31,18 @@ This file is pushed after each task; the last section says what was not reached.
 - Mend: shorts2.py the reviewed count in a try, 0 on failure so he sees it first (D10); ladder.read adds every made Short of the window that has no ladder row, ERROR in the log (D11); brain.ingest_shorts tags a Short by its own format, hook and premise from tab Specials (D12); dash.funded keeps the raise when withdrawing its messages fails (D13); a told raise also drops the pace and hold tags and closes their cards (D14).
 - Green (RAN): `5 passed in 225.17s`.
 - Pins: re-running (log pins/d10d14.log).
+
+## Lane A
+
+### T7 - judge each picture before its clip (F12, F13, F33, DH) - commit 6ef60ce
+- Red (RAN, on d2710e1): `tests/test_m6_picture_stop.py` -> `6 failed in 590.97s`: `assert 1 == 2` (one look, kept); `assert (None is not None)` (no PictureHeld, the make went on); `assert (1 == 1 and False)` (the held Short not FAILED (picture); `assert (1 == 2)` (no re-read); `assert (not [0, 2, 4, 6, 8])` x2 (clips bought after the eye closed).
+- Mend: whatifs/shorts2.py - class PictureHeld; _picture_mend: an unreadable look is looked at once more inside its looks; still faulty after the re-makes raises PictureHeld before the clip; a picture never read (and, after the eye closed for time or slowness, every later picture; a frame taken from one) is marked unread and make() moves it by code as a still (_sight_still) - no clip bought; run: `except PictureHeld: raise` before the make-again road (FAILED (picture ...), never made again).
+- Green (RAN): `6 passed in 257.93s`.
+- Pinned tests that held the old rule (RAN, `tests/test_picture_mend_15dec.py`: `5 failed, 10 passed` with the mend): c, d (3 cases), j asserted the clip bought on a faulty or unread picture. Rewritten to the ruled rule, each stricter (c: PictureHeld, 3 looks, no clip; d: two looks each, no clip; j: no clip on an unread picture). RAN: `5 passed, 10 deselected`.
+- Pins re-running (log pins/t7.log): the 18 test files that touch make, the picture door or the job clock.
+- Not typed (found, needs more than the plan): when a re-make itself fails ("could not be made again"), make goes on with the faulty picture and buys its clip (shorts2.py _picture_mend, its except). READ.
+
+### T22 - the finished-file hold guarded (F65; as the desk settled it) - commit 728f3b5
+- `tests/test_m_gates_guarded.py::test_a_file_the_gate_fails_is_file_held_and_its_place_owed`: GREEN on the code (RAN: `1 passed in 92.20s`).
+- MUTATION CHECK (RAN, a git-archive copy in /home/claude/scratch/t22_mut, left in place): the hold line made `if False:` -> `assert (1 == 1 and True and False)` ... `1 failed in 93.55s`.
+- The plan's second guard (the money door) is not written: the desk ruled it is held already by test_v12_money and test_audit_15dec.
