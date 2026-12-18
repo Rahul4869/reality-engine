@@ -1202,7 +1202,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     from whatifs import contract as CON                         # v10.2 (K151): every finished-video promise checked; a failure is HELD, never uploaded
     clips = list((files.get("clips") or {}).values()) if isinstance(files.get("clips"), dict) else list(files.get("clips") or [])
     cctx = {"d": d, "room": room, "ep": ep, "title": title, "master": master, "timeline": tl, "clips": [c if isinstance(c, str) else (c or {}).get("path") for c in clips],
-            "holds": holds, "qc_info": chk.get("info") or {}, "thumb": thumb, "thumb_b": thumb_b, "thumb_ok": okt or have_art, "pkg": pkg, "chapters": chs,
+            "holds": holds, "qc_info": chk.get("info") or {}, "thumb": thumb, "thumb_b": thumb_b, "thumb_ok": okt, "pkg": pkg, "chapters": chs,
             "shots": S_.get("shots"), "units": units, "opening": files.get("opening"),
             "moving": moving_, "moving_paid_s": sum(cs_.values()), "scenes": [files["clips"][i] for i in own_ if shots[i].get("type") == "kling"],
             "states": [t_(m_) + (m_.get("type"), bool(m_.get("clip")), bool(m_.get("short"))) for m_ in sm_] if MOT.on() else None,
@@ -1486,7 +1486,8 @@ def _hold(st, ep, out, chk, notes, fix, mail=True):
           "<p>Open GitHub, Actions, 'Fix held video', and run it with this episode id.</p>"
     NT.mail("contract_hold", "Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held", screens=False, html=
               f"<p>Episode <b>{ep}</b> was NOT uploaded.</p><ul>{items}</ul><p>Already tried automatically: {', '.join(notes) or 'nothing applied'}.</p>{act}"
-              "<p>To drop this video instead, tap Drop it on its card. New videos wait until you decide.</p>")      # the join (FACE2 T4): a button, never a typed KILL
+              "<p>To drop this video instead, tap Drop it on its card. " + ("New videos wait while this video is held." if max(1, S("HOLD_BLOCK_AFTER", int)) == 1
+              else f"New videos wait only once {max(1, S('HOLD_BLOCK_AFTER', int))} videos are held at the same time.") + "</p>")      # the join (FACE2 T4): a button, never a typed KILL; T19 (job 26, F59): the true words (manage.py:659)
     return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
 
 def _fix_slot(slot_iso):
