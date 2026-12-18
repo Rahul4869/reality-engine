@@ -40,6 +40,8 @@ TABLE = {
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
+    "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000, all counted inside it", "Rs 20,000 a month in all", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
+    "credit_pays": (MONEY, "Your Claude credit pays", "{labels} counts the USD 200 credit as paying this month", FREE, "{default}"),      # T27b of job 26: TAP_FIGURES 1b
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
     "ypp_tier": (DEADLINE, "Apply for monetisation", "apply in YouTube Studio and accept its terms", FREE, "you are told again"),
