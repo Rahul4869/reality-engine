@@ -160,6 +160,81 @@ def sheet(wd):
     except Exception as e: raise RuntimeError(f"the figure's sheet could not be read ({type(e).__name__}): no picture is bought without it") from e
     return path
 
+SHEET_ITEM = "sheet_{look}"                      # JOB 30 E6: the sample card's item of the figure's sheet in a look (its ledger key; the card of 18 Dec 2026 bought sheet_A and sheet_B)
+SHEET_NAME = "FIGURE SHEET {look}.png"           # ... its name in his Drive (a private file)
+SHEET_LOOK_H = 6.0                               # ... and the hours between two looks for it while it is not filed
+SHEET_RUNS = 30                                  # the newest sample runs a look reads
+
+def _his_day(ts):
+    """'18 Dec' - the India day of a GitHub time stamp ('' when it cannot be read)."""
+    import datetime as dt
+    try: t = dt.datetime.strptime(str(ts)[:19], "%Y-%m-%dT%H:%M:%S") + dt.timedelta(hours=5, minutes=30)
+    except ValueError: return ""
+    return f"{t.day} {t:%b}"
+
+def find_sheet(api, lk):
+    """JOB 30 E6: (the sheet's bytes, None) as a sample run LEFT it - the newest run whose ledger (artifact sample-ledger-1, ledger.json) holds the
+    item sheet_<look> paid with a file, read from that run's kept files (artifact sample-bought); or (None, what the record holds instead)."""
+    key = SHEET_ITEM.format(look=lk); seen = ""
+    for run in sorted(api.runs(), key=lambda r: str(r.get("created_at") or ""), reverse=True)[:SHEET_RUNS]:
+        arts = {a.get("name"): a for a in api.artifacts(run["id"])}
+        led = arts.get("sample-ledger-1")
+        if not led or led.get("expired"): continue
+        try: rows = next((json.loads(v) for k, v in api.files(led["id"]).items() if str(k).replace("\\", "/").rsplit("/", 1)[-1] == "ledger.json"), {}).get("rows") or []
+        except (ValueError, AttributeError): continue
+        row = next((r for r in rows if isinstance(r, dict) and r.get("key") == key and r.get("state") in ("paid", "over") and r.get("file")), None)
+        if not row: continue
+        day = _his_day(run.get("created_at")); kept = arts.get("sample-bought")
+        if not kept or kept.get("expired"): seen = seen or f"the sample run of {day} bought it, and GitHub no longer keeps that run's files"; continue
+        data = next((v for k, v in api.files(kept["id"]).items() if str(k).replace("\\", "/").rsplit("/", 1)[-1] == str(row["file"])), None)
+        if not data: seen = seen or f"the sample run of {day} bought it, and its kept files do not hold it"; continue
+        try:
+            import io
+            from PIL import Image
+            with Image.open(io.BytesIO(data)) as im: im.verify()
+        except Exception: seen = seen or f"the file the sample run of {day} kept as the sheet is no picture"; continue
+        return data, None
+    return None, seen or "no sample run's record holds the sheet"
+
+def file_sheet(now=None, api=None, upload=None):
+    """JOB 30 E6: THE FIGURE'S SHEET FILES ITSELF - its address is typed nowhere in this repository. While stage 1 is on and SHORT_SHEET_FILE is
+    empty, at most once every SHEET_LOOK_H hours: the sheet of the cell's look is looked for in the record the sample run left (find_sheet), put in
+    his Drive as a PRIVATE file, and drive:<its id> is written to SHORT_SHEET_FILE - on his Sheet only; the id is never logged. Not found, or a
+    fault on the way: SHORT_SHEET_NOTE keeps when it looked and why (his dashboard's line, dash._sheet_line), and the next look tries again.
+    Returns 'filed', 'set', 'off', 'waiting' or the reason."""
+    import tempfile
+    from whatifs.core import now_utc, iso, parse_iso, set_setting, log, env, FAKE
+    if not S("STAGE1_FORM_D_ON", bool): return "off"
+    if str(S("SHORT_SHEET_FILE") or "").strip(): return "set"
+    t = now or now_utc()
+    def note(why): set_setting("SHORT_SHEET_NOTE", f"{iso(t)} {why}"); log(f"form D: the figure's sheet is not filed yet - {why}", "WARN"); return why
+    if look() not in LOOKS: return note(f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})")
+    last = parse_iso(str(S("SHORT_SHEET_NOTE") or "").split(" ", 1)[0])
+    if last and 0 <= (t - last).total_seconds() < SHEET_LOOK_H * 3600: return "waiting"
+    if api is None:
+        if FAKE: data, why = None, "no sample run's record holds the sheet"      # offline: no GitHub call is made
+        elif not (env("GH_REPO") and (env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))): data, why = None, "this job has no GitHub token to read the sample run's record"
+        else:
+            from whatifs import samples as SMP
+            api = SMP.GitHub(env("GH_REPO"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))
+    if api is not None:
+        try: data, why = find_sheet(api, look())
+        except Exception as e: data, why = None, f"the sample run's record could not be read ({type(e).__name__})"      # never its text: it may hold an address
+    if data is None: return note(why)
+    try:
+        if upload is None:
+            from whatifs import publish as PUB
+            upload = PUB.drive_upload
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sheet.png")
+            with open(path, "wb") as f: f.write(data)
+            fid = str(upload(path, SHEET_NAME.format(look=look()), public=False, parent=None)[0] or "").strip()
+        if not fid: raise RuntimeError("no id")
+    except Exception as e: return note(f"the sheet could not be put in your Drive ({type(e).__name__})")
+    set_setting("SHORT_SHEET_FILE", "drive:" + fid); set_setting("SHORT_SHEET_NOTE", "")
+    log(f"form D: the figure's sheet of look {look()} is filed in his Drive (private) and its cell is set")      # never its id
+    return "filed"
+
 def buyer(shot, sheet_path):
     """The one buy of this shot's picture, in the call shape of media.still (make() and the picture check's re-make call it as they call that):
     a shot that shows the figure from FIGURE_KIND with the sheet, any other from the cell's maker with no sheet. Words added behind the shot's

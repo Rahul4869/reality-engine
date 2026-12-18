@@ -987,6 +987,9 @@ def learn():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try:
+        from whatifs import looks as LK_; LK_.file_sheet()       # JOB 30 E6: the figure's sheet files itself from the sample run's record (while it is not set)
+    except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
@@ -2286,6 +2289,9 @@ def setup():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try:
+        from whatifs import looks as LK_; LK_.file_sheet()       # JOB 30 E6: the figure's sheet files itself from the sample run's record (while it is not set)
+    except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page

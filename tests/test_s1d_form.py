@@ -24,8 +24,10 @@ def test_d_never_takes_as_cells(setting):
 
 def test_the_one_time_job_sets_d_to_100_once(setting):
     st = core.store()
-    assert core.DEFAULTS["STAGE1_FORM_D_ON"][0] == "FALSE" and MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE")      # ships off: nothing moves, nothing is marked done
-    setting("STAGE1_FORM_D_ON", "TRUE"); setting("SHORT_SHEET_FILE", "sheet.png")            # form D can be made: its figure's sheet is filed
+    assert core.DEFAULTS["STAGE1_FORM_D_ON"][0] == "TRUE" and MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE")       # JOB 30 E6 (the plan's D12): ships ON - and waits: the figure's sheet is not filed, nothing moves, nothing is marked done
+    setting("STAGE1_FORM_D_ON", "FALSE"); setting("SHORT_SHEET_FILE", "sheet.png")
+    assert MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE")                        # switched off: nothing moves, even with the sheet filed
+    setting("STAGE1_FORM_D_ON", "TRUE")                                                      # form D can be made: its figure's sheet is filed
     for k, v in (("SHORT_SHARE_A", "42"), ("SHORT_SHARE_B", "25"), ("SHORT_SHARE_C", "33"), ("SHORT_SHARE_S1", "7")): setting(k, v)
     assert MG.stage1_form_d(st) == ["SHORT_SHARE_" + k for k in ("S1", "S2", "S3", "A", "B", "C", "D")]
     assert FMT.short_shares() == {"D": 100} and core.S("STAGE1_D_DONE").strip()

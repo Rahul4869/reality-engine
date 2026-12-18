@@ -222,6 +222,13 @@ def _cover():
 
 JUDGE_FORM = "D"                                     # STAGE 1 D11: the form stage 1 makes - the film judge's check writes THE ROW of this form (episode_id JUDGE-<form>)
 
+def _sheet_line():
+    """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);
+    else 'not yet set' with the reason the pipeline's last look left (SHORT_SHEET_NOTE), and what that means for him."""
+    if not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""
+    why = str(S("SHORT_SHEET_NOTE") or "").strip().partition(" ")[2].strip() or "the pipeline has not looked for it yet"
+    return f"The figure's sheet: not yet set ({why}). No Short in the new form is made until it is."
+
 def _judge_line():
     """STAGE 1 D11: the film judge's ONE line on the Videos card, read from the NEWEST row its check wrote for the form (Feature_Ledger: the door's
     stage and feature, episode_id JUDGE-<form>) and decided by the door's own question (D12: publicdoor.judge_ready(form) - the page and the door
@@ -1143,7 +1150,8 @@ def _videos():
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
-            "judge": _judge_line()}      # STAGE 1 D11: the film judge's line, under the month's two counts
+            "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
+            "figure": _sheet_line()}     # JOB 30 E6: the figure's sheet, while it is not set - and why
 
 def github_state(r):
     """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for
