@@ -56,3 +56,102 @@ def test_row_ds_pace_is_read_from_the_judges_table(monkeypatch):
     monkeypatch.setitem(FJ.GATES, "median_shot_s", (1.0, 1.4))                                                   # the judge's table moves: the plan's measure moves with it, with no edit here
     assert FMT.pace("D")["median_s"] == (1.0, 1.4) and any("the median shot is 1.5 s (1 to 1.4 s)" in x for x in AB.pace_report(pl, "D")["problems"])
     monkeypatch.setitem(FJ.GATES, "longest_shot_s", (None, 1.2)); assert any("one shot stays 1.5 s (at most 1.2 s)" in x for x in AB.pace_report(pl, "D")["problems"])
+
+
+# ------------------------------------------------------------------ JOB 30 E2: the sweep's per-film judge (filmjudge.film_verdict, called by publicdoor.sweep)
+import datetime as dt, json, os
+from tests.s1j_kit import make_film, words
+
+T0 = dt.datetime(2026, 12, 21, 6, 0, tzinfo=dt.timezone.utc)
+YES = {"opening": 1.0, "score": 8.0, "why": "a clear count", "same_figure": True, "explaining": True, "captions_ok": True, "look_ok": True, "ends_clean": True, "design_changes": False}
+
+
+def _made(sid, film, form="D", script=None, status=None, sha=None):
+    """A made Short as shorts2 leaves it at the door: its master kept in Drive (the fake one), its hash on its record, no verdict yet."""
+    from whatifs import publish as PUB, release as REL
+    fid, _ = PUB.drive_upload(str(film), sid + ".mp4")
+    core.store().append("Specials", [{"id": sid, "kind": "short", "format": form, "status": status or PD.NO_VERDICT, "ts": core.iso(T0), "made": core.iso(T0),
+                                      "file": "drive:" + fid, "sha": sha or REL.sha(str(film)), "script": words(174) if script is None else script}])
+
+
+def _verdict_ev(sid): return PD._ev(PD._rows(sid, PD.VERDICT)[-1])
+
+
+def _looks(monkeypatch, answers):
+    """The model half stood in: each look takes the next answer of the list (the last one again when the list is used up); what it was shown is kept."""
+    from whatifs import filmjudge as FJ
+    seen = []
+    def look(src, seconds=FJ.SECONDS, episode=None):
+        seen.append((str(src), episode)); a = answers[min(len(seen), len(answers)) - 1]
+        return None if a is None else dict(a)
+    monkeypatch.setattr(FJ, "look", look); return seen
+
+
+def test_the_sweep_judges_a_made_short_once_from_its_drive_master(monkeypatch, tmp_path):
+    from whatifs import filmjudge as FJ, release as REL
+    monkeypatch.setattr(PD, "LEGACY", False)
+    film = make_film(tmp_path / "good.mp4", 60, shot=1.6); _made("SHJ1", film); seen = _looks(monkeypatch, [YES])
+    assert PD.sweep(T0) == {"judged": [], "lost": []} and seen == []                               # no proven judge at all: nobody looks
+    calibrated("A"); assert PD.sweep(T0 + dt.timedelta(hours=1))["judged"] == [] and seen == []    # another form's judge is not this Short's: it waits, nothing is paid
+    assert PD.verdict("SHJ1")[0] == "void"
+    calibrated("D"); out = PD.sweep(T0 + dt.timedelta(hours=2))
+    assert out["judged"] == ["SHJ1"] and PD.verdict("SHJ1") == ("pass", REL.sha(film))             # the pass is for THIS cut: the master's own hash
+    assert len(seen) == FJ.LIVE_LOOKS == 2 and all(ep == "SHJ1" for _s, ep in seen)                # looked at twice, as the proving run looks; the spend is booked on the Short
+    assert all(s != film and s.endswith(".mp4") for s, _ep in seen) and not any(os.path.exists(s) for s, _ep in seen)      # the model sees the small copy, deleted after the looks
+    ev = _verdict_ev("SHJ1")
+    assert ev["judge_version"] == FJ.version() == ev["version"] and ev["mark"] == 6.5 and ev["scores"] == [8.0, 8.0] and ev["form"] == "D"
+    assert ev["measures"]["median_shot_s"] == 1.6 and FJ.code_gates(ev["measures"]) == []           # the code half read the MASTER (fetched from Drive: no path was handed in)
+    assert PD.may_go_public("SHJ1", "R1", film, "short", T0)[0] is True                             # ... and the door now lets this cut out
+    PD.sweep(T0 + dt.timedelta(hours=3)); assert len(seen) == 2                                     # judged ONCE: its verdict stands, no look is paid twice
+
+
+def test_a_film_the_code_half_fails_is_failed_for_free(monkeypatch, tmp_path):
+    from whatifs import filmjudge as FJ
+    monkeypatch.setattr(PD, "LEGACY", False); calibrated("D"); seen = _looks(monkeypatch, [YES])
+    _made("SHJ2", make_film(tmp_path / "slow.mp4", 60, shot=3.4))
+    assert PD.sweep(T0)["judged"] == ["SHJ2"] and PD.verdict("SHJ2")[0] == "fail" and seen == []   # a cut every 3.4 s: out of the judge's pace - no look is bought for it
+    assert "median_shot_s" in _verdict_ev("SHJ2")["gates"]
+    _made("SHJ3", make_film(tmp_path / "ok.mp4", 60, shot=1.6), script=words(60))                  # 1 word a second: the script's pace fails its gate
+    assert PD.sweep(T0 + dt.timedelta(hours=1))["judged"] == ["SHJ3"] and _verdict_ev("SHJ3")["gates"] == ["words_per_s"] and seen == []
+
+
+def test_a_pass_needs_both_looks_at_the_mark_with_every_proven_row(monkeypatch, tmp_path):
+    from whatifs import filmjudge as FJ
+    monkeypatch.setattr(PD, "LEGACY", False); calibrated("D"); film = make_film(tmp_path / "f.mp4", 60, shot=1.6)
+    for n, (answers, looks, word) in enumerate([([YES, dict(YES, score=6.4)], 2, "under the mark"),                 # the second look under the row's mark (6.5)
+                                                ([dict(YES, score=6.4)], 1, "under the mark"),                       # the first look fails: the second is not bought
+                                                ([dict(YES, captions_ok=False)], 1, "captions_ok"), ([dict(YES, ends_clean=False)], 1, "ends_clean"),
+                                                ([dict(YES, explaining=None)], 1, "explaining"), ([dict(YES, look_ok=False)], 1, "look_ok"),
+                                                ([dict(YES, same_figure=False)], 1, "figure")]):
+        sid = f"SHK{n}"; seen = _looks(monkeypatch, answers); _made(sid, film)
+        assert PD.sweep(T0 + dt.timedelta(hours=n))["judged"] == [sid] and PD.verdict(sid)[0] == "fail", (n, PD.verdict(sid))
+        assert len(seen) == looks and word in _verdict_ev(sid)["why"], (n, seen, _verdict_ev(sid))
+    seen = _looks(monkeypatch, [dict(YES, score=6.5, same_figure=None)]); _made("SHK9", film)       # AT the mark passes; 'no figure seen' is not 'the figure changes'
+    assert PD.sweep(T0 + dt.timedelta(hours=9))["judged"] == ["SHK9"] and PD.verdict("SHK9")[0] == "pass" and len(seen) == 2
+
+
+def test_a_void_look_is_never_a_verdict_and_is_paid_a_bounded_number_of_times(monkeypatch, tmp_path):
+    from whatifs import filmjudge as FJ
+    monkeypatch.setattr(PD, "LEGACY", False); calibrated("D"); film = make_film(tmp_path / "f.mp4", 60, shot=1.6); _made("SHV1", film)
+    seen = _looks(monkeypatch, [YES, None])                                                         # the second look comes back void (unread, a failed call)
+    for h in range(FJ.LIVE_TRIES + 3): assert PD.sweep(T0 + dt.timedelta(hours=h))["judged"] == []
+    assert PD.verdict("SHV1")[0] == "void" and len(PD._rows("SHV1", FJ.TRIED)) == FJ.LIVE_TRIES == 3   # tried LIVE_TRIES times and no more: a film nobody can read is not looked at for ever
+    assert len(seen) == 2 + (FJ.LIVE_TRIES - 1)                                                     # the first try: one good look and the void one; every later try ends at its first void look
+    assert PD.waited_h("SHV1") == float(FJ.LIVE_TRIES + 2)                                          # its judged hours grow: the door's own end (lost and owed) still comes
+    # a long video is never judged by a judge proven on Shorts; a master that is not THE master is not judged; nor is a Short whose month has no room for the looks
+    assert FJ.film_verdict("EP1", "long")[0] == "void"
+    _made("SHV2", film, sha="0" * 64); seen = _looks(monkeypatch, [YES])
+    s, ev = FJ.film_verdict("SHV2", "short"); assert s == "void" and "master" in ev["why"] and seen == []
+    _made("SHV3", film); from whatifs import governor as G
+    monkeypatch.setattr(G, "production_room_inr", lambda: FJ.LIVE_LOOKS * FJ._worst_inr(60.0) - 0.01)
+    s, ev = FJ.film_verdict("SHV3", "short"); assert s == "void" and "money" in ev["why"] and seen == [] and not PD._rows("SHV3", FJ.TRIED)      # no try is counted for a look nobody made
+    monkeypatch.setattr(G, "production_room_inr", lambda: FJ.LIVE_LOOKS * FJ._worst_inr(60.0))
+    assert FJ.film_verdict("SHV3", "short")[0] == "pass" and len(seen) == 2
+
+
+def test_the_judges_two_looks_are_in_a_form_d_shorts_estimate(setting):
+    """The one cost model: a form-D Short's estimate carries the film judge's two looks (the form the judge is proven for; the other forms are not judged)."""
+    from whatifs import costguard as CG, filmjudge as FJ, stranger as ST
+    L = {l["key"]: l for l in CG.lines("short", fmt="D", seconds=60.0)}
+    assert L["film_judge"]["n"] == FJ.LIVE_LOOKS and L["film_judge"]["unit_inr"] == pytest.approx(ST.inr(60.0)) and L["film_judge"]["calls"] == {"video:gem_pro": FJ.LIVE_LOOKS}
+    assert "film_judge" not in {l["key"] for l in CG.lines("short", fmt="A", seconds=60.0)}

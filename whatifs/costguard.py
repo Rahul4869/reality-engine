@@ -379,6 +379,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
             _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend" + (f"; under the bar scored again after each rewrite, at most {tries} (worst case)" if tries else ""),
                                   1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:flash": 1 + tries}))
             if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
+        if FMT.pace(fmt or FMT.short_current()):                         # JOB 30 E2 (stage 1 D12): a form made to the film judge's own table (formats.pace) is the form the judge is proven for - its looks at the finished Short before it may go public (filmjudge.film_verdict)
+            from whatifs import filmjudge as FJ
+            _short_L.append(_line("film_judge", f"the film judge looks at the finished Short {FJ.LIVE_LOOKS} times before it may go public", FJ.LIVE_LOOKS, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": FJ.LIVE_LOOKS}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)

@@ -143,10 +143,11 @@ def _wait(seconds):
     """The wait before the one more try (RETRY_WAIT_S); a test puts its own in."""
     time.sleep(seconds)
 
-def look(src, seconds=SECONDS):
+def look(src, seconds=SECONDS, episode=None):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
     LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
-    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read); _VOID["why"] says why."""
+    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read); _VOID["why"] says why.
+    episode: the film the call's cost row is booked on (the live judge names the Short; the proving run names none)."""
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
@@ -159,7 +160,7 @@ def look(src, seconds=SECONDS):
     if f and os.path.getsize(str(src)) + len(SYSTEM) + len(QUESTION) > M.INLINE_MAX * 3 // 4: return void("large", f"{os.path.basename(str(src))} is too large to send inline")
     road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
             else {"video": (str(src), int(seconds), "low")})
-    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
+    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road, episode=str(episode)) if episode else road)))
     except Exception as e: return void(_transport(e) or "error", e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
@@ -438,6 +439,81 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
 
 def _tell_ret(row, looked=0):
     _tell(row, looked); return row
+
+# ---- THE LIVE JUDGE: one made Short of ours, judged before it may go public (JOB 30 E2 - stage 1's D12; called by publicdoor.sweep on every tick) ----
+LIVE_LOOKS = 2             # as the proving run looks: twice at every film - and a pass needs BOTH looks
+LIVE_TRIES = 3             # the paid tries a film gets while a look comes back void; after them nobody looks again (the door's judged days then end its wait: lost and owed)
+LIVE_ROWS = ("explaining", "captions_ok", "look_ok", "ends_clean")      # the model rows the proving run proved: on the tops (M4) and on the planted faults (M3)
+TRIED = "judge_tried"      # the door's ledger (stage public_door): one row for each paid try that ended void
+LIVE_MARK = "film_judge"   # the looks' cost rows are marked and booked on the Short itself: its own bill (costguard.lines' line film_judge), never the growth allowance
+
+def _mark(form):
+    """THE MARK the live judge holds a film to: the newest row of this form's proving run (THE ROW the door reads), None when it holds no number."""
+    rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FEATURE and str(r.get("episode_id") or "") == f"JUDGE-{form}"]
+    try: return float(json.loads(str(rs[-1].get("evidence") or "{}")).get("mark")) if rs else None
+    except (TypeError, ValueError): return None
+
+def film_verdict(film_id, kind, path=None):
+    """(status, evidence) for ONE made film - "pass", "fail" or "void" (not judged: nothing is recorded as a verdict, the film waits). A Short only, of a form
+    whose proving run passed at the judge's CURRENT version (publicdoor.judge_ready(form)). The CODE half reads the MASTER - the file at hand, else the copy
+    kept in Drive, and only the file whose hash is on the Short's record (release.master) - and a film that fails a code gate fails there, for free. The MODEL
+    half looks at its small copy LIVE_LOOKS times; a pass needs every look at or above THE MARK of the proving run with every proven row a yes (LIVE_ROWS; a
+    form with a figure: never 'the figure changes'); the first look that fails ends it (the next is not bought). Before the looks the month's production
+    money must hold the most they can cost (_worst_inr); a look that comes back void is a try (TRIED), at most LIVE_TRIES a film. evidence carries the cut's
+    digest and the judge's version: the door passes that cut alone. Never raises for a film it cannot judge: void, with why."""
+    import shutil
+    from whatifs import publicdoor as PD, formats as FMT
+    fid, v = str(film_id or ""), version()
+    def void(why, **ev):
+        log(f"film judge: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"film judge: {fid} is not judged (the reason is in the run log)")
+        return "void", dict(ev, why=scrub(str(why))[:160], version=v)
+    if kind != "short": return void("the film judge is proven on Shorts only")
+    row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
+    if not row: return void("no Short of this id is on record")
+    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form); mark = _mark(form) if ok else None
+    if not ok or mark is None: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
+    try:
+        from whatifs import release as REL
+        p, digest = REL.master(row, path)
+    except Exception as e: return void(f"its master could not be had: {e}")
+    try: m = measures(p, str(row.get("script") or ""))
+    except Exception as e: return void(f"its master could not be measured: {e}", digest=digest)
+    ev = {"form": form, "digest": digest, "version": v, "mark": mark, "measures": m}
+    bad = code_gates(m)
+    if bad:
+        log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
+        return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))
+    tries = len(PD._rows(fid, TRIED))
+    if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
+    try:
+        from whatifs import governor as G
+        most, room = LIVE_LOOKS * _worst_inr(m["length_s"]), G.production_room_inr()
+    except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
+    if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); looks, faults = [], []
+    work = tempfile.mkdtemp(prefix="judge_live_"); small = os.path.join(work, f"{fid}.mp4")
+    try:
+        from whatifs import stranger as ST
+        ST.small_copy(p, small)
+        with cost_mark(LIVE_MARK):
+            for i in range(LIVE_LOOKS):
+                a = look(small, m["length_s"], episode=fid); looks.append(a)
+                if a is None: break
+                if a["score"] < mark: faults.append(f"look {i + 1}: its score {a['score']:g} is under the mark {mark:g}")
+                faults += [f"look {i + 1}: {k} is not a yes" for k in LIVE_ROWS if a.get(k) is not True]
+                if figure and a.get("same_figure") is False: faults.append(f"look {i + 1}: the figure changes between shots")
+                if faults: break          # a pass needs every look: the first that fails ends it, and the next is not bought
+    except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
+    finally: shutil.rmtree(work, ignore_errors=True)
+    if looks and looks[-1] is None:
+        PD._put(fid, TRIED, "void", {"why": _VOID["why"], "version": v, "try": tries + 1})
+        return void(f"a look was void ({_VOID['why'] or 'unread'}), try {tries + 1} of {LIVE_TRIES}", digest=digest)
+    ev.update(scores=[a["score"] for a in looks], said=[str(a.get("why") or "")[:80] for a in looks])
+    if faults:
+        log(f"film judge: {fid} fails: {'; '.join(faults)[:200]}", "WARN", fid)
+        return "fail", dict(ev, why="; ".join(faults)[:300])
+    log(f"film judge: {fid} passes ({', '.join(f'{s:g}' for s in ev['scores'])} at the mark {mark:g})", "INFO", fid)
+    return "pass", ev
 
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     import signal
