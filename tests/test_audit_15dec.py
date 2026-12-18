@@ -57,6 +57,8 @@ def test_a2_too_little_time_left_skips_the_gate_mend_and_pays_no_voice_for_it(mo
     from whatifs import shorts2 as SH
     spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()]); ep = _ep(); _clock(monkeypatch, 120.0)
     monkeypatch.setattr(SH, "time_left_min", lambda: 21.0)
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold this script before any voice (its own tests: test_m_t10_free_first.py); this test is about the gate mend's clock
     r = SH.run(force=True, now=T0)
     assert r["held"] and r["failed"] == ["short_story"] and spy["voices"] == [("voice", "")] and "short_gate_mend" not in _keys(spy), (r, spy["voices"])
     assert _keys(spy).count("short_fix") == 1 and [x["status"] for x in _specials(ep)] == ["HELD (short_story)"]
@@ -69,6 +71,8 @@ def test_a2_enough_time_left_runs_the_mend_as_before(monkeypatch):
     from whatifs import shorts2 as SH
     spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()]); _clock(monkeypatch, 120.0)
     monkeypatch.setattr(SH, "time_left_min", lambda: 50.0)
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold this script before any voice (its own tests: test_m_t10_free_first.py); this test is about the gate mend's clock
     r = SH.run(force=True, now=T0)
     assert spy["gates"] == [("short", ["short_story"]), ("short", [])] and spy["paid"] == ["still"] and _keys(spy).count("short_fix") == 3, (spy["gates"], r)
 

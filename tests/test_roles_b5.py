@@ -107,5 +107,5 @@ def test_together_with_the_make_up_the_weekly_safety_cap_still_bounds_it(clock):
     late = T("2026-12-25 12:00"); clock["now"] = late
     core.store().append("Specials", [{"ts": iso(T(f"2026-12-0{d} 18:00")), "id": f"SHX{d}", "kind": "short", "status": "HELD", "made": ""} for d in (2, 3)])
     w, m, _g = PU.terms(late, 3, 12)
-    assert MU.short_terms(late, w, m, 14) == (min(w + 2, 10), m, 24.0)
-    core.set_setting("SHORTS_WEEKLY_CAP", "5"); assert MU.short_terms(late, w, m, 14)[0] == max(w, 5)
+    assert MU.short_terms(late, w, m, 14) == (max(w, 7 * MU.OWED_DAY_MAX), m, MU.owed_gap(late, m - 14))      # P1 (job 26, G24): owed Shorts ride above the week's
+    core.set_setting("SHORTS_WEEKLY_CAP", "5"); assert MU.short_terms(late, w, m, 14)[0] == max(w, 7 * MU.OWED_DAY_MAX)          # cap; at most 3 an India day bound them

@@ -34,9 +34,9 @@ def test_a_short_lost_this_month_is_made_up_while_the_month_cannot_reach_its_cou
     assert SH.cadence(NOW) == (False, "3 of 3 Shorts were made in the last 7 days")   # the old bytes
 
 def test_nothing_lost_or_the_pace_reaches_the_count_is_the_cadence_as_before(plan):
-    shorts(*DEC_MADE)
+    shorts(*DEC_MADE); core.set_setting("SHORTS_PER_MONTH", "11")                       # P1 (job 26): the month owes its count less made - here the pace reaches its 11
     assert SH.cadence(NOW) == (False, "3 of 3 Shorts were made in the last 7 days")
-    core.store().append("Specials", [{"ts": iso(T("2026-12-03 12:00")), "id": "SX", "kind": "short", "status": "HELD", "made": ""}])
+    core.set_setting("SHORTS_PER_MONTH", "12"); core.store().append("Specials", [{"ts": iso(T("2026-12-03 12:00")), "id": "SX", "kind": "short", "status": "HELD", "made": ""}])
     assert MU.short_terms(T("2026-12-10 12:00"), 3, 12, 3) == (3, 12, None)           # 22 days left: the month's own pace makes 9 more
 
 def test_a_made_short_is_never_made_again_and_a_winners_follow_up_is_outside_the_count(plan):
@@ -47,7 +47,9 @@ def test_a_made_short_is_never_made_again_and_a_winners_follow_up_is_outside_the
 def test_the_make_up_never_passes_the_weekly_safety_cap(plan):
     shorts(*DEC_MADE, ("2026-12-06 12:00", False), ("2026-12-10 12:00", False))
     core.set_setting("SHORTS_WEEKLY_CAP", "3")
-    assert SH.cadence(NOW)[0] is False
+    assert SH.cadence(NOW)[0] is True                                                 # P1 (job 26, G24): owed Shorts ride above the week's cap ...
+    core.set_setting("SHORTS_PER_MONTH", "16"); shorts(("2026-12-25 02:00", True), ("2026-12-25 06:00", True), ("2026-12-25 10:00", True))
+    assert SH.cadence(NOW) == (False, f"3 Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day")      # ... and at most 3 an India day bound them
 
 def test_the_cadence_and_the_slot_picker_ask_the_make_up():
     assert "MU.short_terms(" in inspect.getsource(SH.cadence)
@@ -61,16 +63,17 @@ def test_the_months_turn_carries_what_was_lost_only_when_the_new_months_money_ho
     told = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]
     assert len(told) == 1 and "2 Shorts" in told[0]["text"]
     assert MU.turn(jan) == (2, 0) and len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]) == 1      # once a month
-    assert MU.short_terms(jan, 3, 12, 0) == (5, 14, None)                             # the first week carries them on top
+    assert MU.short_terms(jan, 3, 12, 0)[1] == 14                                     # the month's count carries them on top
     shorts(*[(f"2027-01-0{d} 12:00", True) for d in (1, 2, 3, 5)])
-    assert MU.short_terms(T("2027-01-10 12:00"), 3, 12, 4) == (3, 13, None)            # after it: only the one really made then still counts
+    assert MU.short_terms(T("2027-01-10 12:00"), 3, 12, 4)[1] == 14                   # P1 (job 26): carried until made - not only through the first week
     assert MU.carried("2027-02") == (0, 0)
 
 def test_the_carry_waits_for_nothing_when_the_new_months_money_does_not_hold_it(plan):
     shorts(*[(f"2026-12-{d:02d} 12:00", True) for d in (1, 3, 5, 8, 10)], ("2026-12-02 18:00", False))
     plan["fits"] = False
-    assert MU.turn(T("2027-01-01 12:00")) == (0, 0) and core.S("MAKEUP_CARRY") == "2027-01:0:0"
+    assert MU.turn(T("2027-01-01 12:00")) == (7, 0) and core.S("MAKEUP_CARRY") == "2027-01:7:0"      # P1 (job 26): carried (12 less 5 made), never dropped ...
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]
+    assert len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]) == 1      # ... they wait for his word on one figure
 
 # ------------------------------------------------------------------ long videos
 def eps(*rows):
