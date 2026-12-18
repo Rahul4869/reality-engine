@@ -6,7 +6,7 @@ from whatifs.core import S, log, store, now_utc, parse_iso, set_setting, scrub
 
 ET = ZoneInfo("America/New_York")
 NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-LOST_LONG = ("FAILED", "HOLD_QC", "KILLED", "SKIPPED", "DROPPED")      # a long video's slot is lost when its video failed, was held (or held and dropped), was skipped below the bar or dropped (JOB 24 B: both left the month a video short), its time passed and no video of that slot went up
+LOST_LONG = ("FAILED", "HOLD_QC", "KILLED", "SKIPPED", "DROPPED", "HELD_BY_OWNER")      # T23 (job 26): + his refusal; a long video's slot is lost when its video failed, was held (or held and dropped), was skipped below the bar or dropped (JOB 24 B: both left the month a video short), its time passed and no video of that slot went up
 MADE_LONG_BAD = ("KILLED", "FAILED", "SKIPPED", "DROPPED")   # T5 (job 26): a dropped film did not go out; governor.long_videos_this_month leaves these out
 LEAD_H = 12                                       # a make-up slot is at least this many hours away: the making has its retries before it
 
@@ -101,8 +101,25 @@ def _by_slot(eps, mk):
 
 def _lost(s, es, now):
     t = parse_iso(s)
-    gone = lambda x: not x.get("yt_id") or str(x.get("status") or "").upper() == "DROPPED" or "lost_after_upload" in str(x.get("notes") or "")      # T5 (job 26): a film dropped after its upload is lost
+    gone = lambda x: not x.get("yt_id") or str(x.get("status") or "").upper() in ("DROPPED",) + REFUSED or "lost_after_upload" in str(x.get("notes") or "")      # T5 (job 26): a film dropped after its upload is lost
     return bool(t and t <= now and all(gone(x) for x in es) and all(str(x.get("status") or "").upper() in LOST_LONG for x in es))
+
+REFUSED = ("HELD_BY_OWNER", "KILLED")      # T23 (job 26, DF): a film he refused after its upload stays private and refused; its place is lost
+
+def _tell_refused(mk, eps, now):
+    """T23 (job 26): ONE line to him for each refused film whose place the month now owes - never a second, open or closed."""
+    keys = {str(r.get("dedupe_key") or "") for r in store().rows("Owner_Actions")}
+    for s_, es in _by_slot(eps, mk).items():
+        if not _lost(s_, es, now): continue
+        for e in es:
+            k = f"refused|{e.get('episode_id')}"
+            if e.get("yt_id") and str(e.get("status") or "").upper() in REFUSED and k not in keys:
+                from whatifs import notify as NT
+                NT.send("slot_skipped", f"{e.get('title') or e.get('episode_id')} stays refused; one more long video is made this month if the money holds.", episode=e.get("episode_id"), dedupe_key=k); keys.add(k)
+
+def waiting_long(now=None):
+    """T23 (job 26): the long videos whose approval is still open (AWAITING_APPROVAL) - not made, not lost; the sweep (T12) judges them."""
+    return [e for e in store().rows("Episodes") if str(e.get("status") or "").upper() == "AWAITING_APPROVAL"]
 
 def long_lost(mk, eps=None, now=None):
     """Slots of month mk whose long video failed (never uploaded), was held, or was held and dropped, whose time has passed, and for which no video
@@ -144,6 +161,8 @@ def long_slots(eps=None, now=None):
     if not on(): return []
     from whatifs import governor as G
     now = now or now_utc(); turn(now); eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
+    try: _tell_refused(mk, eps, now)
+    except Exception as e: log(f"make-up: the refused film's line was not sent: {scrub(e)[:100]}", "WARN")
     first = now.astimezone(ET).day <= 7; mu1 = min(l, _made_up_first_week(mk, eps))
     have = G.long_videos_this_month(now) - _held_lost(mk, eps, now) - mu1
     taken = {str(e.get("slot_et") or "") for e in eps}; pd = _publish_days(); month = now.astimezone(ET).month
