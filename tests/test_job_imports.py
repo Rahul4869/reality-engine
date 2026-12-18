@@ -28,12 +28,11 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
-             ("pipeline.yml", "release"): ["release"]}          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
+             ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
+             ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"]}      # M0: main's whatifs.samples on the test card and ledger
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
-           ("sample.yml", "make"): "the maker lives on samples/run1; pinned by tests/test_sample_maker.py",
-           ("sample.yml", "gate"): "M0 S0.3: whatifs/samples.py comes with S0.2, which runs this job here", ("sample.yml", "send"): "M0 S0.3: as gate",
-           ("sample.yml", "book"): "M0 S0.3: as gate"}
+           ("sample.yml", "make"): "the maker lives on samples/run1; pinned by tests/test_sample_maker.py"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
            "wa_templates": ["wa_templates"]}
@@ -175,6 +174,19 @@ for scenario in SCEN:
         _sp.Popen.__init__ = spy
         cli(scenario, "release1", "EPREL")
         results[-1]["action"] = next(e["status"] for e in st.rows("Episodes") if e["episode_id"] == "EPREL")
+    elif WF == "sample.yml":                                # M0: GATE, SEND and BOOK run main's whatifs.samples on the test card and ledger (fake mode: no GitHub call)
+        import shutil
+        from whatifs import samples as SMP
+        d = os.path.join(os.environ["WI_WORK"], "smp"); fx = os.path.join("tests", "fixtures")
+        for sub in ("branch/samples", "branch/.github/workflows", "full"): os.makedirs(os.path.join(d, sub), exist_ok=True)
+        shutil.copy(os.path.join(fx, "sample_card_test.json"), os.path.join(d, "branch", "samples", "card.json"))
+        shutil.copy(os.path.join(".github", "workflows", "sample.yml"), os.path.join(d, "branch", ".github", "workflows", "sample.yml"))
+        open(os.path.join(d, "full", "V1.mp4"), "wb").write(b"x"); open(os.path.join(d, "full", "for_owner.json"), "w").write('["V1.mp4"]')
+        arg = {"gate": ["gate", os.path.join(d, "branch"), os.path.join(d, "out")], "send": ["send", os.path.join(d, "full")],
+               "book": ["book", os.path.join(fx, "sample_ledger.json")]}[JOB]
+        _record(scenario, lambda: sys.exit(SMP.main(arg)))
+        results[-1]["action"] = {"gate": lambda: str(os.path.exists(os.path.join(d, "out", "gate.json"))), "send": lambda: str(len(os.listdir(os.path.join(os.environ["WI_WORK"], "_drive")))),
+                                 "book": lambda: str(len([r for r in st.rows("Cost_Log") if r.get("episode_id") == "SMP1001"]))}[JOB]()
     else:
         if scenario == "previewdecide": st.append("Script_Previews", [{"draft_id": "DRAFT20261206", "status": "DRAFT"}])      # his tap on an open draft
         if scenario == "prready":                           # a pull request run, as Checks passes it (the mail itself is fake)
@@ -253,6 +265,8 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
             assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
         if wf_job == ("pipeline.yml", "release"):           # LONG L7: the release really ran to its end
             assert [r["action"] for r in results] == ["LIVE"], results
+        if wf_job[0] == "sample.yml":                       # M0: each sample job really ran to its end (gate.json written, one private file, four cost rows)
+            assert [r["action"] for r in results] == [{"gate": "True", "send": "1", "book": "4"}[wf_job[1]]], (wf_job, results)
         if wf_job == ("research.yml", "run"):               # finish-7dec 6: the new picture model's test really ran (drift._draw imports PIL)
             assert "gem_image" in {r["scenario"]: r["action"] for r in results}["research_new_models"].split(","), results
     assert not red, red

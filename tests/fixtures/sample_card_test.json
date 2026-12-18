@@ -1,0 +1,9 @@
+{
+ "card_id": "test-card",
+ "step": "r1s1",
+ "prev_runs": [],
+ "looks": {"A": "TEST WORDS 1", "B": "TEST WORDS 2"},
+ "sheet": "TEST WORDS 3",
+ "figure": "TEST WORDS 4",
+ "opening": {"id": "test-opening", "figure_shots": ["TEST WORDS 5", "TEST WORDS 6"], "plain_shots": ["TEST WORDS 7", "TEST WORDS 8"], "title": "TEST WORDS 9"}
+}
