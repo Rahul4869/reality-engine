@@ -1184,3 +1184,27 @@ a person, a Sheet id or a Drive id.
   with those papers. Theirs are read by public address only; titles are fetched at run time and never stored - only scores.
 - E10 END, as job 29's J7: gen_docs; the whole suite; plan_guard; the node test; the free rehearsal - every one green locally; ONE push; the
   report DUET/REPORT_JOB_30.md on the branch, at most 50 lines, each claim RAN, READ or INFERRED.
+
+## JOB 31 - THE FILM JUDGE READS GEMINI'S REAL ANSWERS (the desk, 18 Dec 2026, 12:10 UTC; branch duet/judge-read-18dec cut from origin/main)
+WHAT HAPPENED (READ on his Sheet and in run 50286521688, 11:33-11:52 UTC): the first real proving run of the judge (calibrate.yml, form D) made 68
+paid looks on gemini-3.1-pro-preview (Rs 153.26 at Rs 99 a dollar; out tokens 709 to 2,019, median 1,002) and FAILED: 32 looks void "unread"
+("the answer cannot be read", filmjudge.py:167), 2 void "error" (Gemini 403 PERMISSION_DENIED, both on the address road), marks M4 0/6, M5 0/8
+(0 readable), M6 0/18. Google answered every call (no MAX_TOKENS, no parse error): models.parse_json read JSON, and filmjudge._clean
+(filmjudge.py:117-128) refused it. What the answers held was never kept, so the cause is NOT SEEN. INFERRED, most likely first: (a) the model
+copies the question's form "yes|partly|no (in the first 3 seconds ...)" and answers "yes (a hand ...)" - str(...).lower() is then not in the map
+and opening_act refuses the whole answer; (b) the JSON comes as a one-item list; (c) the score comes as text such as "7/10".
+TASKS, each test first (red quoted), one commit each, push after each; WI_FAKE=1; no paid or live call; filmjudge.py and its tests only:
+- F1 _clean reads the FIRST WORD of opening_act and of every yes/no field ("Yes (a hand ...)", "partly - ...", "No." all read); a one-item list
+  holding the dict is read as the dict; a score written "7", "7.5", "7/10" or "7 out of 10" reads 7 (a number outside 0-10 still refuses).
+  Tests: test_an_answer_with_its_reason_after_the_word_is_read, test_a_one_item_list_is_read, test_a_score_written_as_text_is_read.
+- F2 AN UNREAD ANSWER LEAVES ITS SHAPE IN THE PRIVATE RUN LOG ONLY: its type, its keys, and the first 12 characters of each value, scrubbed - in
+  the log line that log() keeps private (the Run_Log tab), never in public= (the Actions log is public). Test: the shape is in the private line
+  and not in the public one.
+- F3 THREE UNREAD LOOKS IN A ROW STOP THE RUN at once: a fault of reading, not a verdict - the row is "fail" with why "the answers cannot be read
+  (3 in a row)", nothing more is paid. Test: test_three_unread_looks_in_a_row_stop_the_run (the fake look returns an unreadable answer; at most
+  3 looks are paid).
+- F4 A 403 ON THE ADDRESS ROAD is void "denied" (its own code; never a retry), and the film counts as not read. Test.
+- END: the judge's own tests, test_v11_audit, test_s1j_workflow, plan_guard, gen_docs - green; ONE push; DUET/REPORT_JOB_31.md (at most 25 lines).
+NOT CHANGED: the question text, the money stops (filmjudge.py:23, :349, :376-377, :388-389), the clock stop, calibrate.yml. STOP: USD 40.
+The desk then opens the pull request, merges on green (item 853) and runs calibrate.yml once more; if the answers are still unread, F2's shape
+in the private log names the cause and F3 has kept the cost to three looks.
