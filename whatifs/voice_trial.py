@@ -210,13 +210,14 @@ def _blind(row):
                 else:
                     with EL.forcing("google"): w, s, used = _say(lines, fmt, gv, gs, pro, wd, name)
                     inr += TG.est_inr(s, used)
+                    if mdl and not used: ways[k - 1] = ("gemini", None, voice, "GOOGLE")      # T20 (job 26, F45): the Pro model failed and today's spoke - offered as what he hears
                 links.append(up(w)); made.append(ways[k - 1])
             except Exception as e:                               # JOINB J8 (TV-f): a take that cannot be made is left out; the card offers the others
                 if k == 1: raise                                 # take 1 is the shipped pick his silence keeps
                 log(f"blind voice card: take {k} was not made ({scrub(e)[:140]}) - the card offers the others", "WARN")
     ways = made
     if len(ways) < 2: raise RuntimeError("only one take of the blind voice card could be made")
-    month = [month_inr(eng, mdl if eng == "eleven" else pro) for eng, mdl, _v, _a in ways]      # TOOLS PART B W8: the price on each line (a month of his videos' voice)
+    month = [month_inr(eng, mdl) for eng, mdl, _v, _a in ways]      # T20 (job 26): each take's own model (a Google take's is the Pro id, or None when today's spoke)      # TOOLS PART B W8: the price on each line (a month of his videos' voice)
     text = "\n".join([f"Your videos' voice: the same lines said the same way {'three times' if len(ways) == 3 else 'twice'} - tap a link to hear it, then the button of the one you like best."]
                       + [f"Use {k}: {links[k - 1]} - about Rs {month[k - 1]:,.0f} a month." for k in range(1, len(ways) + 1)] + [f"Making these cost about Rs {inr:.2f}."])
     buttons = [(f"Use {k}", f"VOICETRIAL {ways[k - 1][3]}") for k in range(1, len(ways) + 1)]
