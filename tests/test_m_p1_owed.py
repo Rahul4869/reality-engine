@@ -89,7 +89,7 @@ def test_what_a_month_does_not_make_is_carried_until_made(his_plan):
     owed. RED: only LOST places were carried, and only through the first week."""
     _december_of(13)
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan) == (5, 0) and MU.carried("2027-01") == (5, 0)
+    assert MU.turn(jan)[0] == 5 and MU.carried("2027-01")[0] == 5      # P2: this fixture has no long video in December - 19 and 26 Dec are P2's
     assert MU.month_count("2027-01", jan) == 27 + 5
     core.store().append("Specials", [{"kind": "short", "id": f"J{d}", "ts": iso(T(f"2027-01-{d:02d} 06:00")), "status": "POSTED", "made": iso(T(f"2027-01-{d:02d} 06:40"))} for d in range(1, 4)])
     assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 27 + 5
@@ -100,7 +100,7 @@ def test_a_carried_short_the_money_cannot_hold_waits_with_one_figure_line(his_pl
     """month_fit false: ONE card with ONE figure, one button; the 5 are still owed (carried), nothing dropped. RED: (0, 0) and a log line."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan) == (5, 0) and MU.month_count("2027-01", jan) == 32
+    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 32      # P2: the long videos of this fixture are P2's
     cards = _owed_cards()
     assert len(cards) == 1, cards
     fig = MU.owed_figure(5)
