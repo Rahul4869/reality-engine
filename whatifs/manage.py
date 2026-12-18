@@ -1369,9 +1369,13 @@ STAGE1_SHARES = {"S1": 0, "S2": 0, "S3": 0, "A": 0, "B": 0, "C": 0, "D": 100}   
 
 def stage1_form_d(st):
     """ONE time (STAGE 1 D1, DUET/STAGE1/PLAN.md; its own done cell STAGE1_D_DONE): form D takes every Short - SHORT_SHARE_D 100, every other share 0 (their
-    formats stay in the code behind their cells). Waits while its switch STAGE1_FORM_D_ON is FALSE. The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy
-    or by hand) stays. Returns the cells written."""
+    formats stay in the code behind their cells). Waits while its switch STAGE1_FORM_D_ON is FALSE, and while form D cannot be made with the cells as
+    they are (looks.ready: the figure's sheet not filed, a pick's cell unreadable) - the forms that can be made keep being made, and the log says why.
+    The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy or by hand) stays. Returns the cells written."""
     if not S("STAGE1_FORM_D_ON", bool) or str(S("STAGE1_D_DONE") or "").strip(): return []
+    from whatifs import looks as LK
+    why = LK.ready()
+    if why: log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN"); return []
     was = ",".join(f"{k}={S('SHORT_SHARE_' + k)}" for k in STAGE1_SHARES)
     for k, v in STAGE1_SHARES.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("STAGE1_D_DONE", iso() + " was " + was)

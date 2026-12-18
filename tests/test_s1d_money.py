@@ -20,7 +20,7 @@ def test_the_month_plan_prices_a_d_short_as_made(monkeypatch, tmp_path, setting)
     st = core.store(); u = core.S("USD_INR", float)
     for k, v in (("SHORT_SHARE_A", "42"), ("SHORT_SHARE_B", "25"), ("SHORT_SHARE_C", "0")): setting(k, v)
     d = CG.total(CG.lines("short", fmt="D")); assert G.short_inr() != pytest.approx(d, abs=1.0)          # the old mix prices no form-D Short
-    setting("STAGE1_FORM_D_ON", "TRUE"); MG.stage1_form_d(st)
+    setting("STAGE1_FORM_D_ON", "TRUE"); setting("SHORT_SHEET_FILE", "sheet.png"); MG.stage1_form_d(st)      # the move waits until form D can be made (its sheet filed)
     assert FMT.plan_shares() == {"D": 100} and G.short_inr() == pytest.approx(CG.total(CG.lines("short", fmt="D")))      # the month's plan: every Short a form-D Short
     kind = LK.clip_kind(); k = SK.KINDS[kind]; n0 = LK.clip_count(); h0 = _lines()["hero_clips"]
     assert kind == "clip_heygen_768_5s" and n0 == max(1, int(G.short_clip_s_max() // SL.SECONDS[kind])) and 1 <= n0 <= 5      # the clip seconds the month lets a Short buy (25 at most), in clips of 5

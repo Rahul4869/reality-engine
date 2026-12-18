@@ -25,12 +25,27 @@ def test_d_never_takes_as_cells(setting):
 def test_the_one_time_job_sets_d_to_100_once(setting):
     st = core.store()
     assert core.DEFAULTS["STAGE1_FORM_D_ON"][0] == "FALSE" and MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE")      # ships off: nothing moves, nothing is marked done
-    setting("STAGE1_FORM_D_ON", "TRUE")
+    setting("STAGE1_FORM_D_ON", "TRUE"); setting("SHORT_SHEET_FILE", "sheet.png")            # form D can be made: its figure's sheet is filed
     for k, v in (("SHORT_SHARE_A", "42"), ("SHORT_SHARE_B", "25"), ("SHORT_SHARE_C", "33"), ("SHORT_SHARE_S1", "7")): setting(k, v)
     assert MG.stage1_form_d(st) == ["SHORT_SHARE_" + k for k in ("S1", "S2", "S3", "A", "B", "C", "D")]
     assert FMT.short_shares() == {"D": 100} and core.S("STAGE1_D_DONE").strip()
     setting("SHORT_SHARE_A", "10"); setting("SHORT_SHARE_D", "60")                      # a share moved later (by the learner or by him) stays
     assert MG.stage1_form_d(st) == [] and FMT.short_shares() == {"A": 10, "D": 60}
+
+
+def test_the_move_to_form_d_waits_while_form_d_cannot_be_made(setting):
+    """The switch on, but form D cannot be made with the cells as they are (the figure's sheet not filed, a pick's cell unreadable): the shares
+    stay as they are and nothing is marked done - the forms that can be made keep being made - and the move runs once the cells are right."""
+    from whatifs import looks as LK
+    st = core.store(); setting("STAGE1_FORM_D_ON", "TRUE")
+    for k, v in (("SHORT_SHARE_A", "42"), ("SHORT_SHARE_B", "25"), ("SHORT_SHARE_C", "33")): setting(k, v)
+    assert core.DEFAULTS["SHORT_SHEET_FILE"][0] == "" and "SHORT_SHEET_FILE" in LK.ready()                 # as shipped: no sheet is filed
+    before = FMT.short_shares(); assert before.get("A") == 42 and "D" not in before
+    assert MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE") and FMT.short_shares() == before          # nothing moved
+    setting("SHORT_SHEET_FILE", "sheet.png"); setting("SHORT_CLIP_KIND", "clip_of_no_table")             # the sheet filed, a pick unreadable: still waiting
+    assert "SHORT_CLIP_KIND" in LK.ready() and MG.stage1_form_d(st) == [] and not core.S("STAGE1_D_DONE") and FMT.short_shares() == before
+    setting("SHORT_CLIP_KIND", core.DEFAULTS["SHORT_CLIP_KIND"][0]); assert LK.ready() == ""
+    assert MG.stage1_form_d(st) and FMT.short_shares() == {"D": 100} and core.S("STAGE1_D_DONE").strip()   # the cells right: it runs, once
 
 
 def test_the_voice_need_counts_form_d_only_by_the_share_the_plan_makes(setting):

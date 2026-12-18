@@ -1453,7 +1453,7 @@ DEFAULTS = {
  "SHORT_SHARE_D": ("0", "STAGE 1 (DUET/STAGE1/PLAN.md D1): share of Shorts in form D (45 to 75 s, 12 to 20 scenes, a counted spine with two marked surprises; of the last ten Shorts; a lever of D14; ships 0, the one-time STAGE1_D_DONE job sets it to 100)"),
  "SHORT_MIN_S_D": ("45", "STAGE 1 D1: the shortest a Short of form D may be, in seconds"),
  "SHORT_MAX_S_D": ("75", "STAGE 1 D1: the longest a Short of form D may be, in seconds (never past formats.PLATFORM_MAX_S)"),
- "STAGE1_FORM_D_ON": ("FALSE", "STAGE 1 D1: TRUE = the one-time move to form D (manage.stage1_form_d) may run at the next setup or tick; ships FALSE until form D can be made whole (the stage's last task turns it on)"),
+ "STAGE1_FORM_D_ON": ("FALSE", "STAGE 1 D1: TRUE = the one-time move to form D (manage.stage1_form_d) may run at the next setup or tick - it waits while form D cannot be made with the cells as they are (the figure's sheet not filed in SHORT_SHEET_FILE, a pick's cell unreadable); ships FALSE until form D can be made whole (the stage's last task turns it on)"),
  "STAGE1_D_DONE": ("", "auto - STAGE 1 D1 (manage.stage1_form_d): when the one-time move set form D to 100 and every other Short share to 0; it keeps the shares it found"),
  "SHORT_LOOK": ("B", "STAGE 1 D5: the look of a form-D Short - A (stylised low-poly) or B (realistic game-engine render), the two looks of the sample card (whatifs/looks.json); no other value: a form-D Short is not started with one"),
  "SHORT_SHEET_FILE": ("", "STAGE 1 D5: the figure's sheet of a form-D Short - a picture file, or drive:<its Drive file id>; it goes with every picture that shows the figure. Empty = no form-D Short is started (no sheet, no paid picture)"),
