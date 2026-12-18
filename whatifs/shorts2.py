@@ -1178,6 +1178,9 @@ PICTURE_FIX_TRIES = 2                # PICTURE MEND 15 Dec: a faulty picture is 
 PICTURE_LOOK_S = 60                  # PICTURE CLOCK 15 Dec: the most seconds ONE look of the picture eye may take; slower, the eye is closed for the Short and its pictures kept as made
 PICTURE_EYE_LEFT_MIN = MAKE_MIN + 5  # PICTURE CLOCK 15 Dec: the eye looks only while the Short's job still has this many minutes (25); fewer, the rest of its pictures are kept as made
 PICTURE_SLOW = "slow"                # PICTURE CLOCK 15 Dec: what _picture_eye returns when its look did not answer within PICTURE_LOOK_S
+
+class PictureHeld(RuntimeError):
+    """T7 (F13): a picture still faulty after its re-makes - the Short stops before that picture's clip is bought (a lost place, never made again)."""
 PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
                'Answer two questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
@@ -1240,20 +1243,27 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
     pic = " ".join(str(s.get("picture") or "").split()); said = s.get("said")
     if not said and isinstance(s.get("beat"), int): ls = FMT.short_lines(sc); said = ls[s["beat"]] if 0 <= s["beat"] < len(ls) else ""      # a plan without 'said': its beat's spoken line
     say = " ".join(str(said or "").split()) or pic                                                     # the words the voice speaks over this scene; none = the picture text alone
-    n = 0; ns = nc = False
+    n = unread = 0; ns = nc = False
     for k in range(PICTURE_FIX_TRIES + 1):
         left = time_left_min()                                                                         # PICTURE CLOCK 15 Dec: None (a laptop, the sweep, a test) = no clock, nothing changes
         if left is not None and left < PICTURE_EYE_LEFT_MIN:
             eye["open"] = False; eye["closed"] = "too little of the job's time left"
+            eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH): a picture not read is moved by code as a still, never a clip
             log(f"Short {ep}: {left:.0f} minutes of the job are left (the picture eye needs {PICTURE_EYE_LEFT_MIN}) - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep)
         if r == PICTURE_SLOW:
             eye["open"] = False; eye["closed"] = f"no answer in {PICTURE_LOOK_S} s"
+            eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH)
             log(f"Short {ep}: the picture eye did not answer in {PICTURE_LOOK_S} s - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         eye["looked"] += not k
-        if r is None or r["ok"]: return n
+        if r is None:                                                                                  # T7 (F12, DH): an unreadable look is one of its looks - looked at once more, then a still
+            unread += 1
+            if unread >= 2 or k == PICTURE_FIX_TRIES: eye.setdefault("unread", set()).add(s["i"]); return n
+            continue
+        if r["ok"]: return n
         if k == PICTURE_FIX_TRIES:
-            eye["faulty"] += 1; log(f"Short {ep}: picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}) - the make goes on with it; the finished film's gate judges it", "WARN", ep); return n
+            eye["faulty"] += 1
+            raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}): held before its clip was bought")      # T7 (F13)
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         try:
             with cost_mark(PICTURE_MEND): MD.still(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
@@ -1288,7 +1298,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
             if again: pp = pp + str(redo[s["i"]] or "")
             if s.get("src") == "picture" or not clips or again: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
-            else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
+            else:
+                _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
+                if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = _first_light(img)
                 if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
@@ -1298,14 +1310,16 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if (s.get("src") == "picture" or not clips or again) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
                 eye = eye or _picture_door(shots, ep, brk, sw, sh)
                 n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
+                if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
                 if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
-            if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
+            if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
                 MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
     if eye and (eye["open"] or eye["closed"]): log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty"
                                                   + (f"; then the eye was closed ({eye['closed']}) and the rest kept as made" if eye["closed"] else ""), "INFO", ep)      # PICTURE MEND 15 Dec | PICTURE CLOCK 15 Dec: also when the eye was closed mid-way
+    if eye and eye.get("unread"): log(f"Short {ep}: shots {', '.join(str(i + 1) for i in sorted(eye['unread']))} were never read by the picture eye - each moved by code as a still, no clip bought on it", "INFO", ep)      # T7 (DH)
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     from whatifs import shortab as AB
@@ -1712,6 +1726,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
             t_make = dt.datetime.now().timestamp() - 1.0             # JOB 24 B: what this make writes is newer than this (a file system's clock is coarse)
             try: made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
+            except PictureHeld: raise                              # T7 (F13, F33): a picture still faulty stops the Short before its clip - a lost place, never made again
             except Exception as e_make:                             # JOB 24 B: a make that broke after clips were paid is made again once, the paid clips kept
                 made = _make_again(sc, v, pl, ep, wd, brk, fmt, e_make, since=t_make)
                 if not made: raise
