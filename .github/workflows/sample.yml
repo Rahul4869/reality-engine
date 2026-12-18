@@ -1,7 +1,7 @@
 name: Sample
-# M0 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md S0.3): the desk's sample runs, started by hand on branch samples/run1; the card on the branch
-# (samples/card.json) names the step - no inputs. GATE, SEND and BOOK run main's code (the stop, the card check, the prices, the books,
-# his private copy); MAKE alone holds FAL_KEY and GEMINI_KEY, on its paid step only, after a whole free dry pass, on the first attempt only.
+# M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (4), T-D): the desk's sample runs, started by hand on a branch whose samples/card.json is the list of
+# purchases - no inputs. GATE, BUY, SEND and BOOK run MAIN's code; BUY alone holds FAL_KEY and GEMINI_KEY, on its one step, on the first attempt only.
+# ASSEMBLE runs the branch's tools/sample_maker.py with no key: it only cuts, joins and labels what BUY bought. Every key sits on one step (N3).
 on:
   workflow_dispatch:
 permissions: {}
@@ -15,12 +15,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    env:
-      SHEET_ID: ${{ secrets.SHEET_ID }}
-      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
-      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
-      G_REFRESH: ${{ secrets.G_REFRESH }}
-      GH_TOKEN: ${{ github.token }}
     outputs:
       ok: ${{ steps.ok.outputs.ok }}
       step: ${{ steps.gate.outputs.step }}
@@ -43,30 +37,37 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: The gate (main's code; the card, the past spend, the ceiling - no paid call)
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - name: The gate (main's code; the card, the past spend, the ceiling, BUY's copy of the card - no paid call)
         id: gate
-        run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-          python -m whatifs.samples gate branch
-      - name: The previous step's pictures, for this run only
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -m whatifs.samples gate branch
+      - name: The previous step's bought pictures, for this run only
         if: steps.gate.outputs.go == 'true' && steps.gate.outputs.prev == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: sample-prev
           path: out/prev/
           retention-days: 1
-      - name: The gate's figures (numbers only; later runs count this run by them)
+      - name: The gate's figures and its copy of the card (later runs count this run by them; BUY reads the card from here)
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: sample-gate-${{ github.run_attempt }}
-          path: out/gate.json
+          path: |
+            out/gate.json
+            out/card.json
           retention-days: 90
       - name: Go (only after the gate's figures are kept)
         id: ok
         if: steps.gate.outputs.go == 'true'
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
-  make:
+  buy:
     needs: gate
     if: needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-latest
@@ -74,16 +75,64 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: The job's clock (no call is asked after minute 40)
-        run: echo "SAMPLE_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - if: github.run_attempt == '1'
+        uses: actions/download-artifact@v7
+        with:
+          name: sample-gate-1
+          path: gate
+      - if: github.run_attempt == '1' && needs.gate.outputs.prev == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: sample-prev
+          path: prev
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - name: buy
+        id: buy
+        if: github.run_attempt == '1'
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+        run: python -m whatifs.samples buy gate prev out
+      - name: The ledger (numbers only; kept even when the job fails or is cancelled)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sample-ledger-${{ github.run_attempt }}
+          path: out/ledger/
+          retention-days: 90
+          if-no-files-found: ignore
+      - name: What was bought (kept even when the job fails or is cancelled)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sample-bought
+          path: out/bought/
+          retention-days: 3
+          if-no-files-found: ignore
+  assemble:
+    needs: [gate, buy]
+    if: always() && needs.gate.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v7
+        continue-on-error: true
         with:
-          name: sample-gate-${{ github.run_attempt }}
-          path: gate
+          name: sample-bought
+          path: bought
       - if: needs.gate.outputs.prev == 'true'
         uses: actions/download-artifact@v7
         with:
@@ -110,44 +159,36 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-      - name: The free dry pass (no key, no socket; the promised must fit the ceiling)
-        id: dry
-        run: python tools/sample_maker.py --dry --card samples/card.json --gate gate/gate.json --prev prev --out dry
-      - name: The paid pass (first attempt only; every call through the ledger)
-        id: paid
-        if: steps.dry.outcome == 'success' && github.run_attempt == '1'
-        env:
-          FAL_KEY: ${{ secrets.FAL_KEY }}
-          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
-        run: python tools/sample_maker.py --card samples/card.json --gate gate/gate.json --prev prev --out out
-      - name: The ledger (numbers only; kept even when the job fails or is cancelled)
-        if: always()
+      - name: The assembler (the branch's tools/sample_maker.py, no key - it cuts, joins and labels; without it the bought files go under their own names)
+        run: |
+          mkdir -p bought prev out/small out/full
+          if [ -f tools/sample_maker.py ]; then
+            python tools/sample_maker.py --bought bought --prev prev --out out
+          else
+            cp -R bought/. out/full/
+            python -c "import json, os; json.dump(sorted(f for f in os.listdir('out/full') if not f.endswith('.json')), open('out/full/for_owner.json', 'w'))"
+          fi
+      - if: always()
         uses: actions/upload-artifact@v6
-        with:
-          name: sample-ledger-${{ github.run_attempt }}
-          path: out/ledger/
-          retention-days: 90
-      - uses: actions/upload-artifact@v6
         with:
           name: sample-small
           path: out/small/
           retention-days: 3
-      - uses: actions/upload-artifact@v6
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v6
         with:
           name: sample-full
           path: out/full/
           retention-days: 3
+          if-no-files-found: ignore
   send:
-    needs: [gate, make]
+    needs: [gate, assemble]
     if: always() && needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
-      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
-      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -160,37 +201,42 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: His private copy (only the files for_owner.json names; nothing when it is missing)
-        run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-          python -m whatifs.samples send full
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - name: His private copy (only the files for_owner.json names; nothing when it is missing; main decides what a step sends)
+        id: send
+        env:
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+        run: python -m whatifs.samples send full
   book:
-    needs: [gate, make]
+    needs: [gate, buy]
     if: always() && needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
-    env:
-      SHEET_ID: ${{ secrets.SHEET_ID }}
-      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
-      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
-      G_REFRESH: ${{ secrets.G_REFRESH }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/download-artifact@v7
+      - name: The ledger of attempt 1 (only attempt 1 buys; a re-run books it - S1)
+        uses: actions/download-artifact@v7
         with:
-          name: sample-ledger-${{ github.run_attempt }}
+          name: sample-ledger-1
           path: ledger
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
       - name: The books (cost rows only, each ledger key once; earlier unbooked ledgers first)
-        run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-          python -m whatifs.samples book ledger/ledger.json
+        id: book
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -m whatifs.samples book ledger/ledger.json

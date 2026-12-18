@@ -29,10 +29,11 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
-             ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"]}      # M0: main's whatifs.samples on the test card and ledger
+             ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
+             ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
-           ("sample.yml", "make"): "the maker lives on samples/run1; pinned by tests/test_sample_maker.py"}
+           ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
            "wa_templates": ["wa_templates"]}
@@ -182,11 +183,32 @@ for scenario in SCEN:
         shutil.copy(os.path.join(fx, "sample_card_test.json"), os.path.join(d, "branch", "samples", "card.json"))
         shutil.copy(os.path.join(".github", "workflows", "sample.yml"), os.path.join(d, "branch", ".github", "workflows", "sample.yml"))
         open(os.path.join(d, "full", "V1.mp4"), "wb").write(b"x"); open(os.path.join(d, "full", "for_owner.json"), "w").write('["V1.mp4"]')
-        arg = {"gate": ["gate", os.path.join(d, "branch"), os.path.join(d, "out")], "send": ["send", os.path.join(d, "full")],
-               "book": ["book", os.path.join(fx, "sample_ledger.json")]}[JOB]
-        _record(scenario, lambda: sys.exit(SMP.main(arg)))
-        results[-1]["action"] = {"gate": lambda: str(os.path.exists(os.path.join(d, "out", "gate.json"))), "send": lambda: str(len(os.listdir(os.path.join(os.environ["WI_WORK"], "_drive")))),
-                                 "book": lambda: str(len([r for r in st.rows("Cost_Log") if r.get("episode_id") == "SMP1001"]))}[JOB]()
+        if JOB == "buy":                                    # M0 v3: GATE first (it copies the card), then BUY over a fake seller under HTTPAdapter.send (no socket)
+            import io, requests
+            from PIL import Image
+            jpg, png = io.BytesIO(), io.BytesIO(); Image.new("RGB", (8, 8)).save(jpg, "JPEG"); Image.new("RGB", (8, 8)).save(png, "PNG")
+            fal, gem = "https://queue.fal.run/", "https://generativelanguage.googleapis.com/v1beta/interactions"
+            def seller(self, req, **kw):
+                r = requests.models.Response(); r.status_code, r.url, r.request = 200, req.url, req; u = req.url
+                if u == gem: body = {"steps": [{"type": "model_output", "content": [{"type": "image", "data": base64.b64encode(png.getvalue()).decode()}]}]}
+                elif req.method == "POST" and u.startswith(fal): body = {"request_id": "r1", "status_url": fal + "m/requests/r1/status", "response_url": fal + "m/requests/r1"}
+                elif u.startswith(fal): body = {"status": "COMPLETED"} if u.endswith("/status") else {"images": [{"url": "https://v3.fal.media/files/x.jpg"}]}
+                elif u == "https://v3.fal.media/files/x.jpg": r._content = jpg.getvalue(); return r
+                else: raise requests.ConnectionError("no such seller in this test")
+                r._content = json.dumps(body).encode(); return r
+            requests.adapters.HTTPAdapter.send = seller; os.environ.update(FAL_KEY="test-only-fal", GEMINI_KEY="test-only-gem")
+            def go():
+                if SMP.main(["gate", os.path.join(d, "branch"), os.path.join(d, "out")]) != 0: sys.exit("the gate refused the test card")
+                sys.exit(SMP.main(["buy", os.path.join(d, "out"), os.path.join(d, "out", "prev"), os.path.join(d, "buy")]))
+            _record(scenario, go)
+            led = os.path.join(d, "buy", "ledger", "ledger.json")
+            results[-1]["action"] = ",".join(r["state"] for r in json.load(open(led, encoding="utf-8"))["rows"]) if os.path.exists(led) else "no ledger"
+        else:
+            arg = {"gate": ["gate", os.path.join(d, "branch"), os.path.join(d, "out")], "send": ["send", os.path.join(d, "full")],
+                   "book": ["book", os.path.join(fx, "sample_ledger.json")]}[JOB]
+            _record(scenario, lambda: sys.exit(SMP.main(arg)))
+            results[-1]["action"] = {"gate": lambda: str(os.path.exists(os.path.join(d, "out", "gate.json"))), "send": lambda: str(len(os.listdir(os.path.join(os.environ["WI_WORK"], "_drive")))),
+                                     "book": lambda: str(len([r for r in st.rows("Cost_Log") if r.get("episode_id") == "SMP1001"]))}[JOB]()
     else:
         if scenario == "previewdecide": st.append("Script_Previews", [{"draft_id": "DRAFT20261206", "status": "DRAFT"}])      # his tap on an open draft
         if scenario == "prready":                           # a pull request run, as Checks passes it (the mail itself is fake)
@@ -265,8 +287,8 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
             assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
         if wf_job == ("pipeline.yml", "release"):           # LONG L7: the release really ran to its end
             assert [r["action"] for r in results] == ["LIVE"], results
-        if wf_job[0] == "sample.yml":                       # M0: each sample job really ran to its end (gate.json written, one private file, four cost rows)
-            assert [r["action"] for r in results] == [{"gate": "True", "send": "1", "book": "4"}[wf_job[1]]], (wf_job, results)
+        if wf_job[0] == "sample.yml":                       # M0: each sample job really ran to its end (gate.json written, one private file, four cost rows, three items paid)
+            assert [r["action"] for r in results] == [{"gate": "True", "send": "1", "book": "4", "buy": "paid,paid,paid"}[wf_job[1]]], (wf_job, results)
         if wf_job == ("research.yml", "run"):               # finish-7dec 6: the new picture model's test really ran (drift._draw imports PIL)
             assert "gem_image" in {r["scenario"]: r["action"] for r in results}["research_new_models"].split(","), results
     assert not red, red
