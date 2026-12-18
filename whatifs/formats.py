@@ -343,9 +343,21 @@ SHORTS = {
     # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
     "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
           "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
-          "pace": {"median_s": (1.3, 1.9), "longest_s": 6.7, "first_s": 2.8, "last_s": 4.1, "third_per_10s": 3.5, "explain": 0.25},      # D6: the code numbers the film judge reads on the finished file, held on the PLAN before any picture is paid (shortab.pace_report) - never fitted
+          "pace": {"explain": 0.25},      # D6: a form with a pace of its own. Its numbers are the film judge's own table, read when asked (pace() below: filmjudge.GATES - no copy is kept here); the row holds only the share of shots that explain, which that table does not
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
+def pace(fmt):
+    """The pace a plan of this form is held to before any picture is paid (shortab.pace_report), {} for a form without a pace of its own. JOB 30 E2: the
+    numbers are the film judge's code gates, read from filmjudge.GATES each time they are asked - the judge measures the finished file by the same
+    table, so a plan in pace cannot be out of the judge's pace by a number typed twice - with the row's own share of explaining shots."""
+    own = (SHORTS.get(str(fmt)) or {}).get("pace")
+    if not own: return {}
+    from whatifs import filmjudge as FJ
+    g = FJ.GATES
+    return dict(own, median_s=tuple(g["median_shot_s"]), longest_s=g["longest_shot_s"][1], first_s=g["first_change_s"][1], last_s=g["last_shot_s"][1],
+                third_per_10s=g["third_rate_per_10s"][0])
+
+
 # UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first
 # second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
 # against 0 of 30 other Shorts; B - 'you/your' (or POV) in the words on screen in the first second, 10 of 30 against 4 of 30, in caption groups of 1-3

@@ -42,3 +42,17 @@ def test_a_short_asks_the_judge_of_its_own_form_before_any_paid_call(monkeypatch
     setting("SHORT_SHEET_FILE", ""); calibrated("D", status="fail"); calibrated("A")  # form D cannot be made AND its judge is not ready: the cells are said first,
     r = SH.run(force=True, publish=False, now=core.now_utc(), episode_id="SHD12K"); assert r["skipped"] == "form_d", r      # he is told nothing about the judge for a Short that could not be made anyway
     assert len(_told(PD.VOID_KEY + "|D")) == 1
+
+
+def test_row_ds_pace_is_read_from_the_judges_table(monkeypatch):
+    """JOB 30 E2: the pace a form-D plan is held to is the film judge's own table (filmjudge.GATES), read when asked - the row keeps no copy of it."""
+    from whatifs import filmjudge as FJ, formats as FMT, shortab as AB
+    G, p = FJ.GATES, FMT.pace("D")
+    assert (p["median_s"], p["longest_s"], p["first_s"], p["last_s"], p["third_per_10s"]) == (G["median_shot_s"], G["longest_shot_s"][1], G["first_change_s"][1], G["last_shot_s"][1], G["third_rate_per_10s"][0])
+    assert set(FMT.SHORTS["D"]["pace"]) == {"explain"} and p["explain"] == FMT.SHORTS["D"]["pace"]["explain"]      # the row's own number is the one the judge's table does not hold
+    assert FMT.pace("A") == {} and FMT.pace("nope") == {}                                                        # a form without a pace of its own
+    pl = {"seconds": 60.0, "shots": [{"start": 1.5 * i, "end": 1.5 * (i + 1), "figure": False} for i in range(40)]}
+    assert AB.pace_report(pl, "D")["problems"] == [] and len(AB.paced([{"start": 0.0, "end": 60.0, "figure": False}], "D", 60.0)) >= 1
+    monkeypatch.setitem(FJ.GATES, "median_shot_s", (1.0, 1.4))                                                   # the judge's table moves: the plan's measure moves with it, with no edit here
+    assert FMT.pace("D")["median_s"] == (1.0, 1.4) and any("the median shot is 1.5 s (1 to 1.4 s)" in x for x in AB.pace_report(pl, "D")["problems"])
+    monkeypatch.setitem(FJ.GATES, "longest_shot_s", (None, 1.2)); assert any("one shot stays 1.5 s (at most 1.2 s)" in x for x in AB.pace_report(pl, "D")["problems"])

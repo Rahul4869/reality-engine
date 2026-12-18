@@ -342,7 +342,7 @@ def paced(shots, fmt, total):
     """STAGE 1 D6: THE VIEWS OF A FORM WITH A PACE OF ITS OWN (its row's `pace`: form D). The scenes are cut into views (views) at a step taken from
     the top of the pace's median band down, a tenth of a second at a time, and the first plan that meets the pace's numbers (pace_report) is the
     plan; none does = the top step's plan, and the short gate says what is missing before any picture is paid (short_shape). Nothing is bought."""
-    lo, hi = FMT.SHORTS[fmt]["pace"]["median_s"]; first = None
+    lo, hi = FMT.pace(fmt)["median_s"]; first = None
     for k in range(int(round((hi - lo) * 10)) + 1):
         v = views(shots, step=round(hi - 0.1 * k, 2)); first = first or v
         if pace_report({"shots": v, "seconds": total}, fmt)["in_pace"]: return v
@@ -359,8 +359,9 @@ def pace_report(pl, fmt):
     """STAGE 1 D6: THE PACE OF A PLAN, before any money - the code numbers the film judge reads on the finished file (its median shot, its longest,
     its first change, its last shot, the changes per 10 s in every third), read here on the plan's shots (a view is a shot: a new framing), and the
     share of the told shots that explain what is said (explains; the loop is no told shot). {shots, per_60s, median_s, longest_s, first_s, last_s,
-    thirds, explain, in_pace, problems}; {'na': why} for a form without a pace of its own. The numbers are the row's `pace`: never fitted."""
-    pc = (FMT.SHORTS.get(str(fmt)) or {}).get("pace")
+    thirds, explain, in_pace, problems}; {'na': why} for a form without a pace of its own. The numbers are the film judge's own table (formats.pace reads
+    filmjudge.GATES): never fitted, never typed twice."""
+    pc = FMT.pace(fmt)
     if not pc: return {"na": f"format {fmt} has no pace of its own"}
     shots = [s for s in (pl or {}).get("shots") or [] if isinstance(s, dict)]; dur = float((pl or {}).get("seconds") or (shots[-1].get("end") if shots else 0) or 0)
     if not shots or dur <= 0: return {"shots": 0, "per_60s": 0.0, "median_s": 0.0, "longest_s": 0.0, "first_s": 0.0, "last_s": 0.0, "thirds": [], "explain": 0.0, "in_pace": False, "problems": ["there is no picture plan"]}

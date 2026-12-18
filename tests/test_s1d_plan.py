@@ -32,7 +32,7 @@ def _scripts():
 
 
 def test_a_d_plan_meets_the_5_1_code_numbers(tmp_path, setting):
-    assert FMT.SHORTS["D"]["pace"] == N51                                                              # the form's pace is DATA on its row - the numbers, never fitted
+    assert FMT.pace("D") == N51                                                                        # the form's pace: the numbers of the design's table, typed here apart from the code (E2: the code reads the film judge's table and keeps no copy)
     for name, sc in _scripts():
         pl, units = _plan(sc, "SHD6" + name.upper(), tmp_path, setting); n = _numbers(pl); r = AB.pace_report(pl, "D")
         assert N51["median_s"][0] <= n["median_s"] <= N51["median_s"][1], (name, n)
