@@ -6,6 +6,7 @@
 #  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M6
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
+# JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -147,7 +148,7 @@ def address(vid):
     """The public address of a video id (what Google reads: nothing is fetched or stored by us)."""
     return f"https://www.youtube.com/watch?v={vid}"
 
-_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, weak, unread
+_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, denied, weak, unread
 SHAPE_CH, SHAPE_KEYS, SHAPE_MOST = 12, 16, 1000      # of an unread answer the private run log keeps: this many characters of a value, this many keys, this long in all
 
 def _shape(raw, deep=True):
@@ -166,6 +167,11 @@ def _transport(e):
     import requests
     if isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)): return "lost"
     return "transport" if re.match(r"Gemini (429|5\d\d)\b", str(e)) else ""
+
+def _denied(e, by_address):
+    """JOB 31 F4: Google's 403 on the ADDRESS road - it will not read that public film for us. Its own void code ('denied'): an answer, not a failure on the way,
+    so it is never tried again (ask tries again after 'transport' and 'lost' alone), and the film counts as not read. A 403 on a file of ours stays 'error'."""
+    return bool(by_address and re.match(r"Gemini 403\b", str(e)))
 
 def _wait(seconds):
     """The wait before the one more try (RETRY_WAIT_S); a test puts its own in."""
@@ -192,7 +198,7 @@ def look(src, seconds=SECONDS):
     road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
             else {"video": (str(src), int(seconds), "low")})
     try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
-    except Exception as e: return void(_transport(e) or "error", e)
+    except Exception as e: return void(_transport(e) or ("denied" if _denied(e, not f) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
     return read(raw)

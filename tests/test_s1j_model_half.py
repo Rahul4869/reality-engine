@@ -148,3 +148,20 @@ def test_an_unread_answer_leaves_its_shape_in_the_private_line_and_not_in_the_pu
     assert FJ.look(FJ.address("abcdefghijk")) is None and len(private()[-1]) < 1400 and "200 keys" in private()[-1], private()[-1][-200:]          # the whole line fits the run log's row
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(GOOD)); n = len(private())
     assert FJ.look(FJ.address("abcdefghijk"))["score"] == 7 and len(private()) == n                                # an answer that IS read leaves nothing of itself
+
+# ---- JOB 31 F4: Google's 403 on the address road (2 looks of the first paid run: PERMISSION_DENIED) ------------------------------------------------------
+def test_a_403_on_the_address_road_is_void_denied(tmp_path, monkeypatch, capsys):
+    """Google refusing to read a public address (403) is its own void code, 'denied': not a failure on the way (never 'transport': never tried again), not our
+    fault of reading. A 403 on the FILE road, and any other 4xx, stay 'error'. The public line carries the code and no word of Google's answer."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False); f = make_film(tmp_path / "o.mp4", 6, shot=2)
+    said = 'Gemini 403: {"error": {"code": 403, "message": "The caller does not have permission", "status": "PERMISSION_DENIED"}}'
+    for src, text, code in ((FJ.address("abcdefghijk"), said, "denied"), (f, said, "error"), (FJ.address("abcdefghijk"), "Gemini 400: bad request", "error"),
+                            (FJ.address("abcdefghijk"), "Gemini 4031: x", "error"), (FJ.address("abcdefghijk"), "Gemini 404: no such video", "error"),
+                            (FJ.address("abcdefghijk"), "Gemini 429: slow down", "transport")):
+        monkeypatch.setattr(M, "_gemini", lambda *a, _t=text, **k: (_ for _ in ()).throw(RuntimeError(_t)))
+        assert FJ.look(src) is None and FJ._VOID["why"] == code, (src, text, FJ._VOID)
+        assert not FJ._transport(RuntimeError(text)) or code == "transport"
+    out = capsys.readouterr().out
+    assert out.count("void (denied)") == 1 and "PERMISSION" not in out and "permission" not in out, out
+    assert any("void (denied)" in r["message"] and "PERMISSION_DENIED" in r["message"] for r in core._logbuf)          # Google's own words: the private run log

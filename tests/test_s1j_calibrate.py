@@ -431,3 +431,18 @@ def test_an_answer_that_is_read_breaks_the_row_of_unread_looks_and_no_other_void
     rig.script = {ids[0]: _void("unread"), ids[1]: _void("unread"), ids[2]: _void("error")}          # the first 3 looks by address void, two of them unread: the older stop (the road) still stands
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("void: the first 3 looks by address") and rig.n == 3, (ev, rig.n)
+
+# ---- JOB 31 F4: a film Google refuses to read by its address ------------------------------------------------------------------------------------------
+def test_a_film_denied_on_the_address_road_is_never_tried_again_and_counts_as_not_read(monkeypatch, tmp_path, capsys):
+    """The REAL look and the real run, Google scripted: one flop's address answers 403 in both passes. It is asked once a pass (no wait, no second try), the
+    run goes on to its end, and the film counts as not read - its pair is not readable (7 readable), so M5 is unproven and the row is 'fail'."""
+    real = FJ.look; rig = Rig(monkeypatch, tmp_path); flop = rig.js["pairs"][0]["flop"]; asked = []
+    def google(role, system, prompt, mt, t, s, j, **k):
+        src = k["video"][0] or "file"; asked.append(src)
+        if src == FJ.address(flop): raise RuntimeError('Gemini 403: {"error": {"status": "PERMISSION_DENIED"}}')
+        return json.dumps(_ans(8.0 if src != "file" else 2.0))
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "_gemini", google); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    monkeypatch.setattr(FJ, "look", real); row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert asked.count(FJ.address(flop)) == 2 and rig.waits == [] and len(asked) == 66, (asked.count(FJ.address(flop)), rig.waits, len(asked))
+    assert row["status"] == "fail" and "why" not in ev and "(7 readable)" in ev["marks"]["M5"], ev
+    assert out.count("void (denied)") == 2 and "PERMISSION" not in out and flop not in out, out
