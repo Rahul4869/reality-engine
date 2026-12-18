@@ -16,7 +16,7 @@ def _row(status, made, day=6):
 def test_a_a_short_kept_back_by_the_gate_of_its_file_is_a_lost_place_and_not_made(plan):
     """BROKEN (15 Dec): short_lost 0 and short_made 1 for the Short his month never got."""
     _row("FILE_HELD (short_scenes, short_stranger)", made=True)
-    assert MU.short_lost("2026-12") == 1 and MU.short_made("2026-12") == 0 and MU._made_first_week("2026-12") == 0
+    assert MU.short_lost("2026-12") == 1 and MU.short_made("2026-12") == 0      # P1 (job 26): the first week's own count is gone - the carry stays until made
     assert SH._file_held(core.store().rows("Specials")[-1]) and SH._kept(core.store().rows("Specials")[-1])
 
 
@@ -29,7 +29,7 @@ def test_c_a_short_kept_by_the_release_rule_is_unchanged_not_lost_and_made(plan)
     st = SP.kept_status("not every gate ran (short_look)"); assert st.startswith("HELD (")
     _row(st, made=True)
     r = core.store().rows("Specials")[-1]
-    assert SH._kept(r) and not SH._file_held(r) and MU.short_lost("2026-12") == 0 and MU.short_made("2026-12") == 0 and MU._made_first_week("2026-12") == 1      # T5 (job 26, F68): not made in the make-up count either, as in the cadence (K3)
+    assert SH._kept(r) and not SH._file_held(r) and MU.short_lost("2026-12") == 0 and MU.short_made("2026-12") == 0      # P1 (job 26): no first week's count any more; T5 (job 26, F68): not made in the make-up count either, as in the cadence (K3)
 
 
 @pytest.mark.parametrize("status,made", [("FILE_HELD (short_scenes, short_stranger)", True), ("HELD at the short gate", False)])
@@ -39,5 +39,5 @@ def test_d_the_make_up_gives_the_month_the_place_back_for_a_file_held_short_as_f
     shorts(*DEC_MADE); _row(status, made)
     mm = SH.made_this_month(NOW); assert mm == 8
     w, m, gap = MU.short_terms(NOW, 3, 12, mm)
-    assert (w, m) == (4, 12) and gap == pytest.approx(max(float(SH.HELD_WAIT_H), 24.0 * MU.days_left(NOW) / 4)), (w, m, gap)
+    assert (w, m) == (max(3, 7 * MU.OWED_DAY_MAX), 12) and gap == pytest.approx(MU.owed_gap(NOW, 4)), (w, m, gap)      # P1 (job 26): owed above the pace
     assert SH.cadence(NOW) == (True, "")

@@ -48,13 +48,15 @@ def says_it():
 
 def limit(mk, ov):
     """The month's all-in limit on the cap, or None (no limit). Before his tap: his own override for that month (D-PRE: all-in, the fund inside it).
-    After it: a month the tap names stands at its override; any other month at min(his override, cells_most_inr()), or cells_most_inr()."""
+    After it: a month the tap names stands at its override; any other month at min(his override, cells_most_inr()), or cells_most_inr() - and P1
+    (D-P1): min(his override, max(cells_most_inr(), what he tapped on the owed money card))."""
     if not done(): return ov
     from whatifs import governor as G
     most = G.cells_most_inr()
-    if ov is None: return most
-    if mk in OVERRIDES: return ov
-    return min(ov, most)
+    if mk in OVERRIDES: return most if ov is None else ov
+    from whatifs import makeup as MU                    # P1 (D-P1): the limit yields to an override he tapped above it on the owed money card
+    t = MU.tapped(mk); top = most if t is None else max(most, t)
+    return top if ov is None else min(ov, top)
 
 
 def card(now=None):

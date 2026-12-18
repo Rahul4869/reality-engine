@@ -131,16 +131,25 @@ def cadence(now=None, skip_wait=False):
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400 and t.strftime("%Y-%m") == mk)      # TO3 (Duet job 14 F3; the desk's RULING): the week counts THIS month's Shorts - last month's last ones never take a 28-day February's 12th; the gap below still spaces them across the turn
     from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
     per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
-    per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month)
+    per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
+    owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (never under HELD_WAIT_H / a day)
+    if MU.on():                                              # P1 (G24): at most OWED_DAY_MAX Shorts an India day
+        from whatifs.notify import IST
+        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date())
+        if today >= MU.OWED_DAY_MAX: return False, f"{today} Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day"
+    apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
         sp = G.split(now)
         if not sp["fits"]:
-            if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
-            apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
+            if month >= sp["fit"]:
+                if MU.on():                                  # P1 (D-P1): the split never cuts the count - the Shorts owed wait for his word on ONE figure
+                    MU.owed_card(per_m - month, now)
+                    return False, f"{per_m - month} Shorts owed this month wait for your word on the money (one card: Add Rs {MU.owed_figure(per_m - month):,})"
+                return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
+            if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
@@ -261,7 +270,8 @@ def room_for_one(now=None):
     now = now or now_utc()
     try:
         made = made_this_month(now)
-        if made >= max(1, S("SHORTS_PER_MONTH", int)): return False
+        from whatifs import makeup as MU                     # P1 (job 26): the month's count (the push's, with its carry) - not the bare SHORTS_PER_MONTH
+        if made >= (MU.month_count(now.strftime("%Y-%m"), now) if MU.on() else max(1, S("SHORTS_PER_MONTH", int))): return False
         if S("SPLIT_ON", bool):
             sp = G.split(now)
             if not sp["fits"] and made >= sp["fit"]: return False
