@@ -640,11 +640,16 @@ def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
     for e in stale:
+        lost_ = ""
         if e.get("yt_id"):
-            try: PUB.yt_set_privacy(e["yt_id"], "private")    # a half-finished upload must never publish on its own
+            kept_ = False
+            try: PUB.yt_set_privacy(e["yt_id"], "private"); kept_ = True    # a half-finished upload must never publish on its own
             except Exception as x: log(f"could not make {e['yt_id']} private: {x}", "WARN")
+            lost_ = " | lost_after_upload"                      # T5b (job 26, F56): a film that died after its upload is a lost place of its month (makeup._lost)
+            NT.send("slot_skipped", f"{e.get('title') or e['episode_id']} stopped after its upload; {'it is kept private' if kept_ else 'it could not be made private'}; "
+                    "its slot is made again this month if the money holds.", episode=e["episode_id"], dedupe_key=f"lost_after_upload|{e['episode_id']}")
         mv_ = " | moved=1" if "moved=1" in str(e.get("notes") or "") else ""      # LONG L2 (B2): a try cut by the clock keeps its count and its mark (never a free extra try)
-        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_, _attempts(e)), "updated": iso()})
+        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_ + lost_, _attempts(e)), "updated": iso()})
     for e in eps:                                               # LONG L5 (G2): a clean stop not resumed before its slot passed (6 h) takes the failed try's road
         t_ = parse_iso(e.get("slot_et"))                        # (adopted by the next slot, or the launch pair's own) - never RESUMING for ever
         if e.get("status") == "RESUMING" and t_ and now_utc() > t_ + dt.timedelta(hours=6):

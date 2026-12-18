@@ -23,3 +23,21 @@ def test_a_kept_short_is_neither_made_nor_lost_in_both_counts(plan):
     now = T("2026-12-10 12:00")
     assert SH.made_this_month(now) == 0                                                # the cadence: not made (K3)
     assert MU.short_made("2026-12") == 0 and MU.short_lost("2026-12") == 0            # the make-up: the same - neither made nor lost
+
+
+def test_a_timed_out_upload_is_told_and_made_up(monkeypatch, setting):
+    """T5b (F56): a long video whose job died after its upload (a VISUALS row with a real yt_id, untouched 7 hours) is made private, told to him
+    ONCE in one plain line, marked lost_after_upload, and its place is a lost place of the month (makeup.long_lost) - the make-up decides as for any other."""
+    import datetime as dt
+    from whatifs import manage as MG, publish as PUB
+    monkeypatch.setattr(MG, "audit_gate", lambda eps: (False, "stop here"))
+    priv = []; monkeypatch.setattr(PUB, "yt_set_privacy", lambda vid, p: priv.append((vid, p)) or True)
+    setting("MAKEUP_ON", "TRUE")
+    now = core.now_utc(); old = (now - dt.timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": "EPU", "slot_et": old, "status": "VISUALS", "yt_id": "abcDEF12345", "title": "The Glass Sea", "notes": "attempts=1", "updated": old}])
+    MG._produce_slot(core.store().rows("Episodes")); r = core.store().rows("Episodes")[0]
+    assert priv == [("abcDEF12345", "private")] and r["status"] == "FAILED" and "lost_after_upload" in r["notes"] and r["notes"].startswith("timed out"), r
+    MG._produce_slot(core.store().rows("Episodes"))
+    told = [a for a in core.store().rows("Owner_Actions") if "stopped after its upload" in str(a.get("text") or "")]
+    assert len(told) == 1 and told[0]["text"].startswith("The Glass Sea stopped after its upload; it is kept private"), told
+    assert MU.long_lost(old[:7], now=now) == 1
