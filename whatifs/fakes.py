@@ -362,6 +362,35 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("verdict", "Maps are redrawn, and the oceans settle into new shapes.", "a new map with the {w} mountain and new coastlines", "40 years"),
             ("verdict", "Children learn its name in school before they learn to swim.", "a school classroom window showing the {w} mountain", "40 years"),
             ("verdict", "And it all began with the small {w} in your garden.", "the small {w} in your garden again, glowing in morning light", "40 years")])],
+    "D": [("A {W} Just Moved Into Your House", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - a statement for a title, the count in the labels, no verdict
+           [("condition", "Your house just got a {w}.", "the man standing in his living room beside a {w}", ""),
+            ("count", "That morning you only stare at it over your breakfast.", "a {w} glowing on a kitchen table beside a bowl", "Day 1"),
+            ("count", "By evening the whole room feels warmer when you walk past it.", "the man walking past the {w} in a warm living room", "Day 2"),
+            ("count", "Your neighbours start knocking, because they can see it through the window.", "the {w} seen through a front window from the road at dusk", "Day 3"),
+            ("count", "You try to carry it outside, and it will not move at all.", "the man pushing against the {w} with both hands", "Day 4"),
+            ("count", "The floor under it starts to bend like a wet cardboard box.", "a wooden floor bending under the {w}, close", "Day 5"),
+            ("count", "So you call for help, and nobody knows what to bring.", "the man on the phone in the doorway, the {w} behind him", "Day 6"),
+            ("count", "Then comes the odd part: the plants around it grow faster.", "green plants growing tall around the {w}, close", "Day 7"),
+            ("count", "Your whole road comes to look, and the kerb fills with cars.", "a road full of parked cars under a window with the {w} in it", "Day 8"),
+            ("count", "You sleep in the garden, because the bedroom is too bright now.", "the man lying in a garden at night, the {w} glowing in the bedroom window", "Day 9"),
+            ("count", "The roof lifts a little, as if the walls were breathing.", "a roof lifting over the glowing {w}", "Day 10"),
+            ("count", "Then it goes quiet, and that is worse than all the noise.", "the man standing still in a silent hallway, looking at the {w}", "Day 11"),
+            ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room, seen from the door", "Day 12"),
+            ("ending", "And the house you woke up in now belongs to it.", "the man standing outside, looking back at his home and the {w}", "Day 13")]),
+          ("A {W} Hangs Over Your Street", "If this hung over your street", "a {w}", "",
+           [("condition", "A {w} hangs over your street.", "the man looking up at a {w} hanging over his road", ""),
+            ("count", "Every dog on the road starts barking at the same moment.", "dogs barking up at the {w} from a quiet road", "12"),
+            ("count", "You step outside in your socks to see what they see.", "the man stepping out of his front door under the {w}", "11"),
+            ("count", "The lamps along the kerb flicker, then every one goes dark.", "dark lamps along a kerb under the bright {w}", "10"),
+            ("count", "Your phone gets hot in your hand and then switches off.", "the man holding a dark phone, the {w} above the roofs", "9"),
+            ("count", "And this is odd: the air smells like rain, with no cloud.", "dry roofs and a clear sky around the {w}, close", "8"),
+            ("count", "The cars along the kerb rise a little on their wheels.", "parked cars lifting slightly under the {w}", "7"),
+            ("count", "You grab the fence, because your own feet feel far too light.", "the man gripping a garden fence, the {w} overhead", "6"),
+            ("count", "Leaves, bins and washing drift upward past the bedroom windows.", "leaves and washing drifting up toward the {w}", "5"),
+            ("count", "Then it stops pulling, and everything hangs still in the air.", "bins and leaves hanging still in the air under the {w}", "4"),
+            ("count", "You let go of the fence and nothing at all happens.", "the man standing free on the road, looking up at the {w}", "3"),
+            ("count", "It drops lower, close enough to touch the tallest roof.", "the {w} resting just above the tallest roof of the road", "2"),
+            ("ending", "And your street has never been this quiet in its life.", "the man alone in the middle of his silent road under the {w}", "1")])],
 }
 
 def _short_word(premise):
@@ -378,7 +407,7 @@ def _short_word(premise):
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d|A|B|C)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B|C|D)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
@@ -388,6 +417,8 @@ def _fake_short(prompt):
         if fmt == "B":                                                        # a part of a series: its stem, the day the prompt names, the word that fills
             dm = re.search(r"SERIES DAY: (\d+)", str(prompt)); day = int(dm.group(1)) if dm else 1
             return json.dumps({"title": f"{g(title)} (Day {day})", "series": g(title), "subject": g(subj), "promise": f"Day {day}", "bar": verdict, "beats": bs})
+        if fmt == "D":                                                        # STAGE 1 D1: no verdict; a picture without the man says so (looks.shows_figure reads the mark)
+            return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "beats": [dict(b, **({} if "the man" in b["picture"] else {"figure": False})) for b in bs]})
         if fmt in ("A", "C") and "The title says the premise as ONE plain statement" in str(prompt): title = "You find " + subj + " and it CHANGES everything"      # THE ONE PR: U7's statement arm, as given
         return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]

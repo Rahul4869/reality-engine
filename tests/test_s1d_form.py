@@ -43,3 +43,24 @@ def test_the_voice_need_counts_form_d_only_by_the_share_the_plan_makes(setting):
     assert abs(EL.voice_need_usd() - (sh * EL.chars(FMT.short_len("B")[1]) * k + base)) < 1e-9          # D at 0: B's 64 s, as before form D
     setting("SHORT_SHARE_A", "0"); setting("SHORT_SHARE_B", "0"); setting("SHORT_SHARE_D", "100")
     assert abs(EL.voice_need_usd() - (sh * EL.chars(75.0) * k + base)) < 1e-9                           # D at 100: its own 75 s
+
+
+def test_d_has_a_brief_of_its_own_and_its_pictures_show_the_figure():
+    """The writer of a form-D Short is told its own form: a statement for a title, the count's scenes, and pictures that SHOW the viewer as one man
+    (never the first-person rule of A, B and C, which forbids a face); the other forms' briefs are as they were."""
+    d = FMT.short_brief("D")
+    assert 'FORMAT D "THE COUNTED WHAT-IF"' in d and "no question mark" in d and "12 to 20 SCENES" in d and "(1) condition" in d and "(2) count" in d and "(3) ending" in d
+    assert "'the man'" in d and '"figure\\": false' not in d and '"figure": false' in d and "No faces of people" not in d and "through the viewer's" not in d
+    assert '"title": "<= 60 characters, the plain statement, no question mark"' in d and '"verdict"' not in d.split("JSON only:")[1]
+    for k in ("A", "B", "C"):
+        b = FMT.short_brief(k); assert FMT.SHORT_SCENES in b and "'the man'" not in b and '"figure"' not in b, k
+    assert FMT.short_scale("D") == 20 / 16 and FMT.short_tokens("D") == 1875 and FMT.short_scale("A") == 1.0          # the writing allowance follows the row's most scenes
+    assert FMT.short_hooks("D") == ("you_pov",) and "D" not in FMT.SHORT_OPENING_OF and "D" not in FMT.TITLE_STATEMENT    # one opening kind, one title form: nothing to rotate
+
+
+def test_a_d_short_is_never_offered_a_question_as_its_title():
+    """The title pick (packaging.short_titles) offers a Short's premise as a second title; a premise is a question, and a form-D title never is."""
+    from whatifs import packaging as PK
+    row = {"format": "D", "title": "A Storm Just Moved Into Your House", "premise": "What if a storm moved into your house?", "script": "Your house just got a storm.\nThat morning you only stare at it."}
+    assert "What if a storm moved into your house?" in PK.short_titles(dict(row, format="A"))          # the other forms as before
+    got = PK.short_titles(row); assert got[0] == row["title"] and all("?" not in t for t in got), got

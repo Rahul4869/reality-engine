@@ -342,7 +342,7 @@ SHORTS = {
     # STAGE 1 D1 (DUET/STAGE1/PLAN.md): form D, the counted what-if of the named top Shorts - 45 to 75 s in 12 to 20 scenes (a shot every 1.3 to 1.9 s once
     # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
     "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
-          "beats": ("condition", "count", "surprise"), "ending": "counted", "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
+          "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
 # UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first
@@ -415,7 +415,19 @@ SHORT_BRIEF = {
           "'follow' or 'stay tuned'. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what it does at YOUR scale - your body, your room or your street; the wrong / right pair is the twist "
           "the viewer did not expect, before the peak; the verdict's scenes are the biggest picture of the Short, its peak. The numbers live in the labels "
           "(the hook may say one)."),
+    "D": ("FORMAT D \"THE COUNTED WHAT-IF\": ONE what-if that happens to the viewer, told along a COUNT, inside this one Short. The title says the premise as "
+          "ONE plain statement spoken to the viewer - 'you' or 'your' in it - in everyday words, and it is NEVER a question: no question mark. Name the thing "
+          "the title is about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
+          "words (about four seconds; the hook shorter), in this order: (1) condition - ONE scene: the what-if already happening to the viewer at second 0, its "
+          "sentence spoken to 'you'; the promise on top of the screen is \"IF THIS ...\" in at most six words, with 'you' or 'your' in it; (2) count - one scene "
+          "for each step of what follows, each bigger than the one before; (3) ending - ONE scene, the last: where the count ends. The numbers live in the "
+          "labels (the hook may say one)."),
 }
+SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
+                  "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
+                  "him as 'the man' and say what he does and where he stands; never describe his face, his hair or his clothes (the pictures take them from his "
+                  "own sheet), and never put a second person beside him. A scene whose picture has NO person in it - the thing itself, close and bright, a cutaway "
+                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -659,7 +671,10 @@ def short_brief(key, hook="", avoid=(), title=""):
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
-        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + title_text(key, title) + arch + away + "\n" + j
+        if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - a statement for a title, no verdict stamp, and which scenes show no person
+            j = (j.replace("the plain question", "the plain statement, no question mark").replace("the thing the title asks about", "the thing the title is about")
+                 .replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it"'))
+        return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
         if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
