@@ -46,3 +46,10 @@ This file is pushed after each task; the last section says what was not reached.
 - `tests/test_m_gates_guarded.py::test_a_file_the_gate_fails_is_file_held_and_its_place_owed`: GREEN on the code (RAN: `1 passed in 92.20s`).
 - MUTATION CHECK (RAN, a git-archive copy in /home/claude/scratch/t22_mut, left in place): the hold line made `if False:` -> `assert (1 == 1 and True and False)` ... `1 failed in 93.55s`.
 - The plan's second guard (the money door) is not written: the desk ruled it is held already by test_v12_money and test_audit_15dec.
+
+## T1 - the scene count, strict (lane B) - commit b3bd8ea
+- RED on 728f3b5 (RAN: `pytest tests/test_m1_scene_joins.py`): `2 failed in 1.05s`. Quoted: test a `{'found': 8, 'planned': 8, ..., 'problems': [], ...}` (a flash at 7.9 s filled the count of a missing scene 5); test b `'problems': ['9 scenes found on the file, the plan holds 8 (cuts at 3.3, 6.6, 7.9, ... s)']` (no scene named).
+- MEND (whatifs/shortab.py scenes_report): a planned start with no cut within 0.2 s -> "scene k (planned at X s) is missing: no cut within 0.2 s of its start"; a cut not at a planned start or a view start -> `extra` [(second, scene)] and "N scenes found on the file, the plan holds M (an unplanned jump at X s inside scene k)". The old count line stays when the count is off with no extra jump. 7 lines.
+- GREEN (RAN): `2 passed in 1.14s`.
+- The third test (a jump at a code seam passes) is NOT written: READ shortab.views (:305-327) and shorts2._assemble (:1154-1172) - the assembler joins whole shots, and a scenes Short's shots start only at a scene start or at a view start (`part`), which scenes_report already leaves out. No other seam exists.
+- PINS (queued after D3-D9's pins, log pins/t1.log): test_job3_short_formats (holds :172 "8 scenes found on the file, the plan holds 7", which the new wording keeps), test_update_views, test_format_c. `grep -rln` of the touched words in tests/: test_job3_short_formats only (test_pr11_growth's "planned at" is another sentence).
