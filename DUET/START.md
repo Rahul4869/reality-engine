@@ -1208,3 +1208,32 @@ TASKS, each test first (red quoted), one commit each, push after each; WI_FAKE=1
 NOT CHANGED: the question text, the money stops (filmjudge.py:23, :349, :376-377, :388-389), the clock stop, calibrate.yml. STOP: USD 40.
 The desk then opens the pull request, merges on green (item 853) and runs calibrate.yml once more; if the answers are still unread, F2's shape
 in the private log names the cause and F3 has kept the cost to three looks.
+
+## JOB 32 - WHY THE JUDGE FAILED: ITS ANSWERS KEPT, AND A DESIGN NOTE (the desk, 18 Dec 2026, 19:06 UTC; branch duet/judge-why-18dec cut from origin/main 48a84d3)
+WHAT HAPPENED (READ on his Sheet and in run 50362862628, 18:40-19:01 UTC, on 48a84d3 = job 31 + the desk's run bound): job 31 worked - every answer
+was READ (no unread stop, both passes whole), 68 paid looks, Rs 155.85. The row is FAIL, mark 6.75: M1 6/6, M2 3/3, M4 figure 4/4, M6 18/18 order and
+9/10 agree PASS; M3 6/9 planted and 0/3 clean, M4 4/6 tops and 0/1 design, M5 0/8 (8 readable; the opening alone 0/8) FAIL. Two looks were void
+"denied" (Gemini 403): the private Run_Log shows they were the ADDRESS reads of OUR public Short SH202612100222 ("record ...: by address void,
+void") - a record, never a mark; NO top was denied. What each look answered was NOT kept, so why M5 is 0/8 (hit and flop scored the same, or the
+flop above) and which two tops failed which M4 row is NOT SEEN. A new paid run waits for this job.
+TASKS, each test first (red quoted), one commit each, push after each; WI_FAKE=1; no paid or live call; whatifs/filmjudge.py, its tests and one new
+note only:
+- W1 THE ANSWERS ARE KEPT, PRIVATE: after the two passes, before the marks, one private Run_Log line per film read (log() with a public= line that
+  carries NO answer and NO film id; the repository is public): for each pair its hit and flop with score and opening of each pass and their means;
+  for each top every yes/no field of each pass (explaining, captions_ok, look_ok, same_figure, design_changes) and the score; for each plant its
+  kind, its fade and captions_ok/ends_clean of each pass; for each film of ours the same three; the first 80 characters of "why", scrubbed. Lines
+  short enough for one Run_Log cell. Test: every field above is in the private lines of a fake run, and no public line holds an id or an answer.
+- W2 A VOID LOOK NAMES ITS FILM AND ITS ROAD in the private line (the id or our sid, "file" or "address", its code); the public line stays as it
+  is. Test.
+- W3 A DESIGN NOTE, NO CODE AND NO BAR CHANGE: DUET/JUDGE_DESIGN_NOTE_32.md, at most 80 lines, read by the desk and the help desk before any
+  code for it. (a) M3-clean: our films are the ones the owner REJECTED, so they cannot be the clean half; propose a clean half of films known to be
+  good (e.g. the tops' own copies, same small-copy road), and what that costs per run. (b) M5: options fixed BEFORE any new result - one call that
+  sees the hit and the flop together ("which wins in the first 3 seconds, and why"), more frames of the opening, a held-out set of pairs so a new
+  question is not tuned on the same 8 - each with its cost per run in looks and rupees from models.py's own prices (this run: 68 looks, Rs 155.85).
+  (c) The owner's own definition of calibrated is "ranks known top Shorts above known flops" (and above our rejected films); M5 asks more (a
+  channel's hit above the SAME channel's flop): set the two side by side, plainly, without choosing. (d) M4: the two tops' rows and the one
+  design top - what W1's lines will show on the next run, and what each outcome would mean.
+- END: the judge's own tests, test_v11_audit, test_s1j_workflow, plan_guard, gen_docs - green; ONE push; DUET/REPORT_JOB_32.md (at most 25 lines).
+NOT CHANGED: the BAR (filmjudge.py:20-22), the question text, the money stops (run_bound and the two in ask()), the clock stop, the set
+(whatifs/data/judge_set.json), calibrate.yml. STOP: USD 40 of the week's meter on this job.
+The desk then opens the pull request; no paid run follows until the desk and the help desk have read W3.
