@@ -53,7 +53,8 @@ def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
     from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
-    DOOR._put("JUDGE-QC", DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_qc_mend_15dec"})
+    from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
+    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]: DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_qc_mend_15dec"})
     spy = _writer(monkeypatch, first, fixes, mends); spy.update(voices=[], gates=[], paid=[])
     real_v = SH.voice
     def voice(sc, ep, wd, sub="voice"):
