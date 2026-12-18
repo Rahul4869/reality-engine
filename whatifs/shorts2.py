@@ -20,6 +20,10 @@ def _made(r):
     if "made" in r: return bool(str(r.get("made") or "").strip())
     return not str(r.get("status") or "").startswith(("HELD", "FAILED", MAKING, VOICE_WAITING))
 
+def d_made(rows=None):
+    """The form-D Shorts made so far (their rows; a Short held or crashed is none)."""
+    return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("format") or "") == "D" and _made(r))
+
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
 MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE its first paid call; how it ended is written over it (one row)
@@ -1756,6 +1760,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 log(f"Short {ep} ({fmt}) HELD at the short gate, not made, no picture paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in g["failed"][:4]), "WARN", ep)
                 if brk: LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
                 return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+            if fmt == "D":                                           # JOB 30 E5: a later form-D Short planned short of moving shots turns the maker of its figure-free pictures for the rest of the month - BEFORE they are priced and bought
+                from whatifs import looks as LK
+                LK.note_moving(pl, d_made(), now)
             est2 = est_inr(fmt, pl)                                  # v12 V2d: the plan exists - the exact seconds its clips will buy are known BEFORE any picture is paid
             if est2 > est + 0.05:
                 ok, why = G.extras_allowed(est2, kind=PU.kind(ep)) if brk else _budget_ok(est2)

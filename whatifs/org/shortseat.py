@@ -248,7 +248,7 @@ def script_issues(sc, fmt, last=()):
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
                                   "say what a thing DOES or looks like instead of its expert name")
-    sp = list(sh["problems"]); wlo, whi = int(lo * wps * 0.8), int(hi * wps)
+    sp = list(sh["problems"]); wlo, whi = FMT.word_band(fmt, wps, (0.8, 1.0)) if fmt in FMT.SHORTS else (int(lo * wps * 0.8), int(hi * wps))      # JOB 30 E5: form D - the film judge's words a second
     if sh["words"] < wlo or sh["words"] > whi: sp.append(f"the Short has {sh['words']} words, about {sh['words'] / wps:.0f} s of speech (format {fmt}: {lo:g} to {hi:g} s, about {wlo} to {whi} words)")
     if sp: out.append("THE SHAPE: " + "; ".join(sp) + ". No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length")
     if sights_on(fmt):                                                                                                   # PR14

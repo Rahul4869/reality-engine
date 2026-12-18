@@ -1,6 +1,6 @@
 """Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, re, threading
+import hashlib, json, math, os, re, threading
 from whatifs.core import S, store, channel_text
 
 # TIER 3 of the contract: the show's DEVICES. A format says for each one "must" (hard, holds the video), "advisory" (judged and reported, never holds) or
@@ -510,6 +510,21 @@ def short_len(key):
     lo = S("SHORT_MIN_S", float); hi = S(SHORTS[key]["max_s"], float) if key in SHORTS else lo
     return lo, max(lo, hi)
 
+def word_band(key, wps=None, near=(0.9, 0.85)):
+    """(fewest, most) words a Short of this format is written in. JOB 30 E5: a form with a pace of its own (D) AIMS AT THE FILM JUDGE'S WORDS A
+    SECOND (filmjudge.GATES["words_per_s"], read when asked - no copy kept): the counts that stay inside the format's seconds at EVERY pace the
+    judge passes - its shortest length spoken at the judge's fastest, to its longest spoken at the judge's slowest (lengths that leave no such
+    count: both at the middle of the judge's band). Any other format, as before: its seconds at `wps` (SHORT_WPS when None), drawn in by `near`."""
+    lo, hi = short_len(key)
+    if pace(key):
+        from whatifs import filmjudge as FJ
+        slow, fast = (float(x) for x in FJ.GATES["words_per_s"]); a, b = int(math.ceil(lo * fast - 1e-9)), int(hi * slow + 1e-9)
+        return (a, b) if a <= b else (int(lo * (slow + fast) / 2), int(hi * (slow + fast) / 2))
+    if wps is None:
+        from whatifs.org.shortseat import _wps
+        wps = _wps()
+    return int(lo * wps * near[0]), int(hi * wps * near[1])
+
 def scenes_cells(key):
     """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
     if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
@@ -673,9 +688,10 @@ def short_brief(key, hook="", avoid=(), title=""):
     from whatifs.data import AI_TELLS
     from whatifs.org.shortseat import _wps, hook_words
     lo, hi = short_len(key); wps = _wps(); by = S("SHORT_HOOK_BY_S", float)      # UPDATE 1 U12: SHORT_WPS
+    wlo, whi = word_band(key, wps)                                    # JOB 30 E5: form D's writer aims at the film judge's words a second
     hw = hook_words()      # T2 (job 26): the ONE hook number (shortseat.hook_words) - the brief, the one fix and the offline writer read it
     house = SHORT_HOUSE.format(hook=hw, by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
-                               wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
+                               wlo=wlo, whi=whi, tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     if hook and hook not in short_hooks(key): hook = short_hooks(key)[0]      # THIRD PR T9 (TO-c): a hook this format's writer cannot follow (verdict_first on A, B or C
     #                                                                       = the verdict twice, two endings) never reaches its brief: the format's own hook instead

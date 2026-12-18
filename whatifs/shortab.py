@@ -271,7 +271,9 @@ def plan(sc, tl, fmt):
     kind_s = LK.clip_s() if fmt == "D" else 0.0      # STAGE 1 D6: a form-D clip is its KIND's own seconds (cell SHORT_CLIP_KIND), never the clip market's
     back = kind_s or (float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S)
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
-    rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at) for i in range(len(edges))]
+    rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at, i) for i in range(len(edges))]      # (start, end, its beat)
+    if kind_s and rows and rows[0][1] - rows[0][0] > kind_s * SEAT.STRETCH_MAX + 1e-6:      # JOB 30 E5: A CLIP IS NEVER SLOWED PAST STRETCH_MAX - a first line longer than its clip may cover takes a SECOND shot instead (the clip at its own speed, then a new picture of the same scene)
+        a0, e0, _ = rows[0]; cut = round(a0 + kind_s, 2); rows[:1] = [(a0, cut, 0), (cut, e0, 0)]
     def bought(i): return kind_s or (float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S)
     def covered(i): return not kind_s or rows[i][1] - rows[i][0] <= kind_s * SEAT.STRETCH_MAX + 1e-6      # D6: a clip of a fixed length is planned only where it covers its scene (played at most STRETCH_MAX slower); the first scene's is always paid
     from whatifs import governor as G
@@ -283,10 +285,10 @@ def plan(sc, tl, fmt):
     for x in order:
         if covered(x) and spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
     shots, stills = [], 0
-    for i, (a, e) in enumerate(rows):
+    for i, (a, e, bi) in enumerate(rows):
         if e - a < 0.05: continue
-        b = beats[i]
-        base = {"i": len(shots), "beat": i, "scene": i, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b),
+        b = beats[bi]; second = bool(shots) and shots[-1]["beat"] == bi      # E5: the second shot of a first line - its own picture of the same scene
+        base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b) + (SECOND_SHOT if second else ""),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
         if i in paid: n = kind_s or CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
@@ -296,7 +298,12 @@ def plan(sc, tl, fmt):
         shots.append({"i": len(shots), "beat": shots[-1]["beat"], "scene": shots[-1]["scene"], "type": "kling", "src": "loop", "loop": True, "start": shots[-1]["end"], "end": total,
                       "picture": shots[0]["picture"], "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "label": shots[-1]["label"], "role": shots[-1]["role"],
                       "slow": round(max(1.0, ln / max(0.1, min(ln, float(shots[0]["buy"] or 1)))), 4)})
-    scenes = [{"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"]} for s in shots if s.get("src") != "loop"]
+    scenes = []
+    for s in shots:                                                 # one scene a BEAT: a first line in two shots (E5) is still one scene
+        if s.get("src") == "loop": continue
+        if scenes and scenes[-1].pop("_beat") == s["beat"]: scenes[-1].update(end=s["end"], _beat=s["beat"]); continue
+        scenes.append({"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"], "_beat": s["beat"]})
+    if scenes: scenes[-1].pop("_beat", None)
     sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = paced(shots, fmt, total) if f.get("pace") else views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views (D6: a form with a pace of its own - at that pace)
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
             "sounds": sounds,      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
@@ -307,6 +314,7 @@ def plan(sc, tl, fmt):
                if f.get("ending") == "next_day" else {}), **kept_name(sc, f)}      # LOOK G19: the Short's own short name for its kept line (cell on only)
 
 
+SECOND_SHOT = ", seen closer and from another side"      # JOB 30 E5: what the second shot of a long first line adds to its scene's picture words
 VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
 VIEW_ZOOM_MAX = 1.6
 
@@ -376,6 +384,9 @@ def pace_report(pl, fmt):
     told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
     if told and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):
         p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
+    from whatifs.org import shortseat as SEAT
+    slow = max((float(s.get("slow") or 1.0) for s in shots if s.get("type") == "kling"), default=1.0)      # JOB 30 E5: a clip is never slowed past STRETCH_MAX (30%) - held here, before any picture is paid
+    if slow > SEAT.STRETCH_MAX + 1e-3: p.append(f"a clip is played {(slow - 1) * 100:.0f}% slower than it was made (never more than {(SEAT.STRETCH_MAX - 1) * 100:.0f}%)")
     return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p}
 
 

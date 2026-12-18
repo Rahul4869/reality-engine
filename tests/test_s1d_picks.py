@@ -6,7 +6,7 @@ from whatifs.org import levers as LV, strategy as STR
 CARD = {"SHORT_LOOK": ("A", "B"),
         "SHORT_CLIP_KIND": ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_omni_720_3s"),
         "SHORT_VOICE_D": {"voice_el_v4": ("Chris", "Brian", "Liam", "Will", "Eric", "George"), "voice_google": ("Puck", "Fenrir")}}
-PICKS = {"SHORT_LOOK": "B", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_VOICE_D": "voice_el_v4|Chris"}      # what stage 1 ships, until his eye and ear have picked
+PICKS = {"SHORT_LOOK": "B", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_VOICE_D": "voice_el_v4|George"}      # what stage 1 ships: HIS picks of 18 Dec 2026 (JOB 30 E5: the voice was the card's first, Chris, until his ear picked George)
 
 
 def test_the_three_picks_are_cells_with_their_sample_values(setting, tmp_path):

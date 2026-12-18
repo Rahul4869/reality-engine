@@ -973,6 +973,8 @@ def learn():
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
+    try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
+    except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1326,6 +1328,30 @@ def clipprice_upgrade(st):
     set_setting("CLIPPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("T24a: the hero clip price moved to fal's true price: " + ", ".join(done))
     return done
+
+LADDER_LIVING_OLD, LADDER_LIVING_NEW = 0.10, 0.175      # the living HeyGen rung of MODEL_LADDERS: 5 s at the old 768p figure, and at fal's true price (T24a: 5 x 0.035)
+
+def ladderprice_upgrade(st):
+    """JOB 30 E5, ONE time (the way T24a's clipprice_upgrade moves a cell): the living rung of the clip model CLIPPRICE_ID in his live MODEL_LADDERS
+    cell moves from 0.10 to 0.175 - the Steward writes a rung's price into PRICE_LIVING_USD when it switches to it (steward.switch), so an old rung
+    would count a living clip under fal's price again. Only where the rung still holds 0.10; every other rung and role kept. A rung with another
+    figure UNDER the true price is left and named in ONE WARN line. Stamped; never runs twice."""
+    if str(S("LADDERPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "MODEL_LADDERS" in have:
+        try: lad = json.loads(have["MODEL_LADDERS"])
+        except Exception: lad = None
+        rungs = [e for e in (lad.get("living") or []) if isinstance(e, dict) and e.get("id") == CLIPPRICE_ID] if isinstance(lad, dict) else []
+        for e in rungs:
+            try: v = float(e.get("usd"))
+            except (TypeError, ValueError): v = None
+            if v == LADDER_LIVING_OLD: e["usd"] = LADDER_LIVING_NEW; done.append("MODEL_LADDERS")
+            elif v is None or v < LADDER_LIVING_NEW: log(f"JOB 30 E5: the living rung {CLIPPRICE_ID} of MODEL_LADDERS holds {e.get('usd')!r}, not the old {LADDER_LIVING_OLD:g} and under the true {LADDER_LIVING_NEW:g}: left as it is - read its page", "WARN")
+        if done: set_setting("MODEL_LADDERS", json.dumps(lad))
+    set_setting("LADDERPRICE_FLIPS_DONE", iso() + " " + (",".join(done[:1]) or "none"))
+    if done: log(f"JOB 30 E5: the living rung of {CLIPPRICE_ID} is priced at fal's true price (USD {LADDER_LIVING_NEW:g} a 5 s clip, was {LADDER_LIVING_OLD:g})")
+    return done[:1]
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
 # the cell still holds the old default (a value the owner typed is never touched).
@@ -2246,6 +2272,8 @@ def setup():
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
+    try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
+    except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

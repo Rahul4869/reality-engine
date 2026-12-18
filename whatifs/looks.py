@@ -25,7 +25,49 @@ def card():
 
 def look(): return str(S("SHORT_LOOK") or "").strip()
 
-def plain_kind(): return str(S("SHORT_PLAIN_KIND") or "").strip()
+FIRST_D = 3                                      # JOB 30 E5, E7, E8: the FIRST form-D Shorts - one an India day after a Resume, each sent to him with its sound before it is public; their count of moving shots turns no maker
+YIELD_KIND = "pic_plain"                         # ... and the maker the shots without the figure come from once a later Short is short of motion
+
+def _by_month(cell):
+    """{YYYY-MM: value} of a cell written as JSON by month; {} when it is empty or unreadable (the plain cell then stands alone)."""
+    try: d = json.loads(str(S(cell) or "").strip() or "{}")
+    except ValueError: return {}
+    return {str(k): v for k, v in d.items()} if isinstance(d, dict) else {}
+
+def plain_kind(now=None):
+    """JOB 30 E5 (his pick, by date): the maker of a form-D picture WITHOUT the figure. A kind he typed in SHORT_PLAIN_KIND wins. While that cell
+    holds its shipped value: pic_plain from the moment a form-D Short after the first FIRST_D was planned short of moving shots, to the end of
+    that month (SHORT_PLAIN_SINCE, written by note_moving); else the month's entry of SHORT_PLAIN_BY_MONTH (January 2027: pic_plain); else the cell
+    (pic_google: December 2026, and from 1 February 2027). An entry that names no maker is not followed: the cell stands."""
+    from whatifs.core import DEFAULTS, now_utc
+    cell = str(S("SHORT_PLAIN_KIND") or "").strip()
+    if cell != DEFAULTS["SHORT_PLAIN_KIND"][0]: return cell
+    mk = (now or now_utc()).strftime("%Y-%m")
+    if str(S("SHORT_PLAIN_SINCE") or "").strip()[:7] == mk: return YIELD_KIND
+    dated = str(_by_month("SHORT_PLAIN_BY_MONTH").get(mk) or "").strip()
+    return dated if dated in PLAIN_KINDS else cell
+
+def moving_shots(pl):
+    """The shots of a plan that show a paid clip moving (its first view, its later views, the loop): what he sees move, counted as the film judge
+    counts shots - a view is a shot."""
+    return sum(1 for s in (pl or {}).get("shots") or [] if isinstance(s, dict) and s.get("type") == "kling")
+
+def note_moving(pl, made_before, now=None):
+    """JOB 30 E5: asked once a form-D Short, on its plan, BEFORE its first picture is bought. In a month with an entry in SHORT_PLAIN_UNDER_MOVING
+    (December 2026: 12) a Short after the first FIRST_D (`made_before` = the form-D Shorts made before this one) planned with fewer moving shots
+    than the entry writes SHORT_PLAIN_SINCE - from then to the month's end the shots without the figure come from YIELD_KIND, this Short's own
+    included (plain_kind): the month's money is short of motion, and the dearer maker gives way before more motion does. Written once a month;
+    returns the count when it wrote, else None."""
+    from whatifs.core import now_utc, iso, set_setting, log
+    if str((pl or {}).get("format") or "") != "D" or int(made_before) < FIRST_D: return None
+    t = now or now_utc(); mk = t.strftime("%Y-%m")
+    try: least = int(_by_month("SHORT_PLAIN_UNDER_MOVING").get(mk) or 0)
+    except (TypeError, ValueError): least = 0
+    n = moving_shots(pl)
+    if least <= 0 or n >= least or str(S("SHORT_PLAIN_SINCE") or "").strip()[:7] == mk: return None
+    set_setting("SHORT_PLAIN_SINCE", f"{iso(t)} {n} moving shots (under {least})")
+    log(f"form D: a Short is planned with {n} moving shots (under {least}) - to the end of {mk} the pictures without the figure come from {YIELD_KIND}")
+    return n
 
 def clip_kind(): return str(S("SHORT_CLIP_KIND") or "").strip()
 
