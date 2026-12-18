@@ -457,7 +457,7 @@ def test_join_the_voice_need_counts_a_whole_story_only_as_the_plan_carries_it(se
     stories the month's plan carries. C at 0 (as it ships) = the figure before C; at 165 s for every Short, no sound piece of a new mood was bought."""
     from whatifs import eleven as EL, governor as G
     shipped(setting, monkeypatch); mix(setting, 42, 25, 0); setting("SHORTS_PER_MONTH", "12"); forget()
-    k = EL.usd_1k(EL.model_id()) / 1000.0; top = max(FMT.short_len(f)[1] for f in FMT.SHORTS if f != "C"); c_s = FMT.short_len("C")[1]
+    k = EL.usd_1k(EL.model_id()) / 1000.0; top = max(FMT.short_len(f)[1] for f in FMT.SHORTS if f not in ("C", "D")); c_s = FMT.short_len("C")[1]
     sh = 12 - SH.made_this_month(); lg = max(0, G.max_long_videos() - G.long_videos_this_month()); base = lg * EL.chars(core.S("RUNTIME_MAX_SEC", float)) * k
     assert top == FMT.short_len("B")[1] == 64 and c_s == 165 and sh > 0
     before = sh * EL.chars(top) * k + base

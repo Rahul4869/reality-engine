@@ -31,3 +31,15 @@ def test_the_one_time_job_sets_d_to_100_once(setting):
     assert FMT.short_shares() == {"D": 100} and core.S("STAGE1_D_DONE").strip()
     setting("SHORT_SHARE_A", "10"); setting("SHORT_SHARE_D", "60")                      # a share moved later (by the learner or by him) stays
     assert MG.stage1_form_d(st) == [] and FMT.short_shares() == {"A": 10, "D": 60}
+
+
+def test_the_voice_need_counts_form_d_only_by_the_share_the_plan_makes(setting):
+    """Form D at 0 (as it ships) leaves the month's voice need as it was before D; at 100 every Short still to make is counted at D's longest."""
+    from whatifs import eleven as EL, governor as G, shorts2 as SH
+    for k, v in (("S1", 0), ("S2", 0), ("S3", 0), ("A", 50), ("B", 50), ("C", 0)): setting("SHORT_SHARE_" + k, str(v))
+    setting("SHORTS_PER_MONTH", "12")
+    k = EL.usd_1k(EL.model_id()) / 1000.0; sh = 12 - SH.made_this_month(); lg = max(0, G.max_long_videos() - G.long_videos_this_month())
+    base = lg * EL.chars(core.S("RUNTIME_MAX_SEC", float)) * k
+    assert abs(EL.voice_need_usd() - (sh * EL.chars(FMT.short_len("B")[1]) * k + base)) < 1e-9          # D at 0: B's 64 s, as before form D
+    setting("SHORT_SHARE_A", "0"); setting("SHORT_SHARE_B", "0"); setting("SHORT_SHARE_D", "100")
+    assert abs(EL.voice_need_usd() - (sh * EL.chars(75.0) * k + base)) < 1e-9                           # D at 100: its own 75 s
