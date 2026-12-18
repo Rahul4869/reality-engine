@@ -1,7 +1,10 @@
 {
- "card_id": "k12-nofigure-plain-1",
- "step": "r1s1",
- "prev_runs": [],
+ "card_id": "k12-tornado-overpass-1",
+ "step": "r2",
+ "prev_runs": [
+  "50242251003",
+  "50243091564"
+ ],
  "items": [
   {
    "key": "P.plain1",
@@ -47,6 +50,66 @@
    "key": "P.goog5",
    "kind": "pic_google",
    "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. A silver family car stopped on the shoulder of a highway with its driver's door open and hazard lights on, a tornado crossing the fields a short way behind it, dust rolling over the road."
+  },
+  {
+   "key": "V1.fig3",
+   "kind": "pic_google",
+   "refs": [
+    "sheet_B"
+   ],
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Close on his face and shoulders from slightly below: eyes wide, looking up and to the right at something huge out of frame, his hair and shirt pulled sideways by the wind, dust in the air, a dark storm sky behind him; figure about 60% of the frame."
+  },
+  {
+   "key": "V1.fig4",
+   "kind": "pic_google",
+   "refs": [
+    "sheet_B"
+   ],
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Side view: the figure running hard from left to right along a highway shoulder, away from a silver car standing with its door open; a tornado behind the car across the fields; low gold light; figure about 35% of the frame."
+  },
+  {
+   "key": "V1.fig5",
+   "kind": "pic_google",
+   "refs": [
+    "sheet_B"
+   ],
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. From behind and above his shoulder: the figure standing at the open mouth of the gap under a concrete highway overpass, one hand on the concrete wall, facing a tornado that fills the sky ahead; figure about 40% of the frame."
+  },
+  {
+   "key": "clip.heygen.V1#2",
+   "kind": "clip_heygen_768_5s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1"
+  },
+  {
+   "key": "clip.h3max.V1#2",
+   "kind": "clip_h3max_768_3s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "clip.heygen.V1b",
+   "kind": "clip_heygen_768_5s",
+   "text": "He lies flat and still, face down, hands clasped over the back of his head; the grass around him is whipped flat in one direction and leaves, grit and small branches race over him; his shirt ripples in the wind. The camera stays directly above and completely still.",
+   "start": "V1.fig2"
+  },
+  {
+   "key": "clip.h3max.V1b",
+   "kind": "clip_h3max_768_3s",
+   "text": "He lies flat and still, face down, hands clasped over the back of his head; the grass around him is whipped flat in one direction and leaves, grit and small branches race over him; his shirt ripples in the wind. The camera stays directly above and completely still.",
+   "start": "V1.fig2",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "clip.h3turbo.V1b",
+   "kind": "clip_h3turbo_768_3s",
+   "text": "He lies flat and still, face down, hands clasped over the back of his head; the grass around him is whipped flat in one direction and leaves, grit and small branches race over him; his shirt ripples in the wind. The camera stays directly above and completely still.",
+   "start": "V1.fig2"
   }
  ]
 }
