@@ -9,8 +9,9 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="${FINISH_BORROWED_HOME:-$HOME/.cache/finish_borrowed}"
 fail() { echo "setup failed: $1"; exit 1; }
-mkdir -p "$DEST" && DEST="$(cd "$DEST" && pwd)"
-case "$DEST/" in "$(cd "$SRC/../.." && pwd)"/*) fail "the folder must be outside the repository: $DEST";; esac
+DEST="$(realpath -m "$DEST")"
+case "$DEST/" in "$(cd "$SRC/../.." && pwd -P)"/*) fail "the folder must be outside the repository: $DEST";; esac
+mkdir -p "$DEST"
 T0=$(date +%s)
 MB0=$(du -sm "$DEST" | cut -f1)
 cp "$SRC/package.json" "$SRC/package-lock.json" "$SRC/camera_track.mjs" "$DEST/"
