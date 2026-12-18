@@ -7,8 +7,8 @@
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
 from __future__ import annotations
-import hashlib, json, os, re, statistics, subprocess, sys, tempfile
-from whatifs.core import S, log, iso, store, FAKE, scrub
+import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
+from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
 
 # ---- THE CODE GATES: the table of the design's section 5.1, exactly (a gate is never wider than this) ---------------------------------------------
 GATES = {"length_s": (45.0, 75.0), "median_shot_s": (1.3, 1.9), "longest_shot_s": (None, 6.7), "third_rate_per_10s": (3.5, None),
@@ -22,6 +22,7 @@ BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code 
 MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
+CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
 PLANT_KINDS = ("text", "slate", "fade")
 PLANTED = 10               # the most plants: each film of ours gets each kind once, in film order (finding 6: distinct observations only)
 LOOK_ROLE = "gem_pro"      # the strongest model that takes a video; the role, never a model name
@@ -30,6 +31,7 @@ SECONDS = 75               # the first seconds an address read asks for: the top
 LONG_SECONDS = 180         # ... and for the changed-design top (design_tops), the one film that runs longer
 SET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "judge_set.json")
 FEATURE, STAGE = "judge_calibrated", "public_door"      # THE ROW both sides agree on (Feature_Ledger)
+COST_MARK = "advisor:film_judge"      # every cost row of the run starts with a GROWTH_ITEMS prefix: the door let the run through the growth allowance, its spend is counted there
 FLOOR_FROM, FLOOR_TO = "2026-12-01", "2026-12-17"      # OUR films: every Specials row made in these days that has a master file
 
 QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer ONLY with this JSON: {"opening_act": "yes|partly|no (in the first 3 seconds does something happen that makes you want the next second)", '
@@ -39,11 +41,18 @@ QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer O
             '"score": <0 to 10: would you watch to the end and again>, "why": "<one short sentence>"}')
 SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
 
+def _model():
+    """The model id behind LOOK_ROLE now (the Models tab: models.model); "" when it cannot be read - a version no pass was written under."""
+    from whatifs import models as M
+    try: return str(M.model(LOOK_ROLE) or "")
+    except Exception: return ""
+
 def version():
-    """12 hex digits of everything that makes the judge THIS judge: the gate table, the bar, the question, the role, the caps and the set. A change of any is unproven."""
+    """12 hex digits of everything that makes the judge THIS judge: the gate table, the bar, the question, the role AND the model behind it, the caps and the set.
+    A change of any is unproven."""
     try: raw = open(SET_PATH, "rb").read()
     except OSError: raw = b""
-    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS], sort_keys=True, default=str).encode()
+    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -59,6 +68,7 @@ def _duration(path):
 
 def _cuts(path):
     r = _ff(["-i", str(path), "-an", "-vf", f"select='gt(scene,{SCENE_T})',showinfo", "-f", "null", "-"])
+    if r.returncode != 0: raise RuntimeError(f"the cuts could not be read (ffmpeg {r.returncode}): {r.stderr[-200:]}")      # no cut read is never 'one long shot'
     return sorted(float(m) for m in re.findall(r"pts_time:([0-9.]+)", r.stderr))
 
 def _frame0(path):
@@ -66,10 +76,11 @@ def _frame0(path):
     return float(SEAT.light_of(path)["luma"])
 
 def _ends_in_fade(path, dur):
-    """True when the picture's brightness runs down to the end: the last frame is far darker than the film's usual and it was brighter just before."""
+    """True when the picture's brightness runs down to the end: the last frame is far darker than the film's usual and it was brighter just before.
+    None when it could not be read (fewer than 8 values): code_gates fails None, M2 never counts it."""
     r = _ff(["-i", str(path), "-an", "-vf", "fps=4,signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"])
     ys = [float(v) for v in re.findall(r"YAVG=([0-9.]+)", r.stderr)]
-    if len(ys) < 8: return False
+    if len(ys) < 8: return None
     usual, last, before = statistics.median(ys), ys[-1], max(ys[-6:-1])
     return usual >= 40.0 and last <= 0.35 * usual and before > last * 1.4
 
@@ -81,7 +92,7 @@ def measures(path, script=""):
     words = len(re.findall(r"\S+", str(script or "")))
     return {"length_s": round(dur, 2), "cuts": len(cuts), "median_shot_s": round(statistics.median(shots), 2), "longest_shot_s": round(max(shots), 2),
             "third_rate_per_10s": rates, "first_change_s": round(cuts[0] if cuts else dur, 2), "last_shot_s": round(shots[-1], 2),
-            "frame0_light": round(_frame0(path), 1), "fade": bool(_ends_in_fade(path, dur)), "words_per_s": round(words / dur, 2) if script else None}
+            "frame0_light": round(_frame0(path), 1), "fade": _ends_in_fade(path, dur), "words_per_s": round(words / dur, 2) if script else None}
 
 def code_gates(m):
     """The names of the gates a film's numbers fail (a number that is missing fails its gate: a check that could not look is not a pass)."""
@@ -161,6 +172,11 @@ def _worst_inr(seconds):
     except Exception: pin, pout = S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     tin = float(seconds or LONG_SECONDS) * S("STRANGER_VIDEO_TOK_S", float) + (len(SYSTEM) + len(QUESTION)) // 3
     return (tin * float(pin) + (ANSWER_TOK + THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+
+def _started():
+    """When the job started (JUDGE_T0, epoch seconds, written by calibrate.yml's first step), else now (the run's own start: it is asked once, as the run starts)."""
+    try: return float(os.environ.get("JUDGE_T0") or time.time())
+    except ValueError: return time.time()
 
 def _spent_inr():
     from whatifs import models as M
@@ -276,7 +292,7 @@ def verdict(m1res, marks):
 def write_row(form, status, mark, marks_text, rupees, why="", **extra):
     """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise ''].
     extra = the run's own counts (ours_found, ours_read, m5_opening_picks), into the evidence as they are."""
-    ev = {"form": form, "version": version(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
+    ev = {"form": form, "version": version(), "model": _model(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
           "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON]}
     if why: ev["why"] = str(why)[:160]
     ev.update(extra)
@@ -301,12 +317,15 @@ def road_record(runs, ids):
 def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
     log(f"film judge: stopped - {why}", "WARN"); return write_row(form, "fail", mark, marks or {}, rupees, why, **extra)
 
-def _tell(row):
+def _tell(row, looked=0):
+    """His one line: 'was checked' only when the run looked at a film (looked = its calls); a stop before any look says 'was not checked' and why. Keyed by
+    the run (GITHUB_RUN_ID, else the row's time), so a second run's line is its own row, never swallowed by an earlier one still open."""
     ev = json.loads(row["evidence"])
     text = (f"The film judge was checked: it passed ({ev['mark']} is its mark)." if row["status"] == "pass"
-            else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does.")
+            else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does." if looked
+            else f"The film judge was not checked: {ev.get('why')}. Nothing new is made or posted until it is.")
     try:
-        from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"])
+        from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"], dedupe_key=f"advisor|{row['episode_id']}|{ev.get('run') or row['ts']}")
     except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
 
 def calibrate(form="D", now=None, work=None):
@@ -325,28 +344,31 @@ def calibrate(form="D", now=None, work=None):
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
         return _tell_ret(_stop(form, "the money door said no"))
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
-    tally = {"spent": 0.0}
-    try: return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally))
+    tally = {"spent": 0.0, "calls": 0}
+    try:
+        with cost_mark(COST_MARK): return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally), tally["calls"])
     except Exception as e:
         log(f"film judge: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the run broke (the reason is in the run log)")
-        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]))
+        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]), tally["calls"])
 
 def _paid_run(form, js, tops, r1, ours, work, tally):
     """The paid part of calibrate (after the three free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks."""
     from whatifs import publish as P, stranger as ST
     spent, calls, dearest = 0.0, 0, 0.0
-    plan_calls = None
+    plan_calls, t0 = None, _started()
     first = {"address": [], "file": []}          # the first 3 looks of each road: all three void = Google refuses that road, and the run stops there
     class _Money(Exception): pass
     class _Void(Exception): pass
+    class _Time(Exception): pass
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
         if that was more) stays within CALIB_MOST_INR, else the run stops before it."""
         nonlocal spent, calls, dearest
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
+            if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
             if spent + max(_worst_inr(secs), dearest) > CALIB_MOST_INR:
                 raise _Money(f"the most one more look can cost would take the run past Rs {CALIB_MOST_INR:.0f} - stopped before {what}")
-            _VOID["why"] = ""; a = look(src, secs); c = _spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent
+            _VOID["why"] = ""; a = look(src, secs); c = _spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
             if a is not None or _VOID["why"] != "transport": break
         road = "file" if os.path.isfile(str(src)) else "address"
         if len(first[road]) < 3:
@@ -385,6 +407,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
             runs.append(R)
     except _Money as why:
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
+    except _Time as why:
+        return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
@@ -397,10 +421,18 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
     return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)
 
-def _tell_ret(row):
-    _tell(row); return row
+def _tell_ret(row, looked=0):
+    _tell(row, looked); return row
 
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
-    if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
-        row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); print(row["status"], row["evidence"]); sys.exit(0 if row["status"] == "pass" else 1)
-    print("usage: python -m whatifs.filmjudge calibrate [form]"); sys.exit(2)
+    import signal
+    from whatifs.cli import _on_stop
+    from whatifs.core import flush_costs, flush_log
+    signal.signal(signal.SIGTERM, _on_stop); signal.signal(signal.SIGINT, _on_stop)      # a cancel or GitHub's time limit: the spend and the log are written first, as every cli job
+    code = 2
+    try:
+        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
+            row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); print(row["status"], row["evidence"]); code = 0 if row["status"] == "pass" else 1
+        else: print("usage: python -m whatifs.filmjudge calibrate [form]")
+    finally: flush_costs(); flush_log()      # the cost rows (core: 6 rows or 45 s) and the run log lines (40) still buffered reach Cost_Log and Run_Log
+    sys.exit(code)

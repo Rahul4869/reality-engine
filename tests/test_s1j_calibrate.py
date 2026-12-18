@@ -297,3 +297,53 @@ def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, t
     monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0)
     row = rig.run(); ev = json.loads(row["evidence"])
     assert ev["why"].startswith("money") and rig.n == 2, (ev, rig.n)          # Rs 5 a look so far, but one more could cost Rs 12.2: 10 + 12.2 > 20 - the third is never bought
+
+def test_the_run_stops_itself_before_the_jobs_time_runs_out(monkeypatch, tmp_path):
+    """Finding 14: no look starts CLOCK_STOP_S (100 minutes) after the job started (JUDGE_T0, written by the workflow's first step): the run writes 'fail'
+    with why 'time' and what was looked at, inside the job's 120 minutes - a look in flight (600 s at most) and the row still fit."""
+    import time
+    assert FJ.CLOCK_STOP_S == 100 * 60
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("JUDGE_T0", str(time.time() - 101 * 60))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 66 not made" in ev["why"] and rig.n == 0, ev
+    core.store().rows("Feature_Ledger").clear(); monkeypatch.setenv("JUDGE_T0", str(time.time()))
+    assert rig.run()["status"] == "pass"
+
+def test_a_new_model_behind_the_role_changes_the_version_and_the_row_names_it(monkeypatch, tmp_path):
+    """Finding 10: the model behind the role is part of the judge - when the Models tab moves the role to another model, a pass of the old one is unproven."""
+    monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); v = FJ.version()
+    monkeypatch.setattr(M, "model", lambda role: "pro-b" if role == FJ.LOOK_ROLE else None); assert FJ.version() != v
+    monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); assert FJ.version() == v
+    rig = Rig(monkeypatch, tmp_path); ev = json.loads(rig.run()["evidence"])
+    assert ev["model"] == "pro-a" and ev["version"] == v, ev
+
+def test_the_runs_spend_is_counted_in_the_growth_allowance_the_door_asked(monkeypatch, tmp_path):
+    """Finding 9: the door lets the Rs 600 through the growth allowance, so the run's spend is booked there - every cost row of the run carries a GROWTH_ITEMS
+    prefix (core.cost_mark) and the allowance's month total counts it; a second tap meets what is left."""
+    rig = Rig(monkeypatch, tmp_path); orig = rig.look
+    def booked(src, seconds=None): a = orig(src, seconds); core.cost("gemini_pro", "google", 100, 0.01, role=""); return a          # as models._gemini books a call
+    monkeypatch.setattr(FJ, "look", booked); rig.run(); core.flush_costs()
+    rows = core.store().rows("Cost_Log"); assert len(rows) == rig.n and all(str(r.get("role")).startswith("advisor:film_judge:") for r in rows), rows[:2]
+    assert G.month_spend_of(G._prefixes("GROWTH_ITEMS")) == pytest.approx(sum(float(r["inr"]) for r in rows)) and float(rows[0]["inr"]) > 0
+    core.cost("gemini_pro", "google", 100, 0.01, role=""); core.flush_costs(); assert core.store().rows("Cost_Log")[-1]["role"] == ""          # outside the run: no mark
+
+def test_each_run_tells_its_own_line_and_a_stop_that_looked_at_nothing_says_not_checked(monkeypatch, tmp_path):
+    """Finding 8: each run's line is its own row (keyed by the run), never swallowed by an earlier run's line still open; a stop that looked at nothing
+    (M1, too few films, the money door, a copy that cannot be read) says 'was not checked', never 'was checked'."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("GITHUB_RUN_ID", "101")
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "no")); rig.run()
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok")); monkeypatch.setenv("GITHUB_RUN_ID", "102"); rig.run()
+    said = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "advisor"]
+    assert len(said) == 2 and said[0].startswith("The film judge was not checked: the money door said no.") and said[1].startswith("The film judge was checked: it passed"), said
+
+def test_the_entry_writes_its_costs_and_log_before_it_exits_and_catches_a_cancel(monkeypatch):
+    """Finding 5: `python -m whatifs.filmjudge calibrate D` writes every cost row and log line still buffered before it exits, and a cancel or GitHub's
+    time limit (SIGTERM / SIGINT) writes them first through the handler every job of cli has (cli._on_stop)."""
+    import runpy, signal, sys, time
+    from whatifs import cli
+    got = {}; monkeypatch.setattr(signal, "signal", lambda s, h: got.__setitem__(s, h)); monkeypatch.setattr(sys, "argv", ["filmjudge", "calibrate", "D"])
+    core._last_cost_flush[0] = time.time(); core.cost("gemini_pro", "google", 1, 0.01, role="x"); assert core._cost_buf          # still in the buffer
+    with pytest.raises(SystemExit) as ex: runpy.run_module("whatifs.filmjudge", run_name="__main__")
+    assert ex.value.code == 1 and got.get(signal.SIGTERM) is cli._on_stop and got.get(signal.SIGINT) is cli._on_stop, got
+    assert not core._cost_buf and not core._logbuf and core.store().rows("Cost_Log")
+    assert any("film judge: stopped - fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))

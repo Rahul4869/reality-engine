@@ -51,3 +51,12 @@ def test_m1_holds_a_top_only_to_the_gates_it_has_a_value_for():
     tops[1]["recorded"]["words_per_s"] = 3.5; assert FJ.m1(tops)[:2] == (4, 6)
     tops[2]["recorded"]["fade"] = True; assert FJ.m1(tops)[:2] == (3, 6)
     assert set(FJ.code_gates(rec)) == {"third_rate_per_10s", "last_shot_s", "frame0_light", "words_per_s", "fade"}
+
+def test_a_check_that_could_not_look_never_passes(tmp_path):
+    """Finding 12: ffmpeg that could not read the film raises in _cuts (no cut read is never 'one long shot'); a fade test that read fewer than 8 values is
+    None (not read), never False (no fade) - so code_gates fails it and M2 never counts it as a measured number."""
+    bad = tmp_path / "x.mp4"; bad.write_bytes(b"not a film")
+    with pytest.raises(RuntimeError): FJ._cuts(bad)
+    assert FJ._ends_in_fade(bad, 10.0) is None
+    short = make_film(tmp_path / "short.mp4", 1.5, shot=0.5); m = FJ.measures(short, words(4))
+    assert m["fade"] is None and "fade" in FJ.code_gates(m) and "fade" not in FJ.failed_measured(m), m

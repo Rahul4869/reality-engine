@@ -38,6 +38,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       JUDGE_FORM: ${{ inputs.form }}
     steps:
+      - name: The judge's clock starts (it starts no look 100 minutes after this, inside the job's 120)
+        run: echo "JUDGE_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
@@ -47,6 +49,8 @@ jobs:
       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
+        with:
+          extra: fonts-dejavu-core
       - name: Python packages (the judge's own list)
         run: pip install -q -r tools/judge_requirements.txt
       - name: Calibrate the film judge

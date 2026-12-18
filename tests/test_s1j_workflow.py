@@ -23,3 +23,13 @@ def test_calibrate_holds_no_key_it_does_not_need():
 def test_calibrate_installs_the_judges_own_list():
     run = " ".join(str(s.get("run", "")) for s in WF["jobs"]["calibrate"]["steps"])
     assert "pip install -q -r tools/judge_requirements.txt" in run
+
+def test_the_runner_gets_the_font_the_text_plant_draws_with():
+    """Finding 17: without DejaVu the text plant silently draws a box, not words: the one bounded ffmpeg step installs fonts-dejavu-core (as brief.yml does)."""
+    step = [s for s in WF["jobs"]["calibrate"]["steps"] if s.get("uses") == "./.github/actions/ffmpeg"]
+    assert len(step) == 1 and "fonts-dejavu-core" in str((step[0].get("with") or {}).get("extra", "")).split(), step
+
+def test_the_jobs_clock_starts_before_anything_else():
+    """Finding 14: the job's first step writes its start (JUDGE_T0, seconds) for the judge's clock stop - the ffmpeg step alone may take 30 of the 120 minutes."""
+    first = WF["jobs"]["calibrate"]["steps"][0]
+    assert first.get("run", "").strip() == 'echo "JUDGE_T0=$(date +%s)" >> "$GITHUB_ENV"', first
