@@ -50,9 +50,9 @@ def test_a_clip_is_bought_in_whole_seconds_inside_the_models_shortest_and_longes
     hey, pix = CL.row(HEY), CL.row(PIX)
     assert [CL.secs(hey, s) for s in (0.4, 3.2, 5.0, 5.01, 9.99, 10.0, 14.2, 17)] == [5, 5, 5, 6, 10, 10, 15, 15]
     assert [CL.secs(pix, s) for s in (0.4, 1.0, 1.01)] == [1, 1, 2]
-    assert CL.usd_s(hey) == 0.02 and CL.usd_s(dict(hey, res="1080p")) == 0.06 and CL.usd_s(dict(hey, res="4k")) is None          # the price of a second is the price of the size the row BUYS
-    assert CL.usd(hey, 6.2) == pytest.approx(7 * 0.02) and CL.usd(CL.row(H3), 5) == pytest.approx(0.30) and CL.usd(CL.row(KLING), 5) == pytest.approx(0.42)
-    assert CL.buy(6.2)[1:] == (7, pytest.approx(0.14)) and CL.buy()[1] == CL.SCENE_S == 5 and CL.longest() == 10 and CL.hero_usd_s() == 0.02 and CL.paid_s(6.2, 3) == 21
+    assert CL.usd_s(hey) == 0.035 and CL.usd_s(dict(hey, res="1080p")) == 0.075 and CL.usd_s(dict(hey, res="4k")) is None          # the price of a second is the price of the size the row BUYS      # T24a of job 26: fal's page (read by the desk 17 Dec 2026): 0.035 at 768p, 0.075 at 1080p - was 0.02 / 0.06
+    assert CL.usd(hey, 6.2) == pytest.approx(7 * 0.035) and CL.usd(CL.row(H3), 5) == pytest.approx(0.30) and CL.usd(CL.row(KLING), 5) == pytest.approx(0.42)
+    assert CL.buy(6.2)[1:] == (7, pytest.approx(0.245)) and CL.buy()[1] == CL.SCENE_S == 5 and CL.longest() == 10 and CL.hero_usd_s() == 0.035 and CL.paid_s(6.2, 3) == 21
 
 def test_with_the_market_off_everything_is_as_before(setting):
     assert not CL.on() and CL.hero() is None and CL.buy(8.0) == (None, 5, 0.42) and CL.longest() == 6.5 and CL.hero_usd_s() == pytest.approx(0.084) and CL.paid_s(6.2, 3) == 15
@@ -128,13 +128,13 @@ def _doc(**props): return {"components": {"schemas": {"SomethingInput": {"proper
 def test_the_listing_is_read_for_what_a_program_can_know_and_its_price_is_never_taken(market, monkeypatch):
     writes = []; real_set = CL.set_setting; monkeypatch.setattr(CL, "set_setting", lambda k, v: (writes.append(k), real_set(k, v))[1])
     _listing(monkeypatch); rows = CL.refresh(); assert all(r["base"] == 0.07 and not r.get("stale") for r in rows)          # first sight: the listing's base price is KEPT beside the row
-    assert CL.usd_s(CL.row(HEY)) == 0.02 and json.loads(core.S("CLIP_MODELS"))[0]["base"] == 0.07 and writes == ["CLIP_MODELS"]      # ... and the price we estimate with is still the page's
+    assert CL.usd_s(CL.row(HEY)) == 0.035 and json.loads(core.S("CLIP_MODELS"))[0]["base"] == 0.07 and writes == ["CLIP_MODELS"]      # ... and the price we estimate with is still the page's
     before = core.S("CLIP_MODELS"); assert CL.refresh() and core.S("CLIP_MODELS") == before and writes == ["CLIP_MODELS"]      # nothing changed: the cell is not written again
     _listing(monkeypatch, price=lambda i: 0.14 if i == HEY else 0.07, status={PIX: "deprecated"}, ranks={"minimax h3 (768p)": 1150},
              schema={H3: _doc(first_frame={}, duration={"minimum": 5, "maximum": 12}, resolution={"enum": ["480P", "768P"]}),
                      H3MAX: _doc(image_url={}, duration={"minimum": 5, "maximum": 10}, resolution={"enum": ["480P", "1080P"]})})
     rows = {r["id"]: r for r in CL.refresh()}
-    assert "moved its base price from 0.07 to 0.14" in rows[HEY]["stale"] and CL.usd_s(rows[HEY]) == 0.02 and CL.issues(rows[HEY]) == []      # watched, never used
+    assert "moved its base price from 0.07 to 0.14" in rows[HEY]["stale"] and CL.usd_s(rows[HEY]) == 0.035 and CL.issues(rows[HEY]) == []      # watched, never used
     assert rows[PIX]["status"] == "deprecated" and rows[H3]["max_s"] == 12 and rows[H3]["elo"] == 1150 and rows[H3]["ranked"]
     assert "no field 'image_url'" in rows[H3]["schema"] and "size 768P is not offered" in rows[H3MAX]["schema"] and CL.issues(rows[H3]) and CL.issues(rows[H3MAX])
     _listing(monkeypatch, price=0.07); assert not {r["id"]: r for r in CL.refresh()}[H3].get("schema")                    # the schema is back: the row is eligible again
@@ -149,7 +149,7 @@ def test_schema_issues_reads_fields_sizes_and_clip_lengths():
 
 def test_the_weekly_review_switches_through_the_steward_once_and_tells_once_about_a_moved_price(market, setting, monkeypatch):
     _quiet(monkeypatch); _listing(monkeypatch); setting("FAL_HERO_MODEL", KLING); setting("PRICE_KLING_USD", "0.42")
-    out = CL.review(); assert out["pick"] == HEY and out["fits"] and core.S("FAL_HERO_MODEL") == HEY and core.S("PRICE_KLING_USD", float) == pytest.approx(0.10)
+    out = CL.review(); assert out["pick"] == HEY and out["fits"] and core.S("FAL_HERO_MODEL") == HEY and core.S("PRICE_KLING_USD", float) == pytest.approx(0.175)
     ch = core.store().rows("Model_Changes"); assert len(ch) == 1 and ch[0]["from"] == KLING and ch[0]["to"] == HEY and "picked by value" in ch[0]["why"]
     assert sum(1 for r in core.store().rows("Owner_Actions") if r["kind"] == "model_switch") == 1
     assert CL.review()["pick"] == HEY and len(core.store().rows("Model_Changes")) == 1                                    # the pick is the model in use: nothing happens twice
@@ -157,11 +157,11 @@ def test_the_weekly_review_switches_through_the_steward_once_and_tells_once_abou
     _listing(monkeypatch, price=lambda i: 0.2 if i == H3 else 0.07); CL.review(); CL.review()
     told = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "clip_price"]; assert len(told) == 1 and "MiniMax H3" in told[0]["text"] and "nothing was switched" in told[0]["text"]
     ck = [k for kind, k in keys if kind == "clip_price"]; assert len(ck) == 2 and ck[0] == ck[1] and H3 in ck[0]          # the message is keyed by the EVENT (the model and what moved): a repeat is the same message, dropped
-    setting("PRICE_KLING_USD", "0.33"); CL.review(); assert core.S("PRICE_KLING_USD", float) == pytest.approx(0.10)       # the price cell follows the row of the model in use
+    setting("PRICE_KLING_USD", "0.33"); CL.review(); assert core.S("PRICE_KLING_USD", float) == pytest.approx(0.175)       # the price cell follows the row of the model in use
 
 def test_the_weekly_scout_runs_the_review_and_no_longer_writes_the_listings_price_into_the_estimate(market, setting, monkeypatch):
     _quiet(monkeypatch); _listing(monkeypatch, price=0.14); setting("SCOUT_WEEKDAY", "0"); mon = dt.datetime(2026, 11, 16, 9, 0, tzinfo=dt.timezone.utc)
-    res = SC.weekly(mon); assert res["clips"]["pick"] == HEY and "price_check" not in res and core.S("PRICE_KLING_USD", float) == pytest.approx(0.10)
+    res = SC.weekly(mon); assert res["clips"]["pick"] == HEY and "price_check" not in res and core.S("PRICE_KLING_USD", float) == pytest.approx(0.175)
     assert "CL.review(now)" in inspect.getsource(SC.weekly) and "refresh()" in inspect.getsource(CL.review)
 
 def test_preflight_names_a_hero_model_that_left_or_changed(market, setting, monkeypatch):
@@ -195,7 +195,7 @@ def test_a_real_request_is_the_rows_request_and_its_cost_is_seconds_times_the_ro
     MD.animate("https://img", pic, "P", str(tmp_path / "o.mp4"), "EPM3", hero=True, seconds=6.2)
     assert sent == [(HEY, CL.args(CL.row(HEY), "https://img", "P", 6.2))] and sent[0][1]["duration"] == 7
     core.flush_costs(); row = next(r for r in core.store().rows("Cost_Log") if r["episode_id"] == "EPM3")
-    assert (row["item"], float(row["units"])) == ("hero_clip", 7.0) and float(row["inr"]) == pytest.approx(7 * 0.02 * core.S("USD_INR", float), abs=0.01)
+    assert (row["item"], float(row["units"])) == ("hero_clip", 7.0) and float(row["inr"]) == pytest.approx(7 * 0.035 * core.S("USD_INR", float), abs=0.01)
 
 def test_a_clip_of_another_shape_than_its_start_picture_is_a_failed_clip(market, monkeypatch, tmp_path):
     up = MD.fake_image(str(tmp_path / "up.png"), 90, 160, 3)
@@ -257,7 +257,7 @@ def test_a_long_video_about_a_promoted_short_is_its_own_kind(market, setting):
     lo = {l["key"]: l for l in CG.lines("long")}; la = {l["key"]: l for l in CG.lines("ladder")}; u = core.S("USD_INR", float)
     assert (lo["hero_clips"]["n"], la["hero_clips"]["n"]) == (20, 15) and (lo["start_frames"]["n"], la["start_frames"]["n"]) == (4, 3) and "hook_lab" in lo and "hook_lab" in la     # V4b step 0b (R2-F3) MOVED BY DESIGN: the ladder kind carries the lab's line as a ceiling
     assert lo["hero_clips"]["calls"] == {"clip_kling": 4} and la["hero_clips"]["calls"] == {"clip_kling": 3} and la["start_frames"]["calls"] == {"image_ref": 3}
-    assert CG.total(list(lo.values())) - CG.total(list(la.values())) == pytest.approx(5 * 0.02 * u + 0.067 * u, abs=0.02)     # V4b step 0b MOVED BY DESIGN: the lab's Rs 4 is in both kinds
+    assert CG.total(list(lo.values())) - CG.total(list(la.values())) == pytest.approx(5 * 0.035 * u + 0.067 * u, abs=0.02)     # V4b step 0b MOVED BY DESIGN: the lab's Rs 4 is in both kinds
     setting("LADDER_ON", "TRUE"); assert G.long_kind() == "long"                                    # nothing promoted yet: the next long video opens on its own pictures (an override)
     core.store().append("Ladder", [{"id": "SHK1", "premise": "p", "state": "PROMOTED"}, {"id": "OVR1", "state": "OVERRIDE", "by": "owner"}])
     assert G.long_kind() == "ladder" and G.full_episode_inr() == CG.total(list(la.values()))
@@ -282,7 +282,7 @@ def test_a_short_has_lines_of_its_own(market, setting, monkeypatch):
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
         assert L["writing"]["inr"] == core.S("REPLAN_SHORT_INR", float) and L["writing"]["calls"] == {"text:short_writer": core.S("SHORTS_VARIANTS", int) + 1}
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}
-    assert 100 < SH.est_inr("S1") < 110 and SH.est_inr("S2") > SH.est_inr("S1") > SH.est_inr("S3")      # the join (JOIN3 F2): was 90..100 (Rs 99.08); measured 106.1 = 99.08 + the stranger's look 3.69 + its hearing 3.32 - two paid calls of every Short (the MEND list's K11, K14, commit 8bec652; his item 623), nothing else moved
+    assert 140 < SH.est_inr("S1") < 155 and SH.est_inr("S2") > SH.est_inr("S1") > SH.est_inr("S3")      # the join (JOIN3 F2): was 90..100 (Rs 99.08); measured 106.1 = 99.08 + the stranger's look 3.69 + its hearing 3.32 - two paid calls of every Short (the MEND list's K11, K14, commit 8bec652; his item 623), nothing else moved; T24a of job 26: measured 147.7 = 106.1 + 28 hero seconds x USD 0.015 more a second (the true price): the door counts more, never less
     setting("CLIP_VALUE_ON", "FALSE"); setting("FAL_HERO_MODEL", KLING); setting("PRICE_KLING_USD", "0.42")
     monkeypatch.setattr(G, "short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - the dearer old clip bridges this month and its even cut now reaches S1 (25 s, 5 clips; pinned in tests/test_third_t9.py)
     old = {l["key"]: l for l in CG.lines("short", fmt="S1")}; assert old["hero_clips"]["n"] == 30 and old["hero_clips"]["calls"] == {"clip_kling": 6} and 287 < SH.est_inr("S1") < 302      # the join (JOIN3 F2): was 280..295 (Rs 292.5 on b2394b8); measured 299.5 = 292.5 + the stranger's look 3.69 + its hearing 3.32 (the MEND list's K11, K14, 8bec652), the band moved by those 7.01
@@ -356,7 +356,7 @@ def test_the_one_time_move_picks_the_model_and_marks_the_old_cells_once(market, 
     setting("V12V2D_MOVE_DONE", ""); setting("FAL_HERO_MODEL", KLING); setting("PRICE_KLING_USD", "0.42"); setting("LLM_EST_INR", "176")
     st.append("Settings", [{"key": "TTS_EST_INR", "value": "30", "note": "allowance per video for the voice"}])
     done = MG.v12v2d_upgrade(st); assert done == ["LLM_EST_INR", "TTS_EST_INR", "FAL_HERO_MODEL"], done
-    assert core.S("FAL_HERO_MODEL") == HEY and core.S("PRICE_KLING_USD", float) == pytest.approx(0.10) and core.S("LLM_EST_INR") == "170" and core.S("V12V2D_MOVE_DONE")
+    assert core.S("FAL_HERO_MODEL") == HEY and core.S("PRICE_KLING_USD", float) == pytest.approx(0.175) and core.S("LLM_EST_INR") == "170" and core.S("V12V2D_MOVE_DONE")
     tts = next(r for r in st.rows("Settings") if r["key"] == "TTS_EST_INR"); assert tts["value"] == "30" and tts["note"].startswith("RETIRED (v12 V2d)")
     assert [(r["from"], r["to"]) for r in st.rows("Model_Changes")] == [(KLING, HEY)] and any(r["kind"] == "model_switch" for r in st.rows("Owner_Actions"))
     setting("FAL_HERO_MODEL", KLING); setting("LLM_EST_INR", "176"); assert MG.v12v2d_upgrade(st) == [] and core.S("FAL_HERO_MODEL") == KLING      # never twice: his later choice stands

@@ -15,7 +15,7 @@ def test_the_shipped_months_plan_pays_the_hero_model(setting, drawn):
     assert {"look", "drawn_scenes", "hero_clips"} <= keys, keys       # the full-quality plan: look bar and drawn scenes are in the estimate
     pk = CL.choice(); line = G.line_usd_s()
     assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"], (line, pk and pk["why"])
-    assert line >= CL.usd_s(pk["row"]) and G.split()["fits"], (line, G.split())
+    assert line + 1e-9 >= CL.usd_s(pk["row"]) and G.split()["fits"], (line, G.split())
 
 @pytest.mark.parametrize("drawn", ["25", "force"])                     # 25 = shipped; force = the rehearsal's set-up (RUL-GJ2 J4-2: its one video forced into the arm, the month at the shipped share)
 def test_the_months_plan_still_pays_the_hero_model_when_the_voice_price_doubles(setting, monkeypatch, drawn):      # RUL-PR1C: tts_gemini.py:39 doubles the voice price on 1 Jan 2027
@@ -27,4 +27,4 @@ def test_the_months_plan_still_pays_the_hero_model_when_the_voice_price_doubles(
     setting("BUDGET_FLOOR_INR", core.DEFAULTS["BUDGET_FLOOR_INR"][0]); setting("BUDGET_CEILING_INR", core.DEFAULTS["BUDGET_CEILING_INR"][0])       # the tools join part B (h6): January at the SEED, the standing need (Rs 6,370: 4 long videos + 12 Shorts with every tool on pay the hero); JOIN4 had set his Rs 5,800 when the seed was 5350 and 8 Shorts. His live 5,800 with 12 Shorts is the budget card's case: tests/test_tools_partb_money.py
     assert TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     pk = CL.choice(); line = G.line_usd_s()
-    assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"] and line >= CL.usd_s(pk["row"]), (line, pk and pk["why"])
+    assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"] and line + 1e-9 >= CL.usd_s(pk["row"]), (line, pk and pk["why"])

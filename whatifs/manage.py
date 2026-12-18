@@ -950,6 +950,8 @@ def learn():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1271,6 +1273,29 @@ def v12v2c_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("V12V2C_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
+    return done
+
+CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
+CLIPPRICE_OLD = {"480p": 0.02, "768p": 0.02, "1080p": 0.06, "2k": 0.06}
+CLIPPRICE_NEW = {"480p": 0.02, "768p": 0.035, "1080p": 0.075, "2k": 0.075}      # fal's page, read by the desk on 17 Dec 2026
+
+def clipprice_upgrade(st):
+    """T24a of job 26 (F76), ONE time: the hero clip row's usd_s in his CLIP_MODELS cell and the two PRICE cells move to fal's true price, only where they
+    still hold the old figures (every other field and row kept). A row with other figures is left and told to the desk's log. Never runs twice."""
+    if str(S("CLIPPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "CLIP_MODELS" in have:
+        try: rows = json.loads(have["CLIP_MODELS"])
+        except Exception: rows = None
+        hey = [r for r in rows if isinstance(r, dict) and r.get("id") == CLIPPRICE_ID] if isinstance(rows, list) else []
+        if hey and hey[0].get("usd_s") == CLIPPRICE_OLD:
+            hey[0]["usd_s"] = dict(CLIPPRICE_NEW); set_setting("CLIP_MODELS", json.dumps(rows)); done.append("CLIP_MODELS")
+        elif hey: log(f"T24a: the {CLIPPRICE_ID} row of CLIP_MODELS holds other figures than the old ones ({json.dumps(hey[0].get('usd_s'))}): left as it is - read its page", "WARN")
+    for k in ("PRICE_KLING_USD", "PRICE_LIVING_USD"):
+        if have.get(k, "").strip() == "0.10": set_setting(k, "0.175"); done.append(k)
+    set_setting("CLIPPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("T24a: the hero clip price moved to fal's true price: " + ", ".join(done))
     return done
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
@@ -2173,6 +2198,8 @@ def setup():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
