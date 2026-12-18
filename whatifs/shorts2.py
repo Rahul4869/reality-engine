@@ -1848,27 +1848,37 @@ def _ev(e, n=150, tail=70):
     e = str(e); return e if len(e) <= n else e[:n - tail - 5].rstrip() + " ... " + e[-tail:].lstrip()
 
 FILE_MEND = "short_file_mend"        # JOB 24 B: the Cost_Log mark of a file mend's re-made pictures and clips and its second look (core.cost_mark)
-FILE_MEND_CHECKS = ("short_stranger",)    # JOB 24 B: the file holds a scene re-make can mend - the stranger named the scenes whose picture missed the voice or is deformed
+FILE_MEND_CHECKS = ("short_stranger", "short_scenes")    # JOB 24 B: the file holds a scene re-make can mend - the stranger named the scenes whose picture missed the voice or is deformed; T1b (job 26): the scenes check named a jump inside a scene
+SCENE_JUMP = re.compile(r"^\d+ scenes found on the file, the plan holds \d+ \((an unplanned jump at [\d.]+ s inside scene \d+)(, an unplanned jump at [\d.]+ s inside scene \d+)*\)$")      # T1b: shortab.scenes_report's words for a jump inside a scene
+PICTURE_ONE_SHOT = " One continuous view: no cut, flash or sudden change inside it."      # T1b: added at the END of a re-made picture's words when the scenes check found a jump inside its scene
 _FILE_MENDED = set()                 # JOB 24 B: the Short ids mended at the file in this job: one mend per id
 
 def _file_redo(gf, sg, pl):
     """JOB 24 B: {shot index: words for its new picture} - the shots to make again for a Short held at its finished file ONLY for checks of
     FILE_MEND_CHECKS, from the scenes the stranger named itself (mismatch: the picture does not show what the voice says; defects: a deformed face or
     hand, garbled text). A scene of a scenes format (A, B, C) is its own picture's shot (`scene`); else the n-th shot with a picture of its own. A shot
-    that continues a re-made one on its last frame is made again too (its start changed). {} = nothing a scene re-make can mend."""
+    that continues a re-made one on its last frame is made again too (its start changed). T1b (job 26): a scene the scenes check found a jump inside
+    is made again too, joined with the stranger's lists - only when every problem the check named is such a jump (a missing scene is not mended
+    here). {} = nothing a scene re-make can mend."""
     failed = [f for f, _ in (gf or {}).get("failed") or []]
     if not failed or any(f not in FILE_MEND_CHECKS for f in failed): return {}
     a = ((sg or {}).get("answer") or {}) if isinstance(sg, dict) else {}
     def nums(k): return sorted({int(str(x).strip()) for x in (a.get(k) if isinstance(a.get(k), list) else []) if str(x).strip().isdigit() and int(str(x).strip()) > 0})
-    mm, dd = nums("mismatch"), nums("defects")
-    if not mm and not dd: return {}
+    mm, dd = (nums("mismatch"), nums("defects")) if "short_stranger" in failed else ([], [])
     shots = pl.get("shots") or []; own = [s for s in shots if s.get("src") not in ("same", "loop")]
     scened = any("scene" in s for s in own)
+    jj = []                                                   # T1b (job 26): the scenes the scenes check found a jump inside - only when EVERY problem it named is such a jump
+    for f, ev in (gf or {}).get("failed") or []:
+        if f != "short_scenes": continue
+        parts = [x.strip() for x in str(ev).split("; ") if x.strip() and not x.strip().startswith("weakest planned cut")]
+        if not scened or not parts or not all(SCENE_JUMP.match(x) for x in parts): return {}
+        jj = sorted({int(k) for x in parts for k in re.findall(r"inside scene (\d+)", x) if int(k) > 0})
+    if not mm and not dd and not jj: return {}
     def of(n): return [s for s in own if s.get("scene") == n - 1] if scened else own[n - 1:n]
     redo = {}
-    for n in sorted(set(mm) | set(dd)):
+    for n in sorted(set(mm) | set(dd) | set(jj)):
         for s in of(n):
-            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + (PICTURE_NOT_CLEAN if n in dd else "")
+            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + (PICTURE_NOT_CLEAN if n in dd else "") + (PICTURE_ONE_SHOT if n in jj else "")
     for s in shots:                                        # a shot that starts on the frame a re-made clip ended on is made again with it
         if s.get("src") not in ("picture", "same", "loop") and int(s["i"]) not in redo and int(s["i"]) - 1 in redo: redo[int(s["i"])] = ""
     return redo
