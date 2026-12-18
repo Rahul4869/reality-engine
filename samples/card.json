@@ -1,0 +1,98 @@
+{
+ "card_id": "k12-tornado-overpass-1",
+ "step": "r1s2",
+ "prev_runs": [
+  "50242251003"
+ ],
+ "items": [
+  {
+   "key": "clip.heygen.V1",
+   "kind": "clip_heygen_768_5s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1"
+  },
+  {
+   "key": "clip.heygen.V2",
+   "kind": "clip_heygen_768_5s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V2.fig1"
+  },
+  {
+   "key": "clip.h3max.V1",
+   "kind": "clip_h3max_768_3s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "clip.h3turbo.V1",
+   "kind": "clip_h3turbo_768_3s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1"
+  },
+  {
+   "key": "clip.omni.V1",
+   "kind": "clip_omni_720_3s",
+   "text": "Leaves and grit stream fast through the gap past the crouched figure, his shirt and hair whipping in the wind; beyond the opening the tornado turns slowly in place, its debris ring circling its base. The camera stays low and completely still.",
+   "start": "V1.fig1",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "voice.el.chris",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Chris"
+  },
+  {
+   "key": "voice.el.brian",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Brian"
+  },
+  {
+   "key": "voice.el.liam",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Liam"
+  },
+  {
+   "key": "voice.el.will",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Will"
+  },
+  {
+   "key": "voice.el.eric",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Eric"
+  },
+  {
+   "key": "voice.el.george",
+   "kind": "voice_el_v4",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "George"
+  },
+  {
+   "key": "voice.g.puck",
+   "kind": "voice_google",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Puck"
+  },
+  {
+   "key": "voice.g.fenrir",
+   "kind": "voice_google",
+   "text": "If a tornado's coming, never hide under a bridge. Under there, the wind usually blows even faster. And you're a sitting target for everything it throws. Drive to a real shelter if you can. If you can't, lie flat in a ditch and cover your head. And the famous video where people survived under a bridge? They were only at the tornado's edge, and lucky.",
+   "voice": "Fenrir"
+  },
+  {
+   "key": "bed",
+   "kind": "music_1min",
+   "text": "Tense and urgent, about 100 beats a minute: low sustained strings, a deep pulsing synth bass and a fast ticking hi-hat, rising slowly with the wind; a short drop to near silence before the last two sentences, then one low hit. Always well under the voice."
+  }
+ ]
+}
