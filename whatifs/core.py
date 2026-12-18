@@ -649,7 +649,7 @@ DEFAULTS = {
  "TTS_ALIGN": ("auto", "how word timings are derived from Gemini audio: auto = CTC forced alignment when the aligner loads, else energy + syllable timing; energy = always the free method"),
  "PRICE_GEM_TTS_IN": ("0.5", "USD per million text input tokens, Gemini Flash TTS (Google list price Oct 2026; verify on ai.google.dev pricing)"),
  "PRICE_GEM_TTS_OUT": ("9", "USD per million AUDIO output tokens (25 tokens = 1 s of speech), Gemini Flash TTS; promotional 2026 rate"),
- "PRICE_GEM_TTS_OUT_2027": ("18", "the same rate from 1 Jan 2027 (reported doubling; verify); the code switches by itself on that date"),
+ "PRICE_GEM_TTS_OUT_2027": ("18", "the same rate from 1 Jan 2027 (Google's price page aistudio.google.com/docs/pricing, read by the desk 18 Dec 2026: 9.00 to 31 Dec 2026, then 18.00); the code switches by itself on that date"),
  "PRICE_GEM_TTS_IN_2027": ("1", "JOB 4B F2: USD per million text input tokens, Gemini Flash TTS, from 1 Jan 2027 (Google's price page read 11 Dec 2026: 0.50 to 1.00); the code switches by itself on that date, as it does for the output price"),
  "GEMINI_FUNDED_USD": ("0", "prepaid Gemini credit you have added (Tier 1, prepaid). Add here when you top up; 0 = not tracked"),
  "GEMINI_LOW_USD": ("3", "email a top-up reminder when the estimated Gemini credit left falls below this many dollars"),
