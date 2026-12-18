@@ -1,0 +1,121 @@
+"""JOB 28 J5: the run (offline, scripted answers): a judge that meets M1 to M6 writes pass with its mark; each way of missing writes fail; the row has the agreed form."""
+import copy, json, os, shutil
+import pytest
+from whatifs import filmjudge as FJ, governor as G, publish as P, core, models as M
+from tests.s1j_kit import make_film, GOOD
+
+TOPS = ["9_WNQtFkz3U", "jXH8kEj7Lks", "T2IXHs8UKd0", "hzKoTQZznos", "GNI6NRZRIes", "0hZsdQiiGtc"]
+
+def _ans(score, opening="yes", **kw):
+    a = {"opening_act": opening, "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes", "ends_clean": "yes", "design_changes": "no", "score": score, "why": "x"}
+    a.update(kw); return a
+
+class Rig:
+    """Scripted world: per film id a function (run index) -> answer dict (or None = void)."""
+    def __init__(self, monkeypatch, tmp_path, ours=3, recorded=True):
+        self.mp, self.tmp = monkeypatch, tmp_path
+        self.calls = {}; self.script = {}; self.cost = 0.0; self.n = 0
+        js = FJ.load_set()
+        for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD) if recorded else None
+        self.js = js
+        monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(self.js))
+        monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok"))
+        film = make_film(tmp_path / "base.mp4", 6, shot=2); self.film = film
+        os.makedirs(P._fake_drive(), exist_ok=True)
+        for i in range(ours):
+            sid = f"SH20261215{i:04d}"; shutil.copy(film, os.path.join(P._fake_drive(), f"d{i}"))
+            core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": sid, "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:d{i}", "yt_id": "", "script": "a b c", "status": "FILE_HELD"}])
+        monkeypatch.setattr(FJ, "plant", lambda path, kind, out: shutil.copy(path, out) and str(out))
+        monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": "fade" in os.path.basename(str(path)), "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
+        monkeypatch.setattr(FJ, "look", self.look); monkeypatch.setattr(FJ, "_spent_inr", lambda: self.cost)
+        self.tops_score = 8.0; self.flop = 3.0; self.ours_score = 2.0
+    def key(self, src):
+        s = str(src); return s.split("v=")[-1] if "v=" in s else os.path.basename(s)
+    def look(self, src):
+        k = self.key(src); run = self.calls.get(k, 0); self.calls[k] = run + 1; self.n += 1
+        f = self.script.get(k) or self.default(k)
+        return FJ._clean(f(run)) if callable(f) else FJ._clean(f)
+    def default(self, k):
+        if k in TOPS: return _ans(self.tops_score)
+        if k.startswith("SH"): return _ans(self.ours_score, captions_ok="yes")
+        if k.startswith("plant"):
+            kind = k.split("_")[1].split(".")[0]; bad = {"text": {"captions_ok": "no"}, "slate": {"ends_clean": "no"}, "fade": {"ends_clean": "no"}}[kind]; return _ans(3, **bad)
+        if k.startswith("clean"): return _ans(3)
+        if k == "-zkLyHzl030": return _ans(7, design_changes="yes")
+        hit = {p["hit"] for p in self.js["pairs"]}
+        return _ans(self.tops_score if k in hit else self.flop)
+    def run(self): return FJ.calibrate("D", work=str(self.tmp / "w"))
+
+def rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("feature") == FJ.FEATURE]
+
+def test_a_judge_meeting_m1_to_m6_writes_pass_with_its_mark(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); row = rig.run()
+    ev = json.loads(row["evidence"]); assert row["status"] == "pass", ev
+    assert ev["mark"] == 5.0 and len(rows()) == 1          # the midpoint of the lowest top (8) and the highest of ours (2)
+    assert rig.n == 2 * (len(set(TOPS) | {p["hit"] for p in rig.js["pairs"]} | {p["flop"] for p in rig.js["pairs"]}) + 1 + 3 + 20)
+
+def test_six_of_eight_pairs_fails_m5(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path)
+    for p in rig.js["pairs"][:3]: rig.script[p["flop"]] = _ans(9)          # three flops above their hits (a flop that is a top elsewhere keeps its pair's hit: P11/P15 hits are tops)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M5"].startswith("5/8"), ev
+
+def test_seven_readable_pairs_is_unproven(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.script[rig.js["pairs"][0]["flop"]] = lambda run: None          # one film cannot be read in either run
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "(7 readable)" in ev["marks"]["M5"], ev
+
+def test_one_rejected_film_above_a_top_fails_m6(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.script["SH202612150001.mp4"] = _ans(9)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["mark"] is None, ev          # no gap: no mark
+
+def test_two_runs_that_disagree_fail_m6(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path)
+    for t in TOPS[:3]: rig.script[t] = lambda run: _ans(9 if run == 0 else 3)          # mean 6: above ours (2), but the runs split on the mark (4): 3 of the 10 films disagree
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M6"].split(" order, ")[1].startswith("7/10"), ev
+
+def test_a_shifted_scale_moves_the_mark_only(monkeypatch, tmp_path):
+    a = Rig(monkeypatch, tmp_path / "a" if (tmp_path / "a").mkdir() is None else tmp_path); a.run()
+    row1 = rows()[-1]; core.store().rows("Feature_Ledger").clear()
+    b = Rig(monkeypatch, tmp_path); b.tops_score, b.flop, b.ours_score = 9.0, 4.0, 3.0; row2 = b.run()
+    e1, e2 = json.loads(row1["evidence"]), json.loads(row2["evidence"])
+    assert row1["status"] == row2["status"] == "pass" and e1["mark"] == 5.0 and e2["mark"] == 6.0 and e1["marks"] == e2["marks"] and e1["version"] == e2["version"]
+
+def test_three_calls_priced_over_the_bound_stop_the_run(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); orig = rig.look
+    def priced(src): a = orig(src); rig.cost += 7.0; return a          # Rs 7 a look x about 270 looks > Rs 600
+    rig.cost = 0.0; monkeypatch.setattr(FJ, "look", priced); monkeypatch.setattr(FJ, "_spent_inr", lambda: 7.0)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n <= 4, (ev, rig.n)          # stopped at the third call
+
+def test_a_new_question_text_changes_the_version(monkeypatch):
+    v = FJ.version(); monkeypatch.setattr(FJ, "QUESTION", FJ.QUESTION + " Be strict."); assert FJ.version() != v
+    monkeypatch.setattr(FJ, "QUESTION", FJ.QUESTION.replace(" Be strict.", "")); assert FJ.version() == v
+    monkeypatch.setattr(FJ, "GATES", dict(FJ.GATES, median_shot_s=(1.3, 2.0))); assert FJ.version() != v
+
+def test_the_row_has_exactly_the_agreed_form(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); row = rig.run()
+    assert list(row) == ["ts", "episode_id", "stage", "feature", "status", "evidence", "promise"] == core.TABS["Feature_Ledger"]
+    assert row["episode_id"] == "JUDGE-D" and row["stage"] == "public_door" and row["feature"] == "judge_calibrated" and row["status"] in ("pass", "fail") and row["promise"] == ""
+    ev = json.loads(row["evidence"]); assert set(ev) >= {"form", "version", "mark", "marks", "rupees", "run"} and ev["form"] == "D" and ev["version"] == FJ.version()
+    assert set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6"}
+
+def test_no_start_while_a_top_has_no_recorded_numbers(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, recorded=False); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("M1") and rig.n == 0          # not one paid call
+
+def test_fewer_than_three_of_our_films_stops_before_any_paid_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, ours=2); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "fewer than 3" in ev["why"] and rig.n == 0
+
+def test_the_money_door_is_asked_once_before_the_first_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); asked = []
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append((est, rig.n)) or (False, "the month is full"))
+    row = rig.run(); assert asked == [(600.0, 0)] and row["status"] == "fail" and rig.n == 0
+
+def test_the_real_set_stops_the_run_today(monkeypatch, tmp_path):
+    """Until the desk puts the tops' recorded numbers in the set, the shipped judge refuses to start: M1 is unproven, nothing is paid."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", FJ.load_set.__wrapped__ if hasattr(FJ.load_set, "__wrapped__") else lambda: json.load(open(FJ.SET_PATH)))
+    row = rig.run(); assert row["status"] == "fail" and rig.n == 0
