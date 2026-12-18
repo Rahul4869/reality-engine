@@ -136,3 +136,10 @@ This file is pushed after each task; the last section says what was not reached.
 - FOR THE DESK (READ): the comment at cli.py:142 says "hand-started ones still run: cast intro"; a hand-started cast intro now needs `--force` in a pause, as the plan's "unless --force (a hand-run)" says. special.yml:129-130 passes no --force, so a dispatched one waits (READ).
 - GREEN (RAN): `12 passed in 19.62s` (test_m_pause_paid, test_job_imports, test_patch2_owner). The test also checks no Cost_Log row and that --force and an unpaused run still run.
 - PINS: no test file holds the touched line's text ("paused - nothing to do" appears in no test, RAN grep); the cli tests run in the whole suite at the end.
+
+### T19 - two false things the long video said - commit 90119e7
+- RED on the T18 head (RAN: `pytest tests/test_m_long_words.py`): `2 failed`. Quoted: `'New videos wait until you decide' is contained here: its card. New videos wait until you decide.</p>` (episode.py:1489); `assert ('"thumb_ok": okt,' in 'def _finish(...` (episode.py:1205 read `okt or have_art`).
+- MEND (whatifs/episode.py): the hold mail now says "New videos wait only once N videos are held at the same time." (N = HOLD_BLOCK_AFTER, the rule manage.py:659 applies; at 1 it says "New videos wait while this video is held."). The contract's thumb_ok is `okt`, the phone check's own answer on the kept picture (READ: _main_thumb checks it, qc.check_thumb, episode.py:1063-1064).
+- WHAT IT MEANS (INFERRED from the code read): a one-click fix whose kept thumbnail fails the phone check is now held for its thumbnail instead of passing; the fix does not redraw a kept picture (the redraw loop stops on have_art, episode.py:1067), so such a film waits for him. I changed nothing there: the plan asks only for the check's answer.
+- GREEN (RAN): `17 passed in 24.47s` (test_m_long_words, test_partb_d_thumbs, test_v12_u1fix_231, test_v12_repair_2).
+- PINS (queued after T17's, log pins/t19.log): the 16 test files that name _hold, _main_thumb or have_art.
