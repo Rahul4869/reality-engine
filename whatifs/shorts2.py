@@ -24,6 +24,20 @@ def d_made(rows=None):
     """The form-D Shorts made so far (their rows; a Short held or crashed is none)."""
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("format") or "") == "D" and _made(r))
 
+def first_three(now, need, rows=None):
+    """JOB 30 E7 (the desk, 18 Dec 2026; on top of job 26's P1 and G24): THE FIRST THREE FORM-D SHORTS ARE ONE AN INDIA DAY. A day that already
+    holds one of the first looks.FIRST_D form-D Shorts gets no second Short - he sees each of them with its sound before the next (E8). Only as long as the month's count can still be reached at makeup.OWED_DAY_MAX a day
+    after them: `need` Shorts are still owed this month, the firsts not yet made take one day each from tomorrow, and the days after those hold
+    the rest; when they cannot, the rule steps aside (G24 alone). (hold, why in his words)."""
+    from whatifs import looks as LK, makeup as MU
+    from whatifs.notify import IST
+    firsts = sorted(t for t in (parse_iso(r.get("ts")) for r in (_rows() if rows is None else rows) if str(r.get("format") or "") == "D" and _made(r)) if t)[:LK.FIRST_D]
+    today = now.astimezone(IST).date()
+    if not any(t.astimezone(IST).date() == today for t in firsts): return False, ""
+    k = LK.FIRST_D - len(firsts); after = max(0, MU._ist_days_left(now) - 1 - k)
+    if need - k > MU.OWED_DAY_MAX * after: return False, ""
+    return True, f"the first {LK.FIRST_D} Shorts in the new form are made one a day (India time): {len(firsts)} of {LK.FIRST_D} are made, the next one tomorrow"
+
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
 MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE its first paid call; how it ended is written over it (one row)
@@ -143,6 +157,8 @@ def cadence(now=None, skip_wait=False):
         from whatifs.notify import IST
         today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date())
         if today >= MU.OWED_DAY_MAX: return False, f"{today} Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day"
+        one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
+        if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
