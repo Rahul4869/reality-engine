@@ -1,10 +1,10 @@
 """M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R14 (3), T-B): whatifs/samplekinds.py - the one table of kinds and the one call of each.
 Every call goes through a FAKE transport handed as `http`; a real socket connect raises (no network in any test)."""
-import ast, base64, io, json, math, os, socket, wave
+import ast, base64, io, json, math, os, re, socket, wave
 import pytest
 import requests
 
-from whatifs import samplekinds as SK
+from whatifs import samplekinds as SK, tts_gemini as TG
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND_NAMES = {"pic_google", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
@@ -18,7 +18,7 @@ def _no_network_and_test_keys(monkeypatch):
     def refuse(*a, **k): raise RuntimeError("a test tried a real network connection")
     monkeypatch.setattr(socket.socket, "connect", refuse); monkeypatch.setattr(socket, "create_connection", refuse)
     monkeypatch.setenv("FAL_KEY", FAL_KEY); monkeypatch.setenv("GEMINI_KEY", GEM_KEY)
-    monkeypatch.setattr(SK, "_sleep", lambda s: None)
+    t = [0.0]; monkeypatch.setattr(SK, "_clock", lambda: t[0]); monkeypatch.setattr(SK, "_sleep", lambda s: t.__setitem__(0, t[0] + s))      # no wait is real
 
 
 def _png(color=(200, 10, 10)):
@@ -67,7 +67,7 @@ class Fake:
 
     def get(self, url, headers=None, timeout=None, **kw):
         self.calls.append(("GET", url, kw, dict(headers or {})))
-        return self._next("status" if url.endswith("/status") else "result" if url.startswith(SK.FAL) else "file")
+        return self._next("models" if url == SK.GEM_MODELS else "status" if url.endswith("/status") else "result" if url.startswith(SK.FAL) else "file")
 
 
 def _fal_ok(reply, data):
@@ -75,7 +75,12 @@ def _fal_ok(reply, data):
                 status=[R(202, {"status": "IN_QUEUE"}), R(200, {"status": "COMPLETED"})], result=[R(200, reply)], file=[R(200, content=data)])
 
 
-def _gem_ok(reply): return Fake(gem=[R(200, reply)])
+VOICE_NAMES = ["voice-flash-tts-9", "voice-flash-lite-tts-10", "voice-pro-tts-preview-11", "voice-tts-12", "text-flash-3"]      # Google's list, made up
+MODEL_LIST = R(200, {"models": [{"name": "models/" + n} for n in VOICE_NAMES]})
+VOICE_MODEL = TG.pick_tts(VOICE_NAMES)                                      # the pipeline's own pick (drift.py:321-323), never a typed name
+
+
+def _gem_ok(reply): return Fake(gem=[R(200, reply)], models=[MODEL_LIST])
 
 
 def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"type": kind, "data": base64.b64encode(data).decode("ascii")}]}]}
@@ -143,7 +148,7 @@ WANT = {
                                                                      {"type": "image", "mime_type": "image/png", "data": base64.b64encode(REF2[0]).decode("ascii")},
                                                                      {"type": "text", "text": "TEST WORDS"}],
                          "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}},
-    "voice_google": {"model": "gemini-3.8-flash-tts", "input": [{"type": "user_input", "content": [{"type": "text", "text": "TEST WORDS", "annotations": [{"type": "speech_metadata"}]}]}],
+    "voice_google": {"model": VOICE_MODEL, "input": [{"type": "user_input", "content": [{"type": "text", "text": "TEST WORDS", "annotations": [{"type": "speech_metadata"}]}]}],
                      "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": "Kore"}]}},
 }
 
@@ -151,7 +156,7 @@ WANT = {
 @pytest.mark.parametrize("kind", sorted(KIND_NAMES))
 def test_the_request_body_of_each_kind(kind):
     fk = _ok(kind); out = SK.call(kind, "TEST WORDS", http=fk, **ARGS[kind])
-    assert out["state"] == "paid" and out["model"] == SK.KINDS[kind]["model"], out["why"]; _no_secret(out)
+    assert out["state"] == "paid" and out["model"] == (VOICE_MODEL if kind == "voice_google" else SK.KINDS[kind]["model"]), out["why"]; _no_secret(out)
     posts = [c for c in fk.calls if c[0] == "POST"]; assert len(posts) == 1                      # ONE paid request, never a second
     _m, url, body, head = posts[0]
     assert body == WANT[kind]
@@ -185,6 +190,23 @@ def test_a_seed_per_try(kind):
         body = [c for c in fk.calls if c[0] == "POST"][0][2]
         if kind in SEEDED: assert body == dict(WANT[kind], seed=want), (kind, seed)
         else: assert body == WANT[kind] and "seed" not in str(body), (kind, seed)        # a kind without a seed field never gets one
+
+
+def test_the_google_voice_model_is_the_pipelines_own_pick():
+    """Plan Guard K11: no model name typed. The voice model is picked as the pipeline picks role gem_tts (drift.gemini_roles -> tts_gemini.pick_tts over
+    Google's live list; no preview while PREVIEW_ALLOWED_ROLES keeps its code default ""); no list or no pick = nothing bought."""
+    assert SK.KINDS["voice_google"]["model"] == "gem_tts"                       # the table names the Models tab's role, not an id
+    fk = _ok("voice_google"); out = SK.call("voice_google", "TEST WORDS", voice="Kore", http=fk)
+    assert out["state"] == "paid" and out["model"] == VOICE_MODEL == "voice-flash-tts-9" and [c[2]["model"] for c in fk.calls if c[0] == "POST"] == [VOICE_MODEL]
+    lst = [c for c in fk.calls if c[0] == "GET"]; assert [(c[1], c[3]) for c in lst] == [(SK.GEM_MODELS, {"x-goog-api-key": GEM_KEY})]
+    two = Fake(gem=[R(200, _step("audio", PCM))], models=[R(200, {"models": [{"name": "models/text-flash-3"}], "nextPageToken": "p2"}), MODEL_LIST])
+    assert SK.call("voice_google", "TEST WORDS", voice="Kore", http=two)["model"] == VOICE_MODEL and two.calls[1][2]["params"]["pageToken"] == "p2"      # every page read
+    for models in ([R(200, {"models": [{"name": "models/voice-pro-tts-preview-11"}, {"name": "models/voice-flash-lite-tts-10"}]})], [R(500, None)], [R(200, None)],
+                   [requests.exceptions.ReadTimeout("x " + GEM_KEY)]):
+        fk = Fake(gem=[R(200, _step("audio", PCM))], models=models); out = SK.call("voice_google", "TEST WORDS", voice="Kore", http=fk)
+        assert (out["state"], out["usd"], out["data"]) == ("failed", 0.0, None) and not [c for c in fk.calls if c[0] == "POST"], out; _no_secret(out)
+    src = open(os.path.join(ROOT, "whatifs", "samplekinds.py"), encoding="utf-8").read()
+    assert not re.search(r"gemini-\d", src) and re.fullmatch(r"[^\n]+ See docs/CURRENT/SYSTEM\.md\.", ast.get_docstring(ast.parse(src), clean=False))      # one line
 
 
 # ------------------------------------------------------------------ the bounds and the refusals before any request
@@ -286,10 +308,10 @@ def test_r2_classes_fal(case, routes, state, monkeypatch):
 ])
 @pytest.mark.parametrize("kind", ["clip_omni_720_3s", "pic_google", "voice_google"])
 def test_r2_classes_google(kind, case, answer, state):
-    fk = Fake(gem=[answer]); out = SK.call(kind, "TEST WORDS", http=fk, **ARGS[kind])
+    fk = Fake(gem=[answer], models=[MODEL_LIST]); out = SK.call(kind, "TEST WORDS", http=fk, **ARGS[kind])
     assert out["state"] == state, (case, out)
     assert out["usd"] == (0.0 if state == "failed" else SK.KINDS[kind]["bound"]) and out["data"] is None
-    assert len(fk.calls) == 1 and fk.calls[0][0] == "POST"; _no_secret(out)
+    assert [c[1] for c in fk.calls if c[0] == "POST"] == [SK.GEM]; _no_secret(out)
 
 
 G_LINK = "https://generativelanguage.googleapis.com/v1beta/files/abc:download?alt=media"
