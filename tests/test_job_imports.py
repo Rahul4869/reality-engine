@@ -30,7 +30,10 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"]}          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
-           ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there"}
+           ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
+           ("sample.yml", "make"): "the maker lives on samples/run1; pinned by tests/test_sample_maker.py",
+           ("sample.yml", "gate"): "M0 S0.3: whatifs/samples.py comes with S0.2, which runs this job here", ("sample.yml", "send"): "M0 S0.3: as gate",
+           ("sample.yml", "book"): "M0 S0.3: as gate"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
            "wa_templates": ["wa_templates"]}
