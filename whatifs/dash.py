@@ -220,6 +220,28 @@ def _cover():
     from whatifs.org import finance as FIN
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
+JUDGE_ROW = ("public_door", "judge_calibrated")      # STAGE 1 D11: THE ROW the film judge's check writes on Feature_Ledger (stage, feature); its episode_id is JUDGE-<form>
+JUDGE_FORM = "D"                                     # ... for the form stage 1 makes
+
+def _judge_line():
+    """STAGE 1 D11: the film judge's ONE line on the Videos card, read from the NEWEST row its check wrote (Feature_Ledger: JUDGE_ROW, episode_id
+    JUDGE-<form>): a pass = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
+    checked yet, the check did not pass, a pass that left no numbers) and what that means for him. '' while stage 1 is off (STAGE1_FORM_D_ON) and
+    when the record cannot be read just now (no claim either way). Never a number that is not on the row; the row's own codes never reach his page."""
+    if not S("STAGE1_FORM_D_ON", bool): return ""
+    try: rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (*JUDGE_ROW, "JUDGE-" + JUDGE_FORM)]
+    except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
+    not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
+    if not rows: return not_yet.format("it has not been checked yet")
+    r = sorted(rows, key=lambda x: str(x.get("ts") or ""))[-1]; t = parse_iso(r.get("ts"))
+    d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
+    if r.get("status") != "pass": return not_yet.format(f"its check on {day} did not pass")
+    try: marks = json.loads(r.get("evidence") or "{}").get("marks") or {}
+    except (ValueError, AttributeError): marks = {}
+    m = re.match(r"\s*(\d+)/(\d+)", str(marks.get("M5") or "") if isinstance(marks, dict) else "")
+    if not m: return not_yet.format(f"its check on {day} left no numbers to read")
+    return f"Film judge: checked on {day}: it ranked {m.group(1)} of {m.group(2)} top Shorts above the weaker Shorts of their own channels and failed every film of ours you turned down."
+
 def _whole_line():
     """PART B C10; THIRD PR T2 (the desk's ruling 1, 12 Dec 2026): the whole-story line under the month's money, read from cell WHOLE_CARRIED (formats.whole_carried
     writes it at each draw and at every tick, worked out by the month's plan at the real limit - never typed): 'Whole-story Shorts this month: the money carries
@@ -1115,7 +1137,8 @@ def _videos():
     making = max(0, G.long_videos_this_month(now) - made)                         # REVIEW1 A7: the money door's count less the made ones - one month, one count, told in two parts
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
-            "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"}}
+            "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
+            "judge": _judge_line()}      # STAGE 1 D11: the film judge's line, under the month's two counts
 
 def github_state(r):
     """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for

@@ -1094,7 +1094,8 @@ function partVideos() {
   const cost = v.cost || {};
   return `<div class="blk"><div class="sec-head"><h2>Videos</h2><span>this month</span></div>
     <div class="card">${mbar("Long videos", m.long)}${mbar("Shorts", m.shorts)}
-      ${known(cost.long_inr) ? `<p class="small muted" style="margin-top:16px">One long video costs about ${inr(cost.long_inr)}${known(cost.short_inr) ? `, one Short about ${inr(cost.short_inr)}` : ""}.</p>` : ""}</div>
+      ${known(cost.long_inr) ? `<p class="small muted" style="margin-top:16px">One long video costs about ${inr(cost.long_inr)}${known(cost.short_inr) ? `, one Short about ${inr(cost.short_inr)}` : ""}.</p>` : ""}
+      ${v.judge ? `<p class="small" style="margin-top:12px">${esc(v.judge)}</p>` : ""}</div>
     <div class="card" id="nextup"><div class="case-top"><span class="tag info">Next up</span>${n && n.slot ? `<small>in ${esc(left(n.slot))}</small>` : ""}</div>
       ${n ? `<h3>${esc(n.title || "The next video")}</h3><p class="small muted">${n.kind === "short" ? "Short" : "Long video"}${n.slot ? DOT + esc(when(n.slot)) : ""}</p>${steps}
         ${n.held ? `<p class="small" style="margin-top:8px">${esc(n.held)}</p>` : ""}`
