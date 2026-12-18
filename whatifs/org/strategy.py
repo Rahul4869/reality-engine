@@ -14,7 +14,9 @@ OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "
               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
               "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
-              "DASH_ON")           # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
+              "DASH_ON",
+              "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "PUSH_MONEY")      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
+              # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
 
 def on():
     """Strategy is part of the CEO (STRATEGY_ON); FALSE = exactly the code V4 is built on (the Monday re-planner card, no review)."""

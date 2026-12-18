@@ -133,9 +133,18 @@ def cap_inr():
     ov = month_override_inr()
     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
     mode = budget_mode()
-    if mode == "runway": return min(base, S("RUNWAY_CAP_INR", float))
-    if mode == "growth": return _push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr())   # revenue funds extra on top of the cap
-    return _push_clamp(base + breakout_fund_inr())                                                         # v11: the carried-in breakout fund (breakout use only)
+    if mode == "runway": return _allin_clamp(min(base, S("RUNWAY_CAP_INR", float)), ov)
+    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # revenue funds extra on top of the cap
+    return _allin_clamp(_push_clamp(base + breakout_fund_inr()), ov)                                     # v11: the carried-in breakout fund (breakout use only)
+
+def _allin_clamp(c, ov):
+    """T27 of job 26 (his Rs 20,000 tap; the desk's rulings DI and D-PRE of 18 Dec): his own month override is all-in (the fund and any revenue
+    share inside it), and after his tap no month is above allin.limit. Never raises: an unread limit leaves the cap as computed."""
+    try:
+        from whatifs import allin as AI
+        lim = AI.limit(now_utc().strftime("%Y-%m"), ov)
+    except Exception as e: log(f"the all-in limit could not be read ({str(e)[:100]}) - the cap as computed", "WARN"); lim = None
+    return c if lim is None else min(c, lim)
 
 def _push_clamp(c):
     """ROLES B5 (item 639): a month the push gives an all-in limit (PUSH_MONEY 'limit') never has a cap above it - the breakout fund and the revenue

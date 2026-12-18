@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 185 code modules, 1441 settings, 121 Sheet tabs, 25 GitHub workflows.
+- Size: 186 code modules, 1443 settings, 121 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -442,6 +442,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | module | purpose |
 |---|---|
 | whatifs/__init__.py | Reality Engine: the automated pipeline behind the YouTube channel Reality on Trial. |
+| whatifs/allin.py | His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. |
 | whatifs/anim.py | Animation director: places the animated (Kling) scenes of a long video at the retention cliffs and writes their motion prompts. |
 | whatifs/art.py | Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. |
 | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
@@ -1143,4 +1144,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
+| Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

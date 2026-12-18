@@ -979,6 +979,9 @@ def learn():
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
         from whatifs import push as PU; PU.daily()
     except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
+    try:                                                         # T27 of job 26: his one Rs 20,000 tap, sent once (in a pause too)
+        from whatifs import allin as AI; AI.card()
+    except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)

@@ -726,6 +726,8 @@ DEFAULTS = {
  "ELEVEN_TRIAL_TRIES": ("", "auto - the blind voice card's paid tries this month, '<YYYY-MM> <n>' (UPDATE2 D3): stamped BEFORE a try pays, so a card that fails is never paid again without limit"),
  "ELEVEN_TRIAL_TRIES_MAX": ("2", "UPDATE2 D3: most paid tries of the blind voice card in a calendar month (a try that fails - Eleven cannot speak, a take not voiced - waits for the next month after these); its line in costguard.lines('voice_trial')"),
  "ELEVEN_BUDGET_AT": ("", "auto - when the budget card of the new voice and sound (tools V5) was sent; it is sent once"),
+ "BUDGET_ALL_CARD_AT": ("", "auto - T27 of job 26: when the one card Set Rs 20,000 a month was sent; it is sent once"),
+ "BUDGET_ALL_TAP_AT": ("", "auto - T27 of job 26: written LAST by his tap Set Rs 20,000 a month; while it is empty no month is capped by the Rs 20,000 figures"),
  "BUDGET_ALL_IN_INR": ("6500", "his ceiling for EVERYTHING a month, in rupees: AI, services, retries and GitHub's machines (his items 560 and 629). The cap cells (BUDGET_FLOOR_INR, BUDGET_CEILING_INR) are never offered above this less GITHUB_MONTH_MOST_INR; the push's months have their own all-in limit (PUSH_MONEY)"),
  "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees (Rs 0 to 125: the included minutes, then his own GitHub budget) - kept out of his all-in ceiling BUDGET_ALL_IN_INR before the cap cells: Rs 6,375 + GitHub's machines = his Rs 6,500"),
  "EFFORT_AB_ON": ("FALSE", "TRUE = the script's effort alternates medium / high by episode (recorded as effort_arm) to measure the quality and cost difference"),
