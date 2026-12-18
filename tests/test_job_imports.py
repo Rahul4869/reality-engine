@@ -113,6 +113,8 @@ for scenario in SCEN:
         if scenario == "video_may_start":
             st.update("Episodes", "episode_id", "EPBUSY", {"status": "FAILED"})
             core.set_setting("PRODUCE_AHEAD_HOURS", "10000"); core.set_setting("OWNER_NEXT_PREMISE", "What if the Moon were twice as close?")      # the next slot in reach; his topic passes the ladder
+            from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
+            D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})
         if scenario == "short_due":
             for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", "")): core.set_setting(k, v)
             from whatifs import shorts2 as SH2
