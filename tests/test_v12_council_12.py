@@ -12,7 +12,9 @@ def _org_on():
 
 def test_the_longer_script_is_narrated_inside_sounds_run():
     lines = inspect.getsource(EP._stage_plan).split("\n")                  # the loop lives in _stage_plan (review change 11)
-    a = next(i for i, l in enumerate(lines) if "for attempt in range(2):" in l)
+    v = next(i for i, l in enumerate(lines) if 'ORG.work("D7", "voice"' in l)            # T10 (job 26, F20): a loop before the first voice extends from the words alone
+    assert not any('ORG.work("D7", "voice"' in l for l in lines[:v] if "for attempt" not in l) and any("for attempt in range(2):" in l for l in lines[:v])
+    a = next(i for i, l in enumerate(lines) if i > v and "for attempt in range(2):" in l)  # the loop that narrates the longer script again
     b = next(i for i, l in enumerate(lines) if i > a and "still under" in l)
     body = lines[a + 1:b]
     assert sum(1 for l in body if 'ORG.work("D7", "voice"' in l) == 1, body

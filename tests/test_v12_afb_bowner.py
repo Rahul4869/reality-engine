@@ -79,13 +79,15 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
     import whatifs.voice as V
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda *a, **k: True); ep = AFB_ID
     real_run, real_save, swept = CON.run, EP.CK.save, []
-    def run(stage, ctx, ep_, write=True):
-        r = real_run(stage, ctx, ep_, write=write)
+    def run(stage, ctx, ep_, write=True, **k):                                                          # T10 (job 26): the free checks pass `only`
+        r = real_run(stage, ctx, ep_, write=write, **k)
         return dict(r, ok=False, failed=[("aliveness", "planted: the final gate fails")]) if stage == "final" and write else r
     def save(out, ep_, stage, *a, **k):
         if stage == "hold": swept.append(CON.hold_sweep())                                                  # the tick of another job, in the gap
         return real_save(out, ep_, stage, *a, **k)
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
+    DOOR._put("JUDGE-AFB", DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_afb_bowner"})
     monkeypatch.setattr(EP.QC, "full_check", lambda ctx: {"ok": True, "problems": [], "info": "planted: the final QC passes"})   # the QC is not this test's subject
     monkeypatch.setattr(CON, "run", run); monkeypatch.setattr(EP.CK, "save", save)
     try:
