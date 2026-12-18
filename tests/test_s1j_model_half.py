@@ -97,3 +97,71 @@ def test_a_look_that_timed_out_or_lost_its_line_is_marked_apart_from_a_429(monke
                     (RuntimeError("Gemini 503: x"), "transport"), (RuntimeError("Gemini 400: x"), "error")):
         monkeypatch.setattr(M, "_gemini", lambda *a, _e=e, **k: (_ for _ in ()).throw(_e))
         assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._VOID["why"] == code, (e, FJ._VOID)
+
+# ---- JOB 31 F1: the judge reads Gemini's real answers (the first paid run answered every call and 32 of 68 were refused by _clean) ----------------------
+_YN = ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes")
+
+def test_an_answer_with_its_reason_after_the_word_is_read():
+    """The model copies the question's form and writes its reason after the word: the FIRST WORD is the answer. An echo of the form's own choices
+    ("yes|partly|no ...") is no answer; a word the form does not know stays unread."""
+    for said, want in (("Yes (a hand reaches into the frame)", 1.0), ("partly - the first cut comes late", 0.5), ("No.", 0.0), ('"Yes"', 1.0), ("**partly**", 0.5), ("NO, nothing happens", 0.0)):
+        a = FJ._clean(dict(GOOD, opening_act=said)); assert a is not None and a["opening"] == want, (said, a)
+    a = FJ._clean(dict(GOOD, same_figure="Yes (the same woman in every shot)", explaining="No.", captions_ok="no - they sit over the middle", look_ok="Yes, clean",
+                       ends_clean="yes (on its last line)", design_changes="No (one style throughout)"))
+    assert [a[k] for k in _YN] == [True, False, False, True, True, False], a
+    assert FJ._clean(dict(GOOD, same_figure="None (no figure at all)"))["same_figure"] is None          # none = no figure: no answer, never a yes
+    for echo in ("yes|partly|no (in the first 3 seconds does something happen)", "yes/no", "maybe (hard to say)", "", "not really", "yesterday"):
+        assert FJ._clean(dict(GOOD, opening_act=echo)) is None, echo                                    # the opening refuses the whole answer, as before
+        assert FJ._clean(dict(GOOD, look_ok=echo))["look_ok"] is None, echo                             # a yes/no field is no answer, never True
+
+def test_a_one_item_list_is_read():
+    a = FJ._clean([dict(GOOD, opening_act="partly (slow start)")]); assert a is not None and a["opening"] == 0.5 and a["score"] == 7 and a["look_ok"] is True, a
+    for bad in ([], [GOOD, GOOD], [[GOOD]], ["yes"], [None], [dict(GOOD, score=11)]): assert FJ._clean(bad) is None, bad          # two answers, or none, are not one
+
+def test_a_score_written_as_text_is_read():
+    for said, want in (("7", 7.0), ("7.5", 7.5), ("7/10", 7.0), ("7 out of 10", 7.0), (" 7 / 10 ", 7.0), ("7.5/10", 7.5), ("7 Out Of 10.", 7.0), ("0", 0.0), ("10/10", 10.0), (7, 7.0), (7.5, 7.5)):
+        a = FJ._clean(dict(GOOD, score=said)); assert a is not None and a["score"] == want, (said, a)
+    for bad in ("11", "11/10", "-1", "10.5", "7/5", "70/100", "7 out of 5", "seven", "", "7 or 8", "7-8", "about 7", "nan", "inf", None, True, [7], 11, -0.5):
+        assert FJ._clean(dict(GOOD, score=bad)) is None, bad                                            # a number outside 0-10, or not ONE number of ten, still refuses
+
+# ---- JOB 31 F2: what an unread answer held was never kept, so its cause was not seen ---------------------------------------------------------------------
+def test_an_unread_answer_leaves_its_shape_in_the_private_line_and_not_in_the_public_one(monkeypatch, capsys):
+    """An answer _clean refuses leaves its SHAPE - its type, its keys, the first 12 characters of each value, scrubbed - in the line log() keeps private (the
+    Run_Log tab). The line a workflow prints (public=) carries the void's short code and not one key, type or character of the answer."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    monkeypatch.setenv("WA_RELAY_KEY", "zq" * 8)          # a value scrub() knows as a secret: it never reaches the line, not even its first 12 characters
+    said = {"opening_act": "maybe so, the hand reaches for the glass slowly", "score": "eight of them all", "why": "zq" * 8, "look_ok": True, "extra": {"deep": "nested words here"}}
+    def private(): return [r["message"] for r in core._logbuf if "a look was void (unread)" in r["message"]]
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(said))
+    assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._VOID["why"] == "unread"
+    out = capsys.readouterr().out; line = private()[-1]
+    assert "void (unread)" in out and not [w for w in ("opening_act", "look_ok", "extra", "maybe", "eight", "nested", "dict", "str", "shape", "zq") if w in out], out
+    assert "its shape: dict{" in line and "opening_act: str 'maybe so, th'" in line and "score: str 'eight of the'" in line and "look_ok: bool 'true'" in line, line
+    assert "extra: dict '{\"deep\": \"ne'" in line and "why: str '***'" in line, line
+    assert "the hand" not in line and "them all" not in line and "words here" not in line and "zq" not in line, line          # never more than 12 characters of a value
+    for raw, want in (([said, said], "its shape: list of 2: dict{"), ("just some words about the film", "its shape: str 'just some wo'"), ([], "its shape: list of 0"), (7, "its shape: int '7'")):
+        monkeypatch.setattr(M, "_gemini", lambda *a, _r=raw, **k: __import__("json").dumps(_r))
+        assert FJ.look(FJ.address("abcdefghijk")) is None and want in private()[-1], (raw, private()[-1])
+    out = capsys.readouterr().out; assert "list" not in out and "just some" not in out and "shape" not in out, out
+    big = {f"key{i}": "x" * 500 for i in range(200)}; monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(big))
+    assert FJ.look(FJ.address("abcdefghijk")) is None and len(private()[-1]) < 1400 and "200 keys" in private()[-1], private()[-1][-200:]          # the whole line fits the run log's row
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(GOOD)); n = len(private())
+    assert FJ.look(FJ.address("abcdefghijk"))["score"] == 7 and len(private()) == n                                # an answer that IS read leaves nothing of itself
+
+# ---- JOB 31 F4: Google's 403 on the address road (2 looks of the first paid run: PERMISSION_DENIED) ------------------------------------------------------
+def test_a_403_on_the_address_road_is_void_denied(tmp_path, monkeypatch, capsys):
+    """Google refusing to read a public address (403) is its own void code, 'denied': not a failure on the way (never 'transport': never tried again), not our
+    fault of reading. A 403 on the FILE road, and any other 4xx, stay 'error'. The public line carries the code and no word of Google's answer."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False); f = make_film(tmp_path / "o.mp4", 6, shot=2)
+    said = 'Gemini 403: {"error": {"code": 403, "message": "The caller does not have permission", "status": "PERMISSION_DENIED"}}'
+    for src, text, code in ((FJ.address("abcdefghijk"), said, "denied"), (f, said, "error"), (FJ.address("abcdefghijk"), "Gemini 400: bad request", "error"),
+                            (FJ.address("abcdefghijk"), "Gemini 4031: x", "error"), (FJ.address("abcdefghijk"), "Gemini 404: no such video", "error"),
+                            (FJ.address("abcdefghijk"), "Gemini 429: slow down", "transport")):
+        monkeypatch.setattr(M, "_gemini", lambda *a, _t=text, **k: (_ for _ in ()).throw(RuntimeError(_t)))
+        assert FJ.look(src) is None and FJ._VOID["why"] == code, (src, text, FJ._VOID)
+        assert not FJ._transport(RuntimeError(text)) or code == "transport"
+    out = capsys.readouterr().out
+    assert out.count("void (denied)") == 1 and "PERMISSION" not in out and "permission" not in out, out
+    assert any("void (denied)" in r["message"] and "PERMISSION_DENIED" in r["message"] for r in core._logbuf)          # Google's own words: the private run log
