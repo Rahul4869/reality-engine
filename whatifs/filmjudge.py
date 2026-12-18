@@ -177,6 +177,12 @@ def _wait(seconds):
     """The wait before the one more try (RETRY_WAIT_S); a test puts its own in."""
     time.sleep(seconds)
 
+def _whose(src):
+    """JOB 32 W2: which film a look was of and by which road, for the PRIVATE line of a void look: 'file <the file's own name>' (our film's id: its small copy
+    is <id>.mp4; a plant: its number and kind) or 'address <the video id>'. Never for public=: the Actions log names no film."""
+    if os.path.isfile(str(src)): return f"file {os.path.splitext(os.path.basename(str(src)))[0]}"
+    return f"address {str(src).split('v=')[-1][:40]}"
+
 def look(src, seconds=SECONDS):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
     LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
@@ -184,9 +190,9 @@ def look(src, seconds=SECONDS):
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
-    def void(code, why, shape=""):          # shape (F2) goes into the PRIVATE line only: the public one carries the short code and nothing of the answer
+    def void(code, why, shape=""):          # the film, its road (W2) and the shape (F2) go into the PRIVATE line only: the public one carries the short code and nothing more
         _VOID["why"] = code
-        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}" + (f"; its shape: {shape[:SHAPE_MOST]}" if shape else ""), "WARN",
+        log(f"film judge: a look was void ({code}) by {_whose(src)}: {scrub(str(why))[:200]}" + (f"; its shape: {shape[:SHAPE_MOST]}" if shape else ""), "WARN",
             public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
     def read(raw):          # the one reading of an answer, offline too: what _clean refuses is void 'unread' and leaves its shape
         a = _clean(raw)

@@ -504,3 +504,17 @@ def test_a_kept_line_fits_one_cell_of_the_run_log():
     lines = FJ.kept(S_, ["SH202612150000"]); assert [k for k, _ in lines] == ["a top", "a top", "a pair", "one of our films", "a plant"], [k for k, _ in lines]
     assert max(len(l) for _, l in lines) < 700 and FJ.KEPT_WHY == 80 and all(l.count("w" * 80) >= 1 and "w" * 81 not in l for _, l in lines), [len(l) for _, l in lines]
     assert "fade not read" in lines[3][1] and "fade not read" in lines[4][1] and "pass 2: void" in lines[1][1] and lines[1][1].endswith("| void"), lines          # a fade that could not be read is said, never 'no'
+
+# ---- JOB 32 W2: a void look of the run names OUR film in the private line -----------------------------------------------------------------------------
+def test_a_void_look_of_the_run_names_our_film_and_its_road_in_the_private_line_only(monkeypatch, tmp_path, capsys):
+    """The REAL look, offline: one film of ours and one plant answer what cannot be read, in both passes. Each void's private line names the film by our own
+    id (the plant by its number and kind) and the road 'file'; the public line names neither; the kept line of each (W1) says 'void' for both passes."""
+    real = FJ.look; rig = Rig(monkeypatch, tmp_path); good = FJ._fake_answer
+    monkeypatch.setattr(FJ, "_fake_answer", lambda src: {"score": "good"} if os.path.basename(str(src)) in ("SH202612150001.mp4", "plant5_fade.mp4") else good(src))
+    monkeypatch.setattr(FJ, "look", real); rig.run(); out = capsys.readouterr().out
+    logged = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")]
+    assert sum(m.startswith("film judge: a look was void (unread) by file SH202612150001: ") for m in logged) == 2, [m for m in logged if "void" in m]
+    assert sum(m.startswith("film judge: a look was void (unread) by file plant5_fade: ") for m in logged) == 2 and sum("a look was void" in m for m in logged) == 4
+    assert out.count("film judge: a look failed - void (unread); the reason is in the run log") == 4 and "SH2026" not in out and "plant5" not in out and "by file" not in out, out
+    assert [m for m in logged if m.startswith("film judge: kept ours SH202612150001: ") and m.endswith("pass 1: void; pass 2: void; why: void | void")]
+    assert [m for m in logged if m.startswith("film judge: kept plant 5 (fade on SH202612150001): ") and "pass 1: void; pass 2: void" in m]
