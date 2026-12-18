@@ -1003,3 +1003,14 @@ finding with its cause; mend it if the cause is your change.
 REPORT: DUET/REPORT_JOB_26.md on your branch, PUSHED AFTER EACH TASK: the task, its commit, the red line seen, the green line, the
 pins re-run, what was not done and why. Say for every claim whether you RAN it, READ it or INFERRED it.
 STOP: USD 490 on the meter, or 24 Dec 12:00 UTC - push what stands with a last line saying what was not reached.
+
+## HOW JOBS 25 AND 26 FIT (written by the desk, 18 Dec 2026 02:42 UTC) - read this when one job ends and before the next starts
+1. JOB 25 FIRST. Finish parts A and B. Then PART D NOW: branch mends-18dec IS on GitHub (commit 8054dba; six mends typed).
+2. JOB 25 PART C DOES NOT HOLD ANYTHING UP: branch m0-sample-workflow is being rewritten by the desk today (all buying moves into
+main's own code) and is pushed later. If it is not on GitHub when A, B and D are done, write "PART C NOT REACHED: the branch is not
+there yet" in DUET/REPORT_JOB_25.md, push, and END JOB 25.
+3. THEN JOB 26 AT ONCE, once only, on duet/mends-26. Every fault that job 25's part D proved by a red test in the six typed mends
+is mended in job 26 right after T0: copy that red test onto duet/mends-26, see it fail, then the least change.
+4. AFTER JOB 26's LAST TASK look once more for branch m0-sample-workflow: if it is there, do job 25's part C then (report in
+DUET/REPORT_JOB_25.md on duet/audit-18dec); if not, say so and stop.
+The USD 490 stop and 24 Dec 12:00 UTC hold across both jobs together.
