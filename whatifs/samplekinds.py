@@ -23,7 +23,7 @@ KINDS = {
 
 FAL = "https://queue.fal.run/"
 GEM = "https://generativelanguage.googleapis.com/v1beta/interactions"
-SEED = 20261218                 # one fixed seed where the model takes one (the same words give the same take)
+SEED = 20261218                 # the fixed seed where the model takes one, when the caller hands none (BUY hands one made from the item's key)
 WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
@@ -54,23 +54,23 @@ def _voice_google(text, voice):
 
 # THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
 BODY = {
-    "pic_plain": lambda t, s, r, v: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
+    "pic_plain": lambda t, s, r, v, n: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
                                      "num_inference_steps": 4},                                                        # media.py:233-234
-    "clip_heygen_768_5s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": SEED},      # clips.args on core.py:1515
-    "clip_h3max_768_3s": lambda t, s, r, v: dict({"prompt": t, "image_url": _uri(s)}, **({"reference_image_urls": [_uri(x) for x in r]} if r else {}),
-                                                 duration=3.0, resolution="768P", aspect_ratio="9:16", prompt_expansion_mode="disabled", seed=SEED),
-    "clip_h3turbo_768_3s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 3.0, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": SEED},
-    "clip_h3turbo_768_2s": lambda t, s, r, v: {"prompt": t, "image_url": _uri(s), "duration": 1.5, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": SEED},
-    "voice_el_v4": lambda t, s, r, v: {"text": t, "voice": v, "stability": 0.5, "seed": SEED, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
-    "voice_el_turbo": lambda t, s, r, v: {"text": t, "voice": v, "stability": 0.5, "seed": SEED, "output_format": "pcm_24000", "timestamps": True},
-    "music_1min": lambda t, s, r, v: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
+    "clip_heygen_768_5s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": n},      # clips.args on core.py:1515
+    "clip_h3max_768_3s": lambda t, s, r, v, n: dict({"prompt": t, "image_url": _uri(s)}, **({"reference_image_urls": [_uri(x) for x in r]} if r else {}),
+                                                 duration=3.0, resolution="768P", aspect_ratio="9:16", prompt_expansion_mode="disabled", seed=n),
+    "clip_h3turbo_768_3s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 3.0, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
+    "clip_h3turbo_768_2s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 1.5, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
+    "voice_el_v4": lambda t, s, r, v, n: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
+    "voice_el_turbo": lambda t, s, r, v, n: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
+    "music_1min": lambda t, s, r, v, n: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
-    "pic_google": lambda t, s, r, v: _gem_body(KINDS["pic_google"]["model"], [_img(x) for x in r] + [{"type": "text", "text": t}],
+    "pic_google": lambda t, s, r, v, n: _gem_body(KINDS["pic_google"]["model"], [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
-    "clip_omni_720_3s": lambda t, s, r, v: _gem_body(KINDS["clip_omni_720_3s"]["model"], [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
+    "clip_omni_720_3s": lambda t, s, r, v, n: _gem_body(KINDS["clip_omni_720_3s"]["model"], [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
-    "voice_google": lambda t, s, r, v: _voice_google(t, v),
+    "voice_google": lambda t, s, r, v, n: _voice_google(t, v),
 }
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
@@ -82,7 +82,7 @@ def _out(kind, state, why, usd=None, data=None, extra=None):
             "model": KINDS.get(kind, {}).get("model", ""), "why": why}
 
 
-def _refused(kind, text, start, refs, voice):
+def _refused(kind, text, start, refs, voice, seed=None):
     """Why the call may not be asked at all ("" = it may): nothing is sent for a refused call and it costs 0."""
     k = KINDS[kind]
     if not isinstance(text, str) or not text.strip() or not text.isascii() or len(text) > (VOICE_TEXT_MOST if k["voice"] else TEXT_MOST): return "the words are empty, not plain or too long"
@@ -92,6 +92,7 @@ def _refused(kind, text, start, refs, voice):
     if voice is not None and (not isinstance(voice, str) or not 1 <= len(voice) <= 40 or not set(voice) <= VOICE_CHARS): return "the voice name is not plain"
     for p in ([start] if start is not None else []) + list(refs):
         if not (isinstance(p, tuple) and len(p) == 2 and isinstance(p[0], bytes) and p[0] and p[1] in ("image/png", "image/jpeg")): return "a picture is not (bytes, png or jpeg)"
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 4294967295): return "the seed is not a whole number 0 to 4294967295"
     if not _key(k["provider"]): return "no key for " + k["provider"]
     return ""
 
@@ -206,16 +207,16 @@ def _usd(kind, text, j):
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
-def call(kind, text, start=None, refs=(), voice=None, http=None):
+def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None):
     """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
-    start and each of refs = (bytes, mime). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
+    start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take. failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
     in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
     if kind not in KINDS: return {"state": "failed", "usd": 0.0, "data": None, "extra": None, "model": "", "why": "not a kind of the table"}
     refs = tuple(refs) if isinstance(refs, (list, tuple)) else refs
-    why = _refused(kind, text, start, refs, voice)
+    why = _refused(kind, text, start, refs, voice, seed)
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
-    try: body = BODY[kind](text, start, refs, voice)
+    try: body = BODY[kind](text, start, refs, voice, SEED if seed is None else seed)
     except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__)
     try:
         state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
