@@ -23,6 +23,7 @@ MIN_OURS = 3               # fewer rejected films of ours with a master file = t
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
 CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
+UNREAD_STOP = 3            # this many looks in a row whose answer cannot be read stop the run at once (JOB 31 F3): a fault of reading, not a verdict
 RETRY_WAIT_S = 45          # the one more try of a look that failed on the way waits this long first: a per-minute 429 is not over at once
 PLANT_KINDS = ("text", "slate", "fade")
 PLANTED = 10               # the most plants: each film of ours gets each kind once, in film order (finding 6: distinct observations only)
@@ -367,7 +368,8 @@ def _tell(row, looked=0):
 
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no
-    (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured). Looks twice at every film (two whole passes);
+    (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured; at once when UNREAD_STOP looks in a row cannot be
+    read). Looks twice at every film (two whole passes);
     before every call, the money so far + the most one more call can cost is held to CALIB_MOST_INR; after LOOKS_BEFORE_PRICE calls, the measured price x
     the calls left is held to it too. Writes ONE row; returns it."""
     from whatifs import governor as G
@@ -397,11 +399,13 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     class _Money(Exception): pass
     class _Void(Exception): pass
     class _Time(Exception): pass
+    class _Unread(Exception): pass
+    unread = 0          # the looks in a row whose answer could not be read (F3): only an answer that WAS read starts the count again; a look void for another reason neither counts nor starts it again
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
         if that was more) stays within CALIB_MOST_INR, else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed:
         it counts _worst_inr, the safe side, before the one more try is weighed."""
-        nonlocal spent, calls, dearest
+        nonlocal spent, calls, dearest, unread
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
             if spent + max(_worst_inr(secs), dearest) > CALIB_MOST_INR:
                 raise _Money(f"the most one more look can cost would take the run past Rs {CALIB_MOST_INR:.0f} - stopped before {what}")
@@ -411,6 +415,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
             if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
             spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
             if a is not None or _VOID["why"] not in ("transport", "lost"): break
+        unread = 0 if a is not None else unread + (_VOID["why"] == "unread")
+        if unread >= UNREAD_STOP: raise _Unread()          # before the road's stop below: Google DID read the road - it is our reading of its answers that fails
         road = "file" if os.path.isfile(str(src)) else "address"
         if len(first[road]) < 3:
             first[road].append(a)
@@ -454,6 +460,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
     except _Time as why:
         return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
+    except _Unread:          # F3: nothing more is paid; what the answers held is in the private run log (F2: _shape)
+        return _stop(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")

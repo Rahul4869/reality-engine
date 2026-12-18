@@ -399,3 +399,35 @@ def test_the_entry_prints_the_status_and_the_run_id_only(monkeypatch, capsys):
     last = capsys.readouterr().out.strip().splitlines()[-1]; ev = json.loads(rows()[-1]["evidence"])
     assert last == "fail 4242" and not re.search(r"Rs\s*\d", last) and not [k for k in ev if k != "run" and k in last], (last, sorted(ev))
     assert any('"rupees"' in r["message"] and "fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))
+
+# ---- JOB 31 F3: a fault of READING stops the run at once (the first paid run made 68 looks; 32 of them could not be read) -------------------------------
+def test_three_unread_looks_in_a_row_stop_the_run(monkeypatch, tmp_path, capsys):
+    """Three looks in a row whose answer cannot be read are a fault of reading, not a verdict: the run stops at once - the row is 'fail' with why 'the answers
+    cannot be read (3 in a row)' and nothing more is paid. Here the REAL look runs offline and its stand-in answer is unreadable: 3 looks are paid, not 66."""
+    real = FJ.look; rig = Rig(monkeypatch, tmp_path); rig.cost = 2.5; paid = []
+    monkeypatch.setattr(FJ, "_fake_answer", lambda src: {"opening_act": "it depends on who is watching", "score": "good", "why": "x"})
+    monkeypatch.setattr(FJ, "look", lambda src, seconds=FJ.SECONDS: paid.append(src) or real(src, seconds))
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "the answers cannot be read (3 in a row)" and len(paid) == 3 and len(rows()) == 1, (ev, len(paid))
+    assert ev["rupees"] == 7.5 and ev["ours_found"] == 3 and ev["mark"] is None and ev["marks"] == {}, ev          # what the three looks cost is on the row; no mark is claimed
+    assert out.count("void (unread)") == 3 and "it depends" not in out and "shape" not in out, out
+    assert sum(1 for r in list(core._logbuf) + core.store().rows("Run_Log") if "its shape: dict{opening_act: str 'it depends o'" in r["message"]) == 3          # F2: the cause can be seen
+    said = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "advisor"]
+    assert said and said[-1].startswith("The film judge was checked and did not pass: the answers cannot be read (3 in a row)."), said
+
+def test_an_answer_that_is_read_breaks_the_row_of_unread_looks_and_no_other_void_does(monkeypatch, tmp_path):
+    """Only an answer that WAS read shows that reading works: it starts the count again (two unread, one read, two unread: the run goes on to its end). A look
+    void for another reason says nothing about reading: it neither counts nor starts the count again. An unread look is never tried again."""
+    assert FJ.UNREAD_STOP == 3
+    rig = Rig(monkeypatch, tmp_path); ids = [t["id"] for t in rig.js["tops"]]
+    for i in (0, 1, 3, 4): rig.script[ids[i]] = _void("unread")          # the first pass: unread, unread, READ, unread, unread, read ...; the second pass the same
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "why" not in ev and rig.n == 66 and ev["marks"]["M4"].startswith("2/6 tops"), (ev, rig.n)          # judged to its end: a verdict, not a stop
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
+    rig.script = {ids[1]: _void("unread"), ids[2]: _void("unread"), ids[3]: _void("error"), ids[4]: _void("unread")}          # read, unread, unread, another void, unread
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"] == "the answers cannot be read (3 in a row)" and rig.n == 5 and rig.calls[ids[4]] == 1, (ev, rig.n)
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
+    rig.script = {ids[0]: _void("unread"), ids[1]: _void("unread"), ids[2]: _void("error")}          # the first 3 looks by address void, two of them unread: the older stop (the road) still stands
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("void: the first 3 looks by address") and rig.n == 3, (ev, rig.n)
