@@ -296,3 +296,20 @@ def test_the_module_books_nothing_and_reads_only_its_two_keys():
             and isinstance(n.func.value, ast.Attribute) and n.func.value.attr == "environ"]
     assert sorted(e.args[0].value for e in envs) == ["FAL_KEY", "GEMINI_KEY"] and src.count("environ") == 2
 
+
+# ------------------------------------------------------------------ S8 (reader): a .png goes up to Drive as image/png
+def test_a_png_goes_up_as_image_png(monkeypatch, tmp_path):
+    from whatifs import publish
+    seen = {}
+
+    class Ans:
+        status_code, headers = 200, {"Location": "https://www.googleapis.com/upload/drive/v3/files?upload_id=1"}
+        def raise_for_status(self): pass
+        def json(self): return {"id": "f1"}
+    def post(url, headers=None, json=None, timeout=None): seen["type"] = headers["X-Upload-Content-Type"]; return Ans()
+    monkeypatch.setattr(publish, "FAKE", False); monkeypatch.setattr(publish, "gdrive_headers", lambda: {"Authorization": "Bearer t"})
+    monkeypatch.setattr(publish.requests, "post", post); monkeypatch.setattr(publish.requests, "put", lambda *a, **k: Ans())
+    monkeypatch.setattr(publish, "S", lambda k, *a: "")
+    p = tmp_path / "contact_sheet.png"; p.write_bytes(PNG)
+    publish.drive_upload(str(p), "contact_sheet.png")
+    assert seen["type"] == "image/png"
