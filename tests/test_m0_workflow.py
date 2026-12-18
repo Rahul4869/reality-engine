@@ -24,10 +24,12 @@ def test_the_sample_workflow_has_no_inputs_and_five_jobs():
     y = _y(); on = y.get("on", y.get(True)); j = y["jobs"]
     assert y["name"] == "Sample" and on == {"workflow_dispatch": None}, on                     # started by hand only; the card names the step
     assert y["permissions"] == {} and y["concurrency"] == {"group": "sample", "cancel-in-progress": False} and "env" not in y
-    assert list(j) == ["gate", "buy", "assemble", "send", "book"] and "needs" not in j["gate"] and "if" not in j["gate"]
+    assert list(j) == ["gate", "buy", "book", "assemble", "send"] and "needs" not in j["gate"] and "if" not in j["gate"]
     assert j["buy"]["needs"] == "gate" and j["buy"]["if"] == "needs.gate.outputs.ok == 'true'"
-    assert {n: j[n]["needs"] for n in ("assemble", "send", "book")} == {"assemble": ["gate", "buy"], "send": ["gate", "assemble"], "book": ["gate", "buy"]}
-    for n in ("assemble", "send", "book"): assert j[n]["if"] == "always() && needs.gate.outputs.ok == 'true'", n
+    assert {n: j[n]["needs"] for n in ("book", "assemble", "send")} == {"book": ["gate", "buy"], "assemble": ["gate", "buy", "book"], "send": ["gate", "assemble"]}
+    ok = "always() && needs.gate.outputs.ok == 'true'"
+    assert j["book"]["if"] == ok and j["assemble"]["if"] == ok + " && needs.book.result == 'success'"      # N7: the rows are in his Sheet before any branch code runs
+    assert j["send"]["if"] == ok + " && needs.gate.outputs.step != 'r1s1'"                          # S3: run 1's stage 1 sends nothing to his Drive
     assert {n: (j[n]["runs-on"], j[n]["timeout-minutes"]) for n in j} == {"gate": ("ubuntu-slim", 10), "buy": ("ubuntu-latest", 60), "assemble": ("ubuntu-latest", 45),
                                                                          "send": ("ubuntu-slim", 10), "book": ("ubuntu-slim", 10)}
     assert {MT.klass("Sample", n) for n in j} == {"base"}                                      # machine_time.py:47-51: base time, never a video's
@@ -61,7 +63,7 @@ def test_every_job_token_is_cut():
     assert j["buy"]["permissions"] == j["assemble"]["permissions"] == j["send"]["permissions"] == {"contents": "read"}
     co = [(n, s) for n in j for s in _uses(j[n], "actions/checkout")]
     assert all((s.get("with") or {}).get("persist-credentials") is False for _n, s in co), co
-    assert [(n, (s.get("with") or {}).get("ref")) for n, s in co] == [("gate", "main"), ("gate", SHA), ("buy", "main"), ("assemble", SHA), ("send", "main"), ("book", "main")]
+    assert [(n, (s.get("with") or {}).get("ref")) for n, s in co] == [("gate", "main"), ("gate", SHA), ("buy", "main"), ("book", "main"), ("assemble", SHA), ("send", "main")]
     br = _uses(j["gate"], "actions/checkout")[1]["with"]
     assert br["path"] == "branch" and br["sparse-checkout"].split() == ["samples/card.json", ".github/workflows/sample.yml"] and br["sparse-checkout-cone-mode"] is False
 
@@ -107,7 +109,8 @@ def test_artifacts_and_retention():
     assert set(downs) == {("buy", "sample-gate-1"), ("buy", "sample-prev"), ("assemble", "sample-bought"), ("assemble", "sample-prev"), ("send", "sample-full"),
                           ("book", "sample-ledger-1")}                                         # S1: BOOK takes attempt 1's ledger by its literal name - a re-run books it
     assert all(s["uses"] == "actions/download-artifact@v7" for s in downs.values()) and not [k for k in downs if "run_attempt" in k[1]]
-    assert downs[("assemble", "sample-bought")]["continue-on-error"] is True and downs[("assemble", "sample-prev")]["if"] == "needs.gate.outputs.prev == 'true'"
+    assert not [s for n in j for s in j[n]["steps"] if "continue-on-error" in s]                  # S6: nothing bought, or not fetched, is a red run
+    assert "if" not in downs[("assemble", "sample-bought")] and downs[("assemble", "sample-prev")]["if"] == "needs.gate.outputs.prev == 'true'"
     assert {k: v["with"]["path"] for k, v in downs.items() if k[0] in ("assemble", "send", "book")} == {
         ("assemble", "sample-bought"): "bought", ("assemble", "sample-prev"): "prev", ("send", "sample-full"): "full", ("book", "sample-ledger-1"): "ledger"}
 
@@ -125,3 +128,14 @@ def test_without_an_assembler_the_bought_files_go_as_they_are(tmp_path):
     import json
     assert sorted(os.listdir(tmp_path / "out" / "full")) == ["V1.fig1.png", "for_owner.json", "voice.el1.json", "voice.el1.wav"]
     assert json.loads((tmp_path / "out" / "full" / "for_owner.json").read_text()) == ["V1.fig1.png", "voice.el1.wav"]
+
+
+def test_an_empty_bought_folder_is_a_red_assemble(tmp_path):
+    """S6: a run that bought nothing (or whose files did not arrive) never ends green with "sent 0 private file(s)": the assembler step fails."""
+    bash = shutil.which("bash")
+    if not bash: pytest.skip("no bash on this machine")
+    run = [s for s in _y()["jobs"]["assemble"]["steps"] if "tools/sample_maker.py" in str(s.get("run", ""))][0]["run"]
+    (tmp_path / "bought").mkdir()
+    env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
+    p = subprocess.run([bash, "-e", "-c", run], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode != 0 and not (tmp_path / "out" / "full" / "for_owner.json").exists(), (p.returncode, p.stderr[-500:])
