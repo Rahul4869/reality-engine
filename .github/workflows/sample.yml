@@ -1,7 +1,7 @@
 name: Sample
 # M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (4), T-D): the desk's sample runs, started by hand on a branch whose samples/card.json is the list of
 # purchases - no inputs. GATE, BUY, SEND and BOOK run MAIN's code; BUY alone holds FAL_KEY and GEMINI_KEY, on its one step, on the first attempt only.
-# ASSEMBLE runs the branch's tools/sample_maker.py with no key: it only cuts, joins and labels what BUY bought. Every key sits on one step (N3).
+# ASSEMBLE runs the branch's tools/sample_maker.py with no key, after BOOK (N7): it only cuts, joins and labels what BUY bought. Every key sits on one step (N3).
 on:
   workflow_dispatch:
 permissions: {}
@@ -116,9 +116,40 @@ jobs:
           path: out/bought/
           retention-days: 3
           if-no-files-found: ignore
-  assemble:
+  book:
     needs: [gate, buy]
     if: always() && needs.gate.outputs.ok == 'true'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: The ledger of attempt 1 (only attempt 1 buys; a re-run books it - S1)
+        uses: actions/download-artifact@v7
+        with:
+          name: sample-ledger-1
+          path: ledger
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - name: The books (cost rows only, each ledger key once; earlier unbooked ledgers first)
+        id: book
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -m whatifs.samples book ledger/ledger.json
+  assemble:
+    needs: [gate, buy, book]
+    if: always() && needs.gate.outputs.ok == 'true' && needs.book.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -129,7 +160,6 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v7
-        continue-on-error: true
         with:
           name: sample-bought
           path: bought
@@ -162,6 +192,7 @@ jobs:
       - name: The assembler (the branch's tools/sample_maker.py, no key - it cuts, joins and labels; without it the bought files go under their own names)
         run: |
           mkdir -p bought prev out/small out/full
+          if [ -z "$(ls -A bought)" ]; then echo "Nothing was bought: nothing to assemble or send." >&2; exit 1; fi
           if [ -f tools/sample_maker.py ]; then
             python tools/sample_maker.py --bought bought --prev prev --out out
           else
@@ -184,7 +215,7 @@ jobs:
           if-no-files-found: ignore
   send:
     needs: [gate, assemble]
-    if: always() && needs.gate.outputs.ok == 'true'
+    if: always() && needs.gate.outputs.ok == 'true' && needs.gate.outputs.step != 'r1s1'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -202,41 +233,10 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-      - name: His private copy (only the files for_owner.json names; nothing when it is missing; main decides what a step sends)
+      - name: His private copy (only the files for_owner.json names; nothing when it is missing; stage 1 of run 1 sends nothing, S3)
         id: send
         env:
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
           G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
           G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
         run: python -m whatifs.samples send full
-  book:
-    needs: [gate, buy]
-    if: always() && needs.gate.outputs.ok == 'true'
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: main
-          persist-credentials: false
-      - name: The ledger of attempt 1 (only attempt 1 buys; a re-run books it - S1)
-        uses: actions/download-artifact@v7
-        with:
-          name: sample-ledger-1
-          path: ledger
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-      - name: The books (cost rows only, each ledger key once; earlier unbooked ledgers first)
-        id: book
-        env:
-          SHEET_ID: ${{ secrets.SHEET_ID }}
-          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
-          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
-          G_REFRESH: ${{ secrets.G_REFRESH }}
-          GH_TOKEN: ${{ github.token }}
-        run: python -m whatifs.samples book ledger/ledger.json
