@@ -10,8 +10,11 @@ FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
 WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
-RAISED = ("After you raise GitHub's budget, tap I raised it for GitHub on the dashboard with the exact figure: the pipeline cannot read GitHub's "
-          "budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps
+RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+          "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
+OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+        "GitHub's budget itself.")      # T14b (job 26): "over" goes when GitHub still runs past the counted limit - often because he raised already
+TAPS = "<p>The Budget +5 USD and Budget -5 USD taps move the count by USD 5 only; a raise of another amount is told with I raised it.</p>"      # T14b: on every card that carries the two taps
 PAY = "<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. " + RAISED + "</p>"
 
 
@@ -206,7 +209,7 @@ def held(kind, why, keep=None):
         words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
         again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
                  else f"It is asked for again by itself once there is room, on {renew} at the latest.")
-        html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY
+        html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY + TAPS
         if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
         NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
         set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
@@ -233,9 +236,9 @@ def watch(now=None):
     html = f"<p>{r['line']}</p>"
     for p in sorted(int(x) for x in str(S("MACHINE_WARN_PCTS") or "").split(",") if x.strip().isdigit()):
         if r["used"] >= r["limit"] * p / 100:
-            tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
+            tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
     if r["wall"]:
-        tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
+        tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
     if r["left"] < r["reserve"] and r["used"] <= r["limit"] + 0.5:          # past the limit + 0.5 GitHub plainly does not stop the jobs: "over" says so instead
         stop = r["wall"] or min(now.date() + dt.timedelta(days=int(max(r["left"], 0.0) / max(r["base_day"], 0.01))), r["renew"] - dt.timedelta(days=1))
         tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>By the limit the pipeline counts with USD {r['limit']:g}, only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
@@ -247,7 +250,7 @@ def watch(now=None):
             NT28.cleared("pipeline_stop|machine_base|", f"by the limit of USD {r['limit']:g} there is room for the clock until {_day(r['renew'])}")
         except Exception as x: log(f"machine time: the base alarm was not closed ({scrub(x)[:120]})", "WARN")
     if r["used"] > r["limit"] + 0.5:
-        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. " + RAISED + "</p>", buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
+        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. " + OVER + "</p>" + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
     if new: set_setting("MACHINE_WARN_SENT", ",".join((sent + new)[-24:]))
     return new
 

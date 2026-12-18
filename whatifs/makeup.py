@@ -48,6 +48,20 @@ def short_made(mk):
     from whatifs import shorts2 as SH
     return sum(1 for r in _cadence_rows(mk) if SH._made(r) and not _lost_made(r) and not SH._kept(r))      # T5 (job 26): a kept Short is not made, as in the cadence; LOST SHORT 15 Dec: a FILE_HELD Short is lost, not made
 
+def lost_late(r, now=None):
+    """R-c (job 26): a Short MADE in an earlier month and given up now - its failed hand-over given up (shorts2.HANDOVER_OLD) or his Remake
+    (specials.REMADE) - was counted as made when its month turned, so that month's place was never carried. It is carried into this month, once
+    (MAKEUP_CARRY + 1). r = its row as it stood BEFORE the give-up was written; the caller runs this month's turn first. Given up in its own month:
+    nothing here (that month owes it, P1). MAKEUP_ON FALSE or the turn not run: nothing (old bytes). Returns True when one was carried."""
+    if not on(): return False
+    from whatifs import shorts2 as SH
+    now = now or now_utc(); mk = _mk(now); made_mk = str(r.get("ts") or "")[:7]
+    if not made_mk or made_mk >= mk or SH._followup(r) or not SH._made(r) or _lost_made(r) or SH._kept(r): return False
+    if not str(S("MAKEUP_CARRY") or "").startswith(mk + ":"): return False
+    c, l = carried(mk); set_setting("MAKEUP_CARRY", f"{mk}:{c + 1}:{l}")
+    log(f"make-up: Short {r.get('id')} of {made_mk} was given up in {mk}; its place is carried into {mk} ({c + 1} Shorts carried)", episode=r.get("id"))
+    return True
+
 def own_pace(now, per_w, apart, made):
     """P1 (job 26): how many more Shorts the cadence makes at its own pace before the month ends - counted the cadence's own way (at most per_w of this
     month's Shorts in any 7 days, `apart` hours from the last), so a month on its pace is never read as behind (an owed Short rides above the week's rate)."""

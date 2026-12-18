@@ -3,7 +3,7 @@ F15: a failed hand-over made more than CARD_OLD_DAYS ago was only logged and sti
 F38: a hand-over was retried once only - two passing failures kept it for ever. F16: "Remake" dispatched with no skip_wait and said "is being made"
 while the old Short's card stayed. F48: a Remake in a pause started a paid job. MENDED: old rows are kept with ONE grouped line that asks nothing; a
 failed hand-over is tried once a day until CARD_OLD_DAYS from its making; "Remake" keeps the old Short in his word's family, closes its card,
-dispatches with skip_wait and says "asked for"; in a pause it only replies. No keys, no network: fake mode (tests/conftest.py)."""
+dispatches with skip_wait and says "asked for"; in a pause it keeps the old Short (closed card) and starts nothing. No keys, no network: fake mode (tests/conftest.py)."""
 import datetime as dt, json
 from whatifs import core
 

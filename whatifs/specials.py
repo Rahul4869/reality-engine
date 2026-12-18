@@ -582,9 +582,15 @@ def _answer(row, choice):
             from whatifs.manage import paused
             from whatifs import builds as BL, notify as NT
             ep = str(row.get("episode_id") or "")
-            s = str(next((r.get("status") for r in store().rows("Specials") if r.get("id") == ep), "") or "")
+            was = dict(next((r for r in store().rows("Specials") if r.get("id") == ep), {}) or {}); s = str(was.get("status") or "")
             if s != "AWAITING_APPROVAL": return f"not changed: that {p[2]} is {s.lower() or 'not on the sheet'} - no new one is asked for"      # T9b (R-d): never on a Short public already
+            from whatifs import makeup as MU
+            try: MU.turn()                                                                                 # R-c (job 26): the month's turn reads it before it is given up
+            except Exception as x: log(f"the month's make-up turn was not read ({scrub(x)[:120]})", "WARN")
             store().update("Specials", "id", ep, {"status": REMADE}); NT.close_key(f"special|{ep}", "a new one was asked for")      # T9 (F16): the old one is his refusal - kept, never posted
+            try:
+                if was.get("kind") == "short": MU.lost_late(was)                                          # R-c: made in an earlier month - its place is carried into this one
+            except Exception as x: log(f"{ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
             if paused() and p[2] != "short": return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; no schedule makes a new {p[2]} - after your Resume, one is made when you ask for it"      # JOB 26 D8: a cast intro is started by hand only (special.yml)
             if paused(): return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"      # T9 (F48) + T9b (R-a): no paid job starts in a pause, and no Short is left waiting with no card
             if not BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"}): return "remake could not start: GitHub did not take the job; the old one is kept, not posted"
