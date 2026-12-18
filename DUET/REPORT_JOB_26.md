@@ -1,0 +1,33 @@
+# REPORT JOB 26 - the mends, typed test-first
+
+Branch duet/mends-26, cut from mends-18dec (8054dba). Offline only (WI_FAKE=1); no pull request, no workflow, no paid or live call.
+Each claim is marked RAN (a command I ran, its last line quoted), READ (code I read, file:line) or INFERRED (my reasoning, not run).
+This file is pushed after each task; the last section says what was not reached.
+
+## T0 - no test can reach the internet (commit 23e4e40)
+- Red (RAN, on 8054dba): `tests/test_no_network.py` -> `ConnectionRefusedError` ... `1 failed in 0.28s` (the connect to 192.0.2.1 was attempted).
+- Mend: tests/conftest.py, an autouse fixture `no_network` patches socket.connect / connect_ex; a non-loopback address raises `NetworkBlocked` (an OSError). Loopback stays open.
+- Green (RAN): test_no_network + test_review1_b + test_pr11_growth: `52 passed in 171.61s`.
+- Whole suite on 23e4e40 (RAN, in ten parts, in the background): part 1 of 10 `1 failed, 335 passed in 1434.33s` - the one red is the known Chrome-only `test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360` (DevToolsActivePort; red on every head here). The other parts are added when they end.
+- INFERRED: on this machine every outside call goes through a loopback proxy, so the guard cannot stop those here (trends.google.com 403s still show in runs). On the check machine (no proxy) it blocks them.
+
+## Job 25 part D faults, mended right after T0 (the red tests copied from duet/audit-18dec as they were)
+
+### D1, D2 (T6) - commit e614036
+- Red (RAN, on 23e4e40): `tests/test_duet25_mends_t6t8.py` - D1 `hearings 2, paid ear rewrites 2`; D2 `picture paid` -> `2 failed`.
+- Mend: whatifs/shorts2.py - the voice wait keeps the repair roads already spent (`spent`) and the passing first version (`fallback`); on resume the sets are seeded from it, and a held second version falls back to the first one instead of paying the road again.
+- Green (RAN): `2 passed`.
+- Pins re-run, each file alone (RAN, all green): test_m5_voice_roads 3, test_qc_mend_15dec 8, test_audit_15dec 16, test_duet20_f18_short_revoice 2, test_third_t9 13, test_onepr_d 6, test_short_fixes 14, test_v12_short 36, test_mend_11dec 32, test_joinb 32, test_long_l2 4, test_v891 29.
+- Left (INFERRED): inside the ear road one extra voice of the first version is still paid once; the plan does not cover it.
+
+### D3-D9 (T9, T9b) - commit 578162f
+- Red (RAN, on e614036): `tests/test_duet25_mends_t9.py` -> `7 failed`.
+- Mend: shorts2.hand_again marks kept rows old only after the message went (D3), names their age only when all are aged (D4), a second failed hand-over is HELD and leaves the alarm (D9); specials: an old Short is never posted by silence (D5), a Remake in a pause says plainly no schedule makes a new one (D8), a Remake that could not start reopens his card without a default so silence never posts the Short he asked to remake (D7); makeup counts a kept made Short as lost (D6, the same-month part of R-c).
+- Green (RAN): `7 passed`.
+- Pins: 45 files re-running (log pins/d3d9.log); results added below when they end.
+
+### D10-D14 (T21, T14) - commit d2710e1
+- Red (RAN, on 578162f): `tests/test_duet25_mends_t21t14.py` -> `5 failed in 233.14s`: D10 `Short failed (nothing posted): the Sheet hiccuped`; D11 `assert None` (no ladder row); D12 `('ENSEMBLE', 'unknown') == ('S1', 'countdown')`; D13 `49.0 == 41.0` (his raise of 8 counted twice); D14 the held alarm, held card and pace card still `OPEN`.
+- Mend: shorts2.py the reviewed count in a try, 0 on failure so he sees it first (D10); ladder.read adds every made Short of the window that has no ladder row, ERROR in the log (D11); brain.ingest_shorts tags a Short by its own format, hook and premise from tab Specials (D12); dash.funded keeps the raise when withdrawing its messages fails (D13); a told raise also drops the pace and hold tags and closes their cards (D14).
+- Green (RAN): `5 passed in 225.17s`.
+- Pins: re-running (log pins/d10d14.log).
