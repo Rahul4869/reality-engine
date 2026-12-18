@@ -1,4 +1,4 @@
-JOB 25: PARTS A AND B pushed (A questions 1-7 and all of B done: 40 red tests; A question 8, the whole suite under 11 faked dates, is running). Parts C and D not reached yet.
+JOB 25: PARTS A (1-7), B AND D pushed: 54 red tests. Part C not reached (its branch is not there yet). A (8), the whole suite under 11 faked dates, is still running; its results are added to section (8) as each date finishes.
 
 CREDIT at start: this session has no meter tool, so I cannot read a live figure. The coordinator read less than USD 1 of this week's 500 used on 18 Dec 01:32 UTC (the week reset). The stop at USD 490 is kept on the coordinator's readings.
 
@@ -474,7 +474,141 @@ B13. The review card renewed after a Resume still names the slot that passed.
 - Worst cost: he reads that it already went out and does nothing; his silence then posts it at a slot he was never shown.
 - Mend: renew rewrites the creative_review / floor_eye tail through one helper that recomputes the silence time and the slot approve would pick.
 
+## PART D - THE MENDS, A SECOND READING (branch mends-18dec, 8054dba)
+
+The branch was on GitHub at 18 Dec ~02:45 UTC. Above main it holds job 24's commits (proven in DUET/REPORT_JOB_24.md, not read again here) and the six typed mends: b126fa1 T6, b68e7d1 T8, 2fba723 T9, 76befa4 T21, d0dec05 T14, 8054dba T9b. The red tests of this part are tests/test_duet25_mends_t6t8.py, test_duet25_mends_t9.py and test_duet25_mends_t21t14.py; they RUN AGAINST mends-18dec (8054dba) - on main the code they test does not exist yet. RAN on a scratch copy at 8054dba: `WI_FAKE=1 python -m pytest -q tests/test_duet25_mends_t6t8.py tests/test_duet25_mends_t9.py tests/test_duet25_mends_t21t14.py` -> `14 failed in 132.06s`, each on its own assert; Plan Guard GREEN.
+
+### Undo proofs (each mend's product change undone in a scratch copy, its own tests kept; RAN)
+- T6 b126fa1: `git revert --no-commit b126fa1; git checkout HEAD -- tests/` -> tests/test_m5_voice_roads.py `3 failed in 11.52s`. Undoing only run()'s `getattr(e, "script", None) or sc` (shorts2.py:1775) also gives `3 failed`: every hunk is guarded.
+- T8 b68e7d1: -> tests/test_audit_15dec.py `1 failed, 15 passed in 301.02s`; the one red is the commit's own test_a_make_broken_by_a_refusal_is_not_made_again.
+- T9 2fba723: reverting it on top of T9b conflicts (specials.py; test_m7_dead_ends.py), so T9b then T9 were reverted --no-commit -> test_m7_dead_ends.py + test_partb_d_handover.py `10 failed in 4.86s`.
+- T9b 8054dba: -> the same two files `4 failed, 6 passed in 4.44s` (its four tests red; its fifth, test_old_words_are_kept_when_the_age_cell_was_raised, guards T9's clause and goes red when T9 is undone).
+- T21 76befa4: -> tests/test_m_keep_after_make.py `5 failed in 250.13s` (all five cases).
+- T14 d0dec05: -> tests/test_m12_machine_mails.py `3 failed in 0.79s`.
+No mend's own test stays green when its change is undone. No mend adds a paid call or a retry without a bound (READ, all six diffs).
+
+### T6 - a failed voice road carries its own script out
+D1. A Short is heard, and ear-rewritten, a second time after the rewrite's voice failed once.
+- Read: shorts2.py:1550 (`_EAR_HEARD = set()`, "at most ONE hearing and ONE ear rewrite a Short"), 1561-1563, 1595, 1626, 1659, 1775. The per-job sets that bound the repairs (_EAR_HEARD, _OPEN_RETRIED, _GATE_MENDED) start empty in the next job, which T6 now resumes into.
+- What happens: run 1: the ear misses, the rewrite's voice fails, the Short waits VOICE_WAITING; run 2: the rewrite is voiced, heard again, missed again, and a second paid rewrite runs (RAN). The same lets the opening retry reach 4 tries against OPEN_RETRY_TRIES 3 (:1422) and the gate mend 3 against GATE_MEND_TRIES 2 (:1491) (INFERRED, not tested).
+- His order: ENFORCEMENT_MATRIX.md:386 "A MISS SENDS THE STRANGER'S OWN WORDS TO THE WRITER FOR ONE REWRITE"; shorts2.py:1550.
+- Red test: test_duet25_mends_t6t8.py::test_a_short_whose_ear_rewrite_lost_its_voice_is_heard_and_rewritten_a_second_time -> `AssertionError: hearings 2, paid ear rewrites 2 for one Short (at most one of each)`.
+- Worst cost: an extra hearing and rewrite, about Rs 15 (formats A, S1) to Rs 35 (C) a Short at the offline prices (RAN, stranger.miss_inr); a bound broken in silence.
+- Mend: keep the road's spent tries in the kept draft and seed the three sets from it when a waiting Short is resumed.
+
+D2. A Short whose first version passed every check is lost when the rewrite's voice fails and the gate later holds the rewrite.
+- Read: shorts2.py:1558 ("a rewrite the gate holds = the passing first version is kept and made"), 1595, 1597-1601, 1659, 1680-1685.
+- What happens: T6 keeps only the unchecked rewrite in the draft; in run 2 the gate holds it (short_story), the mend cannot repair it, and the Short ends HELD with no picture paid; with a working voice the same scripts make the passing first version (RAN).
+- His order: shorts2.py:1558; ENFORCEMENT_MATRIX.md:386.
+- Red test: test_duet25_mends_t6t8.py::test_a_short_whose_ear_rewrite_lost_its_voice_is_lost_when_the_gate_holds_the_rewrite -> `AssertionError: no picture paid; the Short ended 'HELD (short_story)'`.
+- Worst cost: a lost Short whose writing and voice were paid; the slot waits HELD_WAIT_H.
+- Mend: in the ear's `except NewVoiceOnce`, keep the passing first version in the draft as the fallback the resumed gate hold makes.
+
+### T8 - bc864ef never re-buys a refused request
+No fault proven. Read: shorts2.py:1844 (FAL_REFUSED), 1846-1880 (_make_again), 1264-1310 (make); media.py:15-48, 268-318; steward.py:8, 42-48, 132-138, 179-204; clips.py:103-120. The pattern matches exactly fal_run's two raw 4xx texts, leaves out 401-403, 408, 429 and every FalUnsettled text; it is read inside the existing try before the money door; nothing is swallowed (READ). Not claimed (INFERRED, no red test): a "fal result 4xx" after a COMPLETED job may not repeat on the same request, so a make-again that could have worked is dropped; and steward.report_failure counts refusals as the model's failures (not T8's).
+
+### T9 and T9b - no dead end in silence; a Remake in a pause
+D3. The one line about Shorts kept after a failed hand-over is lost for good if sending it fails once.
+- Read: shorts2.py:1997 (rows marked first), 2013-2018 (`try: NT.send(...) except: log WARN`); notify.py:419.
+- What happens: the send raises once; later ticks never pick the rows up again; he is never told (RAN).
+- His order: plan T9 "no dead end in silence: old hand-overs become 'kept' with one line"; job 25 D "an error swallowed".
+- Red test: test_duet25_mends_t9.py::test_the_line_about_kept_shorts_is_never_lost_when_it_fails_to_send -> `AssertionError: []`.
+- Worst cost: made Shorts kept with no word to him, ever.
+- Mend: mark the rows only after the line is sent, or keep the unsent ids for the next tick.
+
+D4. The kept line says the Short is older than it is.
+- Read: shorts2.py:1995 (a row with the old words is kept whatever its age), 2015-2016 ("made more than {CARD_OLD_DAYS} days ago" always).
+- What happens: with CARD_OLD_DAYS 30 a 20-day-old row reads "made more than 30 days ago" (RAN).
+- His order: job 25 D (untrue words on his screen); START.md words for his eyes.
+- Red test: test_duet25_mends_t9.py::test_the_kept_line_never_says_the_short_is_older_than_it_is -> `AssertionError: 1 Short is kept, not posted: its hand-over failed and it was made more than 30 days ago.`
+- Worst cost: an untrue line on his phone.
+- Mend: name the age only for rows kept by age; say "its hand-over failed" for the others.
+
+D5. A Short handed over late on T9's daily retry is posted by his silence after it is older than CARD_OLD_DAYS.
+- Read: shorts2.py:1995, 2002 (daily retries to day 14 from making); specials.py:566 (ready_sweep's guard reads the card's age only); release.rule (no age); notify.py:175-177 (M6: "What is that old is never re-asked, posted, approved or merged by a sweep or a default").
+- What happens: a Short made 13.5 days ago is handed over, gets a special_ready card, and 100 hours later the default and ready_sweep post it at 17.7 days old (RAN).
+- His order: notify.py:175-177.
+- Red test: test_duet25_mends_t9.py::test_a_short_handed_over_late_is_never_posted_by_silence_past_the_age_limit -> `AssertionError: ['SH209912040910', 'SH209912040910', 'SH209912040910']` (posted).
+- Worst cost: a stale Short public by default, with no tap from him.
+- Mend: ready_sweep / _ready_silence also skip a Short whose made or ts is NT.too_old. (Same rule as B2 on main's settle.)
+
+D6. A Remade Short, or one kept after a failed hand-over, is counted as made by the month's make-up.
+- Read: specials.py:586, 593 (REMADE starts "HELD ("); makeup.py:34-44 (short_lost counts only unmade and FILE_HELD); shorts2.py:210 (made_this_month leaves kept rows out).
+- What happens: after a Remake, made_this_month is 0 but short_lost and short_left_over are 0 too, so the place is never made up (RAN). The same holds for HANDOVER_OLD rows (READ). The typist named it R-c and left it.
+- His order: the desk rulings of 18 Dec "no count reduced, nothing dropped in silence" (PLAN_MENDS_18DEC.md:274).
+- Red test: test_duet25_mends_t9.py::test_a_remade_short_leaves_its_place_to_be_made_up -> `AssertionError: (0, 1)`.
+- Worst cost: one Short short each month for every Remake or kept hand-over.
+- Mend: makeup.short_lost/short_made treat a REMADE or HANDOVER_OLD row like FILE_HELD.
+
+D7. A Remake whose Sheet write fails leaves the old Short waiting for ever with no card.
+- Read: notify.py:797 (the card is ANSWERED before the handler runs); specials.py:586, 590 (`except Exception: return "remake could not start: ..."`); ready_sweep acts only on DEFAULTED cards.
+- What happens: the write raises once; he reads "remake could not start"; the Short stays AWAITING_APPROVAL with no open card and still counts as made (RAN).
+- His order: plan T9 "no dead end in silence"; job 25 D "an error swallowed".
+- Red test: test_duet25_mends_t9.py::test_a_remake_whose_write_fails_leaves_no_short_waiting_without_a_card -> `AssertionError: (['SH209912180911'], 'AWAITING_APPROVAL', 1)`.
+- Worst cost: a paid Short neither posted nor kept, holding a place of the month.
+- Mend: on any exception before REMADE is written, reopen the card.
+
+D8. A Remake of the cast intro in a pause promises a new one that nothing will make.
+- Read: specials.py:587 (one reply for every kind); .github/workflows/special.yml:2-3 (the cast intro "is started by hand"; the schedule runs only --kind special); cli.py:304.
+- What happens: the reply says "a new one is made after your Resume, at the next start its schedule allows"; no schedule makes a cast intro (RAN).
+- His order: job 25 D (untrue words); plan T9.
+- Red test: test_duet25_mends_t9.py::test_a_remake_of_the_cast_intro_in_a_pause_never_promises_a_new_one -> `AssertionError: nothing was started: the pipeline is paused. The old cast_intro is kept ... a new one is made after your Resume ...`.
+- Worst cost: he waits for a cast intro that never comes (the reel doors are off by default, so it is rare: INFERRED).
+- Mend: for a kind with no schedule, start it at Resume or say plainly it must be started again.
+
+D9. Shorts kept by the older "HELD (the hand-over failed twice)" still ring the kept-Shorts alarm.
+- Read: shorts2.py:145 (the breaker leaves out only HANDOVER_OLD); the code before T9 wrote "HELD (the hand-over failed twice)" for the same cause (2fba723's diff).
+- What happens: three such rows after a posted Short send a shorts_kept card (RAN). Whether such rows are on his Sheet now was not read (INFERRED).
+- His order: T9b's own subject "kept old hand-overs never ring the kept-Shorts alarm".
+- Red test: test_duet25_mends_t9.py::test_shorts_kept_by_the_older_twice_failed_hand_over_never_ring_the_kept_shorts_alarm -> `AssertionError: (True, '')`.
+- Worst cost: a false alarm card.
+- Mend: leave the older status out of the breaker's run too (or convert it once to HANDOVER_OLD).
+
+### T21 - a bookkeeping raise never loses a paid Short
+D10. One Sheet read T21 left bare still writes a paid Short FAILED.
+- Read: shorts2.py:1757 (`reviewed = sum(... _rows() ...)` after make, before _keep_master), 1777-1780 (the except writes FAILED while `made` is empty). INFERRED, same class: CG.lines(...) at :1711.
+- What happens: one read error after the forecast leaves `FAILED (the Sheet hiccuped)`, made empty, run returns ok False; the paid Short is never handed over (RAN).
+- His order: T21's own title; OWNER_REQUIREMENTS_LEDGER.md:17 (item 7) "no silly faults".
+- Red test: test_duet25_mends_t21t14.py::test_a_sheet_hiccup_on_the_count_after_the_forecast_still_writes_the_paid_short_failed -> `AssertionError: ({'ok': False, 'why': 'the Sheet hiccuped'}, 'FAILED (the Sheet hiccuped)', '')`.
+- Worst cost: a fully paid Short thrown away, and another one paid for.
+- Mend: put the `reviewed` count (and the CG.lines argument) inside a try with a safe fallback, as T21 did for its five calls.
+
+D11. A Short whose ladder step failed once is never on the ladder, and nobody is told.
+- Read: shorts2.py:1763-1764 (WARN log only); ladder.py:61-73 (enter, called only from shorts2.py:1763), 78-79 (went_public returns False with no row).
+- What happens: LAD.enter raises once; the Short is made, handed over and public, and LAD.row stays None after went_public and read (RAN).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:54 and :123 "Every topic starts as a Short ... A long video is made only about the topic of a Short that real numbers picked".
+- Red test: test_duet25_mends_t21t14.py::test_a_short_whose_ladder_step_failed_once_is_never_on_the_ladder -> `AssertionError: []`.
+- Worst cost: a Short that may be a breakout can never be ranked or promoted.
+- Mend: went_public (or ladder.read) enters a made Short with no Ladder row, and writes a memo when it cannot.
+
+D12. A brain tag that failed once is rewritten later with the wrong format and hook.
+- Read: shorts2.py:1747-1749 (WARN only); brain.py:237 (_short_ids passes the Specials format as the premise), 304 (tag with no lead, hook, arm, holdout).
+- What happens: ingest_shorts tags the Short ENSEMBLE / unknown where its row says S1 / countdown; arm {} and holdout empty (RAN, READ).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:80 "brain Thompson sampling (20% holdout)".
+- Red test: test_duet25_mends_t21t14.py::test_a_brain_tag_that_failed_once_is_rewritten_with_the_wrong_format_and_hook -> `AssertionError: ('ENSEMBLE', 'unknown', 'S1', 'countdown')`.
+- Worst cost: the learning core's format and hook comparisons and its holdout quietly wrong.
+- Mend: keep the full tag on the Specials row when BR.tag fails, and have ingest_shorts tag from it.
+
+### T14 - the machine-time messages and a told raise
+D13. A told raise that hits a Sheet error says "not done, tap it again" though it was counted, so the second tap counts it twice.
+- Read: dash.py:1227 (MACHINE_LIMIT_USD written first), 1229, 1232-1240 (_machine_raise_told with no try; its set_setting at :1238), 812-813 (any raise -> "not done ... Tap it again").
+- What happens: limit 33, he taps FUNDED|github|8, the MACHINE_WARN_SENT write fails once, the limit is already 41, the ack says tap again; he does, and it is 49.00 (RAN).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:17 (item 7) "nothing that makes him come back to repair".
+- Red test: test_duet25_mends_t21t14.py::test_a_told_raise_that_hits_a_sheet_hiccup_is_counted_twice_when_he_taps_again -> `AssertionError: ('49.00', [('FUNDED|github|8', 'FALSE', 'not done: it stopped on an error. Tap it again in a few minutes')])`.
+- Worst cost: the pipeline counts USD 8 that GitHub does not allow; the "nearly used" alarm stays silent until GitHub stops every job to the 1st.
+- Mend: wrap the _machine_raise_told call in its own try with a WARN, so the told raise still answers ok.
+
+D14. A told raise withdraws only "nearly used" and "over"; the held alarm, the held Short's card and "runs out on <day>" stay open, and the page still reads Held.
+- Read: dash.py:1232-1240 (only {m}:base and {m}:over dropped); machine_time.py:193-212 (held's keys and tag), 177, 238 (pace); nothing else closes them (READ, grep).
+- What happens: 20 Dec, 7.00 left at 1.00 a day, "runs out on 27 Dec", a Short held; funded github 8 sets the limit to 20 and room opens, but all three rows stay OPEN and the tag is "Held" (RAN).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:259-263 (JOB 23) "a card settled by any route closes by itself with its reason"; T14's own subject.
+- Red test: test_duet25_mends_t21t14.py::test_a_told_raise_leaves_the_held_alarm_and_the_pace_card_open -> `AssertionError: ({'pipeline_stop|machine|2026-12': 'OPEN', 'machine_time|2026-12|held|short': 'OPEN', 'machine_time|2026-12|pace': 'OPEN'}, 'Held')`.
+- Worst cost: an untrue "Held" and "runs out on 27 Dec" on his phone for the rest of the month; he may raise GitHub's budget again for nothing.
+- Mend: _machine_raise_told also drops the month's pace and held tags and closes the three keys, so watch and held tell again only what is still true.
+
+## PART C - THE SAMPLE-MAKER
+PART C NOT REACHED: the branch is not there yet (`git ls-remote origin refs/heads/m0-sample-workflow` answered nothing at 18 Dec ~03:02 UTC; RAN). By the desk's note (START.md "HOW JOBS 25 AND 26 FIT", 2 and 4) it is looked for once more after job 26's last task and, if there, done then and reported here.
+
 ## NOT REACHED YET
-- Part A (8): running.
-- Part C: branch m0-sample-workflow did not exist on GitHub at 18 Dec ~01:45 UTC; checked again when Part C is reached.
-- Part D: branch mends-18dec did not exist on GitHub at 18 Dec ~01:45 UTC; checked again when Part D is reached.
+- Part A (8): still running in the background (the baseline's six shards stood at 42%, 57%, 44%, 36%, 44%, 43% at 18 Dec 03:02 UTC). Every other part of job 25 is done or written as not reached. By the desk's note ("THEN JOB 26 AT ONCE"), job 26 starts now; each date's result is added to section (8) here as it finishes, without holding job 26 up.
+- Part C: not reached (above).
