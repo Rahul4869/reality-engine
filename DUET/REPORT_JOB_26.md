@@ -355,3 +355,42 @@ MODEL AND METER (18 Dec): Opus 5.5; my effort setting is not visible to me. I ca
 - RESULT (RAN): 18 files leave - test_dash_panel, test_docs_current, test_job23_needs, test_job_imports, test_onepr_g, test_patch2_shipped_s1 to s5, test_qc_mend_15dec, test_third_t13, test_update_sound, test_v12_afb_bowner, test_v12_council_12, test_v12_f305, test_v12_formats, test_v12_learn_16. 104 stay (the door adds reds there). 3 stay because their older-door run gave no result line within 25 minutes (test_v12_f301, test_v12_f302, test_v12_look).
 - MEND: tests/conftest.py LEGACY_DOOR_FILES 125 -> 107 names, LEGACY_DOOR_MAX 107; tests/test_m9_public_door.py CEILING 107 (the list may only shrink). RAN: test_m9_public_door `26 passed`.
 - WHAT THE 18 SHOW ON THE REAL DOOR (RAN, on the branch head before this commit's whole-suite run): test_docs_current 37 and test_job23_needs 14 are green now; test_dash_panel 1 red (the known Chrome-only red); test_job_imports 1 red (`'idle' == 'produce'`: the tick runs in its own process, where the conftest mark cannot reach, and meets the film judge that is not yet calibrated, so no video may start - T12's rule). RAN: green at 6517c2a, red at 2bddc43 (T11+T12). MEND in its own commit (T12 follow-up, 815ebf6): the test's Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py); RAN: `3 passed in 18.11s`. The whole-suite run below names the rest.
+
+### Three reds of my own, found by the whole suite on 6125726, and mended (18 Dec)
+- SWEEP WALKS - commit c3c5b30. RED (RAN): tests/test_patch2_shipped_s5 `assert (1 == 0)` with "the film judge is not calibrated yet" (the sweep's
+  child is a fresh process, which conftest cannot mark); bisected to 2bddc43 (my T12). MEND: tools/sweep.py calls tools.rehearsal.stand_in_judge(),
+  the stand-in the rehearsal and the demo already use (fake mode only). GREEN (RAN): test_patch2_shipped_s1 to s5, each `1 passed` (9 to 19 minutes each).
+- IDLE TICK - commit f91a7d3. RED (RAN): tests/test_third_t13 `assert 11 <= 9` (the idle tick's requests); bisected to 2bddc43 (T12: the door's
+  sweep stamped Feature_Ledger every tick, and a due Short's start read the tab again after that write). MEND: Feature_Ledger joins
+  manage.TICK_TABS; with no film waiting the sweep writes no stamp (it clears it once). With a film waiting the counting is as before.
+  GREEN (RAN): test_third_t13 and test_m_judge_ready `20 passed`.
+- QC MEND FILE OFF THE LIST - commit 7a42b8e: tests/test_qc_mend_15dec left the older-door list in 6125726; its helper now writes the stand-in's
+  calibration row (as test_job_imports does). Its other five reds come from T10 (next section).
+- PINS (RAN, one run, WI_FAKE=1): test_job2b_tick, test_job_imports, test_m9_public_door, test_m_judge_ready, test_m_p2_long_owed,
+  test_m_t1b_scene_mend, test_third_t13, test_v12_money, test_v12_short, test_v12_strategy `293 passed in 1639.40s`; plan guard `PLAN GUARD: GREEN`;
+  gen_docs no diff; b10 at 7a42b8e `126 passed`.
+- MY CHECK OF THE T11 LIST (RAN): its comparison counted a file as unchanged when the same test ids were red with and without the older door;
+  test_qc_mend_15dec and test_third_t13 were red both ways but for other causes (T10 and T12). Both are now mended or written up, so they stay off.
+- SEEN (RAN): while the sweep walks ran, this machine's network proxy refused three requests to trends.google.com (403). Nothing reached it;
+  something in the sweep's fake production asks that address with WI_FAKE=1. Not traced further in this job.
+
+## STOPPED FOR THE DESK: T10 holds a Short that the QC mend used to mend (found by the whole suite, 18 Dec)
+
+What I found (RAN): tests/test_qc_mend_15dec.py tests 3, 4, 5, 6 and 8 pass at 0bc47b8~1 ("8 passed") and fail at 0bc47b8, my own T10 commit
+("5 failed, 3 passed"). Command: tri.sh <commit> tests/test_qc_mend_15dec.py (pytest in a clean worktree at that commit, WI_FAKE=1).
+
+Why (READ): T10 puts the short gate's text-only checks (short_story among them) BEFORE the voice: whatifs/shorts2.py:1713 and :1717 call
+_free_stop (whatifs/shorts2.py:1497), and a text check that fails there ends the Short as "HELD (<checks>)" with nothing paid. Before T10 the same
+fault was found by the short gate AFTER the voice, and the QC mend of 15 Dec (_gate_mend, whatifs/shorts2.py:1540; GATE_MEND_TRIES = 2 at :1537)
+rewrote the Short from the gate's own words and ran the whole road again. So since T10 a Short whose scene does not show its subject is held
+before its voice and never mended: the 14 Dec case (SH202612140304) the QC mend was built for is thrown away again, only earlier and cheaper.
+The opening retry (test 8: a hold for short_open alone) no longer runs either, because the first free check now ends the Short.
+
+Plan and code disagree: the plan's T10 body (PLAN_MENDS_18DEC.md line 221, B4) says a free-check fail "pays nothing" and its first test expects
+status "HELD (", while the QC mend (the owner's 15 Dec requirement, docs of tests/test_qc_mend_15dec.py lines 1-8) says a Short the gate can name
+a fault for is mended on the spot, never thrown away. By the job's rule I stopped here and changed nothing in shorts2.py.
+
+The least change I would make, for the desk to rule on (INFERRED, not typed): when free_text fails on a TEXT check (not the time or pause
+stop), hand the failed checks and their words to the same gate mend (_gate_mend_once's rewrite and SHH.pre_voice before each new voice) instead of
+_free_stop, so the rewrite is still the first paid step after a free check, and hold only when the mend's tries are used up or switched off
+(SHORT_GATE_MEND_ON FALSE), exactly as tests 3-6 and 8 describe. The five tests stay red until the desk rules.

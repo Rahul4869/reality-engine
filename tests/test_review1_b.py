@@ -108,7 +108,7 @@ def test_b2_i_a_long_video_the_stranger_did_not_pass_is_dropped_on_his_silence_a
         CON.await_approval(ep, f"vB2{n}", slot, miss + "Self-review: hook 8.", default=CON.STRANGER_DROP, expires_h=72)
         row = [r for r in st.rows("Owner_Actions") if r.get("kind") == "creative_review" and r.get("episode_id") == ep][-1]
         assert row["default_action"] == CON.STRANGER_DROP and "If you do nothing: it is not posted, and the next long video takes its place this month." in row["text"], row
-        assert G.long_videos_this_month(now=t) == n0                                                    # while it waits it holds its place
+        assert G.long_videos_this_month(now=t) == n0 - 1                                                # T23 (job 26, ruling DF): an approval left open is not counted as made toward the month's 4
         NT.expire_defaults(now=now + dt.timedelta(hours=73))
         e = next(r for r in st.rows("Episodes") if r["episode_id"] == ep); row = next(r for r in st.rows("Owner_Actions") if r["id"] == row["id"])
         assert e["status"] == "DROPPED" and G.long_videos_this_month(now=t) == n0 - 1, (on, e)              # dropped: its place in the month is freed

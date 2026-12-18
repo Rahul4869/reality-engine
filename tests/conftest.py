@@ -86,10 +86,22 @@ LEGACY_DOOR_FILES = (
 )
 LEGACY_DOOR_MAX = 107
 
+def _test_file():
+    """The running test's file name, without `request` (the proof's serial runner gives no `request`: tests/test_v12_floor.py) - pytest names the test
+    in PYTEST_CURRENT_TEST before its fixtures run; another runner is found by the first test file on the call stack."""
+    cur = os.environ.get("PYTEST_CURRENT_TEST", "")
+    if cur: return os.path.basename(cur.split("::")[0])
+    f = sys._getframe(1)
+    while f is not None:
+        name = os.path.basename(f.f_code.co_filename)
+        if name.startswith("test_") and name.endswith(".py"): return name
+        f = f.f_back
+    return ""
+
 @pytest.fixture(autouse=True)
-def _public_door_legacy(request, monkeypatch):
+def _public_door_legacy(monkeypatch):
     from whatifs import publicdoor as DOOR
-    monkeypatch.setattr(DOOR, "LEGACY", os.path.basename(str(request.node.fspath)) in LEGACY_DOOR_FILES)
+    monkeypatch.setattr(DOOR, "LEGACY", _test_file() in LEGACY_DOOR_FILES)
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
