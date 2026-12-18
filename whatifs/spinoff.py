@@ -237,6 +237,23 @@ def script_issues(plan, texts, words):
     if tot < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02) * S("COMPILATION_WPS", float): probs.append(f"the commentary is too short to fill the film ({tot} words)")
     return probs
 
+GUIDE_WPS = (1.5, 4.5)      # T10 (job 26): the slowest and the fastest guide (the band the first voiced part is read against below)
+
+
+def fills(plan, lengths):
+    """T10 (job 26, F18): can the plan's new words lay out over the cases at some guide's pace from GUIDE_WPS[0] to GUIDE_WPS[1] (a quarter step)? Pure,
+    before any paid judge or voice; the real layout after the voice still decides."""
+    try:
+        n = len(lengths); bef = [str(x) for x in plan["before"]][:n]; aft = [str(x) for x in plan["after"]][:n]
+        bef[0] = str(plan.get("open") or "").strip() + " " + bef[0]; aft[-1] = aft[-1] + " " + str(plan.get("end") or "").strip()
+    except (KeyError, IndexError, TypeError): return True                       # a plan of another shape: the script gates judged it; the real layout decides
+    r = GUIDE_WPS[0]
+    while r <= GUIDE_WPS[1] + 1e-9:
+        if layout(lengths, [len(x.split()) / r + 0.3 for x in bef], [len(x.split()) / r + 0.3 for x in aft]) is not None: return True
+        r += 0.25
+    return False
+
+
 def layout(lengths, before_s, after_s):
     """v12 F301: per case (b, start, x, a) - b seconds of comment over the film's first pictures, x seconds of its middle with its own sound from `start`, a seconds of comment over its last pictures. Pure. The middle is cut so the new speech keeps its share (two points of margin: the finished file is measured). None when the film cannot be made."""
     share = S("COMPILATION_NEW_MIN", float) + 0.02
@@ -320,6 +337,9 @@ def compile_month(force=False, publish=True):
     plan = write_month(cases, texts, words, ep)
     probs = script_issues(plan if isinstance(plan, dict) else {}, texts, words)
     if probs: log(f"Compilation stopped by its script gates: {'; '.join(probs)}", "WARN", ep); return {"ok": False, "why": "; ".join(probs)}
+    if not fills(plan, lengths):                                                # T10 (job 26, F18): the free layout before the paid word judges and the voice
+        why = f"the cases cannot fill the film at any guide's pace from {GUIDE_WPS[0]:g} to {GUIDE_WPS[1]:g} words a second ({sum(lengths):.0f} s of cases, the film needs {S('COMPILATION_MIN_S', float):.0f} s)"
+        log(f"Compilation {ep} stopped before any judge or voice was paid: {why}", "WARN", ep); return {"ok": False, "why": why}
     why = words_repeat(plan)                                                    # v12 F301-b: the judges of the new words stand before the voice
     facts = [] if why else words_facts(plan, cases, texts, ep)
     floor, looks = ([], 0) if why or facts else words_floor(plan, cases, texts, words, ep)

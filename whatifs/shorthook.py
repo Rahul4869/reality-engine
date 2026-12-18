@@ -82,3 +82,39 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
     except Exception as e:
         log(f"Short {ep}: {NOT_SCORED} ({scrub(e)[:120]}) - the script goes on as written", "WARN", ep)
         rec.update(hook_score=NOT_SCORED, hook_tries=0); return sc
+
+
+# ------------------------------------------------------------------ T10 (job 26, rulings 4 and 8): no money before any free check; the line voiced is the line checked
+TEXT_ONLY = ("short_plain", "short_kept", "short_story")      # the short gate's checks that read the script alone (read one by one: plain_report and tells_report,
+                                                              # short_kept_report, story_report); the others need the real voice or the plan, or are paid tags
+
+
+class FreeHeld(RuntimeError):
+    """A rewritten Short's script failed a free check before its voice: nothing was paid for it (the road keeps the version before it)."""
+
+
+def free_text(sc, fmt, ep, hist=(), arch=""):
+    """[] = the Short may spend; else [(check, why)]: the time and pause stops, the short gate's text-only checks (never written to the ledger) and the
+    hook's words against T2's ONE hook number. Asked on the chosen script before its first paid call and again right before every voice. Never pays."""
+    from whatifs import shorts2 as S2, contract as CON
+    from whatifs.manage import paused
+    left = S2.time_left_min()
+    if left is not None and left < S2.MAKE_MIN: return [("time", f"the job's time ran out before its voice: {left:.0f} minutes were left, {S2.MAKE_MIN} are needed; nothing paid")]
+    if paused(): return [("paused", "the engine was paused while it was written: nothing paid")]
+    probes = [p for fid, stg, p, _w in CON.FEATURES if stg == "short" and fid in TEXT_ONLY]
+    g = CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "last": list(hist or ()), "text_only": True}}, ep, write=False, only=probes)
+    out = list(g["failed"]) if not g["ok"] else []
+    from whatifs.org import shortseat as SEAT
+    if SEAT.on() and S("CONTRACT_ON", bool) and CON.enabled("short_open"):            # the gate's own hook rule on the text, with T2's number in place of the voice's clock
+        o = SEAT.open_report(sc); hw = SEAT.hook_words(); p = list(o["problems"])
+        if o["hook"] and o["hook_words"] > hw: p.append(f"the hook has {o['hook_words']} words, more than the {hw} said inside {o['hook_by_s']:g} s at the guide's pace")
+        if p: out.append(("short_open", "; ".join(p)[:380]))
+    return out
+
+
+def pre_voice(sc, fmt, ep, hist=(), arch=""):
+    """Right before EVERY paid voice of a Short, after its last text change: the free checks once more - the line voiced is the line checked.
+    Raises FreeHeld with the checks that failed."""
+    held = free_text(sc, fmt, ep, hist, arch)
+    if held: raise FreeHeld("a free check held the script before its voice: " + "; ".join(f"{f}: {str(e)[:120]}" for f, e in held))
+    return sc

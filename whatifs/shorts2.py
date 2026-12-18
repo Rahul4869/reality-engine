@@ -1482,12 +1482,30 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
         f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
     return sc2, v2, pl2, g2
 
+def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
+    """T10 (job 26): how a Short ends when a free check before its money fails - None when nothing failed. The time or pause stop: 'FAILED (<why>)', as
+    the stop before its pictures; a text check: 'HELD (<checks>)', as the short gate. Nothing was paid for it either way."""
+    if not held: return None
+    from whatifs import ladder as LAD
+    rec = dict(rec, title=sc.get("title", "") if isinstance(sc, dict) else "", script="\n".join(FMT.short_lines(sc)) if isinstance(sc, dict) else "")
+    if held[0][0] in ("time", "paused"):
+        why = held[0][1]; _put(dict(rec, status=("FAILED (" + why + ")")[:120]))
+        if brk: LAD.order_tried(topic["follow_of"], why, now)
+        log(f"Short {ep}: {why}", "WARN", ep); return {"ok": False, "skipped": held[0][0], "why": why, "id": ep}
+    failed = [f for f, _ in held]
+    _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
+    log(f"Short {ep} ({fmt}) HELD by a free check before its voice, not made, nothing paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in held[:4]), "WARN", ep)
+    if brk: LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
+    return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+
 def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
     tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
     the same ORG.work wrappers, measures, lessons, emit and settle. Runs inside the caller's cost_mark. Returns (v2, pl2, g2)."""
     from whatifs import contract as CON
     from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    from whatifs import shorthook as SHH
+    SHH.pre_voice(sc2, fmt, ep, hist, arch)                           # T10 (job 26): every new script is checked free before its tags and its voice - a fail raises, nothing paid
     t_road = time.monotonic()                                         # JOB 24 A2: a later road's time counts too (the longest is the clock)
     if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
     v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
@@ -1676,8 +1694,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         with FMT.short_using(fmt):
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
                   ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk), measure=m_write, topic=fmt))
-            from whatifs import shorthook as SHH; sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
+            from whatifs import shorthook as SHH
+            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch), rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing
+            if stop: return stop
+            sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch), rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked
+            if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
             if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
             t_road = time.monotonic()                                # JOB 24 A2: the first road's time is the clock every repair road asks

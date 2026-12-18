@@ -1191,6 +1191,7 @@ def _short_seat(ctx):
     if not SEAT.on(): return None, off("the viewer's seat for a Short is switched off (SHORT_SEAT_ON / VIEWER_SEAT_ON)")          # K2 (a): its own switch is off
     s = _short(ctx)
     if s is None: return None, (FAIL, "no Short script reached the short gate")
+    if s.get("text_only"): return s, None                                            # T10 (job 26): the free text checks before any money - the script alone (shorthook.free_text)
     if not s.get("units") or not isinstance(s.get("plan"), dict): return None, (FAIL, "the Short reached the gate without its real voice timeline or its picture plan")
     return s, None
 
