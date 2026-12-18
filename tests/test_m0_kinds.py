@@ -292,6 +292,37 @@ def test_r2_classes_google(kind, case, answer, state):
     assert len(fk.calls) == 1 and fk.calls[0][0] == "POST"; _no_secret(out)
 
 
+G_LINK = "https://generativelanguage.googleapis.com/v1beta/files/abc:download?alt=media"
+
+
+def _as_link(uri): return R(200, {"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "uri": uri}]}]})
+
+
+def test_omnis_clip_as_a_link_is_fetched_only_from_googles_own_host():
+    """The coordinator's addition (2): the link is fetched once, from generativelanguage.googleapis.com only, with the key in x-goog-api-key, no redirect followed."""
+    fk = Fake(gem=[_as_link(G_LINK)], file=[R(200, content=MP4)]); out = SK.call("clip_omni_720_3s", "TEST WORDS", http=fk, **ARGS["clip_omni_720_3s"])
+    assert (out["state"], out["usd"], out["data"]) == ("paid", 0.25, MP4); _no_secret(out)
+    gets = [c for c in fk.calls if c[0] == "GET"]
+    assert [(c[1], c[3], c[2].get("allow_redirects")) for c in gets] == [(G_LINK, {"x-goog-api-key": GEM_KEY}, False)]
+
+
+@pytest.mark.parametrize("case,uri,answer", [
+    ("another_host", "https://storage.googleapis.com/f.mp4", None), ("a_look_alike_host", "https://generativelanguage.googleapis.com.example.net/f", None),
+    ("a_user_part", "https://generativelanguage.googleapis.com@example.net/f", None), ("http", "http://generativelanguage.googleapis.com/v1beta/files/abc", None),
+    ("another_port", "https://generativelanguage.googleapis.com:8443/f", None), ("not_a_string", 42, None),
+    ("a_redirect", G_LINK, R(302, None, headers={"Location": "https://example.net/f.mp4"})), ("a_404", G_LINK, R(404, None)),
+    ("over_60_mb_said", G_LINK, R(200, content=MP4, headers={"Content-Length": str(60 * 1024 * 1024 + 1)})), ("over_60_mb_read", G_LINK, "big"),
+    ("not_a_clip", G_LINK, R(200, content=b'{"name": "files/abc", "state": "PROCESSING"}')), ("a_dropped_fetch", G_LINK, requests.exceptions.ReadTimeout()),
+])
+def test_omnis_link_anywhere_else_is_never_fetched(case, uri, answer, monkeypatch):
+    if answer == "big": monkeypatch.setattr(SK, "LINK_MOST", 8); answer = R(200, content=MP4)
+    fk = Fake(gem=[_as_link(uri)], file=[answer if answer is not None else AssertionError("fetched")]); out = SK.call("clip_omni_720_3s", "TEST WORDS", http=fk, **ARGS["clip_omni_720_3s"])
+    assert (out["state"], out["usd"], out["data"]) == ("unsettled", 0.25, None), (case, out); _no_secret(out)
+    gets = [c for c in fk.calls if c[0] == "GET"]
+    assert len(gets) == (1 if uri == G_LINK else 0) and all(c[1] == G_LINK for c in gets), gets          # a refused link, a redirect's target: never asked
+    assert not [c for c in fk.calls if GEM_KEY in str(c[3]) and not c[1].startswith("https://generativelanguage.googleapis.com/")]
+
+
 def test_a_picture_that_is_not_readable_is_unsettled():
     fk = _fal_ok(FAL_REPLY["png"], b"not a picture"); out = SK.call("pic_plain", "TEST WORDS", http=fk)
     assert (out["state"], out["usd"], out["data"]) == ("unsettled", 0.003, None); _no_secret(out)
