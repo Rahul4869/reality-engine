@@ -1,0 +1,89 @@
+{
+ "card_id": "k12-tornado-overpass-1",
+ "step": "r1s1",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "sheet_B",
+   "kind": "pic_google",
+   "text": "Realistic 3D render, modern game-engine style, bright and clear, rich true colours, crisp detailed textures, clean computer-generated finish, no lettering. One man, always the only person in the picture: 1.78 m tall, slim, early twenties, oval face, straight dark eyebrows, dark-brown eyes, clean-shaven bare face, warm medium-brown skin, short dark-brown hair with a side part. A traffic-cone orange T-shirt with one broad white band across chest and back - his mark, seen from every side - navy knee-length shorts, white sneakers, five-fingered hands. Character sheet on a plain light-grey background, even soft studio light. Top row: three full-body views of the same man at one scale, head to shoes, standing relaxed - front, three-quarter front, back. Bottom row: two head-and-shoulders close-ups - front and three-quarter. The same clothes, colours and face in all five views."
+  },
+  {
+   "key": "sheet_A",
+   "kind": "pic_google",
+   "text": "Stylised low-poly 3D render, flat shading, clean bold silhouettes, bright saturated colours, all surfaces plain and unmarked, no lettering. One man, always the only person in the picture: 1.78 m tall, slim, early twenties, oval face, straight dark eyebrows, dark-brown eyes, clean-shaven bare face, warm medium-brown skin, short dark-brown hair with a side part. A traffic-cone orange T-shirt with one broad white band across chest and back - his mark, seen from every side - navy knee-length shorts, white sneakers, five-fingered hands. Character sheet on a plain light-grey background, even soft studio light. Top row: three full-body views of the same man at one scale, head to shoes, standing relaxed - front, three-quarter front, back. Bottom row: two head-and-shoulders close-ups - front and three-quarter. The same clothes, colours and face in all five views."
+  },
+  {
+   "key": "V1.fig1",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Low angle: the figure crouched under a concrete highway overpass, pressed against its sloped wall, looking out; through the opening a tornado one field away coming straight on, debris circling its base, lit gold by a low sun behind the camera; leaves and grit already streaming through the gap past him; figure about 35% of the frame.",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "V1.fig2",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Seen from straight above: the figure lying face-down and flat in a grassy roadside ditch, hands clasped over the back of his head, grass, leaves and small branches streaming over him in one direction; the edge of the highway along the top of the frame; low gold light from the side; figure about 40% of the frame.",
+   "refs": [
+    "sheet_B"
+   ]
+  },
+  {
+   "key": "V1.plain1",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. Exact side view of a full-size concrete highway overpass standing on a flat pale-blue floor: the road deck resting on two sloped concrete walls, the open gap beneath it, a small man in a traffic-cone orange T-shirt with a broad white band crouched against the left wall under the deck; low gold light from the side with long soft shadows; the overpass centred and filling the frame."
+  },
+  {
+   "key": "V1.plain2",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. Exact side view, cut away, on a flat pale-blue floor: a full-size two-lane road on a low grassy bank with a ditch beside it, the ditch floor clearly below the road surface, a small man in a traffic-cone orange T-shirt with a broad white band lying flat in the ditch with his hands over his head, a plain grey car on the road's edge; low gold light from the side; centred."
+  },
+  {
+   "key": "V2.fig1",
+   "kind": "pic_google",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Low angle: the figure crouched under a concrete highway overpass, pressed against its sloped wall, looking out; through the opening a tornado one field away coming straight on, debris circling its base, lit gold by a low sun behind the camera; leaves and grit already streaming through the gap past him; figure about 35% of the frame.",
+   "refs": [
+    "sheet_A"
+   ]
+  },
+  {
+   "key": "V2.fig2",
+   "kind": "pic_google",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Seen from straight above: the figure lying face-down and flat in a grassy roadside ditch, hands clasped over the back of his head, grass, leaves and small branches streaming over him in one direction; the edge of the highway along the top of the frame; low gold light from the side; figure about 40% of the frame.",
+   "refs": [
+    "sheet_A"
+   ]
+  },
+  {
+   "key": "V2.plain1",
+   "kind": "pic_plain",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. Exact side view of a full-size concrete highway overpass standing on a flat pale-blue floor: the road deck resting on two sloped concrete walls, the open gap beneath it, a small man in a traffic-cone orange T-shirt with a broad white band crouched against the left wall under the deck; low gold light from the side with long soft shadows; the overpass centred and filling the frame."
+  },
+  {
+   "key": "V2.plain2",
+   "kind": "pic_plain",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. Exact side view, cut away, on a flat pale-blue floor: a full-size two-lane road on a low grassy bank with a ditch beside it, the ditch floor clearly below the road surface, a small man in a traffic-cone orange T-shirt with a broad white band lying flat in the ditch with his hands over his head, a plain grey car on the road's edge; low gold light from the side; centred."
+  },
+  {
+   "key": "V3.fig1",
+   "kind": "pic_google",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is one man, the only person in the picture: slim, early twenties, warm medium-brown skin, short dark-brown hair with a side part, clean-shaven. A traffic-cone orange T-shirt with one broad white band across chest and back, navy knee-length shorts, white sneakers. Low angle: the figure crouched under a concrete highway overpass, pressed against its sloped wall, looking out; through the opening a tornado one field away coming straight on, debris circling its base, lit gold by a low sun behind the camera; leaves and grit already streaming through the gap past him; figure about 35% of the frame."
+  },
+  {
+   "key": "V3.fig2",
+   "kind": "pic_google",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is one man, the only person in the picture: slim, early twenties, warm medium-brown skin, short dark-brown hair with a side part, clean-shaven. A traffic-cone orange T-shirt with one broad white band across chest and back, navy knee-length shorts, white sneakers. Seen from straight above: the figure lying face-down and flat in a grassy roadside ditch, hands clasped over the back of his head, grass, leaves and small branches streaming over him in one direction; the edge of the highway along the top of the frame; low gold light from the side; figure about 40% of the frame."
+  },
+  {
+   "key": "M.fig1",
+   "kind": "pic_plain",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is one man, the only person in the picture: slim, early twenties, warm medium-brown skin, short dark-brown hair with a side part, clean-shaven. A traffic-cone orange T-shirt with one broad white band across chest and back, navy knee-length shorts, white sneakers. Low angle: the figure crouched under a concrete highway overpass, pressed against its sloped wall, looking out; through the opening a tornado one field away coming straight on, debris circling its base, lit gold by a low sun behind the camera; leaves and grit already streaming through the gap past him; figure about 35% of the frame."
+  },
+  {
+   "key": "M.fig2",
+   "kind": "pic_plain",
+   "text": "Stylised low-poly 3D render with flat shading and clean bold silhouettes, bright saturated colours, bright light from the scene's own light sources, simple readable sets with few props, the main subject large and sharp in the frame, all surfaces plain and unmarked, vertical 9:16 frame. The figure is one man, the only person in the picture: slim, early twenties, warm medium-brown skin, short dark-brown hair with a side part, clean-shaven. A traffic-cone orange T-shirt with one broad white band across chest and back, navy knee-length shorts, white sneakers. Seen from straight above: the figure lying face-down and flat in a grassy roadside ditch, hands clasped over the back of his head, grass, leaves and small branches streaming over him in one direction; the edge of the highway along the top of the frame; low gold light from the side; figure about 40% of the frame."
+  }
+ ]
+}
