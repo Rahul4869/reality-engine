@@ -70,12 +70,12 @@ SAMPLE_YML = os.path.join(ROOT, ".github", "workflows", "sample.yml")
 
 # ------------------------------------------------------------------ S0.2 GATE, SEND, BOOK - whatifs/samples.py (in-process, fake mode, no socket)
 FIX = os.path.join(ROOT, "tests", "fixtures")
-CARD_RAW = open(os.path.join(FIX, "sample_card_test.json"), "rb").read()
+CARD_RAW = open(os.path.join(FIX, "sample_items_test.json"), "rb").read()
 CARD = json.loads(CARD_RAW)
 LEDGER = json.load(open(os.path.join(FIX, "sample_ledger.json"), encoding="utf-8"))
 
 
-R1S2_RAW = open(os.path.join(FIX, "sample_card_r1s2_test.json"), "rb").read()
+R1S2_RAW = open(os.path.join(FIX, "sample_items_r1s2_test.json"), "rb").read()
 R1S2 = json.loads(R1S2_RAW)
 KNOWN = {"sheet_B": "101/sheet_B.png", "V1.fig1": "101/V1.fig1.png"}          # what GATE hands check_card: the prev run's paid keys -> their files
 
