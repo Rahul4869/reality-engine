@@ -145,8 +145,9 @@ def _last_month(k, now):
     for r in _rows("build_wait"): core.store().update("Owner_Actions", "id", r["id"], {"status": "DEFAULTED", "answer": "built on the 1st", "dedupe_key": f"build_wait|{k}|{pm}"})
 
 def _month_short_by_a_little(setting):
-    setting("SHORTS_PER_MONTH", "11"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
+    setting("SHORTS_PER_MONTH", "9"); setting("BUILDS_ON", "TRUE")                                          # the month's videos leave the build only the maintenance part
     setting("BUDGET_FLOOR_INR", "6000"); setting("BUDGET_CEILING_INR", "6000")      # JOINB (TO x M): under M's split 10 Shorts at Rs 6,370 left Rs 200 (the build started); at Rs 6,000 with 11 the room is Rs 119 and a budget under M's ceiling Rs 6,375 holds it - set at the join
+    # JOB 30 E4 (a dollar is Rs 117, not 99): the same month is 9 Shorts - the room is Rs 121, a build is Rs 175.50 and a budget of Rs 6,100 holds it (with 11, or 10, no budget up to Rs 6,375 does)
 
 def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting, clock):      # THE ONE PR (13 Dec): the clock held - the room grows as the month runs out (red from 13 Dec ~05 UTC)
     ans, sent = github; _month_short_by_a_little(setting)

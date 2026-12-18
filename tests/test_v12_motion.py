@@ -174,11 +174,12 @@ def test_the_floor_of_a_long_video_is_seconds_every_estimate_counts(ladder, sett
     old = next(l for l in CG.lines("ladder") if l["key"] == "living_clips"); assert (old["n"], old["unit"], old["calls"]) == (8, "", {"clip": 8})      # the older way: eight flat-priced clips
 
 def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, monkeypatch):
-    _december(monkeypatch); with_floor = G.line_usd_s()
+    _december(monkeypatch); setting("SHORTS_PER_MONTH", "9"); assert G.yields()["bridge"] is None      # JOB 30 E4 (a dollar is Rs 117, not 99): the line is read in a month that needs no bridge - 9 Shorts (at 12 the reserve bridges the hero's price in, and the line the bridge reports is the hero's own price)
+    with_floor = G.line_usd_s()
     setting("MOVING_SHARE_MIN_LONG", "5"); low = G.line_usd_s(); setting("MOVING_SHARE_MIN_LONG", "20")
     assert 0.02 < with_floor < low and CL.choice()["row"]["id"] == HEY and CL.choice()["fits"]                    # more seconds to pay = a lower line; today's pick still fits
     setting("CLIP_MODELS", json.dumps(_rows(hey={"usd_s": {"480p": 0.01, "768p": 0.01, "1080p": 0.06, "2k": 0.06}}))); assert G.line_usd_s() == pytest.approx(with_floor, abs=1e-6)      # the line is what the PLAN can pay for a moving second - a living second too - whatever a model costs
-    setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0])
+    setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0]); setting("SHORTS_PER_MONTH", "12"); getattr(G, "_YMEMO", {}).clear()
     setting("MOVING_SHARE_MIN_LONG", "35"); p = CL.choice(); b = G.yields()["bridge"]                               # the desk's ruling (the tools join part B): the gap is bridged - the reserve, then fewer clip seconds in every Short - and SAID (yield_tell). JOB 30 E3 (with T24a's true clip price, pin moved BY DESIGN; was a floor of 60): 35 is the highest floor (in steps of 5) the even cut still bridges at USD 0.035 a second - 40 and above are the next test's case, asserted below
     aid = G.yield_tell(); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert b["cut_s"] > 0 and b["short_inr"] == 0 and G.line_usd_s() >= CL.hero_usd_s() - 1e-9 and p["fits"], (b, p["why"])      # THIRD PR T9 (M-d, pin moved BY DESIGN; was short_inr > 0, a line under 0.02 and no fit): every Short now takes the even cut, which bridges this floor - the hero fits

@@ -23,6 +23,7 @@ def posted(monkeypatch, clock):
     monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_REPO", "owner/repo")
     monkeypatch.setattr(requests, "post", lambda url, headers=None, json=None, timeout=None: out.append((url, json)) or _Ok())
     core.set_setting("BUILDS_ON", "TRUE")
+    core.set_setting("SHORTS_PER_MONTH", "9")      # JOB 30 E4 (a dollar is Rs 117, not 99): a build is Rs 175.50 and a month of 9 Shorts leaves it Rs 200; the month of the other tests leaves a build only the maintenance part (Rs 100), which held Rs 148.50's build at Rs 99 by its free money
     return out
 
 def _rows(kind): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
@@ -69,8 +70,8 @@ def test_the_model_comes_from_the_models_list_and_nothing_else_reaches_the_comma
     assert BLD.request_build(SPEC, "tweak") and "model" not in posted[-1][1]["inputs"]      # the workflow's stand-by, the alias sonnet
 
 def test_the_hard_cap_is_never_above_what_the_month_has_left_for_builds(posted, monkeypatch):
-    monkeypatch.setattr(G, "build_room_inr", lambda repair=False, now=None: 160.0)
-    assert BLD.request_build(SPEC, "tweak") and posted[-1][1]["inputs"]["max_usd"] == f"{int(160.0 / core.S('USD_INR', float) * 100) / 100.0:.2f}"
+    monkeypatch.setattr(G, "build_room_inr", lambda repair=False, now=None: 190.0)      # JOB 30 E4: a room just over one build (Rs 175.50 at Rs 117; it was Rs 160 over Rs 148.50 at Rs 99)
+    assert BLD.request_build(SPEC, "tweak") and posted[-1][1]["inputs"]["max_usd"] == f"{int(190.0 / core.S('USD_INR', float) * 100) / 100.0:.2f}" == "1.62"
 
 def test_a_month_whose_videos_need_all_the_money_holds_the_build_and_every_video_still_passes(posted, setting):
     """AMENDMENT 1's proof: the remaining videos need all production's money -> the build waits for the 1st with ONE card; production's room,
@@ -91,15 +92,15 @@ def test_the_maintenance_part_pays_a_small_build_and_production_keeps_every_rupe
     _full_month(setting); setting("BUILD_EST_USD", "0.5")
     before = (G.production_room_inr(), G.can_start_episode(), G.split()["fit"])
     assert BLD.request_build(SPEC, "tweak") and len(_build_rows()) == 1
-    assert G.build_reserve_used_inr() == pytest.approx(49.5) and (G.production_room_inr(), G.can_start_episode(), G.split()["fit"]) == before
-    assert G.build_room_inr() == pytest.approx(core.S("BUDGET_MAINT_RESERVE_INR", float) - 49.5)
+    assert G.build_reserve_used_inr() == pytest.approx(58.5) and (G.production_room_inr(), G.can_start_episode(), G.split()["fit"]) == before
+    assert G.build_room_inr() == pytest.approx(core.S("BUDGET_MAINT_RESERVE_INR", float) - 58.5)      # USD 0.5 at Rs 117 (49.5 at Rs 99)
 
 def test_no_build_row_leaves_production_room_as_today():
     assert G.builds_spent_inr() == 0.0 and G.build_reserve_used_inr() == 0.0
     core.cost("claude_writer", "anthropic", 1, 1.0, "ep1"); core.flush_costs(); assert G.build_reserve_used_inr() == 0.0      # only build rows count
 
 def test_the_upper_stop_is_never_extra_money(posted, setting):
-    assert BLD.request_build(SPEC, "tweak") and BLD.request_build(SPEC + " in red", "tweak") is False      # Rs 148.5 + Rs 148.5 > the Rs 200 stop
+    assert BLD.request_build(SPEC, "tweak") and BLD.request_build(SPEC + " in red", "tweak") is False      # Rs 175.5 + Rs 175.5 > the Rs 200 stop
     assert len(posted) == 1 and len(_rows("build_wait")) == 1 and G.build_room_inr() <= 200 - BLD.est_inr() + 0.01
     setting("BUILDS_MONTH_INR", "100000"); assert G.build_room_inr() <= G.production_room_inr() + core.S("BUDGET_MAINT_RESERVE_INR", float)      # a big stop adds nothing
 
