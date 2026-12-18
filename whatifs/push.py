@@ -59,7 +59,19 @@ def terms(now, per_w, per_m):
     (that rate over the month's days); the gap 24 x floor(7 / the rate). Off: as given (old bytes)."""
     if not on(now): return per_w, per_m, None
     w = max(per_w, S("PUSH_SHORTS_PER_WEEK", int)); days = calendar.monthrange(now.year, now.month)[1]
-    return w, max(per_m, math.ceil(w * days / 7)), 24.0 * max(1, 7 // max(1, w))
+    fixed = month_shorts().get(now.strftime("%Y-%m"))
+    return w, max(per_m, fixed if fixed is not None else math.ceil(w * days / 7)), 24.0 * max(1, 7 // max(1, w))
+
+def month_shorts():
+    """{YYYY-MM: the month's Shorts count he set by his word} from cell PUSH_MONTH_SHORTS; a bad cell or entry counts as none (the rate's figure)."""
+    try: m = json.loads(S("PUSH_MONTH_SHORTS") or "{}")
+    except Exception: m = {}
+    out = {}
+    for k, v in (m.items() if isinstance(m, dict) else []):
+        try:
+            if len(str(k)) == 7 and int(v) > 0: out[str(k)] = int(v)
+        except (TypeError, ValueError): pass
+    return out
 
 def order_due(now=None):
     """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
