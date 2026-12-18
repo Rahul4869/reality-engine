@@ -94,8 +94,9 @@ def test_r1_cell_0_gives_the_old_prompt_byte_for_byte():
     load = CITE._receipt(CITE._latest(st().rows("Sessions"), "D14", "write", "EPR2"), "LOAD")
     assert "results" not in load
 
-def test_r1_the_real_learning_job_refreshes_the_digest():
-    from whatifs import manage as MG
+def test_r1_the_real_learning_job_refreshes_the_digest(monkeypatch):
+    from whatifs import manage as MG, brain as BR
+    monkeypatch.setattr(BR, "now_utc", lambda: NOW)          # the Shorts re-read on the test's clock: the reading pulled at NOW is not 7 days old (brain.py:305-306); the wall clock passed it on 18 Dec 09:00 UTC
     _three(); MG.learn()
     rows = st().rows(LRN.DIGEST_TAB)
     assert len(rows) == 1 and "You have eight minutes before the sun goes out." in rows[0]["text"] and "engaged 64%" in rows[0]["text"]
