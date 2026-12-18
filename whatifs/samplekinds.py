@@ -1,6 +1,6 @@
-"""M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind.
-Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
-call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples."""
+"""M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. See docs/CURRENT/SYSTEM.md."""
+# Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
+# call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
 import base64, io, os, time, wave
 from urllib.parse import urlsplit
@@ -18,12 +18,13 @@ KINDS = {
     "clip_omni_720_3s":    {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 5, "start": True,  "voice": False, "ext": "mp4"},
     "voice_el_v4":         {"bound": 0.04,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4",            "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_el_turbo":      {"bound": 0.02,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4-turbo",      "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
-    "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gemini-3.8-flash-tts",                "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
+    "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gem_tts",                             "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},      # the Models tab's role: picked live (_voice_model), never typed (K11)
     "music_1min":          {"bound": 0.6,   "provider": "fal",    "model": "elevenlabs/music/v2.5",               "max_refs": 0, "start": False, "voice": False, "ext": "wav"},
 }
 
 FAL = "https://queue.fal.run/"
 GEM = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEM_MODELS = "https://generativelanguage.googleapis.com/v1beta/models"
 SEED = 20261218                 # the fixed seed where the model takes one, when the caller hands none (BUY hands one made from the item's key)
 WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
@@ -50,39 +51,54 @@ def _gem_body(model, items, fmt, extra=None):
     return body
 
 
-def _voice_google(text, voice):
+def _voice_google(text, voice, model):
     from whatifs import tts_gemini as TG
-    return TG._body([("A", text, "")], {"A": voice}, KINDS["voice_google"]["model"])      # tts_gemini.py:290-302, the model named: no live lookup
+    return TG._body([("A", text, "")], {"A": voice}, model)      # tts_gemini.py:290-302 with the model picked below: no Models-tab lookup in BUY
+
+
+def _voice_model(http):
+    """The Google voice model as the pipeline picks role gem_tts (drift.py:321-323: tts_gemini.pick_tts over every page of Google's live list; no
+    preview while PREVIEW_ALLOWED_ROLES keeps its code default ""). BUY has no Sheet, so this pick IS the pipeline's. None = nothing to buy with."""
+    from whatifs import tts_gemini as TG
+    names, tok = [], None
+    for _page in range(10):
+        r = http.get(GEM_MODELS, headers={"x-goog-api-key": _key("google")}, params=dict({"pageSize": 200}, **({"pageToken": tok} if tok else {})), timeout=(10, 30))
+        if r.status_code != 200: return None
+        j = r.json()
+        names += [str(m.get("name", "")).split("/")[-1] for m in j.get("models") or [] if isinstance(m, dict)]
+        tok = j.get("nextPageToken")
+        if not tok: break
+    return TG.pick_tts(names)
 
 
 # THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
 BODY = {
-    "pic_plain": lambda t, s, r, v, n: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
+    "pic_plain": lambda t, s, r, v, n, m: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
                                      "num_inference_steps": 4},                                                        # media.py:233-234
-    "clip_heygen_768_5s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": n},      # clips.args on core.py:1515
-    "clip_h3max_768_3s": lambda t, s, r, v, n: dict({"prompt": t, "image_url": _uri(s)}, **({"reference_image_urls": [_uri(x) for x in r]} if r else {}),
+    "clip_heygen_768_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": n},      # clips.args on core.py:1515
+    "clip_h3max_768_3s": lambda t, s, r, v, n, m: dict({"prompt": t, "image_url": _uri(s)}, **({"reference_image_urls": [_uri(x) for x in r]} if r else {}),
                                                  duration=3.0, resolution="768P", aspect_ratio="9:16", prompt_expansion_mode="disabled", seed=n),
-    "clip_h3turbo_768_3s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 3.0, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
-    "clip_h3turbo_768_2s": lambda t, s, r, v, n: {"prompt": t, "image_url": _uri(s), "duration": 1.5, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
-    "voice_el_v4": lambda t, s, r, v, n: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
-    "voice_el_turbo": lambda t, s, r, v, n: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
-    "music_1min": lambda t, s, r, v, n: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
+    "clip_h3turbo_768_3s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 3.0, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
+    "clip_h3turbo_768_2s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 1.5, "resolution": "768P", "prompt_expansion_mode": "disabled", "seed": n},
+    "voice_el_v4": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
+    "voice_el_turbo": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
+    "music_1min": lambda t, s, r, v, n, m: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
-    "pic_google": lambda t, s, r, v, n: _gem_body(KINDS["pic_google"]["model"], [_img(x) for x in r] + [{"type": "text", "text": t}],
+    "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
-    "clip_omni_720_3s": lambda t, s, r, v, n: _gem_body(KINDS["clip_omni_720_3s"]["model"], [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
+    "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
-    "voice_google": lambda t, s, r, v, n: _voice_google(t, v),
+    "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
 }
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
 
-def _out(kind, state, why, usd=None, data=None, extra=None):
+def _out(kind, state, why, usd=None, data=None, extra=None, model=None):
     usd = 0.0 if state == "failed" else KINDS[kind]["bound"] if usd is None or state == "unsettled" else round(float(usd), 6)
     return {"state": state, "usd": usd, "data": data if state == "paid" else None, "extra": extra if state == "paid" else None,
-            "model": KINDS.get(kind, {}).get("model", ""), "why": why}
+            "model": model or KINDS.get(kind, {}).get("model", ""), "why": why}
 
 
 def _refused(kind, text, start, refs, voice, seed=None):
@@ -245,20 +261,25 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None):
     why = _refused(kind, text, start, refs, voice, seed)
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
-    try: body = BODY[kind](text, start, refs, voice, SEED if seed is None else seed)
-    except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__)
+    mid = k["model"]
+    if kind == "voice_google":
+        try: mid = _voice_model(http or requests)
+        except Exception: mid = None
+        if not mid: return _out(kind, "failed", "no Google voice model on Google's list by the pipeline's own pick")
+    try: body = BODY[kind](text, start, refs, voice, SEED if seed is None else seed, mid)
+    except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__, model=mid)
     try:
         state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
-        if state != "paid": return _out(kind, state, why)
+        if state != "paid": return _out(kind, state, why, model=mid)
         if k["provider"] == "fal":
             node = (j.get("images") or [{}])[0] if k["ext"] == "png" else j.get("video" if k["ext"] == "mp4" else "audio")
             raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
             if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
-        if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched")
+        if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
-        return _out(kind, "paid", "", _usd(kind, text, j), data, extra)
+        return _out(kind, "paid", "", _usd(kind, text, j), data, extra, model=mid)
     except Exception as e:
-        return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__)
+        return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)
