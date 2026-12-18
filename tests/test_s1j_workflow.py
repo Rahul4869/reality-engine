@@ -12,7 +12,7 @@ def test_calibrate_runs_while_paused():
     j = WF["jobs"]["calibrate"]; text = open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8").read()
     assert "cli tick" not in text and "PAUSED" not in text and "if:" not in text
     src = open(os.path.join(ROOT, "whatifs", "filmjudge.py"), encoding="utf-8").read()
-    assert "extras_allowed(CALIB_MOST_INR" in src and "PAUSE" not in src.upper().replace("PAUSED", "")
+    assert "most = run_bound()" in src and "extras_allowed(most" in src and "PAUSE" not in src.upper().replace("PAUSED", "")
     assert j["timeout-minutes"] == 120 and WF["permissions"] == {"contents": "read"}
 
 def test_calibrate_holds_no_key_it_does_not_need():

@@ -373,24 +373,33 @@ def _tell(row, looked=0):
         from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"], dedupe_key=f"advisor|{row['episode_id']}|{ev.get('run') or row['ts']}")
     except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
 
+def run_bound():
+    """The run's bound: CALIB_MOST_INR, or less when the month's growth allowance (GROWTH_ALLOWANCE_INR, the door's own line) has less left (Rs 1 kept
+    aside). The door is asked for this, and every money stop of the run holds to it: the run fits what is left and never needs a bigger allowance
+    (18 Dec: Rs 181 of Rs 700 used refused a Rs 600 ask). Never more than CALIB_MOST_INR; never below 0."""
+    from whatifs import governor as G
+    left = S("GROWTH_ALLOWANCE_INR", float) - G.month_spend_of(G._prefixes("GROWTH_ITEMS")) - 1.0
+    return max(0.0, min(CALIB_MOST_INR, float(int(left))))
+
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no
     (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured; at once when UNREAD_STOP looks in a row cannot be
     read). Looks twice at every film (two whole passes);
-    before every call, the money so far + the most one more call can cost is held to CALIB_MOST_INR; after LOOKS_BEFORE_PRICE calls, the measured price x
-    the calls left is held to it too. Writes ONE row; returns it."""
+    before every call, the money so far + the most one more call can cost is held to the run's bound (run_bound: CALIB_MOST_INR or what the growth
+    allowance has left); after LOOKS_BEFORE_PRICE calls, the measured price x the calls left is held to it too. Writes ONE row; returns it."""
     from whatifs import governor as G
     st = store(); js = load_set(); tops = js["tops"]
     r1 = m1(tops)
     if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
     ours = _ours(st)
     if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
-    ok, why = G.extras_allowed(CALIB_MOST_INR, kind="extra")
+    most = run_bound()
+    ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
         return _tell_ret(_stop(form, "the money door said no"))
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
-    tally = {"spent": 0.0, "calls": 0}
+    tally = {"spent": 0.0, "calls": 0, "most": most}
     try:
         with cost_mark(COST_MARK): return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally), tally["calls"])
     except Exception as e:
@@ -401,6 +410,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     """The paid part of calibrate (after the three free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks."""
     from whatifs import publish as P, stranger as ST
     spent, calls, dearest = 0.0, 0, 0.0
+    most = tally.get("most", CALIB_MOST_INR)          # the run's bound (run_bound), asked of the door
     plan_calls, t0 = None, _started()
     first = {"address": [], "file": []}          # the first 3 looks of each road: all three void = Google refuses that road, and the run stops there
     class _Money(Exception): pass
@@ -410,12 +420,12 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     unread = 0          # the looks in a row whose answer could not be read (F3): only an answer that WAS read starts the count again; a look void for another reason neither counts nor starts it again
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
-        if that was more) stays within CALIB_MOST_INR, else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed:
+        if that was more) stays within the run's bound (most), else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed:
         it counts _worst_inr, the safe side, before the one more try is weighed."""
         nonlocal spent, calls, dearest, unread
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
-            if spent + max(_worst_inr(secs), dearest) > CALIB_MOST_INR:
-                raise _Money(f"the most one more look can cost would take the run past Rs {CALIB_MOST_INR:.0f} - stopped before {what}")
+            if spent + max(_worst_inr(secs), dearest) > most:
+                raise _Money(f"the most one more look can cost would take the run past Rs {most:.0f} - stopped before {what}")
             if _try: _wait(RETRY_WAIT_S)          # only before the one more try; the clock below is read after the wait
             if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
             _VOID["why"] = ""; a = look(src, secs); c = _spent_inr()
@@ -428,8 +438,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
         if len(first[road]) < 3:
             first[road].append(a)
             if len(first[road]) == 3 and all(x is None for x in first[road]): raise _Void(road)
-        if plan_calls is not None and calls >= LOOKS_BEFORE_PRICE and spent + (spent / calls) * max(0, plan_calls - calls) > CALIB_MOST_INR:
-            raise _Money(f"the measured price of {calls} calls would take the run past Rs {CALIB_MOST_INR:.0f} - stopped after {what}")
+        if plan_calls is not None and calls >= LOOKS_BEFORE_PRICE and spent + (spent / calls) * max(0, plan_calls - calls) > most:
+            raise _Money(f"the measured price of {calls} calls would take the run past Rs {most:.0f} - stopped after {what}")
         return a
     films = {}      # id -> the seconds its address read asks for, in the order looked at: the tops, the changed design, the pairs
     for t in tops: films[t["id"]] = SECONDS
