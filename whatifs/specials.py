@@ -523,6 +523,7 @@ def _ready_silence(row):
     if not rec: out = f"not posted: {sid} not found"
     elif rec.get("status") != "AWAITING_APPROVAL": out = f"not posted: {sid} no longer waits ({rec.get('status')})"
     elif str(rec.get("checks") or "").lower() != "pass": out = f"not posted: {sid} has no check on record"
+    elif NT.old_hold(rec, sid, keys=("made", "ts"), what="Short" if rec.get("kind") == "short" else "video"): out = f"not posted: {sid} was made more than CARD_OLD_DAYS days ago"      # JOB 26 D5: his silence never posts a film that old (he is asked once)
     elif not LA.uploads_open(): out = "not posted: uploads are not open"
     elif paused(): out = "not posted: the engine is paused"
     else: out = str(approve(sid))
@@ -584,10 +585,15 @@ def _answer(row, choice):
             s = str(next((r.get("status") for r in store().rows("Specials") if r.get("id") == ep), "") or "")
             if s != "AWAITING_APPROVAL": return f"not changed: that {p[2]} is {s.lower() or 'not on the sheet'} - no new one is asked for"      # T9b (R-d): never on a Short public already
             store().update("Specials", "id", ep, {"status": REMADE}); NT.close_key(f"special|{ep}", "a new one was asked for")      # T9 (F16): the old one is his refusal - kept, never posted
+            if paused() and p[2] != "short": return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; no schedule makes a new {p[2]} - after your Resume, one is made when you ask for it"      # JOB 26 D8: a cast intro is started by hand only (special.yml)
             if paused(): return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"      # T9 (F48) + T9b (R-a): no paid job starts in a pause, and no Short is left waiting with no card
             if not BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"}): return "remake could not start: GitHub did not take the job; the old one is kept, not posted"
             return f"a new {p[2]} is asked for: it is made at the next start the cadence allows; you get its card"
-        except Exception as e: return f"remake could not start: {scrub(e)[:80]}"
+        except Exception as e:
+            try:                                                      # JOB 26 D7: nothing was done - his card is open again (contract._answer's pattern), with no default:
+                if row.get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": "", "default_action": "", "expires_at": ""})      # his Remake stands, so his silence never posts it
+            except Exception as x: log(f"the Remake card {row.get('id')} was not opened again: {scrub(x)[:120]}", "WARN")
+            return f"remake could not start: {scrub(e)[:80]} - the old one is not posted; tap Remake again"
     return "recorded"
 
 REMADE = "HELD (his word: a new one was asked for)"      # T9 (F16): a Short he tapped Remake on - his word's family (shorts2._refused): kept, never posted

@@ -144,7 +144,7 @@ def cadence(now=None, skip_wait=False):
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") != HANDOVER_OLD and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
@@ -1964,6 +1964,7 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
 
 HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
 HANDOVER_OLD = "HELD (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: never handed again; T9 (F15): KEPT (_kept) - it no longer counts as made, one grouped line tells him
+HANDOVER_TWICE = "HELD (the hand-over failed twice)"      # JOB 26 D9: what the code before T9 wrote for a Short kept after two failed hand-overs (rows on record carry it)
 HANDOVER_OLD_WORDS = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # T9 (F15): what THE ONE PR R1 wrote - such a row is converted to HANDOVER_OLD once
 HANDOVER_RETRY = "UPLOAD_WAITING (the hand-over failed; tried again {when})"      # T9 (F38): a failed retry - tried again once a day until CARD_OLD_DAYS from its making
 
@@ -2001,10 +2002,7 @@ def hand_again(now=None):
     for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry))]:
         ep = r["id"]; s = str(r.get("status") or "")
         if s == HANDOVER_OLD_WORDS or NT.too_old(r, now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
-            try:                                                              # whose silence posts it, no Publishing - its row kept, marked once, the film stays in Drive
-                st.update("Specials", "id", ep, {"status": HANDOVER_OLD}); kept.append(ep)
-                log(f"Short {ep}: made more than CARD_OLD_DAYS ({old}) days ago - its failed hand-over is not done again; kept, nothing posted", episode=ep)
-            except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
+            kept.append((ep, NT.too_old(r, now, keys=("made", "ts"))))       # whose silence posts it, no Publishing - its row kept, marked once (JOB 26 D3: after his line is sent), the film stays in Drive
             continue
         last = NT.when(s[len(retry):].rstrip(")")) if s.startswith(retry) else None
         if last and now - last < dt.timedelta(days=1): continue           # T9 (F38): tried again once a day
@@ -2019,9 +2017,17 @@ def hand_again(now=None):
             try: st.update("Specials", "id", ep, {"status": HANDOVER_RETRY.format(when=iso(now))})
             except Exception as x: log(f"Short {ep}: its next try was not written ({scrub(x)[:120]})", "WARN", ep)
     if kept:                                                                  # T9 (F15): ONE line for every Short kept this tick - no button, nothing asked
-        n = len(kept)
-        said = (f"{n} Shorts are kept, not posted: their hand-over failed and they were made more than {old} days ago. Nothing is asked." if n > 1
-                else f"1 Short is kept, not posted: its hand-over failed and it was made more than {old} days ago. Nothing is asked.")
+        n = len(kept); aged = all(a for _, a in kept)                         # JOB 26 D4: the age is named only when every Short in the line was kept by its age
+        said = ((f"{n} Shorts are kept, not posted: their hand-over failed and they were made more than {old} days ago. Nothing is asked." if n > 1
+                 else f"1 Short is kept, not posted: its hand-over failed and it was made more than {old} days ago. Nothing is asked.") if aged else
+                (f"{n} Shorts are kept, not posted: their hand-over failed earlier and is not done again. Nothing is asked." if n > 1
+                 else "1 Short is kept, not posted: its hand-over failed earlier and is not done again. Nothing is asked."))
         try: NT.send("special_held", said, (), tier="now", dedupe_key=f"special_held|hand_over_old|{iso(now)}")
-        except Exception as x: log(f"the line about {n} kept Short(s) was not sent ({scrub(x)[:120]})", "WARN")
+        except Exception as x:                                                # JOB 26 D3: not sent - nothing is marked, so the next tick tells him
+            log(f"the line about {n} kept Short(s) was not sent ({scrub(x)[:120]}) - tried again at the next tick", "WARN"); return done
+        for ep, _a in kept:
+            try:
+                st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
+                log(f"Short {ep}: made more than CARD_OLD_DAYS ({old}) days ago or kept by its older words - its failed hand-over is not done again; kept, nothing posted", episode=ep)
+            except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
     return done
