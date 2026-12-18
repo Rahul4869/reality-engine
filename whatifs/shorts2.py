@@ -142,7 +142,7 @@ def cadence(now=None, skip_wait=False):
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") != HANDOVER_OLD and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):

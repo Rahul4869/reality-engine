@@ -95,12 +95,74 @@ def test_remake_keeps_the_old_short_and_never_says_being_made(monkeypatch, setti
     assert out2.startswith("remake could not start") and "asked for" not in out2 and _sp_row(sid2)["status"] == "HELD (his word: a new one was asked for)", out2      # never posted after his Remake
 
 
+REMADE = "HELD (his word: a new one was asked for)"
+PAUSED_REPLY = "nothing was started: the pipeline is paused. The old short is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"
+
+
 def test_remake_in_a_pause_dispatches_nothing(monkeypatch, setting):
+    """T9b (R-a): a Remake in a pause starts nothing, and the old Short is his refusal at once - kept, never posted, not counted (was: left waiting)."""
     from tests.test_v12_owner import _short8, _sp_row
     from whatifs import notify as NT, builds as BL
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912121009"); aid = _card(sid)
+    assert SH.made_this_month() == 1
     setting("PAUSED", "TRUE")
     sent = []; monkeypatch.setattr(BL, "dispatch", lambda wf, inputs, ref="main": sent.append((wf, dict(inputs))) or True)
     out = NT.answer(aid, "SPECIAL REMAKE short")
-    assert sent == [] and _sp_row(sid)["status"] == "AWAITING_APPROVAL" and posted == [], (sent, _sp_row(sid)["status"])
-    assert "paused" in out and "asked for" not in out and "being made" not in out, out
+    row = _sp_row(sid)
+    assert sent == [] and row["status"] == REMADE and SH._refused(row) and SH._kept(row) and posted == [], (sent, row["status"])
+    assert out == PAUSED_REPLY and "being made" not in out, out
+    assert SH.made_this_month() == 0                                                                                # not counted: its place is free
+
+
+def test_remake_in_a_pause_then_resume_leaves_no_dead_end(monkeypatch, setting):
+    """T9b (R-a; the reader's probe): pause, Remake, Resume, 80 hours, the sweeps - the old Short is kept and not counted, the month has room for
+    the new one, and no Short waits for an approval that has no card."""
+    from tests.test_v12_owner import _short8, _sp_row
+    from whatifs import notify as NT, builds as BL
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912121011"); aid = _card(sid)
+    sent = []; monkeypatch.setattr(BL, "dispatch", lambda wf, inputs, ref="main": sent.append((wf, dict(inputs))) or True)
+    setting("PAUSED", "TRUE"); NT.answer(aid, "SPECIAL REMAKE short"); setting("PAUSED", "FALSE")
+    NT.expire_defaults(core.now_utc() + dt.timedelta(hours=80)); SP.ready_sweep(); SP.ready_sweep()
+    row = _sp_row(sid)
+    assert row["status"] == REMADE and SH._kept(row) and posted == [] and sent == [], (row["status"], posted, sent)
+    assert SH.made_this_month() == 0 < core.S("SHORTS_PER_MONTH", int)
+    open_eps = {r.get("episode_id") for r in NT.open_rows()}
+    assert not [r["id"] for r in core.store().rows("Specials") if r.get("status") == "AWAITING_APPROVAL" and r["id"] not in open_eps]
+
+
+def test_remake_on_a_short_already_public_is_refused(monkeypatch, setting):
+    """T9b (R-d): his Remake reaches a Short that is public already - nothing changes on it and nothing starts; he is told plainly."""
+    from tests.test_v12_owner import _short8, _sp_row
+    from whatifs import notify as NT, builds as BL
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912121012"); aid = _card(sid)
+    core.store().update("Specials", "id", sid, {"status": "POSTED", "yt_id": "yt12"})
+    sent = []; monkeypatch.setattr(BL, "dispatch", lambda wf, inputs, ref="main": sent.append((wf, dict(inputs))) or True)
+    out = NT.answer(aid, "SPECIAL REMAKE short")
+    assert out == "not changed: that short is posted - no new one is asked for" and sent == [] and _sp_row(sid)["status"] == "POSTED", (out, sent)
+
+
+def test_kept_old_hand_overs_never_ring_the_kept_shorts_alarm(monkeypatch, setting):
+    """T9b (R-b; the reader's probe): three old failed hand-overs are kept with ONE line - the cadence never counts them as a run of held Shorts,
+    so no "Shorts are being kept" card and no stop; the schedule is due."""
+    from whatifs import shorts2 as SH
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")                                       # as core.py ships them
+    now = core.now_utc()
+    def ago(d): return core.iso(now - dt.timedelta(days=d))
+    core.store().append("Specials", [{"ts": ago(25), "id": "SH209911230900", "kind": "short", "title": "p", "status": "POSTED", "checks": "pass", "made": ago(25)}]
+                        + [{"ts": ago(d), "id": f"SH2099112{d}0900", "kind": "short", "title": f"o{d}", "status": OLD_WORDS, "checks": "pass", "made": ago(d), "file": f"drive:fK{d}"} for d in (22, 21, 20)])
+    before = len(core.store().rows("Owner_Actions"))
+    SH.hand_again(now=now); due = SH.cadence(now)
+    assert [r["kind"] for r in _new_rows(before)] == ["special_held"], _new_rows(before)
+    assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == SH.BREAKER] and due == (True, ""), due
+
+
+def test_old_words_are_kept_when_the_age_cell_was_raised(monkeypatch, setting):
+    """T9b (R-e): the old words were written only past CARD_OLD_DAYS (1f7a1e6); with the cell raised since (30), such a row 20 days old is still
+    kept by its words - never handed again, no card whose silence posts it."""
+    from tests.test_v12_owner import _short8, _sp_row, _cards8
+    setting("SHORT_EYE_ON", "TRUE"); SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209911280900")
+    setting("CARD_OLD_DAYS", "30"); made = core.iso(core.now_utc() - dt.timedelta(days=20))
+    core.store().update("Specials", "id", sid, {"status": OLD_WORDS, "checks": "pass", "made": made, "ts": made, "file": "drive:fO5", "script": "You wake up at noon."})
+    SP.ready_sweep()
+    row = _sp_row(sid)
+    assert row["status"] == KEPT_OLD and posted == [] and not [c for c in _cards8(sid) if c["kind"] in ("special_ready", "special_review")], (row["status"], _cards8(sid))
