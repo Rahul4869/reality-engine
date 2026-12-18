@@ -59,7 +59,7 @@ jobs:
       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46"
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5

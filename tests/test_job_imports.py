@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIP_IMPORTS = {"requests": ["requests", "urllib3", "certifi", "charset_normalizer", "idna"], "numpy": ["numpy"], "pillow": ["PIL"],
                "cryptography": ["cryptography", "cffi", "pycparser"], "opencv-python-headless": ["cv2"], "soundfile": ["soundfile", "cffi", "pycparser"],
                "pytest": ["pytest", "pluggy", "iniconfig", "packaging"], "pyyaml": ["yaml"], "python-docx": ["docx", "lxml", "typing_extensions"],
-               "skia-python": ["skia"]}
+               "skia-python": ["skia"], "time-machine": ["time_machine"]}
 SYSTEM = ["tzdata"]          # the system's time zones: Ubuntu has them; on Windows the tzdata package stands in for them
 LOOK = ["look", "look_armed_this_month", "look_armed_next_month"]          # the flagship not armed; armed with Part 2's slot in this month / the next
 SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may_start", "short_due", "snapshot"],
