@@ -1119,3 +1119,13 @@ Checks cost nothing while the repository is public, so the rules that saved chec
 4. JOB 28: push J7 the moment it is green. The desk opens the judge's pull request that hour, not the next morning.
 5. THE MODEL for job 26 and for job 25's part C, as for jobs 28 and 29: these decide what may go public and where money is safe. Say in the
    first line of your next report which model and effort you run on.
+
+## CHANGE OF 18 DEC (07:24 UTC) - JOB 29 ONLY: WHO MAKES A SHOT WITHOUT THE FIGURE (D5, D2)
+The samples of 18 Dec showed two things. (1) The plain maker (kind pic_plain) cannot keep the figure: his clothes change even when he is small. (2) On shots with no figure it is usable but weaker than the Google maker, and one of six pictures came with misspelt lettering.
+So D5 is changed, least change:
+- ANY shot that shows the figure - an explaining shot included - is a figure shot: buy("pic_google", ..., refs=[sheet]). pic_plain never draws a person.
+- A new cell SHORT_PLAIN_KIND picks the maker of every shot WITHOUT the figure: "pic_google" (the default) or "pic_plain". No other value is valid; an unknown value fails the Short before any paid call, as an unknown SHORT_CLIP_KIND does.
+- D2: the month plan and est_inr price a D Short with the kind this cell holds.
+- A picture with letters or words in it is refused by the picture check and made again (the style text already says "no lettering"); if form D has no picture check in stage 1, say so in the report - do not build one.
+Tests (red first): test_a_shot_showing_the_figure_is_never_bought_plain, test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots, test_an_unknown_plain_kind_fails_before_any_paid_call, test_est_inr_of_d_counts_the_plain_kind_cell.
+Nothing else of job 29 changes. Push after this task as after every task.
