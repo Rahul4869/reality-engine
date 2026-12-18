@@ -143,3 +143,12 @@ This file is pushed after each task; the last section says what was not reached.
 - WHAT IT MEANS (INFERRED from the code read): a one-click fix whose kept thumbnail fails the phone check is now held for its thumbnail instead of passing; the fix does not redraw a kept picture (the redraw loop stops on have_art, episode.py:1067), so such a film waits for him. I changed nothing there: the plan asks only for the check's answer.
 - GREEN (RAN): `17 passed in 24.47s` (test_m_long_words, test_partb_d_thumbs, test_v12_u1fix_231, test_v12_repair_2).
 - PINS (queued after T17's, log pins/t19.log): the 16 test files that name _hold, _main_thumb or have_art.
+
+### T20 - the voice card's label - commit 5c30ddb
+- READING FIRST: part 1's 15 Dec line is not in any file I can read (RAN: git grep over duet-jobs DUET/ and NOTES/, the audit branches and mends-18dec; the only 15 Dec voice rows are in DUET/JOB26/OWNER_ACTIONS_OPEN_18DEC.md: row 115 "Google's stand-by voice spoke 4 of your videos" and row 118 the blind card at 03:30 UTC). So I read the blind card's code (voice_trial._blind) for a road where a take's label differs from what plays.
+- FOUND (READ voice_trial.py:194-216, tts_gemini.py:397-402): take 3's label "GOOGLE PRO" and its price are fixed before the take is made; when the Pro model fails, tts_gemini lets today's model speak by itself (`fallback:`), _say returns no model, and the card still says Pro. His tap then sets SHORT_VOICE_PRO_ON TRUE for a voice he did not hear.
+- RED, LIVE (RAN: `pytest tests/test_m_voice_label.py` on 90119e7, the Pro model made to fail through tts_gemini.synth): `assert 'VOICETRIAL GOOGLE PRO' == 'VOICETRIAL GOOGLE'`; the log shows `the voice model fake-tts-pro failed (404 model not found) - today's voice model speaks instead`.
+- MEND (whatifs/voice_trial.py, two lines): a Google take whose Pro model did not speak becomes ("gemini", None, voice, "GOOGLE"); the month price line reads each take's own model (unchanged for every other take).
+- NOT READ: whether an ElevenLabs take can be spoken by another Eleven model than its label (the engine itself is checked, voice_trial.py:89).
+- GREEN (RAN): `1 passed`; test_duet20_f12_blind_door 4 passed, test_update2_d3 4 passed, test_partb_words 19 passed. test_mend_11dec ran past my 250 s limit: in the pins.
+- PINS (queued after T19's, log pins/t20.log): test_mend_11dec, test_tools_v_eleven, test_joinb, test_job4b_face, test_tv_bad_day, test_v12_owner and the above.
