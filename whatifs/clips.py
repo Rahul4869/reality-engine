@@ -155,7 +155,7 @@ def pick(rows, line, floor=None, dead=()):
     win = min(tied, key=lambda r: (usd_s(r), -float(r["elo"])))
     why = (f"{win.get('name') or win['id']}: {float(win['elo']):.0f} points on the ranking at USD {usd_s(win):g} a second"
            + (f"; tied by their error bands with {', '.join(str(t.get('name') or t['id']) for t in tied if t is not win)} and cheaper" if len(tied) > 1 else "")
-           + (f"; the plan can pay up to USD {float(line):.3f} a second" if under else f"; NO ranked model costs at most USD {float(line):.3f} a second - the month's plan does not fit: its limit is short of the plan itself, after the new tools yielded"))
+           + (f"; the plan can pay up to USD {float(line):.3f} a second" if under else f"; NO ranked model costs at most USD {float(line):.3f} a second - the month's plan does not fit: its limit is short of the plan itself, after the month's reserve and the fewest moving seconds a Short may have"))
     return {"row": win, "fits": bool(under), "why": why, "tied": [t["id"] for t in tied], "under": [u["id"] for u in under]}
 
 def floor_of(mid, rows=None):

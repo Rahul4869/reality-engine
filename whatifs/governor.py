@@ -683,13 +683,15 @@ def _tools_live():
     return EL.picked() or EL.sound_on() or S("CLIP_SOUND_ON", bool)
 
 def yields(now=None):
-    """h2 WHAT YIELDS this month: the fewest steps of YIELD_STEPS, in their order, after which the month's plan at its REAL limit (cap_inr) pays the
-    hero clip in use (clips.hero_usd_s) - the sound variety first and only as far as it must (h7: the library fills as the money allows), then the new
-    voice on the long videos, then the new voice and the music purchases on the Shorts, then the clips' own sound. NEVER a video, a Short or a hero
-    second. Returns {off, variety_usd (the month's sound line after the yield), line (USD a hero second after it and after the bridge), hero,
-    fits (False = even with every step the plan does not pay the hero: the month's money is short of the plan itself, not of a tool - then `bridge`
-    says how it is bridged, never by the count), step, short_inr (the rupees the plan with every tool on is short of the hero), bridge (None, or
-    bridge_of's answer)}. A reading is used again for at most YIELD_MEMO_S seconds (the cost model asks it on every line)."""
+    """h2 WHAT GIVES WAY this month when the plan at its REAL limit (cap_inr) does not pay the hero clip in use (clips.hero_usd_s). JOB 30 E3 (T24b,
+    ruled by the desk on 18 Dec 2026): what he HEARS is never turned off to buy motion - the new voice on the long videos and on the Shorts, the
+    Shorts' music, the sound library's variety and the clips' own sound (YIELD_STEPS names them) all stay ON, whatever the limit. The MOVING SECONDS
+    give way first: bridge_of - the month's reserve, then fewer seconds of moving clip in every Short, never under the first sight's clip (the motion
+    floor). NEVER a video or a Short. Returns {off (always empty: the readers that ask it - tool_on, the cost model - find every tool on),
+    variety_usd (the month's sound line: the library's real need), line (USD a hero second, after the bridge), hero, fits (False = even at the floor
+    the plan does not pay the hero: `bridge`'s short_inr says how many rupees stay uncovered, and the month's one line to him says so), step (0),
+    short_inr (the rupees the plan is short of the hero before the bridge), bridge (None, or bridge_of's answer)}. A reading is used again for at
+    most YIELD_MEMO_S seconds (the cost model asks it on every line)."""
     from whatifs import clips as CL
     from whatifs import core as _core
     import time
@@ -702,46 +704,35 @@ def yields(now=None):
     with assume((), var): p = plan_parts()
     short = hero * p["secs"] * p["u"] - p["left"]                                   # rupees the plan is short of the hero (<= 0: it pays)
     out = {"off": frozenset(), "variety_usd": var, "line": p["line"], "hero": hero, "fits": True, "step": 0, "short_inr": round(max(0.0, short), 2), "bridge": None}
-    if short > 1e-6:
-        if p["n_short"] > 0 and var * p["u"] >= short:                              # (0) the sound variety yields only as far as it must
-            v2 = max(0.0, var - short / p["u"] - 1e-6)
-            with assume((), v2): line = plan_parts()["line"]
-            out.update(variety_usd=round(v2, 4), line=line)
-        else:
-            off = frozenset(); line = p["line"]; last = p
-            steps = YIELD_STEPS if _tools_live() else ()
-            for k, step in enumerate(steps, 1):
-                off = off | frozenset(step)
-                with assume(off, 0.0): last = plan_parts()
-                line = last["line"]
-                out.update(off=off, variety_usd=0.0, line=line, step=k)
-                if line >= hero - 1e-9: break
-            out["fits"] = line >= hero - 1e-9
-            if not out["fits"]:                                                       # the desk's ruling: the count is never reduced - the gap is bridged and put to him
-                b = bridge_of(last, hero, out["off"]); out.update(bridge=b, line=b["line"])
+    if short > 1e-6:                                                                # JOB 30 E3 (T24b, ruled by the desk): WHAT HE HEARS IS NEVER TURNED OFF TO BUY MOTION -
+        b = bridge_of(p, hero, frozenset(), var)                                       # no step of YIELD_STEPS is taken (off stays empty, the sound line keeps the library's need): the
+        out.update(bridge=b, line=b["line"], fits=b["short_inr"] <= 0.005)            # moving seconds give way first (the reserve, then fewer seconds a Short, never under the floor)
     _YMEMO["v"] = (sto, key, time.monotonic(), out)
     return out
 
-def bridge_of(p, hero, off=frozenset()):
+def bridge_of(p, hero, off=frozenset(), variety_usd=0.0):
     """THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B): the month's plan `p` (plan_parts, every tool in `off` already
     yielded) is short of the hero clip at its limit - the gap is bridged, in this order, never by a Short or a long video: (1) the free room of the
     month's reserve (MONTH_RESERVE_INR), booked plainly (reserve_inr); (2) only past it, the hero clip seconds of EVERY Short shrink evenly - the
     most a Short buys (clip_s_max, whole clips of the hero's shortest) steps down from SHORT_CLIP_S_MAX (clip_s_was) until the plan, priced again,
     pays the hero; never under the first sight's clip (the opening still moves); a long video's plan is not touched. short_inr = what even both do
-    not cover (the budget card says so). Returns {gap_inr, reserve_inr, cut_s (a Short's seconds less, on the plan's average), clip_s_was,
+    not cover (the budget card says so). `variety_usd` = the month's sound line the plan keeps while it is priced again (JOB 30 E3: the library's
+    need - what he hears stays on). Returns {gap_inr, reserve_inr, cut_s (a Short's seconds less, on the plan's average), clip_s_was,
     clip_s_max (None = no cut), short_inr, line}."""
     from whatifs import clips as CL
     u = p["u"]; res = max(0.0, p["reserve"]); cell = S("SHORT_CLIP_S_MAX", float); gap = max(0.0, hero * p["secs"] * u - p["left"])
     def done(q, clip):
         g = max(0.0, hero * q["secs"] * u - q["left"]); r = min(g, res)
+        ln = max(0.0, (q["left"] + r) / q["secs"] / u) if q["secs"] > 0 else 0.0
+        if 0 < g <= res and q["secs"] > 0: ln = float(hero)                         # JOB 30 E3: the reserve books exactly the gap, so the line IS the hero's price (the division left float dust under it)
         return {"gap_inr": round(gap, 2), "reserve_inr": round(r, 2), "cut_s": round(max(0.0, p["short_s"] - q["short_s"]), 2), "clip_s_was": cell,
-                "clip_s_max": clip, "short_inr": round(max(0.0, g - r), 2), "line": (max(0.0, (q["left"] + r) / q["secs"] / u) if q["secs"] > 0 else 0.0)}
+                "clip_s_max": clip, "short_inr": round(max(0.0, g - r), 2), "line": ln}
     if gap <= res + 1e-6 or p["n_short"] <= 0 or hero <= 0: return done(p, None)
     try: step = max(1, int(CL.buy(0.1)[1]))                                       # the hero's shortest clip: what one Short's clip count is made of (org/shortseat.clip_count)
     except Exception: return done(p, None)
     q, clip, k = p, None, int(cell // step) - 1
     while k >= 1:
-        with assume(off, 0.0, float(k * step)): q = plan_parts()
+        with assume(off, variety_usd, float(k * step)): q = plan_parts()                 # JOB 30 E3: the sound line the plan keeps is priced at every step
         clip = float(k * step)
         if hero * q["secs"] * u - q["left"] <= res + 1e-6: break
         k -= 1
@@ -815,8 +806,9 @@ TAP_HOLDS = "your budget from this month on, until you change it"      # THIRD P
 #                                                                  (eleven._budget_answer) - the month's budget line says so in few words, inside the tap's sentence (his phone keeps it whole)
 
 def yield_tell(now=None):
-    """h2: ONE plain line to him while a tool he would hear yields this month (his limit is too small for every new tool), naming the tap that
-    restores it (the budget card's: Set Rs <figure>); it leaves by itself when nothing yields any more. The sound variety alone is not told (nothing
+    """h2: ONE plain line to him while the month's limit is too small for the plan (JOB 30 E3: no tool he hears yields any more - the moving seconds
+    give way, and below the floor the line says how many rupees stay uncovered), naming the tap (the budget card's: Set Rs <figure>) and what that
+    tap really covers; it leaves by itself when the limit pays the plan. The sound variety alone is not told (nothing
     he hears changes: the library fills as the money allows). The desk's ruling: when the plan itself is short of the hero (yields' bridge) the line
     says by how many rupees, that every Short and long video is still made, how the gap is bridged, the tap and what else it brings back; it leaves
     when the limit is raised or the month ends. Returns the row's id, '' when nothing is told, None when it was closed."""
@@ -846,13 +838,15 @@ def yield_tell(now=None):
     except Exception as e: log(f"his Rs 20,000 card was not read for the money line: {str(e)[:100]}", "WARN")
     if br:                                                                     # the desk's ruling: the plan itself is short - the facts, the count kept, the tap, what it brings back
         n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers the gap"
-        if br["clip_s_max"] is not None: cover = f"the reserve and shorter clips cover the gap: at most {br['clip_s_max']:.0f} s of moving clip in every Short, not {br['clip_s_was']:.0f}"
-        back = ("; it also brings back " + ", ".join(w.split(" (")[0] for w in said)) if said else ""
         rest = br["short_inr"] > 0.5                                             # his phone shows three sentences: the gap and the count, how it is bridged, the tap
+        if br["clip_s_max"] is not None: cover = f"the reserve and shorter clips cover {'the rest' if rest else 'the gap'}: at most {br['clip_s_max']:.0f} s of moving clip in every Short, not {br['clip_s_was']:.0f}"
+        back = ("; it also brings back " + ", ".join(w.split(" (")[0] for w in said)) if said else ""
+        what = "it" if fig - lim >= br["gap_inr"] - 0.5 else f"Rs {fig - lim:,.0f} of it"      # JOB 30 E3: the tap's sentence says what the tap really covers (at the true clip price his most may be less than the gap)
+        if not can: cover = cover[0].upper() + cover[1:]                         # no tap to offer (he is at his most): the sentence does not begin "Until you tap"
         text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan; all {n_s} Shorts and {max_long_videos()} long videos are "
                 + (f"still planned, but Rs {br['short_inr']:,.0f} stays uncovered and the month's money stop holds the last of them." if rest else "still made.")
-                + f" Until you tap, {cover}."
-                + (f" Tap Set Rs {fig:,} to cover it{back} ({TAP_HOLDS}). {allin}" if can else most + "."))
+                + (f" Until you tap, {cover}." if can else f" {cover}.")
+                + (f" Tap Set Rs {fig:,} to cover {what}{back} ({TAP_HOLDS}). {allin}" if can else most + "."))
     else:
         made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
         text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
