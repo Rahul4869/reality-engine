@@ -270,8 +270,9 @@ def _made_short(monkeypatch, setting, hear, ep, gate_holds_second=False):
     monkeypatch.setattr(M, "ask", ask)
     real = CON_.run; n = []
     def run_(stage, ctx, e, **k):
-        if stage == "short": n.append(1)
-        if stage == "short" and gate_holds_second and len(n) == 2: return {"ok": False, "failed": [("short_plain", "too hard on one listen")], "rows": []}
+        if stage != "short" or (ctx.get("short") or {}).get("text_only"): return real(stage, ctx, e, **k)      # T10 (job 26): the free text checks before a voice are not the gate's run
+        n.append(1)
+        if gate_holds_second and len(n) == 2: return {"ok": False, "failed": [("short_plain", "too hard on one listen")], "rows": []}
         return real(stage, ctx, e, **k)
     monkeypatch.setattr(CON_, "run", run_)
     r = SH.run(force=True, publish=False, episode_id=ep)

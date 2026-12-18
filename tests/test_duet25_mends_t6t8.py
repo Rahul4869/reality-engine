@@ -51,10 +51,9 @@ def test_a_short_whose_ear_rewrite_lost_its_voice_is_lost_when_the_gate_holds_th
     monkeypatch.setattr(STRG, "hear", lambda wav, premise, title, e: dict(MISS, heard=wav))
     _first_run_road_voice_fails(monkeypatch); ep = _ep()
     r = SH.run(force=True, now=T0)
-    assert spy["gates"][:1] == [("short", [])] and r.get("skipped") == "voice", (spy["gates"], r)                # the first version passed the whole short gate
-    assert json.loads(_specials(ep)[0]["draft"])["sc"].get("mark") == "ear"                                     # T6 kept the rewrite, never gate-checked
-    _next_job(monkeypatch)
-    r2 = SH.run(force=True, now=T0 + dt.timedelta(hours=3))
-    row = _specials(ep)[0]
-    # the ear's own rule (shorts2._ear): "a rewrite the gate holds = the passing first version is kept and made" - its pictures are the next thing paid
+    assert spy["gates"][:1] == [("short", [])], (spy["gates"], r)                                              # the first version passed the whole short gate
+    # T10 (job 26): the rewrite is checked free BEFORE its voice - short_story holds it there, its voice is never bought (nor lost), and the ear's own
+    # rule ("a rewrite the gate holds = the passing first version is kept and made") makes the first version in the same run: its pictures are next
+    row = _specials(ep)[0]; r2 = r
+    assert not str(row["status"]).startswith(SH.VOICE_WAITING) and "mark" not in (json.loads(row.get("draft") or "{}").get("sc") or {}), row
     assert spy["paid"] == ["still"], f"no picture paid; the Short ended {row['status']!r} ({r2})"

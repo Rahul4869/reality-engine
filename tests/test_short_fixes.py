@@ -182,6 +182,8 @@ def _f3(monkeypatch, retry_line=SHORTER, on="TRUE", money=None):
     core.set_setting("SHORT_FORMAT_FORCE", "S1"); core.set_setting("PSYCHE_TAGS_ON", "TRUE"); core.set_setting("SHORT_OPEN_RETRY_ON", on); monkeypatch.setattr(SH, "_OPEN_RETRIED", set(), raising=False)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold LONG's hook by its word count before any voice (its own tests: test_m_t10_free_first.py); these tests are about the voice's own overrun
     first = _good(); first["beats"][0]["line"] = LONG + " You reach out, and it answers a moment late."
     spy = {"asks": [], "voices": [], "gates": [], "paid": [], "prompts": []}; real_fr = FK.fake_reply
     def fr(key, prompt):
@@ -200,6 +202,7 @@ def _f3(monkeypatch, retry_line=SHORTER, on="TRUE", money=None):
     from whatifs import contract as CON
     real_run = CON.run
     def run(stage, ctx, ep, *a, **k):
+        if stage == "short" and (ctx.get("short") or {}).get("text_only"): return real_run(stage, ctx, ep, *a, **k)      # T10 (job 26): the free text checks before a voice are not the gate's run
         out = real_run(stage, ctx, ep, *a, **k); spy["gates"].append((stage, sorted(f for f, _ in out["failed"]))); return out
     monkeypatch.setattr(CON, "run", run)
     monkeypatch.setattr(MD, "still", lambda *a, **k: (spy["paid"].append("still"), (_ for _ in ()).throw(RuntimeError("picture paid")))[1])
