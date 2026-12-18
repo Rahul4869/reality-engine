@@ -52,6 +52,8 @@ def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A
     monkeypatch.setattr(SH, "_GATE_MENDED", set(), raising=False); monkeypatch.setattr(SH, "_OPEN_RETRIED", set(), raising=False)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
+    from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
+    DOOR._put("JUDGE-QC", DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_qc_mend_15dec"})
     spy = _writer(monkeypatch, first, fixes, mends); spy.update(voices=[], gates=[], paid=[])
     real_v = SH.voice
     def voice(sc, ep, wd, sub="voice"):
