@@ -27,7 +27,9 @@ def stand_in_judge(stack=None, hold=()):
     no verdict and must be held). Undone by `stack` (an ExitStack) when given."""
     from whatifs import core as C, publicdoor as D, release as R
     assert C.FAKE, "the stand-in judge exists in fake mode only"
-    D._put("JUDGE-D", D.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
+    from whatifs import formats as F
+    for f in [x for x in F.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12: a Short asks the judge of its OWN form - the stand-in is calibrated for every form of the table (form D's row the newest)
+        D._put("JUDGE-" + f, D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
     real = D.may_go_public
     def door(film_id, road, path=None, kind="short", now=None):
         fid = str(film_id or "")

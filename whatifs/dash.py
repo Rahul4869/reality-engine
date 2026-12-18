@@ -220,22 +220,27 @@ def _cover():
     from whatifs.org import finance as FIN
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
-JUDGE_ROW = ("public_door", "judge_calibrated")      # STAGE 1 D11: THE ROW the film judge's check writes on Feature_Ledger (stage, feature); its episode_id is JUDGE-<form>
-JUDGE_FORM = "D"                                     # ... for the form stage 1 makes
+JUDGE_FORM = "D"                                     # STAGE 1 D11: the form stage 1 makes - the film judge's check writes THE ROW of this form (episode_id JUDGE-<form>)
 
 def _judge_line():
-    """STAGE 1 D11: the film judge's ONE line on the Videos card, read from the NEWEST row its check wrote (Feature_Ledger: JUDGE_ROW, episode_id
-    JUDGE-<form>): a pass = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
-    checked yet, the check did not pass, a pass that left no numbers) and what that means for him. '' while stage 1 is off (STAGE1_FORM_D_ON) and
-    when the record cannot be read just now (no claim either way). Never a number that is not on the row; the row's own codes never reach his page."""
+    """STAGE 1 D11: the film judge's ONE line on the Videos card, read from the NEWEST row its check wrote for the form (Feature_Ledger: the door's
+    stage and feature, episode_id JUDGE-<form>) and decided by the door's own question (D12: publicdoor.judge_ready(form) - the page and the door
+    never disagree): ready = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
+    checked yet, the check did not pass, the judge changed since its check, a pass that left no numbers) and what that means for him. '' while
+    stage 1 is off (STAGE1_FORM_D_ON) and when the record cannot be read just now (no claim either way). Never a number that is not on the row; the
+    row's own codes never reach his page."""
     if not S("STAGE1_FORM_D_ON", bool): return ""
-    try: rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (*JUDGE_ROW, "JUDGE-" + JUDGE_FORM)]
+    from whatifs import publicdoor as PD
+    try:
+        rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (PD.STAGE, PD.CALIBRATED, "JUDGE-" + JUDGE_FORM)]
+        ready = bool(rows) and PD.judge_ready(JUDGE_FORM)[0]
     except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
     not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
     if not rows: return not_yet.format("it has not been checked yet")
-    r = sorted(rows, key=lambda x: str(x.get("ts") or ""))[-1]; t = parse_iso(r.get("ts"))
+    r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
-    if r.get("status") != "pass": return not_yet.format(f"its check on {day} did not pass")
+    if str(r.get("status") or "").strip().lower() != "pass": return not_yet.format(f"its check on {day} did not pass")
+    if not ready: return not_yet.format(f"the judge has changed since its check on {day}")
     try: marks = json.loads(r.get("evidence") or "{}").get("marks") or {}
     except (ValueError, AttributeError): marks = {}
     m = re.match(r"\s*(\d+)/(\d+)", str(marks.get("M5") or "") if isinstance(marks, dict) else "")

@@ -46,7 +46,12 @@ def test_the_line_says_not_yet_and_why(setting, monkeypatch):
     _row("2026-12-19T12:00:00Z", "fail"); assert DS._judge_line() == failed                              # a later check that failed: the earlier pass no longer stands
     _row("2026-12-19T13:00:00Z", "pass", marks={"M1": "6/6"})                                            # a pass whose numbers are not on the row: no number is made up
     assert DS._judge_line() == NOT_YET.format(why="its check on 19 Dec left no numbers to read")
-    _row("2026-12-19T14:00:00Z", "PASS "); assert DS._judge_line() == NOT_YET.format(why="its check on 19 Dec did not pass")      # the row's status is 'pass' in lower case, as written - nothing else is a pass
+    _row("2026-12-19T14:00:00Z", "PASS "); assert DS._judge_line().startswith("Film judge: checked on 19 Dec: it ranked 7 of 8 ")      # D12: a status is read as the DOOR reads it (case and spaces aside) - the page and the door never disagree
+    from whatifs import publicdoor as PD                                                                # D12: the page asks the door's own question - a pass counts for the judge as it is NOW
+    assert PD.judge_ready("D")[0] is True
+    monkeypatch.setattr(PD, "_judge_version", lambda: "a-newer-judge"); assert PD.judge_ready("D")[0] is False
+    changed = NOT_YET.format(why="the judge has changed since its check on 19 Dec"); assert DS._judge_line() == changed and DS._videos()["judge"] == changed
+    _row("2026-12-21T05:00:00Z", "pass", version="a-newer-judge"); assert DS._judge_line().startswith("Film judge: checked on 21 Dec: it ranked 7 of 8 ")
     def boom(tab): raise RuntimeError("the Sheet did not answer")
     monkeypatch.setattr(core.store(), "rows", boom)
     assert DS._judge_line() == ""                                                                        # the record could not be read: no claim either way, and the page still draws

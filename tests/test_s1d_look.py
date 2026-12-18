@@ -34,6 +34,12 @@ def _rows(ep):
     core.flush_costs()
     return [r for r in core.store().rows("Cost_Log") if r.get("episode_id") == ep]
 
+def calibrated(form="D", status="pass", version=None):
+    """STAGE 1 D12: THE ROW the film judge's check writes for one form (DUET/STAGE1/PLAN.md), at the judge's current version unless one is given."""
+    from whatifs import publicdoor as PD
+    PD._put("JUDGE-" + form, PD.CALIBRATED, status, {"form": form, "version": PD._judge_version() if version is None else version, "mark": 6.5,
+                                                    "marks": {"M5": "7/8 (8 readable)"}, "rupees": 0, "run": "test"})
+
 def _ascii_one_line(t): return t.isascii() and "\n" not in t and len(t) <= SK.TEXT_MOST
 
 CLIPS = []                       # D7: the clips the last _make bought through the sellers' door (tests/test_s1d_clips.py reads them)
@@ -160,7 +166,7 @@ def test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots(monkeypatch, s
 
 
 def test_an_unknown_plain_kind_fails_before_any_paid_call(monkeypatch, tmp_path, setting):
-    setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); assert LK.ready() == ""
+    setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); assert LK.ready() == ""; calibrated("D")      # D12: the film judge of form D is ready - the cell alone stops the Short
     monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(), premise=None: "D")
     monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": "What if a tornado crossed your road?", "follow_of": "", "family": "F01"})
     for fn in ("write", "voice", "make"): monkeypatch.setattr(SH, fn, lambda *a, **k: pytest.fail("nothing of the Short may be started"))

@@ -1700,6 +1700,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         from whatifs import looks as LK
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
+    ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
+    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:

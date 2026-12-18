@@ -217,15 +217,20 @@ def sweep_private(now=None):
 VOID_KEY = "judgevoid"
 VOID_LINE = ("No Short or video is made or paid for meanwhile: the film judge cannot pass a film yet ({why}). "
              "What is not made is owed afterwards within the month's number.")
+VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot pass a Short of the kind now made yet ({why}). "
+                  "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
 
 
-def judge_ready():
-    """(ok, why): ok when the newest row stage "public_door", feature "judge_calibrated" (written only by the judge's calibration run) says "pass"."""
-    rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == CALIBRATED]
+def judge_ready(form=None):
+    """(ok, why): ok when the newest row stage "public_door", feature "judge_calibrated" (written only by the judge's calibration run) says "pass".
+    STAGE 1 D12: the run proves the judge for ONE form, so with a `form` only that form's own rows are read (episode_id "JUDGE-<form>"); without
+    one, the newest row of any form (the kinds whose form the run does not name)."""
+    rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == CALIBRATED
+          and (form is None or str(r.get("episode_id") or "") == f"JUDGE-{form}")]
     if not rs:
         if LEGACY: return True, "legacy test: no calibration row"
-        return False, "the film judge is not calibrated yet"
+        return False, "the film judge is not calibrated yet" if form is None else f"the film judge is not calibrated for form {form} yet"
     r = rs[-1]
     if str(r.get("status") or "").strip().lower() != "pass": return False, "the film judge's newest calibration did not pass"
     v, cur = str(_ev(r).get("version") or ""), _judge_version()
@@ -241,17 +246,19 @@ def _judge_version():
     except Exception: return ""
 
 
-def may_start(kind, now=None):
+def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
-    is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again)."""
+    is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
+    STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
+    first question's yes never closes it and its words stay true of a Short."""
     from whatifs import notify as NT
-    ok, why = judge_ready()
+    ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
-        try: NT.close_key(VOID_KEY, "the film judge is ready")
+        try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
-    try: NT.send("judge_void", VOID_LINE.format(why=why), dedupe_key=VOID_KEY)
+    try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)
     except Exception as x: log(f"the line that nothing is made was not sent: {scrub(x)[:120]}", "WARN")
     return False, why
 

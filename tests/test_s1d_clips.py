@@ -11,9 +11,10 @@ from tests.test_s1d_look import SC, _make, _png, _rows
 KINDS = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s")      # the plan's five (m0's table)
 
 
-def _d_run(monkeypatch, tmp_path, setting):
-    """A form-D Short is the one run() makes: the sheet filed, the format and the topic fixed."""
+def _d_run(monkeypatch, tmp_path, setting, judge="pass"):
+    """A form-D Short is the one run() makes: the sheet filed, the format and the topic fixed, the film judge calibrated for form D (D12; judge=None: no row)."""
     setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); assert LK.ready() == ""
+    if judge: LT.calibrated("D", status=judge)
     monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(), premise=None: "D")
     monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": "What if a tornado crossed your road?", "follow_of": "", "family": "F01"})
 
