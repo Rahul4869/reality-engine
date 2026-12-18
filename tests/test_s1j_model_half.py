@@ -16,16 +16,18 @@ def test_ours_and_theirs_get_the_same_question(tmp_path, monkeypatch):
     assert seen[0][:2] == seen[1][:2] == (FJ.SYSTEM, FJ.QUESTION)
 
 def test_both_roads_ask_low_resolution_and_cap_the_answer(tmp_path, monkeypatch):
-    """The file road goes through models.ask_video (its inline part asks LOW itself); the address road passes ("low") exactly as ask_sheet does; both carry 1,000 + 2,000 tokens."""
+    """Both roads go through models._gemini: the file INLINE with the question (as models.ask_video sends it) and LOW asked by the third member of `video`, the
+    address with ("low") exactly as ask_sheet does; both carry 1,000 + 8,000 tokens (finding 2: the house's room for a Pro look, stranger.THINK - a room of
+    2,000 was cut, paid and read as could not look). The strong role is asked on both."""
     got = {}
     monkeypatch.setattr(FJ, "FAKE", False)
-    monkeypatch.setattr(M, "ask_video", lambda system, prompt, src, **k: got.setdefault("file", k) and GOOD)
-    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: got.setdefault("addr", (mt, k)) and "{}")
+    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: got.setdefault("file" if "parts" in k else "addr", (role, mt, k)) and "{}")
     FJ.look(make_film(tmp_path / "o.mp4", 6, shot=2)); FJ.look(FJ.address("abcdefghijk"))
-    assert got["file"]["max_tokens"] == 1000 and got["file"]["think"] == 2000 and got["file"]["role"] == FJ.LOOK_ROLE
-    mt, k = got["addr"]; assert mt == 1000 and k["think"] == 2000 and k["video"][2] == "low"
+    role, mt, k = got["file"]; assert role == FJ.LOOK_ROLE and mt == 1000 and k["think"] == 8000 and k["video"] == (None, 0, "low")
+    assert k["parts"][0]["inlineData"]["mimeType"] == "video/mp4" and k["parts"][1] == {"text": FJ.QUESTION}
+    role, mt, k = got["addr"]; assert role == FJ.LOOK_ROLE and mt == 1000 and k["think"] == 8000 and k["video"] == (FJ.address("abcdefghijk"), FJ.SECONDS, "low")
     src = open(M.__file__, encoding="utf-8").read()
-    assert 'video=(None, 0, "low")' in src      # the inline road of models.ask_video asks LOW (a pin: the file road has no argument of its own)
+    assert 'if video and len(video) > 2 and video[2] == "low": body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"' in src      # a pin: _gemini turns "low" into LOW
 
 def test_an_unreadable_film_is_void_never_pass(monkeypatch):
     monkeypatch.setattr(FJ, "FAKE", False)
@@ -43,9 +45,9 @@ def test_nothing_of_theirs_but_numbers_and_a_short_why_is_kept(monkeypatch):
 def test_a_failed_look_prints_nothing_of_the_error_where_anyone_can_read_it(monkeypatch, capsys, tmp_path):
     """The repository is public: the line a workflow prints is content-free; the error's own text stays in the private run log."""
     from whatifs import models as M, core
-    f = tmp_path / "x.mp4"; f.write_bytes(b"0")
+    f = tmp_path / "x.mp4"; f.write_bytes(b"0"); monkeypatch.setattr(FJ, "FAKE", False)
     def boom(*a, **k): raise RuntimeError("no answer from https://files.example.com/d/abc123")
-    monkeypatch.setattr(M, "ask_video", boom)
+    monkeypatch.setattr(M, "_gemini", boom)
     assert FJ.look(str(f)) is None
     out = capsys.readouterr().out
     assert "film judge: a look failed" in out and "example.com" not in out and "abc123" not in out, out
@@ -62,3 +64,26 @@ def test_a_look_answered_by_a_weaker_model_is_void(tmp_path, monkeypatch):
     assert FJ.look(f) is None                                                      # nobody on record = nobody strong
     monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE, "usd": 0.01})
     assert FJ.look(f)["score"] == 7 and FJ.look(FJ.address("abcdefghijk"))["score"] == 7
+
+def test_a_look_that_made_no_call_never_reads_an_older_calls_price(tmp_path, monkeypatch):
+    """Finding 4: a look that made no call (refused before it, or failed before Google answered) costs Rs 0 - never the price of the look before it."""
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False)
+    monkeypatch.setattr(M, "ask_video", lambda *a, **k: None)          # ask_video's own roads that make no call: the cap reached, a file too large
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Gemini 503: down")))
+    f = make_film(tmp_path / "o.mp4", 6, shot=2)
+    M._note_call("gemini", FJ.LOOK_ROLE, "pro-x", usd=0.05); assert FJ._spent_inr() > 0
+    assert FJ.look(f) is None and FJ._spent_inr() == 0.0
+    M._note_call("gemini", FJ.LOOK_ROLE, "pro-x", usd=0.05)
+    assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._spent_inr() == 0.0
+
+def test_a_failed_look_on_either_road_prints_no_word_of_googles_answer(tmp_path, monkeypatch, capsys):
+    """Finding 19 (R5): the repository is public. Google's own error text goes to the private run log only; the public line says a look was void, with a short code."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False)
+    said = 'Gemini 429: {"error": {"message": "Quota exceeded for project 4242 on gemini-x"}}'
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(said)))
+    f = make_film(tmp_path / "o.mp4", 6, shot=2)
+    assert FJ.look(f) is None and FJ.look(FJ.address("abcdefghijk")) is None
+    out = capsys.readouterr().out
+    assert "Quota" not in out and "4242" not in out and "gemini-x" not in out and out.count("void (transport)") == 2, out
+    assert sum(1 for r in core._logbuf if "4242" in r["message"]) == 2

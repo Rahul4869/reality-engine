@@ -181,3 +181,13 @@ def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(
     assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/10 planted, 10/10 clean", ev          # 9-s films fail the length gate on a read number
     assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 20)      # theirs + the design top + ours + one of ours by address + 20 copies
     assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}.mp4" for i in range(3)] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(10)] + [f"clean{i}.mp4" for i in range(10)])
+
+def test_the_money_doors_no_reaches_the_public_log_without_the_months_figures(monkeypatch, tmp_path, capsys):
+    """Finding 19 (R5): the door's reason carries the month's share of the cap and its rupees: those stay in the private run log; the public line, the row and
+    what the workflow prints say only that the door said no."""
+    rig = Rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "paused: the month is at 93% of the cap (guard 90%) - Rs 512 left"))
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "the money door said no" and rig.n == 0, ev
+    assert "93%" not in out and "512" not in out and "the money door said no" in out, out
+    assert any("93%" in r["message"] for r in core._logbuf) or any("93%" in r.get("message", "") for r in core.store().rows("Run_Log"))

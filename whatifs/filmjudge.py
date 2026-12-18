@@ -1,7 +1,7 @@
 """The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. See docs/CURRENT/SYSTEM.md."""
 # JOB 28 (STAGE 1, DUET/STAGE1/PLAN.md): nothing goes public under a judge that has not been PROVEN on known top Shorts. This module holds
 #  - THE CODE HALF  (measures, code_gates): numbers read from the FILE (and its script) and held to the table of gates below - never fitted;
-#  - THE MODEL HALF (look): one question, asked of a file (ours) or of a public address (theirs) at LOW resolution, answer capped at 3,000 tokens;
+#  - THE MODEL HALF (look): one question, asked of a file (ours) or of a public address (theirs) at LOW resolution, answer capped at 9,000 tokens (thinking included);
 #  - THE PLANTS     (plant): faults made on copies of OUR films by code, to see whether the judge finds them;
 #  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M6
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
@@ -25,7 +25,7 @@ LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the call
 PLANT_KINDS = ("text", "slate", "fade")
 PLANTED, CLEAN = 10, 10
 LOOK_ROLE = "gem_pro"      # the strongest model that takes a video; the role, never a model name
-ANSWER_TOK, THINK_TOK = 1000, 2000          # 3,000 output tokens in all, carried by the request
+ANSWER_TOK, THINK_TOK = 1000, 8000          # 9,000 output tokens in all, carried by the request (the house's room for a Pro look: stranger.THINK; 2,000 was cut, paid and void)
 SECONDS = 180              # the most of a film's first seconds an address read asks for
 SET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "judge_set.json")
 FEATURE, STAGE = "judge_calibrated", "public_door"      # THE ROW both sides agree on (Feature_Ledger)
@@ -117,20 +117,35 @@ def address(vid):
     """The public address of a video id (what Google reads: nothing is fetched or stored by us)."""
     return f"https://www.youtube.com/watch?v={vid}"
 
+_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: transport, cap, large, error, weak, unread
+
+def _transport(e):
+    """A look that failed on the way (Google's 429 or 5xx, a timeout, a dropped connection), not on what was said: the one failure worth one more try."""
+    import requests
+    return isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)) or bool(re.match(r"Gemini (429|5\d\d)\b", str(e)))
+
 def look(src, seconds=SECONDS):
-    """The model half on one film: a FILE of ours (sent inline at LOW resolution through models.ask_video) or the public ADDRESS of theirs (models._gemini with the
-    video part at LOW resolution, as models.ask_sheet does). ONE question text for both. None = void (a call that failed or an answer that cannot be read)."""
+    """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
+    LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
+    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read); _VOID["why"] says why."""
     from whatifs import models as M
-    try:
-        if os.path.isfile(str(src)):
-            raw = M.ask_video(SYSTEM, QUESTION, str(src), role=LOOK_ROLE, max_tokens=ANSWER_TOK, think=THINK_TOK, fake=_fake_answer(src) if FAKE else None)
-        elif FAKE: raw = _fake_answer(src)
-        else: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, video=(str(src), int(seconds), "low"), think=THINK_TOK))
-    except Exception as e:
-        log(f"film judge: a look failed: {scrub(str(e))[:160]}", "WARN", public="film judge: a look failed (the reason is in the run log)"); return None
-    if not FAKE and raw is not None and str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing:
-        log(f"film judge: a look was answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - void, never counted", "WARN"); return None      # a cheap model never makes this call
-    return _clean(raw)
+    from whatifs.governor import monthly_cap_reached
+    M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
+    def void(code, why):
+        _VOID["why"] = code
+        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}", "WARN", public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
+    if FAKE: return _clean(_fake_answer(src))
+    if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
+    f = os.path.isfile(str(src))
+    if f and os.path.getsize(str(src)) + len(SYSTEM) + len(QUESTION) > M.INLINE_MAX * 3 // 4: return void("large", f"{os.path.basename(str(src))} is too large to send inline")
+    road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
+            else {"video": (str(src), int(seconds), "low")})
+    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
+    except Exception as e: return void("transport" if _transport(e) else "error", e)
+    if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
+        return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
+    a = _clean(raw)
+    return a if a is not None else void("unread", "the answer cannot be read")
 
 def _fake_answer(src):
     """Offline only: a steady answer that depends on the name alone - no real service is asked."""
@@ -288,7 +303,9 @@ def calibrate(form="D", now=None, work=None):
     ours = _ours(st)
     if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
     ok, why = G.extras_allowed(CALIB_MOST_INR, kind="extra")
-    if not ok: return _tell_ret(_stop(form, f"the money door said no: {why}"))
+    if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
+        log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
+        return _tell_ret(_stop(form, "the money door said no"))
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
     tally = {"spent": 0.0}
     try: return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally))
