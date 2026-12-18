@@ -1045,3 +1045,35 @@ REPORT `DUET/REPORT_JOB_27.md` on `duet/finish-27`, at most 40 lines: the tool a
 and megabytes, render seconds for the 9-second cut, what the three frames show in plain words, what you could NOT check (no real clip, no real
 voice, nobody heard the sound), and anything in the tool's licence or docs the desk must know. One commit per step; push the branch; no pull request.
 STOPS: at most 3 honest tries per tool; USD 60 of this week's credit for this job; the USD 490 stop and 24 Dec 12:00 UTC hold as for every job.
+
+## JOB 27, ADDED BY THE DESK (18 Dec): read before you start it
+HyperFrames is used ONLY as a transparent caption-and-camera-move LAYER laid over a film our own ffmpeg render makes - not as the renderer of the
+film. Its blocks need a one-time change to read OUR word timings (WORDS.json) and to go vertical (1080x1920). On a 7 GB machine run ONE browser
+worker. Set HYPERFRAMES_NO_TELEMETRY=1 and HYPERFRAMES_NO_UPDATE_CHECK=1 in setup.sh and run.py, and pin the exact version.
+
+## JOBS 28 AND 29 - STAGE 1: THE JUDGE, AND THE NEW SHORT (written by the desk, 18 Dec 2026). EACH RUNS IN ITS OWN CHAT, BESIDE JOB 26.
+THE OWNER'S WORDS (18 Dec): "26? / so when where is december left by then for anything? its gone by then almost". "i mean with duet, laptop,
+and everything, to execute the full plan within usage left, so much? / such a poor plnning". "I meant what repos and parts we'll be using and
+plan according to that". So: the pipeline must be making good Shorts on 21 Dec. Nothing goes public before a judge is PROVEN on named top
+Shorts; job 28 is that judge, job 29 is the new Short it judges.
+THE PLAN FOR BOTH: DUET/STAGE1/PLAN.md (read it WHOLE first, its last section THE DESK'S RULINGS overrides its body). Every task there names its
+files, its red tests and its fix. Type test-first: write the task's tests, RUN them and quote the red line, then the least change, then green.
+YOUR CREDIT: read your meter FIRST and write the reading at the top of your report. The meter is ONE, shared by every job of this week (25, 26,
+27, 28, 29) in every chat: at USD 490 of the 500 push what stands and stop, whatever your own job has used. Never past it. If you cannot see a
+meter, say so in your report's first line and hold to your own stop below.
+HARD RULES (as job 26): never open a pull request, never push to main, never start a workflow, never make a real paid or live call (offline,
+fake mode only), never read or print a secret, nothing of this repository goes to another service. One commit per task, tests with it. If a
+task of the plan cannot be done as written, STOP that task, say why in the report, go on with the next task that does not need it.
+- JOB 28 = THE JUDGE'S OWN PULL REQUEST BRANCH (plan section JOB 28, tasks J1-J7, and THE SET AND THE BAR, THE ROW). Branch duet/judge-19dec
+  cut from origin/main AS IT IS NOW. New files only (plus the generated docs/CURRENT/SYSTEM.md). The bar M1-M6 is typed as constants BEFORE
+  anything runs and is never fitted. OUR films are found by the run itself from the Specials tab (every row made 1-17 Dec 2026 that has a
+  master file; fewer than 3 = stop before any paid call). J7: merge origin/main once more, python tools/gen_docs.py, the whole suite, plan guard,
+  the node test, the free rehearsal - quote each last line. Report DUET/REPORT_JOB_28.md on that branch (at most 40 lines: every task, its red
+  line and green line, what could not be proven offline). ONE push at the end, and a push of what stands at the stop. Stop: USD 80.
+  WANTED BY 19 Dec 03:00 UTC: the desk opens its pull request that morning.
+- JOB 29 = STAGE 1 (plan section JOB 29, tasks D1-D12 and D-TG; D0 as the desk's ruling R-S1 says). Branch duet/stage1-formd cut from the tip
+  of origin/duet/mends-26 at your start (job 26 is still typing there in another chat: never push to its branch). D10's three defaults stay
+  as the plan's placeholders; the desk changes them after the owner has seen and heard the samples. D12, the last task, merges origin/main
+  and origin/duet/mends-26 again and needs job 26's T10, T11 and T12 there: if they are not there when you reach D12, push what stands, say so,
+  and look once more two hours later. Report DUET/REPORT_JOB_29.md on that branch (at most 50 lines). Stop: USD 150.
+  WANTED BY 20 Dec 00:00 UTC.
