@@ -485,7 +485,7 @@ def test_a_decision_reaches_the_brief_only_with_its_undo_link_and_a_late_tell_st
 
 def test_a_day_without_a_decision_says_no_change_or_the_first_refusal(monkeypatch, setting):
     ceo(setting); setting("STRATEGY_WEEKLY_AT", core.iso(JAN))
-    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, C 0 of 8 Shorts, S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point (JOB 3: + format A, the arms in their order; PART B C: + format C - a pin moved BY DESIGN)
+    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, C 0 of 8 Shorts, D 0 of 8 Shorts, S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point (JOB 3: + format A, the arms in their order; PART B C: + format C; STAGE 1 D1: + form D - a pin moved BY DESIGN)
     monkeypatch.setattr(STR, "counting", lambda now=None: [])                                         # no rule counting
     assert STR.brief(JAN) == "*Decisions*\n- Strategy today: no change."
     setting("STRATEGY_TODAY", json.dumps({"refused": ["not taken: X 1 -> 2 changes nothing the code does (1)"], "counting": []}))
