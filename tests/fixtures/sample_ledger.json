@@ -1,0 +1,16 @@
+{
+ "run_id": "1001",
+ "card_id": "test-card",
+ "step": "r1s1",
+ "card_hash": "",
+ "usd_inr": 99,
+ "dry": false,
+ "rows": [
+  {"key": "sheet_B", "try": 1, "kind": "pic_google", "state": "paid", "bound_usd": 0.1, "usd": 0.07, "model": "test-model"},
+  {"key": "sheet_A", "try": 1, "kind": "pic_google", "state": "asked", "bound_usd": 0.1, "usd": 0, "model": ""},
+  {"key": "V1.fig1", "try": 1, "kind": "pic_google", "state": "unsettled", "bound_usd": 0.1, "usd": 0, "model": ""},
+  {"key": "V1.fig2", "try": 1, "kind": "pic_google", "state": "over", "bound_usd": 0.1, "usd": 0.12, "model": "test-model"},
+  {"key": "V1.plain1", "try": 1, "kind": "pic_plain", "state": "failed", "bound_usd": 0.003, "usd": 0, "model": ""},
+  {"key": "V1.plain2", "try": 1, "kind": "pic_plain", "state": "refused", "bound_usd": 0.003, "usd": 0, "model": ""}
+ ]
+}
