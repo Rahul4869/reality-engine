@@ -1926,8 +1926,15 @@ def settings(refresh=False) -> dict:
     for r in rows:
         if r.get("key"): s[r["key"]] = str(r.get("value", "")).strip()
     _settings_cache = s; return s
+SAFETY_CELLS = ("CONTRACT_ON", "HOLD_ON_QC_FAIL", "QC_VISION_REQUIRED", "KIDS_GUARD_ON", "KILL_CHECK", "UPLOAD_VERIFY_ON", "AD_SAFE_ON", "SIMILARITY_STRICT_ON",
+                "SLOP_GUARD_ON", "PHOTOSENSITIVITY_QC_ON", "SPECIALS_REVIEW_ON", "ANTI_MYTH_ON", "SHORTS_GUARD_ON", "MASTER_FLOOR_ON")      # T15 (job 26, F54): a gate whose TRUE holds or refuses and buys nothing
+_SAFETY_SAID = set()
 def S(key, cast=str):
     v = settings().get(key, DEFAULTS.get(key, ("",))[0])
+    if cast is bool and key in SAFETY_CELLS and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # T15: blank or unreadable -> the shipped default
+        said = (key, dt.datetime.now(dt.timezone.utc).date().isoformat())
+        if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")
+        v = DEFAULTS[key][0]
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     try: return cast(v)
     except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
