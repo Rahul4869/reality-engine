@@ -175,6 +175,12 @@ BROKEN = {"missing": ({k: v for k, v in CARD.items() if k != "items"}, None, "mi
           "clip_start_made_this_run": (_card(R1S2, items=[_item("V1.fig1#2", refs=["sheet_B"]), dict(_CLIP, start="V1.fig1#2")]), KNOWN, "a clip moves only a picture"),
           "a_4th_try": (_card(items=[_item("V1.fig1#4")]), None, "try 4 is past 3"),
           "voice_on_a_picture": (_card(items=[_item("sheet_B", voice="v1")]), None, "speaks no voice"),
+          # the fresh reader of M0 v3 (NOTES/SAMPLE_READER_M0V3.md S2, N1, N2; ruling R15)
+          "key_bought_by_an_earlier_run": (_card(R1S2, items=[_item("V1.fig1", refs=["sheet_B"]), dict(_CLIP, start="V1.fig1")]), KNOWN, "'V1.fig1' was bought by an earlier run"),
+          "clip_without_a_start": (_card(R1S2, items=[_item("clip.h3max.V1", "clip_h3max_768_3s", refs=["sheet_B"])]), KNOWN, "start: clip_h3max_768_3s needs a first frame"),
+          "voice_without_a_voice": (_card(R1S2, items=[_item("voice.el1", "voice_el_v4")]), None, "voice: voice_el_v4 needs a voice"),
+          "text_of_blanks": (_card(items=[_item("sheet_B", text="   ")]), None, "not only blanks"),
+          "try_with_a_leading_zero": (_card(items=[_item("V1.fig1#01")]), None, "at most one #n (n 1-9)"),
           "24001_bytes": (CARD_RAW + b" " * (24001 - len(CARD_RAW)), None, "24001 bytes")}
 
 
@@ -259,7 +265,8 @@ def test_gate_refuses_steps_out_of_order(world, case):
             "unknown_run": {102: _run(ledger=s1, full=True)}, "r2_before_r1s2": {101: _run(ledger=s1, full=True)}, "in_order": {101: _run(ledger=s1, full=True)},
             "r2_in_order": {101: _run(ledger=s1, full=True), 102: _run(ledger=s2, full=True)},
             "picture_not_bought": {101: _run(ledger=dict(s1, rows=[_row("sheet_B", "paid", usd=0.05), _row("V1.fig1", "failed")]), full=True)}}[case]
-    card = {"r2_before_r1s2": _card(R1S2, step="r2"), "r2_in_order": _card(R1S2, step="r2", prev_runs=["101", "102"])}.get(case, R1S2_RAW)
+    card = {"r2_before_r1s2": _card(R1S2, step="r2"), "r2_in_order": _card(R1S2, step="r2", prev_runs=["101", "102"],
+                                                                                  items=[i for i in R1S2["items"] if i["key"] != "clip.heygen.V1"])}.get(case, R1S2_RAW)      # R15 S2: run 102's key is not asked again
     g, gh, p = _gate(world, Hub(runs), card=card)
     if case in ("in_order", "r2_in_order"):
         step, prev = ("r1s2", ["101"]) if case == "in_order" else ("r2", ["101", "102"])
@@ -714,4 +721,75 @@ def test_buy_reads_no_branch_file(tmp_path, monkeypatch):
     assert SMP.main(["buy", "gate", "prev", "out2"]) == 1 and len(s2.calls) == 3
     (tmp_path / "gate" / "card.json").write_bytes(raw.replace(b"TEST WORDS", b"OTHER WORDS")); s3 = Seller(); monkeypatch.setattr(SK, "call", s3)
     with pytest.raises(SMP.Refused, match="not the card GATE checked"): SMP.main(["buy", "gate", "prev", "out3"])
-    assert s3.calls == [] and not (tmp_path / "out3" / "ledger").exists()
+    assert s3.calls == [] and json.load(open(tmp_path / "out3" / "ledger" / "ledger.json", encoding="utf-8"))["rows"] == []      # S1 (R15): the empty ledger, counted 0
+
+
+# ------------------------------------------------------------------ the fresh reader of M0 v3 (NOTES/SAMPLE_READER_M0V3.md; ruling R15)
+def test_a_buy_that_dies_before_reading_leaves_a_ledger_that_counts_0(world, tmp_path, monkeypatch):
+    """S1: main's buy writes out/ledger/ledger.json {"run_id", "rows": []} before it reads anything; a step that died before its first call counts 0."""
+    from whatifs import samples as SMP
+    monkeypatch.setenv("GITHUB_RUN_ID", "101"); gd = tmp_path / "gate_empty"; gd.mkdir()
+    with pytest.raises(OSError): SMP.main(["buy", str(gd), str(tmp_path / "prev"), str(tmp_path / "out")])
+    L = json.load(open(tmp_path / "out" / "ledger" / "ledger.json", encoding="utf-8"))
+    assert L == {"run_id": "101", "rows": []}
+    hub = Hub({101: _run(ledger=L, gate_inr=300, buy="failure")})
+    assert SMP.past_spend(hub, [], "999")["101"]["inr"] == 0
+    monkeypatch.delenv("GITHUB_RUN_ID")
+    g, gh, p = _gate(world, hub); assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 2.04 * 99), g
+
+
+def test_a_measure_past_3x_its_bound_is_booked_at_3x(tmp_path):
+    """S4: the reader's reply (10**8 output tokens -> "paid 3000.0") stays in the ledger and in the books at 3 x the bound, unsettled, and its kind is asked no more."""
+    from whatifs import samples as SMP
+    s = Seller({1: {"state": "paid", "usd": 3000.0, "data": b"PNG"}})
+    L, st = _buy(tmp_path, THREE, s)
+    r = L["rows"][0]; b = SK_BOUND("pic_google")
+    assert st == ["unsettled", "held", "paid"] and r["usd"] == pytest.approx(3 * b) and r["why"] == "measure past 3x bound: read the bill", L["rows"]
+    assert SMP.count_inr(L) == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 99) and len(s.calls) == 2
+    got = []; SMP.book([L], cost=lambda *a, **k: got.append(a[3]))
+    assert got == [pytest.approx(3 * b), pytest.approx(SK_BOUND("pic_plain") / 2)]
+
+
+def test_send_that_sent_nothing_ends_red(tmp_path, monkeypatch):
+    """S6 (X's part): SEND exits 1 when it sent 0 files, with a plain line on the run's summary page."""
+    from whatifs import samples as SMP
+    page = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    d = tmp_path / "full"; d.mkdir(); (d / "for_owner.json").write_text("[]", encoding="utf-8")
+    assert SMP.main(["send", str(d)]) == 1 and "nothing was sent" in page.read_text(encoding="utf-8")
+    e = tmp_path / "none"; e.mkdir()
+    assert SMP.main(["send", str(e)]) == 1
+
+
+@pytest.mark.parametrize("bad", ["usd_not_a_number", "bound_missing", "usd_a_list", "row_not_an_object", "rows_not_a_list", "run_id_missing"])
+def test_a_ledger_that_is_not_numbers_is_refused_never_a_crash(world, tmp_path, monkeypatch, bad):
+    """N4: a non-number, a missing field or a wrong type in a ledger is Refused (GATE: its summary line), never a ValueError / KeyError / TypeError."""
+    from whatifs import samples as SMP
+    L = {"usd_not_a_number": _ledger(1011, rows=[_row("a", "paid", usd="abc")]),
+         "bound_missing": _ledger(1011, rows=[{k: v for k, v in _row("a", "asked").items() if k != "bound_usd"}]),
+         "usd_a_list": _ledger(1011, rows=[_row("a", "paid", usd=[1])]),
+         "row_not_an_object": _ledger(1011, rows=["a"]),
+         "rows_not_a_list": dict(_ledger(1011), rows={"a": 1}),
+         "run_id_missing": {k: v for k, v in _ledger(1011, rows=[_row("a", "asked")]).items() if k != "run_id"}}[bad]
+    with pytest.raises(SMP.Refused): SMP.book([L])
+    assert not [r for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1011"]
+    if bad == "run_id_missing": return          # BOOK's field; GATE counts a run by its own id
+    with pytest.raises(SMP.Refused): SMP.count_inr(L)
+    page = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    g, gh, p = _gate(world, Hub({1011: _run(ledger=L)}))
+    assert not g["go"] and "ledger" in g["why"] and "nothing is made" in page.read_text(encoding="utf-8"), g
+
+
+def test_a_known_path_that_leaves_the_prev_folder_is_held(tmp_path):
+    """Gap S13: a known file "../x.png" is outside the prev folder - _source finds no picture, the clip is held, nothing is asked."""
+    (tmp_path / "x.png").write_bytes(b"OUTSIDE"); (tmp_path / "prev").mkdir()
+    s = Seller(); card = _card(R1S2, items=[dict(_CLIP, refs=[])])
+    L, st = _buy(tmp_path, card, s, known={"V1.fig1": "../x.png"})
+    assert st == ["held"] and L["rows"][0]["why"] == "source not bought: V1.fig1" and s.calls == []
+
+
+@pytest.mark.parametrize("usd", [None, -1.0, "abc"])
+def test_a_paid_answer_with_no_figure_counts_the_bound(tmp_path, usd):
+    """Gap S25: a seller answering paid with no figure, a negative one or a word counts its bound, never 0."""
+    s = Seller({1: {"state": "paid", "usd": usd, "data": b"PNG"}})
+    L, st = _buy(tmp_path, THREE, s)
+    assert st == ["paid", "paid", "paid"] and L["rows"][0]["usd"] == SK_BOUND("pic_google")

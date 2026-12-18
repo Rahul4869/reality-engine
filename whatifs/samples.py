@@ -39,19 +39,22 @@ def _item_problems(n, it, seen, known):
     p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice"})]
     if not (isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9._#-]{1,40}", key)): p.append(f"{q}: key: 1-40 of A-Z a-z 0-9 . _ # -")
     elif key in seen: p.append(f"{q}: key used twice")
-    elif not re.fullmatch(r"[^#]+(#[0-9]+)?", key): p.append(f"{q}: key: at most one #n, at its end")
+    elif known is not None and key in known: p.append(f"{q}: {key!r} was bought by an earlier run - a second try is a new key #n")      # R15 S2
+    elif not re.fullmatch(r"[^#]+(#[1-9])?", key): p.append(f"{q}: key: at most one #n (n 1-9), at its end")
     elif "#" in key and not 1 <= int(key.split("#")[1]) <= MOST_TRIES: p.append(f"{q}: try {int(key.split('#')[1])} is past {MOST_TRIES}")
     kind = it.get("kind"); k = SK.KINDS.get(kind) if isinstance(kind, str) else None
     if k is None: return p + [f"{q}: kind {kind!r} is not one main buys"]
     most = VOICE_TEXT_MOST if k["voice"] else TEXT_MOST
-    if not (isinstance(it.get("text"), str) and 1 <= len(it["text"]) <= most): p.append(f"{q}: text: 1-{most} characters")
+    if not (isinstance(it.get("text"), str) and 1 <= len(it["text"]) <= most and it["text"].strip()): p.append(f"{q}: text: 1-{most} characters, not only blanks")
     refs, start = it.get("refs", []), it.get("start")
     if not (isinstance(refs, list) and all(isinstance(r, str) for r in refs) and len(set(refs)) == len(refs)): return p + [f"{q}: refs: a list of keys"]
     if len(refs) > k["max_refs"]: p.append(f"{q}: refs: {len(refs)} past {kind}'s {k['max_refs']}")
     if "start" in it and not k["start"]: p.append(f"{q}: start: {kind} takes no first frame")
     elif "start" in it and not isinstance(start, str): p.append(f"{q}: start: one key")
+    elif "start" not in it and k["start"]: p.append(f"{q}: start: {kind} needs a first frame")      # R15 N1: as call() refuses
     if "voice" in it and not k["voice"]: p.append(f"{q}: voice: {kind} speaks no voice")
     elif "voice" in it and not (isinstance(it["voice"], str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,40}", it["voice"])): p.append(f"{q}: voice: 1-40 of A-Z a-z 0-9 space . _ -")
+    elif "voice" not in it and k["voice"]: p.append(f"{q}: voice: {kind} needs a voice")
     if known is None: return p
     for s in refs + ([start] if isinstance(start, str) and k["start"] else []):
         if k["ext"] == "mp4" and s not in known: p.append(f"{q}: {s!r} is no picture an earlier run bought (a clip moves only a picture already seen, R5)")
@@ -99,20 +102,33 @@ def _rate(v):
 
 
 def _usd(r):
-    """USD one ledger row counts (None: nothing): asked and unsettled at the higher of its bound and main's, paid and over at the measure.
-    An unknown state, a kind main has no bound for, or a number below 0 (or not a number) is Refused (reader's S3, M18)."""
-    if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {r.get('key')!r}: unknown state {r.get('state')!r}")
-    if r.get("kind") not in BOUND_USD: raise Refused(f"ledger row {r.get('key')!r}: kind {r.get('kind')!r} has no bound on main")
+    """USD one ledger row counts (None: nothing): asked and unsettled at the highest of its bound, main's bound and any measure it holds (R15 S4),
+    paid and over at the measure. An unknown state, a kind main has no bound for, a missing key, or a figure that is missing, not a number or below 0
+    is Refused (reader's S3, M18; R15 N4) - never a ValueError, KeyError or TypeError."""
+    if not isinstance(r, dict): raise Refused(f"ledger row {str(r)[:40]!r}: not an object")
+    key = r.get("key")
+    if not isinstance(key, str): raise Refused(f"ledger row {str(key)[:40]!r}: no key")
+    if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {key!r}: unknown state {r.get('state')!r}")
+    if r.get("kind") not in BOUND_USD: raise Refused(f"ledger row {key!r}: kind {r.get('kind')!r} has no bound on main")
     at = COUNT_AT[r["state"]]
     if not at: return None
-    v = float(r["bound_usd"] if at == "bound" else r["usd"])
-    if not v >= 0: raise Refused(f"ledger row {r.get('key')!r}: {v} is no price")
-    return max(v, BOUND_USD[r["kind"]]) if at == "bound" else v
+    def num(f):
+        v = r.get(f)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < float("inf"): raise Refused(f"ledger row {key!r}: {f} {str(v)[:40]!r} is no price")
+        return float(v)
+    return max(num("bound_usd"), BOUND_USD[r["kind"]], num("usd") if "usd" in r else 0.0) if at == "bound" else num("usd")
+
+
+def _rows(ledger):
+    """A ledger's rows; a ledger that is not an object with a list of rows is Refused (R15 N4)."""
+    rows = ledger.get("rows") if isinstance(ledger, dict) else None
+    if not isinstance(ledger, dict) or not isinstance(rows if rows is not None else [], list): raise Refused("ledger: not an object with a list of rows")
+    return rows or []
 
 
 def count_inr(ledger):
     """Rupees a ledger counts: asked and unsettled at the bound, paid and over at the measure, failed, refused, clock, held 0; times its rate (at least 99)."""
-    return sum(u for u in map(_usd, ledger.get("rows") or []) if u is not None) * _rate(ledger.get("usd_inr"))
+    return sum(u for u in map(_usd, _rows(ledger)) if u is not None) * _rate(ledger.get("usd_inr"))
 
 
 class GitHub:
@@ -337,9 +353,10 @@ def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
             if st == "paid" and isinstance(data, bytes) and data:
                 _put(os.path.join(bought, f"{key}.{k['ext']}"), data); row["file"] = f"{key}.{k['ext']}"
                 if got.get("extra") is not None: _put(os.path.join(bought, f"{key}.json"), got["extra"])
-                row["usd"] = bound if not isinstance(usd, (int, float)) or usd < 0 else float(usd)
-                row["state"] = "over" if row["usd"] > bound + 1e-9 else "paid"
-                if row["state"] == "over": over.add(kind)
+                usd = float(usd) if isinstance(usd, (int, float)) and not isinstance(usd, bool) and 0 <= usd < float("inf") else bound      # no figure: the bound
+                if usd > 3 * bound: row["usd"], row["state"], row["why"] = 3 * bound, "unsettled", "measure past 3x bound: read the bill"      # R15 S4
+                else: row["usd"], row["state"] = usd, ("over" if usd > bound + 1e-9 else "paid")
+                if row["state"] != "paid": over.add(kind)
             elif st == "failed": row["state"] = "failed"
             else: row["state"] = "unsettled"
         _put(led, L)
@@ -352,12 +369,14 @@ def book(ledgers, cost=None):
     """BOOK: each counted ledger row whose purchase has no Cost_Log row yet (R1: a key is booked once; a BOOK that died partway is finished by
     the next) - asked and unsettled at the bound (basis "bound"), paid and over at the measure, under the provider main's table names. Returns the rows booked."""
     cost = cost or core.cost
-    usd = [[_usd(r) for r in L.get("rows") or []] for L in ledgers]      # every row checked before the first is booked (S3)
+    usd = [[_usd(r) for r in _rows(L)] for L in ledgers]      # every row checked before the first is booked (S3)
+    for L, us in zip(ledgers, usd, strict=True):
+        if us and not all(isinstance(L.get(f), str) and L[f] for f in ("run_id", "card_id", "step")): raise Refused("ledger: missing run_id, card_id or step")
     have = {(str(r.get("episode_id")), str(r.get("role"))) for r in core.store().rows("Cost_Log")}
     n = 0
     for L, us in zip(ledgers, usd, strict=True):
-        ep = f"{SAMPLE_EP}{L['run_id']}"
-        for r, u in zip(L.get("rows") or [], us, strict=True):
+        ep = f"{SAMPLE_EP}{L.get('run_id')}"
+        for r, u in zip(_rows(L), us, strict=True):
             at = COUNT_AT[r["state"]]; role = f"sample:{L['card_id']}:{L['step']}:{r['key']}"
             if u is None or (ep, role) in have: continue
             cost(f"sample_{r['kind']}", SK.KINDS[r["kind"]]["provider"], 1, u,
@@ -402,13 +421,16 @@ def main(argv=None):
     with _guard(WRITES[a[0]]):
         if a[0] == "gate": return 0 if gate(a[1], a[2] if len(a) > 2 else "out")["go"] else 1      # S6: a refused tap ends red
         elif a[0] == "buy":
+            _put(os.path.join(a[3] if len(a) > 3 else "out", "ledger", "ledger.json"), {"run_id": os.environ.get("GITHUB_RUN_ID", ""), "rows": []})      # R15 S1: before anything is read
             g = json.load(open(os.path.join(a[1], "gate.json"), encoding="utf-8"))
             with open(os.path.join(a[1], "card.json"), "rb") as f: raw = f.read()
             L = buy(raw, g, a[2] if len(a) > 2 else "prev", a[3] if len(a) > 3 else "out")
             for r in L["rows"]:
                 if r["state"] != "paid": _summary(f"BUY {r['key']} ({r['kind']}): {r['state']} {r['why']}".rstrip())
             return 0 if all(r["state"] == "paid" for r in L["rows"]) else 1      # the run's page names each item that was not paid
-        elif a[0] == "send": print(f"sent {len(send(a[1]))} private file(s)")
+        elif a[0] == "send":
+            n = len(send(a[1])); print(f"sent {n} private file(s)")
+            if not n: _summary("SEND: nothing was sent to his Drive - no file came from BUY or ASSEMBLE"); return 1      # R15 S6: no green run that delivered nothing
         else:
             this_run, api = core.env("GITHUB_RUN_ID"), _hub()
             earlier = [f["ledger"] for f in (_facts(api, str(r["id"]), []) for r in api.runs() if str(r["id"]) != this_run) if f["ledger"]]
