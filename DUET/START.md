@@ -987,7 +987,7 @@ TASK, write what you found with file:line, and go on to the next - never improvi
 THE ORDER: T0 first, alone. Then the plan's lanes, one task at a time (lane A, then B, then C), then SERIAL in the plan's order.
 NOT IN THIS JOB: T6, T8, T9, T21, T14 (typed); T13, T24b, T26 and P6b (they wait for the design and for the owner's eye on the
 samples). T27 (his one money tap): its figures changed on 18 Dec - Rs 20,000 a month including his Google plan - and come as
-DUET/JOB26/TAP_FIGURES.md on duet-jobs. If that file is there when you reach T27, type T27 from the plan with those figures in place
+DUET/JOB26/TAP_FIGURES.md on duet-jobs (it is there since 18 Dec: `git fetch origin duet-jobs` and read it BEFORE P1 too - its section 2 changes P1's day rule to at most 3 a day, 7 hours apart). If that file is there when you reach T27, type T27 from the plan with those figures in place
 of every Rs 10,000 / 9,875 / 15,000 / 14,875; if it is not, SKIP T27, say so, and type T28 and "T5d again" where their own tests
 allow without it.
 ADDED TASKS, after the serial list: T21b and T14b (the plan's last rulings and MENDS_READER2_T21_T14.md). Then R-c
