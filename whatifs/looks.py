@@ -1,4 +1,4 @@
-"""STAGE 1 D5: the look and the figure of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture. See docs/CURRENT/SYSTEM.md."""
+"""STAGE 1 D5, D7: the look and the figure of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and which clip. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, os, re, unicodedata
 from whatifs.core import S
@@ -8,6 +8,7 @@ FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "looks.json")
 LOOKS = ("A", "B")                               # cell SHORT_LOOK: the two looks of the sample card
 FIGURE_KIND = "pic_google"                       # a shot that SHOWS the figure: the maker that takes the figure's sheet - never another
 PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the makers of a shot WITHOUT the figure
+CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # cell SHORT_CLIP_KIND (D7): the clip kinds of the sellers' table, every one a valid value
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
 PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
@@ -25,11 +26,14 @@ def look(): return str(S("SHORT_LOOK") or "").strip()
 
 def plain_kind(): return str(S("SHORT_PLAIN_KIND") or "").strip()
 
+def clip_kind(): return str(S("SHORT_CLIP_KIND") or "").strip()
+
 def ready():
     """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
-    shots without the figure, the figure's sheet. A cell's value is never guessed or mended."""
+    shots without the figure, the clip kind, the figure's sheet. A cell's value is never guessed or mended."""
     if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
     if plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
+    if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
     if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
     return ""
 
@@ -90,3 +94,16 @@ def buyer(shot, sheet_path):
         more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
         return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
     return still
+
+
+def clip(img, text, path, episode, sheet_path, seed=None):
+    """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
+    `img`, with the figure's sheet where the kind takes references; then its shape is measured against its picture (clips.shape_ok): a clip that
+    came back in another shape is no clip of this Short (it raises, as a refused clip does)."""
+    from whatifs import clips as CL, sellers as SL
+    kind = clip_kind()
+    if kind not in CLIP_KINDS: raise ValueError(f"SHORT_CLIP_KIND is {kind!r}: no clip is bought on a guess")
+    SL.buy(kind, _cut(plain(text), SK.TEXT_MOST), episode, path, start=img, refs=[sheet_path] if int(SK.KINDS[kind].get("max_refs") or 0) > 0 else (), seed=seed)
+    ok, said = CL.shape_ok(path, img)
+    if not ok: raise RuntimeError(f"{kind}: the clip came back in another shape than its start picture ({said}) - the Short is not made of it")
+    return path

@@ -36,24 +36,28 @@ def _rows(ep):
 
 def _ascii_one_line(t): return t.isascii() and "\n" not in t and len(t) <= SK.TEXT_MOST
 
+CLIPS = []                       # D7: the clips the last _make bought through the sellers' door (tests/test_s1d_clips.py reads them)
+
 class Stop(Exception):
     """Raised where make() draws its captions: every picture and clip is made by then."""
 
 
 def _make(tmp_path, monkeypatch, setting, ep, sheet="made", eye=None):
     """The hand-written form-D Short as run() hands it to make() - its voice and its plan made offline - made to the end of its pictures and clips.
-    Returns (bought, shots, the sheet in the Short's folder, error): bought = every call of sellers.buy in order, as {kind, text, refs, seed, i (the shot's index)}."""
+    Returns (bought, shots, the sheet in the Short's folder, error): bought = every PICTURE bought through sellers.buy in order, as {kind, text, refs,
+    seed, start, i (the shot's index)}; the clips bought the same way are in CLIPS."""
     setting("SHORT_SIGHTS_ON", "TRUE")
     wd = str(tmp_path / ep); os.makedirs(wd)
     if sheet == "made": sheet = _png(tmp_path / "sheet.png"); setting("SHORT_SHEET_FILE", sheet)
     with FMT.short_using("D"):
         v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
-    bought = []; real = SL.buy
+    bought = []; real = getattr(SL.buy, "door", SL.buy); del CLIPS[:]      # the door itself, also when an earlier _make of the same test wrapped it
     def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
-        bought.append({"kind": kind, "text": text, "refs": list(refs), "seed": seed, "i": int(os.path.basename(str(path))[1:-4])})
+        (CLIPS if kind.startswith("clip_") else bought).append({"kind": kind, "text": text, "refs": list(refs), "seed": seed, "start": start, "i": int(os.path.basename(str(path))[1:-4])})
         return real(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed)
-    monkeypatch.setattr(SL, "buy", buy)
+    buy.door = real; monkeypatch.setattr(SL, "buy", buy)
     monkeypatch.setattr(MD, "still", lambda *a, **k: pytest.fail("a form-D picture is never bought past the sellers' door"))
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: pytest.fail("a form-D clip is never bought past the sellers' door"))      # D7
     if eye is not None: monkeypatch.setattr(M, "ask_vision", eye)
     stop = lambda *a, **k: (_ for _ in ()).throw(Stop())
     monkeypatch.setattr(AB, "ass", stop)
