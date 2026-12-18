@@ -1,6 +1,6 @@
 """JOB 26 T23 (plan of 18 Dec, F75, ruling DF): a film he refused (HELD_BY_OWNER, or KILLED after its upload) and an approval left open
-(AWAITING_APPROVAL) are not counted as made toward the month's long videos; a refused one is a lost place, told once; an open approval is handed
-to the sweep (makeup.waiting_long). Fake mode, no keys."""
+(AWAITING_APPROVAL) are not counted as made toward the month's long videos; a refused one is a lost place, told once; an open approval is neither
+made nor lost - it keeps its row for the sweep (T12, which waits). Fake mode, no keys."""
 from tests.test_roles_b3 import T, SUN, plan      # noqa: F401 - plan is the make-up's fixture
 from whatifs import core, makeup as MU, governor as G
 
@@ -26,6 +26,7 @@ def test_a_refused_long_video_is_lost_and_its_place_owed_once_with_one_line(plan
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == "EPT1")["status"] == "HELD_BY_OWNER"      # his refusal stands
 
 
-def test_an_open_approval_is_handed_to_the_sweep(plan):
+def test_an_open_approval_is_not_lost_and_keeps_its_row_for_the_sweep(plan):
     _eps(("2026-12-12T15:00:00Z", "AWAITING_APPROVAL", "abcDEF12342"), ("2026-12-19T15:00:00Z", "LIVE", "abcDEF12343"))
-    assert [e["episode_id"] for e in MU.waiting_long(SUN)] == ["EPT0"]
+    assert MU.long_lost("2026-12", now=SUN) == 0
+    assert [e["episode_id"] for e in core.store().rows("Episodes") if e["status"] == "AWAITING_APPROVAL"] == ["EPT0"]

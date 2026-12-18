@@ -117,10 +117,6 @@ def _tell_refused(mk, eps, now):
                 from whatifs import notify as NT
                 NT.send("slot_skipped", f"{e.get('title') or e.get('episode_id')} stays refused; one more long video is made this month if the money holds.", episode=e.get("episode_id"), dedupe_key=k); keys.add(k)
 
-def waiting_long(now=None):
-    """T23 (job 26): the long videos whose approval is still open (AWAITING_APPROVAL) - not made, not lost; the sweep (T12) judges them."""
-    return [e for e in store().rows("Episodes") if str(e.get("status") or "").upper() == "AWAITING_APPROVAL"]
-
 def long_lost(mk, eps=None, now=None):
     """Slots of month mk whose long video failed (never uploaded), was held, or was held and dropped, whose time has passed, and for which no video
     went up: a place each. A held video is never made again - it keeps its own row and his tap; the make-up is a new video for a new slot."""
