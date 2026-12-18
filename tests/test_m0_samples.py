@@ -59,7 +59,7 @@ def test_every_kind_the_code_dispatches_is_known():
                 assert len(n.args) > 2 and isinstance(n.args[2], ast.Constant), f"{rel}:{n.lineno} hands the Remake button a kind the test cannot read"
                 remake.append((rel, n.args[2].value))
     assert remake, "no caller of specials._await_review found"
-    assert '("Remake", f"SPECIAL REMAKE {kind}")' in code["whatifs/specials.py"] and 'BL.dispatch("special.yml", {"kind": p[2]})' in code["whatifs/specials.py"]
+    assert '("Remake", f"SPECIAL REMAKE {kind}")' in code["whatifs/specials.py"] and 'BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"})' in code["whatifs/specials.py"]      # the join with job 26: its T9 hands the same kind and one more input
     unknown = [x for x in sent + named + remake if x[1] not in cli.SPECIAL_KINDS]
     assert not unknown, unknown
 
