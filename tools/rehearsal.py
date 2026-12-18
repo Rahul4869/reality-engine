@@ -807,6 +807,8 @@ def run(ep_id=None):
         def row(i): return next(x for x in st.rows("Episodes") if x["episode_id"] == i)
         fut = (now_utc() + dt.timedelta(hours=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
         st.append("Episodes", [{"episode_id": "EPHOLD", "slot_et": fut, "status": "SCHEDULED", "yt_id": "FAKE_HOLD", "updated": iso_now()}])
+        from whatifs import publicdoor as PD73
+        PD73.record_sent("EPHOLD", "planted", "FAKE_HOLD"); PD73.record("EPHOLD", "pass", {"judge": "stand-in"}, "planted", "stand-in")      # JOB 30 E10 (on job 26's T11): a scheduled video is a cut that was sent and that the film judge passed - with no pass the DOOR takes this planted one off the clock first (R10), and the pause and the re-schedule after it are never tried
         set_setting("PAUSED", "TRUE"); assert MG.tick()["action"] == "paused"
         assert row("EPHOLD")["status"] == "HELD", "pause did not hold the scheduled video"
         set_setting("PAUSED", "FALSE"); MG.tick()
