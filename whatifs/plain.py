@@ -27,6 +27,7 @@ TABLE = {
     "floor_hold": (STOPS, "{video} is held: a first-time viewer would leave", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "look_hold": (STOPS, "{video} is held for its look", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "hd_blocked": (STOPS, "{video} is kept private for a policy read", "open the page and read what it asks", FREE, "it stays private"),
+    "door_private": (STOPS, "{video} has no pass from the film judge and is still on YouTube's clock", "open the page and set it to Private", FREE, "it can go public on its time"),      # T11 of job 26
     "api_audit": (STOPS, "Send YouTube's audit form", "open the form and send it", FREE, "new videos stay paused and private"),
     # a made video waiting for his Approve
     "special_review": (APPROVE, "{video} waits for your review", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
@@ -106,7 +107,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""

@@ -21,6 +21,27 @@ class ToneVoice:
 
 from whatifs.core import S, TABS
 
+def stand_in_judge(stack=None, hold=()):
+    """JOB 26 T11/T12: the offline stand-in of the film judge (fake mode only - the real judge is its own job). It writes the calibration row the
+    starts ask for (form "stand-in") and, at the door, a pass for the cut about to go out, unless the film is in `hold` (that film meets the door with
+    no verdict and must be held). Undone by `stack` (an ExitStack) when given."""
+    from whatifs import core as C, publicdoor as D, release as R
+    assert C.FAKE, "the stand-in judge exists in fake mode only"
+    D._put("JUDGE-D", D.CALIBRATED, "pass", {"form": "stand-in", "version": "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
+    real = D.may_go_public
+    def door(film_id, road, path=None, kind="short", now=None):
+        fid = str(film_id or "")
+        if fid and fid not in hold and not fid.startswith(D.SAMPLE) and not D.his_refusal(fid) and not D._rows(fid, D.VERDICT) and kind != "carousel":
+            try: dig = R.sha(path) if path else D.sent_digest(fid)
+            except Exception: dig = ""
+            if dig: D.record(fid, "pass", {"judge": "stand-in"}, dig, "stand-in")
+        return real(film_id, road, path, kind, now)
+    D.may_go_public = door
+    if stack is not None: stack.callback(setattr, D, "may_go_public", real)
+    return real
+
+DOOR_REAL = [None]        # JOB 26 T11: the real door while the stand-in judge stands in front of it
+
 STRATEGY_SAID = []        # v12 V4: the CEO's month as the rehearsal walked it - the sweep's rehearsal branch takes these words
 
 def eye_good(st, sid, when=None, hours=None, who="dash"):
@@ -174,6 +195,7 @@ def run(ep_id=None):
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
         MG.setup(); print("setup ok")
+        DOOR_REAL[0] = stand_in_judge(replay); print("stand-in film judge ok")             # JOB 26 T11/T12: no start without a calibrated judge, nothing public without its pass
         for k, v in (("A", "50"), ("B", "50"), ("C", "0")): set_setting("SHORT_SHARE_" + k, v)      # PART B C: the rehearsal's Shorts as proven, A and B turn by turn (setup's first-run move now writes the decided mix A 42 / B 25 / C 33, proven by tests/test_format_c.py; a whole story in the rehearsal is described, not built - the desk's ruling)
         set_setting("DUTIES_ON", "FALSE")                                                     # v12 B10 (RULING_B10D (4)): the dated duties are proven by their own tests; the run's cards stay the run's
         from whatifs import research as RS92                                  # v9.2: the research brief is a BACKGROUND job (learning / research workflow),
@@ -216,7 +238,9 @@ def run(ep_id=None):
         assert not said12b or said12b.startswith("posted"), ("his Good did not post the second Short", said12b)
         set_setting("SHORT_LOCALIZE_HOLDOUT", "1")          # for the check after the release sheet below, which asks the lane again; put back as it was there
         assert rs12.get("ok") and os.path.exists(str(rs12.get("path") or "")) and rs12b.get("ok"), ("the rehearsal's Shorts were not made", {k: v for k, v in rs12.items() if k != "script"}, {k: v for k, v in rs12b.items() if k != "script"})
-        sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"]}
+        sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"] and r.get("stage") != "public_door"}
+        door12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"] and r.get("stage") == "public_door"}
+        assert door12.get("film_verdict") == "pass" and door12.get("sent") == "sent", ("JOB 26 T11: the Short went out without the film judge's pass on record, or its cut was not recorded", door12)      # the door's own rows (the stand-in judge)
         from whatifs import shortab as AB12, contract as CON12; AB12_ROWS = ("short_story", "short_type", "short_open_move", "short_scenes", "short_bed")      # JOB 3: the checks of a scenes Short
         from whatifs.org import shortseat as SEAT12          # PR14: short_sights judges a format whose camera is cut (an S3 Short keeps its one move: N/A); short_first any Short with SHORT_SIGHTS_ON
         assert sl12 == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet", "short_stranger")}, "short_variety": "N/A", "short_sights": "PASS" if SEAT12.sights_on(rs12["format"]) else "N/A", "short_first": "PASS" if SEAT12.sights_on() else "N/A",
@@ -344,7 +368,7 @@ def run(ep_id=None):
         from whatifs.org import floor as FL1c
         from whatifs import contract as CON1c
         ok1c, said1c = floor1c(core12, epid, climbed=True); assert ok1c, ("the floor, his line or one story did not hold", said1c)
-        led1c = {x["feature"]: (x["status"], str(x["evidence"])) for x in st_rows("Feature_Ledger") if x.get("episode_id") == epid}
+        led1c = {x["feature"]: (x["status"], str(x["evidence"])) for x in st_rows("Feature_Ledger") if x.get("episode_id") == epid and x.get("stage") != "public_door"}
         line1c = lines1c[used12[0]["id"]]; row1c = next(x for x in st.rows("Owner_Verdicts") if x["ref"] == used12[0]["id"])
         assert all(led1c.get(k, ("missing",))[0] == "PASS" for k in ("viewer_floor", "one_story", "makers_line")), {k: led1c.get(k) for k in ("viewer_floor", "one_story", "makers_line")}
         assert led1c["makers_line"][1].startswith(f'the film ends on his own line, word for word: "{line1c}"') and json.loads(row1c["line_used"]) == {"ep": epid, "line": line1c}, \
@@ -465,7 +489,7 @@ def run(ep_id=None):
         ep12 = e["episode_id"]; ses12 = {(s["dept"], s["trigger"]): s for s in st.rows("Sessions") if s.get("episode_id") == ep12}
         need12 = set(OREG.EPISODE_RUNS["final"]) | {("D8", "final_gate"), ("D9", "publish")}
         assert need12 <= set(ses12) and all(s["status"] == "ok" and not ORGR.verify(s) for s in ses12.values()), ("a department run is missing, broken or unproven", {k: v["status"] for k, v in ses12.items()})
-        led12 = {r["feature"]: r["status"] for r in st.rows("Feature_Ledger") if r.get("episode_id") == ep12}
+        led12 = {r["feature"]: r["status"] for r in st.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") != "public_door"}
         assert led12.get("dept_contract") == "PASS" and led12.get("takeaways_written") == "PASS", ("the organisation's checks did not pass", led12.get("dept_contract"), led12.get("takeaways_written"))
         seat12 = [led12.get(k) for k in ("viewer_promise", "viewer_breath", "viewer_numbers")]     # v12 V1: the viewer's seat judged this episode before pictures were paid
         assert ("D13", "seat") in ses12 and seat12 == ["PASS"] * 3, ("the viewer's seat did not run or did not pass", seat12)
@@ -711,7 +735,7 @@ def run(ep_id=None):
         PV.decide("APPROVE " + dr["draft_id"]); assert store().rows("Script_Previews")[-1]["status"] == "APPROVED"
         print("v8.10 checks ok")
         from whatifs.org import cite as CITE6, canon as CANON6           # v12 B6a: the Palace INSIDE the creative prompts, citations verified by quote, the show's canon
-        led6 = {r["feature"]: (r["status"], r.get("evidence")) for r in st810.rows("Feature_Ledger") if r.get("episode_id") == ep12}
+        led6 = {r["feature"]: (r["status"], r.get("evidence")) for r in st810.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") != "public_door"}
         assert all(led6.get(k, ("missing",))[0] == "PASS" for k in ("palace_injected", "palace_cited", "canon_in_brief")), ("creative checks", {k: led6.get(k) for k in ("palace_injected", "palace_cited", "canon_in_brief")})
         cr6 = CITE6.creative_runs(ep12, st810)
         assert all(r6 is not None and r6.get("inject") == "prompt" and CITE6._receipt(r6, "ACT").get("applied") for _d6, _t6, r6, _h6 in cr6), "a creative run did not put its playbook into the prompts or has no verified citation"
@@ -763,7 +787,7 @@ def run(ep_id=None):
         assert srt9 and not any(re.search(r"\[(METER|EXHIBIT|JURY|/?CLIPBAIT)", open(x).read()) for x in srt9), "a show tag reached the captions"
         pk9 = [r for r in st9.rows("Packaging_Tests") if r["episode_id"] == e["episode_id"]]
         assert 1 <= len(pk9) <= 3 and any(r["status"] in ("LIVE", "WINNER") for r in pk9) and (st9.rows("Season") or not trial9) and st9.rows("Experiments"), "packaging pairs / Season / Experiments missing"
-        led9 = {r["feature"]: r["status"] for r in st9.rows("Feature_Ledger") if r.get("episode_id") == e["episode_id"]}
+        led9 = {r["feature"]: r["status"] for r in st9.rows("Feature_Ledger") if r.get("episode_id") == e["episode_id"] and r.get("stage") != "public_door"}
         assert led9.get("format_kept") == "PASS" and (trial9 or (led9.get("exhibits") == "N/A" and not dj9.get("show_plan"))), ("the episode is not what its format says", fmt9, led9.get("format_kept"))
         print("v9 checks ok (format " + (fmt9 or "none") + ")")
         # v9.1 checks: the Atmosphere Pack ran inside its time budget with the pulse caps intact, render minutes were logged
@@ -819,13 +843,17 @@ def run(ep_id=None):
         saidc = eye_good(st, rsc.get("id") if rsc.get("ok") else "", when=t12 + dt.timedelta(hours=96))
         assert rsc.get("ok") and rsc.get("format") == "C" and os.path.exists(str(rsc.get("path") or "")), ("the whole-story Short was not made", {k: v for k, v in rsc.items() if k != "script"})
         assert not saidc or saidc.startswith("posted"), ("his Good did not post the whole-story Short", saidc)
-        slc = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rsc["id"]}
+        slc = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rsc["id"] and r.get("stage") != "public_door"}
         assert slc == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet", "short_stranger")}, "short_variety": "N/A", "short_sights": "PASS" if SEAT12.sights_on("C") else "N/A", "short_first": "PASS" if SEAT12.sights_on() else "N/A",
                        **{k: "PASS" for k in AB12_ROWS if any(f[0] == k for f in CON12.FEATURES)}}, ("a check of the whole-story Short did not pass", slc)
         loc, hic = FMT12.short_len("C"); assert loc <= float(rsc["sec"]) <= hic, ("the whole-story Short has the wrong length", rsc["sec"])
         rlc = {x["platform"]: x for x in REL12.records(rsc["id"])}
         assert rlc["youtube"]["state"] == rlc["instagram"]["state"] == REL12.DONE and rlc["facebook"]["state"] == REL12.SKIPPED and "90 s" in str(rlc["facebook"]["note"]), ("YouTube and Instagram did not take the whole story, or Facebook did not skip it plainly", {k: (v["state"], v["note"]) for k, v in rlc.items()})
         print("whole story:", rsc["id"], "format C (" + FMT12.short_name("C") + "),", rsc["sec"], f"s; its checks {sum(v == 'PASS' for v in slc.values())} PASS; YouTube and Instagram took it, Facebook skipped it (over 90 s); made in {T3C.time() - t3c:.0f} s")
+        from whatifs import publicdoor as DOOR26                               # JOB 26 T11: the door itself (not the stand-in) holds a film with no verdict and a cut it did not judge
+        assert DOOR_REAL[0]("SHN" + epid[2:], "R1", None, "short") == (False, "YouTube Short: no film verdict"), "a film with no verdict was not held at the door"
+        other = os.path.join(work, "other_cut.mp4"); open(other, "wb").write(b"not the judged cut")
+        assert DOOR_REAL[0](rsc["id"], "R1", other, "short") == (False, "YouTube Short: the pass is for another cut"), "a cut the judge never saw was not held"
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone

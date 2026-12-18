@@ -531,6 +531,71 @@ def door_issues(root=None):
     if len(OLD_DOORS) > OLD_DOORS_MAX: out.append(f"whatifs/truth.py: OLD_DOORS grew to {len(OLD_DOORS)} (limit {OLD_DOORS_MAX}): the list may only shrink")
     return out
 
+# ---------------- ONE door to the public (job 26 T11): every call that can make a film public asks whatifs/publicdoor.py first, in the same function.
+PUBLIC_HOME = ("whatifs/publish.py", "whatifs/publicdoor.py")     # the platform calls themselves, and the door
+PUBLIC_CALLS = ("yt_upload", "yt_schedule", "yt_set_privacy", "ig_reel", "fb_reel", "fb_reel_finish", "_ig_finish", "drive_upload")
+PUBLIC_ASKS = ("may_go_public", "ask")                             # publicdoor's two questions
+PUBLIC_EXEMPT = {                                                  # may only shrink; each says why it is not a film going public
+    "whatifs/voice_lab.py:main": "a public Drive link of a voice sample for his ear, not a film",
+    "whatifs/voice_trial.py:_blind": "holds `up`: a voice sample's Drive link, not a film",
+    "whatifs/voice_trial.py:_trial": "holds `up`: a voice sample's Drive link, not a film",
+    "whatifs/voice_trial.py:up": "a voice sample's Drive link, not a film",
+}
+PUBLIC_EXEMPT_MAX = 4
+
+def _public_call(n):
+    """True when a call of the set can make something public: yt_upload with no privacy and no publish_at, or either one not a constant;
+    yt_schedule always; yt_set_privacy and drive_upload unless their privacy is a constant that is not public; ig_reel, fb_reel, fb_reel_finish, _ig_finish always."""
+    name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
+    if name not in PUBLIC_CALLS: return False
+    kw = {k.arg: k.value for k in n.keywords if k.arg}
+    const = lambda v: isinstance(v, ast.Constant)
+    if name == "yt_upload":
+        pv, pa = kw.get("privacy"), kw.get("publish_at")
+        if pv is not None and const(pv) and pv.value not in (None, "public"): return False
+        if pv is None and pa is not None and const(pa) and pa.value is None: return True
+        return pv is None or not const(pv) or pv.value in (None, "public") or (pa is not None and not const(pa))
+    if name == "yt_set_privacy":
+        v = n.args[1] if len(n.args) > 1 else kw.get("privacy")
+        return not (v is not None and const(v) and v.value != "public")
+    if name == "drive_upload":
+        v = kw.get("public"); return v is not None and not (const(v) and v.value is False)
+    return True
+
+def public_doors(root=None):
+    """Every function of whatifs/ (outside the platform calls and the door) with a call that can make a film public, as 'file:function', with
+    True when that function also asks the door (publicdoor.may_go_public or publicdoor.ask)."""
+    root = root or ROOT
+    if ("public", root) not in _CACHE:
+        out = {}
+        for p in code_files(root):
+            rel = _rel(root, p)
+            if not (rel.startswith("whatifs/") and rel.endswith(".py")) or rel in PUBLIC_HOME: continue
+            try: tree = ast.parse(_read(p))
+            except SyntaxError: continue
+            for fn in [x for x in ast.walk(tree) if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+                calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
+                if not any(_public_call(n) for n in calls): continue
+                asks = any((n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")) in PUBLIC_ASKS for n in calls)
+                out[f"{rel}:{fn.name}"] = out.get(f"{rel}:{fn.name}", True) and asks
+        _CACHE[("public", root)] = out
+    return dict(_CACHE[("public", root)])
+
+def public_door_issues(root=None):
+    """A function that can make a film public without asking the door, an exempt entry that is gone or now asks, or an exempt list that grew."""
+    root = root or ROOT
+    try: home = _read(os.path.join(root, "whatifs", "publicdoor.py"))
+    except OSError: home = ""
+    if "def may_go_public(" not in home: return []      # a test fixture without the door: nothing to judge
+    found = public_doors(root); out = []
+    for x, asks in sorted(found.items()):
+        if not asks and x not in PUBLIC_EXEMPT:
+            out.append(f"{x}: can make a film public without asking whatifs/publicdoor.py - call may_go_public (or ask) first in the same function")
+    for x in sorted(PUBLIC_EXEMPT):
+        if x not in found or found[x]: out.append(f"whatifs/truth.py: PUBLIC_EXEMPT lists {x}, which no longer makes anything public without the door - delete the entry and lower PUBLIC_EXEMPT_MAX")
+    if len(PUBLIC_EXEMPT) > PUBLIC_EXEMPT_MAX: out.append(f"whatifs/truth.py: PUBLIC_EXEMPT grew to {len(PUBLIC_EXEMPT)} (limit {PUBLIC_EXEMPT_MAX}): the list may only shrink")
+    return out
+
 FFMPEG_ACTION = "./.github/actions/ffmpeg"
 FFMPEG_BOUNDS = ("timeout 420", "timeout 600", "archive.ubuntu.com", "ffmpeg -version > /dev/null 2>&1 && ffprobe -version", "::error title=$p could not be installed")
 def workflow_issues(root=None):
@@ -553,7 +618,7 @@ def issues(root=None, runtime=False):
     """Everything that would make a new chat (or a model prompt) act on a retired concept. Empty list = one current truth."""
     root = root or ROOT
     out = [f"{f['file']}:{f['line']}: retired '{f['rule']}' ({f['text']}) -> {f['truth']}" for f in scan(root)]
-    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + caller_issues(root) + door_issues(root) + workflow_issues(root)
+    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + caller_issues(root) + door_issues(root) + public_door_issues(root) + workflow_issues(root)
     out += _CACHE[("layout", root)]
     if runtime: out += live_prompt_issues()
     return out

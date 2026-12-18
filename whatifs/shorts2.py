@@ -199,6 +199,8 @@ def _breaker(rows):
                        + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
                           f"Every Short needs that round of checks, so the pipeline keeps the next ones too until it can run again; the next Short is tried after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait."      # TOOLS PART B W9 (the desk's rule): never "Nothing for you to do" where it may not clear by itself
                           if "gate" in str(last.get("status") or "") else
+                          f"The film judge has not passed it, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do."      # T11 of job 26: a door fail names the film judge
+                          if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
@@ -1645,6 +1647,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
+    from whatifs import publicdoor as DOOR
+    ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
+    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted

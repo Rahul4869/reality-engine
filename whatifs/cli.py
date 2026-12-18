@@ -176,6 +176,10 @@ def main():
             open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\ninbox={inbox}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
+            from whatifs import publicdoor as DOOR_
+            ok_j, why_j = DOOR_.may_start("long")                       # T12 of job 26: THE question before any paid start, the catch-ups included
+            if not ok_j:
+                print(json.dumps({"ok": False, "skipped": "judge_void"})); return
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself
             council_catch_up()                                          # v12 B6b: nor for the Council's session
             strategy_catch_up()                                         # v12 V4: nor for Strategy's round

@@ -180,6 +180,9 @@ def resume_held():
             new = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=45))
                         if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
         if not new: continue
+        from whatifs import publicdoor as DOOR
+        ok, why = DOOR.may_go_public(e["episode_id"], "R7", None, "long")      # T11 of job 26 (R7): a held film is never re-scheduled without the judge's pass
+        if not ok: log(f"{e['episode_id']} stays held and private: {why}", "WARN"); continue
         try:
             PUB.yt_schedule(e["yt_id"], new); taken.add(new)
             st.update("Episodes", "episode_id", e["episode_id"], {"status": "SCHEDULED", "slot_et": new, "public_at": "", "notes": _note(e, f"re-scheduled {new}"), "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties public_at - the HD gate judges from the new slot
@@ -415,6 +418,9 @@ def tick():
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
+    try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
+        from whatifs import publicdoor as DOOR; DOOR.sweep_private(); DOOR.sweep(paused=paused())      # T12: the waiting films judged, their judged hours counted (not while paused)
+    except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
@@ -520,7 +526,8 @@ def tick():
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
-                from whatifs import machine_time as MT
+                from whatifs import machine_time as MT, publicdoor as DOOR
+                if not DOOR.may_start("short")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26: no Short is dispatched
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
                 if not ok_m: MT.held("short", why_m)
@@ -534,13 +541,15 @@ def tick():
             made = any(r.get("kind") == "casefiles" and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials"))
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
                     and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
-                from whatifs import builds as BLD
+                from whatifs import builds as BLD, publicdoor as DOOR
+                if not DOOR.may_start("casefiles")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
-                from whatifs import builds as BLD
+                from whatifs import builds as BLD, publicdoor as DOOR
+                if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
@@ -642,6 +651,10 @@ def _makeup_slots(eps):
 
 SLOT_MAKE_H = 6.0          # JOB 19 (2): a production job runs at most 340 minutes (pipeline.yml): a try started this close to its slot cannot be counted on to finish before it
 
+class _NotStarted(Exception):
+    """T12 of job 26: a dispatch the film judge's readiness stopped - logged by the dispatch's own except, nothing started."""
+
+
 def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
@@ -674,6 +687,8 @@ def _produce_slot(eps):
         log(f"{len(held)} video(s) held by final QC - not starting a new episode", "WARN"); return None
     ok_a, why_a = audit_gate(eps)
     if not ok_a: log(f"upload gate: {why_a}", "WARN"); return None
+    from whatifs import publicdoor as DOOR
+    if not DOOR.may_start("long")[0]: return None             # T12 of job 26: no long video starts while the film judge cannot pass a film
     ok, why = G.can_start_episode()          # v8.1: the cap is checked BEFORE an episode row exists, so a full month never creates failed rows or half-paid videos
     if not ok:
         log(f"budget gate: not starting a new episode - {why}", "WARN")

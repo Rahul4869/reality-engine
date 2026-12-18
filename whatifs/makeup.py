@@ -101,9 +101,11 @@ def _by_slot(eps, mk):
 
 def _lost(s, es, now):
     t = parse_iso(s)
-    gone = lambda x: not x.get("yt_id") or str(x.get("status") or "").upper() in ("DROPPED",) + REFUSED or "lost_after_upload" in str(x.get("notes") or "")      # T5 (job 26): a film dropped after its upload is lost
+    gone = lambda x: (not x.get("yt_id") or str(x.get("status") or "").upper() in ("DROPPED",) + REFUSED or "lost_after_upload" in str(x.get("notes") or "")      # T5 (job 26): a film dropped after its upload is lost
+                      or (str(x.get("status") or "").upper() == "SKIPPED" and NO_VERDICT_NOTE in str(x.get("notes") or "")))      # T12 (job 26): uploaded private, never judged in the judged days
     return bool(t and t <= now and all(gone(x) for x in es) and all(str(x.get("status") or "").upper() in LOST_LONG for x in es))
 
+NO_VERDICT_NOTE = "no film verdict after the judged days"      # T12 (job 26): publicdoor._lose writes it on a long video that waited too long; its place is lost
 REFUSED = ("HELD_BY_OWNER", "KILLED")      # T23 (job 26, DF): a film he refused after its upload stays private and refused; its place is lost
 
 def _tell_refused(mk, eps, now):

@@ -39,12 +39,14 @@ def run(out: str) -> dict:
     import whatifs.voice as V
     from whatifs import episode as EP, shorts2 as SH
     real = V.KokoroBackend; V.KokoroBackend = lambda blend: ToneVoice()
+    import contextlib; undo = contextlib.ExitStack()
     try:
         own_sheet()
+        from tools.rehearsal import stand_in_judge; stand_in_judge(undo)      # JOB 26 T12: nothing is made without a calibrated film judge - the demo's offline stand-in
         from whatifs.org import craftbook as CARDS; CARDS.seed()          # FX-G2: the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); this call goes to EP.produce directly, on a Sheet of its own
         r = EP.produce((now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         s = SH.run(force=True, publish=False)
-    finally: V.KokoroBackend = real
+    finally: V.KokoroBackend = real; undo.close()
     src = {"long_video.mp4": str(r.get("master") or ""), "short.mp4": str(s.get("path") or "")}
     bad = [] if r.get("ok") else ["the long video was not made: " + str(r.get("problems") or r.get("skipped") or r.get("why") or "no reason given")[:160]]
     bad += [] if s.get("ok") else ["the Short was not made: " + str(s.get("problems") or s.get("why") or "no reason given")[:160]]

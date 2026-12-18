@@ -1926,6 +1926,9 @@ def approve(ep):
     if not t or t < now_utc() + dt.timedelta(minutes=30) or slot in taken:
         slot = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=30)) if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
     if not slot: return "no free slot found"
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.may_go_public(ep, "R6", None, "long")              # T11 of job 26 (R6): an Approve gives a clock only to a film the judge passed
+    if not ok: return f"held: {ep} stays private ({why})"
     PUB.yt_schedule(e["yt_id"], slot)
     st.update("Episodes", "episode_id", ep, {"status": "SCHEDULED", "slot_et": slot, "public_at": "", "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties the HD gate's `public_at` (the gate is its one writer)
     return f"approved: {ep} publishes at {slot}"

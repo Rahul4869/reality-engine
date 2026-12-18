@@ -117,7 +117,9 @@ def _dur(p):
 
 def run(force=False, publish=True):
     """Make one Case Files countdown. Returns a record (ok False + why when a gate stops it)."""
-    from whatifs import publish as PUB, governor as G, contract as CON
+    from whatifs import publish as PUB, governor as G, contract as CON, publicdoor as DOOR
+    ok_j, why_j = DOOR.may_start("casefiles")                                  # T12 of job 26: THE question before any paid start
+    if not ok_j: return {"ok": False, "why": f"not made: {why_j}"}
     ep = f"CF{now_utc():%Y%m%d%H%M}"
     n = S("CASEFILES_CASES", int); cases = pick_cases(n)
     if not cases: return {"ok": False, "why": f"needs {n} archived episodes (have {len(eligible())})"}
@@ -180,9 +182,15 @@ def run(force=False, publish=True):
     return dict(rec, ok=True, path=out, new_share=round(share, 3), minutes=round(t / 60, 1))
 
 def _publish_long(path, title, desc, ep):
-    from whatifs import publish as PUB
-    if FAKE: return {"status": "POSTED", "yt_id": "fake" + ep}
+    from whatifs import publish as PUB, publicdoor as DOOR, release as REL
+    ok, why = DOOR.may_go_public(ep, "R9", path, "compilation")          # T11 of job 26 (R9): the door first, before the offline answer too
+    if not ok:
+        log(f"{ep} not uploaded: held at the public door ({why})", "WARN", ep)
+        return {"status": DOOR.NO_VERDICT if why.endswith("no film verdict") else "HELD", "yt_id": "", "premise": f"held at the public door: {why}"[:400]}
+    if FAKE:
+        DOOR.record_sent(ep, REL.sha(path), "fake" + ep); return {"status": "POSTED", "yt_id": "fake" + ep}
     vid = PUB.yt_upload(path, title, desc, [channel_name(), "science", "what if", "countdown"], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
+    DOOR.record_sent(ep, REL.sha(path), vid)                             # T11 of job 26: the cut that went up
     return {"status": "POSTED", "yt_id": vid}
 
 # ------------------------------------------------------------------ v12 F301: the month's compilation (last month's cases + a new commentary; checked by code before upload)
@@ -302,6 +310,9 @@ def compile_month(force=False, publish=True):
     """v12 F301: make the month's compilation - last month's cases with a NEW commentary, 30+ minutes, checked by code before upload. Returns a record (ok False + why when a gate stops it)."""
     from whatifs import publish as PUB, governor as G, contract as CON, costguard as CG, formats as FMT
     if not S("COMPILATION_ON", bool) and not force: return {"ok": False, "why": "switched off"}
+    from whatifs import publicdoor as DOOR
+    ok_j, why_j = DOOR.may_start("compilation")                                # T12 of job 26: THE question before any paid start
+    if not ok_j: return {"ok": False, "why": f"not made: {why_j}"}
     shut = CON._channel_lock() if publish else ""                               # FX-D (CR_MG_D 2, RUL-U1g 4): the uploads closed (risk.lock, the upload check) or the pipeline paused -
     if shut:                                                                    # nothing is bought for a film that may not go public; the month is given back to the tick (it asks again when they open)
         from whatifs.core import set_setting

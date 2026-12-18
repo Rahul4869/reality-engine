@@ -453,8 +453,10 @@ def _youtube(row, path, digest, cov, tx, rec, now):
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
         if vid: _adopted(row["id"], vid)
     if first and not vid:
+        from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=S("AI_LABEL_DEFAULT", bool), now=now,
                             script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))))
+        DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
     if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
         if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
@@ -477,23 +479,25 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is None: rc["privacy"] = [WAITING, "not judged this pass: tab HD_Wait could not be read"]      # CG-1 (R1-167 DQ2): the record stays OPEN, a later pass judges it - a lock is found late, never lost
     return vid, body, got, rc
 
-def _linker(opened):
+def _linker(opened, sid, master):
     """Public Drive links, made only when a platform asks for one and closed again by the caller."""
-    from whatifs import publish as PUB
+    from whatifs import publish as PUB, publicdoor as DOOR
     links = {}
     def link(p):
         if p not in links:
+            DOOR.ask(sid, "R2", master, "short")                                     # T11 of job 26: a public link of the Short's files only through the door
             fid, url = PUB.drive_upload(p, os.path.basename(p), public=True); opened.append(fid); links[p] = url
         return links[p]
     return link
 
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
-    opened = []; link = _linker(opened); cap = tx["instagram"]["caption"]; curl = None
+    opened = []; link = _linker(opened, row["id"], path); cap = tx["instagram"]["caption"]; curl = None
     trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
+        from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R2", path, "short", now)      # T11 of job 26: the door, first
         try:
             if cov:
                 try: curl = link(cov)
@@ -507,6 +511,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
                 curl = None; off = PROMISE_FRAME_MS
                 mid = PUB.ig_reel(None, cap, None, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"])
             sent = PUB.ig_reel_params(cap, curl, off, audio, trial)
+            DOOR.record_sent(row["id"], digest, mid)                                 # T11 of job 26
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
         finally:
             for fid in opened:
@@ -531,11 +536,13 @@ def _instagram(row, path, digest, cov, tx, rec, now):
 
 def _facebook(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
-    opened = []; link = _linker(opened); desc = tx["facebook"]["description"]; fid = str((rec or {}).get("native_id") or "")
+    opened = []; link = _linker(opened, row["id"], path); desc = tx["facebook"]["description"]; fid = str((rec or {}).get("native_id") or "")
     if not fid:                                                                     # (it is up already: a later pass only reads it back)
+        from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)      # T11 of job 26: the door, first
         try:
             fid = PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path), ref=row["id"])
             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
+            DOOR.record_sent(row["id"], digest, fid)                                 # T11 of job 26
         finally:
             for x in opened:
                 try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
@@ -544,6 +551,7 @@ def _facebook(row, path, digest, cov, tx, rec, now):
                 try: gone = PUB.drive_delete(x)
                 except Exception as e: gone = False
                 if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"])
+    from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)          # T11 of job 26: the Reel's finish publishes it - the door again
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}
     rc["published"] = [SENT, "the Reel could not be read back"] if not got else [KEPT, "published"] if got.get("published") else [WAITING, "Facebook has not published it yet"]
@@ -576,6 +584,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
               note="; ".join(f"{k}: {v[1]}" for k, v in rc.items() if v[0] in BAD + (WAITING,))[:300])
         return stt
     except Exception as e:
+        if type(e).__name__ == "Refused":        # T11 of job 26: the door to the public said no - not a try, nothing sent; asked again at the next pass
+            _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
         if type(e).__name__ == "QuotaHeld":      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY
@@ -607,6 +617,8 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_FAILED (the master file could not be used)"})
         log(f"release of {sid} refused: {scrub(e)[:200]}", "ERROR", sid)
         return {"id": sid, "states": {p: FAILED for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or ""), "receipts": {}}
+    held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
+    if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
     for p in PLATFORMS:
         rec = have.get(p)
@@ -617,6 +629,25 @@ def _release(sid, path, cov, now):
                                       "status": "POSTED" if yt else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
     if yt and not was: LAD.went_public(sid, yt, now)                                # the ladder's clock starts when the Short really went public
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}
+
+def _door(sid, row, path, have, now):
+    """T11 of job 26: '' when the film judge's pass for THIS cut lets the Short out (publicdoor.may_go_public), else why not - and nothing is sent.
+    Nothing of it out yet: a "fail" is the FILE_HELD family (a lost place, made up), "no film verdict" waits on its record for the judge (settle asks
+    again), any other no is the release rule's refusal (kept). Something out already: the platforms not yet sent wait, the record says why."""
+    from whatifs import publicdoor as DOOR
+    if all((have.get(p) or {}).get("native_id") or (have.get(p) or {}).get("state") in FINAL for p in PLATFORMS): return ""
+    ok, why = DOOR.may_go_public(sid, "R1", path, "short", now)
+    if ok: return ""
+    log(f"Short {sid} is not sent: {why} (the door to the public)", "WARN", sid)
+    if any(str((r or {}).get("native_id") or "").strip() for r in have.values()): return why
+    s = str(row.get("status") or "")
+    if DOOR.his_refusal(sid, s): return why
+    if DOOR.verdict(sid)[0] == "fail":
+        for r in records(sid):
+            if not str(r.get("native_id") or "").strip(): _save(sid, r["platform"], now, state=SKIPPED, checked=iso(now), note=f"not sent: {why}"[:300])
+        store().update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"}); return why
+    if why.endswith("no film verdict"): store().update("Specials", "id", sid, {"status": DOOR.NO_VERDICT}); return why
+    _refuse(sid, why, now); return why
 
 def queue(sid, now=None):
     """Hand a Short to Publishing: from now on the pass of every tick will see it through, whatever happens to this job. The hand-over is a RECORD
