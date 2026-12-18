@@ -15,7 +15,7 @@ def _door_on(monkeypatch):
     monkeypatch.setattr(DOOR, "LEGACY", False)          # these tests are the door's own: no legacy pass
     from whatifs import formats as FMT
     for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12: a Short asks the judge of its OWN form - the judge here is calibrated for every form (form D's row the newest)
-        DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": "t", "mark": 1, "marks": [], "rupees": 0, "run": "t"})   # T12: a calibrated judge (its own tests: test_m_judge_ready)
+        DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version(), "mark": 1, "marks": [], "rupees": 0, "run": "t"})   # T12: a calibrated judge, at the judge's current version (its own tests: test_m_judge_ready)
 
 
 def _made(monkeypatch, setting, sid, premise="What if the Moon left tonight?"):

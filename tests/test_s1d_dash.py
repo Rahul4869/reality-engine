@@ -11,9 +11,10 @@ MARKS = {"M1": "6/6", "M2": "3/3", "M3": "9/10 planted, 10/10 clean", "M4": "6/6
 
 
 def _row(ts, status, marks=MARKS, form="D", feature="judge_calibrated", stage="public_door", **ev):
-    """THE ROW as the judge's check writes it (DUET/STAGE1/PLAN.md, THE ROW)."""
+    """THE ROW as the judge's check writes it (DUET/STAGE1/PLAN.md, THE ROW): its version is the judge's own (filmjudge.version())."""
+    from whatifs import filmjudge as FJ
     core.store().append("Feature_Ledger", [{"ts": ts, "episode_id": f"JUDGE-{form}", "stage": stage, "feature": feature, "status": status, "promise": "",
-                                            "evidence": json.dumps(dict({"form": form, "version": "0123456789ab", "mark": 6.5, "marks": marks, "rupees": 412.0, "run": "1"}, **ev), sort_keys=True)}])
+                                            "evidence": json.dumps(dict({"form": form, "version": FJ.version(), "mark": 6.5, "marks": marks, "rupees": 412.0, "run": "1"}, **ev), sort_keys=True)}])
 
 
 def test_the_line_says_checked_with_its_numbers(setting, tmp_path):

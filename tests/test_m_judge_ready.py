@@ -14,8 +14,8 @@ class Paid(BaseException):
     """Raised by the first step after the question (never swallowed by an `except Exception`): reaching it = the start went on."""
 
 
-def _ready(version="t1"):
-    DOOR._put("JUDGE-D", DOOR.CALIBRATED, "pass", {"form": "test", "version": version, "mark": 1, "marks": [], "rupees": 0, "run": "t"})
+def _ready(version=None):          # E2: the judge is in the code now - a plant carries the judge's CURRENT version, as the judge's own run writes it
+    DOOR._put("JUDGE-D", DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version() if version is None else version, "mark": 1, "marks": [], "rupees": 0, "run": "t"})
 
 
 def _void_lines(): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == DOOR.VOID_KEY]
@@ -37,8 +37,8 @@ def test_nothing_defaults_to_ready():
 
 
 def test_a_pass_counts_for_the_judges_current_version_only(monkeypatch):
-    import types
-    _ready("v1"); monkeypatch.setitem(sys.modules, "whatifs.filmjudge", types.SimpleNamespace(version=lambda: "v2", film_verdict=None))
+    from whatifs import filmjudge as FJ          # E2: the real judge (a stand-in module was read while there was none)
+    _ready("v1"); monkeypatch.setattr(FJ, "version", lambda: "v2")
     assert DOOR.judge_ready() == (False, "the film judge changed since its last calibration")
     _ready("v2"); assert DOOR.judge_ready()[0] is True
 
