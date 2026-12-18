@@ -1,4 +1,4 @@
-JOB 25: PART A pushed (questions 1-7 done; question 8, the whole suite under 11 faked dates, is running). Parts B, C, D not reached yet.
+JOB 25: PARTS A AND B pushed (A questions 1-7 and all of B done: 40 red tests; A question 8, the whole suite under 11 faked dates, is running). Parts C and D not reached yet.
 
 CREDIT at start: this session has no meter tool, so I cannot read a live figure. The coordinator read less than USD 1 of this week's 500 used on 18 Dec 01:32 UTC (the week reset). The stop at USD 490 is kept on the coordinator's readings.
 
@@ -308,10 +308,173 @@ Findings with no red test (the repo does not record them, so no test can prove t
 
 ### (8) THE WHOLE TEST SUITE UNDER EACH FAKED DATE
 
-RUNNING. Method: every step of checks.yml's six shards (RE_SHARD 1/6 to 6/6, WI_NO_SKIPS=1) on 6ea856a, first at the real date (the baseline), then with the whole process clock set by a pytest plugin (time_machine.travel(<date>, tick=True) at session start, from DUET_NOW) at: 22 Dec, 31 Dec 23:50 IST, 1 Jan 00:10 IST, 24 Dec, 26 Dec, 10 Jan, 11 Jan, 31 Jan, 1 Feb, 28 Feb, 1 Mar (06:00 UTC where no hour is given). A test red under a date and green at the baseline is listed with its cause. Results come in this section as each date finishes (about 2.5 hours a date).
+RUNNING (baseline at about 14% at 18 Dec 02:00 UTC). Method: every step of checks.yml's six shards (RE_SHARD 1/6 to 6/6, WI_NO_SKIPS=1) on 6ea856a, first at the real date (the baseline), then with the whole process clock set by a pytest plugin (time_machine.travel(<date>, tick=True) at session start, from DUET_NOW) at: 22 Dec, 31 Dec 23:50 IST, 1 Jan 00:10 IST, 24 Dec, 26 Dec, 10 Jan, 11 Jan, 31 Jan, 1 Feb, 28 Feb, 1 Mar (06:00 UTC where no hour is given). A test red under a date and green at the baseline is listed with its cause. Results come in this section as each date finishes (about 2.5 hours a date).
+
+## PART B - EVERY ROAD TO PUBLIC
+
+RAN: `WI_FAKE=1 python -m pytest -q tests/test_duet25_public_shorts.py tests/test_duet25_public_long.py tests/test_duet25_public_posts.py` -> `13 failed`, each on its own assert (the first combined run with two duplicate tests was `15 failed in 160.51s`; the two duplicates, the same faults as B9 and B7, were taken out so each fault has ONE test). Plan Guard GREEN. All on the offline stand-ins; "public" means the stand-in YouTube, Instagram or Facebook recorded an upload, a publish time, a title or a comment.
+
+### The roads (path | file:line | trigger | gate before it | test that proves the gate | verdict)
+
+Shorts:
+- Hand-over to Publishing | shorts2.py:1689-1690 -> _hand_over 1763 -> _route 1804 -> release.short -> _release 586 (rule() 591-593, upload 456; public at once because HD_GATE_ON ships FALSE, core.py:1761) | Short job | short gate + finished-file gate, then release.rule | test_partb_d_release d2, test_mend_11dec K1/K13 | RED B1 (the title) (RAN)
+- His Good on the eye card | touches.py:294 -> specials.approve 599/607 -> release.approved 833 -> rule -> _release | his tap | release.rule | test_partb_d_release d2 | RED B3 (RAN)
+- His silence (special_ready default) | notify.expire_defaults 810 -> specials._ready_silence 515-528 | card expires | AWAITING_APPROVAL, checks pass, uploads open, not paused, rule | test_partb_d_release d2 | covered (READ)
+- ready_sweep re-ask | specials.py:546-570 (old_hold 566) | tick | as above | test_mend3_old_default | covered (READ)
+- release.settle sends a QUEUED or RETRY record | release.py:852-879 (:873) | tick (manage.py:547) | ladder window (30 days) only, then rule | test_partb_d_release settle test | RED B2 (the age) (RAN)
+- A failed or quota-held platform retried; "Keep pushing" (release.again 681-692); hand_again (shorts2.py:1810-1838) | tick / his tap | rule on the first send, too_old, pass on record | test_v12_release, test_onepr_g, test_mend_11dec | covered (READ)
+- "Post it" on the kept-Shorts card | specials._kept_answer 585 -> approve(kept=True) -> rule(word=True) | his tap | judged_only | test_partb_d_release d1 | covered (READ)
+- Upload resumed after a timeout or a cut job | release._youtube 453 -> publish.orphan 129-152 (ORPHAN_H 72, :126/:147) | settle | the ledger adopts the earlier copy, inside 72 h only | test_patch2_owner, test_duet_resil_upload (inside 72 h) | RED B4 (RAN)
+- HD gate makes a private Short public | hdgate.tick 165 -> finish 141 -> go_public 94 (old_hold 173) | tick | YouTube's kids / AI-label read; rule was asked before the private upload | test_v12_hdgate, test_mend3_sweeps | covered (READ)
+- Instagram and Facebook Reels | release.py:502, 508, 537 | same _release | same rule | test_v12_release | covered (READ). Note: the temporary public Drive link is closed in a finally (514-521, 541-548); if closing fails only an ERROR log line is written (READ; no red test)
+- Special reels, pilot Shorts, hero-still Short, audio-drop reel | truth.OLD_DOORS = {} and OLD_DOORS_MAX = 0 (truth.py:497-498); specials._held 415-424 posts nothing | - | - | test_v12_cutdowns:144 | covered (READ)
+- Title changed on a public Short | packaging.apply_short_title 389-403 | his tap; SHORT_TITLE_PICK_ON ships FALSE (core.py:1637) | natural_issues only | test_job4b_face | switch off, no red test (READ)
+- Translated title / description; thumbnail on a public Short | release._translations (HR.apply 376); release.py:401 | after processing | translate's own checks; drawn by code | test_v12_f302/f314 | covered (READ)
+- The channel's own comment under a Short | ladder.own_comment 586 (text 570-578) | tick, never while paused | Short public under 48 h; text from premise/title | test_update_comment | covered; shares B1's gap through the title (INFERRED)
+
+Long videos:
+- Normal publish | episode.py ~1200-1410 (_finish) | production | final gate CON.run("final"); a failure is held, "Nothing was uploaded."; a video under review goes up private; _channel_lock fails closed | test_v12_afb_bowner F2, test_v12_owner | covered (READ)
+- Upload privacy and the ledger | publish.py:43-55 (yt_body), 264-355 (yt_upload) | any upload | private unless publish_at; Upload_Hashes read first (ANTI_MYTH_ON) | test_v12_hdgate, test_v12_launch | covered (READ)
+- hdgate.go_public, "the one door" | hdgate.py:94-140 | callers | reads only the HD_Wait row, made-for-kids, AI label; never the pause, the uploads lock, KILL or the final gate - each caller must | - | see B5 (READ)
+- Appetite act a (Part 2 early) | appetite.py _act_a | 48-hour rule | clear_to_post(scheduled=True) | test_v12_launch | covered (READ)
+- "Bring it back" tap, and any Approve of an undone Part 2 | salvo.py:547-563 (go_public :557); appetite.py:287-297; contract.approve 1912-1915 | his tap / any Approve | NONE | - | RED B5 (RAN)
+- His Approve on the review card | contract.py:1778-1784 | his tap | _channel_lock | RUL-U1h tests | covered (READ)
+- creative_review silence | contract.py:1557 approve_by_silence -> clear_to_post 1512 | card default | clear_to_post | test_v12_afb_bowner U1d, test_v12_owner:2184 | covered (READ)
+- floor_eye silence | floor.py:606-618 (:611), eye_sweep 624-632 | card default | clear_to_post ONLY while TWO_SCREENS_ON is TRUE; else CON.approve with no check | - | RED B6 (RAN)
+- Other long-video cards (contract_hold, floor_hold, title_pick, prepublic, decided_post, appetite, risk_lock) | notify DEFAULTS; contract.py:1821-1827, floor.py:634-637 | expiry | no default handler: EXPIRED, nothing goes public | - | no fault (READ)
+- Launch pair, his kept taps | salvo.py:540-544 | tick | pair_clear + _channel_lock | test_v12_launch | covered (READ)
+- End of the pause re-schedules HELD videos | manage.py:170-190 (yt_schedule :184) | first tick after Resume | _held_young (age only) | - | RED B7 (RAN)
+- Uploads close (risk.lock) while a long video is on YouTube's schedule | risk.py:66-73 (:69) | rejected or vanished video | sets UPLOAD_LOCK only | - | RED B8 (RAN)
+- The pause takes scheduled videos private | manage.py:112-140 (loop :119, Episodes rows only) | paused tick | - | - | RED B9 (RAN)
+- Packaging rescue: title swap on a live video | manage.py:1771 -> 1846 _runner_up -> 1853-1876 _swap (yt_set_title :1862/:1866); title_b from episode.py:1307/1436 | daily learn job (runs even while paused) | PK.may_edit (clock) only | test_v85 (timing only) | RED B10 (RAN)
+- Rescue's second move (thumbnail); title rotation (PKG_ROTATE_ON FALSE, filtered at packaging.py:71); his title pick | manage.py ~1832-1838; packaging.py:218, 209 | daily / tick / tap | may_edit / switch / his tap | test_v85 | covered (READ). The B thumbnail words (thumb_text_b) are not checked either (INFERRED, no test)
+- First uploaded title | growth.py:63-77 choose_titles; contract.p_titles:449 | production | when every title is flawed it only logs WARN (growth.py:76) and uploads the least flawed; p_titles counts titles only | - | same gap as B10 (INFERRED, no separate test)
+- Translated titles and descriptions | hours.py:215-245 | tick, LOCALIZATIONS_ON TRUE | "is it a translation" check; the status filter leaves out only KILLED/FAILED | test_v12_f302:63 | covered (READ). A DROPPED video still gets a paid translation (INFERRED)
+- Appetite acts b (comment) and c (description link) | appetite.py:305-360 (:337, :351) | Part 2 public | salvo.line_ok; may_edit(clock=False) | test_v12_launch, test_v12_v4c_4 | covered (READ)
+- Make-up slots (makeup.py), Breakout orders, tools/repair.py | - | cadence / tick / CI | normal production and its gates; repair publishes nothing | test_v12_ladder | no own road (READ)
+- Compilation | spinoff.py compile_month 284+ | monthly | CON.run("compilation") + _channel_lock | test_v12_f301* | covered (READ)
+- Case Files | spinoff.py:182-186 _publish_long (public) | CASEFILES_ON FALSE; the cli --force skips the switch and has no final gate | - | manual only (INFERRED, no test)
+
+Posts, comments, other public text:
+- The long video's channel ("pinned") comment | manage.py:729-730 -> publish.py:527-541; text from episode.py:1306 (model-written, prompts.py:188) | release(), once public | the video must be public; nothing reads the text | - | RED B11 (RAN)
+- Jury comment and its "pin this" card | manage.py:996-1006 -> community.py:69-81 (insert :75, pin card :79) | daily learn() | yt_id set, slot passed, at most 28 days, show_plan; NO status check | test_v9_community:72 (posted once only) | RED B12 (RAN)
+- Comment replies | community.py:181-203 (auto, COMMENT_REPLY_MODE ships "draft"), 277-301 (his tap; COMMENT_REPLY_ASK_ON ships FALSE) | - | template text / his tap | - | covered by design (READ)
+- First-comment ask | ladder.py:525-558 | FIRST_COMMENT_ON ships FALSE | Shorts that were public | - | covered (READ)
+- Playlists | publish.py:510-525 | at upload | names from code | - | covered (READ)
+- Instagram carousel | manage.py:732 -> carousel.py | after the long video is public | slide and caption text are not checked | - | note only (INFERRED, no test)
+- Community post | digests.py:83-100 | text in his digest, he pastes it | his hand; no API call | - | covered (READ)
+- Channel description, branding, end screens, hearts | - | - | - | grep finds no writer | no road exists (READ)
+
+### The cards at the first tick after a Resume (RAN)
+Played with a scratch test (run and then deleted): cards made on 9, 11, 13, 15 and 16 Dec at 10:00, paused from 16 Dec, shipped values (TWO_SCREENS_ON TRUE, CARD_LAPSE_H 48, CARD_OLD_DAYS 14), Resume 24 Dec. The paused tick runs no default at all (manage.py:429-452, READ). At the first tick: the 9 Dec cards lapse (notify.py:826), every other card is renewed (notify.py:217-232, 821-823: only expires_at changes), and NOTHING fires. One wait later: the Shorts of 13-16 Dec default through specials.approve -> release.rule (25 Dec), the reviews of 15-16 Dec through approve_by_silence -> clear_to_post (27 Dec), and every one of them passes its gate. Rule (INFERRED from the code): for a Resume on day R, a card with wait w defaults at R+w only if it was made at or after R+w-14 days; the same holds for Resume on 22 or 26 Dec. Only special_ready (Shorts) and creative_review / floor_eye (long videos) publish by silence; org_lever refuses, build_ready merges code only after 24 h green and never on a stale card, build_wait spends only through its own month's card, risk_gone closes uploads. Faults found here: B6 (floor_eye with the switch off) and B13 (the renewed review card's text).
+
+### Findings
+
+B1. A Short's title is never checked before it goes public.
+- Read: release.py:456 (public at once with HD_GATE_ON FALSE, core.py:1761); release.texts 180-194 (the title is YouTube's title, Instagram's caption, Facebook's description); release.compare 220-227 (text_issues on the title only after the upload); release.gate 724-731 ("The Short is public by then, so nothing is held"); shortseat.shape_report 211 (script lines only); shorts2.valid 514-519 (a title exists). No caller of ASK_RX / text_issues reads the title before the upload (READ, grep).
+- What happens: a checked Short titled "... Subscribe for part 2" is uploaded PUBLIC on his Good; only afterwards its receipt says DRIFT and the release gate logs FAILED; it stays up (RAN).
+- His order: job 25 "a video that fails its gate is remade or held, NEVER posted"; release.py:185 "No ask anywhere: a Short asks for nothing".
+- Red test: tests/test_duet25_public_shorts.py::test_a_short_whose_title_carries_an_ask_goes_up_public_and_is_only_judged_after -> `AssertionError: uploaded PUBLIC with a title the release sheet itself calls wrong (["an ask ('Subscribe')"])`.
+- Worst cost: a Short with an ask, a courtroom word or a link in its title, on three platforms; he hears of it as a memo and takes it down by hand in each app.
+- Mend: in release._release, before any upload, refuse the Short through _refuse when text_issues finds anything in any platform's text from texts(row).
+
+B2. release.settle posts a Short older than CARD_OLD_DAYS at the first tick after a long pause.
+- Read: release.settle 862-873 (only LADDER_WINDOW_DAYS 30); notify.too_old 174-179 ("What is that old is never re-asked, posted, approved or merged by a sweep or a default"); the other sweeps honour it (specials.py:566, shorts2.py:1822, hdgate.py:173).
+- What happens: a checked Short queued while uploads were closed is posted by settle 20 days after it was made, with no word from him and no old_private card (RAN).
+- His order: the desk's ruling written at notify.py:175-176; job 25 "his silence after a wait ... a make-up".
+- Red test: tests/test_duet25_public_shorts.py::test_a_short_made_more_than_card_old_days_ago_is_posted_by_settle_at_the_first_tick_after_a_long_pause -> `AssertionError: settle posted a Short made 20 days ago, past CARD_OLD_DAYS (14)`.
+- Worst cost: a 2-4 week old Short goes public by itself the moment he resumes and takes one of the month's slots.
+- Mend: in settle, pass over a Short whose made is NT.too_old unless NT.old_waived(sid), and ask him once with NT.old_hold(...) as ready_sweep does.
+
+B3. The release rule trusts the record's "pass" over a failed measured check on the Short's own ledger.
+- Read: release.rule 797-815 (reads checks == "pass", then looked_not); looked_not 787-795 re-reads only LOOKS = ("short_look", "short_stranger") (:768); the rule's docstring says a record's pass "is never trusted over its own ledger".
+- What happens: the newest short_file row for short_moving says FAIL; rule() returns '' and his Good posts the Short (RAN). Reachable when a row came from older code or a check's row is written after the hand-over (INFERRED).
+- His order: job 25 "a video that fails its gate is remade or held, NEVER posted".
+- Red test: tests/test_duet25_public_shorts.py::test_his_good_posts_a_short_whose_own_ledger_shows_a_failed_measured_check -> `AssertionError: the release rule said '' (nothing wrong) and the Short went up`.
+- Worst cost: a Short with frozen seconds or a silent first second goes public on his tap or his silence.
+- Mend: looked_not (or rule) reads the newest Feature_Ledger row of every check of stages short and short_file and refuses any that is not PASS or NOT_PART (on his word, a judged FAIL may still pass).
+
+B4. An upload that went through just before a pause is uploaded a second time after the Resume.
+- Read: release._youtube 450-462 (orphan, then yt_upload, then _save); publish.orphan 129-152 (ORPHAN_H = 72 at :126, older rows skipped at :147); publish._upload_unknown 184-205 ("Nothing is uploaded again until YouTube has been looked at"); publish._published 109-115 blocks only rows with public_at, which an orphan never gets.
+- What happens: the Short is uploaded, the job is cut before its record is written, the pause lasts 8 days; settle finds the ledger row older than 72 h, adopts nothing and uploads again: youtube 2, instagram 1, facebook 1 (RAN). The same 72 h limit applies to long videos through episode._finish (INFERRED).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:148 "NEVER THE SAME VIDEO TWICE"; :255 "nothing public is uploaded again"; CLAUDE.md The doors.
+- Red test: tests/test_duet25_public_shorts.py::test_a_short_whose_upload_went_through_just_before_the_pause_is_uploaded_a_second_time_after_the_resume -> `AssertionError: the Short went up a second time 8 days after its first upload ... {'youtube': 2, 'instagram': 1, 'facebook': 1}`.
+- Worst cost: the same Short public twice on YouTube: split views and a reused-content risk for the channel.
+- Mend: publish.orphan drops the ORPHAN_H age limit for a short (or upload_unknown) ledger row that no record holds: adopt it, or raise so nothing is uploaded.
+
+B5. "Bring it back" makes Part 2 public during the pause or with the uploads closed.
+- Read: salvo.py:547-563 (go_public :557) with no _channel_lock, KILL or clear_to_post; appetite.py:287-297; contract.approve 1912-1915 sends any Approve of an undone Part 2 here too.
+- What happens: while paused, the tap (or an Approve) makes Part 2 public at once (RAN).
+- His order: ENFORCEMENT_MATRIX.md:228 "A DEFAULT NEVER SKIPS A CHECK ... uploads open and not paused"; job 25 "NEVER posted".
+- Red test: tests/test_duet25_public_long.py::test_bring_it_back_makes_part_two_public_while_the_pipeline_is_paused -> `AssertionError: Part 2 went public during the pause: Part 2 is public again`.
+- Worst cost: Part 2 public while he has paused everything, or right after YouTube rejected a video (strike risk); the card has no expiry, so an old tap can do it at any time.
+- Mend: salvo.back returns "held: <why>" when CON._channel_lock() (and KILL) says no, before go_public.
+
+B6. With TWO_SCREENS_ON FALSE, floor_eye silence schedules a video past his KILL and past the uploads lock.
+- Read: floor.py:611 `CON.approve_by_silence(ep, msg) if S("TWO_SCREENS_ON", bool) else CON.approve(ep)`; contract.approve 1912-1925 checks nothing; the card says "goes public by itself" whatever the switch (episode.py:1399, 1402); manage.kill_check 92-110 never reads AWAITING_APPROVAL.
+- What happens: his silence sets SCHEDULED and a YouTube publish time on a video he typed KILL for (RAN); a second test, removed as a duplicate, showed the same with UPLOAD_LOCK on (RAN).
+- His order: contract.clear_to_post docstring "A DEFAULT NEVER SKIPS A CHECK"; ENFORCEMENT_MATRIX.md:228 "not marked KILL by him in its row, uploads open and not paused"; CLAUDE.md judged floor "never a pass".
+- Red test: tests/test_duet25_public_long.py::test_floor_eye_silence_schedules_a_video_he_typed_kill_for -> `AssertionError: his KILL was passed over: SCHEDULED, YouTube time ...`.
+- Worst cost: a video he killed, or one made right after a rejection, goes public. The shipped TRUE avoids it; the switch off, which is his to set, opens it. creative_review has a switch-off test (test_v12_owner.py:2184); floor_eye has none.
+- Mend: floor.py:611 always calls CON.approve_by_silence(ep, msg), whatever the switch.
+
+B7. The end of the pause re-schedules HELD videos while the uploads are closed.
+- Read: manage.py:170-190 (resume_held; yt_schedule at :184 after _held_young only; no lock read).
+- What happens: at the first tick after Resume with UPLOAD_LOCK on, a HELD video becomes SCHEDULED on YouTube (RAN).
+- His order: OWNER_REQUIREMENTS_LEDGER.md:195 "a rejected or vanished video closes the uploads the same day (risk.lock)"; the risk card's "the next violation inside 90 days is a strike".
+- Red test: tests/test_duet25_public_long.py::test_end_of_pause_reschedules_held_videos_while_the_uploads_are_closed -> `AssertionError: uploads closed, yet the end of the pause made it SCHEDULED for ...`.
+- Worst cost: the next video goes public right after a rejection, while the dashboard says uploads are closed.
+- Mend: resume_held returns at once when CON._channel_lock() is not empty.
+
+B8. Closing the uploads (risk.lock) leaves a long video on YouTube's schedule.
+- Read: risk.py:66-73 (:69 sets UPLOAD_LOCK only); hold_scheduled runs only while paused (manage.py ~452); hdgate.long_tick moves times only with HD_GATE_ON.
+- What happens: a SCHEDULED long video stays on YouTube's schedule after the lock and goes public at its slot (RAN).
+- His order: as B7.
+- Red test: tests/test_duet25_public_long.py::test_closing_the_uploads_leaves_a_scheduled_long_video_on_youtubes_schedule -> `AssertionError: uploads closed, yet FAKE_EPDB5.mp4 stays on YouTube's schedule ...`.
+- Worst cost: as B7: a strike risk while the lock says closed.
+- Mend: the tick runs hold_scheduled("uploads closed") whenever launch.lock_state() == "on".
+
+B9. The pause misses a long-video upload that has no Episodes row.
+- Read: manage.py:112-140 (hold_scheduled loops over Episodes rows only, :119); the upload is on Upload_Hashes (kind long, public_at empty) and on YouTube's schedule.
+- What happens: a run cut after the upload and before its row write leaves the video scheduled; production does not run while paused, so PUB.orphan never adopts it, and it goes public at its slot during the pause (RAN).
+- His order: the hold_scheduled docstring "videos already on YouTube's schedule are switched to private so they do NOT publish on their own"; job 25 "an upload resumed after a timeout".
+- Red test: tests/test_duet25_public_long.py::test_pause_leaves_an_upload_without_its_episodes_row_on_youtubes_schedule -> `AssertionError: the pause never asked YouTube to hold FAKE_EPDB6.mp4; it goes public by itself ...`.
+- Worst cost: an unreviewed long video public in the middle of his pause. Narrow trigger: a crash or timeout between upload and row write.
+- Mend: hold_scheduled also takes private every Upload_Hashes kind-long row with empty public_at whose yt_id has no Episodes row (the set PUB.orphan adopts).
+
+B10. The packaging rescue puts an unchecked runner-up title on a public video.
+- Read: episode.py:1307, 1436 (_title_b keeps the runner-up unchecked); growth.py:63-77 (choose_titles keeps a flawed runner-up); manage.py:1853-1876 (_swap, yt_set_title :1862/:1866); PK.may_edit checks the clock only.
+- What happens: 72 h after a slow start, the daily job (it runs even while paused) renames the live video to a title carrying "bloody" (RAN; a duplicate test, removed, showed the same with "Bloodbath").
+- His order: CLAUDE.md Opening "anything a viewer reads or hears first passes packaging.ad_risk"; core.py:777 AD_SAFE_ON; job 25 "a title ... change in public".
+- Red test: tests/test_duet25_public_long.py::test_packaging_rescue_swaps_in_a_runner_up_title_no_check_has_read -> `AssertionError: swapped title: the public title became 'Bloody Gravity: What You Feel If Earth Stops' (['bloody'])`.
+- Worst cost: a limited-ads title on a public video at the moment it is being rescued, with nobody looking.
+- Mend: _swap (or _title_b) drops a title_b for which growth.title_issues / packaging.ad_risk returns anything.
+
+B11. The long video's channel comment goes public with no check of its words.
+- Read: episode.py:1306 (pinned_comment from the model, prompts.py:188); manage.py:729-730; publish.py:527-541.
+- What happens: release() posts release.json "pinned" word for word under the public video (RAN).
+- His order: core.py:777 AD_SAFE_ON (gore, injury detail, profanity rejected by code); job 25 (a comment is a road to public).
+- Red test: tests/test_duet25_public_posts.py::test_the_long_videos_channel_comment_goes_public_with_a_gore_word -> `AssertionError: channel comments posted under the public video that the advertiser-safety rule rejects: ['Guilty or not guilty? Tell us who survives the bloodbath.']`.
+- Worst cost: the channel's own violent or rude comment under a new long video: ad money and reports.
+- Mend: release posts the comment only if packaging.ad_risk returns nothing for it; otherwise it skips it and logs why.
+
+B12. The jury comment is posted under a dropped film, and he is asked to pin it.
+- Read: manage.py:1000-1006 (looks at yt_id, slot passed, 28 days, show_plan; never status); community.py:69-81.
+- What happens: the daily learn() inserts the jury comment under a DROPPED, never-published film and sends him a "pin this comment" card (RAN).
+- His order: job 25 "a video that fails its gate is remade or held, NEVER posted ... a comment".
+- Red test: tests/test_duet25_public_posts.py::test_the_daily_job_posts_the_jury_comment_under_a_dropped_film_and_asks_him_to_pin_it -> `AssertionError: under the dropped film: comments [...]; pin ...`.
+- Worst cost: a wrong card about a film he dropped and 50 quota units; if YouTube refuses the comment on a private video, the row is marked FAILED and the jury comment never posts if the film is approved later (INFERRED).
+- Mend: post only when the status is in dash.PUBLIC_LONG (LIVE / LIVE1).
+
+B13. The review card renewed after a Resume still names the slot that passed.
+- Read: notify.py:217-231 (renew changes only expires_at, :230); contract.await_approval 1876-1910 (the tail names the silence time and the slot).
+- What happens: card made 15 Dec, slot 19 Dec, paused across it; renewed on 24 Dec for 72 h, it still says "approved by your silence from Fri 18 Dec, 3:30 pm ... goes public on its slot, Sat 19 Dec, 8:30 pm"; approve will in fact pick the next free slot, which no card names before it happens (RAN). The default itself still goes through clear_to_post (READ): no gate is skipped.
+- His order: job 25 "a card's default when it expires (above all the cards that all expire at the first tick after a Resume)"; CLAUDE.md "never make him repeat anything".
+- Red test: tests/test_duet25_public_long.py::test_review_card_renewed_after_the_pause_still_names_the_slot_that_passed -> `AssertionError: renewed card still says: ...goes public on its slot, Sat 19 Dec, 8:30 pm.`
+- Worst cost: he reads that it already went out and does nothing; his silence then posts it at a slot he was never shown.
+- Mend: renew rewrites the creative_review / floor_eye tail through one helper that recomputes the silence time and the slot approve would pick.
 
 ## NOT REACHED YET
 - Part A (8): running.
-- Part B: every road to public.
-- Part C: branch m0-sample-workflow did not exist on GitHub at 18 Dec ~02:10 UTC; checked again when Part C is reached.
-- Part D: branch mends-18dec did not exist on GitHub at 18 Dec ~02:10 UTC; checked again when Part D is reached.
+- Part C: branch m0-sample-workflow did not exist on GitHub at 18 Dec ~01:45 UTC; checked again when Part C is reached.
+- Part D: branch mends-18dec did not exist on GitHub at 18 Dec ~01:45 UTC; checked again when Part D is reached.
