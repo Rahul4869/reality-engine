@@ -102,17 +102,26 @@ def owed_figure(n):
     from whatifs import governor as G
     return int(round(max(0, n) * G.short_inr()))
 
-def owed_card(n, now=None, from_month=None):
-    """D-P1: ONE card a month, ONE figure, ONE button: the Shorts owed that the month's money cannot hold wait for his word (nothing is dropped).
-    Returns the card's id, or '' (nothing owed, or the line could not be sent)."""
-    now = now or now_utc(); mk = _mk(now)
-    if n <= 0: return ""
-    fig = owed_figure(n)
+def long_figure(n):
+    """P2 (job 26): n long videos at what the month's money check counts for one (governor.full_episode_inr x BUDGET_SAFETY_MARGIN), in whole rupees."""
+    from whatifs import governor as G
+    return int(round(max(0, n) * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)))
+
+def owed_card(n, now=None, from_month=None, longs=0):
+    """D-P1: ONE card a month, ONE figure, ONE button: the Shorts (P2: or long videos) owed that the month's money cannot hold wait for his word (nothing
+    is dropped). Returns the card's id, or '' (nothing owed, or the line could not be sent)."""
+    now = now or now_utc(); mk = _mk(now); n, longs = max(0, n), max(0, longs)
+    if n <= 0 and longs <= 0: return ""
+    fig = owed_figure(n) + long_figure(longs)
     where = f"from {calendar.month_name[int(from_month[5:7])]}" if from_month else "this month"
-    text = f"{n} Short{'s' if n != 1 else ''} owed {where} cost Rs {fig:,} more than this month's money holds; they are made when you say so."
+    if not longs: text = f"{n} Short{'s' if n != 1 else ''} owed {where} cost Rs {fig:,} more than this month's money holds; they are made when you say so."
+    else:
+        what = " and ".join(x for x in (f"{n} Short{'s' if n != 1 else ''}" if n else "", f"{longs} long video{'s' if longs != 1 else ''}") if x)
+        one = n + longs == 1
+        text = f"{what} owed {where} {'costs' if one else 'cost'} Rs {fig:,} more than this month's money holds; {'it is' if one else 'they are'} made when you say so."
     try:
         from whatifs import notify as NT
-        return NT.send(OWED_KIND, text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", dedupe_key=f"{OWED_KIND}|{mk}")
+        return NT.send("owed_money", text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", expires_h=24 * _ist_days_left(now), dedupe_key=f"{OWED_KIND}|{mk}")      # P1 follow-up (job 26): the kind is written as a word, so the register can see it (tests/test_v12_owner.py); its clock is the month it is for (_answer takes the tap only in its month)
     except Exception as e:
         log(f"make-up: the owed money card was not sent: {scrub(e)[:100]}", "WARN"); return ""
 
@@ -155,7 +164,7 @@ def _answer(row, choice):
             except Exception as x: log(f"DESK: the cell {k} was not put back after a failed owed money tap ({scrub(x)[:100]})", "WARN")
         return reopen("nothing changed - tap again")
     log(f"his owed money tap: {mk} cap Rs {new:.0f}")
-    return f"Done: this month's money is Rs {new:,.0f}, and the Shorts owed are made."
+    return f"Done: this month's money is Rs {new:,.0f}, and what is owed is made."
 
 def _buttons(r):
     import json
@@ -219,30 +228,75 @@ def _tell_refused(mk, eps, now):
                 from whatifs import notify as NT
                 NT.send("slot_skipped", f"{e.get('title') or e.get('episode_id')} stays refused; one more long video is made this month if the money holds.", episode=e.get("episode_id"), dedupe_key=k); keys.add(k)
 
+def _before_start(mk):
+    """P2 (job 26): True for a month before the first month LONG_OWED_FROM names (none named: never)."""
+    import json
+    try: d = json.loads(str(S("LONG_OWED_FROM") or "").strip() or "{}")
+    except ValueError: d = {}
+    named = sorted(k for k in d if isinstance(k, str) and len(k) == 7) if isinstance(d, dict) else []
+    return bool(named) and mk < named[0]
+
+def _owed_from(mk):
+    """P2 (job 26): LONG_OWED_FROM's day for month mk, or None (the month's 1st)."""
+    import json
+    try: d = json.loads(str(S("LONG_OWED_FROM") or "").strip() or "{}")
+    except ValueError: d = {}
+    v = d.get(mk) if isinstance(d, dict) else None
+    try: return dt.date.fromisoformat(str(v)) if v else None
+    except ValueError: return None
+
+MISSED_AFTER_MIN = 60      # P2 (job 26): a publishing day's slot counts as passed this long after the publish hour and its widest jitter (a trial hour moves it by one hour)
+
+def long_missed(mk, eps=None, now=None):
+    """P2 (job 26): the publishing days of month mk, from max(its 1st, LONG_OWED_FROM[mk]) to now, whose slot passed with no row of that day at all - a
+    day that passed in a pause, or that machine time held (the hold writes no row): a place each. A day with a row is long_lost's. 0 when off."""
+    if not on(): return 0
+    now = now or now_utc(); eps = store().rows("Episodes") if eps is None else eps
+    if _before_start(mk): return 0      # a month before the first one LONG_OWED_FROM names owes none: the channel had not begun
+    y, m = int(mk[:4]), int(mk[5:7]); day = dt.date(y, m, 1); start = _owed_from(mk)
+    if start and start > day: day = start
+    held = {t.astimezone(ET).date() for t in (parse_iso(s) for s in _by_slot(eps, mk)) if t}
+    late = dt.timedelta(minutes=max(0, S("PUBLISH_JITTER_MIN", int)) + MISSED_AFTER_MIN); pd = _publish_days(); n = 0
+    while day.month == m and _slot_time(day) + late <= now:
+        if day.weekday() in pd and day not in held: n += 1
+        day += dt.timedelta(days=1)
+    return n
+
+def _target(mk, eps, cap):
+    """P2 (job 26): how many long videos month mk is to have - cap, or, when LONG_OWED_FROM names a day for it, its publishing days from that day on and
+    the days before it that hold a row (a lost row is owed whatever its day), no more than cap: the days before his start with no row are not owed."""
+    start = _owed_from(mk)
+    if not start: return cap
+    y, m = int(mk[:4]), int(mk[5:7]); day, pd, n = max(dt.date(y, m, 1), start), _publish_days(), 0
+    while day.month == m:
+        n += day.weekday() in pd; day += dt.timedelta(days=1)
+    before = len({t.astimezone(ET).date() for t in (parse_iso(s) for s in _by_slot(eps, mk)) if t and t.astimezone(ET).date() < start})
+    return min(cap, n + before)
+
 def long_lost(mk, eps=None, now=None):
     """Slots of month mk whose long video failed (never uploaded), was held, or was held and dropped, whose time has passed, and for which no video
     went up: a place each. A held video is never made again - it keeps its own row and his tap; the make-up is a new video for a new slot."""
     now = now or now_utc(); eps = store().rows("Episodes") if eps is None else eps
-    return sum(1 for s, es in _by_slot(eps, mk).items() if _lost(s, es, now))
+    return sum(1 for s, es in _by_slot(eps, mk).items() if _lost(s, es, now)) + long_missed(mk, eps, now)      # P2 (job 26): + the days that passed with no row
 
 def _held_lost(mk, eps, now):
     """Of the lost slots, those that governor.long_videos_this_month still counts (held at the gate: not failed, not dropped)."""
     return sum(1 for s, es in _by_slot(eps, mk).items() if _lost(s, es, now) and any(str(x.get("status") or "").upper() == "HOLD_QC" for x in es))
 
-def _made_up_first_week(mk, eps):
-    """Long videos of month mk on a make-up day of its first week (not a publishing day) that went on."""
+def _made_up(mk, eps):
+    """Long videos of month mk on a make-up day (not a publishing day) that went on - P2 (job 26): the whole month, not its first week only."""
     pd = _publish_days(); n = 0
     for s, es in _by_slot(eps, mk).items():
         t = parse_iso(s)
-        if t and t.astimezone(ET).day <= 7 and t.astimezone(ET).weekday() not in pd and any(str(x.get("status") or "").upper() not in MADE_LONG_BAD + ("HOLD_QC",) for x in es): n += 1
+        if t and t.astimezone(ET).weekday() not in pd and any(str(x.get("status") or "").upper() not in MADE_LONG_BAD + ("HOLD_QC",) for x in es): n += 1
     return n
 
 def long_room(now=None, eps=None):
     """How many long videos above the month's maximum this month may hold: its held places (governor counts them; their make-up is another video)
-    and its carry (in the first week; after it only what was really made then). 0 with MAKEUP_ON FALSE (old bytes)."""
+    and its carry (P2 of job 26: until it is made - made or still to make, it is above the maximum). 0 with MAKEUP_ON FALSE (old bytes)."""
     if not on(): return 0
     now = now or now_utc(); eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
-    return _held_lost(mk, eps, now) + (l if now.astimezone(ET).day <= 7 else min(l, _made_up_first_week(mk, eps)))
+    return _held_lost(mk, eps, now) + l
 
 def _slot_time(day):
     try: hh, mm = [int(x) for x in (str(S("PUBLISH_HOUR_ET")).strip() + ":0").split(":")[:2]]
@@ -261,7 +315,7 @@ def long_slots(eps=None, now=None):
     now = now or now_utc(); turn(now); eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
     try: _tell_refused(mk, eps, now)
     except Exception as e: log(f"make-up: the refused film's line was not sent: {scrub(e)[:100]}", "WARN")
-    first = now.astimezone(ET).day <= 7; mu1 = min(l, _made_up_first_week(mk, eps))
+    mu1 = min(l, _made_up(mk, eps))
     have = G.long_videos_this_month(now) - _held_lost(mk, eps, now) - mu1
     taken = {str(e.get("slot_et") or "") for e in eps}; pd = _publish_days(); month = now.astimezone(ET).month
     regular = 0; day = now.astimezone(ET).date()
@@ -269,25 +323,27 @@ def long_slots(eps=None, now=None):
         t = _slot_time(day)
         if day.weekday() in pd and t > now and _key(t) not in taken: regular += 1
         day += dt.timedelta(days=1)
-    own = min(long_lost(mk, eps, now), max(0, min(G.max_long_videos(), G.slots(now)) - have - regular))
-    owed = own + (max(0, l - mu1) if first else 0)
+    own = min(long_lost(mk, eps, now), max(0, _target(mk, eps, min(G.max_long_videos(), G.slots(now))) - have - regular))
+    owed = own + max(0, l - mu1)      # P2 (job 26): a carried long video is owed until it is made
     if owed <= 0: return []
     try: fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), extra_inr=G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float), now=now)
     except Exception as e: log(f"make-up: the month's money could not be read ({scrub(e)[:100]}) - no make-up slot", "WARN"); return []
-    if not fit["fits"]: log(f"make-up: a long video is owed, but the month's money does not hold it (Rs {fit['free_inr']:.0f} free)", "WARN"); return []
+    if not fit["fits"]:
+        log(f"make-up: {owed} long video(s) owed, but the month's money does not hold them (Rs {fit['free_inr']:.0f} free) - they wait for his word on one figure", "WARN")
+        owed_card(0, now, longs=owed); return []      # P2 (job 26): the same ONE figure card as the Shorts; nothing is dropped
     day = (now + dt.timedelta(hours=LEAD_H)).astimezone(ET).date()
-    while day.month == month and (own or day.day <= 7):
+    while day.month == month:
         t = _slot_time(day)
         if day.weekday() not in pd and t >= now + dt.timedelta(hours=LEAD_H) and _key(t) not in taken: return [t]
         day += dt.timedelta(days=1)
     return []
 
 def long_left_over(mk, eps=None, now=None):
-    """What month mk lost and did not make up: its lost places, no more than its count was short of its maximum."""
+    """What month mk lost and did not make up: its lost places (P2: and its days missed) and its carry not made, no more than its count (with that carry) was short of its maximum."""
     from whatifs import governor as G
-    eps = store().rows("Episodes") if eps is None else eps
+    eps = store().rows("Episodes") if eps is None else eps; l = carried(mk)[1]
     went = sum(1 for es in _by_slot(eps, mk).values() if any(str(x.get("status") or "").upper() not in MADE_LONG_BAD + ("HOLD_QC",) for x in es))
-    return min(long_lost(mk, eps, now or now_utc()), max(0, G.max_long_videos() - went))
+    return min(long_lost(mk, eps, now or now_utc()) + l, max(0, _target(mk, eps, G.max_long_videos()) + l - went))      # P2 (job 26): a carry not made is carried again
 
 # ------------------------------------------------------------------ the month's turn
 def turn(now=None):

@@ -59,10 +59,10 @@ def test_the_cadence_and_the_slot_picker_ask_the_make_up():
 def test_the_months_turn_carries_what_was_lost_only_when_the_new_months_money_holds_it_with_one_line(plan):
     shorts(*[(f"2026-12-{d:02d} 12:00", True) for d in (1, 3, 5, 8, 10, 13, 15, 18, 20, 22)], *[(f"2026-12-{d:02d} 18:00", False) for d in (2, 9, 16)])
     jan = T("2027-01-02 12:00")
-    assert MU.turn(jan) == (2, 0) and core.S("MAKEUP_CARRY") == "2027-01:2:0"          # 3 lost, the month 2 short of 12: 2 carried
+    assert MU.turn(jan)[0] == 2 and core.S("MAKEUP_CARRY").startswith("2027-01:2:")    # 3 lost, the month 2 short of 12: 2 carried (P2: this fixture's December has no long video - its days are P2's)
     told = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]
     assert len(told) == 1 and "2 Shorts" in told[0]["text"]
-    assert MU.turn(jan) == (2, 0) and len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]) == 1      # once a month
+    assert MU.turn(jan)[0] == 2 and len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]) == 1      # once a month (P2: the long part is P2's)
     assert MU.short_terms(jan, 3, 12, 0)[1] == 14                                     # the month's count carries them on top
     shorts(*[(f"2027-01-0{d} 12:00", True) for d in (1, 2, 3, 5)])
     assert MU.short_terms(T("2027-01-10 12:00"), 3, 12, 4)[1] == 14                   # P1 (job 26): carried until made - not only through the first week
@@ -107,4 +107,4 @@ def test_a_carried_long_video_is_made_in_the_new_months_first_week(plan, monkeyp
     assert MU.turn(jan) == (0, 1) and "1 long video" in [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"][0]["text"]
     assert MU.long_slots(now=jan) == [T("2027-01-03 15:00")]                          # Sunday of the first week (January has five Saturdays: they are its own)
     assert MU.long_room(now=jan) == 1
-    late = T("2027-01-09 12:00"); assert MU.long_slots(now=late) == [] and MU.long_room(now=late) == 0      # not made in the first week: not carried further
+    late = T("2027-01-09 12:00"); assert MU.long_slots(now=late) == [T("2027-01-10 15:00")] and MU.long_room(now=late) == 1      # P2 (job 26): not made in the first week - still owed until made
