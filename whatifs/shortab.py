@@ -292,7 +292,7 @@ def plan(sc, tl, fmt):
     sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
             "sounds": sounds,      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
-            "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
+            "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)},      # STAGE 1 D9: a form may name its own place (D)
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
             "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
