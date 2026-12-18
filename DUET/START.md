@@ -962,3 +962,44 @@ when it could not look, and behaviour changed without a test that would fail if 
 
 ORDER AND STOP: A, then B, then C, then D. Push the report after each part. If your meter reaches USD 490, or 24 Dec 12:00 UTC
 comes, push what stands with a last line saying what was not reached.
+
+## JOB 26 - THE MENDS, TYPED TEST-FIRST: EVERY REMAINING TASK OF THE FIX LIST, ON ITS OWN BRANCH (written by the desk, 18 Dec 2026 02:40 UTC)
+THE OWNER'S WORDS: "I keep seeing many production flaws. Please ensure we are tight and strict there" (17 Dec). "please dont let my
+api or duet credits lapse, they are freebies, make the best use of them" (18 Dec). "find anything anmywhere we can use or leverage
+and not dumbly waste here building or imagining them and having them checked and tested and all" (18 Dec) - so THIS JOB MENDS ONLY
+CODE THE PIPELINE ALREADY RUNS; it builds no new part.
+YOUR CREDIT: read your meter first; it is shared with job 25. This week's credit may be used up to USD 490 of the 500; at USD 490
+push what stands and stop. Never past it. End this job by 24 Dec 12:00 UTC at the latest.
+HARD RULES: work only on branch duet/mends-26, created from branch mends-18dec (commit 8054dba; six tasks are already typed there:
+T6, T8, T9 with T9b, T21, T14). NEVER open a pull request (one costs a paid check), never push to main or to mends-18dec, never
+start a workflow, never make a real paid or live call (offline, fake mode only), never read or print a secret, nothing of this repo
+goes to an outside service, nothing deleted.
+THE PLAN: DUET/JOB26/PLAN_MENDS_18DEC.md on branch duet-jobs. READ IT WHOLE FIRST. THE BLOCK "DESK RULINGS" AT ITS END OVERRIDES THE
+TASK BODIES ABOVE IT. Beside it: OWNER_ACTIONS_OPEN_18DEC.md (the fixture of T28: his 45 open cards), MENDS_READER2_T21_T14.md
+(T21b and T14b), MENDS_TYPIST1_T6_T8_T9.md (what is typed, its three notes "for the reviewer first", and R-c),
+DATED_ITEMS_CODE_18DEC.md (the reading behind P1-P6).
+HOW EACH TASK IS TYPED: (1) its red tests first - run them and SEE them fail on the code as it is; quote the failing line in the
+report; (2) the least change that turns them green - nothing beside it touched, nothing renamed, no tidy-up; (3) the pins the plan
+names for that task re-run, and every test file that holds the text of a line you touched (this repo's tests pin the source text of
+calls and the workflows' numbers: grep tests/ before changing any line); (4) ONE commit a task, its message starting with the
+task's id; push after each task. A task whose plan line and the code disagree, or that needs more than the plan says: STOP THAT
+TASK, write what you found with file:line, and go on to the next - never improvise a design. Three tries a fault at most.
+THE ORDER: T0 first, alone. Then the plan's lanes, one task at a time (lane A, then B, then C), then SERIAL in the plan's order.
+NOT IN THIS JOB: T6, T8, T9, T21, T14 (typed); T13, T24b, T26 and P6b (they wait for the design and for the owner's eye on the
+samples). T27 (his one money tap): its figures changed on 18 Dec - Rs 20,000 a month including his Google plan - and come as
+DUET/JOB26/TAP_FIGURES.md on duet-jobs. If that file is there when you reach T27, type T27 from the plan with those figures in place
+of every Rs 10,000 / 9,875 / 15,000 / 14,875; if it is not, SKIP T27, say so, and type T28 and "T5d again" where their own tests
+allow without it.
+ADDED TASKS, after the serial list: T21b and T14b (the plan's last rulings and MENDS_READER2_T21_T14.md). Then R-c
+(MENDS_TYPIST1_T6_T8_T9.md: a Short given up after its hand-over failed, or after a Remake, is not counted as lost by the make-up
+road): write its short design first in the report (the rule, the cells, the tests) and type it only if it stays under about 60
+lines of product code. Then the three notes "for the reviewer first" of that file: a red test each if the fault is real, the mend
+if it is under 10 lines.
+WORDS FOR HIS EYES (cards, messages, the dashboard): plain; never "posted only if it passes" - say how the step is made right; no
+count of failures; no line whose date has passed or whose matter is settled.
+AT THE END: the whole suite once (python -m pytest tests -q), its last line quoted; then every other step of
+.github/workflows/checks.yml run by its own command (the plan guard, the dashboard step, the free rehearsal). A red there is a
+finding with its cause; mend it if the cause is your change.
+REPORT: DUET/REPORT_JOB_26.md on your branch, PUSHED AFTER EACH TASK: the task, its commit, the red line seen, the green line, the
+pins re-run, what was not done and why. Say for every claim whether you RAN it, READ it or INFERRED it.
+STOP: USD 490 on the meter, or 24 Dec 12:00 UTC - push what stands with a last line saying what was not reached.
