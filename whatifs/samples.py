@@ -3,21 +3,19 @@ import hashlib, io, json, os, re, sys, zipfile
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 import requests
-from whatifs import core
+from whatifs import core, samplekinds as SK
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE_EP = "SMP"                    # Cost_Log episode id SMP<run id> (never "SP...": specials.spent_this_month counts those as specials)
 RUN1_MOST_INR = 300.0                # run 1 (r1s1 + r1s2) of EVERY card together (D:136; ruling R4)
 BOTH_MOST_INR = 500.0                # run 1 and run 2 of every card together
 USD_INR_FLOOR = 99.0                 # a row counts at the higher of the live USD_INR cell and this (core.DEFAULTS["USD_INR"])
-BOUND_USD = {"pic_google": 0.10, "pic_plain": 0.003, "clip_768_5s": 0.175, "clip_480_5s": 0.10, "voice_el_v4": 0.04, "voice_el_turbo": 0.02,
-             "voice_google": 0.05, "music_1min": 0.6, "clip_happywan_480_5s": 0.25,
-             "clip_h3max_768_5s": 0.45, "clip_muse_720_5s": 0.40}      # the most one call can cost (plan H, ruling R12; the maker gets them only from gate.json)
+BOUND_USD = {k: v["bound"] for k, v in SK.KINDS.items()}      # the most one call of each kind can cost: main's one table (R13 (2), R14 (3))
 COUNT_AT = {"asked": "bound", "unsettled": "bound", "paid": "usd", "over": "usd", "failed": None, "refused": None, "clock": None, "held": None}
 RUN1 = ("r1s1", "r1s2")
-STAGE1_KEYS = ("sheet_B", "sheet_A", "V1.fig1", "V1.fig2", "V1.plain1", "V1.plain2", "V2.fig1", "V2.fig2", "V2.plain1", "V2.plain2",
-               "V3.fig1", "V3.fig2", "M.fig1", "M.fig2")
-CARD_MOST_BYTES, MOST_TRIES, WORKFLOW = 8000, 3, "sample.yml"
+STEPS = ("r1s1", "r1s2", "r2")       # in order: a card's prev_runs are runs of an EARLIER step of the same card
+PAID = ("paid", "over")              # a row whose file was bought
+CARD_MOST_BYTES, MOST_ITEMS, TEXT_MOST, VOICE_TEXT_MOST, MOST_TRIES, WORKFLOW = 24000, 40, 900, 500, 3, "sample.yml"      # a voice's bound holds to 500 characters
 NO_LINK = ("http", "youtube.com", "youtu.be")
 API = "https://api.github.com"
 WRITES = {"gate": [("POST", "oauth2.googleapis.com", r"/token")],
@@ -30,21 +28,38 @@ class Refused(Exception):
     """A run that cannot be counted, or a card or step that fails its check: nothing is asked."""
 
 
-# ------------------------------------------------------------------ the card (plan section 4)
-def _text(most): return lambda v: isinstance(v, str) and len(v) <= most
-def _texts(n, most): return lambda v: isinstance(v, list) and len(v) == n and all(_text(most)(x) for x in v)
-def _named(names, most): return lambda v: isinstance(v, dict) and set(v) == set(names) and all(_text(most)(x) for x in v.values())
-def _opening(v):
-    return (isinstance(v, dict) and set(v) == {"id", "figure_shots", "plain_shots", "title"} and isinstance(v["id"], str)
-            and bool(re.fullmatch(r"[a-z0-9-]{1,40}", v["id"])) and _texts(2, 400)(v["figure_shots"]) and _texts(2, 400)(v["plain_shots"]) and _text(60)(v["title"]))
-def _retry(v): return isinstance(v, list) and len(v) <= 8 and len(set(map(str, v))) == len(v) and all(k in STAGE1_KEYS for k in v)
-R1S1 = {"looks": _named(("A", "B"), 400), "sheet": _text(600), "figure": _text(400), "opening": _opening}
-FIELDS = {"r1s1": R1S1, "r1s2": dict(R1S1, voice_text=_text(500), voices=_named(("el1", "el2", "google"), 40), clip_prompts=_named(("V1", "V2"), 300),
-                                     music=_text(300), retry=_retry)}
+# ------------------------------------------------------------------ the card: the list of purchases (R13 (1), M0 v3 T-A)
+def _item_problems(n, it, seen, known):
+    """One item's problems. `seen` = {key: kind} of the card's earlier items; `known` = {key: "<run>/<key>.<ext>"} of the prev runs (None: not checked)."""
+    if not isinstance(it, dict): return [f"item {n}: not an object"]
+    key = it.get("key"); q = f"item {n} ({key!r})"; p = [f"{q}: missing: {k}" for k in ("key", "kind", "text") if k not in it]
+    p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice"})]
+    if not (isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9._#-]{1,40}", key)): p.append(f"{q}: key: 1-40 of A-Z a-z 0-9 . _ # -")
+    elif key in seen: p.append(f"{q}: key used twice")
+    elif not re.fullmatch(r"[^#]+(#[0-9]+)?", key): p.append(f"{q}: key: at most one #n, at its end")
+    elif "#" in key and not 1 <= int(key.split("#")[1]) <= MOST_TRIES: p.append(f"{q}: try {int(key.split('#')[1])} is past {MOST_TRIES}")
+    kind = it.get("kind"); k = SK.KINDS.get(kind) if isinstance(kind, str) else None
+    if k is None: return p + [f"{q}: kind {kind!r} is not one main buys"]
+    most = VOICE_TEXT_MOST if k["voice"] else TEXT_MOST
+    if not (isinstance(it.get("text"), str) and 1 <= len(it["text"]) <= most): p.append(f"{q}: text: 1-{most} characters")
+    refs, start = it.get("refs", []), it.get("start")
+    if not (isinstance(refs, list) and all(isinstance(r, str) for r in refs) and len(set(refs)) == len(refs)): return p + [f"{q}: refs: a list of keys"]
+    if len(refs) > k["max_refs"]: p.append(f"{q}: refs: {len(refs)} past {kind}'s {k['max_refs']}")
+    if "start" in it and not k["start"]: p.append(f"{q}: start: {kind} takes no first frame")
+    elif "start" in it and not isinstance(start, str): p.append(f"{q}: start: one key")
+    if "voice" in it and not k["voice"]: p.append(f"{q}: voice: {kind} speaks no voice")
+    elif "voice" in it and not (isinstance(it["voice"], str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,40}", it["voice"])): p.append(f"{q}: voice: 1-40 of A-Z a-z 0-9 space . _ -")
+    if known is None: return p
+    for s in refs + ([start] if isinstance(start, str) and k["start"] else []):
+        if k["ext"] == "mp4" and s not in known: p.append(f"{q}: {s!r} is no picture an earlier run bought (a clip moves only a picture already seen, R5)")
+        elif s not in seen and s not in known: p.append(f"{q}: {s!r} is no earlier item of this card nor a file an earlier run bought")
+        elif not (str(known[s]).endswith(".png") if s in known else SK.KINDS.get(seen[s], {}).get("ext") == "png"): p.append(f"{q}: {s!r} is no picture")
+    return p
 
 
-def check_card(card, tries=None):
-    """The card's problems ([] = whole). `card` is the file's bytes (a dict is dumped as written); `tries` = {stage-1 key: tries made} from earlier ledgers."""
+def check_card(card, known=None):
+    """The card's problems ([] = whole). `card` is the file's bytes (a dict is dumped as written); `known` = {key: "<run>/<key>.<ext>"}: what the card's
+    prev runs bought (GATE hands it; None = the references are not checked against earlier runs)."""
     raw = card if isinstance(card, bytes) else (card if isinstance(card, str) else json.dumps(card, indent=1, ensure_ascii=False)).encode("utf-8")
     p = []
     if len(raw) > CARD_MOST_BYTES: p.append(f"the card is {len(raw)} bytes (at most {CARD_MOST_BYTES})")
@@ -54,18 +69,20 @@ def check_card(card, tries=None):
     except ValueError: return p + ["the card is not JSON"]
     if not isinstance(c, dict): return p + ["the card is not a JSON object"]
     step = c.get("step")
-    if step == "r2": return p + ["step r2: its card is typed with run 2 (plan S8); refused until then"]
-    if step not in FIELDS: return p + [f"step {step!r} is not r1s1 or r1s2"]
-    want = {"card_id", "step", "prev_runs"} | set(FIELDS[step])
-    p += [f"missing: {k}" for k in sorted(want - set(c))] + [f"not a field of {step}: {k}" for k in sorted(set(c) - want)]
+    if step not in STEPS: return p + [f"step {step!r} is not r1s1, r1s2 or r2"]
+    want = {"card_id", "step", "prev_runs", "items"}
+    p += [f"missing: {k}" for k in sorted(want - set(c))] + [f"not a field of the card: {k}" for k in sorted(set(c) - want)]
     if not (isinstance(c.get("card_id"), str) and re.fullmatch(r"[a-z0-9-]{4,40}", c["card_id"])): p.append("card_id: 4-40 of a-z, 0-9, -")
     pr = c.get("prev_runs")
     if step == "r1s1" and pr != []: p.append("prev_runs: [] for r1s1")
     if step != "r1s1" and not (isinstance(pr, list) and 1 <= len(pr) <= 3 and all(isinstance(x, str) and re.fullmatch(r"[0-9]{1,20}", x) for x in pr)):
-        p.append("prev_runs: 1-3 run ids (digits) of this card's previous step")
-    p += [f"{k}: wrong shape or too long" for k, ok in FIELDS[step].items() if k in c and not ok(c[k])]
-    if isinstance(c.get("retry"), list):
-        p += [f"retry {k}: try {(tries or {}).get(k, 0) + 1} is past {MOST_TRIES}" for k in c["retry"] if (tries or {}).get(k, 0) + 1 > MOST_TRIES]
+        p.append("prev_runs: 1-3 run ids (digits) of this card's earlier steps")
+    items = c.get("items")
+    if "items" in c and not (isinstance(items, list) and 1 <= len(items) <= MOST_ITEMS): return p + [f"items: 1-{MOST_ITEMS} purchases"]
+    seen = {}
+    for n, it in enumerate(items or [], 1):
+        p += _item_problems(n, it, seen, known)
+        if isinstance(it, dict) and isinstance(it.get("key"), str): seen.setdefault(it["key"], it["kind"] if isinstance(it.get("kind"), str) else None)
     return p
 
 
@@ -156,15 +173,16 @@ def ceiling(step, past, room):
     return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1] if step in RUN1 else [])))
 
 
-def _asked(past, card_id, steps):
-    """[(key, try)] the ledgers of this card's earlier runs of these steps asked (asked, unsettled, paid, over)."""
-    return [(r["key"], int(r.get("try") or 1)) for v in past.values() if v["card_id"] == card_id and v["step"] in steps
-            for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state"))]
-
-
 def held(past, card_id, step):
-    """The purchases ("key#try") an earlier run of the same card and step already asked: the maker never asks them again."""
-    return sorted({f"{k}#{t}" for k, t in _asked(past, card_id, (step,))})
+    """The keys an earlier run of the same card and step already asked (asked, unsettled, paid, over): BUY never asks them again (a retry is a new key "#n")."""
+    return sorted({str(r["key"]) for v in past.values() if v["card_id"] == card_id and v["step"] == step
+                   for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state"))})
+
+
+def _known(rid, ledger):
+    """{key: "<run>/<key>.<ext>"} of the files a prev run's ledger holds as bought."""
+    return {str(r["key"]): f"{rid}/{r['key']}.{SK.KINDS[r['kind']]['ext']}" for r in (ledger or {}).get("rows") or []
+            if r.get("state") in PAID and r.get("kind") in SK.KINDS}
 
 
 def _outputs(**kv):
@@ -197,24 +215,24 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
         api = api or _hub(); past = past_spend(api, core.store().rows("Cost_Log"), this_run)
         if any(v["card_hash"] and v["card_hash"] != h for v in past.values() if v["card_id"] == cid and v["step"] == step):
             raise Refused(f"card {cid} {step} was run with other words: give changed words a new card_id")
-        tries = {}
-        for k, t in _asked(past, cid, RUN1): tries[k] = max(tries.get(k, 0), t)
-        probs = check_card(raw, tries)
-        if probs: raise Refused("the card: " + "; ".join(probs[:5]))
-        prev = []
+        prev, known = [], {}
         for rid in c["prev_runs"]:
             v = past.get(rid)
-            if not v or v["card_id"] != cid or v["step"] != "r1s1" or not (v["facts"]["ledger"] or v["facts"]["roles"]):
-                raise Refused(f"run {rid} is no stage-1 run of card {cid} that bought anything")
+            if not v or v["card_id"] != cid or v["step"] not in STEPS[:STEPS.index(step)] or not (v["facts"]["ledger"] or v["facts"]["roles"]):
+                raise Refused(f"run {rid} is no earlier-step run of card {cid} that bought anything")
             if not v["facts"]["full"]: raise Refused(f"the pictures of run {rid} are gone (kept 3 days)")
-            prev.append((rid, v["facts"]["full"]))
+            prev.append((rid, v["facts"]["full"])); known.update(_known(rid, v["facts"]["ledger"]))
+        before = STEPS[STEPS.index(step) - 1]
+        if step != "r1s1" and before not in {past[rid]["step"] for rid, _ in prev}: raise Refused(f"step {step} of card {cid} before {before} is counted")
+        probs = check_card(raw, known)
+        if probs: raise Refused("the card: " + "; ".join(probs[:5]))
     except Refused as e: return no(str(e))
     from whatifs import governor
     ceil = ceiling(step, past, governor.remaining_inr())      # never past the month's room under his cap
     if ceil <= 0: return no("no money is left under the stops")
     for rid, art in prev: _unzip(api.files(art["id"]), os.path.join(out_dir, "prev", rid))
     g = {"run_id": this_run, "card_id": cid, "step": step, "card_hash": h, "ceiling_inr": round(ceil, 2), "usd_inr": _rate(core.S("USD_INR", float)),
-         "bounds": dict(BOUND_USD), "held": held(past, cid, step), "prev_runs": [rid for rid, _ in prev]}
+         "bounds": dict(BOUND_USD), "held": held(past, cid, step), "prev_runs": [rid for rid, _ in prev], "known": known}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "gate.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(g, f, indent=1)
     _outputs(go="true", step=step, prev="true" if prev else "false")
@@ -225,18 +243,17 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
 # ------------------------------------------------------------------ BOOK and SEND
 def book(ledgers, cost=None):
     """BOOK: each counted ledger row whose purchase has no Cost_Log row yet (R1: a key is booked once; a BOOK that died partway is finished by
-    the next) - asked and unsettled at the bound (basis "bound"), paid and over at the measure. A dry ledger books nothing. Returns the rows booked."""
+    the next) - asked and unsettled at the bound (basis "bound"), paid and over at the measure, under the provider main's table names. Returns the rows booked."""
     cost = cost or core.cost
     have = {(str(r.get("episode_id")), str(r.get("role"))) for r in core.store().rows("Cost_Log")}
     n = 0
     for L in ledgers:
-        if L.get("dry"): print("dry ledger: nothing booked"); continue
         ep = f"{SAMPLE_EP}{L['run_id']}"
         for r in L.get("rows") or []:
             if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {r.get('key')!r}: unknown state {r.get('state')!r}")
-            at = COUNT_AT[r["state"]]; role = f"sample:{L['card_id']}:{L['step']}:{r['key']}#{int(r.get('try') or 1)}"
+            at = COUNT_AT[r["state"]]; role = f"sample:{L['card_id']}:{L['step']}:{r['key']}"
             if not at or (ep, role) in have: continue
-            cost(f"sample_{r['kind']}", "google" if r["kind"] in ("pic_google", "voice_google") else "fal", 1, float(r["bound_usd"] if at == "bound" else r["usd"]),
+            cost(f"sample_{r['kind']}", SK.KINDS[r["kind"]]["provider"], 1, float(r["bound_usd"] if at == "bound" else r["usd"]),
                  episode=ep, role=role, basis="bound" if at == "bound" else "measured", model=str(r.get("model") or ""))
             have.add((ep, role)); n += 1
     core.flush_costs()
