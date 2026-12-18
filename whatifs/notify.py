@@ -746,7 +746,7 @@ def _deliver_now(row):
         from whatifs import wa as WA
         if hasattr(WA, "send_action"): WA.send_action(row)
     except Exception: pass
-    st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()})
+    st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
     return sent
 
 
