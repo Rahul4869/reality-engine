@@ -350,6 +350,7 @@ def test_a_stop_after_the_first_part_always_sets_the_measured_rate_and_says_so(s
 def test_cases_that_cannot_fill_the_film_after_the_voice_is_bought_say_so(setting, monkeypatch, tmp_path):
     """SILENTFAIL_MG_D 2: the whole voice is bought, the layout finds no film - a WARN line with the numbers, never a silent ok False."""
     monkeypatch.setattr(SPO, "layout", lambda *a, **k: None)
+    monkeypatch.setattr(SPO, "fills", lambda *a, **k: True)                  # T10 (job 26): the free layout check would stop it before the voice (its own test: test_m_t10_free_first.py); this test is the voice-bought road
     r, said, warns = _bought(monkeypatch, tmp_path, setting, 3.4, thin=False)
     assert r["ok"] is False and r["why"].startswith("the cases cannot fill the film (") and len(said) == 2 * len(SPO.month_cases()), r
     assert any("stopped after its voice was bought: the cases cannot fill the film (" in w for w in warns), warns

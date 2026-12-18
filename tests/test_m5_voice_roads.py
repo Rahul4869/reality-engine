@@ -40,7 +40,8 @@ def _waits_on(ep, spy):
 def test_open_retry_voice_failure_keeps_the_shortened_script(monkeypatch):
     """Held for short_open alone; the writer shortens the opening line and the road's voice fails its first try: the Short waits for its voice on the
     SHORTENED line (never the line the gate held), no picture paid."""
-    from whatifs import shorts2 as SH, fakes as FK
+    from whatifs import shorts2 as SH, fakes as FK, shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold this script before any voice (its own tests: test_m_t10_free_first.py); this test is about the road's voice
     first = json.loads(FK.fake_reply("short_script", f"PREMISE: {MOON}\nSHORT FORMAT: S1\n"))
     first["beats"][0]["line"] = "Tonight your moon quietly changed its mind about you and told nobody. You reach out, and it answers a moment late."
     spy = _short(monkeypatch, first, fixes=[first], mends=[first], fmt="S1"); core.set_setting("SHORT_OPEN_RETRY_ON", "TRUE")
@@ -57,8 +58,9 @@ def test_open_retry_voice_failure_keeps_the_shortened_script(monkeypatch):
 def test_gate_mend_voice_failure_keeps_its_script(monkeypatch):
     """Held for short_story; the writer mends exactly that and the road's voice fails its first try: the Short waits for its voice on the MENDED
     script (its scene shows the subject), never the held one, no picture paid."""
-    from whatifs import shorts2 as SH
+    from whatifs import shorts2 as SH, shorthook as SHH
     from tests.test_qc_mend_15dec import OFF
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold this script before any voice (its own tests: test_m_t10_free_first.py); this test is about the road's voice
     want = _a()["beats"][0]["picture"]                                                       # read before the harness plants the held script as the writer's
     spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a(mark="mend")]); _road_voice_fails(monkeypatch, spy); ep = _ep()
     r = SH.run(force=True, now=T0)
