@@ -231,6 +231,9 @@ def shape_report(sc, fmt, units=None, plan=None):
         cap = plan.get("captions") or {}
         if not cap.get("on"): p.append("the captions are off")
         elif float(cap.get("margin") or 0) < CAPTION_MIN - 1e-9: p.append(f"the captions sit at {float(cap.get('margin') or 0):.0%} of the height, under the platform's buttons (at least {CAPTION_MIN:.0%})")
+        from whatifs import shortab as AB
+        pace = AB.pace_report(plan, fmt)                         # STAGE 1 D6: a form with a pace of its own (D) - its shots at the film judge's code numbers, a shot in four explaining
+        if "na" not in pace: p.extend(pace["problems"])
     return {"seconds": None if sec is None else round(sec, 1), "band": (lo, hi), "words": words, "asks": asks, "handback": back, "problems": p[:8]}
 
 # ------------------------------------------------------------------ the writers' one fix: everything a rewrite can repair, named

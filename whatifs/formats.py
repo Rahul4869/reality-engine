@@ -343,6 +343,7 @@ SHORTS = {
     # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
     "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
           "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
+          "pace": {"median_s": (1.3, 1.9), "longest_s": 6.7, "first_s": 2.8, "last_s": 4.1, "third_per_10s": 3.5, "explain": 0.25},      # D6: the code numbers the film judge reads on the finished file, held on the PLAN before any picture is paid (shortab.pace_report) - never fitted
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
 # UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first

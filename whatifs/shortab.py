@@ -11,7 +11,7 @@
 # captions), a music bed made by code with an accent on every scene change - and four checks that read the MADE file (the type's height, the
 # first three seconds moving, the scene count, the bed under the voice) beside one on the script (every scene follows from the title's question).
 from __future__ import annotations
-import math, os, re, subprocess
+import math, os, re, statistics, subprocess
 import numpy as np
 from whatifs import formats as FMT
 from whatifs.core import S, channel_name
@@ -268,10 +268,12 @@ def plan(sc, tl, fmt):
         a, b = spans[i - 1][1], spans[i][0]
         if 0 <= a < len(units) and 0 <= b < len(units): edges.append(round((float(units[a]["end"]) + float(units[b]["start"])) / 2, 2))
         else: edges.append(round(total * i / max(1, len(beats)), 2))
-    back = float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S
+    kind_s = LK.clip_s() if fmt == "D" else 0.0      # STAGE 1 D6: a form-D clip is its KIND's own seconds (cell SHORT_CLIP_KIND), never the clip market's
+    back = kind_s or (float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S)
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
     rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at) for i in range(len(edges))]
-    def bought(i): return float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S
+    def bought(i): return kind_s or (float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S)
+    def covered(i): return not kind_s or rows[i][1] - rows[i][0] <= kind_s * SEAT.STRETCH_MAX + 1e-6      # D6: a clip of a fixed length is planned only where it covers its scene (played at most STRETCH_MAX slower); the first scene's is always paid
     from whatifs import governor as G
     paid, spent, budget, order = {0}, bought(0) if rows else 0.0, max(0.0, G.short_clip_s_max()), []      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds while the month's gap is bridged past its reserve; the first scene's clip is always paid
     for m in range(2, len(rows) + 1):
@@ -279,7 +281,7 @@ def plan(sc, tl, fmt):
             x = int(round(j * len(rows) / m))
             if 0 < x < len(rows) and x not in order: order.append(x)
     for x in order:
-        if spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
+        if covered(x) and spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
     shots, stills = [], 0
     for i, (a, e) in enumerate(rows):
         if e - a < 0.05: continue
@@ -287,7 +289,7 @@ def plan(sc, tl, fmt):
         base = {"i": len(shots), "beat": i, "scene": i, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
-        if i in paid: n = CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
+        if i in paid: n = kind_s or CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[stills % len(SEAT.STILL_MOVES)], buy=0, slow=1.0)); stills += 1
     if shots:
         ln = total - shots[-1]["end"]
@@ -295,7 +297,7 @@ def plan(sc, tl, fmt):
                       "picture": shots[0]["picture"], "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "label": shots[-1]["label"], "role": shots[-1]["role"],
                       "slow": round(max(1.0, ln / max(0.1, min(ln, float(shots[0]["buy"] or 1)))), 4)})
     scenes = [{"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"]} for s in shots if s.get("src") != "loop"]
-    sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views
+    sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = paced(shots, fmt, total) if f.get("pace") else views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views (D6: a form with a pace of its own - at that pace)
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
             "sounds": sounds,      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
             "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)},      # STAGE 1 D9: a form may name its own place (D)
@@ -308,16 +310,17 @@ def plan(sc, tl, fmt):
 VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
 VIEW_ZOOM_MAX = 1.6
 
-def views(shots):
+def views(shots, step=None):
     """UPDATE 1 U17 (SHORT_VIEW_S): the winners show a new view every 1.2 to 2 s, a scenes Short one picture a scene (3 to 4 s). A scene longer than
     1.2 x SHORT_VIEW_S is cut into views of about that length, each the SAME picture or clip in a new framing (src 'same', part 1, 2..., `of` = its
     scene's first view): a moving still's later view is its picture punched in (detail) under the other library move, a clip's later view the clip
     running on, cropped closer. Nothing is bought: no new picture, no new clip (scene_s keeps the clip the scene buys). 0 = one view a scene."""
     from whatifs.org import shortseat as SEAT
-    step = S("SHORT_VIEW_S", float)
-    if step <= 0: return shots
-    from whatifs import coldstart as COLD
-    if COLD.mode() == "pace": step = min(step, COLD.PACE_VIEW_S)      # 13 Dec ruling: cold start's PACE reading - a new view every 1.5 s
+    if step is None:                                                # STAGE 1 D6: a form with a pace of its own names its step (paced); the cell and the cold start are no part of it
+        step = S("SHORT_VIEW_S", float)
+        if step <= 0: return shots
+        from whatifs import coldstart as COLD
+        if COLD.mode() == "pace": step = min(step, COLD.PACE_VIEW_S)      # 13 Dec ruling: cold start's PACE reading - a new view every 1.5 s
     out = []
     for s in shots:
         a0, L = float(s["start"]), float(s["end"]) - float(s["start"])
@@ -333,6 +336,46 @@ def views(shots):
                 else: v["zoom"] = round(min(VIEW_ZOOM_MAX, 1.0 + VIEW_ZOOM_STEP * q), 2)
             out.append(v)
     return out
+
+
+def paced(shots, fmt, total):
+    """STAGE 1 D6: THE VIEWS OF A FORM WITH A PACE OF ITS OWN (its row's `pace`: form D). The scenes are cut into views (views) at a step taken from
+    the top of the pace's median band down, a tenth of a second at a time, and the first plan that meets the pace's numbers (pace_report) is the
+    plan; none does = the top step's plan, and the short gate says what is missing before any picture is paid (short_shape). Nothing is bought."""
+    lo, hi = FMT.SHORTS[fmt]["pace"]["median_s"]; first = None
+    for k in range(int(round((hi - lo) * 10)) + 1):
+        v = views(shots, step=round(hi - 0.1 * k, 2)); first = first or v
+        if pace_report({"shots": v, "seconds": total}, fmt)["in_pace"]: return v
+    return first
+
+
+def explains(shot):
+    """STAGE 1 D6: does this shot EXPLAIN what is said under it, as far as code can RECOGNISE it - its picture names a thing its own line names (a
+    content word of both), or it shows the thing alone, no person in the picture (form D's mark `figure` False, looks.shows_figure)."""
+    return shot.get("figure") is False or bool(_content(shot.get("picture")) & _content(shot.get("said")))
+
+
+def pace_report(pl, fmt):
+    """STAGE 1 D6: THE PACE OF A PLAN, before any money - the code numbers the film judge reads on the finished file (its median shot, its longest,
+    its first change, its last shot, the changes per 10 s in every third), read here on the plan's shots (a view is a shot: a new framing), and the
+    share of the told shots that explain what is said (explains; the loop is no told shot). {shots, per_60s, median_s, longest_s, first_s, last_s,
+    thirds, explain, in_pace, problems}; {'na': why} for a form without a pace of its own. The numbers are the row's `pace`: never fitted."""
+    pc = (FMT.SHORTS.get(str(fmt)) or {}).get("pace")
+    if not pc: return {"na": f"format {fmt} has no pace of its own"}
+    shots = [s for s in (pl or {}).get("shots") or [] if isinstance(s, dict)]; dur = float((pl or {}).get("seconds") or (shots[-1].get("end") if shots else 0) or 0)
+    if not shots or dur <= 0: return {"shots": 0, "per_60s": 0.0, "median_s": 0.0, "longest_s": 0.0, "first_s": 0.0, "last_s": 0.0, "thirds": [], "explain": 0.0, "in_pace": False, "problems": ["there is no picture plan"]}
+    cuts = [float(s["start"]) for s in shots[1:] if 0.05 < float(s["start"]) < dur - 0.05]; edges = [0.0] + cuts + [dur]; ln = [b - a for a, b in zip(edges, edges[1:])]
+    third = dur / 3.0; rates = [round(10.0 * sum(1 for c in cuts if i * third <= c < (i + 1) * third) / third, 2) for i in range(3)]
+    med, longest, first, last = (round(x, 2) for x in (statistics.median(ln), max(ln), cuts[0] if cuts else dur, ln[-1])); (lo, hi), p = pc["median_s"], []
+    if not lo <= med <= hi: p.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
+    if longest > pc["longest_s"]: p.append(f"one shot stays {longest:g} s (at most {pc['longest_s']:g} s)")
+    if first > pc["first_s"]: p.append(f"the first change comes at {first:g} s (by {pc['first_s']:g} s)")
+    if last > pc["last_s"]: p.append(f"the last shot is {last:g} s long (at most {pc['last_s']:g} s)")
+    if min(rates) < pc["third_per_10s"]: p.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
+    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
+    if told and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):
+        p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
+    return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p}
 
 
 def moments(shots, fmt, total, subject=""):

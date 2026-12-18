@@ -24,7 +24,7 @@ SC = {"title": "You Have Sixty Seconds Before the Tornado", "subject": "a tornad
           ("count", "A ditch beside the road is better than any bridge.", "the man lying flat in a shallow ditch at the edge of an asphalt road", "10"),
           ("count", "At ten you lie flat, face down, with your hands over your head.", "the man lying face down in the ditch, hands over his head, grass pressed flat by wind", "10"),
           ("count", "The roar passes over you like a train that never ends.", "a shallow ditch at the edge of a road, dry leaves and small twigs streaming over it", "5"),
-          ("ending", "At zero it is gone, and you are the one who stayed low.", "the man sitting up in the ditch, the storm moving away behind him, low gold light", "0")])]}
+          ("ending", "At zero the tornado is gone, and you are the one who stayed low.", "the man sitting up in the ditch, the storm moving away behind him, low gold light", "0")])]}
 
 
 def _png(path, c=(230, 120, 30)):
