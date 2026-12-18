@@ -47,7 +47,9 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
     speaks. Returns the run's record, or None when the draft could not be kept (the Short then fails as before)."""
     ep = rec["id"]
     try:
-        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk)},
+        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
+                            "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
+                            "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
                            ensure_ascii=True, default=str)
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
         _put(dict(rec, status=VOICE_WAITING + " (voiced again first at the next run)", voice_tries=1, draft=draft))
@@ -1592,7 +1594,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
-    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite
+    except NewVoiceOnce as e: e.script = sc2; e.fallback = sc; raise      # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite; JOB 26 D2: the passing first version goes with it
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
     if not g2["ok"]:
@@ -1630,6 +1632,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     if not wait and not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
     if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
+    if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
+        for k_ in json.loads(wait["draft"]).get("spent") or []: {"open": _OPEN_RETRIED, "mend": _GATE_MENDED, "ear": _EAR_HEARD}[k_].add(ep)
     else:
         brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
         ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
@@ -1668,6 +1672,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
             _ROAD_S[ep] = time.monotonic() - t_road
+            fb_ = json.loads(wait["draft"]).get("fallback") if wait else None
+            if fb_ and not g["ok"]:                                  # JOB 26 D2: the ear's rule - a rewrite the gate holds = the passing first version is made (voiced again here)
+                log(f"Short {ep}: its ear rewrite was held by the short gate ({', '.join(f for f, _ in g['failed'])}) - the passing first version is voiced again and made", "WARN", ep)
+                sc = fb_; v, pl, g = _road_again(sc, ep, fmt, arch, hist, wd, topic, False, "voice_first")
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
