@@ -29,7 +29,7 @@ def test_c_a_short_kept_by_the_release_rule_is_unchanged_not_lost_and_made(plan)
     st = SP.kept_status("not every gate ran (short_look)"); assert st.startswith("HELD (")
     _row(st, made=True)
     r = core.store().rows("Specials")[-1]
-    assert SH._kept(r) and not SH._file_held(r) and MU.short_lost("2026-12") == 0 and MU.short_made("2026-12") == 1 and MU._made_first_week("2026-12") == 1
+    assert SH._kept(r) and not SH._file_held(r) and MU.short_lost("2026-12") == 0 and MU.short_made("2026-12") == 0 and MU._made_first_week("2026-12") == 1      # T5 (job 26, F68): not made in the make-up count either, as in the cadence (K3)
 
 
 @pytest.mark.parametrize("status,made", [("FILE_HELD (short_scenes, short_stranger)", True), ("HELD at the short gate", False)])

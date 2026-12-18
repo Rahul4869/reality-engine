@@ -658,11 +658,10 @@ def short_brief(key, hook="", avoid=(), title=""):
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
-    from whatifs.org.shortseat import LEAD_S, _wps
+    from whatifs.org.shortseat import _wps, hook_words
     lo, hi = short_len(key); wps = _wps(); by = S("SHORT_HOOK_BY_S", float)      # UPDATE 1 U12: SHORT_WPS
-    aim = min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int))      # UPDATE2 E2: the writer is told the aim (8); the gate keeps its own limit
-    hw = min(aim, max(1, int((by * 1.15 - LEAD_S) * wps)))      # JOB 5: the words the seat's own clock lets the hook have (shortseat.script_issues)
-    house = SHORT_HOUSE.format(hook=aim, by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
+    hw = hook_words()      # T2 (job 26): the ONE hook number (shortseat.hook_words) - the brief, the one fix and the offline writer read it
+    house = SHORT_HOUSE.format(hook=hw, by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     if hook and hook not in short_hooks(key): hook = short_hooks(key)[0]      # THIRD PR T9 (TO-c): a hook this format's writer cannot follow (verdict_first on A, B or C

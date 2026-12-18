@@ -150,7 +150,8 @@ def main():
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped)
+        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
+                          or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
     except Exception: pass
     try:

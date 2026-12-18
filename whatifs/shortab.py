@@ -1128,9 +1128,14 @@ def scenes_report(path, pl, fmt):
     raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
     cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
-    if found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
+    st = [float(s["start"]) for s in sc]      # T1 (job 26): every planned start has its cut; any other jump is named with its scene
+    miss = [(k + 2, x) for k, x in enumerate(ps) if not any(abs(c - x) <= 0.2 for c, _d in raw if c > 0.15)]
+    extra = [(c, max([k for k, x in enumerate(st) if x <= c] or [0]) + 1) for c in cuts if not any(abs(c - x) <= 0.2 for x in ps)]
+    for k, x in miss: p.append(f"scene {k} (planned at {x:g} s) is missing: no cut within 0.2 s of its start")
+    if extra: p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (" + ", ".join(f"an unplanned jump at {c:g} s inside scene {k}" for c, k in extra) + ")")
+    elif found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
     if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
-    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN}
+    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN, "missing": miss, "extra": extra}
 
 
 def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2))) if len(x) else 1e-6)), 1)

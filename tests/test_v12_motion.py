@@ -86,7 +86,7 @@ def test_the_offline_listing_says_what_each_row_says_about_its_licence(ladder):
     assert SC.fal_licence([HEY, OLD_LIVING]) == {HEY: "commercial", OLD_LIVING: ""}
 
 def test_the_living_tier_is_a_row_of_the_same_market(ladder, setting):
-    assert CL.ladder() and CL.living()["id"] == HEY == core.S("FAL_LIVING_MODEL") and G.living_usd_s() == 0.02
+    assert CL.ladder() and CL.living()["id"] == HEY == core.S("FAL_LIVING_MODEL") and G.living_usd_s() == 0.035
     setting("FAL_LIVING_MODEL", OLD_LIVING); assert CL.row(OLD_LIVING) is None and CL.living()["id"] == HEY      # a model outside the table (the research-only one): the hero's row, never that model
     setting("CLIP_MODELS", json.dumps(_rows(pix={"lic": "research"}))); setting("FAL_LIVING_MODEL", PIX); assert CL.living()["id"] == HEY      # a row that cannot be bought: the same
     setting("FAL_LIVING_MODEL", H3); assert CL.living()["id"] == H3 and G.living_usd_s() == 0.06                  # a row that can be bought is taken as the cell says
@@ -96,10 +96,10 @@ def test_the_living_tier_is_a_row_of_the_same_market(ladder, setting):
 def test_the_weekly_review_picks_the_living_model_by_the_same_rule_and_the_steward_switches(ladder, setting, monkeypatch):
     _quiet(monkeypatch); _december(monkeypatch); setting("FAL_LIVING_MODEL", PIX); setting("CLIP_MODELS", json.dumps(_rows(pix={"shape": "follows", "res": "360p"})))
     assert CL.choice(role="living")["row"]["id"] == HEY and CL.choice(role="hero")["row"]["id"] == HEY            # the same rule at the same line; a living model ranked far lower is replaced
-    out = CL.review(); assert out["living"] == HEY and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)
+    out = CL.review(); assert out["living"] == HEY and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)
     ch = [r for r in core.store().rows("Model_Changes") if r.get("role") == "living"]; assert len(ch) == 1 and ch[0]["to"] == HEY and "picked by value" in ch[0]["why"]
     n = len(core.store().rows("Model_Changes")); CL.review(); assert len(core.store().rows("Model_Changes")) == n      # nothing to switch: nothing written
-    setting("PRICE_LIVING_USD", "0.5"); CL.review(); assert float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)      # the price cell follows the row
+    setting("PRICE_LIVING_USD", "0.5"); CL.review(); assert float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)      # the price cell follows the row
     setting("MOTION_LADDER_ON", "FALSE"); setting("FAL_LIVING_MODEL", PIX); assert "living" not in CL.review() and core.S("FAL_LIVING_MODEL") == PIX      # the ladder off: the living cell is left alone
 
 def test_the_living_pick_never_goes_below_the_living_model_in_use(ladder, setting, monkeypatch):
@@ -138,14 +138,14 @@ def test_a_real_living_request_is_its_rows_request_at_its_rows_price(ladder, set
     MD.animate("https://img", pic, "P", str(tmp_path / "o.mp4"), "EPL4", hero=False, seconds=7.4)
     assert sent == [(HEY, CL.args(CL.row(HEY), "https://img", "P", 7.4))] and sent[0][1]["duration"] == 8
     core.flush_costs(); row = next(r for r in core.store().rows("Cost_Log") if r["episode_id"] == "EPL4")
-    assert (row["item"], float(row["units"])) == ("living_clip", 8.0) and float(row["inr"]) == pytest.approx(8 * 0.02 * core.S("USD_INR", float), abs=0.01)
+    assert (row["item"], float(row["units"])) == ("living_clip", 8.0) and float(row["inr"]) == pytest.approx(8 * 0.035 * core.S("USD_INR", float), abs=0.01)
     setting("FAL_LIVING_MODEL", OLD_LIVING); sent.clear()                                                         # the cell still names the research-only model (a live Sheet before its move):
     MD.animate("https://img", pic, "P", str(tmp_path / "o2.mp4"), "EPL5", hero=False, seconds=5); assert [m for m, _ in sent] == [HEY]      # the clip is bought from the hero's row - that model is never asked
 
 def test_the_one_time_move_takes_a_live_sheet_off_the_research_only_model(ladder, setting, monkeypatch):
     _quiet(monkeypatch); _december(monkeypatch); setting("FAL_LIVING_MODEL", OLD_LIVING)
     setting("MODEL_LADDERS", json.dumps({"hero": [], "living": [{"id": OLD_LIVING, "usd": 0.02}, {"id": "code-motion", "usd": 0}]}))
-    done = MG.v12v2db_upgrade(core.store()); assert done == ["FAL_LIVING_MODEL"] and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)
+    done = MG.v12v2db_upgrade(core.store()); assert done == ["FAL_LIVING_MODEL"] and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)
     assert "research only" in core.store().rows("Model_Changes")[-1]["why"] and [k for k, _o, _n in MG.V12V2DB_FLIPS] == ["FAL_LIVING_MODEL", "PRICE_LIVING_USD"]
     setting("FAL_LIVING_MODEL", OLD_LIVING); assert MG.v12v2db_upgrade(core.store()) == [] and core.S("FAL_LIVING_MODEL") == OLD_LIVING      # never twice
     setting("V12V2DB_MOVE_DONE", ""); setting("FAL_LIVING_MODEL", H3); assert MG.v12v2db_upgrade(core.store()) == [] and core.S("FAL_LIVING_MODEL") == H3      # his own choice is left alone
@@ -160,7 +160,7 @@ def test_preflight_names_a_living_model_that_cannot_be_bought(ladder, setting):
 def test_the_floor_of_a_long_video_is_seconds_every_estimate_counts(ladder, setting):
     f = G.moving_floor("ladder"); assert (f["on"], f["floor_s"], f["target_s"], f["own_s"], f["living_s"], f["living_target_s"]) == (True, 108, 216, 27, 81, 189)      # 540 s: a fifth, two fifths; 12 s of footage + 3 scenes
     g = G.moving_floor("long"); assert (g["own_s"], g["living_s"], g["living_target_s"]) == (20, 88, 196)                 # under an override: four scenes of its own, no footage
-    assert G.moving_floor("ladder", 505)["living_s"] == 74 and f["inr_s"] == pytest.approx(0.02 * core.S("USD_INR", float))
+    assert G.moving_floor("ladder", 505)["living_s"] == 74 and f["inr_s"] == pytest.approx(0.035 * core.S("USD_INR", float))
     L = CG.lines("ladder"); lv = next(l for l in L if l["key"] == "living_clips"); st = next(l for l in L if l["key"] == "stills")
     assert (lv["n"], lv["unit"], lv["item"], lv["calls"]) == (81, "s", "living_clip", {"clip": 16}) and lv["inr"] == pytest.approx(81 * f["inr_s"], abs=0.01)
     assert st["n"] == G.TIERS[0][2] + 16                                                                          # every living clip has a picture of its own

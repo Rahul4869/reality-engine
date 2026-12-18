@@ -142,9 +142,12 @@ def vision_check(master, units, shots, episode="", n=None):
     """Independent Gemini Flash look at ~12 evenly spaced frames. v8.3: a judge that cannot be reached is a PROBLEM ('vision_unavailable') while QC_VISION_REQUIRED is TRUE, so the video is held rather than passed unchecked."""
     from whatifs.core import S
     if not S("QC_VISION_ON", bool): return [], {"vision": "off"}
+    def not_looked(why):                                                             # T16 (job 26, F55): a look that saw no frame or no score is the "unavailable" road, never a pass
+        if S("QC_VISION_REQUIRED", bool): return [problem("vision_unavailable", f"the independent picture check could not run ({why}); the video is held rather than passed unchecked", "none")], {"vision": "unavailable"}
+        return [], {"vision": "unavailable"}
     from whatifs.models import ask_vision
     n = n or S("QC_VISION_FRAMES", int); dur = probe_dur(master)
-    if not units or dur <= 0: return [], {"vision": "no frames"}
+    if not units or dur <= 0: return not_looked("no frames")
     kl = [i for i, s in enumerate(shots) if s.get("type") == "kling" and i < len(units)][:3]       # v8.3: every Kling clip (the expensive, most glitch-prone shots) is always looked at
     idx = vision_indexes(units, shots, n); imgs, lines = [], []
     tmp = master + ".qc"; os.makedirs(tmp, exist_ok=True)
@@ -154,7 +157,7 @@ def vision_check(master, units, shots, episode="", n=None):
         f = os.path.join(tmp, f"f{k}.jpg")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", master, "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "5", f], check=False)
         if os.path.exists(f): imgs.append(("image/jpeg", base64.b64encode(open(f, "rb").read()).decode())); lines.append(f'{len(imgs) - 1}: "{units[i]["text"][:140]}"')
-    if not imgs: return [], {"vision": "no frames"}
+    if not imgs: return not_looked("no frames")
     sysmsg = ("You are an independent video QC inspector. For each numbered frame you get the narration line spoken at that moment. Rate match 0-10: does the picture "
               "plausibly illustrate or support the line (a control-room screen or the scenario itself during dialogue is fine when it fits)? Set artifact true ONLY for a clear visual "
               "defect: garbled or misspelled on-screen text, a melted or distorted face or body, an obvious glitch, a stray interface overlay. Judge only what you see. "
@@ -167,6 +170,10 @@ def vision_check(master, units, shots, episode="", n=None):
             return [problem("vision_unavailable", "the independent picture check could not run (judge unreachable); the video is held rather than passed unchecked", "none")], {"vision": "unavailable"}
         return [], {"vision": "unavailable"}
     fr = [x for x in r["frames"] if isinstance(x, dict)]
+    def scored(x):
+        try: return not isinstance(x.get("match"), bool) and float(x.get("match")) == float(x.get("match"))
+        except (TypeError, ValueError): return False
+    if not fr or not all(scored(x) for x in fr): return not_looked("a frame came back with no score")      # T16 (job 26, F55): never the old default of 10
     miss = [x for x in fr if float(x.get("match", 10) or 0) < 4]; art = [x for x in fr if x.get("artifact")]
     out = []
     if len(miss) >= max(3, int(0.25 * len(imgs))): out.append(problem("vision_mismatch", f"{len(miss)} of {len(imgs)} sampled frames do not fit their line", "paid", idx=[idx[int(x["i"])] for x in miss if str(x.get("i", "")).isdigit() and int(x["i"]) < len(idx)]))

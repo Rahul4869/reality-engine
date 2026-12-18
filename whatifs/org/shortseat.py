@@ -124,6 +124,11 @@ def _wps():
     from whatifs import coldstart as COLD                     # 13 Dec ruling: cold start's PACE reading - tighter words for the next Shorts
     return min(COLD.PACE_WPS_MAX, S("SHORT_WPS", float) + COLD.PACE_WPS_ADD) if COLD.mode() == "pace" else S("SHORT_WPS", float)
 
+def hook_words(by=None, wps=None):
+    """T2 (job 26): THE one hook number - the words a hook may have to end inside SHORT_HOOK_BY_S at the guide's pace, never above the aim or the gate's limit."""
+    by = S("SHORT_HOOK_BY_S", float) if by is None else by; wps = _wps() if wps is None else wps
+    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - LEAD_S) * wps)))
+
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""
     seen = 0
@@ -234,9 +239,9 @@ def script_issues(sc, fmt, last=()):
     its word count, the AI phrases (V4b), the format and the likeness - each as an instruction a rewrite can follow ([] = clean, or the seat is off)."""
     if not on(): return []
     out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
-    hp = list(o["problems"]); est = LEAD_S + o["hook_words"] / wps
-    if o["hook"] and est > o["hook_by_s"] * 1.15: hp.append(f"the hook would take about {est:.1f} s to say (limit {o['hook_by_s']:g} s)")
-    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {min(o['hook_max'], int((o['hook_by_s'] * 1.15 - LEAD_S) * wps))} words) and state the "
+    hp = list(o["problems"]); hw = hook_words()
+    if o["hook"] and o["hook_words"] > hw: hp.append(f"the hook has {o['hook_words']} words, too many to be said inside {o['hook_by_s']:g} s (at most {hw})")
+    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {hw} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
                                   "say what a thing DOES or looks like instead of its expert name")

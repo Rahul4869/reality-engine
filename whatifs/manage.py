@@ -640,11 +640,16 @@ def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
     for e in stale:
+        lost_ = ""
         if e.get("yt_id"):
-            try: PUB.yt_set_privacy(e["yt_id"], "private")    # a half-finished upload must never publish on its own
+            kept_ = False
+            try: PUB.yt_set_privacy(e["yt_id"], "private"); kept_ = True    # a half-finished upload must never publish on its own
             except Exception as x: log(f"could not make {e['yt_id']} private: {x}", "WARN")
+            lost_ = " | lost_after_upload"                      # T5b (job 26, F56): a film that died after its upload is a lost place of its month (makeup._lost)
+            NT.send("slot_skipped", f"{e.get('title') or e['episode_id']} stopped after its upload; {'it is kept private' if kept_ else 'it could not be made private'}; "
+                    "its slot is made again this month if the money holds.", episode=e["episode_id"], dedupe_key=f"lost_after_upload|{e['episode_id']}")
         mv_ = " | moved=1" if "moved=1" in str(e.get("notes") or "") else ""      # LONG L2 (B2): a try cut by the clock keeps its count and its mark (never a free extra try)
-        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_, _attempts(e)), "updated": iso()})
+        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_ + lost_, _attempts(e)), "updated": iso()})
     for e in eps:                                               # LONG L5 (G2): a clean stop not resumed before its slot passed (6 h) takes the failed try's road
         t_ = parse_iso(e.get("slot_et"))                        # (adopted by the next slot, or the launch pair's own) - never RESUMING for ever
         if e.get("status") == "RESUMING" and t_ and now_utc() > t_ + dt.timedelta(hours=6):
@@ -674,8 +679,8 @@ def _produce_slot(eps):
                     html=f"<p>New videos are not started: {_html.escape(str(why)[:300], quote=False)}.</p><p>Videos already made still publish; new videos start again by themselves once this clears.</p>")
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
-    except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
-    if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
+    except Exception as x: ok_m, why_m = None, f"machine time could not be counted ({scrub(x)[:100]})"      # T5c (job 26, F64): a check that cannot count is no open gate
+    if ok_m is False: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
@@ -694,6 +699,10 @@ def _produce_slot(eps):
                 ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): the tick answers the gate's salvo branch
                 if not ok_l:
                     log(f"ladder gate: no long video is started for {s} - {why_l}", "WARN"); LAD.refuse(s, why_l); return None
+            if ok_m is None:                                    # T5c (job 26): the slot due now is not started; its SKIPPED row makes it a lost place (makeup.long_lost)
+                log(f"{why_m} - the long video of {s} is not started", "WARN")
+                store().append("Episodes", [{"episode_id": "EP" + now_utc().strftime("%Y%m%d%H%M"), "slot_et": s, "status": "SKIPPED", "notes": "machine time could not be counted", "updated": iso()}])
+                return None
             return s
         if tries >= 2: continue
         break
@@ -941,6 +950,8 @@ def learn():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -970,6 +981,9 @@ def learn():
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
         from whatifs import push as PU; PU.daily()
     except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
+    try:                                                         # T27 of job 26: his one Rs 20,000 tap, sent once (in a pause too)
+        from whatifs import allin as AI; AI.card()
+    except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1264,6 +1278,29 @@ def v12v2c_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("V12V2C_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
+    return done
+
+CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
+CLIPPRICE_OLD = {"480p": 0.02, "768p": 0.02, "1080p": 0.06, "2k": 0.06}
+CLIPPRICE_NEW = {"480p": 0.02, "768p": 0.035, "1080p": 0.075, "2k": 0.075}      # fal's page, read by the desk on 17 Dec 2026
+
+def clipprice_upgrade(st):
+    """T24a of job 26 (F76), ONE time: the hero clip row's usd_s in his CLIP_MODELS cell and the two PRICE cells move to fal's true price, only where they
+    still hold the old figures (every other field and row kept). A row with other figures is left and told to the desk's log. Never runs twice."""
+    if str(S("CLIPPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "CLIP_MODELS" in have:
+        try: rows = json.loads(have["CLIP_MODELS"])
+        except Exception: rows = None
+        hey = [r for r in rows if isinstance(r, dict) and r.get("id") == CLIPPRICE_ID] if isinstance(rows, list) else []
+        if hey and hey[0].get("usd_s") == CLIPPRICE_OLD:
+            hey[0]["usd_s"] = dict(CLIPPRICE_NEW); set_setting("CLIP_MODELS", json.dumps(rows)); done.append("CLIP_MODELS")
+        elif hey: log(f"T24a: the {CLIPPRICE_ID} row of CLIP_MODELS holds other figures than the old ones ({json.dumps(hey[0].get('usd_s'))}): left as it is - read its page", "WARN")
+    for k in ("PRICE_KLING_USD", "PRICE_LIVING_USD"):
+        if have.get(k, "").strip() == "0.10": set_setting(k, "0.175"); done.append(k)
+    set_setting("CLIPPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("T24a: the hero clip price moved to fal's true price: " + ", ".join(done))
     return done
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
@@ -2179,6 +2216,8 @@ def setup():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

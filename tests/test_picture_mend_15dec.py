@@ -86,21 +86,16 @@ def test_b_not_shows_adds_the_show_exactly_words_with_the_scenes_own_picture_tex
     assert [e[2] for e in st] == [f"{ep}|{k['i']}", f"{ep}|{k['i']}|eye1"] and st[1][3] == st[0][3] + f" Show exactly this, clearly, as the main subject: {pic}.", st
 
 
-def test_c_never_more_than_two_remakes_then_the_clip_is_still_bought_a_warn_is_logged_and_the_short_is_made(tmp_path, monkeypatch, setting):
-    ep = "SHPMC"; k = {}
+def test_c_never_more_than_two_remakes_then_the_short_stops_before_that_pictures_clip(tmp_path, monkeypatch, setting):
+    """T7 (F13, job 26): still faulty after its 2 re-makes, the picture stops the Short before its clip is bought (before: the clip was bought on it)."""
+    ep = "SHPMC"; k = {}; looks = []
     def answer(i, n, mk):
-        k["i"] = _kling(mk)["i"]
+        k["i"] = _kling(mk)["i"]; looks.append(i)
         return {"shows": False, "clean": False, "why": "garbled letters on a sign"} if i == k["i"] else FINE
-    ev, made, lines, m = _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
-    i = k["i"]; st = [ev[n] for n in _of(ev, "still", i)]
-    assert [e[2] for e in st] == [f"{ep}|{i}", f"{ep}|{i}|eye1", f"{ep}|{i}|eye2"] and len(_of(ev, "eye", i)) == 3, st      # 2 re-makes at most, 3 looks
-    pic = " ".join(str(next(x for x in made if x["i"] == i)["picture"]).split()).rstrip(". ")
-    assert st[2][3] == st[0][3] + f" Show exactly this, clearly, as the main subject: {pic}." + CLEAN_WORDS                     # both faults: both words, in that order
-    assert len(_of(ev, "clip", i)) == 1 and _of(ev, "clip", i)[0] > _of(ev, "still", i)[2]                                       # its clip is still bought, after them
-    warn = [l for lv, l in lines if lv == "WARN" and f"picture {i + 1}" in l]
-    assert len(warn) == 1 and "garbled letters on a sign" in warn[0], lines
-    assert m and os.path.exists(m["path"]) and m["pictures"] == len(made) + 2, m                                               # made, not held; every picture counted
-    assert ("INFO", f"Short {ep}: {len(made)} pictures looked at as made, 1 made again, 1 still faulty") in lines, lines
+    with pytest.raises(SH.PictureHeld) as held: _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
+    assert looks.count(k["i"]) == 3, looks                                                                                     # 2 re-makes at most, 3 looks
+    i = k["i"]; assert f"picture {i + 1} still faulty after 2 re-makes (garbled letters on a sign): held before its clip was bought" == str(held.value)
+    assert not os.path.exists(str(tmp_path / "w" / f"c{i}.mp4"))                                                               # its clip is never bought
 
 
 @pytest.mark.parametrize("how", ["raises", "unreadable", "none"])
@@ -108,7 +103,8 @@ def test_d_an_eye_that_could_not_look_keeps_the_picture_and_the_make_goes_on(tmp
     ep = "SHPMD"
     bad = {"raises": RuntimeError("timed out"), "unreadable": {"frames": []}, "none": None}[how]
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: bad)
-    assert sum(1 for e in ev if e[0] == "eye") == len(made) and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev      # looked once each, nothing made again
+    assert sum(1 for e in ev if e[0] == "eye") == 2 * len(made) and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev      # T7 (F12): looked at twice each, nothing made again
+    assert not [s["i"] for s in made if _of(ev, "clip", s["i"])], ev                                                          # T7 (DH): never read - a still moved by code, no clip bought
     assert ("INFO", f"Short {ep}: {len(made)} pictures looked at as made, 0 made again, 0 still faulty") in lines, lines
 
 
@@ -180,7 +176,7 @@ def test_j_under_picture_eye_left_min_of_the_jobs_clock_no_picture_is_looked_at_
     ep = "SHPMJ"; _clock(monkeypatch, 24)
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY)
     assert not [e for e in ev if e[0] == "eye"] and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev      # no look, no re-make
-    assert {s["i"] for s in made if s.get("type") == "kling"} <= {e[1] for e in ev if e[0] == "clip"}, ev                               # every clip bought: the make went on to its captions
+    assert not {s["i"] for s in made} & {e[1] for e in ev if e[0] == "clip"}, ev                                                       # T7 (DH): no clip bought on a picture nobody read; the make went on to its captions
     warn = [l for lv, l in lines if lv == "WARN" and "picture eye" in l]
     assert warn == [f"Short {ep}: 24 minutes of the job are left (the picture eye needs 25) - the remaining pictures are kept as made; the make goes on"], lines
     assert ("INFO", f"Short {ep}: 0 pictures looked at as made, 0 made again, 0 still faulty; then the eye was closed (too little of the job's time left) and the rest kept as made") in lines, lines

@@ -812,7 +812,20 @@ def rule(sid, word=False):
         if not names or not SH.judged_only({"id": sid, "status": "(" + ", ".join(names) + ")"}): return "it has a fault the pipeline found: your word overrules a judgement only"
     elif ck.lower() != "pass": return "not every check of it ran and passed"
     bad = looked_not(sid, word=bool(word or ck.lower().startswith(WORD)))
-    return f"not every check of it ran and passed ({', '.join(bad)})" if bad else ""
+    if bad: return f"not every check of it ran and passed ({', '.join(bad)})"
+    return _no_place(row) if SH._kept(row) and not SH._followup(row) else ""
+
+def _no_place(row):
+    """T4 (job 26, ruling 1): a KEPT Short goes out only while its month still owes a Short - never past the month's count (makeup.month_count; the Shorts
+    made this month and those being made fill it) and never in a later month. '' = it has a place."""
+    import calendar
+    from whatifs import shorts2 as SH, makeup as MU
+    now = now_utc(); t = parse_iso(row.get("ts")); mk = now.strftime("%Y-%m")
+    if t and t.strftime("%Y-%m") < mk: return f"it was made in {calendar.month_name[t.month]}, a month that has ended: its place there is gone"
+    making = sum(1 for r in SH._rows() if not SH._followup(r) and str(r.get("status") or "").startswith(SH.MAKING) and parse_iso(r.get("ts"))
+                 and parse_iso(r["ts"]).strftime("%Y-%m") == mk and (now - parse_iso(r["ts"])).total_seconds() < SH.MAKING_STALE_MIN * 60)
+    n, cap = SH.made_this_month(now) + making, MU.month_count(mk, now)
+    return f"its place this month is taken: {n} of {cap} Shorts are made; posting it would make {n + 1}" if n >= cap else ""
 
 def _refuse(sid, why, now, word=False):
     """LIST D (D2): the release rule said no at the moment of sending - nothing is sent anywhere. Every platform record not out is closed (SKIPPED and

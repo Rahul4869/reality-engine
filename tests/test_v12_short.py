@@ -67,8 +67,8 @@ def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, m
     setting("SHORT_FORMAT_FORCE", "S3"); assert FMT.short_pick("SH1", ["S3"] * 9) == "S3"
     monkeypatch.setenv("WI_SHORT_FORMAT", "S2"); assert FMT.short_pick("SH1") == "S2"; monkeypatch.delenv("WI_SHORT_FORMAT"); setting("SHORT_FORMAT_FORCE", "")
     b = FMT.short_brief("S2", "you_pov", ["your moon just", "the gravity is"])
-    assert "at most 12 words" in b and "inside 3 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
-    setting("SHORT_HOOK_WORDS_MAX", "8"); assert "at most 8 words" in FMT.short_brief("S1")                # the brief carries the seat's own numbers
+    assert f"at most {SEAT.hook_words()} words" in b and "inside 3 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
+    setting("SHORT_HOOK_WORDS_MAX", "8"); assert f"at most {SEAT.hook_words()} words" in FMT.short_brief("S1")                # the brief carries the seat's own numbers
     with FMT.short_using("S3"):
         assert FMT.short_current() == "S3"
     assert FMT.short_current() == ""

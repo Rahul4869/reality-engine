@@ -436,6 +436,7 @@ def p_static(ctx):
 
 def p_slop(ctx):
     sl = (ctx.get("qc_info") or {}).get("slop")
+    if sl is None and not S("SLOP_GUARD_ON", bool): return NA, "the slop guard is off"          # T16 (job 26, F58): his switch, not a loosened gate
     if sl is None: return FAIL, "the slop guard did not score this video"
     return (PASS, f"slop {sl}/100") if float(sl) <= S("SLOP_HOLD", float) else (FAIL, f"slop {sl}/100 (hold above {S('SLOP_HOLD', float)})")
 
