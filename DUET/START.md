@@ -1014,3 +1014,34 @@ is mended in job 26 right after T0: copy that red test onto duet/mends-26, see i
 4. AFTER JOB 26's LAST TASK look once more for branch m0-sample-workflow: if it is there, do job 25's part C then (report in
 DUET/REPORT_JOB_25.md on duet/audit-18dec); if not, say so and stop.
 The USD 490 stop and 24 Dec 12:00 UTC hold across both jobs together.
+
+## JOB 27 - ONE BORROWED FINISH, PROVEN TO RENDER, FOR THE SAMPLES (written by the desk, 18 Dec 2026; his items 833, 835, 836)
+WHY: his films of 15 Dec were finished by our own code (captions, zooms, cuts) and he rejected them. His item 836: "we are researching
+and planning to use better things from online for ours". So on 20 Dec his eye gets the SAME clips and the SAME voice finished twice:
+once by our code, once by a borrowed, maintained tool. This job delivers the borrowed one, proven to render on a clean Linux machine.
+It runs AFTER job 26 (or at once if job 26 is done). It changes no pipeline code and opens no pull request.
+WHAT TO DELIVER, on a new branch `duet/finish-27` cut from `main`: a folder `tools/finish_borrowed/` holding
+1. `run.py`, called as `python tools/finish_borrowed/run.py --clips DIR --voice VOICE.wav --words WORDS.json --marks MARKS.json --out OUT.mp4`
+   - DIR holds 1 to 8 vertical clips (mp4, 9:16), played in name order; WORDS.json is a list of [word, start_seconds, end_seconds] of the voice;
+     MARKS.json is a list of {"at": seconds, "move": "punch" | "shake" | "none"} (may be an empty list).
+   - OUT.mp4: 1080x1920, 30 fps, at most 15 seconds, the clips cut to the voice's length, the voice as the only sound,
+     captions word by word with the spoken word lit, in the lower third and never over the middle of the frame where the figure stands,
+     a punch-in or a shake at each mark. The caption look is the borrowed tool's own best animated style with OUR two colours
+     (white words, the lit word yellow) - not a famous creator's preset.
+   - it prints ONE line ("made OUT.mp4 in N s" or "not made: <why>") and exits 0 or 1; it never needs a key and never reads the network at render time.
+2. `setup.sh`: installs everything the tool needs on GitHub's `ubuntu-latest` runner (ffmpeg is already there) with PINNED versions
+   (a lockfile for node packages, exact versions for python ones); it prints the seconds it took and the megabytes it added.
+3. `LICENCE_NOTE.md`: the borrowed tool's name, its repository address, the exact commit or version pinned, and its licence line quoted.
+WHICH TOOL: first HyperFrames (Apache-2.0) - its caption and camera-move blocks. If, after an honest try, it cannot render headless on a clean
+Linux machine, use OpenMontage's finish instead (AGPL-3.0: allowed here because the repo is private and nothing is handed on - his item 835;
+say so in LICENCE_NOTE.md and mark it "SWAP IF SOLD"). Deliver ONE borrowed finish, not two. Never a tool whose licence says non-commercial,
+and never one with no licence file. Read the tool's own docs before writing a line; do not write from memory.
+HOW TO PROVE IT (in your own sandbox, nothing paid, no key): make stand-in clips with ffmpeg (three 3-second 1080x1920 test patterns with a
+plain shape in the middle as "the figure"), a stand-in voice (9 seconds of tone or silence) and a WORDS.json of about 20 words; run setup.sh
+on a clean machine, then run.py; then export three frames of OUT.mp4 (at 1 s, 4 s, 8 s) as PNG and LOOK at them yourself: are the captions
+inside the lower third, is the lit word visibly different, is the middle of the frame clear, did the punch-in and the shake happen at their marks
+(compare the frame before and after a mark)? Run it twice from a clean checkout: the second run must work the same way.
+REPORT `DUET/REPORT_JOB_27.md` on `duet/finish-27`, at most 40 lines: the tool and version, every command run with its last line, install seconds
+and megabytes, render seconds for the 9-second cut, what the three frames show in plain words, what you could NOT check (no real clip, no real
+voice, nobody heard the sound), and anything in the tool's licence or docs the desk must know. One commit per step; push the branch; no pull request.
+STOPS: at most 3 honest tries per tool; USD 60 of this week's credit for this job; the USD 490 stop and 24 Dec 12:00 UTC hold as for every job.
