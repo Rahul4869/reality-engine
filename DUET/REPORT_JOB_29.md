@@ -1,57 +1,43 @@
-CREDIT: I cannot see the meter from this chat. MODEL: the session began on Sonnet 5.5 and now runs on Fable 5.2; the effort is NOT the app's highest - said plainly, as START.md asks.
-# REPORT JOB 29 - STAGE 1, FORM D (branch duet/stage1-formd, cut from origin/duet/mends-26 at 8d1f3ff; written 18 Dec 2026, about 07:00 UTC)
-STATE: 3 of 14 tasks typed and pushed (D0, D1, D9). 11 are NOT done: 5 need a paper that is not in the repository, 1 waits for job 26, 5 are not started.
-Every claim is marked RAN, READ or INFERRED. Machine: Linux, 4 cores, 15 GB, Python 3.11.18 (a venv with checks.yml's own pip line), ffmpeg 6.1.1.
+CREDIT: I cannot see the meter from this chat; I hold to this job's own stop (USD 200): offline runs only, no paid or live call was made. MODEL: Fable 5.2 (the chat began on Sonnet 5.5); the effort is NOT the app's highest - said plainly, as START.md asks.
+# REPORT JOB 29 - STAGE 1, FORM D (branch duet/stage1-formd, cut from origin/duet/mends-26 at 8d1f3ff; this text: 18 Dec 2026, 10:30 UTC)
+STATE: 12 of 14 tasks typed test-first and pushed (D0 to D11; D4 and D5 are one commit, as planned). D-TG is STOPPED, D12 WAITS (both below).
+38 tests in tests/test_s1d_*.py. Every claim is RAN (its last line quoted), READ or INFERRED. Machine: Linux, 4 cores, Python 3.11, WI_FAKE=1.
 
-## DONE
-- D1 FORM D IS DATA (942d440, pins 559cbf9, e1e250a, and the voice-need mend). RED first, RAN: tests/test_s1d_form.py, 3 failed -
-  "KeyError: 'D'", "assert (40, 10.0, 35.0) == (0, 45.0, 75.0)", "module 'whatifs.manage' has no attribute 'stage1_form_d'". GREEN, RAN: "4 passed".
-  What it holds: the row "D" of formats.SHORTS (camera scenes, 12 to 20 scenes, 3 caption words), cells SHORT_SHARE_D 0 / SHORT_MIN_S_D 45 /
-  SHORT_MAX_S_D 75 read by name, the lever of D14 (levers, registry, the strategy's arm and its plain words), the voice roads of shortvoice.py and
-  voice_trial.py (A's until D8), manage.stage1_form_d (once: D 100, every other share 0, what it found kept in STAGE1_D_DONE), SYSTEM.md regenerated.
-  PINS MOVED BY DESIGN, a commit of their own: the lever count 129 -> 130 (tests/test_v12_exec.py:62, tests/test_v12_strategy.py:904); the set of
-  forms + D (tests/test_v12_short.py:58). No gate loosened, no test skipped.
-  A FAULT D1 MADE AND MENDED, RAN: eleven.voice_need_usd counted every Short at D's 75 s while D ships at 0
-  (tests/test_format_c.py::test_join_the_voice_need_counts_a_whole_story_only_as_the_plan_carries_it: "assert (75.0 == 64.0)"). D is now counted as C
-  is, by its share of the plan; a new test proves D at 0 and D at 100 (red without the mend: "assert 0.158... < 1e-09").
-  NOT typed of D1's list, because their content is DESIGN 13a's and that paper is not in the repository: the writer's rules (formats.SHORT_BRIEF has
-  no "D"), the opening kind, the title rule, the writing allowance. breakout.py:134 and packaging.py:378 READ: D falls on their general branch
-  (WINNER_APV_MIN; the title pick offered) - unchanged.
-- D0 THE SAMPLE-MAKER'S KINDS (a merge of origin/m0-sample-workflow at 3643c8d; origin/main did not hold whatifs/samplekinds.py when I merged).
-  SYSTEM.md regenerated, never merged by hand. RAN: tests/test_m0_kinds.py with tests/test_docs_current.py and tests/test_s1d_form.py "148 passed".
-- D9 CAPTIONS. RED first, RAN: test_d_captions_sit_between_60_and_75_percent "assert 0.6 <= 0.579...". GREEN, RAN: "5 passed" (with D1's file).
-  The row of form D names its own place (caption_margin 0.30) and shortab.plan reads it; every other form keeps REEL_CAPTION_MARGIN_PCT.
-  test_d_caption_groups_hold_at_most_three_words was green at once (D1's row carries caption_words 3): it stands as a guard, said plainly.
+## DONE (commit; RED first, then GREEN - all RAN)
+- D0 5f59777: the sample-maker's kinds merged (m0 at 3643c8d). "148 passed" (kinds, docs, form).
+- D1 942d440, e1e250a, d007022, 59bdfb8, f7acf29: form D is a row of formats.SHORTS with its cells, lever, brief, offline writer, title rule and the one-time move (behind STAGE1_FORM_D_ON, FALSE). RED "3 failed" (KeyError: 'D') -> "4 passed"; the rest RED "1 failed, 5 passed" -> "58 passed". f7acf29 (a gap of mine, found 18 Dec): the move now WAITS while form D cannot be made (looks.ready) - RED "1 failed, 6 passed" -> "9 passed"; neighbours "80 passed in 141.08s".
+- D9 50815c8: captions at 60-75% of the height, 1 to 3 words. RED "assert 0.6 <= 0.579..." -> "5 passed".
+- D4+D5 7e6c65b (with the desk's change of 07:24): sellers.buy is the one door; a shot with the figure is pic_google with the sheet, a shot without him is the maker SHORT_PLAIN_KIND names; an unknown cell fails before any paid call. RED: the modules were missing -> "12 passed".
+- D3 77f8ea7: the count in every label, two marked surprises. RED "2 failed" -> "2 passed"; neighbours "86 passed".
+- D7 4609a2f (the change of 07:40): SHORT_CLIP_KIND, default clip_heygen_768_5s, the four other kinds valid. RED "4 failed" -> "4 passed".
+- D2 6f9bf3f: the one cost model prices D's pictures and clips by their kinds. RED "2 failed" -> "2 passed".
+- D8 5c268c5: SHORT_VOICE_D picks engine, model and voice for form D only. RED "2 failed" -> "2 passed"; neighbours "52 passed".
+- D10 6e018f3: the three picks ship as cells with sample values, the owner's only (strategy.OWNER_ONLY). RED "1 failed in 0.35s" -> "1 passed in 0.61s"; neighbours "384 passed in 917.29s".
+- D6 f308b73: row D carries the judge's pace; shortab.paced cuts the views, pace_report measures the plan as the judge measures the file, check short_shape holds a plan that misses a number before any picture is paid. RED "4 failed in 8.30s" -> "4 passed in 29.22s"; neighbours "78 passed".
+- D11 918676b: the Videos card says what the judge's last check found, or "not yet trusted" and why. RED "2 failed in 1.20s" -> "2 passed in 0.72s"; neighbours "166 passed in 63.54s"; node --test mission_control/test_worker.mjs "# pass 17 # fail 0".
+- THE WHOLE RUN fad2d39 (mine, not in the plan): shorts2.run makes one form-D Short offline to MADE - 55 s, 38 shots (median 1.37 s, first change 1.15 s), 14 pictures (7 with the sheet), 4 clips of 5 s, nothing paid without its line. "1 passed in 73.30s"; red when the pace or the sheet is broken (both tried). Break-it runs for D2, D3, D6, D7, D8, D10, D11: every one turned its test red.
+- JOINS: f2561c2 merges origin/duet/mends-26 at 1a6bf2d (T1 to T27; conflicts in shorts2.make and strategy.OWNER_ONLY settled keeping both sides, SYSTEM.md regenerated). PINS MOVED BY DESIGN, each a commit of its own, each a test I did not write: 559cbf9 (lever count 129 -> 130), 190db80 (the sample-maker's dispatch line as T9 writes it), abfc23a (the strategy's counting line now lists D).
+- PROTECTED FILES CHANGED (tools/repair.py): core.py, costguard.py, formats.py, manage.py, shorts2.py, org/levers.py, org/registry.py, org/shortseat.py, org/strategy.py. No test deleted, skipped or loosened; no limit number changed; no check switched off.
 
-## THE PINS RE-RUN FOR D1 (RAN, one process a file)
-149 test files that name the Shorts' shares, the levers or the defaults. When this report was pushed: 129 files green, 16 of the slowest still
-running, 3 with a red: tests/test_format_c.py (the voice need above, mended after), tests/test_onepr_g.py::test_s1_the_name_mark_... and
-tests/test_job3_short_formats.py::test_a_made_short_of_format_b_... - the last two RAN red on 8d1f3ff too, untouched (this machine: no fonts
-folder, ffmpeg 6.1.1; not caused by this branch). Plan Guard RAN: "PLAN GUARD: GREEN". The whole suite has NOT been run.
-
-BEFORE THE PUSH, RAN: tests/test_v12_b10.py with tests/test_docs_current.py "1 failed, 162 passed" - the one red is
-tests/test_v12_b10.py::test_the_unpacked_package_stands_alone ("tests/test_duet25_mends_t9.py:4: in <module>"), RAN red on 8d1f3ff too: it is in
-job 26's branch, not caused by this one (listed, not mended). The package's personal-data scan in that file is green.
+## CHECKS (RAN)
+- BEFORE EACH PUSH, on a frozen copy of the head: tests/test_v12_b10.py (the package's scan) - last RAN on f7acf29 with this report's text in the tree: "126 passed in 792.97s" (its one old red went green when the missing test library was installed: item 4 below). Plan guard: "PLAN GUARD: GREEN". gen_docs: no diff left.
+- REHEARSAL on fad2d39: RED, exit 1, at its money step (tools/rehearsal.py:305), after both Shorts and the long video were made and the opening's checks passed: "AssertionError: ('at the seed limit a tool he hears yields', ['clip_sound', 'short_music', 'sound_variety', 'voice_long', 'voice_short'], 0.0349...)". NOT this job's: RAN on origin/duet/mends-26 alone (b0f3821): the same line, exit 1. RAN the same reading on this branch before the merge (5c268c5): it fits (the hero clip at USD 0.02 a second; job 26's T24a made it 0.035, and its report leaves "the month no longer fits" to T24b). Not mended here: no check is weakened to get green.
+- WHOLE SUITE, one process a file, on abfc23a (the merged head before D6 and D11): 157 of 469 files finished at 10:28 UTC, 151 green. The six with a red: test_v12_b10 (1; the missing library, green since), test_job3_short_formats (1; RAN red on 8d1f3ff too), test_integration (1), test_joinb (4), test_onepr_g (2) - each RAN on origin/duet/mends-26 alone (b0f3821) with the same count of reds - and test_job23_needs (1; green on b0f3821: job 26 mended it after my merge point). None is from this job. The rest is still running; its end is added here. The whole suite on the last head is D12's step: NOT RUN.
 
 ## NOT DONE, AND WHY
-- D3 (writer), D5 (look and figure), D10 (the card's voice), D-TG (the title pairs): STOPPED AS THE RULES SAY - each needs words that are in no
-  branch I can read: DESIGN_18DEC.md (13a; the tops' three endings), SAMPLE_CARD_K12_FINAL_18DEC.json (looks.A, looks.B, figure, sheet, the voice's
-  name), BAR_OUTLIERS_VS_FLOPS_18DEC.md (the 15 title pairs). I did not invent them.
-- D4 (sellers): must land in ONE commit with D5 (its only caller), so it waits with D5. READ for it: samplekinds.call, media._fal_video, core.cost.
-- D2, D6, D7, D8, D11: not started. D2 needs D7's cell; D6 needs to know which scenes "explain" (the design's word, not defined in the plan).
-- D12: waits for job 26's T10, T11, T12 - not on origin/duet/mends-26 at 8d1f3ff when I started (that branch has moved since: READ, not merged).
+- D-TG STOPPED: its content is in papers on no branch I can read (searched duet-jobs, duet/papers, main, mends-26, the judge's branches): step 0's code rules, step 1's question and pass mark (DESIGN_18DEC.md 4.2), the three lines the owner rejected (R1-R3), the 15 title pairs (BO:84-99). whatifs/data/judge_set.json holds 8 FILM pairs, not these. A gate typed without its rubric would pass nothing or anything.
+- D12 WAITS: at 10:30 UTC origin/duet/mends-26 is b0f3821 (T28) - no publicdoor (T12), no pre_voice (T10), no T11, and the day rule G24 changes (P1) is not there either; origin/main is 3bc1562 - the film judge is still on its own branch (READ there: its GATES equal row D's pace). Every join's other side is missing, so nothing of D12 is typed. STAGE1_FORM_D_ON stays FALSE: form D is not made until the judge is joined.
 
 ## FOR THE DESK (most important first)
-1. Put DESIGN_18DEC.md, SAMPLE_CARD_K12_FINAL_18DEC.json and BAR_OUTLIERS_VS_FLOPS_18DEC.md on branch duet-jobs (the repository is public now:
-   check them for names and addresses first). D3, D5, D4, D10 and D-TG can be typed the hour they are there.
-2. A CHANGE TO THE PLAN, mine to say: the one-time move to form D is wired (setup and tick) but waits behind a new cell STAGE1_FORM_D_ON, FALSE as
-   shipped. RAN: without it every test that builds a new Sheet drew a form D Short nothing can write or plan yet ("Short failed: 'D'" in four test
-   files). D12 must turn it on (and then the tests that pin the mix A / B / C on a new Sheet move by design). Say if you want it another way.
-3. The plan names whatifs/data/looks.json; whatifs/data.py is a MODULE of that name (READ). A folder beside it is confusing at best (INFERRED:
-   the module still wins the import). I would put the file at whatifs/org/seed/looks.json or whatifs/looks.json - your call.
-4. origin/m0-sample-workflow moved past the commit the plan read (c993b43 -> 3643c8d); I merged the newer head.
-5. My first three commits on this branch end with a link to this chat's session (the app's own trailer, added before I read that the repository
-   is public). It names nobody and opens only for the owner's login; later commits leave it out. Say if the branch should be rewritten.
+1. THE FIGURE'S SHEET: SHORT_SHEET_FILE ships empty. Your ruling D6 says "the sheet he saw in the sample run", but no task files it and a Drive address is never typed in this public repository. Until the live cell names it (a file, or drive:<id>) no form-D Short starts (RAN) and the move to form D waits, so A, B and C keep being made. Who writes the cell?
+2. THE MONTH NO LONGER FITS at T24a's true clip price (the rehearsal above): stage 1's one check of 20 Dec cannot be green before T24b is on mends-26.
+3. D-TG needs its papers on duet-jobs (checked for names first). With them D-TG and its three joins of D12 are typed the same day.
+4. tests/test_duet25_mends_t9.py (job 26) imports time_machine; checks.yml:62 does not install it (READ). RAN here: "1 error" at collection until I installed it by hand; it was also the one old red of tests/test_v12_b10.py. INFERRED: the Checks will be red on it.
+5. D6 "explaining shot" is defined in no paper I can read. INFERRED from the judge's own question: a shot explains when its picture names a thing its line names, or shows the thing alone (figure false). "About 36 shots in 60 s" is no gate of the judge: the test holds the band the median gives (31.6 to 46.2). Row D's pace repeats filmjudge.GATES until D12 can read the judge's table.
+6. The judge also gates words per second (2.6 to 3.2) and the first frame's light: no stage-1 task sets either for D (NOT PROVEN for a real voice). D6: the first scene's clip is always bought; with a 3-s kind and a long first line it is slowed past 30% - say if it should be held instead.
+7. D10: SHORT_VOICE_D ships the card's FIRST of six ElevenLabs voices; an unknown voice NAME is not refused (the engine's older rule sends the closest voice). D11's line shows only while STAGE1_FORM_D_ON is TRUE and reads the row itself until publicdoor.judge_ready exists.
+8. The 07:24 change asked: form D has NO picture check of its own in stage 1. It uses make()'s existing look (refuses garbled text, not well-spelt lettering); none was built. With T7 merged, a picture still faulty is held before its clip.
+9. Not typed, their design is missing: the three ending kinds, D's own breakout mark, a second opening kind. looks.json is at whatifs/looks.json (whatifs/data.py is a module). The first three pushed commits carry the app's session trailer (it names nobody); later ones leave it out.
 
 ## COULD NOT BE PROVEN HERE
-No form D Short has been written, planned, made or judged: nothing of D can be seen or heard yet. The first D Short proves the form.
+No real picture, clip or voice of form D was bought (offline only). Whether the judge's cut detector counts a view's punch-in as a change, and how fast a real voice speaks, is seen only on the first real D Short. Offline, Google's stand-in voice spoke (no key is present here).
