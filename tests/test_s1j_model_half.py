@@ -97,3 +97,29 @@ def test_a_look_that_timed_out_or_lost_its_line_is_marked_apart_from_a_429(monke
                     (RuntimeError("Gemini 503: x"), "transport"), (RuntimeError("Gemini 400: x"), "error")):
         monkeypatch.setattr(M, "_gemini", lambda *a, _e=e, **k: (_ for _ in ()).throw(_e))
         assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._VOID["why"] == code, (e, FJ._VOID)
+
+# ---- JOB 31 F1: the judge reads Gemini's real answers (the first paid run answered every call and 32 of 68 were refused by _clean) ----------------------
+_YN = ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes")
+
+def test_an_answer_with_its_reason_after_the_word_is_read():
+    """The model copies the question's form and writes its reason after the word: the FIRST WORD is the answer. An echo of the form's own choices
+    ("yes|partly|no ...") is no answer; a word the form does not know stays unread."""
+    for said, want in (("Yes (a hand reaches into the frame)", 1.0), ("partly - the first cut comes late", 0.5), ("No.", 0.0), ('"Yes"', 1.0), ("**partly**", 0.5), ("NO, nothing happens", 0.0)):
+        a = FJ._clean(dict(GOOD, opening_act=said)); assert a is not None and a["opening"] == want, (said, a)
+    a = FJ._clean(dict(GOOD, same_figure="Yes (the same woman in every shot)", explaining="No.", captions_ok="no - they sit over the middle", look_ok="Yes, clean",
+                       ends_clean="yes (on its last line)", design_changes="No (one style throughout)"))
+    assert [a[k] for k in _YN] == [True, False, False, True, True, False], a
+    assert FJ._clean(dict(GOOD, same_figure="None (no figure at all)"))["same_figure"] is None          # none = no figure: no answer, never a yes
+    for echo in ("yes|partly|no (in the first 3 seconds does something happen)", "yes/no", "maybe (hard to say)", "", "not really", "yesterday"):
+        assert FJ._clean(dict(GOOD, opening_act=echo)) is None, echo                                    # the opening refuses the whole answer, as before
+        assert FJ._clean(dict(GOOD, look_ok=echo))["look_ok"] is None, echo                             # a yes/no field is no answer, never True
+
+def test_a_one_item_list_is_read():
+    a = FJ._clean([dict(GOOD, opening_act="partly (slow start)")]); assert a is not None and a["opening"] == 0.5 and a["score"] == 7 and a["look_ok"] is True, a
+    for bad in ([], [GOOD, GOOD], [[GOOD]], ["yes"], [None], [dict(GOOD, score=11)]): assert FJ._clean(bad) is None, bad          # two answers, or none, are not one
+
+def test_a_score_written_as_text_is_read():
+    for said, want in (("7", 7.0), ("7.5", 7.5), ("7/10", 7.0), ("7 out of 10", 7.0), (" 7 / 10 ", 7.0), ("7.5/10", 7.5), ("7 Out Of 10.", 7.0), ("0", 0.0), ("10/10", 10.0), (7, 7.0), (7.5, 7.5)):
+        a = FJ._clean(dict(GOOD, score=said)); assert a is not None and a["score"] == want, (said, a)
+    for bad in ("11", "11/10", "-1", "10.5", "7/5", "70/100", "7 out of 5", "seven", "", "7 or 8", "7-8", "about 7", "nan", "inf", None, True, [7], 11, -0.5):
+        assert FJ._clean(dict(GOOD, score=bad)) is None, bad                                            # a number outside 0-10, or not ONE number of ten, still refuses

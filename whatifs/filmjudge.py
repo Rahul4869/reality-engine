@@ -113,17 +113,33 @@ def failed_measured(m):
 
 # ---- THE MODEL HALF -----------------------------------------------------------------------------------------------------------------------------
 _YES = {"yes": True, "no": False}
+_OPENING = {"yes": 1.0, "partly": 0.5, "no": 0.0}
+_SCORE = re.compile(r"\s*(\d+(?:\.\d+)?)\s*(?:(?:/|out\s+of)\s*10(?:\.0+)?\s*)?\.?\s*", re.I)      # ONE number, alone or of ten: "7", "7.5", "7/10", "7 out of 10"
+
+def _word(v):
+    """The FIRST WORD of what a field said, in small letters (JOB 31 F1: the model writes its reason after the word): 'Yes (a hand ...)' -> 'yes', 'partly - ...' ->
+    'partly', 'No.' -> 'no'. '' when the word is followed by '|' or '/': that is the form's own list of choices written back ('yes|partly|no ...'), not an answer."""
+    m = re.match(r"[^a-z0-9]*([a-z]+)\s*([|/]?)", str(v).strip().lower())
+    return m.group(1) if m and not m.group(2) else ""
+
+def _score(v):
+    """The score as a number, or as the text a model writes for one ("7", "7.5", "7/10", "7 out of 10"). None for anything else: a word, two numbers, a share
+    of anything but ten, a true/false."""
+    if isinstance(v, bool): return None
+    if isinstance(v, (int, float)): return float(v)
+    m = _SCORE.fullmatch(v) if isinstance(v, str) else None
+    return float(m.group(1)) if m else None
 
 def _clean(a):
-    """Keep the form's own fields only: a number, a yes/no and a reason of 120 characters. Nothing else of what the model said is kept. None when unreadable."""
+    """Keep the form's own fields only: a number, a yes/no and a reason of 120 characters. Nothing else of what the model said is kept. None when unreadable.
+    A one-item list holding the answer is the answer; a field is read by its FIRST WORD (_word); the score may be written as text (_score)."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict): return None
-    try: score = float(a.get("score"))
-    except (TypeError, ValueError): return None
-    if not 0.0 <= score <= 10.0: return None
-    o = {"opening": {"yes": 1.0, "partly": 0.5, "no": 0.0}.get(str(a.get("opening_act")).strip().lower()), "score": score, "why": scrub(str(a.get("why") or ""))[:120]}
+    score = _score(a.get("score"))
+    if score is None or not 0.0 <= score <= 10.0: return None
+    o = {"opening": _OPENING.get(_word(a.get("opening_act"))), "score": score, "why": scrub(str(a.get("why") or ""))[:120]}
     if o["opening"] is None: return None
-    for k in ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"):
-        v = str(a.get(k)).strip().lower(); o[k] = _YES.get(v) if v in _YES else None      # "none" or anything else: None (no answer), never True
+    for k in ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"): o[k] = _YES.get(_word(a.get(k)))      # "none" or anything else: None (no answer), never True
     return o
 
 def address(vid):
