@@ -1,5 +1,5 @@
 """The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. See docs/CURRENT/SYSTEM.md."""
-import hashlib, io, json, os, re, sys, time, zipfile
+import hashlib, io, json, os, re, sys, time, zipfile, zlib
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 import requests
@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE_EP = "SMP"                    # Cost_Log episode id SMP<run id> (never "SP...": specials.spent_this_month counts those as specials)
 RUN1_MOST_INR = 300.0                # run 1 (r1s1 + r1s2) of EVERY card together (D:136; ruling R4)
 BOTH_MOST_INR = 500.0                # run 1 and run 2 of every card together
+R1S2_RESERVE_USD = 2.04              # R14 (4): stage 2 of run 1 at main's bounds (5 clips 1.10, 6 ElevenLabs takes 0.24, 2 Google takes 0.10, the bed 0.6), kept from r1s1
 USD_INR_FLOOR = 99.0                 # a row counts at the higher of the live USD_INR cell and this (core.DEFAULTS["USD_INR"])
 BOUND_USD = {k: v["bound"] for k, v in SK.KINDS.items()}      # the most one call of each kind can cost: main's one table (R13 (2), R14 (3))
 COUNT_AT = {"asked": "bound", "unsettled": "bound", "paid": "usd", "over": "usd", "failed": None, "refused": None, "clock": None, "held": None}
@@ -97,14 +98,21 @@ def _rate(v):
     except (TypeError, ValueError): return USD_INR_FLOOR
 
 
+def _usd(r):
+    """USD one ledger row counts (None: nothing): asked and unsettled at the higher of its bound and main's, paid and over at the measure.
+    An unknown state, a kind main has no bound for, or a number below 0 (or not a number) is Refused (reader's S3, M18)."""
+    if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {r.get('key')!r}: unknown state {r.get('state')!r}")
+    if r.get("kind") not in BOUND_USD: raise Refused(f"ledger row {r.get('key')!r}: kind {r.get('kind')!r} has no bound on main")
+    at = COUNT_AT[r["state"]]
+    if not at: return None
+    v = float(r["bound_usd"] if at == "bound" else r["usd"])
+    if not v >= 0: raise Refused(f"ledger row {r.get('key')!r}: {v} is no price")
+    return max(v, BOUND_USD[r["kind"]]) if at == "bound" else v
+
+
 def count_inr(ledger):
     """Rupees a ledger counts: asked and unsettled at the bound, paid and over at the measure, failed, refused, clock, held 0; times its rate (at least 99)."""
-    usd = 0.0
-    for r in ledger.get("rows") or []:
-        if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {r.get('key')!r}: unknown state {r.get('state')!r}")
-        at = COUNT_AT[r["state"]]
-        if at: usd += float(r["bound_usd"] if at == "bound" else r["usd"])
-    return usd * _rate(ledger.get("usd_inr"))
+    return sum(u for u in map(_usd, ledger.get("rows") or []) if u is not None) * _rate(ledger.get("usd_inr"))
 
 
 class GitHub:
@@ -138,41 +146,57 @@ def _hub():
 
 
 def _facts(api, run_id, rows):
-    """What one earlier run left: its ledger (sample-ledger-1), its gate figures (sample-gate-1), its make job skipped or never run, its Cost_Log rows."""
+    """What one earlier run left: its ledger (sample-ledger-1), its gate figures (sample-gate-1), each file picked by its name; whether its buy STEP
+    started (B1: skipped, queued, or no such step or job = never started); its Cost_Log rows."""
     arts = {a["name"]: a for a in api.artifacts(run_id) if not a.get("expired")}
-    def js(name):
-        if name not in arts: return None
-        got = [v for k, v in sorted(api.files(arts[name]["id"]).items()) if k.endswith(".json")]
+    def js(name, file):
+        got = [v for k, v in api.files(arts[name]["id"]).items() if k.replace("\\", "/").rsplit("/", 1)[-1] == file] if name in arts else []
         return json.loads(got[0]) if got else None
-    make = [j for j in api.jobs(run_id) if j.get("name") == "make"]
+    buy = [s for j in api.jobs(run_id) if j.get("name") == "buy" for s in j.get("steps") or [] if s.get("name") == "buy"]
     mine = [r for r in rows if str(r.get("episode_id")) == f"{SAMPLE_EP}{run_id}"]
-    return {"ledger": js("sample-ledger-1"), "gate": js("sample-gate-1"), "make_skipped": not make or make[0].get("conclusion") == "skipped",
+    return {"ledger": js("sample-ledger-1", "ledger.json"), "gate": js("sample-gate-1", "gate.json"),
+            "buy_started": bool(buy) and buy[0].get("status") in ("in_progress", "completed") and buy[0].get("conclusion") != "skipped",
             "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine], "bought": arts.get("sample-bought")}
+
+
+def _labels(roles):
+    return (roles[0].split(":") + ["", "", ""])[:3] if roles else ["", "", ""]
 
 
 def past_spend(api, sheet_rows, this_run):
     """{run id: {"inr", "step", "card_id", "card_hash", "facts"}} of every OTHER run of sample.yml, counted by the first that exists (R1, R4): its ledger
-    (at the higher of the ledger and its Cost_Log rows); its make job skipped or never run (its rows, 0); its gate's full ceiling (or its rows, if
-    higher); its rows alone. None of them: Refused - nothing is asked."""
-    out = {}
-    for run in api.runs():
+    (at the higher of the ledger and its Cost_Log rows); its buy step never started (its rows, 0); its gate's full ceiling (or its rows, if
+    higher); its rows alone. None of them: Refused - nothing is asked. Cost_Log rows of a run GitHub no longer lists count at their sum (S5)."""
+    out, runs = {}, api.runs()
+    for run in runs:
         rid = str(run["id"])
         if rid == str(this_run): continue
         f = _facts(api, rid, sheet_rows)
         if f["ledger"] is not None: inr, src = max(f["rows_inr"], count_inr(f["ledger"])), f["ledger"]
-        elif f["make_skipped"]: inr, src = f["rows_inr"], {}
+        elif not f["buy_started"]: inr, src = f["rows_inr"], {}
         elif f["gate"] is not None: inr, src = max(f["rows_inr"], float(f["gate"]["ceiling_inr"])), f["gate"]
         elif f["roles"]: inr, src = f["rows_inr"], {}
         else: raise Refused(f"run {rid} cannot be counted")
-        role = (f["roles"][0].split(":") + ["", "", ""])[:3] if f["roles"] else ["", "", ""]
+        role = _labels(f["roles"])
         out[rid] = {"inr": inr, "step": src.get("step") or role[2], "card_id": src.get("card_id") or role[1], "card_hash": src.get("card_hash") or "", "facts": f}
+    listed, rest = {str(r["id"]) for r in runs} | {str(this_run)}, {}
+    for r in sheet_rows:
+        ep = str(r.get("episode_id") or "")
+        if ep.startswith(SAMPLE_EP) and ep[len(SAMPLE_EP):].isdigit() and ep[len(SAMPLE_EP):] not in listed: rest.setdefault(ep[len(SAMPLE_EP):], []).append(r)
+    for rid, mine in rest.items():
+        f = {"ledger": None, "gate": None, "buy_started": False, "rows_inr": sum(float(r.get("inr") or 0) for r in mine),
+             "roles": [str(r.get("role") or "") for r in mine], "bought": None}
+        role = _labels(f["roles"])
+        out[rid] = {"inr": f["rows_inr"], "step": role[2], "card_id": role[1], "card_hash": "", "facts": f}
     return out
 
 
-def ceiling(step, past, room):
-    """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card, both runs at most BOTH_MOST_INR less all, never past the month's room; never below 0."""
+def ceiling(step, past, room, rate=USD_INR_FLOOR):
+    """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
+    BOTH_MOST_INR less all, never past the month's room; never below 0."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
-    return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1] if step in RUN1 else [])))
+    keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
+    return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])))
 
 
 def held(past, card_id, step):
@@ -193,6 +217,13 @@ def _outputs(**kv):
         with open(p, "a", encoding="utf-8") as f: f.write("".join(f"{k}={v}\n" for k, v in kv.items()))
 
 
+def _summary(line):
+    """One line on the run's summary page (S6: a refused tap says why there)."""
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    if p:
+        with open(p, "a", encoding="utf-8") as f: f.write(line + "\n\n")
+
+
 def _unzip(files, dest):
     for n, b in files.items():
         p = os.path.realpath(os.path.join(dest, n))
@@ -204,7 +235,8 @@ def _unzip(files, dest):
 def gate(branch_dir, out_dir, api=None, this_run=None):
     """GATE: the card and workflow of the started commit checked, every earlier run counted, this run's ceiling handed in out/gate.json. Reads only."""
     def no(why):
-        print(f"Sample: {why} - nothing is made"); _outputs(go="false", step="", prev="false"); return {"go": False, "why": why}
+        print(f"Sample: {why} - nothing is made"); _summary(f"Sample: {why} - nothing is made"); _outputs(go="false", step="", prev="false")
+        return {"go": False, "why": why}
     card_p = os.path.join(branch_dir, "samples", "card.json")
     if not os.path.isfile(card_p): return no("No card on this branch")
     theirs, mine = os.path.join(branch_dir, ".github", "workflows", WORKFLOW), os.path.join(ROOT, ".github", "workflows", WORKFLOW)
@@ -230,11 +262,15 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
         if probs: raise Refused("the card: " + "; ".join(probs[:5]))
     except Refused as e: return no(str(e))
     from whatifs import governor
-    ceil = ceiling(step, past, governor.remaining_inr())      # never past the month's room under his cap
+    rate, skip = _rate(core.S("USD_INR", float)), held(past, cid, step)
+    room = governor.remaining_inr() - sum(max(0.0, v["inr"] - v["facts"]["rows_inr"]) for v in past.values())      # S4: counted, not yet in Cost_Log
+    ceil = ceiling(step, past, room, rate)      # never past the month's room under his cap
     if ceil <= 0: return no("no money is left under the stops")
+    need = sum(BOUND_USD[i["kind"]] for i in c["items"] if i["key"] not in skip) * rate
+    if need > ceil + 1e-9: return no(f"the card's purchases at their bounds, Rs {need:.2f}, pass this run's ceiling Rs {ceil:.2f}")
     for rid, art in prev: _unzip(api.files(art["id"]), os.path.join(out_dir, "prev", rid))
-    g = {"run_id": this_run, "card_id": cid, "step": step, "card_hash": h, "ceiling_inr": round(ceil, 2), "usd_inr": _rate(core.S("USD_INR", float)),
-         "bounds": dict(BOUND_USD), "held": held(past, cid, step), "prev_runs": [rid for rid, _ in prev], "known": known}
+    g = {"run_id": this_run, "card_id": cid, "step": step, "card_hash": h, "ceiling_inr": round(ceil, 2), "usd_inr": rate,
+         "bounds": dict(BOUND_USD), "held": skip, "prev_runs": [rid for rid, _ in prev], "known": known}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "card.json"), "wb") as f: f.write(raw)      # BUY reads this copy, its hash in gate.json: never the branch
     with open(os.path.join(out_dir, "gate.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(g, f, indent=1)
@@ -258,6 +294,11 @@ def _source(key, bought, known_dir, known):
         if os.path.realpath(p).startswith((os.path.realpath(bought) + os.sep, os.path.realpath(known_dir) + os.sep)) and os.path.isfile(p):
             with open(p, "rb") as f: return f.read(), MIME[p.rsplit(".", 1)[1]]
     return None
+
+
+def _seed(key):
+    """One seed a key (the desk, 18 Dec): a retry "#n" is another take, the same key asked again the same take."""
+    return zlib.crc32(key.encode()) % 2**31
 
 
 def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
@@ -289,7 +330,7 @@ def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
         elif now() - t0 > BUY_MOST_S: row["state"], row["why"] = "clock", "after minute 40"
         else:
             row["state"] = "asked"; _put(led, L)
-            try: got = call(kind, it["text"], start=srcs.get(it.get("start")), refs=[srcs[s] for s in it.get("refs", [])], voice=it.get("voice"))
+            try: got = call(kind, it["text"], start=srcs.get(it.get("start")), refs=[srcs[s] for s in it.get("refs", [])], voice=it.get("voice"), seed=_seed(key))
             except Exception as e: got = {"state": "unsettled", "why": f"the call raised {type(e).__name__}"}      # never its text: it may hold a key
             st, usd, data = got.get("state"), got.get("usd"), got.get("data")
             row["model"], row["why"] = str(got.get("model") or k["model"]), str(got.get("why") or "")[:200]
@@ -311,15 +352,15 @@ def book(ledgers, cost=None):
     """BOOK: each counted ledger row whose purchase has no Cost_Log row yet (R1: a key is booked once; a BOOK that died partway is finished by
     the next) - asked and unsettled at the bound (basis "bound"), paid and over at the measure, under the provider main's table names. Returns the rows booked."""
     cost = cost or core.cost
+    usd = [[_usd(r) for r in L.get("rows") or []] for L in ledgers]      # every row checked before the first is booked (S3)
     have = {(str(r.get("episode_id")), str(r.get("role"))) for r in core.store().rows("Cost_Log")}
     n = 0
-    for L in ledgers:
+    for L, us in zip(ledgers, usd, strict=True):
         ep = f"{SAMPLE_EP}{L['run_id']}"
-        for r in L.get("rows") or []:
-            if r.get("state") not in COUNT_AT: raise Refused(f"ledger row {r.get('key')!r}: unknown state {r.get('state')!r}")
+        for r, u in zip(L.get("rows") or [], us, strict=True):
             at = COUNT_AT[r["state"]]; role = f"sample:{L['card_id']}:{L['step']}:{r['key']}"
-            if not at or (ep, role) in have: continue
-            cost(f"sample_{r['kind']}", SK.KINDS[r["kind"]]["provider"], 1, float(r["bound_usd"] if at == "bound" else r["usd"]),
+            if u is None or (ep, role) in have: continue
+            cost(f"sample_{r['kind']}", SK.KINDS[r["kind"]]["provider"], 1, u,
                  episode=ep, role=role, basis="bound" if at == "bound" else "measured", model=str(r.get("model") or ""))
             have.add((ep, role)); n += 1
     core.flush_costs()
@@ -359,12 +400,14 @@ def main(argv=None):
     if not a or a[0] not in WRITES or len(a) < 2:
         print("usage: python -m whatifs.samples gate <branch dir> [out dir] | buy <gate dir> [prev dir] [out dir] | book <ledger.json>... | send <folder>"); return 2
     with _guard(WRITES[a[0]]):
-        if a[0] == "gate": gate(a[1], a[2] if len(a) > 2 else "out")
+        if a[0] == "gate": return 0 if gate(a[1], a[2] if len(a) > 2 else "out")["go"] else 1      # S6: a refused tap ends red
         elif a[0] == "buy":
             g = json.load(open(os.path.join(a[1], "gate.json"), encoding="utf-8"))
             with open(os.path.join(a[1], "card.json"), "rb") as f: raw = f.read()
             L = buy(raw, g, a[2] if len(a) > 2 else "prev", a[3] if len(a) > 3 else "out")
-            return 0 if all(r["state"] == "paid" for r in L["rows"]) else 1      # the step's log names each item that was not paid
+            for r in L["rows"]:
+                if r["state"] != "paid": _summary(f"BUY {r['key']} ({r['kind']}): {r['state']} {r['why']}".rstrip())
+            return 0 if all(r["state"] == "paid" for r in L["rows"]) else 1      # the run's page names each item that was not paid
         elif a[0] == "send": print(f"sent {len(send(a[1]))} private file(s)")
         else:
             this_run, api = core.env("GITHUB_RUN_ID"), _hub()

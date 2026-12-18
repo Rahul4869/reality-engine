@@ -1,5 +1,5 @@
 """M0 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md S0): the special command refuses a kind it does not make, before the pause, an import or a key is read."""
-import ast, glob, hashlib, json, os, re, subprocess, sys
+import ast, glob, hashlib, io, json, os, re, subprocess, sys, zipfile
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,22 +102,27 @@ def _worth(inr, key="sheet_B"): return [_row(key, "paid", usd=inr / 99.0)]      
 
 
 class Hub:
-    """GitHub as GATE and BOOK read it. runs: {id: {"make": conclusion or None (never ran), "arts": {name: {file: bytes}}, "expired": [names]}}."""
+    """GitHub as GATE and BOOK read it. runs: {id: {"buy": the buy STEP's conclusion ("pending": queued; "no_step": the job lists no buy step;
+    None: no buy job), "arts": {name: {file: bytes}}, "expired": [names]}}."""
     def __init__(self, runs): self.r = {str(k): v for k, v in runs.items()}
     def runs(self): return [{"id": int(k)} for k in self.r]
     def jobs(self, rid):
-        m = self.r[rid].get("make", "success")
-        return [] if m is None else [{"name": "gate", "conclusion": "success"}, {"name": "make", "conclusion": m}]
+        b = self.r[rid].get("buy", "success"); gate = {"name": "gate", "conclusion": "success", "steps": [{"name": "gate", "status": "completed", "conclusion": "success"}]}
+        if b is None: return [gate]
+        steps = [{"name": "Set up job", "status": "completed", "conclusion": "success"}]
+        if b != "no_step": steps.append({"name": "buy", "status": "queued" if b == "pending" else "completed", "conclusion": None if b == "pending" else b})
+        return [gate, {"name": "buy", "conclusion": "skipped" if b == "skipped" else "success", "steps": steps}]
     def artifacts(self, rid): return [{"id": f"{rid}/{n}", "name": n, "expired": n in self.r[rid].get("expired", ())} for n in self.r[rid].get("arts", {})]
     def files(self, aid): rid, n = aid.split("/", 1); return self.r[rid]["arts"][n]
 
 
-def _run(ledger=None, gate_inr=None, full=False, make="success", expired=(), step="r1s1", card="test-card"):
+def _run(ledger=None, gate_inr=None, full=False, buy="success", expired=(), step="r1s1", card="test-card"):
     arts = {}
-    if ledger is not None: arts["sample-ledger-1"] = {"ledger.json": json.dumps(ledger).encode()}
-    if gate_inr is not None: arts["sample-gate-1"] = {"gate.json": json.dumps({"ceiling_inr": gate_inr, "step": step, "card_id": card, "card_hash": ""}).encode()}
+    if ledger is not None: arts["sample-ledger-1"] = {"a.json": b"{}", "ledger.json": json.dumps(ledger).encode()}          # picked by its name
+    if gate_inr is not None:
+        arts["sample-gate-1"] = {"card.json": CARD_RAW, "gate.json": json.dumps({"ceiling_inr": gate_inr, "step": step, "card_id": card, "card_hash": ""}).encode()}
     if full: arts["sample-bought"] = {"V1.fig1.png": b"PNG", "sheet_B.png": b"PNG"}          # BUY's files of the run, flat: <key>.<ext>
-    return {"make": make, "arts": arts, "expired": list(expired)}
+    return {"buy": buy, "arts": arts, "expired": list(expired)}
 
 
 @pytest.fixture
@@ -200,11 +205,11 @@ def test_count_inr_counts_every_state():
 def test_gate_hands_one_ceiling_by_step(world):
     from whatifs import samples as SMP, governor
     c = SMP.ceiling; r1 = lambda inr, s="r1s1": {"inr": inr, "step": s}
-    assert c("r1s1", {}, 5000) == 300 and c("r1s2", {"a": r1(120)}, 5000) == 180 and c("r1s1", {"a": r1(200), "b": r1(280, "r2")}, 5000) == 20
-    assert c("r1s1", {}, 50) == 50 and c("r2", {"a": r1(300), "b": r1(0, "r1s2")}, 5000) == 200 and c("r1s1", {"a": r1(400)}, 5000) == 0
+    assert c("r1s2", {}, 5000) == 300 and c("r1s2", {"a": r1(120)}, 5000) == 180 and c("r1s2", {"a": r1(200), "b": r1(280, "r2")}, 5000) == 20
+    assert c("r1s1", {}, 50) == 50 and c("r2", {"a": r1(300), "b": r1(0, "r1s2")}, 5000) == 200 and c("r1s2", {"a": r1(400)}, 5000) == 0
     for cell, want in (("95", 99), ("101", 101)):
         world.core.set_setting("USD_INR", cell); world.core._settings_cache = None
-        g, gh, _ = _gate(world); assert g["go"] and g["usd_inr"] == want and g["ceiling_inr"] == 300, g
+        g, gh, _ = _gate(world); assert g["go"] and g["usd_inr"] == want and g["ceiling_inr"] == pytest.approx(300 - 2.04 * want), g
     world.core.set_setting("USD_INR", "99"); world.core._settings_cache = None
     governor.remaining_inr = lambda: 0.0
     g, gh, p = _gate(world); assert not g["go"] and "no money" in g["why"] and gh["go"] == "false"
@@ -213,7 +218,7 @@ def test_gate_hands_one_ceiling_by_step(world):
 def test_gate_counts_past_runs_rows_then_ledger_then_gate_ceiling(world):
     from whatifs import samples as SMP
     rows = [{"episode_id": "SMP101", "inr": 40, "role": "sample:test-card:r1s1:sheet_B#1"}]
-    hub = Hub({101: _run(), 102: _run(ledger=_ledger(102, rows=_worth(30))), 103: _run(gate_inr=300), 104: _run(make="skipped")})
+    hub = Hub({101: _run(), 102: _run(ledger=_ledger(102, rows=_worth(30))), 103: _run(gate_inr=300), 104: _run(buy="skipped")})
     past = SMP.past_spend(hub, rows, "999")
     assert {k: round(v["inr"], 2) for k, v in past.items()} == {"101": 40, "102": 30, "103": 300, "104": 0} and sum(v["inr"] for v in past.values()) == pytest.approx(370)
     assert past["101"]["step"] == "r1s1" and past["101"]["card_id"] == "test-card"
@@ -239,7 +244,7 @@ def test_gate_hands_held_keys_for_the_same_card_and_step(world):
     other = _ledger(102, card="other-card", rows=[_row("V2.fig1", "paid", usd=0.07)])
     g, gh, p = _gate(world, Hub({101: _run(ledger=mine), 102: _run(ledger=other)}))
     assert g["go"] and g["held"] == ["V1.fig1", "sheet_B"] and json.load(open(p))["held"] == g["held"]
-    assert g["ceiling_inr"] == pytest.approx(300 - 0.13 * 99 - 0.07 * 99, abs=0.01)
+    assert g["ceiling_inr"] == pytest.approx(300 - 0.13 * 99 - 0.07 * 99 - 2.04 * 99, abs=0.01)
 
 
 @pytest.mark.parametrize("case", ["another_card", "not_stage1", "bought_nothing", "pictures_gone", "unknown_run", "r2_before_r1s2", "in_order", "r2_in_order",
@@ -249,7 +254,7 @@ def test_gate_refuses_steps_out_of_order(world, case):
     s2 = dict(_ledger(102, step="r1s2", h=""), rows=[_row("clip.heygen.V1", "paid", kind="clip_heygen_768_5s", usd=0.175)])
     runs = {"another_card": {101: _run(ledger=dict(s1, card_id="other-card"), full=True)},
             "not_stage1": {101: _run(ledger=dict(s1, step="r1s2", card_hash=""), full=True)},
-            "bought_nothing": {101: _run(make="skipped", full=True)},
+            "bought_nothing": {101: _run(buy="skipped", full=True)},
             "pictures_gone": {101: _run(ledger=s1, full=True, expired=["sample-bought"])},
             "unknown_run": {102: _run(ledger=s1, full=True)}, "r2_before_r1s2": {101: _run(ledger=s1, full=True)}, "in_order": {101: _run(ledger=s1, full=True)},
             "r2_in_order": {101: _run(ledger=s1, full=True), 102: _run(ledger=s2, full=True)},
@@ -271,7 +276,7 @@ def test_gate_reads_and_writes_nothing(world):
     world.core.set_setting("PAUSED", "TRUE"); world.core._settings_cache = None; del world.writes[:]
     rows = [{"episode_id": "SMP101", "inr": 40, "role": "sample:test-card:r1s1:sheet_B#1"}]; world.st.d["Cost_Log"] += rows
     g, gh, p = _gate(world, Hub({101: _run(), 102: _run(ledger=_ledger(102, rows=_worth(30)))}))
-    assert g["go"] and world.writes == [] and world.core.S("PAUSED", bool) and g["ceiling_inr"] == pytest.approx(230)
+    assert g["go"] and world.writes == [] and world.core.S("PAUSED", bool) and g["ceiling_inr"] == pytest.approx(230 - 2.04 * 99)
 
 
 def test_book_books_each_run_once(world):
@@ -413,15 +418,164 @@ def test_the_same_card_id_and_step_with_another_card_is_refused(world):
     assert g["go"] and g["card_hash"] == hashlib.sha256(CARD_RAW).hexdigest() and json.load(open(p))["card_hash"] == g["card_hash"]
 
 
-def test_make_skipped_is_read_before_the_gate_figure(world):
+def test_a_run_whose_buy_step_never_started_counts_0(world):
+    """B1: no ledger and a gate figure - the buy STEP skipped, queued, absent or its job absent counts 0 (no key existed outside it); started, the figure."""
     from whatifs import samples as SMP
-    past = SMP.past_spend(Hub({101: _run(gate_inr=300, make="skipped"), 102: _run(gate_inr=300, make=None), 103: _run(gate_inr=300, make="cancelled")}), [], "999")
-    assert {k: v["inr"] for k, v in past.items()} == {"101": 0, "102": 0, "103": 300}
+    runs = {101: "skipped", 102: None, 103: "no_step", 104: "pending", 105: "success", 106: "failure", 107: "cancelled"}
+    past = SMP.past_spend(Hub({k: _run(gate_inr=300, buy=b) for k, b in runs.items()}), [], "999")
+    assert {k: v["inr"] for k, v in past.items()} == {"101": 0, "102": 0, "103": 0, "104": 0, "105": 300, "106": 300, "107": 300}
+    assert past["105"]["step"] == "r1s1" and past["105"]["card_id"] == "test-card"          # gate.json picked by its name beside card.json
 
 
-def test_a_second_card_after_rs_290_buys_at_most_rs_10(world):
-    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(290), h="1" * 64))}))
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(10)
+def test_a_second_card_counts_the_first_cards_run_1(world):
+    """R4: run 1's Rs 300 is summed over every card_id; the second card's r1s1 also keeps the stage-2 reserve."""
+    cheap = _card(card_id="second-card", items=[_item("V1.plain1", "pic_plain")])
+    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(90), h="1" * 64))}), card=cheap)
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 90 - 2.04 * 99)
+
+
+# ------------------------------------------------------------------ M0 v3 T-E: the reader's points (NOTES/SAMPLE_READER_M0.md) and R14 (4)
+def test_r1s1_keeps_the_stage_2_reserve(world):
+    """R14 (4): run 1's r1s1 may use Rs 300 less run 1 counted less R1S2_RESERVE_USD (USD 2.04: the stage-2 purchases at main's bounds); a card whose
+    purchases at their bounds pass its ceiling is refused before any call."""
+    from whatifs import samples as SMP
+    B = SMP.BOUND_USD
+    stage2 = 2 * B["clip_heygen_768_5s"] + B["clip_h3max_768_3s"] + B["clip_h3turbo_768_3s"] + B["clip_omni_720_3s"] + 6 * B["voice_el_v4"] + 2 * B["voice_google"] + B["music_1min"]
+    assert SMP.R1S2_RESERVE_USD == 2.04 and stage2 == pytest.approx(2.04)
+    assert SMP.ceiling("r1s1", {}, 5000) == pytest.approx(300 - 201.96) and SMP.ceiling("r1s1", {}, 5000, 101) == pytest.approx(300 - 2.04 * 101)
+    assert SMP.ceiling("r1s2", {}, 5000) == 300 and SMP.ceiling("r2", {}, 5000) == 500
+    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(90), h="1" * 64))}))      # 300 - 90 - 201.96 = 8.04 < 12.18
+    assert not g["go"] and "pass this run's ceiling" in g["why"] and not p.exists(), g
+
+
+def test_the_room_counts_sample_spend_not_yet_booked(world, monkeypatch):
+    """S4: the month's room less what past runs count above their Cost_Log rows (a BOOK that has not run yet)."""
+    from whatifs import governor
+    monkeypatch.setattr(governor, "remaining_inr", lambda: 60.0); world.st.d["Cost_Log"] += [{"episode_id": "SMP102", "inr": 10, "role": "sample:test-card:r1s1:k"}]
+    g, gh, p = _gate(world, Hub({102: _run(ledger=_ledger(102, rows=_worth(30)))}))          # counted 30, booked 10: 20 not in the room yet
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(40), g
+
+
+def test_rows_of_a_run_github_no_longer_lists_are_counted(world):
+    """S5: Cost_Log rows SMP<id> of a run GitHub does not list count at their sum (this run's own rows aside)."""
+    from whatifs import samples as SMP
+    rows = [{"episode_id": "SMP555", "inr": 30, "role": "sample:test-card:r1s1:sheet_B"}, {"episode_id": "SMP555", "inr": 20, "role": "sample:test-card:r1s1:V1.fig1"},
+            {"episode_id": "SMP999", "inr": 70, "role": "sample:test-card:r1s1:x"}, {"episode_id": "SP12", "inr": 99, "role": "special"}]
+    past = SMP.past_spend(Hub({}), rows, "999")
+    assert {k: (v["inr"], v["step"], v["card_id"]) for k, v in past.items()} == {"555": (50, "r1s1", "test-card")}
+    world.st.d["Cost_Log"] += rows[:2]
+    g, gh, p = _gate(world)
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 50 - 201.96) and g["held"] == []
+
+
+def test_a_refused_tap_ends_red_with_its_reason(world, tmp_path, monkeypatch):
+    """S6: a refused tap writes its why to the run's summary page and ends red; BUY names each item it did not pay for there."""
+    from whatifs import samples as SMP, samplekinds as SK
+    page = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page)); monkeypatch.setattr(SMP, "_hub", lambda: Hub({}))
+    assert SMP.main(["gate", _branch(world, card=None), str(tmp_path / "out")]) == 1 and "No card on this branch - nothing is made" in page.read_text(encoding="utf-8")
+    assert SMP.main(["gate", _branch(world), str(tmp_path / "out")]) == 0
+    raw, g = _gj(THREE); gd = tmp_path / "g"; gd.mkdir(); (gd / "card.json").write_bytes(raw); (gd / "gate.json").write_text(json.dumps(g), encoding="utf-8")
+    monkeypatch.setattr(SK, "call", Seller({2: {"state": "failed", "usd": 0, "data": None, "why": "422"}}))
+    assert SMP.main(["buy", str(gd), str(tmp_path / "prev"), str(tmp_path / "bo")]) == 1 and "b (pic_google): failed" in page.read_text(encoding="utf-8")
+
+
+def test_count_refuses_an_unknown_kind_or_a_negative_number(world):
+    """S3 / M18: a ledger row counts and books at the higher of its bound and main's; a kind main has no bound for, or a number below 0, is refused."""
+    from whatifs import samples as SMP
+    assert SMP.count_inr(dict(LEDGER, rows=[_row("a", "asked", bound=0.0)])) == pytest.approx(0.06 * 99)
+    for bad in (_row("a", "asked", kind="pic_magic"), _row("a", "paid", usd=-3.0), _row("a", "unsettled", bound=-1.0), _row("a", "paid", usd=float("nan"))):
+        with pytest.raises(SMP.Refused): SMP.count_inr(dict(LEDGER, rows=[bad]))
+        with pytest.raises(SMP.Refused): SMP.book([_ledger(1009, rows=[bad])])
+    assert SMP.book([_ledger(1010, rows=[_row("a", "asked", bound=0.0)])]) == 1
+    assert [float(r["inr"]) for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1010"] == [pytest.approx(0.06 * 99, abs=0.01)]
+    assert not [r for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1009"]
+
+
+def test_book_raises_when_rows_stay_unwritten(world, monkeypatch):
+    """M4: rows the Sheet did not take make BOOK red (the next BOOK writes them)."""
+    from whatifs import samples as SMP
+    monkeypatch.setattr(world.core, "flush_costs", lambda: None)
+    with pytest.raises(RuntimeError, match="were not written"): SMP.book([LEDGER])
+    world.core._cost_buf.clear()
+
+
+def test_unzip_refuses_a_file_that_leaves_its_folder(tmp_path):
+    """M14: an artifact file whose name leaves its folder is refused before it is written."""
+    from whatifs import samples as SMP
+    for name in ("../evil.png", "a/../../evil.png", "/abs/evil.png"):
+        with pytest.raises(SMP.Refused, match="leaves its folder"): SMP._unzip({name: b"x"}, str(tmp_path / "prev" / "101"))
+    assert not (tmp_path / "evil.png").exists() and not (tmp_path / "prev" / "evil.png").exists()
+    SMP._unzip({"V1.fig1.png": b"PNG"}, str(tmp_path / "prev" / "101")); assert (tmp_path / "prev" / "101" / "V1.fig1.png").read_bytes() == b"PNG"
+
+
+def _transport(monkeypatch, answer):
+    """requests over a fake transport (HTTPAdapter.send): every request recorded, `answer(request)` -> (status, json body or bytes, headers); no socket."""
+    import socket, requests
+    from requests.adapters import HTTPAdapter
+    seen = []
+    def send(self, req, **kw):
+        seen.append((req.method, req.url)); status, body, headers = answer(req)
+        r = requests.Response(); r.status_code, r.url, r.request = status, req.url, req
+        r.headers.update(headers or {}); r._content = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return r
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+    def no_net(*a, **k): raise OSError("no network in this test")
+    monkeypatch.setattr(socket.socket, "connect", no_net)
+    return seen
+
+
+def test_github_reads_attempt_1s_jobs(monkeypatch):
+    """M16: the GitHub reader over a fake transport - the jobs of attempt 1 (only attempt 1 buys), every page of runs, an artifact's files."""
+    from urllib.parse import parse_qsl, urlsplit
+    from whatifs import samples as SMP
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f: f.writestr("ledger.json", "{}")
+    def answer(req):
+        u = urlsplit(req.url)
+        if u.path.endswith("/zip"): return 200, z.getvalue(), {}
+        if u.path.endswith("/jobs"): return 200, {"jobs": [{"name": "buy"}]}, {}
+        if u.path.endswith("/runs"): return 200, {"workflow_runs": [{"id": i} for i in range(100 if dict(parse_qsl(u.query))["page"] == "1" else 1)]}, {}
+        return 200, {"artifacts": [{"id": 7, "name": "sample-ledger-1"}]}, {}
+    seen = _transport(monkeypatch, answer)
+    gh = SMP.GitHub("owner/repo", "test-token")
+    assert gh.jobs("5") == [{"name": "buy"}] and urlsplit(seen[-1][1]).path == "/repos/owner/repo/actions/runs/5/attempts/1/jobs"
+    assert len(gh.runs()) == 101 and [urlsplit(u).path for m, u in seen[-2:]] == ["/repos/owner/repo/actions/workflows/sample.yml/runs"] * 2
+    assert gh.artifacts("5") == [{"id": 7, "name": "sample-ledger-1"}] and gh.files(7) == {"ledger.json": b"{}"}
+    assert {m for m, u in seen} == {"GET"}
+
+
+def test_book_and_send_pass_the_guard_through_the_real_callers(tmp_path, monkeypatch):
+    """S7: BOOK and SEND inside main() through the real SheetStore.append (core.py:412) and publish.drive_upload (publish.py:689-692) over a fake
+    transport: their writes pass the guard; a Settings write in the same command raises before it leaves."""
+    from urllib.parse import urlsplit, unquote
+    from whatifs import samples as SMP, core, publish
+    def answer(req):
+        u = urlsplit(req.url)
+        if u.hostname == "oauth2.googleapis.com": return 200, {"access_token": "test-token", "expires_in": 3600}, {}
+        if req.method == "GET" and "/values/" in u.path:
+            tab = unquote(u.path.split("/values/", 1)[1])
+            return 200, {"values": [core.TABS[tab]] + ([["USD_INR", "99", ""]] if tab == "Settings" else [])} if tab in core.TABS else {"values": []}, {}
+        if req.method == "POST" and u.path == "/upload/drive/v3/files": return 200, {}, {"Location": "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=U1"}
+        if req.method == "PUT": return 200, {"id": "F1"}, {}
+        return 200, {"valueRanges": []} if "batchGet" in u.path else {}, {}
+    seen = _transport(monkeypatch, answer)
+    monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(publish, "FAKE", False); monkeypatch.setattr(core, "_store", core.SheetStore("S1"))
+    monkeypatch.setattr(core, "_settings_cache", None); monkeypatch.setattr(SMP, "_hub", lambda: Hub({}))
+    for k in ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE"): monkeypatch.setenv(k, "test")
+    for k in ("main", "drive"): monkeypatch.setitem(core._gtok, k, {"v": None, "exp": 0, "scope": ""})
+    assert SMP.main(["book", os.path.join(FIX, "sample_ledger.json")]) == 0
+    d = tmp_path / "full"; d.mkdir(); (d / "V1.mp4").write_bytes(b"x"); (d / "for_owner.json").write_text('["V1.mp4"]', encoding="utf-8")
+    assert SMP.main(["send", str(d)]) == 0
+    writes = [(m, urlsplit(u).hostname, unquote(urlsplit(u).path)) for m, u in seen if m != "GET"]
+    assert ("POST", "sheets.googleapis.com", "/v4/spreadsheets/S1/values/Cost_Log!A1:append") in writes, writes
+    assert ("POST", "www.googleapis.com", "/upload/drive/v3/files") in writes and ("PUT", "www.googleapis.com", "/upload/drive/v3/files") in writes, writes
+    assert {w[1] for w in writes} == {"oauth2.googleapis.com", "sheets.googleapis.com", "www.googleapis.com"} and not [w for w in writes if "permissions" in w[2]]
+    real_book = SMP.book
+    def book_and_a_setting(*a, **k):
+        n = real_book(*a, **k); core.store().append("Settings", [{"key": "TEST", "value": "1", "note": ""}]); return n
+    monkeypatch.setattr(SMP, "book", book_and_a_setting); del seen[:]
+    with pytest.raises(SMP.Refused, match="no write of this command"): SMP.main(["book", os.path.join(FIX, "sample_ledger.json")])
+    assert not [s for s in seen if s[0] != "GET" and "Settings" in unquote(s[1])], seen
 
 
 # ------------------------------------------------------------------ M0 v3 T-C: BUY on main (a FAKE seller; no socket, no key)
@@ -431,8 +585,8 @@ THREE = _card(items=[_item("a"), _item("b"), _item("c", "pic_plain")])          
 class Seller:
     """A fake samplekinds.call: answer n (1-based) from `answers` (a dict, or a function of the call), else paid at half the bound; every call recorded."""
     def __init__(self, answers=None, during=None): self.calls, self.answers, self.during = [], answers or {}, during
-    def __call__(self, kind, text, start=None, refs=(), voice=None, http=None):
-        self.calls.append({"kind": kind, "text": text, "start": start, "refs": list(refs), "voice": voice})
+    def __call__(self, kind, text, start=None, refs=(), voice=None, http=None, seed=None):
+        self.calls.append({"kind": kind, "text": text, "start": start, "refs": list(refs), "voice": voice, "seed": seed})
         if self.during: self.during(len(self.calls))
         a = self.answers.get(len(self.calls), {})
         return dict({"state": "paid", "usd": SK_BOUND(kind) / 2, "data": f"DATA {len(self.calls)}".encode(), "extra": None, "model": "test-model", "why": ""}, **a)
@@ -473,6 +627,18 @@ def test_one_try_an_item_never_a_loop(tmp_path):
     L, st = _buy(tmp_path, THREE, s)
     assert st == ["failed", "unsettled", "paid"] and [c["text"] for c in s.calls] == ["TEST WORDS"] * 3 and len(s.calls) == 3
     assert sorted(os.listdir(tmp_path / "out" / "bought")) == ["c.png"] and (tmp_path / "out" / "bought" / "c.png").read_bytes() == b"DATA 3"
+
+
+def test_a_seed_a_key_so_a_retry_is_another_take(tmp_path):
+    """The desk, 18 Dec: BUY passes seed = crc32(key) % 2**31 - "V1.fig1#2" is another take than "V1.fig1"; the same key asked again, the same seed."""
+    import zlib
+    from whatifs import samples as SMP
+    card = _card(items=[_item("V1.fig1"), _item("V1.fig1#2"), _item("sheet_B")])
+    s1, s2 = Seller(), Seller()
+    _buy(tmp_path / "1", card, s1); _buy(tmp_path / "2", card, s2)
+    want = [zlib.crc32(k.encode()) % 2**31 for k in ("V1.fig1", "V1.fig1#2", "sheet_B")]
+    assert [c["seed"] for c in s1.calls] == [c["seed"] for c in s2.calls] == want and len(set(want)) == 3
+    assert all(0 <= w < 2**31 for w in want) and SMP._seed("V1.fig1") == want[0]
 
 
 def test_the_ledger_is_written_before_and_after_every_call(tmp_path):
