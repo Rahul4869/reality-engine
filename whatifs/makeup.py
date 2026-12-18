@@ -61,17 +61,31 @@ def short_terms(now, per_w, per_m, made_month):
     if not on(): return per_w, per_m, None
     from whatifs import shorts2 as SH
     turn(now); mk = _mk(now); c, _l = carried(mk); top = max(per_w, S("SHORTS_WEEKLY_CAP", int))
-    if c:
-        if now.day <= 7: per_w, per_m = min(top, per_w + c), per_m + c
-        else: per_m += min(c, max(0, _made_first_week(mk) - per_w))
+    per_m = _carry_m(mk, now, per_w, per_m)                   # T4 (job 26): the month's count with its carry - the same helper as month_count
+    if c and now.day <= 7: per_w = min(top, per_w + c)
     left = days_left(now); room = int(per_w * left / 7)
     owed = min(short_lost(mk), max(0, per_m - made_month - room))
     if owed <= 0: return per_w, per_m, None
     return min(top, per_w + owed), per_m, max(float(SH.HELD_WAIT_H), 24.0 * left / max(1, per_m - made_month))
 
 def short_left_over(mk):
-    """What month mk lost and did not make up: its lost places, no more than its count was short."""
-    return min(short_lost(mk), max(0, S("SHORTS_PER_MONTH", int) - short_made(mk)))
+    """What month mk lost and did not make up: its lost places, no more than its count (month_count) was short."""
+    return min(short_lost(mk), max(0, month_count(mk) - short_made(mk)))
+
+def _carry_m(mk, now, per_w, per_m):
+    """T4 (job 26): the month's count with the Shorts carried into its first week: all of them in its first seven days, after them only those really made then."""
+    c, _l = carried(mk)
+    if not c: return per_m
+    return per_m + c if now.day <= 7 else per_m + min(c, max(0, _made_first_week(mk) - per_w))
+
+def month_count(mk, now=None):
+    """T4 (job 26): THE count of Shorts of month mk - SHORTS_PER_MONTH, the push's count while it runs (push.terms) and the first week's carry. The
+    cadence (short_terms), what the month left over (short_left_over) and the release rule's door for a kept Short read it. A past month: its last day."""
+    from whatifs import push as PU
+    now = now or now_utc()
+    if _mk(now) != mk: y, m = int(mk[:4]), int(mk[5:7]); now = dt.datetime(y, m, calendar.monthrange(y, m)[1], 12, tzinfo=dt.timezone.utc)
+    per_w, per_m, _g = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))
+    return _carry_m(mk, now, per_w, per_m) if on() else per_m
 
 # ------------------------------------------------------------------ long videos
 def _publish_days():
