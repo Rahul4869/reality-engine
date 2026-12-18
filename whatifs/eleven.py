@@ -260,9 +260,14 @@ def map_units(wts, unit_words):
     if any(not ws for ws in out) or any(y < x for x, y in zip(starts, starts[1:])): return None
     return out
 
-def _decode(b, sr):
-    """Audio bytes as mono float32 at `sr`: a WAV, an MP3 / Ogg / FLAC (through ffmpeg), else raw 16-bit PCM at `sr` (the requested pcm_<sr>)."""
-    if b[:4] == b"RIFF":
+def _decode(b, sr, asked=""):
+    """Audio bytes as mono float32 at `sr`: a WAV, an MP3 / Ogg / FLAC (through ffmpeg), else raw 16-bit PCM at `sr` (the requested pcm_<sr>).
+    T3 (job 26): asked "pcm_*", bytes that are no WAV are read raw, never sniffed (a first sample of -1 is FF FF, an MP3 frame's mark); empty or an
+    odd byte count cannot be read (ValueError)."""
+    if str(asked).startswith("pcm_") and b[:4] != b"RIFF":
+        if not b or len(b) % 2: raise ValueError(f"the raw audio cannot be read ({len(b)} bytes)")
+        a, r = np.frombuffer(b, "<i2").astype(np.float32) / 32768.0, sr
+    elif b[:4] == b"RIFF":
         import soundfile as sf
         a, r = sf.read(io.BytesIO(b), dtype="float32")
     elif b[:3] == b"ID3" or b[:4] in (b"OggS", b"fLaC") or (len(b) > 1 and b[0] == 0xFF and (b[1] & 0xE0) == 0xE0):
@@ -505,7 +510,15 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None):
         if purse is not None: purse.add(usd)
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
-        audio = _decode(_fetch(url), SR); words = word_list((j or {}).get("timestamps"))
+        words = word_list((j or {}).get("timestamps"))
+        for f in range(2):                                              # T3 (job 26): an answer that cannot be read is fetched again once (free), never bought again
+            try:
+                audio = _decode(_fetch(url), SR, args["output_format"])
+                if words and audio.size / SR < max(e for _w, _s, e in words) - 0.25: raise ValueError("the audio is shorter than its own word timings")
+                break
+            except Exception as e:
+                if f: raise ElevenFailed(f"ElevenLabs on fal: the audio could not be read ({scrub(e)[:160]})")
+                log(f"the ElevenLabs audio could not be read ({scrub(e)[:160]}): fetched again", "WARN", episode)
         _cache_put(_cache_key(episode, mid, voice, text, stab, seed), audio, words); return audio, words, False
     raise ElevenFailed(f"ElevenLabs on fal failed: {scrub(last)[:300]}")
 
@@ -674,7 +687,7 @@ def _buy(kind, mood, bucket, seed, sr):
     except Exception as e: log(f"the {kind} was not bought ({scrub(e)[:160]})", "WARN"); return None
     cost(item, "fal", bucket, usd, seed, model=mid, basis="minutes" if kind == "music" else "seconds")
     try:
-        a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr)
+        a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr, args["output_format"])
         if a.size < int(0.4 * sr) or float(np.abs(a).max()) < 1e-3: raise RuntimeError("an empty or silent piece")
     except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
     try:                                                                # DUET 20 (13): from here the paid piece is never dropped - it plays in this Short
