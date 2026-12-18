@@ -366,8 +366,13 @@ def test_the_module_books_nothing_and_reads_only_its_two_keys():
     assert sorted(e.args[0].value for e in envs) == ["FAL_KEY", "GEMINI_KEY"] and src.count("environ") == 2
 
 
-# ------------------------------------------------------------------ S8 (reader): a .png goes up to Drive as image/png
-def test_a_png_goes_up_as_image_png(monkeypatch, tmp_path):
+# ------------------------------------------------------------------ S8, S5 (readers): every file a kind gives goes up to Drive typed right
+DRIVE_TYPE = {"png": "image/png", "mp4": "video/mp4", "wav": "audio/wav", "mp3": "audio/mpeg"}
+
+
+@pytest.mark.parametrize("ext", sorted(DRIVE_TYPE))
+def test_each_kinds_file_goes_up_typed_right(ext, monkeypatch, tmp_path):
+    assert {v["ext"] for v in SK.KINDS.values()} <= set(DRIVE_TYPE)
     from whatifs import publish
     seen = {}
 
@@ -379,6 +384,6 @@ def test_a_png_goes_up_as_image_png(monkeypatch, tmp_path):
     monkeypatch.setattr(publish, "FAKE", False); monkeypatch.setattr(publish, "gdrive_headers", lambda: {"Authorization": "Bearer t"})
     monkeypatch.setattr(publish.requests, "post", post); monkeypatch.setattr(publish.requests, "put", lambda *a, **k: Ans())
     monkeypatch.setattr(publish, "S", lambda k, *a: "")
-    p = tmp_path / "contact_sheet.png"; p.write_bytes(PNG)
-    publish.drive_upload(str(p), "contact_sheet.png")
-    assert seen["type"] == "image/png"
+    p = tmp_path / ("take." + ext); p.write_bytes(PNG)
+    publish.drive_upload(str(p), "take." + ext)
+    assert seen["type"] == DRIVE_TYPE[ext]
