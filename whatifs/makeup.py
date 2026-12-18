@@ -7,7 +7,7 @@ from whatifs.core import S, log, store, now_utc, parse_iso, set_setting, scrub
 ET = ZoneInfo("America/New_York")
 NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LOST_LONG = ("FAILED", "HOLD_QC", "KILLED", "SKIPPED", "DROPPED")      # a long video's slot is lost when its video failed, was held (or held and dropped), was skipped below the bar or dropped (JOB 24 B: both left the month a video short), its time passed and no video of that slot went up
-MADE_LONG_BAD = ("KILLED", "FAILED", "SKIPPED")   # governor.long_videos_this_month leaves these out
+MADE_LONG_BAD = ("KILLED", "FAILED", "SKIPPED", "DROPPED")   # T5 (job 26): a dropped film did not go out; governor.long_videos_this_month leaves these out
 LEAD_H = 12                                       # a make-up slot is at least this many hours away: the making has its retries before it
 
 def on(): return S("MAKEUP_ON", bool)
@@ -46,7 +46,7 @@ def short_lost(mk):
 
 def short_made(mk):
     from whatifs import shorts2 as SH
-    return sum(1 for r in _cadence_rows(mk) if SH._made(r) and not _lost_made(r))      # LOST SHORT 15 Dec: a FILE_HELD Short is lost, not made
+    return sum(1 for r in _cadence_rows(mk) if SH._made(r) and not _lost_made(r) and not SH._kept(r))      # T5 (job 26): a kept Short is not made, as in the cadence; LOST SHORT 15 Dec: a FILE_HELD Short is lost, not made
 
 def _made_first_week(mk):
     from whatifs import shorts2 as SH
@@ -101,7 +101,8 @@ def _by_slot(eps, mk):
 
 def _lost(s, es, now):
     t = parse_iso(s)
-    return bool(t and t <= now and not any(x.get("yt_id") for x in es) and all(str(x.get("status") or "").upper() in LOST_LONG for x in es))
+    gone = lambda x: not x.get("yt_id") or str(x.get("status") or "").upper() == "DROPPED" or "lost_after_upload" in str(x.get("notes") or "")      # T5 (job 26): a film dropped after its upload is lost
+    return bool(t and t <= now and all(gone(x) for x in es) and all(str(x.get("status") or "").upper() in LOST_LONG for x in es))
 
 def long_lost(mk, eps=None, now=None):
     """Slots of month mk whose long video failed (never uploaded), was held, or was held and dropped, whose time has passed, and for which no video
