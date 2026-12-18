@@ -116,6 +116,21 @@ def test_the_money_door_is_asked_once_before_the_first_call(monkeypatch, tmp_pat
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append((est, rig.n)) or (False, "the month is full"))
     row = rig.run(); assert asked == [(600.0, 0)] and row["status"] == "fail" and rig.n == 0
 
+def test_the_door_is_asked_only_what_the_growth_allowance_has_left(monkeypatch, tmp_path):
+    """18 Dec: Rs 181 of the Rs 700 growth allowance used refused a Rs 600 ask. The run asks for what is left (Rs 1 aside), never more than Rs 600, never below 0."""
+    rig = Rig(monkeypatch, tmp_path); asked = []
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append(est) or (False, "no"))
+    for used in (181.0, 0.0, 800.0):
+        monkeypatch.setattr(G, "month_spend_of", lambda p, used=used: used); rig.run()
+    assert asked == [518.0, 600.0, 0.0] and rig.n == 0
+
+def test_every_money_stop_holds_to_the_smaller_bound(monkeypatch, tmp_path):
+    """The money stops hold the run to the bound the door was asked for: Rs 20 left stops the run before the look that would pass it."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(G, "month_spend_of", lambda p: 679.0)          # 700 - 679 - 1 = Rs 20 left
+    rig.script[TOPS[0]] = _void("lost")
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and "Rs 20 " in ev["why"] and rig.n == 1, (ev, rig.n)
+
 def test_the_real_set_passes_m1_on_the_four_gates_and_the_row_names_them(monkeypatch, tmp_path):
     """R1: the shipped set (the design's own four values a top) passes M1 6/6; the row names the gates M1 was proven on and the gates that are a range only."""
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", lambda: json.load(open(FJ.SET_PATH, encoding="utf-8")))
