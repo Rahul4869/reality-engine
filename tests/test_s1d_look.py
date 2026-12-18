@@ -12,19 +12,19 @@ from whatifs.org import shortseat as SEAT
 FREE = (1, 3, 6, 10)             # the beats the writer marked "figure": false whose picture names no person
 NAMED = 8                        # marked "figure": false, but its picture names the man: a figure shot all the same
 SC = {"title": "You Have Sixty Seconds Before the Tornado", "subject": "a tornado", "promise": "Sixty seconds before a tornado",
-      "beats": [dict({"role": r, "line": l, "picture": p, "label": lb}, **({"figure": False} if i in FREE + (NAMED,) else {})) for i, (r, l, p, lb) in enumerate([
+      "beats": [dict({"role": r, "line": l, "picture": p, "label": lb}, **({"figure": False} if i in FREE + (NAMED,) else {}), **({"surprise": {4: 1, 8: 2}[i]} if i in (4, 8) else {})) for i, (r, l, p, lb) in enumerate([
           ("condition", "You have sixty seconds before the tornado reaches you, and yes, you can live.", "the man standing on an empty road, a tornado far behind him across the fields", "60"),
           ("count", "At fifty seconds the wind is already faster than a car on the highway.", "a tornado crossing dry fields under grey-green storm clouds, dust rolling over an empty road", "50"),
           ("count", "At forty you want to run for the car, and that is the first mistake.", "the man running along the road shoulder away from a silver car with its door open", "40"),
           ("count", "A car is only a box that the wind can lift and throw.", "a silver car standing on the shoulder of a highway with its door open, hazard lights on", "40"),
-          ("surprise", "At thirty the bridge ahead looks safe, and it is the worst place of all.", "the man standing at the mouth of the gap under a concrete highway overpass", "30"),
+          ("count", "At thirty the bridge ahead looks safe, and it is the worst place of all.", "the man standing at the mouth of the gap under a concrete highway overpass", "30"),
           ("count", "Under it the wind squeezes through and runs even faster.", "the man holding on to a concrete wall, his shirt pulled sideways by the wind", "30"),
           ("count", "Leaves, grit and metal fly through that gap like thrown knives.", "a bent sheet of corrugated metal and roof tiles tumbling through the air, dust behind them", "20"),
           ("count", "At twenty seconds you leave the road and look for the lowest ground.", "the man running down a grass bank beside the road", "20"),
-          ("surprise", "A ditch beside the road is better than any bridge.", "the man lying flat in a shallow ditch at the edge of an asphalt road", "10"),
+          ("count", "A ditch beside the road is better than any bridge.", "the man lying flat in a shallow ditch at the edge of an asphalt road", "10"),
           ("count", "At ten you lie flat, face down, with your hands over your head.", "the man lying face down in the ditch, hands over his head, grass pressed flat by wind", "10"),
           ("count", "The roar passes over you like a train that never ends.", "a shallow ditch at the edge of a road, dry leaves and small twigs streaming over it", "5"),
-          ("counted", "At zero it is gone, and you are the one who stayed low.", "the man sitting up in the ditch, the storm moving away behind him, low gold light", "0")])]}
+          ("ending", "At zero it is gone, and you are the one who stayed low.", "the man sitting up in the ditch, the storm moving away behind him, low gold light", "0")])]}
 
 
 def _png(path, c=(230, 120, 30)):

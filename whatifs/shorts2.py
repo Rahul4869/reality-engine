@@ -523,6 +523,10 @@ def valid(sc, fmt=None):
         if not isinstance(b, dict) or len(str(b.get("line") or "").split()) < 3: p.append(f"beat {i + 1} has no spoken line")
         elif not str(b.get("picture") or "").strip(): p.append(f"beat {i + 1} names no picture")
         elif not str(b.get("role") or "").strip(): p.append(f"beat {i + 1} has no role")
+    if fmt in FMT.SHORTS and FMT.SHORTS[fmt].get("surprises"):               # STAGE 1 D3: a counted what-if marks its two surprises, in order, on scenes after the first
+        m = [(i, b.get("surprise")) for i, b in enumerate(beats) if isinstance(b, dict) and "surprise" in b]
+        if [x for _i, x in m] != [1, 2] or type(m[0][1]) is not int or type(m[1][1]) is not int or m[0][0] == 0:
+            p.append('the two surprises are not marked: one scene after the first carries "surprise": 1, a later one "surprise": 2, and no other scene carries the field')
     return p
 
 def _first_line_contest(sc, fmt, hist, topic, ep):

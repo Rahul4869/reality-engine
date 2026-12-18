@@ -158,6 +158,12 @@ def story_report(sc, fmt):
         bad = [str(i + 2) for i, x in enumerate(mins) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no clock of the day as their label (07:00, 09:30)")
         elif any(b <= a for a, b in zip(mins, mins[1:])): p.append("the clock of the day does not climb from scene to scene: " + " -> ".join(labels[:16]))
+    if f.get("label") == "count":                                           # STAGE 1 D3: a counted what-if - a number in every label, the count moving one way
+        nums = [(lambda m: float(m.group(0).replace(",", "")) if m else None)(re.search(_THOUSANDS + r"|\d+(?:\.\d+)?", x)) for x in labels]
+        bad = [str(i + 2) for i, x in enumerate(nums) if x is None]
+        if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no count as their label (a number with its word or unit: 60 seconds, Day 3, Step 2)")
+        elif len(set(nums)) < 2: p.append("the count never moves: every label carries the same number")
+        elif any(b < a for a, b in zip(nums, nums[1:])) and any(b > a for a, b in zip(nums, nums[1:])): p.append("the count turns back: " + " -> ".join(labels[:20]) + " (it moves ONE way, up or down)")
     if f.get("ending") != "next_day":                                       # PART B C (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts: 0 of 35
         no = SERIES_NO.search(" ".join(str((sc or {}).get("title") or "").split()))      # numbered series passed 100,000, 7 of 10 faded); B's title names its day by its own rule
         if no: p.append(f"the title carries a part or day number ('{no.group(0)}'): a numbered series does not break out on a small channel - one title, one whole idea")
