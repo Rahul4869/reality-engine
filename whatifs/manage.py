@@ -446,6 +446,12 @@ def tick():
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+            try:                                                       # T28 of job 26: a card whose matter is settled closes in a pause too (its kind's own test; no default runs)
+                from whatifs import settle as SETTLE; SETTLE.run()
+            except Exception as x: log(f"settled cards skipped: {scrub(x)}", "WARN")
+            try:                                                       # T28 of job 26: the duties' clocks in a pause too: a duty whose cells changed closes by code
+                from whatifs.org import duties as DUT28; DUT28.sweep()
+            except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")

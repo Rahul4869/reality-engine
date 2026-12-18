@@ -839,6 +839,11 @@ def yield_tell(now=None):
     if "short_music" in off: said.append("music for Shorts (none on file yet: the code-made sound plays)" if no_bed else "new music for Shorts (the music on file still plays)")
     if "clip_sound" in off: said.append("real sound under the clips")
     allin = f"Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included."
+    most = f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most"
+    try:                                                                       # T28 of job 26 (line 3): while his Rs 20,000 card waits, the line names it
+        from whatifs import allin as AI28
+        if AI28.waits(): most = " " + AI28.WAIT_LINE.rstrip(".")
+    except Exception as e: log(f"his Rs 20,000 card was not read for the money line: {str(e)[:100]}", "WARN")
     if br:                                                                     # the desk's ruling: the plan itself is short - the facts, the count kept, the tap, what it brings back
         n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers the gap"
         if br["clip_s_max"] is not None: cover = f"the reserve and shorter clips cover the gap: at most {br['clip_s_max']:.0f} s of moving clip in every Short, not {br['clip_s_was']:.0f}"
@@ -847,11 +852,11 @@ def yield_tell(now=None):
         text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan; all {n_s} Shorts and {max_long_videos()} long videos are "
                 + (f"still planned, but Rs {br['short_inr']:,.0f} stays uncovered and the month's money stop holds the last of them." if rest else "still made.")
                 + f" Until you tap, {cover}."
-                + (f" Tap Set Rs {fig:,} to cover it{back} ({TAP_HOLDS}). {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
+                + (f" Tap Set Rs {fig:,} to cover it{back} ({TAP_HOLDS}). {allin}" if can else most + "."))
     else:
         made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
         text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
-                + (f" Tap Set Rs {fig:,} to bring them back ({TAP_HOLDS}); {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
+                + (f" Tap Set Rs {fig:,} to bring them back ({TAP_HOLDS}); {made}. {allin}" if can else most + f"; {made}."))
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), ("OK", "OK")] if can else [("OK", "OK")]
     import calendar
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
@@ -870,6 +875,10 @@ def cap_reached_tell(why):
     tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included);"
             f" Keep Rs {lim:,.0f} leaves it as it is until the 1st."      # JOINB J8 (W-b, the cards proof of 0424ca0): his second button said too
             if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
+    try:                                                                       # T28 of job 26 (line 3): while his Rs 20,000 card waits, the alarm names it
+        from whatifs import allin as AI28
+        if not can and AI28.waits(): tail = " " + AI28.WAIT_LINE
+    except Exception as e: log(f"his Rs 20,000 card was not read for the money alarm: {str(e)[:100]}", "WARN")
     if can: tail = tail.replace(" to go on now (", " to go on now: it becomes your budget for this month and every month after, until you change it (", 1)      # DUET 20 (14): the tap writes the cap cells (eleven._budget_answer) - the alarm says it is his budget for every later month too; a line of its own, so the tools head's lines stay whole (THIRD PR: merges into main without a conflict)
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
     log(f"the month's money is used up ({str(why)[:200]}): his one alarm is sent", "WARN")      # JOINB J8 (W's words rule): the reason stays in the log - the alarm says it once, in its own sentence

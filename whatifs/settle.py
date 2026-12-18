@@ -62,8 +62,40 @@ def sheet_settled(row):
     m = SHEET_LINE.search(str(row.get("text") or ""))
     return "your Sheet holds it now" if m and str(S(m.group(1)) or "").strip() else ""
 
+def machine_settled(row):
+    """T28 of job 26: a machine-time line that is no longer true (machine_time.settled)."""
+    from whatifs import machine_time as MT
+    return MT.settled(row)
+
+def advisor_settled(row):
+    """T28 of job 26: the advisor's "This week: spend Rs X of Rs Y" - its ISO week is over, or Y is no longer the month's cap (the money section shows the live figures)."""
+    import re as _re
+    from whatifs import governor as G
+    wk = str(row.get("dedupe_key") or "").split("|", 1)[-1]; now = G.now_utc()
+    if wk != now.strftime("%G-W%V"): return "its week is over"
+    m = _re.search(r" of Rs ([0-9,]+)", str(row.get("text") or ""))
+    return "the month's cap changed since" if m and int(m.group(1).replace(",", "")) != round(G.cap_inr()) else ""
+
+def advice_settled(row):
+    """T28 of job 26: a recharge advice whose month is over or that names a day already past (gemini_low: its week is over)."""
+    import re as _re
+    from whatifs import governor as G
+    k = str(row.get("dedupe_key") or "").split("|"); now = G.now_utc(); today = now.date().isoformat()
+    if k[0] == "gemini_low": return "its week is over" if len(k) > 1 and k[1] != now.strftime("%G-W%V") else ""
+    if k[0] != "advice": return ""
+    if len(k) > 1 and k[1] < now.strftime("%Y-%m"): return "its month is over"
+    return "a day it names has passed" if any(d < today for d in _re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", str(row.get("text") or ""))) else ""
+
+def credit_line_settled(row):
+    """T28 of job 26: the ask "Has your Claude credit arrived?" once its line no longer waits in CLAUDE_CREDIT_PENDING (his tap on a later ask settled it)."""
+    from whatifs.org import finance as FI
+    k = str(row.get("dedupe_key") or "").split("|")
+    if len(k) < 3: return ""
+    return "" if any(p["from"] == k[1] and p["until"] == k[2] for p in FI.pending()) else "the credit line is settled"
+
 TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "recharge": balance_settled,
-         "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled}
+         "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled,
+         "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled}      # T28 of job 26
 
 def register(kind, fn):
     """A kind's own test: fn(row) -> a plain reason when the card is settled, else ""."""

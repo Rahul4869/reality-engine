@@ -33,6 +33,13 @@ def _overrides_after(cur):
     for k, v in OVERRIDES.items(): d[k] = v
     return _join(d)
 
+def waits():
+    """T28 of job 26: his Rs 20,000 card is open and not yet tapped."""
+    if done(): return False
+    return any(r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions"))
+
+WAIT_LINE = "Your Rs 20,000 a month (your word of 18 Dec) waits for one tap: Set Rs 20,000/month on your dashboard."
+
 def says_it():
     """The cells already hold what the tap would write."""
     if any(str(S(k) or "").strip() != v for k, v in CELLS): return False

@@ -866,7 +866,7 @@ def _default_alarms_gone(now=None):
 
 # ------------------------------------------------------------------ v12 PK1: ALARMS THAT CLOSE THEMSELVES (never money, publishing, policy, sign-in, his message)
 SELF_CLOSE = ("org_watchdog", "pipeline_stop")      # PK1: the only alarms whose detector re-checks its own cause; never money, publishing, policy, sign-in, his message
-SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails")      # and of those kinds only these keys
+SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails", "pipeline_stop|machine_base|")      # T28 of job 26: + the machine time base alarm      # and of those kinds only these keys
 SELF_CLOSED = "closed by itself"
 
 def cleared(prefix, why, now=None, since=None):
