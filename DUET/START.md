@@ -1129,3 +1129,9 @@ So D5 is changed, least change:
 - A picture with letters or words in it is refused by the picture check and made again (the style text already says "no lettering"); if form D has no picture check in stage 1, say so in the report - do not build one.
 Tests (red first): test_a_shot_showing_the_figure_is_never_bought_plain, test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots, test_an_unknown_plain_kind_fails_before_any_paid_call, test_est_inr_of_d_counts_the_plain_kind_cell.
 Nothing else of job 29 changes. Push after this task as after every task.
+
+## CHANGE OF 18 DEC (07:40 UTC) - JOB 29 ONLY: THE DEFAULT CLIP KIND (D7)
+A close look at the sample clips (the head cut out, frame by frame) showed that both H3 kinds change the figure's hair, head size and face inside one shot, and wash the picture out towards the end; the HeyGen kind kept head and face steady.
+- The default of SHORT_CLIP_KIND is "clip_heygen_768_5s". The other kinds stay valid values of the cell; nothing is removed.
+- Test (red first): test_the_default_clip_kind_is_the_heygen_kind.
+Nothing else of job 29 changes.
