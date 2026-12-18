@@ -58,7 +58,7 @@ def spent_this_month():
     return tot
 
 def est_inr(n_clips, kind="special"):
-    fx = S("USD_INR", float) or 99.0
+    fx = S("USD_INR", float) or 117.0
     from whatifs.media import still_usd
     pics = n_clips * S("PRICE_GEM_IMAGE_USD", float) if kind == "cast_intro" else 4 * still_usd(576, 1024)       # v10.2: reference start frames
     return n_clips * S("PRICE_KLING_USD", float) * fx + pics * fx + 2.0

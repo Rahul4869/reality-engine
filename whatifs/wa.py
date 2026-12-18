@@ -91,7 +91,7 @@ def _bill(body, kind):
         from whatifs import core as C, costguard as CG
         tpl = body.get("type") == "template"
         inr = S("PRICE_WA_UTILITY_INR", float) if tpl else (0.0 if CG.owner_messages()["replies"] < S("WA_SERVICE_FREE_PER_MONTH", int) else S("PRICE_WA_SERVICE_INR", float))
-        C.cost("whatsapp", "meta", 1, inr / (S("USD_INR", float) or 99.0), episode="owner", role=kind, basis="template" if tpl else "service")
+        C.cost("whatsapp", "meta", 1, inr / (S("USD_INR", float) or 117.0), episode="owner", role=kind, basis="template" if tpl else "service")
         C.flush_costs()                                           # on the Sheet at once: the cap and the free tier read it
     except Exception as e: log(f"WhatsApp message not billed: {scrub(e)[:120]}", "WARN")
 

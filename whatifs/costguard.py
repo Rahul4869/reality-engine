@@ -124,7 +124,7 @@ def hook_call_inr(kind="judge"):
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
-    return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 99.0), 4)
+    return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 117.0), 4)
 
 def write_inr(fmt):
     """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance until WRITE_MEASURED_MIN Shorts of the format are
