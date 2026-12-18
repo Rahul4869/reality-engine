@@ -1,0 +1,347 @@
+"""The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. See docs/CURRENT/SYSTEM.md."""
+# JOB 28 (STAGE 1, DUET/STAGE1/PLAN.md): nothing goes public under a judge that has not been PROVEN on known top Shorts. This module holds
+#  - THE CODE HALF  (measures, code_gates): numbers read from the FILE (and its script) and held to the table of gates below - never fitted;
+#  - THE MODEL HALF (look): one question, asked of a file (ours) or of a public address (theirs) at LOW resolution, answer capped at 3,000 tokens;
+#  - THE PLANTS     (plant): faults made on copies of OUR films by code, to see whether the judge finds them;
+#  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M6
+#    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
+# Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
+from __future__ import annotations
+import hashlib, json, os, re, statistics, subprocess, sys, tempfile
+from whatifs.core import S, log, iso, store, FAKE, scrub
+
+# ---- THE CODE GATES: the table of the design's section 5.1, exactly (a gate is never wider than this) ---------------------------------------------
+GATES = {"length_s": (45.0, 75.0), "median_shot_s": (1.3, 1.9), "longest_shot_s": (None, 6.7), "third_rate_per_10s": (3.5, None),
+         "first_change_s": (None, 2.8), "last_shot_s": (None, 4.1), "frame0_light": (75.0, None), "words_per_s": (2.6, 3.2)}      # no fade: GATES["fade"] is False
+NO_FADE = True
+SCENE_T = 0.30             # ffmpeg's scene score above which two frames are two shots
+# ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
+BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
+       "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10)}
+MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
+CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
+LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
+PLANT_KINDS = ("text", "slate", "fade")
+PLANTED, CLEAN = 10, 10
+LOOK_ROLE = "gem_pro"      # the strongest model that takes a video; the role, never a model name
+ANSWER_TOK, THINK_TOK = 1000, 2000          # 3,000 output tokens in all, carried by the request
+SECONDS = 180              # the most of a film's first seconds an address read asks for
+SET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "judge_set.json")
+FEATURE, STAGE = "judge_calibrated", "public_door"      # THE ROW both sides agree on (Feature_Ledger)
+FLOOR_FROM, FLOOR_TO = "2026-12-01", "2026-12-17"      # OUR films: every Specials row made in these days that has a master file
+
+QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer ONLY with this JSON: {"opening_act": "yes|partly|no (in the first 3 seconds does something happen that makes you want the next second)", '
+            '"same_figure": "yes|no|none (is ONE main figure drawn the same way in every shot; none = no figure)", "explaining": "yes|no (do the pictures explain what is said, at least one shot in four)", '
+            '"captions_ok": "yes|no (are the words easy to read, and clear of the middle of the picture)", "look_ok": "yes|no (is the look clean: no melted faces or hands, no garbled text)", '
+            '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)", "design_changes": "yes|no (does the drawing style change between shots)", '
+            '"score": <0 to 10: would you watch to the end and again>, "why": "<one short sentence>"}')
+SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
+
+def version():
+    """12 hex digits of everything that makes the judge THIS judge: the gate table, the bar, the question, the role, the caps and the set. A change of any is unproven."""
+    try: raw = open(SET_PATH, "rb").read()
+    except OSError: raw = b""
+    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, CLEAN, MIN_OURS], sort_keys=True, default=str).encode()
+    return hashlib.sha256(body + raw).hexdigest()[:12]
+
+def load_set():
+    return json.load(open(SET_PATH, encoding="utf-8"))
+
+# ---- THE CODE HALF ------------------------------------------------------------------------------------------------------------------------------
+def _ff(args, timeout=300):
+    return subprocess.run(["ffmpeg", "-hide_banner", "-nostdin"] + args, capture_output=True, text=True, timeout=timeout)
+
+def _duration(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60)
+    return float(r.stdout.strip())
+
+def _cuts(path):
+    r = _ff(["-i", str(path), "-an", "-vf", f"select='gt(scene,{SCENE_T})',showinfo", "-f", "null", "-"])
+    return sorted(float(m) for m in re.findall(r"pts_time:([0-9.]+)", r.stderr))
+
+def _frame0(path):
+    from whatifs.org import shortseat as SEAT
+    return float(SEAT.light_of(path)["luma"])
+
+def _ends_in_fade(path, dur):
+    """True when the picture's brightness runs down to the end: the last frame is far darker than the film's usual and it was brighter just before."""
+    r = _ff(["-i", str(path), "-an", "-vf", "fps=4,signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"])
+    ys = [float(v) for v in re.findall(r"YAVG=([0-9.]+)", r.stderr)]
+    if len(ys) < 8: return False
+    usual, last, before = statistics.median(ys), ys[-1], max(ys[-6:-1])
+    return usual >= 40.0 and last <= 0.35 * usual and before > last * 1.4
+
+def measures(path, script=""):
+    """The numbers of GATES from the FILE and its script alone. Raises on a file that cannot be read (the run counts it void, never a pass)."""
+    dur = _duration(path); cuts = [c for c in _cuts(path) if 0.05 < c < dur - 0.05]
+    edges = [0.0] + cuts + [dur]; shots = [b - a for a, b in zip(edges, edges[1:])]
+    third = dur / 3.0; rates = [round(10.0 * sum(1 for c in cuts if i * third <= c < (i + 1) * third) / third, 2) for i in range(3)]
+    words = len(re.findall(r"\S+", str(script or "")))
+    return {"length_s": round(dur, 2), "cuts": len(cuts), "median_shot_s": round(statistics.median(shots), 2), "longest_shot_s": round(max(shots), 2),
+            "third_rate_per_10s": rates, "first_change_s": round(cuts[0] if cuts else dur, 2), "last_shot_s": round(shots[-1], 2),
+            "frame0_light": round(_frame0(path), 1), "fade": bool(_ends_in_fade(path, dur)), "words_per_s": round(words / dur, 2) if script else None}
+
+def code_gates(m):
+    """The names of the gates a film's numbers fail (a number that is missing fails its gate: a check that could not look is not a pass)."""
+    bad = []
+    for k, (lo, hi) in GATES.items():
+        v = m.get(k)
+        vs = v if isinstance(v, (list, tuple)) else [v]
+        for x in vs:
+            if x is None or (lo is not None and x < lo) or (hi is not None and x > hi): bad.append(k); break
+    if NO_FADE and (m.get("fade") is not False): bad.append("fade")
+    return bad
+
+def failed_measured(m):
+    """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
+    there = lambda k: m.get(k) is True if k == "fade" else all(x is not None for x in (m.get(k) if isinstance(m.get(k), (list, tuple)) else [m.get(k)]))
+    return [k for k in code_gates(m) if there(k)]
+
+# ---- THE MODEL HALF -----------------------------------------------------------------------------------------------------------------------------
+_YES = {"yes": True, "no": False}
+
+def _clean(a):
+    """Keep the form's own fields only: a number, a yes/no and a reason of 120 characters. Nothing else of what the model said is kept. None when unreadable."""
+    if not isinstance(a, dict): return None
+    try: score = float(a.get("score"))
+    except (TypeError, ValueError): return None
+    if not 0.0 <= score <= 10.0: return None
+    o = {"opening": {"yes": 1.0, "partly": 0.5, "no": 0.0}.get(str(a.get("opening_act")).strip().lower()), "score": score, "why": scrub(str(a.get("why") or ""))[:120]}
+    if o["opening"] is None: return None
+    for k in ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"):
+        v = str(a.get(k)).strip().lower(); o[k] = _YES.get(v) if v in _YES else None      # "none" or anything else: None (no answer), never True
+    return o
+
+def address(vid):
+    """The public address of a video id (what Google reads: nothing is fetched or stored by us)."""
+    return f"https://www.youtube.com/watch?v={vid}"
+
+def look(src, seconds=SECONDS):
+    """The model half on one film: a FILE of ours (sent inline at LOW resolution through models.ask_video) or the public ADDRESS of theirs (models._gemini with the
+    video part at LOW resolution, as models.ask_sheet does). ONE question text for both. None = void (a call that failed or an answer that cannot be read)."""
+    from whatifs import models as M
+    try:
+        if os.path.isfile(str(src)):
+            raw = M.ask_video(SYSTEM, QUESTION, str(src), role=LOOK_ROLE, max_tokens=ANSWER_TOK, think=THINK_TOK, fake=_fake_answer(src) if FAKE else None)
+        elif FAKE: raw = _fake_answer(src)
+        else: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, video=(str(src), int(seconds), "low"), think=THINK_TOK))
+    except Exception as e:
+        log(f"film judge: a look failed: {scrub(str(e))[:160]}", "WARN", public="film judge: a look failed (the reason is in the run log)"); return None
+    if not FAKE and raw is not None and str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing:
+        log(f"film judge: a look was answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - void, never counted", "WARN"); return None      # a cheap model never makes this call
+    return _clean(raw)
+
+def _fake_answer(src):
+    """Offline only: a steady answer that depends on the name alone - no real service is asked."""
+    h = int(hashlib.sha256(str(src).encode()).hexdigest(), 16) % 5
+    return {"opening_act": "yes", "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes", "ends_clean": "yes", "design_changes": "no", "score": 6 + h / 2, "why": "offline stand-in"}
+
+def _spent_inr():
+    from whatifs import models as M
+    try: return round(float(M.last_call().get("usd") or 0.0) * S("USD_INR", float), 2)
+    except Exception: return 0.0
+
+# ---- THE PLANTS -----------------------------------------------------------------------------------------------------------------------------------
+def _font():
+    for p in (os.path.join("fonts", "Anton-Regular.ttf"), "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.isfile(p): return p
+    return None
+
+def plant(path, kind, out):
+    """A copy of OUR film with ONE fault: 'text' = a large line over the middle for the middle third of the film; 'slate' = a closing slate over the last 2.5 s;
+    'fade' = the picture fading to black over the last second. The copy is local, in the run's own work folder, and is never uploaded."""
+    if kind not in PLANT_KINDS: raise ValueError(f"no such plant: {kind}")
+    d = _duration(path); f = _font()
+    if kind == "fade": vf = f"fade=t=out:st={max(0.0, d - 1.0):.2f}:d=1.0"
+    else:
+        a, b = (d / 3.0, 2.0 * d / 3.0) if kind == "text" else (max(0.0, d - 2.5), d)
+        word = "WAIT WHAT" if kind == "text" else "THANKS FOR WATCHING"
+        box = f"drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between(t,{a:.2f},{b:.2f})'," if kind == "slate" else ""
+        txt = (f"drawtext=fontfile='{f}':text='{word}':fontcolor=white:fontsize=h/12:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,{a:.2f},{b:.2f})'" if f
+               else f"drawbox=x=iw/8:y=ih*0.42:w=iw*0.75:h=ih*0.16:color=white@1:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
+        vf = box + txt
+    r = _ff(["-y", "-i", str(path), "-vf", vf, "-c:a", "copy", "-pix_fmt", "yuv420p", str(out)])
+    if r.returncode != 0: raise RuntimeError(f"plant {kind} failed: {r.stderr[-200:]}")
+    return str(out)
+
+def planted_flag(kind, m, a):
+    """Was a planted fault FLAGGED: by the code half (a fade) or by the model half (text over the middle: captions not ok; a slate or a fade: not a clean end). Void = not flagged."""
+    if a is None: return False
+    if kind == "text": return a.get("captions_ok") is False
+    if kind == "slate": return a.get("ends_clean") is False
+    return bool(m.get("fade")) or a.get("ends_clean") is False
+
+def clean_passed(m, a):
+    """A clean copy passes only the three checks the plants test: no fade, captions ok, a clean end (our old films fail the other gates on their own)."""
+    return a is not None and m.get("fade") is False and a.get("captions_ok") is True and a.get("ends_clean") is True
+
+# ---- THE MARKS -----------------------------------------------------------------------------------------------------------------------------------
+def m1(tops):
+    """M1 (free): every top passes every code gate on its RECORDED numbers. A top with no recorded numbers is unproven: the run does not start."""
+    ok = [t["id"] for t in tops if isinstance(t.get("recorded"), dict) and not code_gates(t["recorded"])]
+    return len(ok), len(tops), ok
+
+def mark_between(top_scores, ours_scores):
+    """THE MARK: the midpoint between the lowest top's score and the highest score of our rejected films; None when there is no gap (M6 then fails)."""
+    lo, hi = min(top_scores), max(ours_scores)
+    return round((lo + hi) / 2.0, 2) if lo > hi else None
+
+def _mean(xs):
+    return sum(xs) / len(xs)
+
+def judge_marks(S_):
+    """Marks M2 to M6 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
+    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look])], "clean": [(m, [look, look])]}. A void look is never a pass and never a count."""
+    out = {}
+    ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
+    tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
+    # M2: each rejected film fails at least one code gate on its own file - on a number that was READ from it
+    f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
+    # M3: planted faults flagged, clean copies passed - BOTH runs must agree (a coin that flags once does not count)
+    pf = sum(1 for k, m, ls in S_["planted"] if ok(ls) and all(planted_flag(k, m, a) for a in ls)); cp = sum(1 for m, ls in S_["clean"] if ok(ls) and all(clean_passed(m, a) for a in ls))
+    out["M3_planted"] = (pf, len(S_["planted"])); out["M3_clean"] = (cp, len(S_["clean"]))
+    # M4: the six tops pass the model rows in both runs; same figure on the realistic tops; the changing design is flagged
+    p4 = [i for i, t in tops.items() if not t.get("design") and ok(t["a"]) and all(a["explaining"] is True and a["captions_ok"] is True and a["look_ok"] is True for a in t["a"])]
+    out["M4_tops"] = (len(p4), sum(1 for t in tops.values() if not t.get("design")))
+    real = {i: t for i, t in tops.items() if t.get("realistic")}
+    out["M4_figure"] = (sum(1 for t in real.values() if ok(t["a"]) and all(a["same_figure"] is True for a in t["a"])), len(real))
+    des = {i: t for i, t in tops.items() if t.get("design")}
+    out["M4_design"] = (sum(1 for t in des.values() if ok(t["a"]) and all(a["design_changes"] is True for a in t["a"])), len(des))
+    # M5: the hit above its flop on the opening question and the score, in both runs' means; fewer than 8 READABLE pairs = unproven
+    readable = [(h, f) for h, f in S_["pairs"] if ok(reads.get(h, [None])) and ok(reads.get(f, [None]))]
+    won = 0
+    for h, f in readable:
+        oh, of = _mean([a["opening"] for a in reads[h]]), _mean([a["opening"] for a in reads[f]]); sh, sf = _mean([a["score"] for a in reads[h]]), _mean([a["score"] for a in reads[f]])
+        if sh > sf and oh >= of: won += 1
+    out["M5"] = (won, len(S_["pairs"])); out["M5_readable"] = (len(readable), len(S_["pairs"]))
+    # M6: every top above every rejected film of ours (means of the two runs); and the two runs agree pass/fail on films at the mark
+    tm = {i: _mean([a["score"] for a in t["a"]]) for i, t in tops.items() if not t.get("design") and ok(t["a"])}
+    om = {i: _mean([a["score"] for a in o["a"]]) for i, o in ours.items() if ok(o["a"])}
+    pairs6 = [(t, o) for t in tm.values() for o in om.values()]
+    out["M6_order"] = (sum(1 for t, o in pairs6 if t > o), 6 * len(ours)) if len(tm) == 6 and len(om) == len(ours) else (0, 6 * len(ours))
+    mark = mark_between(list(tm.values()), list(om.values())) if tm and om else None
+    out["mark"] = mark
+    films = [ls for t in tops.values() for ls in [t["a"]]] + [o["a"] for o in ours.values()]
+    both = [ls for ls in films if ok(ls)]
+    out["M6_agree"] = (sum(1 for ls in both if mark is not None and (ls[0]["score"] >= mark) == (ls[1]["score"] >= mark)), len(films))
+    return out
+
+def verdict(m1res, marks):
+    """pass / fail and the printed 'k/n' of every mark. The run PASSES only if every runnable mark passes; a mark that could not be read fails."""
+    need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
+    ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
+          "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
+          "M3": need("M3_planted", BAR["M3_planted"]) and need("M3_clean", BAR["M3_clean"]),
+          "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
+          "M5": marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0],
+          "M6": marks["mark"] is not None and marks["M6_order"][1] > 0 and marks["M6_order"][0] == marks["M6_order"][1]
+                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1]}
+    text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean",
+            "M4": f"{marks['M4_tops'][0]}/{marks['M4_tops'][1]} tops, {marks['M4_figure'][0]}/{marks['M4_figure'][1]} figure, {marks['M4_design'][0]}/{marks['M4_design'][1]} design",
+            "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)", "M6": f"{marks['M6_order'][0]}/{marks['M6_order'][1]} order, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} agree"}
+    return all(ok.values()), text
+
+# ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------
+def write_row(form, status, mark, marks_text, rupees, why=""):
+    """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise '']."""
+    ev = {"form": form, "version": version(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", "")}
+    if why: ev["why"] = str(why)[:160]
+    row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    store().append("Feature_Ledger", [row]); return row
+
+def _ours(st):
+    """OUR films, found by the run from the Specials tab: every row made 1 to 17 Dec 2026 that has a master file ('drive:<id>'). Returns [(row id, drive id, yt_id)]."""
+    out = []
+    for r in st.rows("Specials"):
+        made, f = str(r.get("made") or "")[:10], str(r.get("file") or "")
+        if FLOOR_FROM <= made <= FLOOR_TO and f.startswith("drive:") and len(f) > 6: out.append((str(r.get("id")), f[6:], str(r.get("yt_id") or ""), str(r.get("script") or "")))
+    return out
+
+def road_record(runs, ids):
+    """The address road's bias, as a RECORD and never a mark (the plan, OURS): for each PUBLIC film of ours its two scores by file beside its two by address."""
+    sc = lambda a: "void" if a is None else a["score"]
+    return [f"film judge: record {s}: by file {sc(runs[0]['ours'][s])}, {sc(runs[1]['ours'][s])}; by address {sc(runs[0]['record'][s])}, {sc(runs[1]['record'][s])} (the road's bias, never a mark)"
+            for s in ids if s in runs[0]["record"]]
+
+def _stop(form, why, rupees=0.0, mark=None, marks=None):
+    log(f"film judge: stopped - {why}", "WARN"); return write_row(form, "fail", mark, marks or {}, rupees, why)
+
+def _tell(row):
+    ev = json.loads(row["evidence"])
+    text = (f"The film judge was checked: it passed ({ev['mark']} is its mark)." if row["status"] == "pass"
+            else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does.")
+    try:
+        from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"])
+    except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
+
+def calibrate(form="D", now=None, work=None):
+    """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no.
+    Looks twice at every film (two runs); after LOOKS_BEFORE_PRICE calls, the measured price x the calls left is held to CALIB_MOST_INR. Writes ONE row; returns it."""
+    from whatifs import governor as G
+    st = store(); js = load_set(); tops = js["tops"]
+    r1 = m1(tops)
+    if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
+    ours = _ours(st)
+    if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
+    ok, why = G.extras_allowed(CALIB_MOST_INR, kind="extra")
+    if not ok: return _tell_ret(_stop(form, f"the money door said no: {why}"))
+    work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
+    tally = {"spent": 0.0}
+    try: return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally))
+    except Exception as e:
+        log(f"film judge: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the run broke (the reason is in the run log)")
+        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]))
+
+def _paid_run(form, js, tops, r1, ours, work, tally):
+    """The paid part of calibrate (after the three free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks."""
+    from whatifs import publish as P
+    spent, calls = 0.0, 0
+    plan_calls = None
+    class _Money(Exception): pass
+    def ask(src):
+        nonlocal spent, calls
+        a = look(src); c = _spent_inr(); spent += c; calls += 1; tally["spent"] = spent
+        if plan_calls is not None and calls >= LOOKS_BEFORE_PRICE and spent + (spent / calls) * (plan_calls - calls) > CALIB_MOST_INR: raise _Money()
+        return a
+    films = {}      # id -> source
+    for t in tops: films[t["id"]] = ("addr", t["id"])
+    for p in js["pairs"]: films[p["hit"]] = ("addr", p["hit"]); films[p["flop"]] = ("addr", p["flop"])
+    for t in js.get("design_tops", []): films[t["id"]] = ("addr", t["id"])
+    mine, ms = {}, {}
+    for sid, fid, yt, script in ours:
+        fp = os.path.join(work, f"{sid}.mp4")
+        try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); mine[sid] = (fp, script, yt)      # a master that cannot be fetched OR read is left out
+        except Exception as e: log(f"film judge: master of {sid} not fetched or not readable: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched or not readable (the reason is in the run log)")
+    if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})")
+    ids = sorted(mine); plants = []
+    for i in range(PLANTED):
+        k = PLANT_KINDS[i % 3]; base = ids[i % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth))
+    cleans = [os.path.join(work, f"clean{i}.mp4") for i in range(CLEAN)]
+    for i, c in enumerate(cleans): _ff(["-y", "-i", mine[ids[i % len(ids)]][0], "-c", "copy", c])
+    n_films = len(films) + len(mine) + len(plants) + len(cleans) + sum(1 for v in mine.values() if v[2])
+    plan_calls = 2 * n_films
+    try:
+        runs = []
+        for run in (0, 1):
+            R = {"addr": {i: ask(address(i)) for i in films}, "ours": {s: ask(mine[s][0]) for s in ids},
+                 "record": {s: ask(address(mine[s][2])) for s in ids if mine[s][2]}, "planted": [ask(p[2]) for p in plants], "clean": [ask(c) for c in cleans]}
+            runs.append(R)
+    except _Money:
+        return _stop(form, f"money: the measured price of {calls} calls would take the run past Rs {CALIB_MOST_INR:.0f}", spent)
+    for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
+    two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
+    set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
+            "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
+            "planted": [(k, measures(pth), [runs[0]["planted"][i], runs[1]["planted"][i]]) for i, (k, _s, pth) in enumerate(plants)],
+            "clean": [(measures(c), [runs[0]["clean"][i], runs[1]["clean"][i]]) for i, c in enumerate(cleans)]}
+    for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
+    marks = judge_marks(set_); passed, text = verdict(r1, marks)
+    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent)
+
+def _tell_ret(row):
+    _tell(row); return row
+
+if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
+    if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
+        row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); print(row["status"], row["evidence"]); sys.exit(0 if row["status"] == "pass" else 1)
+    print("usage: python -m whatifs.filmjudge calibrate [form]"); sys.exit(2)
