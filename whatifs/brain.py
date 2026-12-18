@@ -298,10 +298,13 @@ def ingest_shorts(now=None):
     now = now or now_utc(); st = store(); n = 0
     have = {r.get("yt_id"): r for r in st.rows("Analytics")}
     tagged = {r.get("video_key") for r in st.rows("Video_Features")}
+    sp = {r.get("id"): r for r in st.rows("Specials") if r.get("kind") == "short"}
     for key, y, pub, title, prem in _short_ids():
         t = parse_iso(pub)
         if not t or (now - t).total_seconds() < S("BRAIN_SHORT_AGE_H", float) * 3600: continue
-        if key not in tagged: tag(key, "short", title=title, premise=prem, yt_id=y, origin="ai"); tagged.add(key)
+        if key not in tagged:
+            s_ = sp.get(key) or {}                                         # JOB 26 D12 (T21b): a made Short is tagged by its own format and hook, never ENSEMBLE / unknown
+            tag(key, "short", title=title, premise=s_.get("premise") or prem, hook=s_.get("hook", ""), lead=s_.get("format", ""), yt_id=y, origin="ai"); tagged.add(key)
         else: link_yt(key, y)
         old = have.get(y)
         if old and old.get("engaged_views") not in (None, ""):

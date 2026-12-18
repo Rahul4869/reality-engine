@@ -1762,7 +1762,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 from whatifs import premise as PRM_
                 PRM_.bench_mark_used(ep, topic["premise"])
             except Exception as x: log(f"Short {ep}: its bench premise was not marked used: {scrub(x)[:120]}", "WARN", ep)
-        reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
+        try: reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
+        except Exception as x: reviewed = 0; log(f"Short {ep}: the count of reviewed Shorts was not read ({scrub(x)[:120]}) - this one waits for his eye; the Short is kept", "WARN", ep)      # JOB 26 D10 (T21): bookkeeping never loses a paid Short
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
         try: from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
         except Exception as x: log(f"Short {ep}: its dashboard picture was not stored ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): dash._kv() sits outside put_thumb's own try

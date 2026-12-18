@@ -1226,18 +1226,21 @@ def funded(svc, amount):
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
-    else: _machine_raise_told(old + usd)      # T14 (F44): the raise he told withdraws this month's "nearly used" and "over" messages
+    else:
+        try: _machine_raise_told(old + usd)      # T14 (F44): the raise he told withdraws this month's "nearly used" and "over" messages
+        except Exception as x: log(f"GitHub's raise is counted; its old messages were not withdrawn ({scrub(x)[:120]}) - the next watch tells only what is still true", "WARN")      # JOB 26 D13 (T14b): never asks him to tap again
     return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"
 
 def _machine_raise_told(limit):
     """T14 (F44): a GitHub raise he told ("I raised it") drops this month's base and over tags of machine_time.watch (MACHINE_WARN_SENT) and closes
     their open rows (the keys watch gives them): the next watch tells again only what is still true by the new limit."""
     from whatifs import notify as NT
-    m = now_utc().strftime("%Y-%m"); gone = (f"{m}:base", f"{m}:over")
+    m = now_utc().strftime("%Y-%m"); gone = lambda t: t in (f"{m}:base", f"{m}:over", f"{m}:pace") or t.startswith(f"{m}:held:")      # JOB 26 D14 (T14b): the pace and the holds too
     sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
-    if any(t in gone for t in sent): set_setting("MACHINE_WARN_SENT", ",".join(t for t in sent if t not in gone))
+    if any(gone(t) for t in sent): set_setting("MACHINE_WARN_SENT", ",".join(t for t in sent if not gone(t)))
     why = f"you told a raise of GitHub's budget; the pipeline counts with USD {limit:g}"
     NT.close_key(f"pipeline_stop|machine_base|{m}", why); NT.close_key(f"machine_time|{m}|over", why)
+    NT.close_key(f"pipeline_stop|machine|{m}", why); NT.close_key(f"machine_time|{m}|pace", why); NT.close_key(f"machine_time|{m}|held|", why, prefix=True)
 
 def _fund_told(cell):
     """FACE2 F13: True when his Sheet holds the funded cell with a value (his own number, or one a recharge wrote); False when the cell is absent
