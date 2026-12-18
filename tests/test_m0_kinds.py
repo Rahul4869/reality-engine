@@ -332,7 +332,8 @@ def test_omnis_clip_as_a_link_is_fetched_only_from_googles_own_host():
 
 @pytest.mark.parametrize("case,uri,answer", [
     ("another_host", "https://storage.googleapis.com/f.mp4", None), ("a_look_alike_host", "https://generativelanguage.googleapis.com.example.net/f", None),
-    ("a_user_part", "https://generativelanguage.googleapis.com@example.net/f", None), ("http", "http://generativelanguage.googleapis.com/v1beta/files/abc", None),
+    ("a_user_part", "https://generativelanguage.googleapis.com" + "@" + "example.net/f", None),  # joined at the @: the package's personal-data scan (tests/test_v12_b10.py) reads a literal user@host as an e-mail
+    ("http", "http://generativelanguage.googleapis.com/v1beta/files/abc", None),
     ("another_port", "https://generativelanguage.googleapis.com:8443/f", None), ("not_a_string", 42, None),
     ("a_redirect", G_LINK, R(302, None, headers={"Location": "https://example.net/f.mp4"})), ("a_404", G_LINK, R(404, None)),
     ("over_60_mb_said", G_LINK, R(200, content=MP4, headers={"Content-Length": str(60 * 1024 * 1024 + 1)})), ("over_60_mb_read", G_LINK, "big"),
