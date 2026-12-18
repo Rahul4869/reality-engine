@@ -1105,3 +1105,17 @@ So: no key, token, password or sign-in value anywhere (not in a test, not as an 
 phone number, Sheet id, Drive address or dashboard address; the owner is "the owner"; made-up addresses use example.com and are not written
 as user@host literals (the package's own scan, tests/test_v12_b10.py, fails on them). Do not quote the owner's messages in reports.
 Before each push run: python -m pytest tests/test_v12_b10.py -q  and fix what it names.
+
+## CHANGES OF 18 DEC 2026, 05:37 UTC (the desk) - NOTHING WAITS THAT NEED NOT. THEY OVERRIDE THE LINES ABOVE WHERE THEY DIFFER.
+Checks cost nothing while the repository is public, so the rules that saved checks are ended: "ONE push at the end" and "no fourth check".
+1. EVERY JOB: push after EVERY task, as soon as its tests are green. A push of a branch starts no check. The desk reads, scans and tests
+   each push as it lands, so a fault is found hours earlier.
+2. JOB 26: type T10, T11 and T12 NEXT (with whatever task they truly need first), each pushed when green; then the rest of your list.
+   Job 29's last task cannot be done without them.
+3. JOB 27 AND JOB 25's PART C NO LONGER WAIT FOR JOB 26: each runs in its own chat. NEVER DO A JOB TWICE: before you start job 27 or
+   part C, look at its branch on origin (duet/finish-27; duet/audit-18dec). If its report is already there (DUET/REPORT_JOB_27.md; the
+   part C section of DUET/REPORT_JOB_25.md), the job is done - skip it. If the branch has another chat's commits but no report, go on from them.
+   Part C: branch m0-sample-workflow IS on GitHub now (it is pull request 20); read that branch.
+4. JOB 28: push J7 the moment it is green. The desk opens the judge's pull request that hour, not the next morning.
+5. THE MODEL for job 26 and for job 25's part C, as for jobs 28 and 29: these decide what may go public and where money is safe. Say in the
+   first line of your next report which model and effort you run on.
