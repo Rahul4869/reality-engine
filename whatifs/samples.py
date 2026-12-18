@@ -354,7 +354,8 @@ def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
                 _put(os.path.join(bought, f"{key}.{k['ext']}"), data); row["file"] = f"{key}.{k['ext']}"
                 if got.get("extra") is not None: _put(os.path.join(bought, f"{key}.json"), got["extra"])
                 usd = float(usd) if isinstance(usd, (int, float)) and not isinstance(usd, bool) and 0 <= usd < float("inf") else bound      # no figure: the bound
-                if usd > 3 * bound: row["usd"], row["state"], row["why"] = 3 * bound, "unsettled", "measure past 3x bound: read the bill"      # R15 S4
+                if usd > 3 * bound:      # R15 S4: counted and booked at 3 x bound; S4b: the real figure kept in its own field, named in the why
+                    row["usd"], row["usd_measured"], row["state"], row["why"] = 3 * bound, usd, "unsettled", f"measure USD {usd:.2f} past 3x bound: read the bill"
                 else: row["usd"], row["state"] = usd, ("over" if usd > bound + 1e-9 else "paid")
                 if row["state"] != "paid": over.add(kind)
             elif st == "failed": row["state"] = "failed"
