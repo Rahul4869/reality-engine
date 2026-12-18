@@ -10,8 +10,9 @@ MISSING = "scene 3 (planned at 7.5 s) is missing: no cut within 0.2 s of its sta
 
 def _judge_calibrated():
     """This file meets the real public door (it is not a legacy file): the film judge is calibrated, as its own calibration run would write it."""
-    from whatifs import publicdoor as DOOR
-    DOOR._put("JUDGE-T1B", DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version() or "t1b", "mark": 1, "marks": [], "rupees": 0, "run": "t1b"})
+    from whatifs import publicdoor as DOOR, formats as FMT
+    for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12 (job 30 E10): a Short asks the judge of its OWN form - the judge here is calibrated for every form of the table, as tests/test_m9_public_door.py plants it
+        DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version() or "t1b", "mark": 1, "marks": [], "rupees": 0, "run": "t1b"})
 
 
 def _scenes_once(monkeypatch, problems):
