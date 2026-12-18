@@ -1098,3 +1098,10 @@ If you cannot read the shared meter, say so in the first line of your report and
   USD 490 still rule.
 - WHERE YOU PUSH: only to the repository this branch duet-jobs was read from (the owner's private pipeline repository). If your push would go to
   any other repository or owner, do not push; say so in the chat.
+
+## THIS REPOSITORY IS PUBLIC FROM 18 DEC 2026 UNTIL THE BUILD IS DONE (the owner's own act). EVERY JOB, FROM NOW:
+Everything you push - code, tests, fixtures, commit messages, reports, branch names - and every line a workflow prints can be read by anyone.
+So: no key, token, password or sign-in value anywhere (not in a test, not as an example that looks real); no person's name, e-mail address,
+phone number, Sheet id, Drive address or dashboard address; the owner is "the owner"; made-up addresses use example.com and are not written
+as user@host literals (the package's own scan, tests/test_v12_b10.py, fails on them). Do not quote the owner's messages in reports.
+Before each push run: python -m pytest tests/test_v12_b10.py -q  and fix what it names.
