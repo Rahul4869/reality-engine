@@ -27,6 +27,7 @@ TABLE = {
     "floor_hold": (STOPS, "{video} is held: a first-time viewer would leave", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "look_hold": (STOPS, "{video} is held for its look", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
     "hd_blocked": (STOPS, "{video} is kept private for a policy read", "open the page and read what it asks", FREE, "it stays private"),
+    "door_private": (STOPS, "{video} has no pass from the film judge and is still on YouTube's clock", "open the page and set it to Private", FREE, "it can go public on its time"),      # T11 of job 26
     "api_audit": (STOPS, "Send YouTube's audit form", "open the form and send it", FREE, "new videos stay paused and private"),
     # a made video waiting for his Approve
     "special_review": (APPROVE, "{video} waits for your review", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
@@ -40,6 +41,8 @@ TABLE = {
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
+    "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000, all counted inside it", "Rs 20,000 a month in all", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
+    "credit_pays": (MONEY, "Your Claude credit pays", "{labels} counts the USD 200 credit as paying this month", FREE, "{default}"),      # T27b of job 26: TAP_FIGURES 1b
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
     "ypp_tier": (DEADLINE, "Apply for monetisation", "apply in YouTube Studio and accept its terms", FREE, "you are told again"),
@@ -104,7 +107,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""

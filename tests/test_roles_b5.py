@@ -49,7 +49,7 @@ def test_one_card_once_and_only_his_start_turns_it_on_through_the_month_cap_over
 def test_the_shorts_run_at_the_pushs_rate_and_the_months_count_follows(clock):
     core.store().append("Specials", [{"ts": iso(T(f"2026-12-{d:02d} 12:00")), "id": f"SH{d}", "kind": "short", "status": "POSTED", "made": iso(T(f"2026-12-{d:02d} 12:10"))} for d in (6, 8, 10)])
     assert SH.cadence(NOW) == (False, "3 of 3 Shorts were made in the last 7 days")                  # off: as before
-    started(clock)
+    started(clock); core.set_setting("PUSH_MONTH_SHORTS", "{}")                          # T5d: a month without his count follows the rate
     w = core.S("PUSH_SHORTS_PER_WEEK", int)
     assert PU.terms(NOW, 3, 12) == (w, -(-w * 31 // 7), 24.0 * max(1, 7 // w)) and SH.cadence(NOW) == (True, "")
 
@@ -83,7 +83,7 @@ def test_the_months_turn_gives_january_its_all_in_limit_the_breakout_fund_inside
     clock["now"] = jan = T("2027-01-05 06:00")
     for k, v in (("BREAKOUT_FUND_ON", "TRUE"), ("BREAKOUT_FUND_MONTH", "2027-01"), ("BREAKOUT_FUND_INR", "800")): core.set_setting(k, v)
     lim = PU.money()["2027-01"]["limit"]
-    assert G.cap_inr() == lim - core.S("GITHUB_MONTH_MOST_INR", float) and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == core.S("PUSH_SHORTS_PER_WEEK", int)
+    assert G.cap_inr() == lim - core.S("GITHUB_MONTH_MOST_INR", float) and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == 6      # P4: January's dated rate (PUSH_WEEK_SHORTS)
 
 def test_after_31_jan_the_cells_go_back_by_themselves_and_his_stop_does_the_same(clock):
     started(clock)
@@ -103,7 +103,7 @@ def test_his_stop_puts_the_cells_back_and_a_value_he_changed_stays_his(clock):
     assert not core.S("PUSH_ON", bool) and PU._parse(core.S("MONTH_CAP_OVERRIDES")) == {"2026-11": "5226", "2027-01": "9500"}
 
 def test_together_with_the_make_up_the_weekly_safety_cap_still_bounds_it(clock):
-    started(clock); core.set_setting("MAKEUP_ON", "TRUE")
+    started(clock); core.set_setting("MAKEUP_ON", "TRUE"); core.set_setting("PUSH_MONTH_SHORTS", "{}")      # T5d: the rate's count (23), where the make-up is needed
     late = T("2026-12-25 12:00"); clock["now"] = late
     core.store().append("Specials", [{"ts": iso(T(f"2026-12-0{d} 18:00")), "id": f"SHX{d}", "kind": "short", "status": "HELD", "made": ""} for d in (2, 3)])
     w, m, _g = PU.terms(late, 3, 12)

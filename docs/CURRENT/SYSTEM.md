@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 190 code modules, 1453 settings, 121 Sheet tabs, 26 GitHub workflows.
+- Size: 191 code modules, 1457 settings, 121 Sheet tabs, 26 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -528,6 +528,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
 | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
+| whatifs/publicdoor.py | The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. |
 | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
 | whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
@@ -1087,6 +1088,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Video held: its look | look_hold | hold | needs | nothing changes; it is reported in the morning message |
 | Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
 | Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
+| Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
+| Nothing made until the judge is ready | judge_void | card | needs | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
@@ -1151,4 +1154,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
+| My Claude credit pays | credit_pays | card | money | it waits on your list |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

@@ -1191,6 +1191,7 @@ def _short_seat(ctx):
     if not SEAT.on(): return None, off("the viewer's seat for a Short is switched off (SHORT_SEAT_ON / VIEWER_SEAT_ON)")          # K2 (a): its own switch is off
     s = _short(ctx)
     if s is None: return None, (FAIL, "no Short script reached the short gate")
+    if s.get("text_only"): return s, None                                            # T10 (job 26): the free text checks before any money - the script alone (shorthook.free_text)
     if not s.get("units") or not isinstance(s.get("plan"), dict): return None, (FAIL, "the Short reached the gate without its real voice timeline or its picture plan")
     return s, None
 
@@ -1925,6 +1926,9 @@ def approve(ep):
     if not t or t < now_utc() + dt.timedelta(minutes=30) or slot in taken:
         slot = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=30)) if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
     if not slot: return "no free slot found"
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.may_go_public(ep, "R6", None, "long")              # T11 of job 26 (R6): an Approve gives a clock only to a film the judge passed
+    if not ok: return f"held: {ep} stays private ({why})"
     PUB.yt_schedule(e["yt_id"], slot)
     st.update("Episodes", "episode_id", ep, {"status": "SCHEDULED", "slot_et": slot, "public_at": "", "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties the HD gate's `public_at` (the gate is its one writer)
     return f"approved: {ep} publishes at {slot}"

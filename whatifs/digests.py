@@ -120,7 +120,7 @@ def head(kind="daily", now=None):
     need = sorted(NT.needs(), key=lambda r: str(r.get("expires_at") or "9999"))
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
-    money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry")], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
+    money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry") and not NT.stale(r)], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
     money = [r for i, r in enumerate(money) if r.get("kind") != "topup" or not any(x.get("kind") == "topup" for x in money[:i])]                   # one top-up line: the newest says today's state
     lines += [NT.whole(r.get("text") or "", 120) for r in money][:2]
     try:                                                                              # v12 V4b step 10 (memo 3.10 THE REPORT (c)): the money line, on the day the weekly line is due

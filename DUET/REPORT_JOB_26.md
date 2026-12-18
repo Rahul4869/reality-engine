@@ -3,6 +3,7 @@
 Branch duet/mends-26, cut from mends-18dec (8054dba). Offline only (WI_FAKE=1); no pull request, no workflow, no paid or live call.
 Each claim is marked RAN (a command I ran, its last line quoted), READ (code I read, file:line) or INFERRED (my reasoning, not run).
 This file is pushed after each task; the last section says what was not reached.
+MODEL AND METER (18 Dec): Opus 5.5; my effort setting is not visible to me. I cannot read the shared credit meter here: the last reading given to me was under USD 1 used at 18 Dec 01:32 UTC; I hold to the USD 490 stop.
 
 ## T0 - no test can reach the internet (commit 23e4e40)
 - Red (RAN, on 8054dba): `tests/test_no_network.py` -> `ConnectionRefusedError` ... `1 failed in 0.28s` (the connect to 192.0.2.1 was attempted).
@@ -184,3 +185,82 @@ This file is pushed after each task; the last section says what was not reached.
 - OLDER TESTS: test_v12_owner's register test counts the asked kinds: 78 -> 79 (the new kind; the same rule, nothing loosened).
 - GREEN (RAN): test_m_allin_tap `17 passed`; with test_v11_stage_a, test_roles_b5, test_v12_owner, test_v12_council_5, test_v12_exec, test_docs_current: `2 failed, 348 passed` before the two fixes above (the kind sent through a variable, the 78), then those two and the tap file `19 passed`; test_v12_strategy `156 passed`; plan_guard GREEN.
 - PINS (queued, log t27/pins.log): the 52 test files that name cap_inr, OWNER_ONLY, the notify lists, the all-in cells, budget_figure, limit_inr or month_override_inr.
+
+### T27b - his second tap "My Claude credit pays" (TAP_FIGURES.md section 1b) - commit 2984e53
+- READ first (the plan's order): org/finance.py credit() and cover() and governor.py's lane reads. covered_month is bounded by the line less CREDIT_FLOOR_INR, so the cover CAN take the change by its cells; no redesign.
+- RED before any change (RAN: `pytest tests/test_m_allin_credit.py` with the code stashed): `11 failed in 3.79s` - `AttributeError: module 'whatifs.allin' has no attribute 'credit_card'`.
+- MEND (whatifs/allin.py, after T27's code): credit_card() offers ONE card (kind credit_pays, key credit_pays|200, its text the plan's line word for word, one button "My Claude credit pays") only after the first tap, only while the lane is open and only to 2027-01-10; it closes itself when no longer offered. His tap writes, in order: MONTH_CAP_OVERRIDES 2026-12=15940 (only in December) and no 2027-01 entry; CREDIT_FLOOR_INR 990; CREDIT_COVER_MONTH_MAX_INR = the credit's usable rest, never past the line's amount less 990; then the stamp. A failure part-way restores the cells written. Also: notify (card kind, WAITS, its name), core.DEFAULTS (CREDIT_PAYS_CARD_AT, CREDIT_PAYS_TAP_AT), strategy.OWNER_ONLY + CREDIT_FLOOR_INR, manage.learn calls it.
+- GREEN (RAN): test_m_allin_credit + test_m_allin_tap `28 passed in 9.02s`; tools/plan_guard.py GREEN; tools/gen_docs.py wrote SYSTEM.md.
+- PINS (RAN, each file alone, 27 files that name the touched lists, cells or kinds): no red. The one pin moved by design: test_v12_owner's count of asked kinds 79 -> 80.
+- FOR THE DESK (RAN): the button's label is 21 characters; WhatsApp shows 20. The plan's words kept; shorten it if the desk prefers.
+- FOR THE DESK (READ): T27's fixture of his Sheet holds CLAUDE_CREDIT_LINES as text ("24.68 2026-12-05 2026-12-09; 200.0 2026-12-13 2027-01-10"); finance._data reads ONLY JSON, so with that text there are no lines and the lane reads closed - the second card would never be offered. T27's tests check the cell byte for byte and are not affected; T27b's tests set the cell as JSON. If his live cell is that text, the lane is closed today for every reader.
+
+## Second part of the job: T28, T10, T11, T12 (the desk's order of 05:37 UTC: T10, T11, T12 next)
+
+### T28 - his inbox closes its stale lines on a paused tick - commit b0f3821
+- RED before any change (RAN: `pytest tests/test_m28_stale_lines.py`, the file first): `8 failed, 1 passed`. The one that passed is the guard: a late duty still undone stays open.
+- MEND: the paused tick (manage.tick's paused branch) now runs the settle pass; each family of rows closes by its own rule in settle.py (a line whose limit or date has passed, a month that is over, an answer that settled it). machine_time, governor, digests, allin and notify each give their rule one function.
+- GREEN (RAN, 18 Dec, with T10, T11 and T12 in the tree): `tests/test_m28_stale_lines.py` 9 passed.
+- FOR THE DESK (READ): two rows of the desk's list of 45 (rows 78 and 106) have no T28 rule; they stay open and the test says so. The test's rows carry neutral words where the desk's list named models (the repository is public from 18 Dec; plan_guard K11).
+
+### T10 - no money before any free check; the line voiced is the line checked - commit 0bc47b8
+- RED (RAN): the 8 tests of tests/test_m_t10_free_first.py red at b0f3821, green at 0bc47b8.
+- MEND (READ, the commit): Short - shorthook.free_text (short_plain, short_kept, short_story, the hook's words, the time and pause stops) runs before before_spend's paid score and again right before every voice after the last rewrite (shorthook.pre_voice; the retry roads too). Long video - the script gate's text-only checks run on the room's script before any repair, right before the voice and on every extended script; a fail is SKIPPED (a lost place, made up). The floor is estimated from the words first. Compilation - spinoff.fills tries the layout over the guide's pace band before the word judges and the voice.
+- PINS moved (RAN): two tests of tests/test_m5_voice_roads.py (the open-retry road and the gate-mend road) planted a script the free check now holds BEFORE any voice, so the road they test never ran. In those two tests only, shorthook.free_text is stubbed to pass, with a comment naming the free check's own tests. tests/test_v12_f301.py `test_cases_that_cannot_fill_the_film_after_the_voice_is_bought_say_so`: the same, spinoff.fills stubbed to True. Nothing else in those tests changed. Commit 6517c2a. RAN on T10's own code (0bc47b8 plus these edits): `pytest tests/test_m5_voice_roads.py tests/test_v12_f301.py` -> `42 passed in 1004.83s`; tests/test_v12_b10.py `126 passed`; plan_guard `PLAN GUARD: GREEN`.
+- The rest of T10's pins (every test file holding a touched line's text) runs inside the whole-suite run of T11/T12 below; a first pin run, stopped early when T11 began, had found only the three above.
+- INFERRED (for the desk):
+  - The after-room free check may stop a script that the script doctor or the hook lab would have mended later; the plan asks the check first, so I kept the plan's order.
+  - The word estimate may add an extend call a short room script did not need before.
+  - A free fail on the retry road (_road_again) ends the Short as FAILED, like the road's other stops.
+  - The compilation's check uses the whole guide band (GUIDE_WPS, 1.5 to 4.5 words a second) in quarter steps.
+  - The free check now stops the open-retry and gate-mend roads for a fail that is text only, before they can mend it; that is why the two pins above moved.
+
+### T11 - one door to the public (F22, F27, F29, F66 and the eleven roads) - commit 2bddc43 (one commit with T12: publicdoor.py holds both, typed in one tree)
+- RED (RAN, on b0f3821 with only the new whatifs/publicdoor.py copied in, because a worktree at 0bc47b8 could not be checked out over an untracked file; the roads' code was b0f3821's): `pytest tests/test_m9_public_door.py` -> `16 failed, 9 passed in 371.47s`. The 9 that passed are the plan's guards, kept green through T11 and T12: his refusal stands for ever (three statuses), nothing defaults to pass, a sample film never passes, only the judge writes a pass, and the helpers' own cases.
+- MEND: new whatifs/publicdoor.py. may_go_public(film, road, path, kind) is ok only on the newest "film_verdict" row of stage public_door being "pass" for THIS cut (the SHA-256 of the file about to go out, else of the cut recorded as sent), never a film he refused (HELD_BY_OWNER, KILLED, "HELD (his word"), never a sample film, inside the month's public count (12 Shorts, 4 long videos and compilations); a carousel asks the long video's pass and that it is public. Each road asks it first: R1 YouTube Short, R2 Instagram Reel (and the Drive link it needs), R3 Facebook Reel and its finish (release.py), R4 the HD gate (hdgate.go_public), R5 the long video's upload (episode.py: a refusal uploads it private with no clock), R6 his Approve (contract.approve), R7 resume_held, R8 the HD gate's long tick, R9 the compilation and Case Files (spinoff._publish_long), R11 the carousel. R10: every tick sweep_private takes a film that has a clock and no pass off its clock once (one confirmed take-private, asked again each tick while it fails, told once). The cut that went up is recorded (feature "sent") on each platform.
+- A Short refused at the door: "fail" -> "FILE_HELD (film_verdict)" (the FILE_HELD family: its place is owed); no verdict -> "HELD (no film verdict)" with its release records left QUEUED, so release.settle sends it on the first tick after its pass. The breaker card says the film judge has not passed it, never "a fault the pipeline found".
+- The scan (truth.public_door_issues, in truth.issues and so in plan_guard and check docs_current): every function in whatifs/ that calls a public platform call with a privacy that is absent or not a constant must call may_go_public or ask first. Exempt, each with its reason, at most 4 (the list may only shrink): voice_lab.main, voice_trial._blind, voice_trial._trial, voice_trial.up (unlisted voice trials).
+- GREEN (RAN): tests/test_m9_public_door.py `25 passed`; with the shrink test below and T12's file and T10's file `51 passed in 462.64s`.
+- THE LIST OF OLDER TEST FILES (tests/conftest.py LEGACY_DOOR_FILES), BUILT BY RUNNING (RAN): the whole suite with the door on and no list, in four lanes: 125 files had a red. In those 125 files a film with no verdict row passes and the judge counts as calibrated, as before the door; every other file meets the real door. `test_the_legacy_door_list_only_shrinks` holds it at 125 or fewer. A rerun of the 125 with the old door (in progress at the push) narrows it: a file still red with the old door is red for another reason and leaves the list.
+- The scan before the push (RAN): `tests/test_v12_b10.py` `1 failed, 125 passed` with publicdoor.py untracked (the package is built from git: `names a file that does not exist (whatifs/publicdoor.py)`); after the commit, that test alone `1 passed`. tools/plan_guard.py `PLAN GUARD: GREEN`.
+- INFERRED / FOR THE DESK:
+  - The compilation and Case Files both ask the door as kind "compilation" (they share one road, R9).
+  - The sweep of R10 renames a Short waiting for his Approve with a future slot and no pass to "HELD (no film verdict)", as the plan says.
+  - A row typed by hand on the Sheet (Feature_Ledger, stage public_door, status pass) would still pass a film; only the code's writers are checked (test_only_the_judge_writes_a_pass scans whatifs/).
+
+### T12 - every paid start asks one function; a film with no verdict has an end (F66, F78, F80, F22, F27, F29, F40) - commit 2bddc43
+- RED (RAN: the 17 tests with a stand-in for the code before T12 - publicdoor.may_start always yes, no sweep, no judged-hours count, no lost-long mark - because T11 and T12 were typed in one tree): `17 failed in 3.92s`.
+- MEND: publicdoor.judge_ready() is ok only when the newest row stage public_door, feature judge_calibrated says "pass" (and, once whatifs/filmjudge.py is in this code, for its current version()). may_start(kind) = judge_ready(); asked FIRST by cli produce (before the four catch-ups), manage._produce_slot, the tick's Short, Case Files and compilation dispatches, shorts2.run (after the not-due line: push orders, a voice that waited and force all ask), episode.produce and spinoff's two paid entries. Not ready: nothing starts and he is told once an outage (kind judge_void, "Nothing made until the judge is ready"), the line closed when the judge is ready again. sweep(now, paused) on every tick after kill_check: stamped every tick; nothing while paused or not ready, so those hours never count (B5); when ready every made-not-public film with no verdict (Shorts waiting at the door or for his Approve, long videos with a yt_id held or waiting for his Approve; never his refusals or a sample) is given to the per-film judge once, and while it gives none its judged hours grow; at CARD_OLD_DAYS x 24 hours it is lost and owed with one grouped line - a Short "FILE_HELD (no film verdict)", a long video "SKIPPED" with the note makeup.NO_VERDICT_NOTE, which makeup._lost now counts lost with its yt_id.
+- The rehearsal and the demo stand in a calibrated judge in fake mode (tools/rehearsal.stand_in_judge: the calibration row, form "stand-in", and at the door a pass for the cut about to go out); the rehearsal checks the door's own rows for its first Short and that the real door holds a film with no verdict and a cut it never judged.
+- GREEN (RAN): tests/test_m_judge_ready.py `17 passed`; with T11's file `25 passed`.
+- STOPPED, written up (the plan's rule: more than the plan says, or the plan and the code disagree):
+  - `test_void_hours_count_once_with_the_pause` and MU.note_stop(now, "void"): they need T5's PAUSE_TALLY, which was not typed (P1 replaces it, the desk's order puts P1 after T12). Not typed.
+  - `test_a_pass_whose_slot_has_passed_gets_the_next_free_slot`: a long video held at R5 is uploaded private with no clock; the road that gives it a slot after a pass is not in the plan's words (which function picks "the next free release slot", and whether R6/R8 or a new road schedules it). Not typed: a design point for the desk.
+  - The per-film judge is job 29's: the sweep calls whatifs.filmjudge.film_verdict(film_id, kind, path) -> (status, evidence) when that function exists (INFERRED interface; job 28's filmjudge.py on duet/judge-19dec has no per-film function yet). Until then a ready judge leaves films waiting and the 14 judged days run.
+  - CARD_OLD_DAYS's own note says 0 = off: with 0 nothing is lost (it waits); a test says so.
+  - A void judge reply is asked again on the next tick (only "pass" or "fail" ends the wait); if the per-film judge is paid, the desk may want a once-a-day limit.
+
+### THE REHEARSAL IS RED FROM T24a ON (RAN; not T10, T11 or T12)
+- `WI_FAKE=1 WI_SMALL=1 python -m whatifs.cli rehearsal`, each in its own tree and work folder:
+  - at 479042e (before T24a): `REHEARSAL: GREEN`, rc=0;
+  - at b540b37 (T24a): `AssertionError: ('at the seed limit a tool he hears yields', ['clip_sound', 'short_music', 'sound_variety', 'voice_long', 'voice_short'], 0.0349...)` (tools/rehearsal.py:305), rc=1;
+  - at 0bc47b8 (T10) and with T11 and T12: the same line.
+- INFERRED: T24a prices the hero clip at what fal charges, and at the rehearsal's seed limit the month's plan can then pay the hero only with every tool he hears turned off. That is T24b's open question (what the true price takes out of the month), which waits for design v2 and his word. I did not loosen the assertion. FOR THE DESK: the rehearsal stays red until T24b is settled, or T24a is held back as the plan says ("NOT MERGED before T24b").
+
+### T5d - December's count is 18 (his item 800) - commit 34e6191
+- RED (RAN, the test file with push.py and core.py as before): `2 failed, 2 passed` (the two that passed are guards: a month with no entry keeps the rate's 23; with the push off nothing changes).
+- MEND: a DEFAULTS cell PUSH_MONTH_SHORTS '{"2026-12": 18}' (setup seeds a missing key, manage.setup); push.terms takes a month's entry (never below SHORTS_PER_MONTH) in place of the rate's count.
+- GREEN (RAN): tests/test_m_t5d_december.py `4 passed`; with test_roles_b5, test_m3_thirteenth, test_dash1_figures `24 passed`; test_partb_to `26 passed`; test_roles_b3 `10 passed`; test_lost_short_15dec `5 passed`.
+- PINS moved: test_m3_thirteenth's December count 23 -> 18 (his word); two tests of test_roles_b5 that prove the rate's own count (23, and the make-up needing it) plant PUSH_MONTH_SHORTS "{}" so they keep proving it. test_tools_partb_money: `11 failed, 6 passed`, the same 11 as before T5d (known reds of the base).
+
+### P4 - January's 6 a week by itself - commit edcd5c5 (typed before P1 and P2: it touches only push.py and core.py)
+- RED (RAN): `assert (5, 23, 24.0) == (6, 27, 24.0)`, `1 failed, 2 passed` (guards: a rate he typed wins; a month without a dated rate keeps the cell).
+- MEND: DEFAULTS PUSH_WEEK_SHORTS '{"2027-01": 6}'; push.week_rate takes the month's entry only while PUSH_SHORTS_PER_WEEK still holds its default "5"; every reader of the rate goes through push.terms (READ: grep of PUSH_SHORTS_PER_WEEK in whatifs/).
+- GREEN (RAN): tests/test_m_p4_january.py `3 passed` (1 Jan: (6, 27, 24 h); 31 Dec: (5, 18, 24 h); 1 Feb: the push ended, (3, 12, None)); test_partb_to `26 passed in 301.65s`.
+- PINS moved: test_roles_b5's January rate and test_partb_to's January count read the dated rate (6; 27 made in January in its walk).
+- INFERRED: the push's card (already sent in December) still says "5 Shorts a week"; it is not sent again.
+
+### P5 - Google's voice price step of 1 Jan 2027 - commit 6cd4be8
+- RED (RAN): the note test `1 failed, 1 passed` (the 2027 output price's note said "reported doubling; verify").
+- MEND: no figure changed (the desk read the page on 18 Dec: the cells and tts_gemini's dated switch already hold 0.50/1.00 in, 9.00/18.00 out, 25 tokens a second); the note names the page and the read date. One test pins the four figures and the 1 Jan 2027 step.
+- GREEN (RAN): with test_job4b_face and test_v12_mru1e `10 passed`.

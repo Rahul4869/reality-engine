@@ -33,6 +33,13 @@ def _overrides_after(cur):
     for k, v in OVERRIDES.items(): d[k] = v
     return _join(d)
 
+def waits():
+    """T28 of job 26: his Rs 20,000 card is open and not yet tapped."""
+    if done(): return False
+    return any(r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions"))
+
+WAIT_LINE = "Your Rs 20,000 a month (your word of 18 Dec) waits for one tap: Set Rs 20,000/month on your dashboard."
+
 def says_it():
     """The cells already hold what the tap would write."""
     if any(str(S(k) or "").strip() != v for k, v in CELLS): return False
@@ -103,6 +110,89 @@ def _answer(row, choice):
     log("his Rs 20,000 tap: " + json.dumps(want))
     return DONE_TEXT
 
+
+
+# ------------------------------------------------------------------ T27b of job 26 (DUET/JOB26/TAP_FIGURES.md section 1b; his item 837): the second tap "My Claude credit pays"
+CREDIT_KIND = "credit_pays"
+CREDIT_CHOICE = "CREDITPAYS"
+CREDIT_BUTTON = ("My Claude credit pays", CREDIT_CHOICE)        # the name TAP_FIGURES gives the tap: 21 characters, WhatsApp shows 20 (the dashboard shows it whole)
+CREDIT_TEXT = "Tap this only if your Anthropic page shows the USD 200 credit's balance going down."
+CREDIT_LANE_END = "2027-01-10"                                  # the USD 200 line's last day: after it the tap is not offered and writes nothing
+CREDIT_DEC = ("2026-12", "15940")                               # written only when he taps in December
+CREDIT_DROP = "2027-01"                                          # removed: January then reads the cells (11,140)
+CREDIT_FLOOR = "990"                                             # USD 10 (it was 2,970): what the floor holds back lapses on 2027-01-10
+
+
+def credit_offered(now=None):
+    """After his Rs 20,000 tap, while the Claude lane is open and not past its last day, and before this tap."""
+    from whatifs.org import finance as FI
+    now = now or now_utc()
+    if not done() or str(S("CREDIT_PAYS_TAP_AT") or "").strip(): return False
+    if now.strftime("%Y-%m-%d") > CREDIT_LANE_END: return False
+    try: return FI.lane(now) is not None
+    except Exception as e:
+        log(f"the Claude lane was not read for the credit card: {scrub(e)[:120]}", "WARN"); return False
+
+
+def credit_card(now=None):
+    """Once, from the daily learning job, while credit_offered(); an open card closes by itself once it is no longer offered. Returns the card's id, or ''."""
+    from whatifs import notify as NT
+    st = store(); now = now or now_utc()
+    if not credit_offered(now):
+        for r in st.rows("Owner_Actions"):
+            if r.get("kind") == CREDIT_KIND and r.get("status") in ("OPEN", "QUEUED"):
+                st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(now), "channel": "self",
+                                                           "answer": (NT.SELF_CLOSED + ": the Claude credit's lane is closed or the tap is done")[:120]})
+        return ""
+    if str(S("CREDIT_PAYS_CARD_AT") or "").strip(): return ""
+    aid = NT.send("credit_pays", CREDIT_TEXT, [CREDIT_BUTTON], tier="now", default="nothing changes: the credit is not counted beyond today's cover", dedupe_key="credit_pays|200")
+    set_setting("CREDIT_PAYS_CARD_AT", iso(now))
+    return aid
+
+
+def _credit_answer(row, choice):
+    """His second tap: only the exact choice, only from the dashboard, only while credit_offered(); the overrides, the floor and the cover whole or not
+    at all, the stamp last. The cover = this month's covered part plus the credit's usable rest at the new floor - never past the line's amount less it."""
+    from whatifs import notify as NT
+    from whatifs.org import finance as FI
+    st = store(); aid = row.get("id"); now = now_utc()
+    cur = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), row)
+    def reopen(why):
+        try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
+        except Exception as e: log(f"the credit card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
+        return NT.UNDONE + why
+    if str(S("CREDIT_PAYS_TAP_AT") or "").strip(): return "My Claude credit pays was already set"
+    if str(choice).strip() != CREDIT_CHOICE: return reopen("that is not the offered tap")
+    if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
+    if not credit_offered(now): return reopen("the Claude credit's lane is closed, so nothing changed")
+    keys = ["MONTH_CAP_OVERRIDES", "CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR"]
+    old = {k: S(k) for k in keys}
+    ov = _parse(old["MONTH_CAP_OVERRIDES"]); ov.pop(CREDIT_DROP, None)
+    if now.strftime("%Y-%m") == CREDIT_DEC[0]: ov[CREDIT_DEC[0]] = CREDIT_DEC[1]
+    wrote = []
+    try:
+        set_setting("MONTH_CAP_OVERRIDES", _join(ov)); wrote.append("MONTH_CAP_OVERRIDES")
+        set_setting("CREDIT_FLOOR_INR", CREDIT_FLOOR); wrote.append("CREDIT_FLOOR_INR")
+        FI.forget(); c = FI.credit(now)
+        most = max(0.0, c["amount_inr"] - float(CREDIT_FLOOR))
+        cover = min(most, max(float(old["CREDIT_COVER_MONTH_MAX_INR"] or 0), c["covered_month"] + max(0.0, c["left_inr"] - float(CREDIT_FLOOR))))
+        set_setting("CREDIT_COVER_MONTH_MAX_INR", str(int(round(cover)))); wrote.append("CREDIT_COVER_MONTH_MAX_INR")
+        set_setting("CREDIT_PAYS_TAP_AT", iso() + " credit")
+    except Exception as e:
+        log(f"his credit tap was not written ({scrub(e)[:120]}) - the old cells go back", "WARN")
+        for k in wrote:
+            try: set_setting(k, str(old[k]))
+            except Exception as x: log(f"DESK: the cell {k} was not put back after a failed credit tap ({scrub(x)[:100]}) - a second tap finishes it", "WARN")
+        return reopen("nothing changed - tap again")
+    try:
+        from whatifs import governor as G
+        G._YMEMO.clear(); G.yield_tell()
+    except Exception as e: log(f"what yields was not read again after his credit tap: {scrub(e)[:100]}", "WARN")
+    log("his credit tap: " + json.dumps({"overrides": _join(ov), "floor": CREDIT_FLOOR, "cover": str(int(round(cover)))}))
+    return "Your Claude credit now pays for the pipeline's Claude calls until 10 Jan"
+
+
 def register():
     from whatifs import notify as NT
     NT.register(KIND, on_answer=_answer)
+    NT.register(CREDIT_KIND, on_answer=_credit_answer)

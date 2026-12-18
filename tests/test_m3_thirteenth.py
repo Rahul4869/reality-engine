@@ -58,7 +58,7 @@ def test_an_earlier_months_kept_short_is_refused(clock):
 
 def test_december_with_the_push_refuses_at_its_number(clock, setting):
     setting("PUSH_ON", "TRUE"); setting("PUSH_UNTIL", "2027-01-31"); setting("PUSH_SHORTS_PER_WEEK", "5")
-    n = PU.terms(NOW, 3, 12)[1]; assert n == 23 and MU.month_count("2026-12", NOW) == n
+    n = PU.terms(NOW, 3, 12)[1]; assert n == 18 and MU.month_count("2026-12", NOW) == n
     made(n - 1); sid = kept()
     assert REL.rule(sid, word=True) == ""
     made(1, start=80)

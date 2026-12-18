@@ -142,6 +142,28 @@ STOP = "stop"                  # LONG L5: what a clip the clock did not start re
 RESUMING = "RESUMING"          # LONG L5 (G2): a try the job clock stopped cleanly - not FAILED, its try not used; the next tick resumes it from its checkpoint
 CLOCK = {"stops": 0}           # the clean stops the episode in the making had before this job (its notes' "stops=N")
 
+SCRIPT_TEXT_ONLY = ("retention", "format_kept", "viewer_inside", "format_ending", "joke_density", "send_and_awe", "cold_open", "time_ladder", "exhibits",
+                    "grimm_prototype", "verdict_line")      # T10 (job 26): the script gate's checks that read the script's words alone (read one by one); the rest need the
+                                                            # voice, the shots, the package, the records or a judge
+
+
+def free_script(script, d, room, ep, when):
+    """T10 (job 26, rulings 4 and 8; F19, F20): the script gate's text-only checks on `script` (never written to the ledger) - before the first paid step
+    after the room, right before the voice and before every narration of an extended script. A fail raises premise.SkipSlot: the row is SKIPPED with the
+    reason in its notes (a lost place, made up), nothing paid for the voice."""
+    from whatifs import contract as CON, premise as PR
+    probes = [p for fid, stg, p, _w in CON.FEATURES if stg == "script" and fid in SCRIPT_TEXT_ONLY]
+    r = dict(room or {}); r["script"] = dict((room or {}).get("script") or {}, script=script)
+    g = CON.run("script", {"d": d, "room": r, "ep": ep}, ep, write=False, only=probes)
+    if not g["ok"]:
+        raise PR.SkipSlot(f"a free check of the script failed {when}; nothing was paid for its voice: " + "; ".join(f"{f}: {str(e)[:120]}" for f, e in g["failed"][:4]))
+
+
+def _est_s(voiced):
+    """T10: the narration's length from its words at WPM_ESTIMATE (the tags in brackets are not spoken)."""
+    return len(re.sub(r"\[[^\]]*\]", " ", str(voiced or "")).split()) / max(1.0, S("WPM_ESTIMATE", float)) * 60
+
+
 class Resume(Exception):
     """LONG L5 (G2): a stage cannot finish in the job's time left: the try stops cleanly before it (produce saves nothing new to buy twice)."""
 
@@ -212,6 +234,7 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
                             adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
         FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
         if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
+        free_script(room["script"]["script"], d, room, ep, "after the room, before any repair, the doctor or the hook lab")      # T10 (job 26): a fail pays nothing more
         from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
         room = RP.before_voice(ep, d, room, took, lambda: ORG.work("D4", "write", ep, lambda b: ROOM.run_room(d, ep), measure=WR.m_room, topic=str(d.get("ptype") or "")))
         from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
@@ -238,14 +261,24 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
         voiced, vbeats = MAKER.attach(clean, beats, mk)
         hook = RX.ensure_units if FE.mode() != "classic" else None
         vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
-        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
         floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
+        for attempt in range(2):                                # T10 (job 26, F20): the floor estimated from the words first - an extension comes before the first voice
+            est = _est_s(voiced)
+            if est >= floor: break
+            add_words = int((floor - est) / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
+            log(f"the script reads about {est:.0f}s, under {floor}s - asking the writer for ~{add_words} more words before any voice", "WARN", ep)
+            longer = ROOM.extend(room, script, add_words, ep)
+            if not longer: break
+            script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
+        free_script(script, d, room, ep, "right before its voice")      # T10 (F19): the line voiced is the line checked
+        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
         for attempt in range(2):
             if vo.duration >= floor: break
             short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
             log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
             longer = ROOM.extend(room, script, add_words, ep)
             if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
+            free_script(script, d, room, ep, "before the narration of its extended script")      # T10 (F20): every extended script is checked before its own voice
             vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
         if vo.duration < floor:
             raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
@@ -773,6 +806,9 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if t:
             log(f"slot {slot_iso} already has {t['episode_id']} ({t.get('status')}) - not producing a second video for it (nothing spent)", "WARN")
             return {"ok": False, "skipped": "slot_taken", "episode": t["episode_id"]}
+    from whatifs import publicdoor as DOOR_S
+    ok_j, why_j = DOOR_S.may_start("long")                                     # T12 of job 26: THE question before any paid start
+    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     try:                                                                       # v9.3.1 (L1): ₹0 upload check before the first paid call
         from whatifs import launch as LA
         if LA.due_check(): LA.upload_check()
@@ -1263,6 +1299,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
     _sg = STRG.long_card(cctx)                                   # K11b: a miss or a call that could not look - private, no clock, his review card; his silence cannot post it (clear_to_post)
     if _sg: rev = True
+    from whatifs import publicdoor as DOOR, release as REL_
+    _door_ok, _door_why = DOOR.may_go_public(ep, "R5", master, "long")    # T11 of job 26 (R5): no clock without the film judge's pass for this cut; refused -> private, no clock
+    if not _door_ok:
+        rev = True; log(f"{ep}: held at the public door ({_door_why}) - it goes up private, with no clock", "WARN", ep)
     _ssha = PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))      # PATCH1 B4 (M7-cut): the same words the upload line below hashes
     vid = PUB.orphan(_ssha)                                      # PATCH1 B4: an upload of this script that went through and no row holds - adopted, never uploaded again (a read error raises: nothing is uploaded)
     if vid:
@@ -1273,6 +1313,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         except Exception as x: log(f"{ep}: the adopted {vid} could not be set private: {scrub(x)[:160]}", "WARN", ep)
     if not vid:
         vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
+    try: DOOR.record_sent(ep, REL_.sha(master), vid)             # T11 of job 26: the cut that went up, whatever its privacy
+    except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)
     _row = False                                                 # PATCH1 B4 (E4): the no-row alarm below is only for a row that was NOT written (a later raise is produce's kept-private alarm)
     try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
         st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id

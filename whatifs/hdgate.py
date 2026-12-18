@@ -98,6 +98,10 @@ def go_public(vid, now=None, why="public"):
     Returns (ok, note) - (False, "blocked: <why>") when it refuses, (False, "not read") when YouTube could not be read."""
     from whatifs import publish as PUB, launch as LA, notify as NT
     now = now or now_utc(); r = row(vid)
+    from whatifs import publicdoor as DOOR
+    fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
+    ok, why = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now) if fid else (False, "no film holds this video")
+    if not ok: return False, "held: " + why
     if r and r.get("state") in (BLOCKED, LOCKED): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
@@ -264,6 +268,8 @@ def long_tick(now=None):
                     if not got.get("hd"): log(f"HD gate: {e['episode_id']} is public without HD (a miss): {line}", "WARN")
                 continue
             act, target = long_step(slot, parse_iso(e.get("public_at")) or slot, got, now)
+            from whatifs import publicdoor as DOOR
+            if act in ("push", "pull") and not DOOR.may_go_public(e["episode_id"], "R8", None, "long", now)[0]: continue      # T11 of job 26 (R8): no new time without the judge's pass
             if act in ("push", "pull") and PUB.yt_schedule(e["yt_id"], iso(target)):
                 store().update("Episodes", "episode_id", e["episode_id"], {"public_at": iso(target), "updated": iso()}); moved.append(e["episode_id"])
                 log(f"HD gate: {e['episode_id']} {'moved later' if act == 'push' else 'moved back'} to {iso(target)} ({'in HD' if ready(got) else 'not in HD yet'})")
