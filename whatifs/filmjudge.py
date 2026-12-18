@@ -23,6 +23,7 @@ MIN_OURS = 3               # fewer rejected films of ours with a master file = t
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
 CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
+RETRY_WAIT_S = 45          # the one more try of a look that failed on the way waits this long first: a per-minute 429 is not over at once
 PLANT_KINDS = ("text", "slate", "fade")
 PLANTED = 10               # the most plants: each film of ours gets each kind once, in film order (finding 6: distinct observations only)
 LOOK_ROLE = "gem_pro"      # the strongest model that takes a video; the role, never a model name
@@ -129,12 +130,18 @@ def address(vid):
     """The public address of a video id (what Google reads: nothing is fetched or stored by us)."""
     return f"https://www.youtube.com/watch?v={vid}"
 
-_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: transport, cap, large, error, weak, unread
+_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, weak, unread
 
 def _transport(e):
-    """A look that failed on the way (Google's 429 or 5xx, a timeout, a dropped connection), not on what was said: the one failure worth one more try."""
+    """A look that failed on the way (Google's 429 or 5xx, a timeout, a dropped connection), not on what was said: the one failure worth one more try.
+    'lost' = a timeout or a dropped connection: the request may have reached Google and be billed; 'transport' = Google's 429 or 5xx; '' = neither."""
     import requests
-    return isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)) or bool(re.match(r"Gemini (429|5\d\d)\b", str(e)))
+    if isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)): return "lost"
+    return "transport" if re.match(r"Gemini (429|5\d\d)\b", str(e)) else ""
+
+def _wait(seconds):
+    """The wait before the one more try (RETRY_WAIT_S); a test puts its own in."""
+    time.sleep(seconds)
 
 def look(src, seconds=SECONDS):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
@@ -153,7 +160,7 @@ def look(src, seconds=SECONDS):
     road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
             else {"video": (str(src), int(seconds), "low")})
     try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
-    except Exception as e: return void("transport" if _transport(e) else "error", e)
+    except Exception as e: return void(_transport(e) or "error", e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
     a = _clean(raw)
@@ -362,14 +369,18 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     class _Time(Exception): pass
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
-        if that was more) stays within CALIB_MOST_INR, else the run stops before it."""
+        if that was more) stays within CALIB_MOST_INR, else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed:
+        it counts _worst_inr, the safe side, before the one more try is weighed."""
         nonlocal spent, calls, dearest
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
-            if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
             if spent + max(_worst_inr(secs), dearest) > CALIB_MOST_INR:
                 raise _Money(f"the most one more look can cost would take the run past Rs {CALIB_MOST_INR:.0f} - stopped before {what}")
-            _VOID["why"] = ""; a = look(src, secs); c = _spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
-            if a is not None or _VOID["why"] != "transport": break
+            if _try: _wait(RETRY_WAIT_S)          # only before the one more try; the clock below is read after the wait
+            if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
+            _VOID["why"] = ""; a = look(src, secs); c = _spent_inr()
+            if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
+            spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
+            if a is not None or _VOID["why"] not in ("transport", "lost"): break
         road = "file" if os.path.isfile(str(src)) else "address"
         if len(first[road]) < 3:
             first[road].append(a)
@@ -382,13 +393,17 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     for t in js.get("design_tops", []): films[t["id"]] = LONG_SECONDS
     for p in js["pairs"]: films[p["hit"]] = films.get(p["hit"], SECONDS); films[p["flop"]] = films.get(p["flop"], SECONDS)
     mine, ms = {}, {}
+    two = sorted({o[0] for o in ours if len({p[1] for p in ours if p[0] == o[0]}) > 1})          # one id naming two different Drive files: which is the master cannot be told
+    if two: log(f"film judge: two masters for one id, not read: {', '.join(two)}", "WARN", public=f"film judge: {len(two)} of our films have two masters each (the ids are in the run log)")
     for sid, fid, yt, script in ours:          # the code half reads the MASTER; the model half sees its small copy (360 wide, crf 32: stranger.small_copy), well under the inline 15 MiB
+        if sid in two: continue          # never read: the second file would silently replace the first
         fp, sp = os.path.join(work, f"{sid}_master.mp4"), os.path.join(work, f"{sid}.mp4")
         try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); ST.small_copy(fp, sp); mine[sid] = (sp, script, yt)      # a master that cannot be fetched, read or copied is not read
         except Exception as e: log(f"film judge: master of {sid} not fetched or not readable: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched or not readable (the reason is in the run log)")
     ids = sorted(mine); seen = dict(ours_found=len({o[0] for o in ours}), ours_read=len(mine))      # found = distinct films (a row twice is one film)
     log(f"film judge: our films read: {', '.join(ids)}; found and not read: {', '.join(sorted({o[0] for o in ours} - set(ids))) or 'none'}",
         public=f"film judge: {len(ids)} of our {seen['ours_found']} films were read (their ids are in the run log)")
+    if two: return _stop(form, "two masters for one id", **seen)          # found and not read (R4): never a pass without it
     if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})", **seen)
     if len(mine) < seen["ours_found"]: return _stop(form, "unread masters", **seen)          # the one film not read may be the one ranked above a top: never a pass without it
     plants = []
@@ -432,7 +447,9 @@ if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     code = 2
     try:
         if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
-            row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); print(row["status"], row["evidence"]); code = 0 if row["status"] == "pass" else 1
+            row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); code = 0 if row["status"] == "pass" else 1
+            log(f"film judge: the row's evidence: {row['evidence']}", public="film judge: the row is in the ledger (its evidence is in the run log)")      # R5: the Actions log is public
+            print(row["status"], json.loads(row["evidence"]).get("run", ""))
         else: print("usage: python -m whatifs.filmjudge calibrate [form]")
     finally: flush_costs(); flush_log()      # the cost rows (core: 6 rows or 45 s) and the run log lines (40) still buffered reach Cost_Log and Run_Log
     sys.exit(code)

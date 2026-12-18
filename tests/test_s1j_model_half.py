@@ -87,3 +87,13 @@ def test_a_failed_look_on_either_road_prints_no_word_of_googles_answer(tmp_path,
     out = capsys.readouterr().out
     assert "Quota" not in out and "4242" not in out and "gemini-x" not in out and out.count("void (transport)") == 2, out
     assert sum(1 for r in core._logbuf if "4242" in r["message"]) == 2
+
+def test_a_look_that_timed_out_or_lost_its_line_is_marked_apart_from_a_429(monkeypatch):
+    """Fault A (R2): a timeout, or a connection dropped after the request was sent, may still be billed by Google - its void code is 'lost'; Google's 429 or
+    5xx is an answer, not a bill - 'transport'; any other failure - 'error'."""
+    import requests
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False)
+    for e, code in ((requests.exceptions.ReadTimeout(), "lost"), (requests.exceptions.ConnectionError(), "lost"), (RuntimeError("Gemini 429: x"), "transport"),
+                    (RuntimeError("Gemini 503: x"), "transport"), (RuntimeError("Gemini 400: x"), "error")):
+        monkeypatch.setattr(M, "_gemini", lambda *a, _e=e, **k: (_ for _ in ()).throw(_e))
+        assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._VOID["why"] == code, (e, FJ._VOID)

@@ -28,6 +28,7 @@ class Rig:
         monkeypatch.setattr(FJ, "plant", lambda path, kind, out: self.planted.append((os.path.basename(str(path)), kind)) or (shutil.copy(path, out) and str(out)))
         monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": "fade" in os.path.basename(str(path)), "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
         monkeypatch.setattr(FJ, "look", self.look); monkeypatch.setattr(FJ, "_spent_inr", lambda: self.cost)
+        self.waits = []; monkeypatch.setattr(FJ, "_wait", self.waits.append)          # the wait before a second try is never slept in a test
         self.tops_score = 8.0; self.flop = 3.0; self.ours_score = 2.0
     def key(self, src):
         s = str(src); return s.split("v=")[-1] if "v=" in s else os.path.basename(s)
@@ -154,6 +155,16 @@ def test_a_master_found_and_not_read_fails_the_run_before_any_paid_call(monkeypa
     assert "SH202612150001" not in out and "SH202612150001" not in row["evidence"], out
     assert any("SH202612150001" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
 
+def test_one_id_with_two_masters_is_found_and_not_read_and_stops_the_run_before_any_paid_call(monkeypatch, tmp_path, capsys):
+    """Fault D (R4): two rows of one film id name two DIFFERENT Drive files - which is the master cannot be told, and the second would silently replace the
+    first: the id counts as found and NOT read, the run stops before any paid call with why 'two masters for one id'; the id stays in the private log."""
+    rig = Rig(monkeypatch, tmp_path); shutil.copy(rig.film, os.path.join(P._fake_drive(), "d9"))
+    core.store().append("Specials", [{"ts": "2026-12-15T11:00:00Z", "id": "SH202612150001", "kind": "short", "made": "2026-12-15T09:00:00Z", "file": "drive:d9", "yt_id": "", "script": "a b c", "status": "FILE_HELD"}])
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "two masters for one id" and ev["ours_found"] == 3 and ev["ours_read"] == 2 and rig.n == 0, ev
+    assert "SH202612150001" not in out and "SH202612150001" not in row["evidence"], out
+    assert any("two masters" in r["message"] and "SH202612150001" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
+
 def test_fewer_than_three_readable_masters_stop_before_any_paid_call(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); mock = FJ.measures
     def some(path, script=""):
@@ -278,6 +289,37 @@ def test_a_look_that_failed_on_the_way_is_tried_once_more_and_only_once(monkeypa
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and rig.calls[TOPS[1]] == 4 and rig.calls[TOPS[2]] == 2, (ev, rig.calls)          # two runs x (a look + one more try); two runs x one look
 
+def test_a_look_that_timed_out_counts_its_worst_case_and_a_run_near_the_bound_stops_instead_of_trying_again(monkeypatch, tmp_path):
+    """Fault A (R2): a look that timed out, or lost its connection after sending ('lost'), may still be billed - each such try counts the most one look can
+    cost (_worst_inr), so the retry is weighed with it; Google's 429 or 5xx ('transport') is not billed and counts what was booked (Rs 0 here)."""
+    rig = Rig(monkeypatch, tmp_path)
+    rig.script[TOPS[0]] = lambda run: _void("lost")(run) if run < 2 else _ans(8.0)
+    ev = json.loads(rig.run()["evidence"])
+    assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == pytest.approx(round(2 * FJ._worst_inr(75), 2)), (ev, rig.calls[TOPS[0]])          # timed out twice in pass 1: two worst cases
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run < 2 else _ans(8.0)
+    ev = json.loads(rig.run()["evidence"]); assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == 0, ev
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
+    monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); rig.script[TOPS[0]] = _void("lost")
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 1 and rig.calls[TOPS[0]] == 1, (ev, rig.n)          # 12.2 counted + 12.2 more > 20: never tried again
+
+def test_a_look_tried_again_waits_first_and_only_then_and_the_clock_is_read_after_the_wait(monkeypatch, tmp_path):
+    """F16: a per-minute 429 is not over at once - the one more try waits RETRY_WAIT_S (45 s) first; no other look waits. The 100-minute clock is read
+    after the wait, so a wait that runs past it stops the run before the try."""
+    import time
+    rig = Rig(monkeypatch, tmp_path); said = []; orig = rig.look
+    monkeypatch.setattr(FJ, "_wait", lambda s: said.append(("wait", s)))
+    monkeypatch.setattr(FJ, "look", lambda src, seconds=None: said.append(("look", rig.key(src))) or orig(src, seconds))
+    rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run == 0 else _ans(8.0)
+    rig.run()
+    assert FJ.RETRY_WAIT_S == 45 and [w for w in said if w[0] == "wait"] == [("wait", 45)], said
+    i = said.index(("wait", 45)); assert said[i - 1] == ("look", TOPS[0]) and said[i + 1] == ("look", TOPS[0]), said[:5]
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0; real = time.time
+    monkeypatch.setattr(FJ, "_wait", lambda s: monkeypatch.setattr(time, "time", lambda: real() + FJ.CLOCK_STOP_S + 60))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("time") and rig.n == 1, (ev, rig.n)
+
 def test_only_a_failure_on_the_way_counts_as_transport():
     import requests
     assert FJ._transport(RuntimeError("Gemini 429: too many")) and FJ._transport(RuntimeError("Gemini 503: unavailable")) and FJ._transport(requests.exceptions.ReadTimeout())
@@ -347,3 +389,13 @@ def test_the_entry_writes_its_costs_and_log_before_it_exits_and_catches_a_cancel
     assert ex.value.code == 1 and got.get(signal.SIGTERM) is cli._on_stop and got.get(signal.SIGINT) is cli._on_stop, got
     assert not core._cost_buf and not core._logbuf and core.store().rows("Cost_Log")
     assert any("film judge: stopped - fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))
+
+def test_the_entry_prints_the_status_and_the_run_id_only(monkeypatch, capsys):
+    """Fault B (R5): the Actions log is public - the entry prints the row's status and the run's id, nothing of its evidence (its rupees, its why, its
+    marks); the evidence goes to the private run log."""
+    import re, runpy, signal, sys
+    monkeypatch.setattr(signal, "signal", lambda s, h: None); monkeypatch.setattr(sys, "argv", ["filmjudge", "calibrate", "D"]); monkeypatch.setenv("GITHUB_RUN_ID", "4242")
+    with pytest.raises(SystemExit): runpy.run_module("whatifs.filmjudge", run_name="__main__")
+    last = capsys.readouterr().out.strip().splitlines()[-1]; ev = json.loads(rows()[-1]["evidence"])
+    assert last == "fail 4242" and not re.search(r"Rs\s*\d", last) and not [k for k in ev if k != "run" and k in last], (last, sorted(ev))
+    assert any('"rupees"' in r["message"] and "fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))
