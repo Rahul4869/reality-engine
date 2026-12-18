@@ -41,7 +41,9 @@ def _uri(pair): return "data:%s;base64,%s" % (pair[1], base64.b64encode(pair[0])
 
 class R:
     """A requests-like answer."""
-    def __init__(self, code=200, body=None, content=b""): self.status_code, self.body, self.content = code, body, content
+    def __init__(self, code=200, body=None, content=b"", headers=None): self.status_code, self.body, self.content, self.headers = code, body, content, headers or {}
+    def iter_content(self, n): return (self.content[i:i + n] for i in range(0, len(self.content), n))
+    def close(self): pass
     def json(self):
         if self.body is None or isinstance(self.body, Exception): raise ValueError("not json")
         return self.body
@@ -63,8 +65,8 @@ class Fake:
         self.calls.append(("POST", url, json, dict(headers or {})))
         return self._next("gem" if url == SK.GEM else "submit")
 
-    def get(self, url, headers=None, timeout=None):
-        self.calls.append(("GET", url, None, dict(headers or {})))
+    def get(self, url, headers=None, timeout=None, **kw):
+        self.calls.append(("GET", url, kw, dict(headers or {})))
         return self._next("status" if url.endswith("/status") else "result" if url.startswith(SK.FAL) else "file")
 
 
@@ -172,6 +174,19 @@ def test_the_heygen_body_is_the_pipelines_own_row_and_a_seed():
     assert {k: v for k, v in WANT["clip_heygen_768_5s"].items() if k != "seed"} == clips.args(row, _uri(START), "TEST WORDS", 5)      # clips.py:93-101
 
 
+SEEDED = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "voice_el_v4", "voice_el_turbo")
+
+
+@pytest.mark.parametrize("kind", sorted(KIND_NAMES))
+def test_a_seed_per_try(kind):
+    """The coordinator's addition (1): BUY hands a seed made from the item's key, so a second try is another take; None keeps the fixed seed."""
+    for seed, want in ((777, 777), (0, 0), (None, SK.SEED)):
+        fk = _ok(kind); out = SK.call(kind, "TEST WORDS", http=fk, seed=seed, **ARGS[kind]); assert out["state"] == "paid", out
+        body = [c for c in fk.calls if c[0] == "POST"][0][2]
+        if kind in SEEDED: assert body == dict(WANT[kind], seed=want), (kind, seed)
+        else: assert body == WANT[kind] and "seed" not in str(body), (kind, seed)        # a kind without a seed field never gets one
+
+
 # ------------------------------------------------------------------ the bounds and the refusals before any request
 def test_bounds_are_never_below_mains_price_cells():
     from whatifs import core, media
@@ -186,13 +201,14 @@ def test_bounds_are_never_below_mains_price_cells():
 
 
 @pytest.mark.parametrize("case", ["refs_over_max", "start_on_a_picture", "no_start_on_a_clip", "voice_on_a_picture", "no_voice", "bad_voice",
-                                  "voice_text_501", "text_901", "empty_text", "unknown_kind", "ref_not_a_pair", "no_key"])
+                                  "voice_text_501", "text_901", "empty_text", "unknown_kind", "ref_not_a_pair", "no_key", "bad_seed", "seed_too_big"])
 def test_refs_past_a_kinds_max_are_refused(case, monkeypatch):
     kind, kw = {"refs_over_max": ("clip_h3max_768_3s", dict(start=START, refs=(REF1, REF2, REF1))), "start_on_a_picture": ("pic_google", dict(start=START)),
                 "no_start_on_a_clip": ("clip_omni_720_3s", {}), "voice_on_a_picture": ("pic_plain", dict(voice="Brian")), "no_voice": ("voice_el_v4", {}),
                 "bad_voice": ("voice_google", dict(voice="Kore; rm -rf")), "voice_text_501": ("voice_el_v4", dict(voice="Brian", text="A" * 501)),
                 "text_901": ("pic_plain", dict(text="A" * 901)), "empty_text": ("pic_plain", dict(text="")), "unknown_kind": ("clip_kling_4k", {}),
-                "ref_not_a_pair": ("pic_google", dict(refs=(b"raw",))), "no_key": ("pic_plain", {})}[case]
+                "ref_not_a_pair": ("pic_google", dict(refs=(b"raw",))), "no_key": ("pic_plain", {}),
+                "bad_seed": ("clip_heygen_768_5s", dict(start=START, seed="7")), "seed_too_big": ("voice_el_v4", dict(voice="Brian", seed=2 ** 32))}[case]
     if case == "no_key": monkeypatch.delenv("FAL_KEY")
     text = kw.pop("text", "TEST WORDS"); fk = Fake()
     out = SK.call(kind, text, http=fk, **kw)
@@ -286,7 +302,7 @@ def test_the_module_books_nothing_and_reads_only_its_two_keys():
     src = open(os.path.join(ROOT, "whatifs", "samplekinds.py"), encoding="utf-8").read(); tree = ast.parse(src)
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     froms = {(n.module, a.name) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
-    assert mods <= {"__future__", "base64", "io", "os", "time", "wave", "requests", "PIL", "whatifs"}, mods
+    assert mods <= {"__future__", "base64", "io", "os", "time", "wave", "requests", "PIL", "whatifs", "urllib.parse"}, mods
     assert {f for f in froms if f[0] == "whatifs"} <= {("whatifs", "tts_gemini")}, froms                   # never samples, steward, governor, core's books
     names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     for bad in ("cost", "store", "safe_append", "door", "tell_account", "fal_allowed", "set_setting", "log", "makedirs", "getenv", "remove", "replace"):
