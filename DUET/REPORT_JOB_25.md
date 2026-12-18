@@ -1,4 +1,4 @@
-JOB 25: PARTS A (1-7), B AND D pushed: 54 red tests. Part C not reached (its branch is not there yet). A (8), the whole suite under 11 faked dates, is still running; its results are added to section (8) as each date finishes.
+JOB 25: PARTS A (1-7), B, C AND D pushed: 62 red tests (54, and 8 of part C). PART C was typed on 18 Dec in another chat by Claude Fable 5.2 (NOT an Opus model), effort setting 80; that chat cannot read the shared credit meter. A (8), the whole suite under 11 faked dates, is still running; its results are added to section (8) as each date finishes.
 
 CREDIT at start: this session has no meter tool, so I cannot read a live figure. The coordinator read less than USD 1 of this week's 500 used on 18 Dec 01:32 UTC (the week reset). The stop at USD 490 is kept on the coordinator's readings.
 
@@ -606,9 +606,91 @@ D14. A told raise withdraws only "nearly used" and "over"; the held alarm, the h
 - Worst cost: an untrue "Held" and "runs out on 27 Dec" on his phone for the rest of the month; he may raise GitHub's budget again for nothing.
 - Mend: _machine_raise_told also drops the month's pace and held tags and closes the three keys, so watch and held tell again only what is still true.
 
-## PART C - THE SAMPLE-MAKER
-PART C NOT REACHED: the branch is not there yet (`git ls-remote origin refs/heads/m0-sample-workflow` answered nothing at 18 Dec ~03:02 UTC; RAN). By the desk's note (START.md "HOW JOBS 25 AND 26 FIT", 2 and 4) it is looked for once more after job 26's last task and, if there, done then and reported here.
+## PART C - THE SAMPLE-MAKER'S MONEY SAFETY (branch m0-sample-workflow, 3643c8d; pull request 20)
+
+Typed on 18 Dec ~07:00 UTC in ANOTHER CHAT than parts A, B and D, by Claude Fable 5.2 (NOT an Opus model), effort setting 80. That chat has no meter tool: the shared credit could not be read. No key, no network to a seller, nothing mended.
+READ whole: whatifs/samples.py (443 lines), whatifs/samplekinds.py (285), .github/workflows/sample.yml (242), the branch's changes to cli.py and publish.py; of the tests: the helpers and the tests named below, every other test by its name and docstring.
+RAN on a scratch copy at 3643c8d: `WI_FAKE=1 python -m pytest tests/test_m0_samples.py tests/test_m0_kinds.py tests/test_m0_workflow.py -q` -> `211 passed in 35.10s`. With tests/test_duet25_samples.py beside them -> `8 failed, 211 passed in 33.98s`, each red on its own assert (quoted below). Plan Guard GREEN with the file in. On this branch (main's code) the eight fail at their import, as part D's do: the code they test is not on main yet.
+
+### The four questions
+1. CAN A CARD MAKE ONE RUN SPEND MORE THAN ITS CEILING, OR BOTH RUNS MORE THAN Rs 500? - YES, in one way: a seller's bill above main's bound (C1; the desk's ruling R15 S4 chose how it is counted, the stop is passed all the same). Every other way I tried is shut: the gate refuses a card whose purchases at their bounds pass the ceiling (samples.py:285-286) and BUY asks again before every call (345; RAN their test_buy_asks_nothing_past_the_ceiling); a card cannot name a size, a length or a count - the request body of each kind is main's (samplekinds.py:75-93; READ); the words are held to 900 and 500 characters, which keeps the two voices sold by the character at their bounds (500 x 0.08 / 1000 = 0.04; READ); one request a purchase, never a loop (samplekinds.py:119-166: one post each; RAN their test_one_try_an_item_never_a_loop); the same card tapped again asks only keys never asked (samples.py:218-221; RAN their two tests of held keys); changed words under the same card and step are refused (266-267; RAN); a run that cannot be counted stops every tap (195; RAN).
+2. IS EVERY PAID CALL BOOKED AT ITS UPPER BOUND BEFORE IT IS SENT? - In the run's LEDGER, yes, on every path I could play: the row stands "asked" at its bound on disk before the call (samples.py:348; RAN their test_the_ledger_is_written_before_and_after_every_call: a job killed inside the third call leaves paid, paid, asked); a timeout, a 5xx or an unreadable answer is "unsettled" at the bound and never asked again (samplekinds.py:125-151, 159-166; RAN their test_r2_classes_fal and _google); a 4xx and "no connection" count 0 (124-126, 158-160; ruling R2 - whether a seller bills a request it refused is NOT CHECKED: no live call); a second attempt of a run never buys (sample.yml:98; RAN their test_buy_runs_mains_code_on_attempt_1_only). In HIS BOOKS (Cost_Log), no: job book writes the rows after job buy, from the ledger GitHub kept (sample.yml:119-149). That leaves C2 (a ledger that never comes up is never booked) and C6 (one kind of re-run cannot book).
+3. DO ONLY THE MAKING JOB'S STEPS HOLD THE TWO SERVICE KEYS? - In main's file, yes: FAL_KEY and GEMINI_KEY stand only at sample.yml:100-101, on step buy of job buy, which checks out main alone (78-81) and runs on the first attempt alone (98); no job has an env of its own; assemble, the one job that runs the branch's code, has no secret (RAN their test_the_keys_sit_on_one_step_each and test_buy_runs_mains_code_on_attempt_1_only; READ). samplekinds reads these two keys and no other (samplekinds.py:37-39) and sends them to the two sellers' own hosts (65, 122-146, 156-157, 204-205; the guard samples.py:403-414) - with ONE way out for the Google key: a redirect (C4). What no test here can show is FOR THE DESK, point 1.
+4. CAN ANY STRING OF THE CARD REACH A SHELL OR A FILE PATH? - A shell: no. No run line of sample.yml holds a card string; the only word that leaves the gate is `step`, one of three fixed words (samples.py:78, 293), read in `if:` lines alone (sample.yml:172-183, 218) (READ). A file path: only an item's key, held to letters, digits and . _ # - (samples.py:40), so never a slash and never out of its folder (354; RAN: the keys "..", "." and "-rf" pass the check and stay inside bought/); a start or a reference must be a key of the card or of an earlier run's ledger and is opened only under bought/ or prev/ (59-62, 306-312; RAN their test_a_known_path_that_leaves_the_prev_folder_is_held). RAN: 20,000 cards with odd values in every field, each against three kinds of `known` -> check_card never raised. Two faults beside this question: C5 (a key that makes a hidden file) and C8 (a card that ends the check in a crash).
+
+### Findings (most costly first)
+
+C1. A seller's bill above main's bound takes a run past its ceiling and both runs past Rs 500.
+- Read: samples.py:345 (before a call the item is counted at its bound), 356-360 (a bill above the bound is counted after it: "over" at its figure up to 3 x the bound, at 3 x beyond that), 343 (the kind is then asked no more in this run); samplekinds.py:240-252 (three kinds are billed by what the answer says: clip_h3max_768_3s by reference tokens, voice_google and pic_google by tokens).
+- What happens: counted so far Rs 494.06, GATE hands run 2 a ceiling of Rs 5.94, the card's one picture is billed USD 0.17 (under 3 x 0.06): the run counts Rs 16.83 and both runs Rs 510.89 (RAN). One such bill a kind a run: counted, at most 2 x the bound above each = USD 0.92 = Rs 91 a run past its ceiling, and the same past Rs 300 and Rs 500. A bill past 3 x is counted at 3 x alone (its real figure is kept in usd_measured), so in truth there is no upper figure.
+- His order: run 1 at most Rs 300, both runs at most Rs 500 (samples.py:10-11); this part's first question.
+- Red test: test_duet25_samples.py::test_a_bill_above_its_bound_never_takes_the_runs_past_their_stops -> `AssertionError: (16.83, 5.94, 510.89)`.
+- Worst cost: about Rs 91 above a stop in the counted case; more when a bill passes 3 x its bound (then the books hold 3 x and the seller's bill holds the truth).
+- Mend: GATE and BUY count a kind whose bill is read from the answer at 3 x its bound until its answer is in, so no bill up to 3 x passes a stop. (The price: such a picture needs Rs 17.82 of room, not Rs 5.94. The desk's call.)
+
+C2. A run whose ledger never reaches GitHub is counted by every later gate and never written to his books.
+- Read: samples.py:193 (a run with a started buy step and no ledger counts at its gate's whole ceiling), 282 (and is taken off the month's room at every later gate), 437-438 (BOOK books only runs that have a ledger); sample.yml:103-110 (the ledger leaves the buying machine only by a last step of that job).
+- What happens: run 1000 has a gate figure of Rs 250, its buy step started, no ledger came up (the machine was lost, or that upload failed). Every later GATE counts Rs 250 for it; the next run's BOOK writes no row for it, and no later one does (RAN).
+- His order: every paid call is logged, and the month's all-in figure holds everything (CLAUDE.md, hard rule 2).
+- Red test: test_duet25_samples.py::test_a_run_whose_ledger_never_came_up_is_booked_at_what_the_gate_counts -> `AssertionError: 0` (wanted 250).
+- Worst cost: up to that run's ceiling (Rs 300 for a run 1, Rs 500 in all) spent at the sellers and missing from his month's spend for good, so a month can end that much above his all-in figure unseen; and the sample gates take the amount off the month's room in every later month too.
+- Mend: BOOK also writes one row at the gate's ceiling (basis "bound") for an earlier run that has a gate figure, a started buy step and no ledger.
+
+C3. In a tight month a sample run is let in with money the month's videos still need.
+- Read: samples.py:282-283 (the room is governor.remaining_inr(): all that is left under his cap); governor.py:324-340 (a build may take only what is free AFTER the videos still to make are set aside).
+- What happens: Rs 400 left under the cap, the videos still to make short by Rs 1,638 (governor.split: free_inr -1638): GATE lets a stage-1 card in with Rs 98.04 (RAN, the pipeline's own money functions).
+- His order: the month's count is never reduced, a short month is bridged and said to him (CLAUDE.md:78); breakout first (hard rule 3). THIS IS A CHOICE, NOT A BROKEN STOP: his cap holds either way, and the plan's rulings are not in the repository, so I cannot see whether the desk ruled it.
+- Red test: test_duet25_samples.py::test_a_sample_run_never_takes_money_the_months_videos_still_need -> `AssertionError: (98.04, -1638.0)`.
+- Worst cost: up to Rs 500 of a tight month's video money; the Shorts still to make get fewer clip seconds for it.
+- Mend: GATE's room is the smaller of governor.remaining_inr() and the free money a build reads (governor.build_free_inr), less the unbooked sample spend.
+
+C4. The Google key follows a redirect to another host.
+- Read: samplekinds.py:65 (the list of voice models) and 157 (the one paid request to Google) follow redirects; 205 (the clip link) forbids them; 156 (the key travels in the header x-goog-api-key).
+- What happens: Google's host answers 307 to another host: the requests library sends the request again there WITH the key header (RAN without a socket; RAN also on two loopback servers: it drops fal's Authorization header on such a redirect, never x-goog-api-key). The guard does not see it: it wraps the first request only (samples.py:403-414; READ).
+- His order: no secret in code, logs, the Sheet or mail (CLAUDE.md, hard rule 5) - a key in another host's log is the same harm; this part's third question.
+- Red test: test_duet25_samples.py::test_the_google_key_never_follows_a_redirect_to_another_host -> `AssertionError: [('POST', 'generativelanguage.googleapis.com', 'gemkeyTESTONLY456'), ('POST', 'elsewhere.example.com', 'gemkeyTESTONLY456')]` (a stand-in key).
+- Worst cost: the Google key in a stranger's log, and with it the words and pictures of the request - only if Google's own address ever redirects, which I have never seen it do (INFERRED: unlikely).
+- Mend: `allow_redirects=False` on both requests, as line 205 already has.
+
+C5. A purchase whose key begins with a dot is paid for and its file is left on the buying machine.
+- Read: samples.py:40 (a key may begin with a dot), 354 (the file is bought/<key>.<ext>); sample.yml:111-118 (the upload of bought/ does not switch hidden files on); actions/upload-artifact v6, README and action.yml: "hidden files are excluded by default ... any file beginning with ." (READ on GitHub).
+- What happens: the card check passes the key ".fig1"; BUY pays, writes bought/.fig1.png and the ledger says paid (RAN). The upload leaves the file out (INFERRED from the action's own page), so ASSEMBLE and SEND never see it and a later card that names it is held "source not bought".
+- His order: money only for what reaches him.
+- Red test: test_duet25_samples.py::test_a_key_that_begins_with_a_dot_never_buys_a_file_that_is_left_behind -> `AssertionError: the card check lets the key in and the upload leaves hidden files out`.
+- Worst cost: the price of each such item (at most USD 0.6, Rs 59, for the music bed) for a file nobody gets.
+- Mend: check_card refuses a key that begins with a dot.
+
+C6. "Re-run all jobs" on a stage-2 or run-2 tap ends red at the gate and books nothing.
+- Read: sample.yml:50-56 (the upload named sample-prev has no attempt in its name; the two beside it have: 61, 107), 121 (book runs only after a good gate), 132 (the promise: a re-run books it); the action's README: "it is no longer possible to upload to the same named Artifact multiple times" (READ).
+- What happens: in a second attempt the gate runs again, uploads the name sample-prev again and is refused; `ok` is never set, so book is skipped (INFERRED: GitHub's side cannot be run here). "Re-run failed jobs" does not run the gate again and books as promised.
+- His order: every paid call is logged (hard rule 2).
+- Red test: test_duet25_samples.py::test_a_second_attempt_never_uploads_a_name_the_first_attempt_took -> `AssertionError: ['sample-prev']`.
+- Worst cost: a run whose BOOK failed stays out of Cost_Log until the next tap or the other button; no money lost, a red run nobody can read.
+- Mend: that upload gets `overwrite: true`.
+
+C7. Ninety days after a run that bought nothing, every sample run is refused for good.
+- Read: samples.py:167 (expired files are not read), 191-195 (a run is counted by its ledger, else as never started, else by its gate figure, else by its rows - else Refused); sample.yml:65, 109 (both files are kept 90 days).
+- What happens: a run whose buy step ran and whose every purchase failed, was held or was refused books no row. While its two files are kept it counts 0 and the next tap goes; with both expired GATE answers "run 101 cannot be counted - nothing is made" on every tap (RAN).
+- His order: no stop of his is broken; it is a dead end whose only way out is deleting that run on GitHub by hand.
+- Red test: test_duet25_samples.py::test_a_run_that_bought_nothing_never_stops_every_tap_once_its_files_expire -> `AssertionError: {'go': False, 'why': 'run 101 cannot be counted'}`.
+- Worst cost: no sample can be made from about 18 Mar 2027 on (90 days after the first such run); no money.
+- Mend: BOOK writes one Cost_Log row of 0 for a ledger that counts nothing, so the run is counted by its rows once its files are gone.
+
+C8. A card of nested brackets ends the gate with a page of code, not with its one plain line.
+- Read: samples.py:74-75 (only ValueError is caught around json.loads), 260 (the check runs outside gate's own try).
+- What happens: 11,999 opening brackets (23,998 bytes, inside the card's limit) -> RecursionError (RAN, Python 3.13); on the workflow's Python 3.11 a depth of 1,000 is enough (RAN: json.loads alone). The step fails, no output is set, nothing is bought.
+- His order: a refused tap says why (the gate's own rule S6, samples.py:253-255).
+- Red test: test_duet25_samples.py::test_a_card_of_nested_brackets_is_refused_with_a_reason_never_a_crash -> `RecursionError`.
+- Worst cost: none in money; a red run with no reason on its page.
+- Mend: catch RecursionError beside ValueError at samples.py:75.
+
+### FOR THE DESK (no red test can show these; most important first)
+1. THE CHECK "THIS BRANCH'S sample.yml IS MAIN'S" RUNS INSIDE THE FILE IT CHECKS (INFERRED from GitHub's rule; not runnable here). A run started by hand on a branch runs THAT BRANCH'S copy of sample.yml (sample.yml:5-6). The gate's comparison (samples.py:258-259; sample.yml:27-36) is a step of that copy: a branch whose sample.yml was changed runs as changed, and the comparison is never asked. It does stop the honest slip (an old branch whose old sample.yml still has the gate). So "BUY alone holds the keys" (sample.yml:3) holds against a mistake, not against whoever may push a branch and start the workflow - which is true of every workflow here that reads a secret. If the desk wants it shut: start Sample on main with the branch's name as its one input (GitHub then runs main's file by construction) and keep the two keys as secrets of an environment only main may use.
+2. A KIND RENAMED OR TAKEN OUT OF MAIN'S TABLE STOPS EVERYTHING (RAN; the ruling S3/M18 at samples.py:112). With one earlier ledger that holds a kind the table no longer has: GATE answers every tap "ledger row 'x': kind 'pic_old' has no bound on main - nothing is made", and BOOK raises the same before it writes a row - so the run that just bought is not booked either (0 rows) - until that old run's files expire. A retired kind should stay in the table.
+3. NOT CHECKED: any live seller (so: whether a refused request is ever billed; what the three token-billed kinds really bill); GitHub's own behaviour (the last steps after a lost machine or a timeout, the refusal of a second upload of one name, hidden files) is READ from GitHub's pages or INFERRED, never run; the tests ran on Python 3.13, the workflow names 3.11.
+4. The eight red tests take the helpers of tests/test_m0_samples.py when they run; a typist runs them on m0-sample-workflow, not on main.
+5. ABOUT THIS BRANCH'S OTHER RED TESTS (parts A, B, D; RAN): six of their files need the module time_machine when they are loaded, and nothing in the repository installs it (not requirements.txt, not checks.yml; main's own tests never use it). Without `pip install time-machine` the whole suite stops before its first test on any branch that carries them: `python -m pytest tests/test_v12_b10.py -q` here -> `1 failed, 125 passed in 644.69s` (test_the_unpacked_package_stands_alone: "6 errors during collection", ModuleNotFoundError: time_machine); with it installed that test -> `1 passed, 125 deselected in 52.45s`. A typist who copies those files needs the same install.
 
 ## NOT REACHED YET
 - Part A (8): still running in the background (the baseline's six shards stood at 42%, 57%, 44%, 36%, 44%, 43% at 18 Dec 03:02 UTC). Every other part of job 25 is done or written as not reached. By the desk's note ("THEN JOB 26 AT ONCE"), job 26 starts now; each date's result is added to section (8) here as it finishes, without holding job 26 up.
-- Part C: not reached (above).
+- Part C: done on 18 Dec (above), on m0-sample-workflow 3643c8d as it stood at 07:00 UTC; a later push of that branch is not read.
