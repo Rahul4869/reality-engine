@@ -41,3 +41,23 @@ def test_a_timed_out_upload_is_told_and_made_up(monkeypatch, setting):
     told = [a for a in core.store().rows("Owner_Actions") if "stopped after its upload" in str(a.get("text") or "")]
     assert len(told) == 1 and told[0]["text"].startswith("The Glass Sea stopped after its upload; it is kept private"), told
     assert MU.long_lost(old[:7], now=now) == 1
+
+
+def test_a_room_check_that_breaks_starts_no_long_video_and_writes_a_skipped_row(monkeypatch, setting):
+    """T5c (F64, DC): the machine-time room check raises - the long video due now is NOT started (a check that cannot count is not an open gate):
+    its slot gets an Episodes row SKIPPED, 'machine time could not be counted', and that slot is a lost place of its month (makeup.long_lost)."""
+    import datetime as dt
+    from whatifs import manage as MG, machine_time as MT, ladder as LAD
+    setting("MAKEUP_ON", "TRUE")
+    now = core.now_utc(); slot = (now + dt.timedelta(hours=2)).replace(second=0, microsecond=0)
+    monkeypatch.setattr(MG, "next_slots", lambda n=3, after=None: [slot]); monkeypatch.setattr(MG, "_makeup_slots", lambda eps: [])
+    monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); monkeypatch.setattr(G, "can_start_episode", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(LAD, "gate", lambda *a, **k: (True, "", None))
+    monkeypatch.setattr(MT, "room", lambda kind, now=None: (_ for _ in ()).throw(RuntimeError("the Sheet hiccuped")))
+    s = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert MG._produce_slot(core.store().rows("Episodes")) is None
+    rows = [e for e in core.store().rows("Episodes") if e.get("slot_et") == s]
+    assert len(rows) == 1 and rows[0]["status"] == "SKIPPED" and rows[0]["notes"] == "machine time could not be counted", rows
+    assert MU.long_lost(s[:7], now=slot + dt.timedelta(hours=1)) == 1
+    monkeypatch.setattr(MT, "room", lambda kind, now=None: (True, ""))
+    assert MG._produce_slot(core.store().rows("Episodes")) is None                     # the skipped slot stays skipped: never started late

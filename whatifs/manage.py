@@ -679,8 +679,8 @@ def _produce_slot(eps):
                     html=f"<p>New videos are not started: {_html.escape(str(why)[:300], quote=False)}.</p><p>Videos already made still publish; new videos start again by themselves once this clears.</p>")
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
-    except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
-    if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
+    except Exception as x: ok_m, why_m = None, f"machine time could not be counted ({scrub(x)[:100]})"      # T5c (job 26, F64): a check that cannot count is no open gate
+    if ok_m is False: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
@@ -699,6 +699,10 @@ def _produce_slot(eps):
                 ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): the tick answers the gate's salvo branch
                 if not ok_l:
                     log(f"ladder gate: no long video is started for {s} - {why_l}", "WARN"); LAD.refuse(s, why_l); return None
+            if ok_m is None:                                    # T5c (job 26): the slot due now is not started; its SKIPPED row makes it a lost place (makeup.long_lost)
+                log(f"{why_m} - the long video of {s} is not started", "WARN")
+                store().append("Episodes", [{"episode_id": "EP" + now_utc().strftime("%Y%m%d%H%M"), "slot_et": s, "status": "SKIPPED", "notes": "machine time could not be counted", "updated": iso()}])
+                return None
             return s
         if tries >= 2: continue
         break
