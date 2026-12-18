@@ -1087,3 +1087,14 @@ without them), job 29 (the new Short). NOT ON THE PATH: job 27 (the borrowed fin
   truly need first), push, and leave its other remaining tasks for after them.
 - Jobs 28 and 29: go on to USD 490; job 28 before job 29 if only one can finish.
 If you cannot read the shared meter, say so in the first line of your report and hold to your own stop.
+
+## JOBS 28 AND 29 - THE MODEL, AND A RESTART (the desk, 18 Dec 2026; read with the priority section above)
+- THE MODEL: these two jobs decide what the owner's films look like and what is allowed to go public. His standing order is the strongest model
+  at the highest effort wherever quality is at stake. Write in the FIRST LINE of your report which model and effort you are running on. If you
+  are not on the strongest model this app offers at its highest effort, say so there in plain words - the owner switches it; do not stop for it.
+- A RESTART: if your branch (duet/judge-19dec or duet/stage1-formd) already exists on origin when you start, an earlier chat began this job.
+  Do not start over: check that branch out, read its report and its commits, re-run its tests, and go on from the first task not yet done.
+- THE STOPS on the stronger model: job 28 USD 120, job 29 USD 200 (they replace USD 80 and USD 150); the priority section and the shared
+  USD 490 still rule.
+- WHERE YOU PUSH: only to the repository this branch duet-jobs was read from (the owner's private pipeline repository). If your push would go to
+  any other repository or owner, do not push; say so in the chat.
