@@ -461,3 +461,46 @@ def test_a_film_denied_on_the_address_road_is_never_tried_again_and_counts_as_no
     assert asked.count(FJ.address(flop)) == 2 and rig.waits == [] and len(asked) == 66, (asked.count(FJ.address(flop)), rig.waits, len(asked))
     assert row["status"] == "fail" and "why" not in ev and "(7 readable)" in ev["marks"]["M5"], ev
     assert out.count("void (denied)") == 2 and "PERMISSION" not in out and flop not in out, out
+
+# ---- JOB 32 W1: what each look ANSWERED is kept (the second paid run read every answer, failed M3, M4 and M5, and why was not seen) ----------------------
+KEPT_PUBLIC = {f"film judge: the answers of {k} are kept (in the run log)" for k in ("a top", "a pair", "one of our films", "a plant")}
+
+def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_public(monkeypatch, tmp_path, capsys):
+    """After the two passes and BEFORE the marks, one private line a film read: a pair's hit and flop with the score and the opening of each pass and their
+    means; a top's every yes/no field and score of each pass; a plant's kind, its fade and captions_ok / ends_clean of each pass; the same three of each film
+    of ours; the first 80 characters of each 'why'. The line anyone can read (public=) holds no film id and no answer."""
+    rig = Rig(monkeypatch, tmp_path, public=1); p = rig.js["pairs"][0]; top = TOPS[1]; long = "thehandreachesfortheglass" * 8          # 200 characters and no space: the cut is seen at the 81st
+    rig.script[p["hit"]] = lambda run: _ans(8.5 if run == 0 else 7.5, opening="partly" if run == 0 else "yes", why=f"hit look {run + 1} {long}")
+    rig.script[p["flop"]] = lambda run: _ans(6.0, opening="no", why="flop look 1") if run == 0 else None          # its second look is void
+    rig.script[top] = lambda run: _ans(9.0 if run == 0 else 8.0, explaining="no" if run == 0 else "yes", captions_ok="no", same_figure="none", design_changes="yes" if run else "no", why=f"top look {run + 1}")
+    rig.script["SH202612150001.mp4"] = lambda run: _ans(2.5, captions_ok="no" if run == 0 else "yes", ends_clean="no", why="ours\nwhy")
+    seen = []; real = FJ.log
+    monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((str(msg), public)) or real(msg, level, episode, public))
+    rig.run(); out = capsys.readouterr().out; kept = [(m, pub) for m, pub in seen if m.startswith("film judge: kept ")]; line = lambda start: [m for m, _ in kept if m.startswith("film judge: kept " + start)]
+    assert len(kept) == 6 + 1 + 8 + 3 + 9, [m[:40] for m, _ in kept]          # the tops, the changed design, the pairs, our films, the plants
+    pair = line("pair 1: ")[0]
+    assert f"hit {p['hit']} score 8.5, 7.5 (mean 8.0) opening partly, yes (mean 0.75)" in pair and f"flop {p['flop']} score 6.0, void (mean -) opening no, void (mean -)" in pair, pair
+    why = f"hit look 1 {long}"; assert why[:80] in pair and why[:81] not in pair and "why flop: flop look 1 | void" in pair, pair          # 80 characters of a why, never more
+    assert line(f"top {top} (realistic): ")[0].endswith(
+        "pass 1: score 9.0 opening yes explaining no captions_ok no look_ok yes same_figure - design_changes no ends_clean yes; "
+        "pass 2: score 8.0 opening yes explaining yes captions_ok no look_ok yes same_figure - design_changes yes ends_clean yes; why: top look 1 | top look 2"), line(f"top {top}")
+    assert "score 7.0" in line("top -zkLyHzl030 (the changed design): ")[0] and "design_changes yes" in line("top -zkLyHzl030")[0] and line(f"top {TOPS[4]}: pass 1: ")
+    assert line("ours SH202612150001: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean no score 2.5; pass 2: captions_ok yes ends_clean no score 2.5; why: ours why | ours why"), line("ours")
+    assert line("plant 2 (fade on SH202612150000): ")[0].endswith("fade yes; pass 1: captions_ok yes ends_clean no score 3.0; pass 2: captions_ok yes ends_clean no score 3.0; why: x | x"), line("plant 2")
+    assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on SH202612150001): ")[0] and line("plant 8 (fade on SH202612150002): ")
+    logged = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")]; assert all(m in logged for m, _ in kept)          # each is a row of the private run log, whole
+    ids = set(TOPS) | {"-zkLyHzl030", "ytPUB0"} | {p_[k] for p_ in rig.js["pairs"] for k in ("hit", "flop")} | {f"SH20261215{i:04d}" for i in range(3)}
+    assert {pub for _, pub in kept} == KEPT_PUBLIC and not [i for i in ids if i in out], [i for i in ids if i in out]
+    said = [l for l in out.splitlines() if "are kept" in l]; words = ("score", "opening", "explaining", "captions", "look_ok", "ends_clean", "figure", "design", "fade", "mean", "why", "hand", "void", "yes", "partly")
+    assert len(said) == 27 and not [w for l in said for w in words if w in l.split("film judge: ")[1]], said[:3]
+    monkeypatch.setattr(FJ, "judge_marks", lambda s: (_ for _ in ()).throw(KeyError("broke"))); seen.clear(); core.store().rows("Feature_Ledger").clear(); row = rig.run()
+    assert json.loads(row["evidence"])["why"] == "the run broke: KeyError" and len([m for m, _ in seen if m.startswith("film judge: kept ")]) == 27          # kept BEFORE the marks: a run whose marks break has kept them
+
+def test_a_kept_line_fits_one_cell_of_the_run_log():
+    """core.log keeps 1,500 characters of a line: the longest kept line (a pair, four reasons of 120 characters each, every id 11 long) stays far inside it."""
+    a = FJ._clean(_ans(7.25, opening="partly", why="w" * 400)); m = {"fade": None}
+    S_ = {"tops": {"t" * 11: {"a": [a, a], "realistic": True}, "d" * 11: {"a": [a, None], "design": True}}, "pairs": [("h" * 11, "f" * 11)], "reads": {"h" * 11: [a, a], "f" * 11: [a, a]},
+          "ours": {"SH202612150000": {"m": m, "a": [a, a]}}, "planted": [("slate", m, [a, a])], "clean": []}
+    lines = FJ.kept(S_, ["SH202612150000"]); assert [k for k, _ in lines] == ["a top", "a top", "a pair", "one of our films", "a plant"], [k for k, _ in lines]
+    assert max(len(l) for _, l in lines) < 700 and FJ.KEPT_WHY == 80 and all(l.count("w" * 80) >= 1 and "w" * 81 not in l for _, l in lines), [len(l) for _, l in lines]
+    assert "fade not read" in lines[3][1] and "fade not read" in lines[4][1] and "pass 2: void" in lines[1][1] and lines[1][1].endswith("| void"), lines          # a fade that could not be read is said, never 'no'

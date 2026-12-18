@@ -358,6 +358,37 @@ def road_record(runs, ids):
     return [f"film judge: record {s}: by file {sc(runs[0]['ours'][s])}, {sc(runs[1]['ours'][s])}; by address {sc(runs[0]['record'][s])}, {sc(runs[1]['record'][s])} (the road's bias, never a mark)"
             for s in ids if s in runs[0]["record"]]
 
+KEPT_WHY = 80              # of a look's "why" a kept line carries this many characters
+_KEPT_YN = ("explaining", "captions_ok", "look_ok", "same_figure", "design_changes", "ends_clean")
+_KEPT_OPEN = {1.0: "yes", 0.5: "partly", 0.0: "no"}
+
+def kept(S_, bases=()):
+    """JOB 32 W1: what each film's two looks ANSWERED, as [(what it is, the private line)] - one line a film read (a pair's hit and flop share a line), from the
+    same S_ judge_marks reads, so why a mark failed can be SEEN: a top's score, opening and every yes/no field of each pass; a pair's hit and flop with the
+    score and the opening of each pass and their means (a mean only when both passes were read); a film of ours and a plant with the measured fade and
+    captions_ok / ends_clean / score of each pass; KEPT_WHY characters of each "why". bases = the film of ours each plant was made on.
+    For the private run log ALONE (a line names films and holds answers): the run gives each a public= line that says only what kind of film it was."""
+    yn = lambda v: "yes" if v is True else "no" if v is False else "-"          # "-" = no answer (none, or a word the form does not know)
+    fade = lambda m: "fade " + {True: "yes", False: "no"}.get(m.get("fade"), "not read")
+    why = lambda ls: " | ".join("void" if a is None else " ".join(scrub(str(a.get("why") or "")).split())[:KEPT_WHY] for a in ls)
+    said = lambda a, k: str(_KEPT_OPEN.get(a[k], a[k]) if k == "opening" else a[k])
+    both = lambda ls, k: ", ".join("void" if a is None else said(a, k) for a in ls) + f" (mean {round(_mean([a[k] for a in ls]), 2) if all(a is not None for a in ls) else '-'})"
+    passes = lambda ls, one: "; ".join(f"pass {i + 1}: " + ("void" if a is None else one(a)) for i, a in enumerate(ls))
+    full = lambda a: f"score {a['score']} opening {said(a, 'opening')} " + " ".join(f"{k} {yn(a[k])}" for k in _KEPT_YN)
+    three = lambda a: f"captions_ok {yn(a['captions_ok'])} ends_clean {yn(a['ends_clean'])} score {a['score']}"
+    out = []
+    for i, t in S_["tops"].items():
+        tag = " (the changed design)" if t.get("design") else " (realistic)" if t.get("realistic") else ""
+        out.append(("a top", f"film judge: kept top {i}{tag}: {passes(t['a'], full)}; why: {why(t['a'])}"))
+    for n, (h, f) in enumerate(S_["pairs"]):
+        lh, lf = S_["reads"].get(h) or [None, None], S_["reads"].get(f) or [None, None]
+        out.append(("a pair", f"film judge: kept pair {n + 1}: hit {h} score {both(lh, 'score')} opening {both(lh, 'opening')}; flop {f} score {both(lf, 'score')} "
+                              f"opening {both(lf, 'opening')}; why hit: {why(lh)}; why flop: {why(lf)}"))
+    for sid, o in S_["ours"].items(): out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
+    for n, (k, m, ls) in enumerate(S_["planted"]):
+        out.append(("a plant", f"film judge: kept plant {n} ({k} on {bases[n] if n < len(bases) else '?'}): {fade(m)}; {passes(ls, three)}; why: {why(ls)}"))
+    return out
+
 def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
     log(f"film judge: stopped - {why}", "WARN"); return write_row(form, "fail", mark, marks or {}, rupees, why, **extra)
 
@@ -458,9 +489,9 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     if two: return _stop(form, "two masters for one id", **seen)          # found and not read (R4): never a pass without it
     if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})", **seen)
     if len(mine) < seen["ours_found"]: return _stop(form, "unread masters", **seen)          # the one film not read may be the one ranked above a top: never a pass without it
-    plants = []
+    plants, based = [], []          # based = the film of ours each plant was made on (for the kept lines)
     for i in range(min(PLANTED, 3 * len(ids))):          # each film gets each kind (film i // 3, kind i % 3), made on its small copy; no clean copy is bought: a film's own looks are its clean half
-        k = PLANT_KINDS[i % 3]; base = ids[(i // 3) % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth))
+        k = PLANT_KINDS[i % 3]; base = ids[(i // 3) % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth)); based.append(base)
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
     n_films = len(films) + len(mine) + len(plants) + sum(1 for v in mine.values() if v[2])
     plan_calls = 2 * n_films
@@ -487,6 +518,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
             "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]]) for i, (k, _s, _p) in enumerate(plants)],
             "clean": [(ms[s], [runs[0]["ours"][s], runs[1]["ours"][s]]) for s in ids]}
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
+    for what, line in kept(set_, based): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
     return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)
 
