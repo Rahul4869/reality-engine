@@ -293,7 +293,7 @@ _SHORT_FAKE = {
 
 _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is scenes - (title, promise, subject, verdict, [(role, line, picture, label)])
     "A": [("What If a Tiny {W} Appeared on Your Table?", "If this appeared on your table", "a tiny {w}", "Earth gone",
-           [("shock", "A tiny {w} hit your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
+           [("shock", "A tiny {w} on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
             ("clock", "The cups beside it slide toward it and crack into pieces.", "cups sliding across the table into the tiny {w}", "0.3 seconds"),
             ("clock", "Your whole table bends down into it with a long, low groan.", "the kitchen table bending and splitting around the tiny {w}", "5 minutes"),
             ("clock", "Then it sinks through the floor and keeps on falling down.", "the tiny {w} falling through a broken kitchen floor", "30 minutes"),
