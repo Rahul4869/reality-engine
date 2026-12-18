@@ -129,3 +129,10 @@ This file is pushed after each task; the last section says what was not reached.
 - F50 CLOSED BY READING, as the plan reads it: a QUEUED row stays on his dashboard (open_rows takes OPEN and QUEUED) and goes by flush at the next unpaused tick. READ notify.flush: with this mend a failed mail returns False and flush stops at it, as before.
 - GREEN (RAN): `13 passed in 7.30s` (test_m_notify_truth, test_mend3_lapse_words, test_job2b_quiet, test_dash1_aged).
 - PINS (queued after T16's, log pins/t17.log): the plan's five plus every test file that names delivered_at or the email channel (22 files).
+
+### T18 - no paid job starts in a pause - commit 0a5487c
+- RED on e6f94ae (RAN: `pytest tests/test_m_pause_paid.py`): `1 failed, 1 passed`. Quoted: `assert 'paused - nothing to do' in '{"ok": false}\n'` for `special --kind short` (cli.py:143 stopped only `--if-due`).
+- MEND (whatifs/cli.py:143, one added condition): in a pause, `special` of every kind and `produce <slot>` print "paused - nothing to do" and return, unless `--force` is on the line (his hand-run) or it is the `--check` look. The old two stops (preprod; special --if-due, which also covers --if-due --check) are unchanged.
+- FOR THE DESK (READ): the comment at cli.py:142 says "hand-started ones still run: cast intro"; a hand-started cast intro now needs `--force` in a pause, as the plan's "unless --force (a hand-run)" says. special.yml:129-130 passes no --force, so a dispatched one waits (READ).
+- GREEN (RAN): `12 passed in 19.62s` (test_m_pause_paid, test_job_imports, test_patch2_owner). The test also checks no Cost_Log row and that --force and an unpaused run still run.
+- PINS: no test file holds the touched line's text ("paused - nothing to do" appears in no test, RAN grep); the cli tests run in the whole suite at the end.
