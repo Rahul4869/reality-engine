@@ -55,16 +55,28 @@ def winner_left(now=None):
 
 # ------------------------------------------------------------------ the cadence
 def terms(now, per_w, per_m):
-    """(Shorts a week, Shorts this month, gap hours or None): while the push runs, PUSH_SHORTS_PER_WEEK a week and the month's count follows it
-    (that rate over the month's days); the gap 24 x floor(7 / the rate). Off: as given (old bytes)."""
+    """(Shorts a week, Shorts this month, gap hours or None): while the push runs, the month's rate (week_rate) and the month's count follows it
+    (that rate over the month's days, or his count in PUSH_MONTH_SHORTS); the gap 24 x floor(7 / the rate). Off: as given (old bytes)."""
     if not on(now): return per_w, per_m, None
-    w = max(per_w, S("PUSH_SHORTS_PER_WEEK", int)); days = calendar.monthrange(now.year, now.month)[1]
+    w = max(per_w, week_rate(now)); days = calendar.monthrange(now.year, now.month)[1]
     fixed = month_shorts().get(now.strftime("%Y-%m"))
     return w, max(per_m, fixed if fixed is not None else math.ceil(w * days / 7)), 24.0 * max(1, 7 // max(1, w))
 
+def week_rate(now):
+    """The push's Shorts a week this month: PUSH_SHORTS_PER_WEEK, or - while that cell still holds its default - the month's entry in PUSH_WEEK_SHORTS."""
+    from whatifs.core import DEFAULTS
+    if str(S("PUSH_SHORTS_PER_WEEK") or "").strip() == DEFAULTS["PUSH_SHORTS_PER_WEEK"][0]:
+        dated = _by_month("PUSH_WEEK_SHORTS").get(now.strftime("%Y-%m"))
+        if dated is not None: return dated
+    return S("PUSH_SHORTS_PER_WEEK", int)
+
 def month_shorts():
     """{YYYY-MM: the month's Shorts count he set by his word} from cell PUSH_MONTH_SHORTS; a bad cell or entry counts as none (the rate's figure)."""
-    try: m = json.loads(S("PUSH_MONTH_SHORTS") or "{}")
+    return _by_month("PUSH_MONTH_SHORTS")
+
+def _by_month(key):
+    """{YYYY-MM: a whole number above 0} from a JSON cell; a bad cell or entry counts as none."""
+    try: m = json.loads(S(key) or "{}")
     except Exception: m = {}
     out = {}
     for k, v in (m.items() if isinstance(m, dict) else []):

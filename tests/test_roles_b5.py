@@ -83,7 +83,7 @@ def test_the_months_turn_gives_january_its_all_in_limit_the_breakout_fund_inside
     clock["now"] = jan = T("2027-01-05 06:00")
     for k, v in (("BREAKOUT_FUND_ON", "TRUE"), ("BREAKOUT_FUND_MONTH", "2027-01"), ("BREAKOUT_FUND_INR", "800")): core.set_setting(k, v)
     lim = PU.money()["2027-01"]["limit"]
-    assert G.cap_inr() == lim - core.S("GITHUB_MONTH_MOST_INR", float) and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == core.S("PUSH_SHORTS_PER_WEEK", int)
+    assert G.cap_inr() == lim - core.S("GITHUB_MONTH_MOST_INR", float) and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == 6      # P4: January's dated rate (PUSH_WEEK_SHORTS)
 
 def test_after_31_jan_the_cells_go_back_by_themselves_and_his_stop_does_the_same(clock):
     started(clock)
