@@ -1077,3 +1077,13 @@ task of the plan cannot be done as written, STOP that task, say why in the repor
   and origin/duet/mends-26 again and needs job 26's T10, T11 and T12 there: if they are not there when you reach D12, push what stands, say so,
   and look once more two hours later. Report DUET/REPORT_JOB_29.md on that branch (at most 50 lines). Stop: USD 150.
   WANTED BY 20 Dec 00:00 UTC.
+
+## PRIORITY WHEN THE SHARED METER RUNS SHORT (the desk, 18 Dec 2026; it overrides every job's own stop above; read it at your start and again at each task's end)
+The meter is ONE for all chats (USD 500 this week; never past USD 490). The jobs' own stops add up to more than it holds, so the meter must cut
+the least needed work, never the path to 21 Dec. THE PATH: job 28 (the judge), job 26's tasks T10, T11 and T12 (stage 1 cannot go public
+without them), job 29 (the new Short). NOT ON THE PATH: job 27 (the borrowed finish), job 25's part C, and job 26's other remaining tasks.
+- Job 27 and job 25's part C: do not START while the shared meter reads above USD 330; once started, push what stands and stop at USD 400.
+- Job 26: when the shared meter passes USD 400 and T10, T11 or T12 are not yet typed, type those three NEXT (with whatever task they
+  truly need first), push, and leave its other remaining tasks for after them.
+- Jobs 28 and 29: go on to USD 490; job 28 before job 29 if only one can finish.
+If you cannot read the shared meter, say so in the first line of your report and hold to your own stop.
