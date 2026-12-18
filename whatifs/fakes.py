@@ -293,7 +293,7 @@ _SHORT_FAKE = {
 
 _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is scenes - (title, promise, subject, verdict, [(role, line, picture, label)])
     "A": [("What If a Tiny {W} Appeared on Your Table?", "If this appeared on your table", "a tiny {w}", "Earth gone",
-           [("shock", "A tiny {w} landed on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
+           [("shock", "A tiny {w} hit your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
             ("clock", "The cups beside it slide toward it and crack into pieces.", "cups sliding across the table into the tiny {w}", "0.3 seconds"),
             ("clock", "Your whole table bends down into it with a long, low groan.", "the kitchen table bending and splitting around the tiny {w}", "5 minutes"),
             ("clock", "Then it sinks through the floor and keeps on falling down.", "the tiny {w} falling through a broken kitchen floor", "30 minutes"),
@@ -302,7 +302,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("clock", "The sea pulls back from every beach and rushes toward it now.", "the sea pulling away from a beach toward the tiny {w}", "6 days"),
             ("verdict", "And the kitchen table where all of this began is just...", "the planet folding into the tiny {w}, seen from high above", "40 days")]),
           ("What If a {W} Fell Into Your Bathtub?", "If this fell in your bath", "a {w} in your bathtub", "City underwater",
-           [("shock", "A {w} dropped into your warm bathtub.", "a {w} splashing down into a full white bathtub", ""),
+           [("shock", "A {w} dropped into your bathtub.", "a {w} splashing down into a full white bathtub", ""),
             ("clock", "The water jumps out of the tub and soaks the whole floor.", "water bursting out of the bathtub around the {w}", "0.5 seconds"),
             ("clock", "The bathtub cracks and the water keeps pouring out of it.", "the cracked bathtub pouring water around the {w}", "2 minutes"),
             ("clock", "It runs down the stairs and fills your kitchen.", "the kitchen flooded under the {w} glowing in the bathtub upstairs", "20 minutes"),
@@ -328,7 +328,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("next", "And tomorrow, without the {w}, the sea will rise even higher.", "the sea under starlight, no {w} above it, waiting for tomorrow", "23:30")])],
     "C": [("What If a {W} Started Growing in Your Garden?", "If this grew in your garden", "a growing {w}", "New mountain",      # PART B C: the whole story, 34 scenes in 5 stages
            [
-            ("shock", "A {w} is growing in your garden.", "a small glowing {w} pushing up out of a green garden lawn in morning light", ""),
+            ("shock", "A {w} grows in your garden.", "a small glowing {w} pushing up out of a green garden lawn in morning light", ""),
             ("stage", "It pushes up through the grass and cracks your garden path.", "the {w} cracking a stone garden path as it rises", "10 seconds"),
             ("stage", "The soil around it lifts like bread rising in a warm oven.", "brown soil bulging up around the growing {w}", "10 seconds"),
             ("stage", "Your dog backs away from it and will not stop barking.", "a dog barking at the growing {w} on the lawn", "10 seconds"),
