@@ -3,6 +3,7 @@ Main fixes the model, the size and the seconds of every kind; a card names only 
 call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples."""
 from __future__ import annotations
 import base64, io, os, time, wave
+from urllib.parse import urlsplit
 import requests
 
 # bound = the most one call of the kind may cost, USD (the sellers' pages, read by the desk 18 Dec 2026); provider = whose key asks it;
@@ -27,6 +28,8 @@ SEED = 20261218                 # the fixed seed where the model takes one, when
 WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
+GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
+LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
 _sleep, _clock = time.sleep, time.monotonic      # tests hand their own
 
 
@@ -169,6 +172,32 @@ def _part(j, typ):
     except Exception: return None
 
 
+def _link(j, typ):
+    """The link of the last `typ` item in the reply's steps that came without inline data, or None."""
+    uri = None
+    for st in j.get("steps") or []:
+        for c in (st.get("content") or []) if isinstance(st, dict) else []:
+            if isinstance(c, dict) and c.get("type") == typ and not c.get("data") and isinstance(c.get("uri"), str): uri = c["uri"]
+    return uri
+
+
+def _fetch_google(url, http):
+    """Omni's clip given as a link: fetched ONCE, only over https from Google's own API host (no other host, port or user part), with the key
+    in x-goog-api-key, no redirect followed, at most LINK_MOST bytes read. None = not fetched (the call stays unsettled at the bound)."""
+    u = urlsplit(url) if isinstance(url, str) else None
+    if u is None or u.scheme != "https" or u.hostname != GOOGLE_HOST or u.port not in (None, 443) or u.username is not None or u.password is not None: return None
+    r = http.get(url, headers={"x-goog-api-key": _key("google")}, timeout=(10, 300), allow_redirects=False, stream=True)
+    try:
+        if r.status_code != 200 or int((r.headers or {}).get("Content-Length") or 0) > LINK_MOST: return None
+        got = bytearray()
+        for c in r.iter_content(1 << 20):
+            got += c
+            if len(got) > LINK_MOST: return None
+        return bytes(got) if got[4:8] == b"ftyp" else None      # an mp4 - never a file's description or an error page
+    finally:
+        if callable(getattr(r, "close", None)): r.close()
+
+
 def _png(b):
     if b[:8] == b"\x89PNG\r\n\x1a\n": return b
     from PIL import Image
@@ -226,6 +255,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None):
             raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
+            if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched")
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
