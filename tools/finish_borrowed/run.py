@@ -60,7 +60,11 @@ def run(cmd, what, timeout, cwd=None, env=None):
         raise NotMade(f"{what}: no end after {timeout} s")
     if p.returncode != 0:
         lines = [x.strip() for x in (p.stderr.decode("utf-8", "replace") + "\n" + p.stdout.decode("utf-8", "replace")).splitlines() if x.strip()]
-        raise NotMade(f"{what}: {lines[-1][:200] if lines else 'exit ' + str(p.returncode)}")
+        why = lines[-1] if lines else "exit " + str(p.returncode)
+        for i, x in enumerate(lines[:-1]):                                                 # the tool says "Render failed", then the cause, then a hint
+            if "failed" in x.lower():
+                why = lines[i + 1]                                                        # the last such line wins: warnings come before it
+        raise NotMade(f"{what}: {why[:200].encode('ascii', 'replace').decode()}")
     return p.stdout.decode("utf-8", "replace")
 
 

@@ -39,9 +39,10 @@ Three component texts of its registry, each with a note of the changes at its to
 - The tool's own browser, `chrome-headless-shell` 158.0.8127.107, fetched by the
   tool into that folder. It is Chromium (a BSD-style licence, with third-party
   parts of their own); it is used, never handed on.
-- 81 npm packages in all (the lockfile names each). By their own `package.json`:
-  57 MIT, 10 Apache-2.0, 6 ISC, 2 BSD-3-Clause, 1 0BSD, 1 CC0-1.0, 1 OFL-1.1
-  (the font), GSAP as above, and two parts of the image library `sharp`
+- 83 npm packages on Linux x64 (the lockfile names 129: the same ones plus the
+  builds for other machines). Of the 81 that state a licence in a `package.json`
+  of their own: 57 MIT, 10 Apache-2.0, 6 ISC, 2 BSD-3-Clause, 1 0BSD, 1 CC0-1.0,
+  1 OFL-1.1 (the font), GSAP as above, and two parts of the image library `sharp`
   (`@img/sharp-libvips-linux-x64`: LGPL-3.0-or-later; `@img/sharp-wasm32`:
   Apache-2.0 AND LGPL-3.0-or-later AND MIT). The tool uses sharp for its contact
   sheets; our render does not call it. None says non-commercial.
