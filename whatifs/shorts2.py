@@ -2089,9 +2089,15 @@ def hand_again(now=None):
         try: NT.send("special_held", said, (), tier="now", dedupe_key=f"special_held|hand_over_old|{iso(now)}")
         except Exception as x:                                                # JOB 26 D3: not sent - nothing is marked, so the next tick tells him
             log(f"the line about {n} kept Short(s) was not sent ({scrub(x)[:120]}) - tried again at the next tick", "WARN"); return done
+        from whatifs import makeup as MU
+        try: MU.turn(now)                                                     # R-c (job 26): the month's turn reads the rows before they are given up
+        except Exception as x: log(f"the month's make-up turn was not read ({scrub(x)[:120]})", "WARN")
+        was = {x.get("id"): dict(x) for x in _rows()}
         for ep, _a in kept:
             try:
                 st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
+                try: MU.lost_late(was.get(ep) or {}, now)                       # R-c: made in an earlier month - its place is carried into this one
+                except Exception as x: log(f"Short {ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
                 log(f"Short {ep}: made more than CARD_OLD_DAYS ({old}) days ago or kept by its older words - its failed hand-over is not done again; kept, nothing posted", episode=ep)
             except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
     return done
