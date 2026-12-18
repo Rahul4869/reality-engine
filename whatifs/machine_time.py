@@ -10,8 +10,9 @@ FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
 WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
-PAY = ("<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. After you raise that budget, tap Budget +5 USD once "
-       "for each USD 5: the pipeline cannot read GitHub's budget itself.</p>")
+RAISED = ("After you raise GitHub's budget, tap I raised it for GitHub on the dashboard with the exact figure: the pipeline cannot read GitHub's "
+          "budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps
+PAY = "<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. " + RAISED + "</p>"
 
 
 def _h():
@@ -237,12 +238,11 @@ def watch(now=None):
         tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
     if r["left"] < r["reserve"] and r["used"] <= r["limit"] + 0.5:          # past the limit + 0.5 GitHub plainly does not stop the jobs: "over" says so instead
         stop = r["wall"] or min(now.date() + dt.timedelta(days=int(max(r["left"], 0.0) / max(r["base_day"], 0.01))), r["renew"] - dt.timedelta(days=1))
-        tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>Only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
+        tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>By the limit the pipeline counts with USD {r['limit']:g}, only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
                                      f"your taps alone need about USD {r['reserve']:.2f} until {_day(r['renew'])}. At this pace every job stops on about {_day(stop)}, when GitHub's "
                                      "limit is reached: the clock, releases, the dashboard and WhatsApp too, until the 1st.</p>" + PAY, dedupe_key=f"pipeline_stop|machine_base|{m}"))
     if r["used"] > r["limit"] + 0.5:
-        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. Tap Budget +5 USD "
-                                     "until the limit matches your budget.</p>", buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
+        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. " + RAISED + "</p>", buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
     if new: set_setting("MACHINE_WARN_SENT", ",".join((sent + new)[-24:]))
     return new
 
