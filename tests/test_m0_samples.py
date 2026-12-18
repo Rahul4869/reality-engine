@@ -738,16 +738,28 @@ def test_a_buy_that_dies_before_reading_leaves_a_ledger_that_counts_0(world, tmp
     g, gh, p = _gate(world, hub); assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 2.04 * 99), g
 
 
-def test_a_measure_past_3x_its_bound_is_booked_at_3x(tmp_path):
-    """S4: the reader's reply (10**8 output tokens -> "paid 3000.0") stays in the ledger and in the books at 3 x the bound, unsettled, and its kind is asked no more."""
-    from whatifs import samples as SMP
+def test_a_measure_past_3x_its_bound_is_booked_at_3x(world, tmp_path, monkeypatch):
+    """S4: the reader's reply (10**8 output tokens -> "paid 3000.0") stays in the ledger and in the books at 3 x the bound, unsettled, and its kind is asked no more.
+    S4b (mends reader SF1 (a)): the real figure is kept in the row's own field usd_measured and named in its why and on the run's page; what is counted and
+    booked does not change, and every reader of a ledger (count, past_spend, GATE, BOOK) takes the row with that field."""
+    from whatifs import samples as SMP, samplekinds as SK
     s = Seller({1: {"state": "paid", "usd": 3000.0, "data": b"PNG"}})
     L, st = _buy(tmp_path, THREE, s)
     r = L["rows"][0]; b = SK_BOUND("pic_google")
-    assert st == ["unsettled", "held", "paid"] and r["usd"] == pytest.approx(3 * b) and r["why"] == "measure past 3x bound: read the bill", L["rows"]
+    assert st == ["unsettled", "held", "paid"] and r["usd"] == pytest.approx(3 * b) and r["why"] == "measure USD 3000.00 past 3x bound: read the bill", L["rows"]
+    assert r["usd_measured"] == 3000.0 and [k for k in L["rows"][2] if k == "usd_measured"] == []          # only the capped row holds it
     assert SMP.count_inr(L) == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 99) and len(s.calls) == 2
     got = []; SMP.book([L], cost=lambda *a, **k: got.append(a[3]))
     assert got == [pytest.approx(3 * b), pytest.approx(SK_BOUND("pic_plain") / 2)]
+    past = SMP.past_spend(Hub({1012: _run(ledger=dict(L, run_id="1012"))}), [], "999")
+    assert past["1012"]["inr"] == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 99)
+    g, gh, p = _gate(world, Hub({1012: _run(ledger=dict(L, run_id="1012", card_hash=""))})); assert g["go"], g
+    assert SMP.book([dict(L, run_id="1012")]) == 2
+    page = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    raw, gj = _gj(THREE); gd = tmp_path / "g"; gd.mkdir(); (gd / "card.json").write_bytes(raw); (gd / "gate.json").write_text(json.dumps(gj), encoding="utf-8")
+    monkeypatch.setattr(SK, "call", Seller({1: {"state": "paid", "usd": 3000.0, "data": b"PNG"}}))
+    assert SMP.main(["buy", str(gd), str(tmp_path / "prev"), str(tmp_path / "o2")]) == 1
+    assert "BUY a (pic_google): unsettled measure USD 3000.00 past 3x bound: read the bill" in page.read_text(encoding="utf-8")
 
 
 def test_send_that_sent_nothing_ends_red(tmp_path, monkeypatch):
