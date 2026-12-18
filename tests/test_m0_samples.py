@@ -116,7 +116,7 @@ def _run(ledger=None, gate_inr=None, full=False, make="success", expired=(), ste
     arts = {}
     if ledger is not None: arts["sample-ledger-1"] = {"ledger.json": json.dumps(ledger).encode()}
     if gate_inr is not None: arts["sample-gate-1"] = {"gate.json": json.dumps({"ceiling_inr": gate_inr, "step": step, "card_id": card, "card_hash": ""}).encode()}
-    if full: arts["sample-full"] = {"tries.json": b"{}", "V1/V1.fig1.png": b"PNG"}
+    if full: arts["sample-bought"] = {"V1.fig1.png": b"PNG", "sheet_B.png": b"PNG"}          # BUY's files of the run, flat: <key>.<ext>
     return {"make": make, "arts": arts, "expired": list(expired)}
 
 
@@ -250,7 +250,7 @@ def test_gate_refuses_steps_out_of_order(world, case):
     runs = {"another_card": {101: _run(ledger=dict(s1, card_id="other-card"), full=True)},
             "not_stage1": {101: _run(ledger=dict(s1, step="r1s2", card_hash=""), full=True)},
             "bought_nothing": {101: _run(make="skipped", full=True)},
-            "pictures_gone": {101: _run(ledger=s1, full=True, expired=["sample-full"])},
+            "pictures_gone": {101: _run(ledger=s1, full=True, expired=["sample-bought"])},
             "unknown_run": {102: _run(ledger=s1, full=True)}, "r2_before_r1s2": {101: _run(ledger=s1, full=True)}, "in_order": {101: _run(ledger=s1, full=True)},
             "r2_in_order": {101: _run(ledger=s1, full=True), 102: _run(ledger=s2, full=True)},
             "picture_not_bought": {101: _run(ledger=dict(s1, rows=[_row("sheet_B", "paid", usd=0.05), _row("V1.fig1", "failed")]), full=True)}}[case]
@@ -260,7 +260,8 @@ def test_gate_refuses_steps_out_of_order(world, case):
         step, prev = ("r1s2", ["101"]) if case == "in_order" else ("r2", ["101", "102"])
         assert g["go"] and gh == {"go": "true", "step": step, "prev": "true"} and g["prev_runs"] == prev, g
         assert g["known"]["V1.fig1"] == "101/V1.fig1.png" and (case == "in_order" or g["known"]["clip.heygen.V1"] == "102/clip.heygen.V1.mp4")
-        assert (world.tmp / "out" / "prev" / "101" / "V1" / "V1.fig1.png").read_bytes() == b"PNG"
+        assert (world.tmp / "out" / "prev" / "101" / "V1.fig1.png").read_bytes() == b"PNG"
+        assert (world.tmp / "out" / "card.json").read_bytes() == (R1S2_RAW if case == "in_order" else json.dumps(card, indent=1).encode())      # BUY's copy
     else: assert not g["go"] and gh["go"] == "false" and not p.exists(), g
     if case == "r2_before_r1s2": assert "before r1s2" in g["why"], g
     if case == "picture_not_bought": assert "'V1.fig1' is no picture an earlier run bought" in g["why"], g
@@ -329,18 +330,26 @@ def test_the_guard_refuses_every_write_but_its_own(monkeypatch):
            ("POST", "https://graph.facebook.com/v21.0/1/video_reels"), ("POST", "https://x.y.workers.dev/act"),
            ("POST", "https://sheets.googleapis.com/v4/spreadsheets/S1/values/Settings!A1:append"), ("PUT", "https://sheets.googleapis.com/v4/spreadsheets/S1/values/Cost_Log!A2"),
            ("POST", "https://www.googleapis.com/drive/v3/files/F1/permissions"), ("DELETE", "https://www.googleapis.com/drive/v3/files/F1")]
-    for cmd in ("gate", "book", "send"):
+    fal, gem = "https://queue.fal.run/fal-ai/flux/schnell", "https://generativelanguage.googleapis.com/v1beta/interactions"      # BUY's two sellers
+    for cmd in ("gate", "book", "send", "buy"):
         with SMP._guard(SMP.WRITES[cmd]):
             for m, u in bad:
                 with pytest.raises(SMP.Refused): requests.request(m, u)
             assert requests.get("https://sheets.googleapis.com/v4/spreadsheets/S1/values/Settings") == "sent"
-            assert requests.post("https://oauth2.googleapis.com/token") == "sent"
+            if cmd == "buy":                                         # BUY holds no Google sign-in and writes no Sheet: its keys ask the sellers only
+                for u in ("https://oauth2.googleapis.com/token", "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent"):
+                    with pytest.raises(SMP.Refused): requests.post(u)
+            else:
+                assert requests.post("https://oauth2.googleapis.com/token") == "sent"
+                for u in (fal, gem):
+                    with pytest.raises(SMP.Refused): requests.post(u)
             if cmd != "book":
                 with pytest.raises(SMP.Refused): requests.post("https://sheets.googleapis.com/v4/spreadsheets/S1/values/Cost_Log!A1:append?valueInputOption=RAW")
     with SMP._guard(SMP.WRITES["book"]): requests.post("https://sheets.googleapis.com/v4/spreadsheets/S1/values/Cost_Log!A1:append?valueInputOption=RAW")
     with SMP._guard(SMP.WRITES["send"]):
         requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable"); requests.put("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=U")
-    assert requests.Session.request is rec and len([s for s in seen if s[0] != "GET"]) == 3 + 1 + 2 and not [s for s in seen if "youtube" in s[1] or "gmail" in s[1]]
+    with SMP._guard(SMP.WRITES["buy"]): requests.post(fal); requests.post(gem)
+    assert requests.Session.request is rec and len([s for s in seen if s[0] != "GET"]) == 3 + 1 + 2 + 2 and not [s for s in seen if "youtube" in s[1] or "gmail" in s[1]]
 
 
 def test_no_command_touches_an_owner_road(world, tmp_path, monkeypatch):
@@ -413,3 +422,130 @@ def test_make_skipped_is_read_before_the_gate_figure(world):
 def test_a_second_card_after_rs_290_buys_at_most_rs_10(world):
     g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(290), h="1" * 64))}))
     assert g["go"] and g["ceiling_inr"] == pytest.approx(10)
+
+
+# ------------------------------------------------------------------ M0 v3 T-C: BUY on main (a FAKE seller; no socket, no key)
+THREE = _card(items=[_item("a"), _item("b"), _item("c", "pic_plain")])          # three purchases that need nothing bought before them
+
+
+class Seller:
+    """A fake samplekinds.call: answer n (1-based) from `answers` (a dict, or a function of the call), else paid at half the bound; every call recorded."""
+    def __init__(self, answers=None, during=None): self.calls, self.answers, self.during = [], answers or {}, during
+    def __call__(self, kind, text, start=None, refs=(), voice=None, http=None):
+        self.calls.append({"kind": kind, "text": text, "start": start, "refs": list(refs), "voice": voice})
+        if self.during: self.during(len(self.calls))
+        a = self.answers.get(len(self.calls), {})
+        return dict({"state": "paid", "usd": SK_BOUND(kind) / 2, "data": f"DATA {len(self.calls)}".encode(), "extra": None, "model": "test-model", "why": ""}, **a)
+
+
+def SK_BOUND(kind):
+    from whatifs import samplekinds as SK
+    return SK.KINDS[kind]["bound"]
+
+
+def _gj(card, ceiling=300.0, held=(), known=None, prev=()):
+    """gate.json as GATE hands it to BUY."""
+    raw = card if isinstance(card, bytes) else json.dumps(card, indent=1).encode()
+    c = json.loads(raw)
+    return raw, {"run_id": "999", "card_id": c["card_id"], "step": c["step"], "card_hash": hashlib.sha256(raw).hexdigest(), "ceiling_inr": ceiling, "usd_inr": 99,
+                 "held": list(held), "prev_runs": list(prev), "known": dict(known or {})}
+
+
+def _buy(tmp, card, call, prev_dir=None, **kw):
+    from whatifs import samples as SMP
+    raw, g = _gj(card, **kw)
+    L = SMP.buy(raw, g, str(prev_dir or tmp / "prev"), str(tmp / "out"), call=call)
+    assert json.load(open(tmp / "out" / "ledger" / "ledger.json", encoding="utf-8")) == L          # the ledger on disk is the one returned
+    return L, [r["state"] for r in L["rows"]]
+
+
+def test_buy_asks_nothing_past_the_ceiling(tmp_path):
+    s = Seller({1: {"state": "unsettled", "usd": None, "data": None}})                # the first counts at its bound, Rs 5.94
+    L, st = _buy(tmp_path, THREE, s, ceiling=8.0)
+    assert st == ["unsettled", "held", "paid"] and [c["kind"] for c in s.calls] == ["pic_google", "pic_plain"], (st, s.calls)
+    assert "ceiling" in L["rows"][1]["why"] and L["rows"][1]["usd"] == 0
+    from whatifs import samples as SMP
+    assert SMP.count_inr(L) <= 8.0
+
+
+def test_one_try_an_item_never_a_loop(tmp_path):
+    s = Seller({1: {"state": "failed", "usd": 0, "data": None, "why": "422"}, 2: {"state": "unsettled", "usd": None, "data": None}})
+    L, st = _buy(tmp_path, THREE, s)
+    assert st == ["failed", "unsettled", "paid"] and [c["text"] for c in s.calls] == ["TEST WORDS"] * 3 and len(s.calls) == 3
+    assert sorted(os.listdir(tmp_path / "out" / "bought")) == ["c.png"] and (tmp_path / "out" / "bought" / "c.png").read_bytes() == b"DATA 3"
+
+
+def test_the_ledger_is_written_before_and_after_every_call(tmp_path):
+    seen = []
+    def during(n):
+        seen.append([r["state"] for r in json.load(open(tmp_path / "out" / "ledger" / "ledger.json", encoding="utf-8"))["rows"]])
+        if n == 3: raise SystemExit("the job was killed")
+    with pytest.raises(SystemExit): _buy(tmp_path, THREE, Seller(during=during))
+    assert seen == [["asked"], ["paid", "asked"], ["paid", "paid", "asked"]], seen
+    L = json.load(open(tmp_path / "out" / "ledger" / "ledger.json", encoding="utf-8"))
+    from whatifs import samples as SMP
+    assert [r["state"] for r in L["rows"]] == ["paid", "paid", "asked"] and SMP.count_inr(L) == pytest.approx((0.03 + 0.03 + 0.003) * 99)
+
+
+def test_an_item_whose_source_failed_is_held(tmp_path):
+    s = Seller({1: {"state": "failed", "usd": 0, "data": None}})
+    L, st = _buy(tmp_path, CARD_RAW, s)                                                # V1.fig1 takes sheet_B as its reference
+    assert st == ["failed", "held", "paid"] and [c["kind"] for c in s.calls] == ["pic_google", "pic_plain"] and "sheet_B" in L["rows"][1]["why"]
+    s = Seller(); L, st = _buy(tmp_path / "2", CARD_RAW, s)
+    assert st == ["paid", "paid", "paid"] and s.calls[1]["refs"] == [(b"DATA 1", "image/png")]      # this run's own picture, read back from bought/
+
+
+def test_a_clip_start_comes_only_from_a_prev_run(tmp_path):
+    from whatifs import samples as SMP
+    (tmp_path / "prev" / "101").mkdir(parents=True)
+    (tmp_path / "prev" / "101" / "V1.fig1.png").write_bytes(b"PNG V1"); (tmp_path / "prev" / "101" / "sheet_B.png").write_bytes(b"PNG B")
+    s = Seller({4: {"extra": {"words": [["TEST", 0.0, 0.4]]}}})
+    L, st = _buy(tmp_path, R1S2_RAW, s, known=KNOWN, prev=["101"])
+    assert st == ["paid"] * 6, st
+    clips = {c["kind"]: c for c in s.calls}
+    assert clips["clip_heygen_768_5s"]["start"] == (b"PNG V1", "image/png") and clips["clip_heygen_768_5s"]["refs"] == []
+    assert clips["clip_h3max_768_3s"]["start"] == (b"PNG V1", "image/png") and clips["clip_h3max_768_3s"]["refs"] == [(b"PNG B", "image/png")]
+    assert clips["voice_el_v4"]["voice"] == "test-voice-1" and clips["voice_google"]["voice"] == "Kore" and clips["music_1min"]["voice"] is None
+    assert json.load(open(tmp_path / "out" / "bought" / "voice.el1.json", encoding="utf-8")) == {"words": [["TEST", 0.0, 0.4]]}
+    assert sorted(os.listdir(tmp_path / "out" / "bought")) == ["V1.fig1#2.png", "bed.wav", "clip.h3max.V1.mp4", "clip.heygen.V1.mp4", "voice.el1.json",
+                                                             "voice.el1.wav", "voice.g1.wav"]
+    made_here = _card(R1S2, items=[_item("V1.fig1#2", refs=["sheet_B"]), _item("clip.x", "clip_heygen_768_5s", start="V1.fig1#2")])
+    s = Seller()
+    with pytest.raises(SMP.Refused, match="a clip moves only a picture"): _buy(tmp_path / "2", made_here, s, known=KNOWN, prev=["101"])
+    assert s.calls == []
+    (tmp_path / "prev" / "101" / "V1.fig1.png").unlink(); s = Seller()                 # the prev run's file did not come down: its clips are held
+    L, st = _buy(tmp_path / "3", R1S2_RAW, s, known=KNOWN, prev=["101"], prev_dir=tmp_path / "prev")
+    assert st == ["paid", "held", "held", "paid", "paid", "paid"] and "V1.fig1" in L["rows"][1]["why"]
+
+
+def test_buy_skips_held_keys_of_the_same_card_and_step(tmp_path):
+    s = Seller(); L, st = _buy(tmp_path, THREE, s, held=["b"])
+    assert st == ["paid", "held", "paid"] and [c["kind"] for c in s.calls] == ["pic_google", "pic_plain"] and "earlier run" in L["rows"][1]["why"]
+
+
+def test_a_kind_that_cost_more_than_its_bound_is_asked_no_more(tmp_path):
+    s = Seller({1: {"usd": 0.09}})
+    L, st = _buy(tmp_path, THREE, s)
+    assert st == ["over", "held", "paid"] and L["rows"][0]["usd"] == 0.09 and len(s.calls) == 2
+
+
+def test_buy_asks_nothing_after_minute_40(tmp_path):
+    from whatifs import samples as SMP
+    t = iter([0.0, 10.0, 2399.0, 2401.0, 2402.0]); s = Seller(); raw, g = _gj(THREE)
+    L = SMP.buy(raw, g, str(tmp_path / "prev"), str(tmp_path / "out"), call=s, now=lambda: next(t))
+    assert [r["state"] for r in L["rows"]] == ["paid", "paid", "clock"] and len(s.calls) == 2
+
+
+def test_buy_reads_no_branch_file(tmp_path, monkeypatch):
+    """BUY reads the card GATE copied (gate/card.json, its hash in gate.json) - never samples/card.json of the branch; exit 0 only if every item was paid."""
+    from whatifs import samples as SMP, samplekinds as SK
+    monkeypatch.chdir(tmp_path); (tmp_path / "samples").mkdir(); (tmp_path / "samples" / "card.json").write_bytes(json.dumps(_card(THREE, items=[_item("z", text="BRANCH WORDS")])).encode())
+    raw, g = _gj(THREE); (tmp_path / "gate").mkdir(); (tmp_path / "gate" / "card.json").write_bytes(raw)
+    (tmp_path / "gate" / "gate.json").write_text(json.dumps(g), encoding="utf-8")
+    s = Seller(); monkeypatch.setattr(SK, "call", s)
+    assert SMP.main(["buy", "gate", "prev", "out"]) == 0 and [c["text"] for c in s.calls] == ["TEST WORDS"] * 3
+    s2 = Seller({2: {"state": "failed", "usd": 0, "data": None}}); monkeypatch.setattr(SK, "call", s2)
+    assert SMP.main(["buy", "gate", "prev", "out2"]) == 1 and len(s2.calls) == 3
+    (tmp_path / "gate" / "card.json").write_bytes(raw.replace(b"TEST WORDS", b"OTHER WORDS")); s3 = Seller(); monkeypatch.setattr(SK, "call", s3)
+    with pytest.raises(SMP.Refused, match="not the card GATE checked"): SMP.main(["buy", "gate", "prev", "out3"])
+    assert s3.calls == [] and not (tmp_path / "out3" / "ledger").exists()

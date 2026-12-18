@@ -1,5 +1,5 @@
 """The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. See docs/CURRENT/SYSTEM.md."""
-import hashlib, io, json, os, re, sys, zipfile
+import hashlib, io, json, os, re, sys, time, zipfile
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 import requests
@@ -21,7 +21,9 @@ API = "https://api.github.com"
 WRITES = {"gate": [("POST", "oauth2.googleapis.com", r"/token")],
           "book": [("POST", "oauth2.googleapis.com", r"/token"), ("POST", "sheets.googleapis.com", r"/v4/spreadsheets/[^/]+/values/Cost_Log!A1:append")],
           "send": [("POST", "oauth2.googleapis.com", r"/token"), ("POST", "www.googleapis.com", r"/upload/drive/v3/files"),
-                   ("PUT", "www.googleapis.com", r"/upload/drive/v3/files")]}      # core.google_access, SheetStore.append, publish.drive_upload (public=False)
+                   ("PUT", "www.googleapis.com", r"/upload/drive/v3/files")],      # core.google_access, SheetStore.append, publish.drive_upload (public=False)
+          "buy": [("POST", "queue.fal.run", r"/.+"), ("POST", "generativelanguage.googleapis.com", r"/v1beta/interactions")]}      # samplekinds' two sellers
+BUY_MOST_S, MIME = 40 * 60, {"png": "image/png", "mp4": "video/mp4", "wav": "audio/wav"}      # BUY asks nothing after minute 40 of its step
 
 
 class Refused(Exception):
@@ -145,7 +147,7 @@ def _facts(api, run_id, rows):
     make = [j for j in api.jobs(run_id) if j.get("name") == "make"]
     mine = [r for r in rows if str(r.get("episode_id")) == f"{SAMPLE_EP}{run_id}"]
     return {"ledger": js("sample-ledger-1"), "gate": js("sample-gate-1"), "make_skipped": not make or make[0].get("conclusion") == "skipped",
-            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine], "full": arts.get("sample-full")}
+            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine], "bought": arts.get("sample-bought")}
 
 
 def past_spend(api, sheet_rows, this_run):
@@ -220,8 +222,8 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
             v = past.get(rid)
             if not v or v["card_id"] != cid or v["step"] not in STEPS[:STEPS.index(step)] or not (v["facts"]["ledger"] or v["facts"]["roles"]):
                 raise Refused(f"run {rid} is no earlier-step run of card {cid} that bought anything")
-            if not v["facts"]["full"]: raise Refused(f"the pictures of run {rid} are gone (kept 3 days)")
-            prev.append((rid, v["facts"]["full"])); known.update(_known(rid, v["facts"]["ledger"]))
+            if not v["facts"]["bought"]: raise Refused(f"the files of run {rid} are gone (kept 3 days)")
+            prev.append((rid, v["facts"]["bought"])); known.update(_known(rid, v["facts"]["ledger"]))
         before = STEPS[STEPS.index(step) - 1]
         if step != "r1s1" and before not in {past[rid]["step"] for rid, _ in prev}: raise Refused(f"step {step} of card {cid} before {before} is counted")
         probs = check_card(raw, known)
@@ -234,10 +236,74 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
     g = {"run_id": this_run, "card_id": cid, "step": step, "card_hash": h, "ceiling_inr": round(ceil, 2), "usd_inr": _rate(core.S("USD_INR", float)),
          "bounds": dict(BOUND_USD), "held": held(past, cid, step), "prev_runs": [rid for rid, _ in prev], "known": known}
     os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "card.json"), "wb") as f: f.write(raw)      # BUY reads this copy, its hash in gate.json: never the branch
     with open(os.path.join(out_dir, "gate.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(g, f, indent=1)
     _outputs(go="true", step=step, prev="true" if prev else "false")
     print(f"Sample: card {cid}, step {step}, ceiling Rs {g['ceiling_inr']:.2f}")
     return dict(g, go=True)
+
+
+# ------------------------------------------------------------------ BUY (R13 (2), M0 v3 T-C): main buys; the keys never reach branch code
+def _put(path, data):
+    """Written whole or not at all (a temp file, then os.replace)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "wb") as f: f.write(data if isinstance(data, bytes) else (json.dumps(data, indent=1) + "\n").encode("utf-8"))
+    os.replace(path + ".part", path)
+
+
+def _source(key, bought, known_dir, known):
+    """(bytes, mime) of a start or reference picture: this run's own bought/<key>.png, else the prev run's file GATE fetched; None if neither is there."""
+    paths = [os.path.join(bought, f"{key}.png")] + ([os.path.join(known_dir, known[key])] if key in known else [])
+    for p in paths:
+        if os.path.realpath(p).startswith((os.path.realpath(bought) + os.sep, os.path.realpath(known_dir) + os.sep)) and os.path.isfile(p):
+            with open(p, "rb") as f: return f.read(), MIME[p.rsplit(".", 1)[1]]
+    return None
+
+
+def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
+    """BUY: the items of GATE's copy of the card, in order, each ONE call of its kind through main's table (samplekinds.call; never a loop). Held, nothing
+    asked: a key an earlier run of this card and step asked, a kind that cost more than its bound in this run, a start or reference not bought, an item
+    whose bound would take the count past the gate's ceiling; after minute 40: clock. The ledger (out/ledger/ledger.json) is written before and after
+    every call; files go to out/bought/<key>.<ext> (+ <key>.json: the seller's extra). Returns the ledger."""
+    call = call or SK.call
+    t0 = now()
+    raw = card if isinstance(card, bytes) else str(card).encode("utf-8")
+    if card_hash(raw) != gate.get("card_hash"): raise Refused("the card is not the card GATE checked: nothing is asked")
+    known = gate.get("known") or {}
+    probs = check_card(raw, known)
+    if probs: raise Refused("the card: " + "; ".join(probs[:5]))
+    c, rate, ceil, skip = json.loads(raw), _rate(gate.get("usd_inr")), float(gate["ceiling_inr"]), set(gate.get("held") or [])
+    bought, led = os.path.join(out_dir, "bought"), os.path.join(out_dir, "ledger", "ledger.json")
+    L = {"run_id": str(gate["run_id"]), "card_id": c["card_id"], "step": c["step"], "card_hash": gate["card_hash"], "usd_inr": rate, "rows": []}
+    over = set(); os.makedirs(bought, exist_ok=True); _put(led, L)
+    for it in c["items"]:
+        key, kind = it["key"], it["kind"]; k = SK.KINDS[kind]; bound = BOUND_USD[kind]
+        row = {"key": key, "kind": kind, "state": "held", "bound_usd": bound, "usd": 0.0, "model": k["model"], "file": "", "why": ""}
+        L["rows"].append(row)
+        names = it.get("refs", []) + ([it["start"]] if "start" in it else [])
+        srcs = {s: _source(s, bought, known_dir, known) for s in names}
+        if key in skip: row["why"] = "asked by an earlier run of this card and step"
+        elif kind in over: row["why"] = f"{kind} cost more than its bound in this run"
+        elif any(v is None for v in srcs.values()): row["why"] = "source not bought: " + ", ".join(s for s, v in srcs.items() if v is None)
+        elif count_inr(L) + bound * rate > ceil + 1e-9: row["why"] = f"past the ceiling Rs {ceil:.2f}"
+        elif now() - t0 > BUY_MOST_S: row["state"], row["why"] = "clock", "after minute 40"
+        else:
+            row["state"] = "asked"; _put(led, L)
+            try: got = call(kind, it["text"], start=srcs.get(it.get("start")), refs=[srcs[s] for s in it.get("refs", [])], voice=it.get("voice"))
+            except Exception as e: got = {"state": "unsettled", "why": f"the call raised {type(e).__name__}"}      # never its text: it may hold a key
+            st, usd, data = got.get("state"), got.get("usd"), got.get("data")
+            row["model"], row["why"] = str(got.get("model") or k["model"]), str(got.get("why") or "")[:200]
+            if st == "paid" and isinstance(data, bytes) and data:
+                _put(os.path.join(bought, f"{key}.{k['ext']}"), data); row["file"] = f"{key}.{k['ext']}"
+                if got.get("extra") is not None: _put(os.path.join(bought, f"{key}.json"), got["extra"])
+                row["usd"] = bound if not isinstance(usd, (int, float)) or usd < 0 else float(usd)
+                row["state"] = "over" if row["usd"] > bound + 1e-9 else "paid"
+                if row["state"] == "over": over.add(kind)
+            elif st == "failed": row["state"] = "failed"
+            else: row["state"] = "unsettled"
+        _put(led, L)
+        print(f"BUY {key}: {row['state']} {row['why']}".rstrip())
+    return L
 
 
 # ------------------------------------------------------------------ BOOK and SEND
@@ -288,12 +354,17 @@ def _guard(writes):
 
 
 def main(argv=None):
-    """python -m whatifs.samples gate <branch dir> [out dir] | book <ledger.json>... | send <folder>"""
+    """python -m whatifs.samples gate <branch dir> [out dir] | buy <gate dir> [prev dir] [out dir] | book <ledger.json>... | send <folder>"""
     a = list(sys.argv[1:] if argv is None else argv)
     if not a or a[0] not in WRITES or len(a) < 2:
-        print("usage: python -m whatifs.samples gate <branch dir> [out dir] | book <ledger.json>... | send <folder>"); return 2
+        print("usage: python -m whatifs.samples gate <branch dir> [out dir] | buy <gate dir> [prev dir] [out dir] | book <ledger.json>... | send <folder>"); return 2
     with _guard(WRITES[a[0]]):
         if a[0] == "gate": gate(a[1], a[2] if len(a) > 2 else "out")
+        elif a[0] == "buy":
+            g = json.load(open(os.path.join(a[1], "gate.json"), encoding="utf-8"))
+            with open(os.path.join(a[1], "card.json"), "rb") as f: raw = f.read()
+            L = buy(raw, g, a[2] if len(a) > 2 else "prev", a[3] if len(a) > 3 else "out")
+            return 0 if all(r["state"] == "paid" for r in L["rows"]) else 1      # the step's log names each item that was not paid
         elif a[0] == "send": print(f"sent {len(send(a[1]))} private file(s)")
         else:
             this_run, api = core.env("GITHUB_RUN_ID"), _hub()
