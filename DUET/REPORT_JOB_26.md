@@ -408,9 +408,39 @@ Found by the whole suite on 6125726 (cut off at about half by a restart of my ma
 - b3213ff (T11 follow-up, PRODUCT CODE, whatifs/spinoff.py): `_publish_long` wrote the door's sent row after the upload with no guard. A digest that could not be read raised and lost the id of a video that had gone up - the fault test_v12_hdgate `test_a_case_files_upload_whose_hd_row_cannot_be_written_returns_its_id` (CI-1) guards (first bad 2bddc43, RAN by bisect). It is now caught and logged, as episode.py:1316 already does. Three HD-gate tests upload videos with no film record and test the gate's own checks after the door (first bad 2bddc43 for `test_a_blocked_video_is_refused_at_the_door`; at 4f41ff1, still on the older-door list, they were red too, because a video with no film is refused before LEGACY is asked, publicdoor/hdgate.py:103). They now say the door passed (`_door_passes`, the pattern of e14f38b). RAN: red without the spinoff change (`FileNotFoundError: 'x/CFHD41.mp4'`), `3 passed` with it; the whole file `42 passed` before the third stub.
 - My comparison in 6125726 (T11 list) missed these: the files were red both ways for this reason, so moving them off the list looked free.
 
-## STOPPED FOR THE DESK: his "Bring it back" tap and "his refusal stands for ever" (found by the whole suite, 19 Dec)
+## STOPPED FOR THE DESK: his "Bring it back" and his Approve after a take-down, against "his refusal stands for ever" (found by the whole suite, 19 Dec)
 - RAN: test_v12_launch `test_the_appetite_row_its_undo_and_bring_it_back_go_through_the_one_door_and_never_ask_youtube_for_a_time` fails at tests/test_v12_launch.py:1474: `Part 2 could not be made public again (held: the HD gate: the owner refused this film); it stays private - tap Bring it back again.` First bad 2bddc43 (T11+T12, RAN by bisect); red at 4f41ff1 and 676cd3b.
 - READ: his Undo on a Part 2 (whatifs/org/appetite.py:269, `undo`) writes status HELD_BY_OWNER and says "not yet is no judgement of the film". His Bring it back (whatifs/org/salvo.py:548, `back`) calls `hdgate.go_public` while the status is still HELD_BY_OWNER and sets the old status only after it (salvo.py:557-560). The door (whatifs/publicdoor.py:151, `may_go_public`) refuses every HELD_BY_OWNER film, as ruling B1 says ("his refusal stands for ever"; REFUSALS at publicdoor.py:10).
 - RAN: the same refusal fails test_v12_launch `test_the_salvo_walk_holds_on_a_planted_pair_and_says_the_words_the_summary_counts` at tests/test_v12_launch.py:2239 (`the salvo broke at bring it back`), and the salvo walk in tools/sweep.py would meet it too (INFERRED).
-- So today his own tap cannot bring a Part 2 back, and it says to tap again. INFERRED, not checked by a test: under T23 (makeup.py) a HELD_BY_OWNER film with a yt_id also counts as a lost place to be made up, so an undone Part 2 could be owed a new long video.
-- I changed nothing here: the ruling and the code disagree. Three ways the desk could choose (INFERRED; none typed): (a) Undo writes its own status word that is not a refusal; (b) `salvo.back` restores the old status before it asks the door; (c) the door lets a film through when its newest act is his own Bring it back tap.
+- RAN: the same rule refuses his Approve after he took a film down: test_v12_u1fix_239, 18 of its 25 tests red at 676cd3b and at b3213ff; the run's output names the refusal 36 times (`held: EP8 stays private (his Approve: the owner refused this film)`, first at tests/test_v12_u1fix_239.py:52, `test_a_never_public_take_down_offers_his_approve_and_it_puts_the_video_back`). The file is green at 2bddc43~1 (`25 passed`) and red at 2bddc43 (`18 failed, 7 passed`). READ: `contract.unpost` (contract.py:1650) writes HELD_BY_OWNER on a take-down and offers his Approve, which asks the door on road R6 and meets publicdoor.py:151.
+- So today his own tap cannot bring a Part 2 back or put a film he took down back on the schedule, and the Part 2 message says to tap again. INFERRED, not checked by a test: under T23 (makeup.py) a HELD_BY_OWNER film with a yt_id also counts as a lost place to be made up, so an undone Part 2 could be owed a new long video.
+- I changed nothing here: the ruling and the code disagree. Three ways the desk could choose (INFERRED; none typed): (a) Undo writes its own status word that is not a refusal; (b) `salvo.back` restores the old status before it asks the door; (c) the door lets a film through when its newest act is his own Bring it back or Approve tap.
+
+## THE PROOF AT THE END (18-19 Dec)
+Model: Opus 5.5; my effort setting is not visible to me.
+- WHOLE SUITE (RAN on 676cd3b, six parts, `pytest tests -q` with RE_SHARD=n/6, WI_NO_SKIPS=1; the run on 6125726 was cut off at about half by a restart of my machine). The last line of each part:
+  - 1/6: `13 failed, 1026 passed, 5142 deselected in 12374.96s (3:26:14)`
+  - 2/6: `10 failed, 1037 passed, 5134 deselected in 11477.48s (3:11:17)`
+  - 3/6: `4 failed, 1019 passed, 5158 deselected in 11661.94s (3:14:21)`
+  - 4/6: `8 failed, 1016 passed, 5157 deselected in 12149.97s (3:22:29)`
+  - 5/6: `8 failed, 1004 passed, 5169 deselected in 12086.22s (3:21:26)`
+  - 6/6: `8 failed, 1028 passed, 5145 deselected in 12101.73s (3:21:41)`
+  - Together: 51 failed, 6130 passed.
+- THE 51 AGAIN ON THE FINAL CODE b3213ff (RAN): `47 failed, 4 passed in 267.58s` (the four: test_v12_floor_his_word and the three HD-gate tests, mended in e8bd9fd and b3213ff). Every one of the 47 has a known source:
+  - 20 from T24a's true price, left red by the plan's rule until T24b (b540b37, RAN by bisect or by the line they fail on): test_tools_partb_money 11, test_joinb 4 (j3, j7_guard_a, b, c), test_v12_motion 2, test_onepr_g 1, test_v12_f305 1, test_v12_learn_16 1 (green at 479042e, red at b540b37: RAN). The rehearsal below stops on the same price.
+  - 5 from the T10 conflict with the QC mend, written up above: test_qc_mend_15dec 3, 4, 5, 6, 8.
+  - 20 from "his refusal stands" against his own taps, written up above: test_v12_u1fix_239 18, test_v12_launch 2.
+  - 1 red at the base 65c8fc7 before any commit of mine: test_roles_r `test_r1_the_real_learning_job_refreshes_the_digest`.
+  - 1 that needs Chrome, which this machine does not have: test_dash_panel `test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360`.
+  - 20 + 5 + 20 + 1 + 1 = 47.
+- THE CHECKS' OTHER STEPS (RAN on 676cd3b; b3213ff changes only whatifs/spinoff.py and three test files):
+  - `python tools/plan_guard.py`: `PLAN GUARD: GREEN` (also on b3213ff).
+  - `python tools/gen_docs.py`: no diff (also on b3213ff).
+  - the dashboard step `node --test mission_control/test_worker.mjs`: `# tests 17`, `# pass 17`, `# fail 0`.
+  - `python tools/l1_trial.py`: `L1 TRIAL: winner skia (available, the same bytes twice, error 0.101 <= 0.8 x 0.244, at most 1.5 x own's time)`, rc=0.
+  - the free rehearsal (`WI_FAKE=1 WI_SMALL=1 WI_WORK=<outside> python -m whatifs.cli rehearsal`): rc=1 at the known T24a line, after the films were made (`contract final: 29/29 pass`): `AssertionError: ('at the seed limit a tool he hears yields', ['clip_sound', 'short_music', 'sound_variety', 'voice_long', 'voice_short'], 0.034999999999999996)`. One earlier run on the same commit was held instead at `opening_shown` (`the two pictures are alike by 0.50 (at least 0.5)`); two runs on c8c6c03 and e348039 and a second run on 676cd3b did not repeat it. INFERRED: a measure that sits on its limit for one clock-made episode id, not a change of mine (the commits after e348039 change only tests).
+  - test_v12_b10 (the public-repository scan): `126 passed in 644.16s` on b3213ff.
+  - `tools/sweep.py --mode short` (after touching fakes.py, RAN on 676cd3b): 18 of 40 ids walked, every one `ok`, none bad; my own 50-minute limit stopped the rest.
+- NETWORK: during the suite the proxy refused 3 connections to trends.google.com (HTTP 403, nothing reached). INFERRED: a child process a test starts (a sweep child, or the learning job of test_roles_r) does not carry the conftest's no-network guard of T0.
+- JOB 25 PART C: branch m0-sample-workflow is on GitHub (3643c8d, RAN `git ls-remote`). Part C is already in DUET/REPORT_JOB_25.md on duet/audit-18dec (commits fc1e620 and 0e7bda3, another chat, the same 3643c8d), so I did not do it twice.
+- NOT REACHED: job 25's A(8) (the whole suite under faked dates). NOT IN THIS JOB: T6, T8, T9, T21, T14 (typed), T13, T24b, T26, P6b. STOPPED: P6 (the desk's ruling), and the two conflicts written up above.
