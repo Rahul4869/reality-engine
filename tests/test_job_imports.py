@@ -180,7 +180,7 @@ for scenario in SCEN:
         from whatifs import samples as SMP
         d = os.path.join(os.environ["WI_WORK"], "smp"); fx = os.path.join("tests", "fixtures")
         for sub in ("branch/samples", "branch/.github/workflows", "full"): os.makedirs(os.path.join(d, sub), exist_ok=True)
-        shutil.copy(os.path.join(fx, "sample_card_test.json"), os.path.join(d, "branch", "samples", "card.json"))
+        shutil.copy(os.path.join(fx, "sample_items_test.json"), os.path.join(d, "branch", "samples", "card.json"))
         shutil.copy(os.path.join(".github", "workflows", "sample.yml"), os.path.join(d, "branch", ".github", "workflows", "sample.yml"))
         open(os.path.join(d, "full", "V1.mp4"), "wb").write(b"x"); open(os.path.join(d, "full", "for_owner.json"), "w").write('["V1.mp4"]')
         if JOB == "buy":                                    # M0 v3: GATE first (it copies the card), then BUY over a fake seller under HTTPAdapter.send (no socket)
