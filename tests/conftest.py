@@ -51,6 +51,31 @@ OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Sh
 OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
 
+class NetworkBlocked(OSError):
+    """T0 (F51): a test tried to connect to an address that is not this machine."""
+
+def _loopback(address):
+    import ipaddress
+    if not isinstance(address, tuple) or not address: return True          # a Unix socket path: never the internet
+    host = str(address[0])
+    if host in ("localhost", ""): return True
+    try: return ipaddress.ip_address(host.split("%")[0]).is_loopback
+    except ValueError: return False                                         # a name that is not this machine is refused
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """T0 (F51): no test reaches the internet - every connect to an address that is not loopback raises NetworkBlocked."""
+    import socket
+    real, real_ex = socket.socket.connect, socket.socket.connect_ex
+    def connect(self, address):
+        if not _loopback(address): raise NetworkBlocked(f"test tried to reach {address!r}: tests run offline")
+        return real(self, address)
+    def connect_ex(self, address):
+        if not _loopback(address): raise NetworkBlocked(f"test tried to reach {address!r}: tests run offline")
+        return real_ex(self, address)
+    monkeypatch.setattr(socket.socket, "connect", connect); monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    yield
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
