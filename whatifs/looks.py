@@ -1,4 +1,4 @@
-"""STAGE 1 D5, D7: the look and the figure of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and which clip. See docs/CURRENT/SYSTEM.md."""
+"""STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, os, re, unicodedata
 from whatifs.core import S
@@ -9,6 +9,7 @@ LOOKS = ("A", "B")                               # cell SHORT_LOOK: the two look
 FIGURE_KIND = "pic_google"                       # a shot that SHOWS the figure: the maker that takes the figure's sheet - never another
 PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the makers of a shot WITHOUT the figure
 CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # cell SHORT_CLIP_KIND (D7): the clip kinds of the sellers' table, every one a valid value
+VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
 PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
@@ -28,12 +29,28 @@ def plain_kind(): return str(S("SHORT_PLAIN_KIND") or "").strip()
 
 def clip_kind(): return str(S("SHORT_CLIP_KIND") or "").strip()
 
+def voice_pick():
+    """(voice kind, voice name) of cell SHORT_VOICE_D, written '<voice kind>|<name>'."""
+    k, _, n = str(S("SHORT_VOICE_D") or "").partition("|"); return k.strip(), n.strip()
+
+def voice_force(fmt):
+    """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
+    cell SHORT_VOICE_D names (eleven.forcing, the voice trial's own switch). Any other form, and a long video: nothing is picked, the voice job
+    speaks as before (VOICE_ENGINE_PICK). An unreadable cell raises: no voice is bought on a guess."""
+    import contextlib
+    if str(fmt or "") != "D": return contextlib.nullcontext()
+    kind, name = voice_pick()
+    if kind not in VOICE_KINDS or not name: raise ValueError(f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r}: it names a voice kind and a voice")
+    from whatifs import eleven as EL
+    return EL.forcing(VOICE_KINDS[kind][0], VOICE_KINDS[kind][1], name)
+
 def ready():
     """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
-    shots without the figure, the clip kind, the figure's sheet. A cell's value is never guessed or mended."""
+    shots without the figure, the clip kind, the voice, the figure's sheet. A cell's value is never guessed or mended."""
     if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
     if plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
     if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
+    if voice_pick()[0] not in VOICE_KINDS or not voice_pick()[1]: return f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r} (it is '<voice kind>|<voice name>'; the kind may be {', '.join(VOICE_KINDS)})"
     if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
     return ""
 
