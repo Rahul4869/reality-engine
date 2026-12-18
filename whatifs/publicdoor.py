@@ -276,7 +276,7 @@ def _add_wait(film_id, hours, now):
 
 def _last_sweep(now):
     """Hours since the sweep last ran (0 the first time); its stamp is one row of its own."""
-    rs = _rows("SWEEP", WAITED); t = parse_iso(_ev(rs[-1]).get("at")) if rs else None
+    rs = _rows("SWEEP", WAITED); at = _ev(rs[-1]).get("at") if rs else ""; t = parse_iso(at) if at else None
     _keep("SWEEP", WAITED, {"at": iso(now)})
     return max(0.0, (now - t).total_seconds() / 3600.0) if t else 0.0
 
@@ -322,10 +322,15 @@ def sweep(now=None, paused=False):
     from whatifs.core import S
     from whatifs import notify as NT
     now = now or now_utc(); out = {"judged": [], "lost": []}
-    gap = _last_sweep(now)                                     # stamped on EVERY tick: an hour paused or void is never counted later
+    films = waiting(now)
+    if not films:                                              # JOB 26 T12 follow-up (test_third_t13): with no film waiting the hours count for none - no stamp is written every
+        rs = _rows("SWEEP", WAITED)                            # idle tick; it is cleared ONCE, so the next film that waits starts from its own first sweep
+        if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
+        return out
+    gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
     if paused or not judge_ready()[0]: return out
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
-    for fid, kind, path in waiting(now):
+    for fid, kind, path in films:
         if fn:
             try: status, ev = fn(fid, kind, path)
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
