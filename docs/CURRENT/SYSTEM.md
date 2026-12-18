@@ -1083,7 +1083,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
 | Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
 | Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
-| Nothing made until the judge is ready | judge_void | card | needs | nothing changes; it is reported in the morning message |
+| Nothing made until the judge is ready | judge_void | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
@@ -1149,4 +1149,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | My Claude credit pays | credit_pays | card | money | it waits on your list |
+| Money for owed videos | owed_money | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

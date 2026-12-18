@@ -121,7 +121,7 @@ def owed_card(n, now=None, from_month=None, longs=0):
         text = f"{what} owed {where} {'costs' if one else 'cost'} Rs {fig:,} more than this month's money holds; {'it is' if one else 'they are'} made when you say so."
     try:
         from whatifs import notify as NT
-        return NT.send(OWED_KIND, text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", dedupe_key=f"{OWED_KIND}|{mk}")
+        return NT.send("owed_money", text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", expires_h=24 * _ist_days_left(now), dedupe_key=f"{OWED_KIND}|{mk}")      # P1 follow-up (job 26): the kind is written as a word, so the register can see it (tests/test_v12_owner.py); its clock is the month it is for (_answer takes the tap only in its month)
     except Exception as e:
         log(f"make-up: the owed money card was not sent: {scrub(e)[:100]}", "WARN"); return ""
 

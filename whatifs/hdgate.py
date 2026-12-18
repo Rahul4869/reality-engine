@@ -100,8 +100,8 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
-    ok, why = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now) if fid else (False, "no film holds this video")
-    if not ok: return False, "held: " + why
+    ok, held = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now) if fid else (False, "no film holds this video")
+    if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
     if r and r.get("state") in (BLOCKED, LOCKED): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass

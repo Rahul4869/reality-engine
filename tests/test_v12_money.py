@@ -343,6 +343,7 @@ def test_the_cadence_makes_what_fits_spread_over_the_month_and_the_owner_is_told
 
 def test_a_short_whose_real_plan_the_month_cannot_pay_is_not_made_and_no_picture_is_paid(market, setting, monkeypatch):
     from tests.test_v12_short import _quiet as q2, _bench
+    from whatifs import publicdoor as DOOR
     q2(monkeypatch); _bench("What if the Moon left tonight?"); calls = []
     monkeypatch.setattr(MD, "animate", lambda *a, **k: calls.append("clip")); real = SH.est_inr
     monkeypatch.setattr(SH, "est_inr", lambda fmt, pl=None: real(fmt, pl) + (5000 if pl else 0))          # the plan turns out far dearer than the format's estimate
@@ -384,6 +385,7 @@ def _summary(ep):
 
 def test_whole_shorts_pay_exactly_the_seconds_their_plan_said(market, setting, monkeypatch):
     from tests.test_v12_short import _quiet as q2, _bench
+    from whatifs import publicdoor as DOOR
     q2(monkeypatch); _bench("What if the Moon left tonight?", "What if gravity doubled for one hour?", "What if the Sun went out?")
     for i, fmt in enumerate(("S1", "S2", "S3")):
         setting("SHORT_FORMAT_FORCE", fmt); c = watch(monkeypatch); r = SH.run(force=True, publish=False, now=DEC + dt.timedelta(days=3 * i)); assert r.get("ok"), r
@@ -391,7 +393,7 @@ def test_whole_shorts_pay_exactly_the_seconds_their_plan_said(market, setting, m
         assert j["unlisted"] == [] and j["over"] == [] and j["paid"]["hero_clip"] == j["lines"]["hero_clip"] == mk["paid_s"] and j["paid"]["image"] == j["lines"]["image"] == mk["pictures"]
         assert c["clip_kling"] == mk["clips"] and c["voice_job"] == 1 and c["text:short_writer"] <= core.S("SHORTS_VARIANTS", int) + 1 and row["role"].startswith(f"short {fmt}: ")
         assert float(row["est_inr"]) <= SH.est_inr(fmt) + 0.05 and mk["paid_s"] >= float(r["sec"]) - 6.6, (fmt, row["est_inr"], SH.est_inr(fmt))      # the estimate said before the script covers what the plan bought
-        shutil.rmtree(os.path.join(core.WORK, r["id"]), ignore_errors=True); monkeypatch.undo(); q2(monkeypatch)          # nothing is left behind for a later test (one process, one work folder on GitHub)
+        shutil.rmtree(os.path.join(core.WORK, r["id"]), ignore_errors=True); monkeypatch.undo(); q2(monkeypatch); monkeypatch.setattr(DOOR, "LEGACY", True)          # nothing is left behind for a later test (one process, one work folder on GitHub); T11 of job 26: undo() also undid this file's place on the older door list (tests/conftest.py) - put back for a later test (one process, one work folder on GitHub)
 
 def _cards_seeded():
     """FX-G: what the production job does before the gate and EP.produce, called directly here, does not - cli's `produce` runs the late daily pass

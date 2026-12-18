@@ -379,6 +379,8 @@ def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
 
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold it on short_plain before any voice (its own tests: test_m_t10_free_first.py); this test is about the seat and the gate
     flawed = with_line(with_line(good(), 1, "By breakfast two cups and three plates have slid off the table. Subscribe for more."), 3, "So tonight, do you sleep?")
     _writer(monkeypatch, first=flawed, fix=flawed, mend=flawed)                                # the writers' fixes do not repair it - QC MEND 15 Dec: nor do the gate's two mends
     paid = []; monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("still"))
@@ -395,6 +397,8 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     assert SH.pick_topic()["premise"] == "What if gravity doubled for one hour?"                                      # ... and then left (SHORT_HOLD_RETRIES 1)
     assert len(MEM.find(type="problem_memo", from_dept="D8")) == 2                                                    # one memo per class of failure, not per Short
     monkeypatch.undo(); _quiet(monkeypatch); setting("SHORT_FORMAT_FORCE", "S1")
+    from whatifs import publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "LEGACY", True)                              # T11 (job 26): undo() also undid this file's place on the older door list (tests/conftest.py) - put back
     from tests.conftest import OLD_CLIPS, OLD_MOTION
     for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): the Short that passes is made on the SHIPPED cells - its file gate runs, so it is not kept
     r3 = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert r3["ok"] and r3["premise"] == "What if gravity doubled for one hour?", r3
@@ -410,6 +414,8 @@ def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     rows = st.rows("Specials"); assert rows[0]["hook"] != rows[1]["hook"] and FMT.likeness(rows[0]["script"], rows[1]["script"]) < 0.1 and FMT.opener(rows[0]["script"]) != FMT.opener(rows[1]["script"])
     copy = good("S1", "What if your shadow arrived one second late?")                           # the first Short's script with another noun
     _writer(monkeypatch, first=copy, fix=copy)
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold the copy before any voice (its own tests: test_m_t10_free_first.py); this test is about the gate's short_kept
     c = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert c["held"] and c["failed"] == ["short_kept"], c
     assert "it reads like Short " + a["id"] in next(x["evidence"] for x in st.rows("Feature_Ledger") if x["episode_id"] == c["id"] and x["feature"] == "short_kept")
     assert next(m for m in MEM.find(type="problem_memo", from_dept="D8") if "short_kept" in str(m.get("subject")))["to_depts"] == ["D14"]      # JOINB J1: the copy's memo (an S1 Short now also meets its file gate: short_sound, D7)
