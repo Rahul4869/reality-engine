@@ -1,0 +1,52 @@
+{
+ "card_id": "k12-nofigure-plain-1",
+ "step": "r1s1",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "P.plain1",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Wide view down an empty two-lane highway across flat farmland; a huge dark tornado on the horizon straight ahead, debris circling its base; heavy grey-green storm clouds above, a band of low gold sunlight from behind the camera lighting the road; the tornado large in the upper middle of the frame."
+  },
+  {
+   "key": "P.plain2",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Low angle from inside the gap under a concrete highway overpass: the sloped concrete wall on the left, the road deck and its girders overhead, the open end of the gap bright ahead; leaves, grit and dust streaming fast through the gap toward the camera."
+  },
+  {
+   "key": "P.plain3",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Straight down from above: a shallow grass ditch beside the edge of an asphalt road, the grass pressed flat by wind, dry leaves and small twigs scattered along it; low gold side light with long soft shadows."
+  },
+  {
+   "key": "P.plain4",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Flying debris close up under a storm sky: a bent sheet of corrugated metal, a broken branch and roof tiles tumbling through the air, dust behind them, a concrete bridge deck out of focus above."
+  },
+  {
+   "key": "P.plain5",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. A silver family car stopped on the shoulder of a highway with its driver's door open and hazard lights on, a tornado crossing the fields a short way behind it, dust rolling over the road."
+  },
+  {
+   "key": "P.plain6",
+   "kind": "pic_plain",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. A concrete storm shelter built into a grassy mound beside a rural road: a heavy steel door standing open onto steps going down, dark storm clouds behind, low gold light on the concrete."
+  },
+  {
+   "key": "P.goog1",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Wide view down an empty two-lane highway across flat farmland; a huge dark tornado on the horizon straight ahead, debris circling its base; heavy grey-green storm clouds above, a band of low gold sunlight from behind the camera lighting the road; the tornado large in the upper middle of the frame."
+  },
+  {
+   "key": "P.goog2",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. Low angle from inside the gap under a concrete highway overpass: the sloped concrete wall on the left, the road deck and its girders overhead, the open end of the gap bright ahead; leaves, grit and dust streaming fast through the gap toward the camera."
+  },
+  {
+   "key": "P.goog5",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. A silver family car stopped on the shoulder of a highway with its driver's door open and hazard lights on, a tornado crossing the fields a short way behind it, dust rolling over the road."
+  }
+ ]
+}
