@@ -1,0 +1,401 @@
+"""JOB 28 J5: the run (offline, scripted answers): a judge that meets M1 to M6 writes pass with its mark; each way of missing writes fail; the row has the agreed form."""
+import copy, json, os, shutil
+import pytest
+from whatifs import filmjudge as FJ, governor as G, publish as P, core, models as M
+from tests.s1j_kit import make_film, GOOD
+
+TOPS = ["9_WNQtFkz3U", "jXH8kEj7Lks", "T2IXHs8UKd0", "hzKoTQZznos", "GNI6NRZRIes", "0hZsdQiiGtc"]
+
+def _ans(score, opening="yes", **kw):
+    a = {"opening_act": opening, "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes", "ends_clean": "yes", "design_changes": "no", "score": score, "why": "x"}
+    a.update(kw); return a
+
+class Rig:
+    """Scripted world: per film id a function (run index) -> answer dict (or None = void)."""
+    def __init__(self, monkeypatch, tmp_path, ours=3, recorded=True, public=0):
+        self.mp, self.tmp = monkeypatch, tmp_path
+        self.calls = {}; self.script = {}; self.cost = 0.0; self.n = 0; self.secs = {}; self.planted = []
+        js = FJ.load_set()
+        for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD) if recorded else None
+        self.js = js
+        monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(self.js))
+        monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok"))
+        film = make_film(tmp_path / "base.mp4", 6, shot=2); self.film = film
+        os.makedirs(P._fake_drive(), exist_ok=True)
+        for i in range(ours):
+            sid = f"SH20261215{i:04d}"; shutil.copy(film, os.path.join(P._fake_drive(), f"d{i}"))
+            core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": sid, "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:d{i}", "yt_id": f"ytPUB{i}" if i < public else "", "script": "a b c", "status": "FILE_HELD"}])
+        monkeypatch.setattr(FJ, "plant", lambda path, kind, out: self.planted.append((os.path.basename(str(path)), kind)) or (shutil.copy(path, out) and str(out)))
+        monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": "fade" in os.path.basename(str(path)), "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
+        monkeypatch.setattr(FJ, "look", self.look); monkeypatch.setattr(FJ, "_spent_inr", lambda: self.cost)
+        self.waits = []; monkeypatch.setattr(FJ, "_wait", self.waits.append)          # the wait before a second try is never slept in a test
+        self.tops_score = 8.0; self.flop = 3.0; self.ours_score = 2.0
+    def key(self, src):
+        s = str(src); return s.split("v=")[-1] if "v=" in s else os.path.basename(s)
+    def look(self, src, seconds=None):
+        k = self.key(src); run = self.calls.get(k, 0); self.calls[k] = run + 1; self.n += 1; self.secs[k] = seconds
+        f = self.script.get(k) or self.default(k)
+        return FJ._clean(f(run)) if callable(f) else FJ._clean(f)
+    def default(self, k):
+        if k in TOPS: return _ans(self.tops_score)
+        if k.startswith("SH"): return _ans(self.ours_score, captions_ok="yes")
+        if k.startswith("plant"):
+            kind = k.split("_")[1].split(".")[0]; bad = {"text": {"captions_ok": "no"}, "slate": {"ends_clean": "no"}, "fade": {"ends_clean": "no"}}[kind]; return _ans(3, **bad)
+        if k.startswith("clean"): return _ans(3)
+        if k == "-zkLyHzl030": return _ans(7, design_changes="yes")
+        hit = {p["hit"] for p in self.js["pairs"]}
+        return _ans(self.tops_score if k in hit else self.flop)
+    def run(self): return FJ.calibrate("D", work=str(self.tmp / "w"))
+
+def rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("feature") == FJ.FEATURE]
+
+def test_a_judge_meeting_m1_to_m6_writes_pass_with_its_mark(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); row = rig.run()
+    ev = json.loads(row["evidence"]); assert row["status"] == "pass", ev
+    assert ev["mark"] == 5.0 and len(rows()) == 1          # the midpoint of the lowest top (8) and the highest of ours (2)
+    assert rig.n == 2 * (len(set(TOPS) | {p["hit"] for p in rig.js["pairs"]} | {p["flop"] for p in rig.js["pairs"]}) + 1 + 3 + 9)          # theirs, the design top, ours, 3 x 3 plants
+
+def test_six_of_eight_pairs_fails_m5(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path)
+    for p in rig.js["pairs"][:3]: rig.script[p["flop"]] = _ans(9)          # three flops above their hits (a flop that is a top elsewhere keeps its pair's hit: P11/P15 hits are tops)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M5"].startswith("5/8"), ev
+
+def test_seven_readable_pairs_is_unproven(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.script[rig.js["pairs"][0]["flop"]] = lambda run: None          # one film cannot be read in either run
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "(7 readable)" in ev["marks"]["M5"], ev
+
+def test_one_rejected_film_above_a_top_fails_m6(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.script["SH202612150001.mp4"] = _ans(9)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["mark"] is None, ev          # no gap: no mark
+
+def test_two_runs_that_disagree_fail_m6(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path)
+    for t in TOPS[:3]: rig.script[t] = lambda run: _ans(9 if run == 0 else 3)          # mean 6: above ours (2), but the runs split on the mark (4): 3 of the 10 films disagree
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M6"].split(" order, ")[1].startswith("7/10"), ev
+
+def test_a_shifted_scale_moves_the_mark_only(monkeypatch, tmp_path):
+    a = Rig(monkeypatch, tmp_path / "a" if (tmp_path / "a").mkdir() is None else tmp_path); a.run()
+    row1 = rows()[-1]; core.store().rows("Feature_Ledger").clear()
+    b = Rig(monkeypatch, tmp_path); b.tops_score, b.flop, b.ours_score = 9.0, 4.0, 3.0; row2 = b.run()
+    e1, e2 = json.loads(row1["evidence"]), json.loads(row2["evidence"])
+    assert row1["status"] == row2["status"] == "pass" and e1["mark"] == 5.0 and e2["mark"] == 6.0 and e1["marks"] == e2["marks"] and e1["version"] == e2["version"]
+
+def test_three_calls_priced_over_the_bound_stop_the_run(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); orig = rig.look
+    def priced(src, seconds=None): a = orig(src, seconds); rig.cost += 10.0; return a          # Rs 10 a look x 66 looks > Rs 600
+    rig.cost = 0.0; monkeypatch.setattr(FJ, "look", priced); monkeypatch.setattr(FJ, "_spent_inr", lambda: 10.0)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n <= 4, (ev, rig.n)          # stopped at the third call
+
+def test_a_new_question_text_changes_the_version(monkeypatch):
+    v = FJ.version(); monkeypatch.setattr(FJ, "QUESTION", FJ.QUESTION + " Be strict."); assert FJ.version() != v
+    monkeypatch.setattr(FJ, "QUESTION", FJ.QUESTION.replace(" Be strict.", "")); assert FJ.version() == v
+    monkeypatch.setattr(FJ, "GATES", dict(FJ.GATES, median_shot_s=(1.3, 2.0))); assert FJ.version() != v
+
+def test_the_row_has_exactly_the_agreed_form(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); row = rig.run()
+    assert list(row) == ["ts", "episode_id", "stage", "feature", "status", "evidence", "promise"] == core.TABS["Feature_Ledger"]
+    assert row["episode_id"] == "JUDGE-D" and row["stage"] == "public_door" and row["feature"] == "judge_calibrated" and row["status"] in ("pass", "fail") and row["promise"] == ""
+    ev = json.loads(row["evidence"]); assert set(ev) >= {"form", "version", "mark", "marks", "rupees", "run"} and ev["form"] == "D" and ev["version"] == FJ.version()
+    assert set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6"}
+
+def test_no_start_while_a_top_has_no_recorded_numbers(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, recorded=False); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("M1") and rig.n == 0          # not one paid call
+
+def test_fewer_than_three_of_our_films_stops_before_any_paid_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, ours=2); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "fewer than 3" in ev["why"] and rig.n == 0
+
+def test_the_money_door_is_asked_once_before_the_first_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); asked = []
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append((est, rig.n)) or (False, "the month is full"))
+    row = rig.run(); assert asked == [(600.0, 0)] and row["status"] == "fail" and rig.n == 0
+
+def test_the_real_set_passes_m1_on_the_four_gates_and_the_row_names_them(monkeypatch, tmp_path):
+    """R1: the shipped set (the design's own four values a top) passes M1 6/6; the row names the gates M1 was proven on and the gates that are a range only."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", lambda: json.load(open(FJ.SET_PATH, encoding="utf-8")))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert ev["marks"]["M1"] == "6/6" and rig.n > 0, ev
+    assert ev["m1_proven_on"] == ["length_s", "median_shot_s", "longest_shot_s", "first_change_s"]
+    assert ev["m1_range_only"] == ["third_rate_per_10s", "last_shot_s", "frame0_light", "words_per_s", "fade"]
+
+def test_a_public_film_of_ours_is_read_by_both_roads_and_the_two_scores_are_a_record_never_a_mark(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, public=1); rig.script["ytPUB0"] = lambda run: _ans(7) if run == 0 else None; seen = []
+    monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((msg, public)))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and ev["mark"] == 5.0 and rig.calls["ytPUB0"] == 2          # read twice by address; the mark has not moved (by file 2, by address 7)
+    rec = [(m, pub) for m, pub in seen if "record" in m]; assert len(rec) == 1, seen           # one line for the one public film; the two that are not public have none
+    msg, pub = rec[0]
+    assert "SH202612150000" in msg and "by file 2.0, 2.0" in msg and "by address 7.0, void" in msg and "never a mark" in msg, msg
+    assert pub and "SH2026" not in pub and "ytPUB" not in pub and "ytPUB" not in msg           # the log anyone can read names no film; no line names its address
+
+def test_m2_counts_only_a_gate_failed_on_a_measured_number(monkeypatch, tmp_path):
+    """A film with no script has no words a second: that holds the film, it never proves the judge. M2 asks for a gate failed on a number that was read."""
+    assert FJ.code_gates(dict(GOOD, words_per_s=None)) == ["words_per_s"] and FJ.failed_measured(dict(GOOD, words_per_s=None)) == []
+    assert FJ.failed_measured(dict(GOOD, length_s=30.0, words_per_s=None)) == ["length_s"] and FJ.failed_measured(dict(GOOD, fade=True)) == ["fade"]
+    m = dict(GOOD); m.pop("fade"); assert FJ.code_gates(m) == ["fade"] and FJ.failed_measured(m) == []
+    rig = Rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": dict(GOOD, words_per_s=None, fade="fade" in os.path.basename(str(path))))
+    row = rig.run(); ev = json.loads(row["evidence"]); assert row["status"] == "fail" and ev["marks"]["M2"] == "0/3", ev
+
+def test_a_master_found_and_not_read_fails_the_run_before_any_paid_call(monkeypatch, tmp_path, capsys):
+    """Finding 11 (R4): a film of ours that is found but cannot be fetched or measured may be the very one the judge would rank above a top - the run never
+    passes without it. The row says found 4, read 3 and 'unread masters'; which film it was stays in the private run log."""
+    rig = Rig(monkeypatch, tmp_path, ours=4); mock = FJ.measures
+    def some(path, script=""):
+        if "SH202612150001" in str(path): raise ValueError("moov atom not found")
+        return mock(path, script)
+    monkeypatch.setattr(FJ, "measures", some); row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "unread masters" and ev["ours_found"] == 4 and ev["ours_read"] == 3 and rig.n == 0, ev
+    assert "SH202612150001" not in out and "SH202612150001" not in row["evidence"], out
+    assert any("SH202612150001" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
+
+def test_one_id_with_two_masters_is_found_and_not_read_and_stops_the_run_before_any_paid_call(monkeypatch, tmp_path, capsys):
+    """Fault D (R4): two rows of one film id name two DIFFERENT Drive files - which is the master cannot be told, and the second would silently replace the
+    first: the id counts as found and NOT read, the run stops before any paid call with why 'two masters for one id'; the id stays in the private log."""
+    rig = Rig(monkeypatch, tmp_path); shutil.copy(rig.film, os.path.join(P._fake_drive(), "d9"))
+    core.store().append("Specials", [{"ts": "2026-12-15T11:00:00Z", "id": "SH202612150001", "kind": "short", "made": "2026-12-15T09:00:00Z", "file": "drive:d9", "yt_id": "", "script": "a b c", "status": "FILE_HELD"}])
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "two masters for one id" and ev["ours_found"] == 3 and ev["ours_read"] == 2 and rig.n == 0, ev
+    assert "SH202612150001" not in out and "SH202612150001" not in row["evidence"], out
+    assert any("two masters" in r["message"] and "SH202612150001" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
+
+def test_fewer_than_three_readable_masters_stop_before_any_paid_call(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); mock = FJ.measures
+    def some(path, script=""):
+        if "SH202612150001" in str(path): raise ValueError("moov atom not found")
+        return mock(path, script)
+    monkeypatch.setattr(FJ, "measures", some); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "fewer than 3" in ev["why"] and rig.n == 0 and len(rows()) == 1, ev
+
+def test_a_run_that_breaks_after_the_door_writes_fail_with_what_it_spent(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path); rig.cost = 0.5
+    def broke(s): raise KeyError("a secret-looking text from https://files.example.com/d/abc123")
+    monkeypatch.setattr(FJ, "judge_marks", broke); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"] == "the run broke: KeyError" and ev["rupees"] == round(0.5 * rig.n, 2) and rig.n > 0 and len(rows()) == 1, ev
+
+def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(monkeypatch, tmp_path):
+    """Nothing of the judge is stubbed but the set's recorded numbers: real masters from the offline Drive, real measures, real plants by ffmpeg, the real money door,
+    the offline answers. The offline eye says yes to everything, so only the code half can flag a plant: the three fades are found, the run fails M3 and says so.
+    Each film of ours gets each kind of plant once (9); the clean half is the three films' own looks; nothing is bought twice."""
+    js = FJ.load_set()
+    for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD)
+    monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(js))
+    film = make_film(tmp_path / "base.mp4", 9, shot=1.5, size="720x1280"); os.makedirs(P._fake_drive(), exist_ok=True)
+    for i in range(3):
+        shutil.copy(film, os.path.join(P._fake_drive(), f"w{i}"))
+        core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": f"SH20261215{i:04d}", "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:w{i}",
+                                          "yt_id": "pubAAAAAAAA" if i == 0 else "", "script": "one two three four five six", "status": "FILE_HELD"}])
+    n = []; real = FJ.look; monkeypatch.setattr(FJ, "look", lambda src, seconds=FJ.SECONDS: n.append(src) or real(src, seconds))
+    w = tmp_path / "w"; row = FJ.calibrate("D", work=str(w)); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and "why" not in ev and len(rows()) == 1, ev
+    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 3/3 clean", ev          # 9-s films fail the length gate on a read number
+    wide = lambda f: int(__import__("subprocess").run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip())
+    files = [s for s in n if os.path.isfile(str(s))]; assert files and {wide(s) for s in files} == {360}, sorted({wide(s) for s in files})          # finding 3: every file looked at is the small copy (stranger.small_copy), never a master
+    assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 9)      # theirs + the design top + ours + one of ours by address + 9 plants
+    assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}{m}.mp4" for i in range(3) for m in ("", "_master")] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(9)])
+
+def test_the_money_doors_no_reaches_the_public_log_without_the_months_figures(monkeypatch, tmp_path, capsys):
+    """Finding 19 (R5): the door's reason carries the month's share of the cap and its rupees: those stay in the private run log; the public line, the row and
+    what the workflow prints say only that the door said no."""
+    rig = Rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "paused: the month is at 93% of the cap (guard 90%) - Rs 512 left"))
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "fail" and ev["why"] == "the money door said no" and rig.n == 0, ev
+    assert "93%" not in out and "512" not in out and "the money door said no" in out, out
+    assert any("93%" in r["message"] for r in core._logbuf) or any("93%" in r.get("message", "") for r in core.store().rows("Run_Log"))
+
+def test_only_shorts_count_as_our_films_and_their_ids_stay_private(monkeypatch, tmp_path, capsys):
+    """Finding 21 (R6): only a Short's row (kind 'short': the way shorts2 tells its own rows of the Specials tab) is one of our films; a cast intro, a special
+    or a compilation of the same days is not. The row lists nothing more than the count; the ids used go to the private run log."""
+    rig = Rig(monkeypatch, tmp_path)
+    for i, kind in enumerate(("cast_intro", "special", "compilation")):
+        shutil.copy(rig.film, os.path.join(P._fake_drive(), f"x{i}"))
+        core.store().append("Specials", [{"ts": "2026-12-14T10:00:00Z", "id": f"SP20261214{i:04d}", "kind": kind, "made": "2026-12-14T09:00:00Z", "file": f"drive:x{i}", "yt_id": "", "script": "a b", "status": "MADE"}])
+    row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
+    assert row["status"] == "pass" and ev["ours_found"] == 3 and not [k for k in rig.calls if k.startswith("SP2026")], (ev, rig.calls)
+    assert "SH20261215" not in out and "SH20261215" not in row["evidence"], out
+    assert any("SH202612150002" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
+
+def test_each_film_of_ours_gets_each_fault_once_and_no_clean_copy_is_bought(monkeypatch, tmp_path):
+    """Finding 6 (R2): a plant is a distinct observation - each film of ours gets each kind once, at most PLANTED in all; the clean half is each film's own
+    looks (bought for M6 already), counted once a film: k of n, at least 90 in 100. No copy is bought twice, so one miss counts once."""
+    rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
+    assert sorted(rig.planted) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
+    assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 3/3 clean", ev
+    rig.script["SH202612150001.mp4"] = _ans(2, captions_ok="no"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M3"] == "9/9 planted, 2/3 clean", ev          # one film's own looks fail the clean half once, never three times
+
+def test_four_films_of_ours_take_ten_plants_each_kind_on_each_film_first(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, ours=4); rig.run()
+    assert len(rig.planted) == 10 and sorted(rig.planted[:9]) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
+    assert rig.planted[9] == ("SH202612150003.mp4", "text")
+
+def test_a_plant_that_cannot_be_measured_stops_the_run_before_any_paid_call(monkeypatch, tmp_path):
+    """Finding 13: every copy is made and measured BEFORE the first paid look - a copy that cannot be read breaks the run at Rs 0, never after the whole spend."""
+    rig = Rig(monkeypatch, tmp_path); mock = FJ.measures
+    def some(path, script=""):
+        if "plant4" in str(path): raise ValueError("moov atom not found")
+        return mock(path, script)
+    monkeypatch.setattr(FJ, "measures", some); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"] == "the run broke: ValueError" and rig.n == 0 and ev["rupees"] == 0, ev
+
+def test_the_row_says_apart_how_many_pairs_the_opening_question_alone_picks(monkeypatch, tmp_path):
+    """Finding 7 (R3): a pair is won when the hit's score is above the flop's AND its opening answer is not below the flop's (a tie on the opening still wins);
+    the row says apart how many pairs the opening question ALONE ranks the hit above the flop, so nobody reads M5 as the opening question's own proof."""
+    rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
+    assert ev["marks"]["M5"].startswith("8/8") and ev["m5_opening_picks"] == "0/8", ev          # every opening 'yes': the scores alone won the pairs
+    for p in rig.js["pairs"][:3]: rig.script[p["flop"]] = _ans(3.0, opening="partly")
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); row = rig.run(); ev = json.loads(row["evidence"])
+    assert ev["marks"]["M5"].startswith("8/8") and ev["m5_opening_picks"] == "3/8", ev
+    y, p_ = FJ._clean(_ans(7)), FJ._clean(_ans(9, opening="partly"))
+    S_ = {"tops": {}, "pairs": [("h", "f")], "reads": {"h": [p_, p_], "f": [y, y]}, "ours": {}, "planted": [], "clean": []}
+    assert FJ.judge_marks(S_)["M5"] == (0, 1)          # the hit's opening below the flop's: not won, whatever its score
+
+def test_an_address_asks_75_seconds_and_only_the_changed_design_asks_180(monkeypatch, tmp_path):
+    """Finding 15: the tops and the pairs are 45-75 s films - an address read asks their first 75 s; the changed-design top alone runs longer (180 s)."""
+    rig = Rig(monkeypatch, tmp_path); rig.run()
+    assert FJ.SECONDS == 75 and rig.secs["-zkLyHzl030"] == 180, rig.secs
+    assert {rig.secs[k] for k in set(TOPS) | {p[w] for p in rig.js["pairs"] for w in ("hit", "flop")}} == {75}, rig.secs
+
+def test_a_road_whose_first_three_looks_are_void_stops_the_run(monkeypatch, tmp_path):
+    """Finding 15: when Google refuses a road (every look void), the run stops after that road's first 3 looks - not after paying for every look of the other."""
+    rig = Rig(monkeypatch, tmp_path); rig.default = lambda k: (lambda run: None) if not k.endswith(".mp4") else _ans(2)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("void: the first 3 looks by address") and rig.n == 3, (ev, rig.n)
+    rig2 = Rig(monkeypatch, tmp_path / "b" if (tmp_path / "b").mkdir() is None else tmp_path)
+    base = rig2.default; rig2.default = lambda k: (lambda run: None) if k.endswith(".mp4") else base(k)
+    core.store().rows("Feature_Ledger").clear(); row = rig2.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("void: the first 3 looks by file") and rig2.n == 21 + 3, (ev, rig2.n)
+
+def _void(code):
+    def f(run): FJ._VOID["why"] = code; return None
+    return f
+
+def test_a_look_that_failed_on_the_way_is_tried_once_more_and_only_once(monkeypatch, tmp_path):
+    """Finding 16 (R2): a look that failed in transport (Google's 429 or 5xx, a timeout) is tried ONE more time, inside the same money check; a second
+    transport failure leaves it void; a look void for another reason (an answer that cannot be read) is never tried again."""
+    rig = Rig(monkeypatch, tmp_path)
+    rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run == 0 else _ans(8.0)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and rig.calls[TOPS[0]] == 3, (ev, rig.calls[TOPS[0]])
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.script = {TOPS[1]: _void("transport"), TOPS[2]: _void("unread")}
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and rig.calls[TOPS[1]] == 4 and rig.calls[TOPS[2]] == 2, (ev, rig.calls)          # two runs x (a look + one more try); two runs x one look
+
+def test_a_look_that_timed_out_counts_its_worst_case_and_a_run_near_the_bound_stops_instead_of_trying_again(monkeypatch, tmp_path):
+    """Fault A (R2): a look that timed out, or lost its connection after sending ('lost'), may still be billed - each such try counts the most one look can
+    cost (_worst_inr), so the retry is weighed with it; Google's 429 or 5xx ('transport') is not billed and counts what was booked (Rs 0 here)."""
+    rig = Rig(monkeypatch, tmp_path)
+    rig.script[TOPS[0]] = lambda run: _void("lost")(run) if run < 2 else _ans(8.0)
+    ev = json.loads(rig.run()["evidence"])
+    assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == pytest.approx(round(2 * FJ._worst_inr(75), 2)), (ev, rig.calls[TOPS[0]])          # timed out twice in pass 1: two worst cases
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run < 2 else _ans(8.0)
+    ev = json.loads(rig.run()["evidence"]); assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == 0, ev
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
+    monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); rig.script[TOPS[0]] = _void("lost")
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 1 and rig.calls[TOPS[0]] == 1, (ev, rig.n)          # 12.2 counted + 12.2 more > 20: never tried again
+
+def test_a_look_tried_again_waits_first_and_only_then_and_the_clock_is_read_after_the_wait(monkeypatch, tmp_path):
+    """F16: a per-minute 429 is not over at once - the one more try waits RETRY_WAIT_S (45 s) first; no other look waits. The 100-minute clock is read
+    after the wait, so a wait that runs past it stops the run before the try."""
+    import time
+    rig = Rig(monkeypatch, tmp_path); said = []; orig = rig.look
+    monkeypatch.setattr(FJ, "_wait", lambda s: said.append(("wait", s)))
+    monkeypatch.setattr(FJ, "look", lambda src, seconds=None: said.append(("look", rig.key(src))) or orig(src, seconds))
+    rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run == 0 else _ans(8.0)
+    rig.run()
+    assert FJ.RETRY_WAIT_S == 45 and [w for w in said if w[0] == "wait"] == [("wait", 45)], said
+    i = said.index(("wait", 45)); assert said[i - 1] == ("look", TOPS[0]) and said[i + 1] == ("look", TOPS[0]), said[:5]
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0; real = time.time
+    monkeypatch.setattr(FJ, "_wait", lambda s: monkeypatch.setattr(time, "time", lambda: real() + FJ.CLOCK_STOP_S + 60))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("time") and rig.n == 1, (ev, rig.n)
+
+def test_only_a_failure_on_the_way_counts_as_transport():
+    import requests
+    assert FJ._transport(RuntimeError("Gemini 429: too many")) and FJ._transport(RuntimeError("Gemini 503: unavailable")) and FJ._transport(requests.exceptions.ReadTimeout())
+    assert FJ._transport(requests.exceptions.ConnectionError()) and not FJ._transport(RuntimeError("Gemini 400: bad request"))
+    assert not FJ._transport(ValueError("model did not return valid JSON")) and not FJ._transport(RuntimeError("Gemini 4290: x"))
+
+def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, tmp_path):
+    """R2: before EVERY paid look (a second try included) the money so far plus the most one more look can cost - its seconds at LOW and the whole output
+    room, at the booked price, or the dearest look so far if that was more - stays within the bound; else the run stops cleanly before it: the row is
+    'fail', its why starts 'money' and says what was looked at and what was not."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "_spent_inr", lambda: 295.0)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 2 and ev["rupees"] == 590.0, (ev, rig.n)          # 295 + 295 = 590; one more could be 885
+    assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 64 not made" in ev["why"], ev["why"]
+    assert 12.0 < FJ._worst_inr(75) < 12.5 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 99 a dollar
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
+    monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0)
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert ev["why"].startswith("money") and rig.n == 2, (ev, rig.n)          # Rs 5 a look so far, but one more could cost Rs 12.2: 10 + 12.2 > 20 - the third is never bought
+
+def test_the_run_stops_itself_before_the_jobs_time_runs_out(monkeypatch, tmp_path):
+    """Finding 14: no look starts CLOCK_STOP_S (100 minutes) after the job started (JUDGE_T0, written by the workflow's first step): the run writes 'fail'
+    with why 'time' and what was looked at, inside the job's 120 minutes - a look in flight (600 s at most) and the row still fit."""
+    import time
+    assert FJ.CLOCK_STOP_S == 100 * 60
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("JUDGE_T0", str(time.time() - 101 * 60))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 66 not made" in ev["why"] and rig.n == 0, ev
+    core.store().rows("Feature_Ledger").clear(); monkeypatch.setenv("JUDGE_T0", str(time.time()))
+    assert rig.run()["status"] == "pass"
+
+def test_a_new_model_behind_the_role_changes_the_version_and_the_row_names_it(monkeypatch, tmp_path):
+    """Finding 10: the model behind the role is part of the judge - when the Models tab moves the role to another model, a pass of the old one is unproven."""
+    monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); v = FJ.version()
+    monkeypatch.setattr(M, "model", lambda role: "pro-b" if role == FJ.LOOK_ROLE else None); assert FJ.version() != v
+    monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); assert FJ.version() == v
+    rig = Rig(monkeypatch, tmp_path); ev = json.loads(rig.run()["evidence"])
+    assert ev["model"] == "pro-a" and ev["version"] == v, ev
+
+def test_the_runs_spend_is_counted_in_the_growth_allowance_the_door_asked(monkeypatch, tmp_path):
+    """Finding 9: the door lets the Rs 600 through the growth allowance, so the run's spend is booked there - every cost row of the run carries a GROWTH_ITEMS
+    prefix (core.cost_mark) and the allowance's month total counts it; a second tap meets what is left."""
+    rig = Rig(monkeypatch, tmp_path); orig = rig.look
+    def booked(src, seconds=None): a = orig(src, seconds); core.cost("gemini_pro", "google", 100, 0.01, role=""); return a          # as models._gemini books a call
+    monkeypatch.setattr(FJ, "look", booked); rig.run(); core.flush_costs()
+    rows = core.store().rows("Cost_Log"); assert len(rows) == rig.n and all(str(r.get("role")).startswith("advisor:film_judge:") for r in rows), rows[:2]
+    assert G.month_spend_of(G._prefixes("GROWTH_ITEMS")) == pytest.approx(sum(float(r["inr"]) for r in rows)) and float(rows[0]["inr"]) > 0
+    core.cost("gemini_pro", "google", 100, 0.01, role=""); core.flush_costs(); assert core.store().rows("Cost_Log")[-1]["role"] == ""          # outside the run: no mark
+
+def test_each_run_tells_its_own_line_and_a_stop_that_looked_at_nothing_says_not_checked(monkeypatch, tmp_path):
+    """Finding 8: each run's line is its own row (keyed by the run), never swallowed by an earlier run's line still open; a stop that looked at nothing
+    (M1, too few films, the money door, a copy that cannot be read) says 'was not checked', never 'was checked'."""
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("GITHUB_RUN_ID", "101")
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "no")); rig.run()
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok")); monkeypatch.setenv("GITHUB_RUN_ID", "102"); rig.run()
+    said = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "advisor"]
+    assert len(said) == 2 and said[0].startswith("The film judge was not checked: the money door said no.") and said[1].startswith("The film judge was checked: it passed"), said
+
+def test_the_entry_writes_its_costs_and_log_before_it_exits_and_catches_a_cancel(monkeypatch):
+    """Finding 5: `python -m whatifs.filmjudge calibrate D` writes every cost row and log line still buffered before it exits, and a cancel or GitHub's
+    time limit (SIGTERM / SIGINT) writes them first through the handler every job of cli has (cli._on_stop)."""
+    import runpy, signal, sys, time
+    from whatifs import cli
+    got = {}; monkeypatch.setattr(signal, "signal", lambda s, h: got.__setitem__(s, h)); monkeypatch.setattr(sys, "argv", ["filmjudge", "calibrate", "D"])
+    core._last_cost_flush[0] = time.time(); core.cost("gemini_pro", "google", 1, 0.01, role="x"); assert core._cost_buf          # still in the buffer
+    with pytest.raises(SystemExit) as ex: runpy.run_module("whatifs.filmjudge", run_name="__main__")
+    assert ex.value.code == 1 and got.get(signal.SIGTERM) is cli._on_stop and got.get(signal.SIGINT) is cli._on_stop, got
+    assert not core._cost_buf and not core._logbuf and core.store().rows("Cost_Log")
+    assert any("film judge: stopped - fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))
+
+def test_the_entry_prints_the_status_and_the_run_id_only(monkeypatch, capsys):
+    """Fault B (R5): the Actions log is public - the entry prints the row's status and the run's id, nothing of its evidence (its rupees, its why, its
+    marks); the evidence goes to the private run log."""
+    import re, runpy, signal, sys
+    monkeypatch.setattr(signal, "signal", lambda s, h: None); monkeypatch.setattr(sys, "argv", ["filmjudge", "calibrate", "D"]); monkeypatch.setenv("GITHUB_RUN_ID", "4242")
+    with pytest.raises(SystemExit): runpy.run_module("whatifs.filmjudge", run_name="__main__")
+    last = capsys.readouterr().out.strip().splitlines()[-1]; ev = json.loads(rows()[-1]["evidence"])
+    assert last == "fail 4242" and not re.search(r"Rs\s*\d", last) and not [k for k in ev if k != "run" and k in last], (last, sorted(ev))
+    assert any('"rupees"' in r["message"] and "fewer than 3" in r["message"] for r in core.store().rows("Run_Log"))
