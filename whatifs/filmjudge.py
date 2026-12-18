@@ -147,6 +147,17 @@ def address(vid):
     return f"https://www.youtube.com/watch?v={vid}"
 
 _VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, weak, unread
+SHAPE_CH, SHAPE_KEYS, SHAPE_MOST = 12, 16, 1000      # of an unread answer the private run log keeps: this many characters of a value, this many keys, this long in all
+
+def _shape(raw, deep=True):
+    """JOB 31 F2: the SHAPE of an answer that could not be read - its type, its keys and the first SHAPE_CH characters of each value, scrubbed BEFORE the cut (the
+    start of a key is never left) - so the cause can be SEEN. For the private line of the run log alone (look's void): never for public=, the row or a message."""
+    cut = lambda v: scrub(v if isinstance(v, str) else json.dumps(v, default=str))[:SHAPE_CH]
+    if isinstance(raw, dict):
+        return ("dict{" + ", ".join(f"{scrub(str(k))[:24]}: {type(v).__name__} {cut(v)!r}" for k, v in list(raw.items())[:SHAPE_KEYS])
+                + (f", ... {len(raw)} keys" if len(raw) > SHAPE_KEYS else "") + "}")
+    if isinstance(raw, list) and deep: return f"list of {len(raw)}" + (": " + "; ".join(_shape(x, False) for x in raw[:3]) if raw else "")
+    return f"{type(raw).__name__} {cut(raw)!r}"
 
 def _transport(e):
     """A look that failed on the way (Google's 429 or 5xx, a timeout, a dropped connection), not on what was said: the one failure worth one more try.
@@ -162,14 +173,18 @@ def _wait(seconds):
 def look(src, seconds=SECONDS):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
     LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
-    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read); _VOID["why"] says why."""
+    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log); _VOID["why"] says why."""
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
-    def void(code, why):
+    def void(code, why, shape=""):          # shape (F2) goes into the PRIVATE line only: the public one carries the short code and nothing of the answer
         _VOID["why"] = code
-        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}", "WARN", public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
-    if FAKE: return _clean(_fake_answer(src))
+        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}" + (f"; its shape: {shape[:SHAPE_MOST]}" if shape else ""), "WARN",
+            public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
+    def read(raw):          # the one reading of an answer, offline too: what _clean refuses is void 'unread' and leaves its shape
+        a = _clean(raw)
+        return a if a is not None else void("unread", "the answer cannot be read", _shape(raw))
+    if FAKE: return read(_fake_answer(src))
     if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
     f = os.path.isfile(str(src))
     if f and os.path.getsize(str(src)) + len(SYSTEM) + len(QUESTION) > M.INLINE_MAX * 3 // 4: return void("large", f"{os.path.basename(str(src))} is too large to send inline")
@@ -179,8 +194,7 @@ def look(src, seconds=SECONDS):
     except Exception as e: return void(_transport(e) or "error", e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
-    a = _clean(raw)
-    return a if a is not None else void("unread", "the answer cannot be read")
+    return read(raw)
 
 def _fake_answer(src):
     """Offline only: a steady answer that depends on the name alone - no real service is asked."""

@@ -123,3 +123,28 @@ def test_a_score_written_as_text_is_read():
         a = FJ._clean(dict(GOOD, score=said)); assert a is not None and a["score"] == want, (said, a)
     for bad in ("11", "11/10", "-1", "10.5", "7/5", "70/100", "7 out of 5", "seven", "", "7 or 8", "7-8", "about 7", "nan", "inf", None, True, [7], 11, -0.5):
         assert FJ._clean(dict(GOOD, score=bad)) is None, bad                                            # a number outside 0-10, or not ONE number of ten, still refuses
+
+# ---- JOB 31 F2: what an unread answer held was never kept, so its cause was not seen ---------------------------------------------------------------------
+def test_an_unread_answer_leaves_its_shape_in_the_private_line_and_not_in_the_public_one(monkeypatch, capsys):
+    """An answer _clean refuses leaves its SHAPE - its type, its keys, the first 12 characters of each value, scrubbed - in the line log() keeps private (the
+    Run_Log tab). The line a workflow prints (public=) carries the void's short code and not one key, type or character of the answer."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    monkeypatch.setenv("WA_RELAY_KEY", "zq" * 8)          # a value scrub() knows as a secret: it never reaches the line, not even its first 12 characters
+    said = {"opening_act": "maybe so, the hand reaches for the glass slowly", "score": "eight of them all", "why": "zq" * 8, "look_ok": True, "extra": {"deep": "nested words here"}}
+    def private(): return [r["message"] for r in core._logbuf if "a look was void (unread)" in r["message"]]
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(said))
+    assert FJ.look(FJ.address("abcdefghijk")) is None and FJ._VOID["why"] == "unread"
+    out = capsys.readouterr().out; line = private()[-1]
+    assert "void (unread)" in out and not [w for w in ("opening_act", "look_ok", "extra", "maybe", "eight", "nested", "dict", "str", "shape", "zq") if w in out], out
+    assert "its shape: dict{" in line and "opening_act: str 'maybe so, th'" in line and "score: str 'eight of the'" in line and "look_ok: bool 'true'" in line, line
+    assert "extra: dict '{\"deep\": \"ne'" in line and "why: str '***'" in line, line
+    assert "the hand" not in line and "them all" not in line and "words here" not in line and "zq" not in line, line          # never more than 12 characters of a value
+    for raw, want in (([said, said], "its shape: list of 2: dict{"), ("just some words about the film", "its shape: str 'just some wo'"), ([], "its shape: list of 0"), (7, "its shape: int '7'")):
+        monkeypatch.setattr(M, "_gemini", lambda *a, _r=raw, **k: __import__("json").dumps(_r))
+        assert FJ.look(FJ.address("abcdefghijk")) is None and want in private()[-1], (raw, private()[-1])
+    out = capsys.readouterr().out; assert "list" not in out and "just some" not in out and "shape" not in out, out
+    big = {f"key{i}": "x" * 500 for i in range(200)}; monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(big))
+    assert FJ.look(FJ.address("abcdefghijk")) is None and len(private()[-1]) < 1400 and "200 keys" in private()[-1], private()[-1][-200:]          # the whole line fits the run log's row
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(GOOD)); n = len(private())
+    assert FJ.look(FJ.address("abcdefghijk"))["score"] == 7 and len(private()) == n                                # an answer that IS read leaves nothing of itself
