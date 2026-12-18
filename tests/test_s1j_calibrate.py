@@ -12,7 +12,7 @@ def _ans(score, opening="yes", **kw):
 
 class Rig:
     """Scripted world: per film id a function (run index) -> answer dict (or None = void)."""
-    def __init__(self, monkeypatch, tmp_path, ours=3, recorded=True):
+    def __init__(self, monkeypatch, tmp_path, ours=3, recorded=True, public=0):
         self.mp, self.tmp = monkeypatch, tmp_path
         self.calls = {}; self.script = {}; self.cost = 0.0; self.n = 0
         js = FJ.load_set()
@@ -24,7 +24,7 @@ class Rig:
         os.makedirs(P._fake_drive(), exist_ok=True)
         for i in range(ours):
             sid = f"SH20261215{i:04d}"; shutil.copy(film, os.path.join(P._fake_drive(), f"d{i}"))
-            core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": sid, "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:d{i}", "yt_id": "", "script": "a b c", "status": "FILE_HELD"}])
+            core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": sid, "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:d{i}", "yt_id": f"ytPUB{i}" if i < public else "", "script": "a b c", "status": "FILE_HELD"}])
         monkeypatch.setattr(FJ, "plant", lambda path, kind, out: shutil.copy(path, out) and str(out))
         monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": "fade" in os.path.basename(str(path)), "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
         monkeypatch.setattr(FJ, "look", self.look); monkeypatch.setattr(FJ, "_spent_inr", lambda: self.cost)
@@ -119,3 +119,13 @@ def test_the_real_set_stops_the_run_today(monkeypatch, tmp_path):
     """Until the desk puts the tops' recorded numbers in the set, the shipped judge refuses to start: M1 is unproven, nothing is paid."""
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "load_set", FJ.load_set.__wrapped__ if hasattr(FJ.load_set, "__wrapped__") else lambda: json.load(open(FJ.SET_PATH)))
     row = rig.run(); assert row["status"] == "fail" and rig.n == 0
+
+def test_a_public_film_of_ours_is_read_by_both_roads_and_the_two_scores_are_a_record_never_a_mark(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, public=1); rig.script["ytPUB0"] = lambda run: _ans(7) if run == 0 else None; seen = []
+    monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((msg, public)))
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and ev["mark"] == 5.0 and rig.calls["ytPUB0"] == 2          # read twice by address; the mark has not moved (by file 2, by address 7)
+    rec = [(m, pub) for m, pub in seen if "record" in m]; assert len(rec) == 1, seen           # one line for the one public film; the two that are not public have none
+    msg, pub = rec[0]
+    assert "SH202612150000" in msg and "by file 2.0, 2.0" in msg and "by address 7.0, void" in msg and "never a mark" in msg, msg
+    assert pub and "SH2026" not in pub and "ytPUB" not in pub and "ytPUB" not in msg           # the log anyone can read names no film; no line names its address

@@ -121,7 +121,7 @@ def look(src, seconds=SECONDS):
         elif FAKE: raw = _fake_answer(src)
         else: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, video=(str(src), int(seconds), "low"), think=THINK_TOK))
     except Exception as e:
-        log(f"film judge: a look failed: {scrub(str(e))[:160]}", "WARN"); return None
+        log(f"film judge: a look failed: {scrub(str(e))[:160]}", "WARN", public="film judge: a look failed (the reason is in the run log)"); return None
     return _clean(raw)
 
 def _fake_answer(src):
@@ -250,6 +250,12 @@ def _ours(st):
         if FLOOR_FROM <= made <= FLOOR_TO and f.startswith("drive:") and len(f) > 6: out.append((str(r.get("id")), f[6:], str(r.get("yt_id") or ""), str(r.get("script") or "")))
     return out
 
+def road_record(runs, ids):
+    """The address road's bias, as a RECORD and never a mark (the plan, OURS): for each PUBLIC film of ours its two scores by file beside its two by address."""
+    sc = lambda a: "void" if a is None else a["score"]
+    return [f"film judge: record {s}: by file {sc(runs[0]['ours'][s])}, {sc(runs[1]['ours'][s])}; by address {sc(runs[0]['record'][s])}, {sc(runs[1]['record'][s])} (the road's bias, never a mark)"
+            for s in ids if s in runs[0]["record"]]
+
 def _stop(form, why, rupees=0.0, mark=None, marks=None):
     log(f"film judge: stopped - {why}", "WARN"); return write_row(form, "fail", mark, marks or {}, rupees, why)
 
@@ -259,7 +265,7 @@ def _tell(row):
             else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does.")
     try:
         from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"])
-    except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN")
+    except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
 
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no.
@@ -289,7 +295,7 @@ def calibrate(form="D", now=None, work=None):
     for sid, fid, yt, script in ours:
         fp = os.path.join(work, f"{sid}.mp4")
         try: P.drive_download(fid, fp); mine[sid] = (fp, script, yt)
-        except Exception as e: log(f"film judge: master of {sid} not fetched: {scrub(str(e))[:120]}", "WARN")
+        except Exception as e: log(f"film judge: master of {sid} not fetched: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched (the reason is in the run log)")
     if len(mine) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our masters could be fetched ({len(mine)})"))
     ms = {sid: measures(fp, sc) for sid, (fp, sc, yt) in mine.items()}
     ids = sorted(mine); plants = []
@@ -307,6 +313,7 @@ def calibrate(form="D", now=None, work=None):
             runs.append(R)
     except _Money:
         return _tell_ret(_stop(form, f"money: the measured price of {calls} calls would take the run past Rs {CALIB_MOST_INR:.0f}", spent))
+    for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
     two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
     set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
             "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},

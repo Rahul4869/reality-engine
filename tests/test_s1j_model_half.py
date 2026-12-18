@@ -39,3 +39,14 @@ def test_nothing_of_theirs_but_numbers_and_a_short_why_is_kept(monkeypatch):
     a = FJ._clean(long)
     assert len(a["why"]) <= 120 and set(a) == {"opening", "score", "why", "same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"}
     assert FJ._clean(dict(GOOD, same_figure="none"))["same_figure"] is None
+
+def test_a_failed_look_prints_nothing_of_the_error_where_anyone_can_read_it(monkeypatch, capsys, tmp_path):
+    """The repository is public: the line a workflow prints is content-free; the error's own text stays in the private run log."""
+    from whatifs import models as M, core
+    f = tmp_path / "x.mp4"; f.write_bytes(b"0")
+    def boom(*a, **k): raise RuntimeError("no answer from https://files.example.com/d/abc123")
+    monkeypatch.setattr(M, "ask_video", boom)
+    assert FJ.look(str(f)) is None
+    out = capsys.readouterr().out
+    assert "film judge: a look failed" in out and "example.com" not in out and "abc123" not in out, out
+    assert any("abc123" in r["message"] for r in core._logbuf)
