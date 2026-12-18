@@ -6,6 +6,7 @@
 #  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M6
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
+# JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -23,6 +24,7 @@ MIN_OURS = 3               # fewer rejected films of ours with a master file = t
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
 CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
+UNREAD_STOP = 3            # this many looks in a row whose answer cannot be read stop the run at once (JOB 31 F3): a fault of reading, not a verdict
 RETRY_WAIT_S = 45          # the one more try of a look that failed on the way waits this long first: a per-minute 429 is not over at once
 PLANT_KINDS = ("text", "slate", "fade")
 PLANTED = 10               # the most plants: each film of ours gets each kind once, in film order (finding 6: distinct observations only)
@@ -113,24 +115,51 @@ def failed_measured(m):
 
 # ---- THE MODEL HALF -----------------------------------------------------------------------------------------------------------------------------
 _YES = {"yes": True, "no": False}
+_OPENING = {"yes": 1.0, "partly": 0.5, "no": 0.0}
+_SCORE = re.compile(r"\s*(\d+(?:\.\d+)?)\s*(?:(?:/|out\s+of)\s*10(?:\.0+)?\s*)?\.?\s*", re.I)      # ONE number, alone or of ten: "7", "7.5", "7/10", "7 out of 10"
+
+def _word(v):
+    """The FIRST WORD of what a field said, in small letters (JOB 31 F1: the model writes its reason after the word): 'Yes (a hand ...)' -> 'yes', 'partly - ...' ->
+    'partly', 'No.' -> 'no'. '' when the word is followed by '|' or '/': that is the form's own list of choices written back ('yes|partly|no ...'), not an answer."""
+    m = re.match(r"[^a-z0-9]*([a-z]+)\s*([|/]?)", str(v).strip().lower())
+    return m.group(1) if m and not m.group(2) else ""
+
+def _score(v):
+    """The score as a number, or as the text a model writes for one ("7", "7.5", "7/10", "7 out of 10"). None for anything else: a word, two numbers, a share
+    of anything but ten, a true/false."""
+    if isinstance(v, bool): return None
+    if isinstance(v, (int, float)): return float(v)
+    m = _SCORE.fullmatch(v) if isinstance(v, str) else None
+    return float(m.group(1)) if m else None
 
 def _clean(a):
-    """Keep the form's own fields only: a number, a yes/no and a reason of 120 characters. Nothing else of what the model said is kept. None when unreadable."""
+    """Keep the form's own fields only: a number, a yes/no and a reason of 120 characters. Nothing else of what the model said is kept. None when unreadable.
+    A one-item list holding the answer is the answer; a field is read by its FIRST WORD (_word); the score may be written as text (_score)."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict): return None
-    try: score = float(a.get("score"))
-    except (TypeError, ValueError): return None
-    if not 0.0 <= score <= 10.0: return None
-    o = {"opening": {"yes": 1.0, "partly": 0.5, "no": 0.0}.get(str(a.get("opening_act")).strip().lower()), "score": score, "why": scrub(str(a.get("why") or ""))[:120]}
+    score = _score(a.get("score"))
+    if score is None or not 0.0 <= score <= 10.0: return None
+    o = {"opening": _OPENING.get(_word(a.get("opening_act"))), "score": score, "why": scrub(str(a.get("why") or ""))[:120]}
     if o["opening"] is None: return None
-    for k in ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"):
-        v = str(a.get(k)).strip().lower(); o[k] = _YES.get(v) if v in _YES else None      # "none" or anything else: None (no answer), never True
+    for k in ("same_figure", "explaining", "captions_ok", "look_ok", "ends_clean", "design_changes"): o[k] = _YES.get(_word(a.get(k)))      # "none" or anything else: None (no answer), never True
     return o
 
 def address(vid):
     """The public address of a video id (what Google reads: nothing is fetched or stored by us)."""
     return f"https://www.youtube.com/watch?v={vid}"
 
-_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, weak, unread
+_VOID = {"why": ""}        # why the last look was void, as a short code the public log may carry: lost, transport, cap, large, error, denied, weak, unread
+SHAPE_CH, SHAPE_KEYS, SHAPE_MOST = 12, 16, 1000      # of an unread answer the private run log keeps: this many characters of a value, this many keys, this long in all
+
+def _shape(raw, deep=True):
+    """JOB 31 F2: the SHAPE of an answer that could not be read - its type, its keys and the first SHAPE_CH characters of each value, scrubbed BEFORE the cut (the
+    start of a key is never left) - so the cause can be SEEN. For the private line of the run log alone (look's void): never for public=, the row or a message."""
+    cut = lambda v: scrub(v if isinstance(v, str) else json.dumps(v, default=str))[:SHAPE_CH]
+    if isinstance(raw, dict):
+        return ("dict{" + ", ".join(f"{scrub(str(k))[:24]}: {type(v).__name__} {cut(v)!r}" for k, v in list(raw.items())[:SHAPE_KEYS])
+                + (f", ... {len(raw)} keys" if len(raw) > SHAPE_KEYS else "") + "}")
+    if isinstance(raw, list) and deep: return f"list of {len(raw)}" + (": " + "; ".join(_shape(x, False) for x in raw[:3]) if raw else "")
+    return f"{type(raw).__name__} {cut(raw)!r}"
 
 def _transport(e):
     """A look that failed on the way (Google's 429 or 5xx, a timeout, a dropped connection), not on what was said: the one failure worth one more try.
@@ -139,6 +168,11 @@ def _transport(e):
     if isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)): return "lost"
     return "transport" if re.match(r"Gemini (429|5\d\d)\b", str(e)) else ""
 
+def _denied(e, by_address):
+    """JOB 31 F4: Google's 403 on the ADDRESS road - it will not read that public film for us. Its own void code ('denied'): an answer, not a failure on the way,
+    so it is never tried again (ask tries again after 'transport' and 'lost' alone), and the film counts as not read. A 403 on a file of ours stays 'error'."""
+    return bool(by_address and re.match(r"Gemini 403\b", str(e)))
+
 def _wait(seconds):
     """The wait before the one more try (RETRY_WAIT_S); a test puts its own in."""
     time.sleep(seconds)
@@ -146,25 +180,28 @@ def _wait(seconds):
 def look(src, seconds=SECONDS):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
     LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
-    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read); _VOID["why"] says why."""
+    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log); _VOID["why"] says why."""
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
-    def void(code, why):
+    def void(code, why, shape=""):          # shape (F2) goes into the PRIVATE line only: the public one carries the short code and nothing of the answer
         _VOID["why"] = code
-        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}", "WARN", public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
-    if FAKE: return _clean(_fake_answer(src))
+        log(f"film judge: a look was void ({code}): {scrub(str(why))[:200]}" + (f"; its shape: {shape[:SHAPE_MOST]}" if shape else ""), "WARN",
+            public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
+    def read(raw):          # the one reading of an answer, offline too: what _clean refuses is void 'unread' and leaves its shape
+        a = _clean(raw)
+        return a if a is not None else void("unread", "the answer cannot be read", _shape(raw))
+    if FAKE: return read(_fake_answer(src))
     if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
     f = os.path.isfile(str(src))
     if f and os.path.getsize(str(src)) + len(SYSTEM) + len(QUESTION) > M.INLINE_MAX * 3 // 4: return void("large", f"{os.path.basename(str(src))} is too large to send inline")
     road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
             else {"video": (str(src), int(seconds), "low")})
     try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
-    except Exception as e: return void(_transport(e) or "error", e)
+    except Exception as e: return void(_transport(e) or ("denied" if _denied(e, not f) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
-    a = _clean(raw)
-    return a if a is not None else void("unread", "the answer cannot be read")
+    return read(raw)
 
 def _fake_answer(src):
     """Offline only: a steady answer that depends on the name alone - no real service is asked."""
@@ -337,7 +374,8 @@ def _tell(row, looked=0):
 
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no
-    (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured). Looks twice at every film (two whole passes);
+    (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured; at once when UNREAD_STOP looks in a row cannot be
+    read). Looks twice at every film (two whole passes);
     before every call, the money so far + the most one more call can cost is held to CALIB_MOST_INR; after LOOKS_BEFORE_PRICE calls, the measured price x
     the calls left is held to it too. Writes ONE row; returns it."""
     from whatifs import governor as G
@@ -367,11 +405,13 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     class _Money(Exception): pass
     class _Void(Exception): pass
     class _Time(Exception): pass
+    class _Unread(Exception): pass
+    unread = 0          # the looks in a row whose answer could not be read (F3): only an answer that WAS read starts the count again; a look void for another reason neither counts nor starts it again
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
         if that was more) stays within CALIB_MOST_INR, else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed:
         it counts _worst_inr, the safe side, before the one more try is weighed."""
-        nonlocal spent, calls, dearest
+        nonlocal spent, calls, dearest, unread
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
             if spent + max(_worst_inr(secs), dearest) > CALIB_MOST_INR:
                 raise _Money(f"the most one more look can cost would take the run past Rs {CALIB_MOST_INR:.0f} - stopped before {what}")
@@ -381,6 +421,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
             if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
             spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
             if a is not None or _VOID["why"] not in ("transport", "lost"): break
+        unread = 0 if a is not None else unread + (_VOID["why"] == "unread")
+        if unread >= UNREAD_STOP: raise _Unread()          # before the road's stop below: Google DID read the road - it is our reading of its answers that fails
         road = "file" if os.path.isfile(str(src)) else "address"
         if len(first[road]) < 3:
             first[road].append(a)
@@ -424,6 +466,8 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
     except _Time as why:
         return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
+    except _Unread:          # F3: nothing more is paid; what the answers held is in the private run log (F2: _shape)
+        return _stop(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
