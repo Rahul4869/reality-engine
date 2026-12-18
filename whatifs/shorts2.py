@@ -1741,10 +1741,14 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                     made = m2; lk, sg, gf = _judged()
                     log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
         out = made["path"]
-        footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
-        BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
-               arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))      # K15c (the Short audit's S9): the psyche tags reach the brain's record; ROLES R3: through _drives_kw (SHORT_DRIVES_ON, ships TRUE = K15c's row; FALSE = no drives)          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
-        BR.forecast(ep, "short", hook=arch)
+        try: footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
+        except Exception as x: footage = None; log(f"Short {ep}: its footage was not kept ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): bookkeeping never loses a paid Short; LAD.enter notes "footage not kept"
+        try:
+            BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
+                   arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))      # K15c (the Short audit's S9): the psyche tags reach the brain's record; ROLES R3: through _drives_kw (SHORT_DRIVES_ON, ships TRUE = K15c's row; FALSE = no drives)          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
+        except Exception as x: log(f"Short {ep}: its brain tag was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
+        try: BR.forecast(ep, "short", hook=arch)
+        except Exception as x: log(f"Short {ep}: its forecast was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
         if topic.get("origin") in ("bench", "viewer"):          # K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
             try:
                 from whatifs import premise as PRM_
@@ -1752,10 +1756,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             except Exception as x: log(f"Short {ep}: its bench premise was not marked used: {scrub(x)[:120]}", "WARN", ep)
         reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
-        from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
+        try: from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
+        except Exception as x: log(f"Short {ep}: its dashboard picture was not stored ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): dash._kv() sits outside put_thumb's own try
         _put(rec)                                                  # on record at once (REVIEW1 S2: over its MAKING row): whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
-        LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
+        try: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
+        except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): it is still handed over or held below
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
         if brk:                                                 # LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
