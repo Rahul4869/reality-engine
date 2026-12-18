@@ -51,7 +51,7 @@ def test_a_long_video_about_a_promoted_short_ends_on_his_line_and_pays_nothing_f
     core.store().append("Owner_Verdicts", [_mkrow(sid, LAD.row(sid)["topic"], line, core.iso())])
     prompts = []; monkeypatch.setattr(M_, "ASK_TAPS", list(M_.ASK_TAPS) + [lambda task, system, prompt: (prompts.append((str(task), str(system) + " " + str(prompt))), system)[1]])
     gate = {}; real_run = CON.run
-    monkeypatch.setattr(CON, "run", lambda stage, ctx, *a, **k: (gate.setdefault(stage, ctx), real_run(stage, ctx, *a, **k))[1])
+    monkeypatch.setattr(CON, "run", lambda stage, ctx, *a, **k: ((k.get("only") is None and gate.setdefault(stage, ctx)), real_run(stage, ctx, *a, **k))[1])   # T10 (job 26): the free text checks (`only`) are not the gate's run
     calls = []; real_ps = ROOM_.promise_shot                                                         # (V1c finish, C10) a spy: one story never re-aims a promise scene
     monkeypatch.setattr(ROOM_, "promise_shot", lambda *a_, **k_: (calls.append(1), real_ps(*a_, **k_))[1])
     paid = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=ep); a = dict(paid); assert r.get("ok"), r
