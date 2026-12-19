@@ -227,11 +227,13 @@ def test_j6_a_remade_key_art_is_inside_the_estimates_ceiling_no_warn_and_a_runaw
 # ------------------------------------------------------------------ J3: ONE figure on his money cards (M-b)
 def test_j3_the_yield_line_the_budget_card_and_the_alarm_offer_one_figure_even_with_the_library_full(setting, monkeypatch):
     """With the sound library full the month's need was Rs 6,370 and the yield and gap lines said "Set Rs 6,370", while the budget card (sent once,
-    as the library stood when it went) said "Set Rs 6,375": two figures for one tap. Now every line offers governor.budget_figure."""
+    as the library stood when it went) said "Set Rs 6,375": two figures for one tap. Now every line offers governor.budget_figure.
+    MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117; this test also pinned that the month's need was under his most at Rs 99): the need is Rs 8,270 now,
+    above his old most Rs 6,375 - and every line still offers the ONE figure, his most. The fit is his Rs 20,000 tap's (tests/test_s1z_fit.py)."""
     from tests.test_tools_partb_money import _shipped, _fill, _clock, _cap, DEC
     from whatifs import eleven as EL, notify as NT
     _shipped(setting, monkeypatch); _fill(); _clock(monkeypatch, DEC); _cap(setting, 5800)
-    fig = G.budget_figure(DEC); assert fig == 6375 == G.cells_most_inr() and G.month_need_inr(now=DEC) <= fig, (fig, G.month_need_inr(now=DEC))
+    fig = G.budget_figure(DEC); assert fig == 6375 == G.cells_most_inr() and G.month_need_inr(now=DEC) == 8270, (fig, G.month_need_inr(now=DEC))
     aid = G.yield_tell(DEC); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert f"Tap Set Rs {fig:,}" in t["text"] and f'["Set Rs {fig:,}", "BUDGETSET {fig}"]' in t["buttons"], t
     need, offer = EL.month_need_inr(); assert offer == fig, (need, offer)
@@ -270,20 +272,24 @@ def _waits(): return [r for r in core.store().rows("Owner_Actions") if r.get("ki
 
 
 def test_j7_guard_a_at_6375_with_the_reserve_unspent_a_repair_starts_with_no_card(setting, monkeypatch):
-    """The desk's choice (A), guard (a): M's rule kept - a repair may take the reserve's free part."""
+    """The desk's choice (A), guard (a): M's rule kept - a repair may take the reserve's free part.
+    MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the limit that pays the plan with the reserve unspent is Rs 8,270 now (it was his Rs 6,375, which
+    the test's name still says; at Rs 6,375 the whole reserve bridges the month and a repair has no free part to take), and a build's estimate is
+    USD 1.5 = Rs 175.5 (it was 148.5). The limit is this test's own Sheet: no cell is raised by code."""
     from tests.test_tools_partb_money import DEC
-    BLD, started = _repair_door(setting, monkeypatch, DEC, 6375)
-    assert G.split()["reserve_bridge_inr"] == 0 and G.build_room_inr(repair=True) >= BLD.est_inr() == 148.5
+    BLD, started = _repair_door(setting, monkeypatch, DEC, 8270)
+    assert G.split()["reserve_bridge_inr"] == 0 and G.build_room_inr(repair=True) >= BLD.est_inr() == 175.5
     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
 
 
 def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_the_bridge_stays(setting, monkeypatch):
     """Guard (b): Rs 61 of the reserve bridges January at Rs 5,800; the repair starts from the free part; afterwards the month still fits (all 12 Shorts)
-    and the reserve still covers the bridge."""
+    and the reserve still covers the bridge.
+    MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the same January is at Rs 8,200 now - Rs 62 of the reserve bridges it (at Rs 5,800, which the test's
+    name still says, the whole reserve bridges and no part is free). The limit is this test's own Sheet: no cell is raised by code."""
     from tests.test_tools_partb_money import JAN
-    BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
-    from whatifs import costguard as CG
-    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - (61 + 12 * CG.hook_call_inr("judge"))) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # 21E E1-3 under ruling (b): Rs 61 + the 12 Shorts' first-line judge calls at its true price (Flash, Rs 0.45 each)
+    BLD, started = _repair_door(setting, monkeypatch, JAN, 8200)
+    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - 62) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # measured at Rs 117 (it was Rs 61 + the 12 Shorts' first-line judge calls at Rs 99)
     assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
     sp1 = G.split()
@@ -291,9 +297,10 @@ def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_th
 
 
 def test_j7_guard_c_a_build_that_is_not_a_repair_never_takes_the_reserve(setting, monkeypatch):
-    """Guard (c): the same January - an order of his (a tweak) waits with its card; the reserve is only a repair's."""
+    """Guard (c): the same January - an order of his (a tweak) waits with its card; the reserve is only a repair's.
+    MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the same January as guard (b), at Rs 8,200 (it was Rs 5,800)."""
     from tests.test_tools_partb_money import JAN
-    BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
+    BLD, started = _repair_door(setting, monkeypatch, JAN, 8200)
     assert G.build_room_inr() == 100.0 and G.split()["reserve_free_inr"] > BLD.est_inr()      # the maintenance part alone: the free money is under 0
     assert not BLD.request_build("Show a small countdown clock in the cold open", "tweak") and not started and len(_waits()) == 1
 

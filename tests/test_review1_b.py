@@ -71,8 +71,8 @@ def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_
     assert STRG.hear(str(wav), _PREM, _TITLE, "SH209912119111")["status"] == "pass" and sent[0]["generationConfig"]["maxOutputTokens"] == STRG.THINK + STRG.ANSWER == 9000
     monkeypatch.setattr(M, "FAKE", True); monkeypatch.setattr(STRG, "FAKE", True)
     setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); pk = CL.choice()                                   # his order: 12 Shorts a month
-    assert 0.067 < line < 0.069 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986
-    assert (STRG.inr(30), STRG.inr(90)) == (3.74, 4.93), (STRG.inr(30), STRG.inr(90))                           # the pre-B1 prices of a look
+    assert 0.054 < line < 0.057 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986. MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the same seed buys fewer dollars - measured 0.055294 (the window was 0.067 to 0.069 at Rs 99); the hero clip (USD 0.035) still fits
+    assert (STRG.inr(30), STRG.inr(90)) == (4.42, 5.83), (STRG.inr(30), STRG.inr(90))                           # the pre-B1 prices of a look, at Rs 117 a dollar (JOB 34 Z6: they were 3.74 and 4.93 at Rs 99 - the same dollars)
     u, pin, pout = core.S("USD_INR", float), core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
     pre = lambda s, tok_s: round(((s * tok_s + STRG.IN_TOK) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)
     assert core.S("STRANGER_PLAN_THINK_TOK", int) == 1500 and STRG.inr(30) == pre(30, 100) and STRG.inr(55, picture=False) == pre(55, 32)

@@ -180,7 +180,15 @@ def test_hook_calls_never_make_a_tool_yield_four_long_and_twelve_shorts_fit_the_
         core._store = core.LocalStore(str(tmp_path / "shipped.json")); core._store.ensure_tabs(); core._settings_cache = None
         M.setup(); monkeypatch.setattr(EL, "picked", lambda *a, **k: True); G._YMEMO.clear()            # a new Sheet as shipped (H2 and LH on), the new voice picked
         y, f = G.yields(when), G.month_fit(4, 12, now=when); L = {ln["key"]: ln for ln in CG.lines("long")}
-        assert core.S("SHORT_HOOK_SCORE_ON") == "TRUE" and y["off"] == frozenset() and f["fits"] and f["free_inr"] >= 0, (y, f)      # no tool yields, the plan fits
+        # MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117; this test pinned that the plan fits the shipped cap at Rs 99): no tool yields at the shipped cap, as
+        # before; the plan does not fit there now, and the fit is his Rs 20,000 tap's - after it 4 long videos and 12 Shorts fit. No limit is raised by code.
+        assert core.S("SHORT_HOOK_SCORE_ON") == "TRUE" and y["off"] == frozenset() and not f["fits"] and core.S("USD_INR", float) == 117.0, (y, f)      # no tool yields
+        import json
+        from whatifs import allin as AI, notify as NT
+        AI.card(when); row = next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == "budget_all" and r.get("status") in ("OPEN", "QUEUED"))
+        out = NT.answer(row["id"], json.loads(row["buttons"])[0][1], who="dash"); assert not out.startswith(NT.UNDONE), out          # his tap, made as a tap is made
+        G._YMEMO.clear(); y, f = G.yields(when), G.month_fit(4, 12, now=when)
+        assert y["off"] == frozenset() and f["fits"] and f["free_inr"] >= 0, (y, f)                           # no tool yields, the plan fits
         assert L["hook_lab"]["n"] == 1 and L["voice"]["inr"] > 100 and L["voice"]["item"] == "eleven_tts", (L["hook_lab"], L["voice"])      # one round; the long voice is ElevenLabs'
         S = {ln["key"]: ln for ln in CG.lines("short", fmt="A")}; assert S["short_hook_score"]["n"] == 1 and "short_hook_rewrite" not in S, S["short_hook_score"]
     finally: core.now_utc.__code__ = was; G._YMEMO.clear(); PAL._SEED.clear(); PAL._SEED.update(seed_was)
