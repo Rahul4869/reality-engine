@@ -1764,7 +1764,9 @@ def _answer(row, choice):
             store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # nothing sent to YouTube; the row stays open, as below
             return f"{title} was NOT put back on the schedule: {lock}. Your Approve stays open: tap it again once that is lifted."
         raised = False
-        try: ans = str(approve(parts[1]))
+        from whatifs import publicdoor as DOOR                        # JOB 34 Z6: the hold this row answers is his own take-down's, and this tap is the way back that take-down offered him -
+        try:                                                          # the one door does not refuse him his own hold while it runs (every other question of the door is asked as ever)
+            with DOOR.his_back(parts[1]): ans = str(approve(parts[1]))
         except Exception as x: raised = True; ans = f"{type(x).__name__}: {scrub(x)[:120]}"; log(f"his Approve after a take-down raised: {ans}", "WARN", parts[1])      # CR-U1FIX_2 (3): logged - approve may have reached YouTube before it raised
         if ans.startswith("approved"): return ans
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # not put back: the row stays open, as _ran re-opens a card

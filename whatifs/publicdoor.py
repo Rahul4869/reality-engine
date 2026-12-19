@@ -1,6 +1,6 @@
 """The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json
+import contextlib, json
 from whatifs.core import log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
@@ -80,7 +80,25 @@ def _status_of(film_id):
 def his_refusal(film_id, status=None):
     """True for a film HE refused: HELD_BY_OWNER, KILLED or a Short whose status starts "HELD (his word". Never renamed, never judged, never posted."""
     s = str(_status_of(film_id) if status is None else status or "")
+    if s.upper() == "HELD_BY_OWNER" and str(film_id or "") in _HIS_BACK: return False      # JOB 34 Z6: his own hold, taken back by his own tap (his_back)
     return s.upper() in REFUSALS or s.startswith(HIS_WORD)
+
+
+_HIS_BACK = set()                        # JOB 34 Z6: the films HE is bringing back at this moment, by his own tap (his_back)
+
+
+@contextlib.contextmanager
+def his_back(film_id):
+    """JOB 34 Z6: HIS OWN WAY BACK. While it is open, his hold on this ONE film (status HELD_BY_OWNER, written by his own Take it down or by his Undo
+    of an early Part 2) does not refuse it at the door: he is taking that hold back himself, by the tap the product offered him for it - his Approve on
+    the row his take-down wrote (contract._answer, key decided|<ep>|down|) or his Bring it back while his Undo stands (salvo.back). Opened by those
+    two alone (tests/test_z6_his_back.py). Everything else the door asks is asked as ever (the judge's pass for this cut, the month's count); KILLED
+    and a Short held by his word stay refused inside it; no other film is touched; it closes when the tap's road ends, raised or not."""
+    fid = str(film_id or ""); new = fid not in _HIS_BACK
+    _HIS_BACK.add(fid)
+    try: yield
+    finally:
+        if new: _HIS_BACK.discard(fid)
 
 
 def _shorts_public(mk, but=""):
