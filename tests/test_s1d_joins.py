@@ -129,7 +129,8 @@ def test_a_pass_needs_every_row_a_settled_yes_and_the_choice_beside_the_tops(mon
     """JOB 36 item 3 (b). MOVED BY JOB 35's mend 2: it was 'a pass needs both looks at the mark with every proven row' - the score mark is gone (proving run 3
     scored every pro 7 and ours 4 to 6: the score does not tell them apart). The rows first (filmjudge.publish_rows): a row both looks say no on fails the film
     and NO pair look is bought; two looks that differ buy the ONE third look and two of three decide. Then the choice beside the first 5 tops, both orders
-    (filmjudge.publish_choice)."""
+    (filmjudge.publish_choice). MOVED BY main's judge fix (PR #27, merged into stage 1 by JOB 36): a pair seen in both orders is ONE decision - the film
+    passes when it wins BOTH orders beside at least 1 of the 5 tops, and the why says so; it said 'it was chosen in k/5'."""
     from whatifs import filmjudge as FJ
     monkeypatch.setattr(PD, "LEGACY", False); calibrated("D"); film = make_film(tmp_path / "f.mp4", 60, shot=1.6)
     no = lambda k: dict(YES, **{k: False})
@@ -146,7 +147,10 @@ def test_a_pass_needs_every_row_a_settled_yes_and_the_choice_beside_the_tops(mon
     for n, k in enumerate((0, 2, 3, 10)):                                                             # the choice: our film chosen in the first k of the 10 pair looks
         sid = f"SHC{k}"; picks = ["ours"] * k + ["pro"] * (10 - k); seen = _looks(monkeypatch, [YES], picks); _made(sid, film); want, said = FJ.publish_choice(picks)
         assert PD.sweep(T0 + dt.timedelta(hours=10 + n))["judged"] == [sid] and PD.verdict(sid)[0] == want and len(seen.pairs) == 10 and _verdict_ev(sid)["chosen"] == said, (k, PD.verdict(sid))
-    assert PD.verdict("SHC0")[0] == "fail" and "chosen in" in _verdict_ev("SHC0")["why"] and PD.verdict("SHC10")[0] == "pass"      # the two ends, typed: never chosen fails, always chosen passes
+    assert PD.verdict("SHC0")[0] == "fail" and _verdict_ev("SHC0")["why"] == "the choice: beside 5 tops it won both orders in 0/5 pairs" and PD.verdict("SHC10")[0] == "pass"      # the two ends, typed: never chosen fails, always chosen passes
+    assert PD.verdict("SHC2")[0] == "pass" and _verdict_ev("SHC2")["chosen"] == "1/5"                 # both orders beside the first top: one pair won is enough (PUBLISH_PASS 1 of 5)
+    seen = _looks(monkeypatch, [YES], ["ours", "pro"] * 5); _made("SHC5", film)                     # chosen every time it was shown first and never when the top was: every pair split, no pair won
+    assert PD.sweep(T0 + dt.timedelta(hours=14))["judged"] == ["SHC5"] and PD.verdict("SHC5")[0] == "fail" and _verdict_ev("SHC5")["chosen"] == "0/5" and len(seen.pairs) == 10
 
 
 def test_a_try_that_ends_void_is_never_a_verdict_and_is_paid_a_bounded_number_of_times(monkeypatch, tmp_path):

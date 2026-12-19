@@ -236,9 +236,10 @@ def _judge_line():
     checked yet, the check did not pass, the judge changed since its check, a pass that left no numbers) and what that means for him. '' while
     stage 1 is off (STAGE1_FORM_D_ON) and when the record cannot be read just now (no claim either way). Never a number that is not on the row; the
     row's own codes never reach his page. JOB 36 item 3 (c) (JOB 35's mend 1; job 35 took M7 from the door to picking, and a set sized without
-    picking's looks writes M7 "0/48"): the two numbers are THE DOOR's - M6, the pro chosen beside our rejected films, read only in the pairwise mark's
-    own words ("k/n pro chosen"). PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's own evidence key
-    "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it."""
+    picking's looks writes M7 "0/48"): the two numbers are THE DOOR's - M6, the pairs of our rejected films beside the pro that went to the pro, read only in the pairwise mark's
+    own words ("k/n pairs to the pro"). PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's own evidence key
+    "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it. Main's judge fix (PR #27, merged
+    by JOB 36): a pair seen in both orders is ONE decision, and M6 reads "k/n pairs to the pro, x to ours, a/b orders agree" - the line says k of n pairs."""
     if not S("STAGE1_FORM_D_ON", bool): return ""
     from whatifs import publicdoor as PD
     try:
@@ -254,9 +255,9 @@ def _judge_line():
     try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
     except (ValueError, AttributeError): ev, marks = {}, {}
     num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")
-    m = re.match(r"\s*(\d+)/(\d+) pro chosen", str(marks.get("M6") or "") if isinstance(marks, dict) else "")      # THE DOOR's own number (JOB 36 item 3 c): the pro chosen beside our rejected films - never M7, which is picking's since job 35
+    m = re.match(r"\s*(\d+)/(\d+) pairs to the pro", str(marks.get("M6") or "") if isinstance(marks, dict) else "")      # THE DOOR's own number (JOB 36 item 3 c): the pro chosen beside our rejected films - never M7, which is picking's since job 35
     if not m: return not_yet.format(f"its check on {day} left no numbers to read")
-    line = f"Film judge: checked on {day}: the pro was chosen beside our rejected films in {m.group(1)} of {m.group(2)} comparisons and it failed every film of ours you turned down."
+    line = f"Film judge: checked on {day}: beside our rejected films it chose the pro Short in {m.group(1)} of {m.group(2)} pairs, each pair seen in both orders, and it failed every film of ours you turned down."
     p = num("M5") if ev.get("picking") == "pass" else None                         # picking is claimed only on the row's own word, with the row's own numbers
     return line + (f" It also ranked {p.group(1)} of {p.group(2)} top Shorts above the weaker Shorts of their own channels." if p else "")
 

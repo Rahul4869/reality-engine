@@ -939,9 +939,9 @@ def film_verdict(film_id, kind, path=None):
     word, said = publish_choice(chosen); ev["chosen"] = said
     if word == "hold": return tried(_VOID["why"] or "unread", f"a pair look was void ({_VOID['why'] or 'unread'}; {said} read)")
     if word == "fail":
-        log(f"film judge: {fid} fails its choice: beside {PUBLISH_TOPS} tops it was chosen in {said}", "WARN", fid)
-        return "fail", dict(ev, why=f"the choice: beside {PUBLISH_TOPS} tops it was chosen in {said}")
-    log(f"film judge: {fid} passes (every row a settled yes; beside {PUBLISH_TOPS} tops it was chosen in {said})", "INFO", fid)
+        log(f"film judge: {fid} fails its choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs", "WARN", fid)
+        return "fail", dict(ev, why=f"the choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs")
+    log(f"film judge: {fid} passes (every row a settled yes; beside {PUBLISH_TOPS} tops it won both orders in {said} pairs)", "INFO", fid)
     return "pass", ev
 
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
