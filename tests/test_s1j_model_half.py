@@ -34,7 +34,7 @@ def test_an_unreadable_film_is_void_never_pass(monkeypatch):
     for bad in (None, {}, {"score": "x", "opening_act": "yes"}, {"score": 11, "opening_act": "yes"}, {"score": 5, "opening_act": "maybe"}, "text"):
         monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(bad) if bad is not None else (_ for _ in ()).throw(RuntimeError("down")))
         assert FJ.look(FJ.address("abcdefghijk")) is None
-    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed({"fade": False}, None) is False
+    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed(None) is False
 
 def test_nothing_of_theirs_but_numbers_and_a_short_why_is_kept(monkeypatch):
     long = dict(GOOD, why="x" * 400, extra_field="their words", title="a title")

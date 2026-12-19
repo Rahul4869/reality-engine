@@ -25,5 +25,16 @@ def test_the_flags_follow_the_plants():
     ok = {"captions_ok": True, "ends_clean": True}
     assert FJ.planted_flag("text", {}, dict(ok, captions_ok=False)) and not FJ.planted_flag("text", {}, ok)
     assert FJ.planted_flag("slate", {}, dict(ok, ends_clean=False)) and not FJ.planted_flag("slate", {}, ok)
-    assert FJ.planted_flag("fade", {"fade": True}, ok) and FJ.planted_flag("fade", {"fade": False}, dict(ok, ends_clean=False)) and not FJ.planted_flag("fade", {"fade": False}, ok)
-    assert FJ.clean_passed({"fade": False}, ok) and not FJ.clean_passed({"fade": True}, ok) and not FJ.clean_passed({"fade": False}, dict(ok, captions_ok=False))
+    assert FJ.planted_flag("fade", {"fade": True}, ok) and not FJ.planted_flag("fade", {"fade": False}, ok)
+    no_end = dict(ok, ends_clean=False)          # JOB 33 Y4: the model's 'not a clean end' counts toward a fade only on a base whose own end was clean in both looks
+    assert FJ.planted_flag("fade", {"fade": False}, no_end, True) and not FJ.planted_flag("fade", {"fade": False}, no_end, False) and not FJ.planted_flag("fade", {"fade": False}, no_end)
+    assert FJ.planted_flag("fade", {"fade": True}, no_end) and not FJ.planted_flag("fade", {"fade": True}, None, True)
+    assert FJ.clean_passed(ok) and not FJ.clean_passed(dict(ok, captions_ok=False)) and not FJ.clean_passed(dict(ok, ends_clean=False)) and not FJ.clean_passed(dict(ok, ends_clean=None))      # JOB 33 Y3: a top's address look - no file, no fade
+
+def test_a_base_is_clean_on_the_field_that_flags_its_plant():
+    """JOB 33 Y4: text - the base's captions_ok yes in both looks; slate - its ends_clean yes in both; fade - its measured fade is False (not 'not read')."""
+    y = {"captions_ok": True, "ends_clean": True}; base = lambda fade, *looks: {"m": {"fade": fade}, "a": list(looks)}
+    assert FJ.base_clean("text", base(True, y, dict(y, ends_clean=False))) and not FJ.base_clean("text", base(False, y, dict(y, captions_ok=False))) and not FJ.base_clean("text", base(False, y, None))
+    assert not FJ.base_clean("text", base(False, dict(y, captions_ok=None), y)) and not FJ.base_clean("text", base(False, y))
+    assert FJ.base_clean("slate", base(True, dict(y, captions_ok=False), y)) and not FJ.base_clean("slate", base(False, dict(y, ends_clean=False), y)) and not FJ.base_clean("slate", base(False, None, y))
+    assert FJ.base_clean("fade", base(False, None, None)) and FJ.base_clean("fade", base(False, dict(y, ends_clean=False), y)) and not FJ.base_clean("fade", base(True, y, y)) and not FJ.base_clean("fade", base(None, y, y))
