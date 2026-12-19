@@ -19,6 +19,15 @@ def make_film(path, seconds=60.0, shot=1.6, fade=False, dark=False, size="180x32
     assert r.returncode == 0, r.stderr[-300:]
     return str(path)
 
+def make_clip(path, parts, rate=30, size="180x320"):
+    """A clip of plain colours, no sound: parts = [(colour, seconds), ...] (JOB 35 P4: a film whose last shot is brighter than its usual)."""
+    ins = []
+    for c, d in parts: ins += ["-f", "lavfi", "-i", f"color=c={c}:s={size}:r={rate}:d={d:.3f}"]
+    k = len(parts); chain = "".join(f"[{i}:v]" for i in range(k)) + f"concat=n={k}:v=1:a=0[v]"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ins, "-filter_complex", chain, "-map", "[v]", "-pix_fmt", "yuv420p", str(path)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-300:]
+    return str(path)
+
 def frame_mean(path, t, w=None):
     """Mean grey (0-255) of the picture at second t."""
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t}", "-i", str(path), "-frames:v", "1", "-vf", "scale=32:56,format=gray", "-f", "rawvideo", "-"], capture_output=True, timeout=60)
