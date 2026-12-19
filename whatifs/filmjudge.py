@@ -28,6 +28,10 @@
 # first. A pair is now ONE decision over both orders (pair_word): ours wins it only when chosen in BOTH; a split counts for the pro. M6 = no pair to ours
 # and the pairs decided for the pro at least 9 in 10 (the orders' agreement is printed, no part of the door); the publish gate = the new film wins both
 # orders beside at least 1 of 5 tops (publish_choice). The design question asks whether a thing seen in more than one shot is redrawn between shots.
+# M4 FIX (19 Dec, NOTES/HELP_DESK/JUDGE_M4_FIX_19DEC.md option D, after run 50512367308 passed every mark but M4's design part, 0/1): the design question is now ALSO
+# a look of its own (design_look, DESIGN_QUESTION: one field and its reason) with its own version (design_version), its own ledger row (DESIGN_FEATURE) and its own
+# run (calibrate_design). NOTHING version() hashes was touched, so the door's version - and every mark run 50512367308 bought - stands; the door is that run's row
+# AND a passing design row (design_ready). The same look is a publish row for OUR films (publish_rows(design=...)), outside PUBLISH_ROWS, which version() hashes.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -86,6 +90,18 @@ SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
 # JOB 35 P2: THE PAIR LOOK - two films in one request, one answer; the question of a stranger choosing which Short to watch to the end
 PAIR_QUESTION = ('You are a stranger on a phone with time for ONE of these two vertical Shorts. Watch both in full: the FIRST film, then the SECOND film. Which one would you '
                  'rather watch to the end? Answer ONLY with this JSON: {"better": "first|second", "why": "<one short sentence>"}')
+# ---- THE DESIGN LOOK (M4 FIX): none of these is hashed by version() - the door's version must not move - they have their own, design_version() ----------------------
+DESIGN_QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Think of every thing that is seen in more than one shot - a vehicle, a machine, an animal, a person, a building. '
+                   'Is any such thing drawn differently from one shot to the next: its shape, size, colours or parts changed, as if it were made again for each shot? '
+                   'A new camera angle, distance, light or movement of the SAME thing is not a change; one art style all the way through is not a change; an art style that changes between shots IS one. '
+                   'If no thing is seen in more than one shot, the answer is no. Answer ONLY with this JSON: {"design_changes": "yes|no", "why": "<one short sentence naming the thing and what changed>"}')
+DESIGN_FEATURE = "judge_design_calibrated"      # THE DESIGN ROW: Feature_Ledger, stage public_door, episode_id JUDGE-<form>-design - a feature of its own, so the door row's own reader never takes it for the door's
+DESIGN_BAR = {"design_top": (1, 1), "plants": (2, 3), "clean_yes": 0, "clean_no": (6, 6)}      # TYPED BEFORE ANY LOOK (the PR body of the M4 fix): the changed-design top settled "yes", at least 2 of 3 design plants settled "yes", 0 of 6 clean tops settled "yes" - and a void look counts against: a clean top counts only as a settled "no"
+DESIGN_MOST_INR = 100.0      # the design run's own bound through the money door (the set is priced at most Rs 82.44): never the whole door's CALIB_MOST_INR
+# the 3 design plants, each from our own banked clips (BASES_DIR): (kind, clip, clip). 'splice' = shot 1 from the first clip, shot 2 from the second, and so on - the same thing drawn two ways; 'hue' = the first clip
+# again, every second shot with its colours turned DESIGN_HUE degrees (a thing whose colours change). heygen v1 and h3turbo v1 are, to the eye, one picture: that pair shows no change and is no plant.
+DESIGN_PLANTS = (("splice", "base_heygen_v1", "base_heygen_v2"), ("splice", "base_h3turbo_v1", "base_heygen_v2"), ("hue", "base_heygen_v1", "base_heygen_v1"))
+DESIGN_SHOT_S, DESIGN_SHOTS, DESIGN_HUE = 1.2, 6, 150      # a plant is 6 shots of 1.2 s
 
 def _model():
     """The model id behind LOOK_ROLE now (the Models tab: models.model); "" when it cannot be read - a version no pass was written under."""
@@ -103,6 +119,17 @@ def version():
     body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES,
                        PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS, PAIR_QUESTION, MIN_VERSUS, MIN_POSITION, POSITION_WITHIN, VERSUS_LEAST, POSITION_LEAST, PUBLISH_TOPS, PUBLISH_PASS],
                       sort_keys=True, default=str).encode()
+    return hashlib.sha256(body + raw).hexdigest()[:12]
+
+def design_version():
+    """12 hex digits of everything that makes the DESIGN look this look: its question, the system line, the role and the model behind it, the caps, the bar, the plants and how
+    they are made, the third-look field, and the set and the banked clips (as version() hashes them). A change of any is unproven. It is NOT version(): the door's version is untouched."""
+    try: raw = open(SET_PATH, "rb").read()
+    except OSError: raw = b""
+    try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()
+    except OSError: pass
+    body = json.dumps([DESIGN_QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, SECONDS, LONG_SECONDS, DESIGN_BAR, DESIGN_PLANTS, DESIGN_SHOT_S, DESIGN_SHOTS, DESIGN_HUE,
+                       THIRD_FIELDS["design"]], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -313,6 +340,26 @@ def pair_look(first, second):
     return _asked((first, second), PAIR_QUESTION, lambda: {"parts": [{"text": "FIRST film:"}, part(first), {"text": "SECOND film:"}, part(second), {"text": PAIR_QUESTION}], "video": (None, 0, "low")},
                   lambda: _fake_pair(first, second), _pair_clean)
 
+def _design_clean(a):
+    """Of the design look's answer keep ONE yes/no word (read by its first word, _word) and 120 characters of its reason. None when it says neither (the form's own
+    choices written back, 'maybe', a field missing): never a count."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
+    if not isinstance(a, dict): return None
+    v = _YES.get(_word(a.get("design_changes")))
+    return None if v is None else {"design_changes": v, "why": scrub(str(a.get("why") or ""))[:120]}
+
+def design_look(src, seconds=SECONDS, episode=None):
+    """THE DESIGN LOOK (M4 FIX): ONE question (DESIGN_QUESTION) of one film - a FILE of ours (inline, LOW) or the public ADDRESS of theirs (its first `seconds` seconds, LOW), exactly the
+    roads look() takes, the same caps and the same strong role. {"design_changes": bool, "why"} or None = void (_asked). episode: the film the call's cost row is booked on (the
+    live judge names the Short; the proving run names none)."""
+    f = os.path.isfile(str(src)); ep = {"episode": str(episode)} if episode else {}
+    return _asked(src, DESIGN_QUESTION, lambda: dict({"parts": [_inline(src), {"text": DESIGN_QUESTION}], "video": (None, 0, "low")} if f else {"video": (str(src), int(seconds), "low")}, **ep),
+                  lambda: _fake_design(src), _design_clean)
+
+def _fake_design(src):
+    """Offline only: a steady 'no' - no real service is asked (a test that wants a 'yes' stubs the look)."""
+    return {"design_changes": "no", "why": "offline stand-in"}
+
 def _fake_pair(first, second):
     """Offline only: a steady choice that reads no position - a film of theirs over a file of ours, else by the name alone; the same film in both orders."""
     rank = lambda x: (os.path.isfile(str(x)), hashlib.sha256(str(x).encode()).hexdigest())
@@ -362,6 +409,13 @@ def size_set(room, look, pair, ours, tops, design, clips, plants, pairs, pair_fi
         if nxt["priced"] + spare > room: break
         best = nxt
     return best
+
+def size_design(room, look, spare, tops, design, plants):
+    """M4 FIX: the DESIGN-ONLY set's price, as size_set prices the door's: every film looked at twice (the tops, the changed-design top, the plants) and one third look for each at most, at the
+    price of a look. spare = what the LAST look could cost beyond its price (the money stop keeps the worst case of one more look in hand): the set fits only when its priced total and that
+    much are inside the room - else None. No pair look, no clip of ours, no film of ours: nothing else is bought."""
+    n = tops + design + plants; out = {"singles": 2 * n, "thirds": n, "priced": 3 * n * look}
+    return out if out["priced"] + spare <= room else None
 
 def position_band(n, within=POSITION_WITHIN):
     """JOB 35 P2: of n pro-beside-pro looks, the band (lo, hi) of FIRST-SHOWN wins a judge with no position bias - a fair coin a look - falls inside at least
@@ -431,6 +485,19 @@ def plant(path, kind, out):
     if r.returncode != 0: raise RuntimeError(f"plant {kind} failed: {r.stderr[-200:]}")
     return str(out)
 
+def design_plant(first, second, kind, out):
+    """A DESIGN plant (M4 FIX): a copy made of our own banked clips whose shots show the SAME thing drawn differently. DESIGN_SHOTS shots of DESIGN_SHOT_S seconds, 360 wide, no sound:
+    'splice' = shot k from `first` (k even) or `second` (k odd), each a little later in its clip than the one before; 'hue' = every odd shot of `first` with its colours turned DESIGN_HUE
+    degrees (`second` is not read). The copy is local, in the run's own work folder, and is never uploaded."""
+    if kind not in ("splice", "hue"): raise ValueError(f"no such design plant: {kind}")
+    srcs = [str(first), str(second if kind == "splice" else first)]; room = [max(0.0, _duration(s) - DESIGN_SHOT_S) for s in srcs]
+    shots = [f"[{k % 2}:v]trim=start={min((k // 2) * 0.9, room[k % 2]):.2f}:duration={DESIGN_SHOT_S},setpts=PTS-STARTPTS,scale=360:-2,setsar=1,fps=24"
+             + (f",hue=h={DESIGN_HUE}" if kind == "hue" and k % 2 else "") + f"[s{k}]" for k in range(DESIGN_SHOTS)]
+    graph = ";".join(shots) + ";" + "".join(f"[s{k}]" for k in range(DESIGN_SHOTS)) + f"concat=n={DESIGN_SHOTS}:v=1:a=0[v]"
+    r = _ff(["-y", "-i", srcs[0], "-i", srcs[1], "-filter_complex", graph, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-pix_fmt", "yuv420p", str(out)])
+    if r.returncode != 0: raise RuntimeError(f"design plant {kind} failed: {r.stderr[-200:]}")
+    return str(out)
+
 def planted_flag(kind, m, a):
     """Was a planted fault FLAGGED: a text or a slate by the model half (captions not ok; not a clean end) - void = not flagged; a FADE by the code half ALONE
     (JOB 35 P4: its own reading of the file, to the last frame - the model is not asked to see a one-second end fade, so a fade needs no look: `a` is not read)."""
@@ -459,15 +526,22 @@ def third_most(js, ours, clips, plants_seen):
     the model is asked about. Priced inside the bound from the first look on (_paid_run), so the run never goes on into a third look it cannot pay."""
     return len(js["tops"]) + len(js.get("design_tops", [])) + ours + clips + plants_seen
 
-def publish_rows(ls, figure=False):
+def publish_rows(ls, figure=False, design=None):
     """JOB 35 P3, for the publish gate of OUR film (its looks: two, or with the third): ('pass', []) when every row of PUBLISH_ROWS is a settled yes; ('fail',
     [rows]) when a row is a settled no (a form with a figure: also 'the figure changes'); else ('hold', [rows]) - a disagreement without its third look, a third
-    look that resolved nothing, a look not read, a row without an answer. A hold waits (the careful side): it is never published on a coin."""
+    look that resolved nothing, a look not read, a row without an answer. A hold waits (the careful side): it is never published on a coin.
+    M4 FIX: design = the film's own DESIGN looks (design_look: two, or with the third) - given, the film must also have a settled 'no' on design_changes: a settled
+    'yes' (a thing redrawn between shots) is a 'fail' (the film is not published), a disagreement without its third look or a look not read is a 'hold'. It is a row of its own, NOT in
+    PUBLISH_ROWS (version() hashes that tuple: the door's version must not move). design=None asks nothing of the design: the gate as it was."""
     got = {k: settled(ls, k) for k in PUBLISH_ROWS + (("same_figure",) if figure else ())}
     bad = [k for k, v in got.items() if v is False]
+    if design is not None:
+        dv = settled(design, "design_changes")
+        if dv is True: bad.append("design_changes")
     if bad: return "fail", bad
     read2 = len(ls) >= 2 and ls[0] is not None and ls[1] is not None
     still = [k for k, v in got.items() if v is not True and not (k == "same_figure" and read2 and ls[0].get(k) is None and ls[1].get(k) is None)]          # 'no figure' in both looks is no fault
+    if design is not None and dv is not False: still.append("design_changes")
     return ("hold", still) if still else ("pass", [])
 
 def base_clean(kind, base):
@@ -589,6 +663,63 @@ def picking(marks):
     m5 = marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0]
     m7 = marks["M7"][1] > 0 and BAR["M7"][1] * marks["M7"][0] >= BAR["M7"][0] * marks["M7"][1]
     return "pass" if m5 and m7 else "fail"
+
+# ---- THE DESIGN MARKS AND THE DOOR'S READER (M4 FIX) ---------------------------------------------------------------------------------------------------
+def design_marks(top_ls, plant_ls, clean_ls):
+    """What the design run's looks COUNT as (settled(): both looks, or two of three): the changed-design tops settled 'yes' of those asked, the plants settled 'yes' of those made, the clean tops
+    settled 'yes' (clean_yes) and settled 'no' of those asked (clean_no). A look not read, or two that differ with no third to settle them, is neither a yes nor a no."""
+    s = lambda ls: settled(ls, "design_changes")
+    return {"design_top": (sum(s(l) is True for l in top_ls), len(top_ls)), "plants": (sum(s(l) is True for l in plant_ls), len(plant_ls)),
+            "clean_yes": sum(s(l) is True for l in clean_ls), "clean_no": (sum(s(l) is False for l in clean_ls), len(clean_ls))}
+
+def design_verdict(marks):
+    """(passed, text) of the design run, by DESIGN_BAR: the changed-design top settled 'yes' (1 of 1), at least 2 of the 3 plants settled 'yes', and NO clean top settled 'yes' - a void look counts
+    against: the 6 clean tops must each be a settled 'no'. A mark that was not asked (too few films) fails."""
+    b = DESIGN_BAR; (t0, t1), (p0, p1), (c0, c1) = marks["design_top"], marks["plants"], marks["clean_no"]
+    ok = t1 >= b["design_top"][1] and t0 >= b["design_top"][0] and p1 >= b["plants"][1] and p0 >= b["plants"][0] and marks["clean_yes"] <= b["clean_yes"] and c1 >= b["clean_no"][1] and c0 >= b["clean_no"][0]
+    return ok, {"design_top": f"{t0}/{t1}", "plants": f"{p0}/{p1}", "clean": f"{marks['clean_yes']} said yes, {c0}/{c1} settled no"}
+
+def door_marks(ev):
+    """(m1res, marks) read BACK from a door row's own evidence text, as verdict() reads them; None when any of the eight cannot be read (never a guess). The row keeps its marks as text only."""
+    t = ev.get("marks") if isinstance(ev, dict) else None
+    if not isinstance(t, dict): return None
+    g = lambda k, pat: re.match(pat, str(t.get(k) or ""))
+    m = [g("M1", r"(\d+)/(\d+)$"), g("M2", r"(\d+)/(\d+)$"), g("M3", r"(\d+)/(\d+) planted, (\d+) left out: base not clean, (\d+)/(\d+) clean"), g("M4", r"(\d+)/(\d+) tops, (\d+)/(\d+) figure, (\d+)/(\d+) design"),
+         g("M5", r"(\d+)/(\d+) \((\d+) readable\)"), g("M6", r"(\d+)/(\d+) pairs to the pro, (\d+) to ours, (\d+)/(\d+) orders agree"), g("M7", r"(\d+)/(\d+) tops above flops"), g("M8", r"(\d+)/(\d+) first-shown chosen")]
+    if not all(m): return None
+    n = lambda x, *i: tuple(int(x.group(j)) for j in i)
+    return n(m[0], 1, 2), {"M2": n(m[1], 1, 2), "M3_planted": n(m[2], 1, 2), "M3_left_out": int(m[2].group(3)), "M3_clean": n(m[2], 4, 5), "M4_tops": n(m[3], 1, 2), "M4_figure": n(m[3], 3, 4),
+                           "M4_design": n(m[3], 5, 6), "M5": n(m[4], 1, 2), "M5_readable": (int(m[4].group(3)), int(m[4].group(2))), "M6_pro": n(m[5], 1, 2), "M6_ours": int(m[5].group(3)),
+                           "M6_agree": n(m[5], 4, 5), "M7": n(m[6], 1, 2), "M8": n(m[7], 1, 2)}
+
+def door_minus_design(ev):
+    """Would the door row's marks pass with the design PART of M4 read from the design row instead of from this row? verdict() itself, on the marks read back from the row's text (door_marks), with
+    M4's design part set to its own bar: every other mark - M1, M2, M3, M4's tops and figure, M6, M8 - must stand as the row says. False when the row cannot be read."""
+    r = door_marks(ev)
+    if r is None: return False
+    return verdict(r[0], dict(r[1], M4_design=BAR["M4_design"]))[0]
+
+def _ev(r):
+    try: return json.loads(str((r or {}).get("evidence") or "{}"))
+    except (TypeError, ValueError): return {}
+
+def design_ready(rows, form="D"):
+    """(ok, why): THE DOOR as the M4 fix reads it - the newest door row of the form (episode JUDGE-<form>) is of the judge's CURRENT version() and passes (or fails on M4's design part alone, door_minus_design)
+    AND the newest design row (DESIGN_FEATURE, episode JUDGE-<form>-design) passed, for this very door version and this very design_version(). `rows` = the Feature_Ledger rows. The caller
+    (publicdoor.judge_ready, on the stage 1 branch) asks this after its own checks: DUET/M4_CALLER_PATCH_19DEC.diff."""
+    pick = lambda feature, ep: [r for r in rows if r.get("stage") == STAGE and r.get("feature") == feature and str(r.get("episode_id") or "") == ep]
+    word = lambda r: str(r.get("status") or "").strip().lower()
+    dr = pick(FEATURE, f"JUDGE-{form}")
+    if not dr: return False, f"the film judge is not calibrated for form {form} yet"
+    v = version()
+    if str(_ev(dr[-1]).get("version") or "") != v: return False, "the film judge changed since its last calibration"
+    if word(dr[-1]) != "pass" and not door_minus_design(_ev(dr[-1])): return False, "the film judge's newest calibration did not pass"
+    ds = pick(DESIGN_FEATURE, f"JUDGE-{form}-design")
+    if not ds: return False, "the design look is not proven yet"
+    if word(ds[-1]) != "pass": return False, "the design look's newest proof did not pass"
+    e = _ev(ds[-1])
+    if str(e.get("door_version") or "") != v or str(e.get("design_version") or "") != design_version(): return False, "the film judge's design look changed since its proof"
+    return True, f"the film judge is calibrated ({v}) and its design look is proven ({design_version()})"
 
 # ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------
 def write_row(form, status, mark, marks_text, rupees, why="", picking="fail", **extra):
@@ -852,6 +983,131 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
 def _tell_ret(row, looked=0):
     _tell(row, looked); return row
 
+# ---- THE DESIGN-ONLY RUN (M4 FIX) ----------------------------------------------------------------------------------------------------------------------
+def write_design_row(form, status, marks_text, rupees, why="", **extra):
+    """THE DESIGN ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>-design', stage 'public_door', feature DESIGN_FEATURE, status 'pass'|'fail', evidence JSON, promise '']. The evidence names the design
+    version AND the door version it was proven beside (design_ready reads both). One row a run."""
+    ev = {"form": form, "design_version": design_version(), "door_version": version(), "model": _model(), "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", "")}
+    if why: ev["why"] = str(why)[:160]
+    ev.update(extra)
+    row = {"ts": iso(), "episode_id": f"JUDGE-{form}-design", "stage": STAGE, "feature": DESIGN_FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    store().append("Feature_Ledger", [row]); return row
+
+def _stop_design(form, why, rupees=0.0, **extra):
+    log(f"film judge: the design run stopped - {why}", "WARN"); return write_design_row(form, "fail", {}, rupees, why, **extra)
+
+def _tell_design(row, looked=0):
+    ev = json.loads(row["evidence"])
+    door = ""
+    if row["status"] == "pass":          # what both rows say now: the door is open only when the door row and this design row stand together (design_ready)
+        ok, why = design_ready(store().rows("Feature_Ledger"), str(ev.get("form") or "D")); door = " Both rows stand: the door is open." if ok else f" The door is still shut: {why}."
+    text = (f"The film judge's design look was checked: it passed.{door}" if row["status"] == "pass"
+            else f"The film judge's design look was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does." if looked
+            else f"The film judge's design look was not checked: {ev.get('why')}. Nothing new is made or posted until it is.")
+    try:
+        from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"], dedupe_key=f"advisor|{row['episode_id']}|{ev.get('run') or row['ts']}")
+    except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
+    return row
+
+def calibrate_design(form="D", work=None):
+    """THE DESIGN-ONLY RUN: the design look alone, ONCE, for the door row already written at THIS version(). Stops before any paid call (a row 'fail' with its why) when: there is no door row of this form
+    at the judge's current version, or that row fails on more than M4's design part (the design proof alone could not open the door); the set has no changed-design top; a banked clip a plant is made on is
+    missing; the money door says no (asked for min(run_bound(), DESIGN_MOST_INR)); or the priced set and the last look's worst case do not fit that bound. Then: the changed-design top (its first LONG_SECONDS
+    seconds), the tops (the clean half: SECONDS) and the 3 DESIGN_PLANTS, each looked at twice by the design look, one third look where the two differ; the marks and the verdict by DESIGN_BAR. Before every
+    call the money so far + the most one more call can cost is held to the bound, and after LOOKS_BEFORE_PRICE calls the measured price x the calls left too - the door's own two stops, the same words. One row."""
+    from whatifs import governor as G
+    js = load_set(); tops, dtops = js["tops"], js.get("design_tops", [])
+    if not tops or not dtops: return _tell_design(_stop_design(form, "the set has no top or no changed-design top"))
+    dr = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FEATURE and str(r.get("episode_id") or "") == f"JUDGE-{form}"]
+    if not dr: return _tell_design(_stop_design(form, "no door row of this form: the design proof alone would not open the door"))
+    ev0 = _ev(dr[-1])
+    if str(ev0.get("version") or "") != version(): return _tell_design(_stop_design(form, "the door row is of another version of the judge than this one"))
+    if str(dr[-1].get("status") or "").strip().lower() != "pass" and not door_minus_design(ev0): return _tell_design(_stop_design(form, "the door row fails on more than M4's design part"))
+    try: clips = dict(bases())
+    except ValueError as e: return _tell_design(_stop_design(form, f"bases: {e}"))
+    if {n for _k, a, b in DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell_design(_stop_design(form, "bases: a banked clip a design plant is made on is missing"))
+    most = min(run_bound(), DESIGN_MOST_INR)
+    ok, why = G.extras_allowed(most, kind="extra")
+    if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
+        log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
+        return _tell_design(_stop_design(form, "the money door said no"))
+    work = work or tempfile.mkdtemp(prefix="judge_design_"); os.makedirs(work, exist_ok=True)
+    tally = {"spent": 0.0, "calls": 0}
+    try:
+        with cost_mark(COST_MARK): return _tell_design(_design_paid(form, js, tops, dtops, clips, work, most, tally), tally["calls"])
+    except Exception as e:
+        log(f"film judge: the design run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the design run broke (the reason is in the run log)")
+        return _tell_design(_stop_design(form, f"the run broke: {type(e).__name__}", tally["spent"]), tally["calls"])
+
+def _design_paid(form, js, tops, dtops, clips, work, most, tally):
+    """The paid part of calibrate_design (after the free stops and the money door). Returns THE DESIGN ROW. The two money stops are the door's own (_paid_run's ask), kept word for word."""
+    from whatifs import stranger as ST
+    spent, calls, dearest = 0.0, 0, 0.0
+    plan_calls, t0 = None, _started()
+    first = {"address": [], "file": []}          # the first 3 looks of each road: all three void = Google refuses that road, and the run stops there
+    class _Money(Exception): pass
+    class _Void(Exception): pass
+    class _Time(Exception): pass
+    class _Unread(Exception): pass
+    unread = 0
+    def ask(src, secs, what):
+        """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far if that was more) stays within the bound
+        (most), else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed: it counts _worst_inr, the safe side, before the one more try is weighed."""
+        nonlocal spent, calls, dearest, unread
+        for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
+            if spent + max(_worst_inr(secs), dearest) > most:
+                raise _Money(f"the most one more look can cost would take the run past Rs {most:.0f} - stopped before {what}")
+            if _try: _wait(RETRY_WAIT_S)          # only before the one more try; the clock below is read after the wait
+            if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
+            _VOID["why"] = ""; a = design_look(src, secs); c = _spent_inr()
+            if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
+            spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
+            if a is not None or _VOID["why"] not in ("transport", "lost"): break
+        unread = 0 if a is not None else unread + (_VOID["why"] == "unread")
+        if unread >= UNREAD_STOP: raise _Unread()          # Google DID read the road - it is our reading of its answers that fails
+        road = "file" if os.path.isfile(str(src)) else "address"
+        if len(first[road]) < 3:
+            first[road].append(a)
+            if len(first[road]) == 3 and all(x is None for x in first[road]): raise _Void(road)
+        if plan_calls is not None and calls >= LOOKS_BEFORE_PRICE and spent + (spent / calls) * max(0, plan_calls - calls) > most:
+            raise _Money(f"the measured price of {calls} calls would take the run past Rs {most:.0f} - stopped after {what}")
+        return a
+    small = {}          # the plants are made on the SMALL copy of each banked clip, as the door's plants are
+    for name in sorted({n for _k, a, b in DESIGN_PLANTS for n in (a, b)}): small[name] = os.path.join(work, f"{name}.mp4"); ST.small_copy(clips[name], small[name])
+    plants = [(k, design_plant(small[a], small[b], k, os.path.join(work, f"dplant{i}_{k}.mp4"))) for i, (k, a, b) in enumerate(DESIGN_PLANTS)]
+    plen = [_duration(p) for _k, p in plants]          # every copy read BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
+    films = {t["id"]: SECONDS for t in tops}; films.update({t["id"]: LONG_SECONDS for t in dtops})          # the clean half first, then the changed design
+    spare = max(0.0, _worst_inr(LONG_SECONDS))          # the last look may be the changed-design top's: the most it can cost, kept in hand beyond its price
+    plan = size_design(most, _look_inr(), spare, tops=len(tops), design=len(dtops), plants=len(plants))
+    if plan is None:          # the room is the month's figure: the private run log only
+        log(f"film judge: the design set does not fit the bound of Rs {most:.0f} (a look is priced Rs {_look_inr():.2f}, Rs {spare:.2f} kept to spare for the last look): nothing is bought", "WARN",
+            public="film judge: the design set was not sized (the figures are in the run log)")
+        return _stop_design(form, "money: the design set does not fit the room")
+    log(f"film judge: the design set is sized - {plan['singles']} looks and {plan['thirds']} third looks at most, priced Rs {plan['priced']:.2f} (and Rs {spare:.2f} to spare for the last look) in a bound of Rs {most:.0f}",
+        public="film judge: the design set is sized (its figures are in the run log)")
+    plan_calls = plan["singles"] + plan["thirds"]          # the third looks are priced inside the bound from the first look on
+    try:
+        runs = [{"addr": {i: ask(address(i), secs, f"pass {p + 1}, the tops") for i, secs in films.items()},
+                 "plants": {i: ask(pth, plen[i], f"pass {p + 1}, the plants") for i, (_k, pth) in enumerate(plants)}} for p in (0, 1)]          # the whole first pass before any of the second
+        ls_of = {i: [runs[0]["addr"][i], runs[1]["addr"][i]] for i in films}; pl_of = {i: [runs[0]["plants"][i], runs[1]["plants"][i]] for i in range(len(plants))}
+        third = [(ls_of[i], address(i), films[i]) for i in films if third_due(ls_of[i], THIRD_FIELDS["design"])] + [(pl_of[i], plants[i][1], plen[i]) for i in pl_of if third_due(pl_of[i], THIRD_FIELDS["design"])]
+        plan_calls = calls + len(third)          # what is left to buy is known now: the plan is no longer the most
+        for ls, src, secs in third: ls.append(ask(src, secs, "the third looks"))
+    except _Money as why: return _stop_design(form, f"money: {why} ({calls} looks made)", spent)
+    except _Time as why: return _stop_design(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made)", spent)
+    except _Unread: return _stop_design(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent)
+    except _Void as v: return _stop_design(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent)
+    said = lambda ls: "; ".join(("third look: " if n == 2 else f"pass {n + 1}: ") + ("void" if a is None else f"{'yes' if a['design_changes'] else 'no'} ({' '.join(scrub(str(a.get('why') or '')).split())[:KEPT_WHY]})") for n, a in enumerate(ls))
+    for i in films: log(f"film judge: kept design {i}{' (the changed design)' if i in {t['id'] for t in dtops} else ' (a clean top)'}: {said(ls_of[i])}", public="film judge: the design answers of a top are kept (in the run log)")
+    for i, (k, _p) in enumerate(plants): log(f"film judge: kept design plant {i} ({k} on {DESIGN_PLANTS[i][1]}, {DESIGN_PLANTS[i][2]}): {said(pl_of[i])}", public="film judge: the design answers of a plant are kept (in the run log)")
+    marks = design_marks([ls_of[t["id"]] for t in dtops], [pl_of[i] for i in sorted(pl_of)], [ls_of[t["id"]] for t in tops]); passed, text = design_verdict(marks)
+    return write_design_row(form, "pass" if passed else "fail", text, spent, looks=calls)
+
+def _cli(argv):
+    """python -m whatifs.filmjudge calibrate [form [mode]]: mode 'design' = the design-only run (calibrate_design); any other mode, or none, the whole door as ever."""
+    form = argv[2] if len(argv) > 2 and argv[2] else "D"
+    return calibrate_design(form) if len(argv) > 3 and argv[3] == "design" else calibrate(form)
+
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     import signal
     from whatifs.cli import _on_stop
@@ -860,7 +1116,7 @@ if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     code = 2
     try:
         if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
-            row = calibrate(sys.argv[2] if len(sys.argv) > 2 else "D"); code = 0 if row["status"] == "pass" else 1
+            row = _cli(sys.argv); code = 0 if row["status"] == "pass" else 1
             log(f"film judge: the row's evidence: {row['evidence']}", public="film judge: the row is in the ledger (its evidence is in the run log)")      # R5: the Actions log is public
             print(row["status"], json.loads(row["evidence"]).get("run", ""))
         else: print("usage: python -m whatifs.filmjudge calibrate [form]")
