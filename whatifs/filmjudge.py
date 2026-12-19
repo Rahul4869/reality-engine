@@ -21,7 +21,8 @@ SCENE_T = 0.30             # ffmpeg's scene score above which two frames are two
 M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")      # the gates the design gives EACH top's own value for (5.1); the rest are a range only
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
-       "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10)}
+       "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10),
+       "M7": (7, 8)}      # M7 (JOB 33 Y1): the tops above the KNOWN FLOPS, as a share - the rate of M5's 7 of 8, typed on 19 Dec before any kept line was read; never fitted
 MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
@@ -286,7 +287,7 @@ def _mean(xs):
     return sum(xs) / len(xs)
 
 def judge_marks(S_):
-    """Marks M2 to M6 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
+    """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
     "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look])], "clean": [(m, [look, look])]}. A void look is never a pass and never a count."""
     out = {}
     ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
@@ -322,22 +323,28 @@ def judge_marks(S_):
     films = [ls for t in tops.values() for ls in [t["a"]]] + [o["a"] for o in ours.values()]
     both = [ls for ls in films if ok(ls)]
     out["M6_agree"] = (sum(1 for ls in both if mark is not None and (ls[0]["score"] >= mark) == (ls[1]["score"] >= mark)), len(films))
+    # M7 (JOB 33 Y1, the help desk's ruling): every top above every KNOWN FLOP - the flop of each pair - by the means of the two runs. A comparison is won when the
+    # top's mean is ABOVE the flop's (a tie loses); a top or a flop not read in both passes loses all its comparisons (as M6 counts 6 x len(ours)): 6 x 8 = 48.
+    flops = [f for _h, f in S_["pairs"]]; fm = {f: _mean([a["score"] for a in reads[f]]) for f in flops if ok(reads.get(f, [None]))}
+    out["M7"] = (sum(1 for t in tm.values() for f in flops if f in fm and t > fm[f]), sum(1 for t in tops.values() if not t.get("design")) * len(flops))
     return out
 
 def verdict(m1res, marks):
     """pass / fail and the printed 'k/n' of every mark. The run PASSES only if every runnable mark passes; a mark that could not be read fails."""
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
-    share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are
+    share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are; M7: (7, 8) - 42 of 48
     ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
           "M3": share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
           "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
           "M5": marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0],
           "M6": marks["mark"] is not None and marks["M6_order"][1] > 0 and marks["M6_order"][0] == marks["M6_order"][1]
-                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1]}
+                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1],
+          "M7": share("M7", BAR["M7"])}
     text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean",
             "M4": f"{marks['M4_tops'][0]}/{marks['M4_tops'][1]} tops, {marks['M4_figure'][0]}/{marks['M4_figure'][1]} figure, {marks['M4_design'][0]}/{marks['M4_design'][1]} design",
-            "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)", "M6": f"{marks['M6_order'][0]}/{marks['M6_order'][1]} order, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} agree"}
+            "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)", "M6": f"{marks['M6_order'][0]}/{marks['M6_order'][1]} order, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} agree",
+            "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops"}
     return all(ok.values()), text
 
 # ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------

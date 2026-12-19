@@ -101,7 +101,7 @@ def test_the_row_has_exactly_the_agreed_form(monkeypatch, tmp_path):
     assert list(row) == ["ts", "episode_id", "stage", "feature", "status", "evidence", "promise"] == core.TABS["Feature_Ledger"]
     assert row["episode_id"] == "JUDGE-D" and row["stage"] == "public_door" and row["feature"] == "judge_calibrated" and row["status"] in ("pass", "fail") and row["promise"] == ""
     ev = json.loads(row["evidence"]); assert set(ev) >= {"form", "version", "mark", "marks", "rupees", "run"} and ev["form"] == "D" and ev["version"] == FJ.version()
-    assert set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6"}
+    assert set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6", "M7"}
 
 def test_no_start_while_a_top_has_no_recorded_numbers(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path, recorded=False); row = rig.run(); ev = json.loads(row["evidence"])
@@ -518,3 +518,40 @@ def test_a_void_look_of_the_run_names_our_film_and_its_road_in_the_private_line_
     assert out.count("film judge: a look failed - void (unread); the reason is in the run log") == 4 and "SH2026" not in out and "plant5" not in out and "by file" not in out, out
     assert [m for m in logged if m.startswith("film judge: kept ours SH202612150001: ") and m.endswith("pass 1: void; pass 2: void; why: void | void")]
     assert [m for m in logged if m.startswith("film judge: kept plant 5 (fade on SH202612150001): ") and "pass 1: void; pass 2: void" in m]
+
+# ---- JOB 33 Y1: M7, the tops above the KNOWN FLOPS (the help desk's ruling on the design note, typed before any run reads anything) --------------------
+def _S7(tops, flops, design=(0.0, 0.0), hit=(1.0, 1.0)):
+    """A set for judge_marks: tops and flops = one (pass 1, pass 2) pair of scores a film, None = that pass was not read; one changed-design top; one pair a flop."""
+    two = lambda sc: [None if x is None else FJ._clean(_ans(x)) for x in sc]
+    S_ = {"tops": {f"top{i}": {"a": two(sc)} for i, sc in enumerate(tops)}, "pairs": [(f"hit{i}", f"flop{i}") for i in range(len(flops))],
+          "reads": {}, "ours": {}, "planted": [], "clean": []}
+    S_["tops"]["design"] = {"a": two(design), "design": True}
+    for i, sc in enumerate(flops): S_["reads"][f"hit{i}"] = two(hit); S_["reads"][f"flop{i}"] = two(sc)
+    return S_
+
+def test_m7_counts_every_top_above_every_known_flop():
+    """M7: every non-design top read in both passes against every FLOP of the pairs read in both passes, by the two runs' mean scores. A comparison is won when
+    the top's mean is ABOVE the flop's (a tie loses); a top or a flop not read in both passes loses all its comparisons; the count is (won, 6 x 8 = 48)."""
+    T, F = [(8.0, 8.0)] * 6, [(3.0, 3.0)] * 8; m7 = lambda t, f, **k: FJ.judge_marks(_S7(t, f, **k))["M7"]
+    assert m7(T, F) == (48, 48) and m7(T, F, design=(0.0, 0.0), hit=(0.0, 0.0)) == (48, 48)          # the changed-design top and the pairs' hits are no part of it
+    assert m7(T, F[:7] + [(8.0, 8.0)]) == (42, 48) and m7(T, F[:7] + [(9.5, 9.5)]) == (42, 48)      # a flop level with the tops loses its six, as one above them
+    assert m7(T[:5] + [(9.0, 7.0)], F[:7] + [(8.0, 8.0)]) == (42, 48)                               # the MEANS of the two runs: 9 and 7 is 8, level with the flop's 8
+    assert m7(T[:5] + [(9.0, 8.0)], F[:7] + [(8.0, 8.0)]) == (43, 48)                               # 8.5 is above 8: that one top wins it
+    assert m7(T[:5] + [(8.0, None)], F) == (40, 48) and m7(T[:4] + [(None, None), (8.0, None)], F) == (32, 48)          # a top not read in both passes loses its eight
+    assert m7(T, F[:7] + [(3.0, None)]) == (42, 48) and m7(T, F[:6] + [(None, 3.0), (None, None)]) == (36, 48)          # a flop not read in both passes loses its six
+    assert m7([(8.0, 8.0)] * 6, [(7.0, 9.0)] * 8) == (0, 48) and m7([], F) == (0, 0)
+
+def test_the_door_needs_seven_in_eight_of_the_tops_above_the_flops(monkeypatch, tmp_path):
+    """BAR['M7'] = (7, 8) as a share, the rate of M5's 7 of 8, typed before any kept line is read: 42 of 48 passes, 41 fails. The row prints 'k/48 tops above flops'."""
+    assert FJ.BAR["M7"] == (7, 8)
+    rig = Rig(monkeypatch, tmp_path); got = {}; real = FJ.judge_marks
+    monkeypatch.setattr(FJ, "judge_marks", lambda s: got.setdefault("m", real(s)))
+    row = rig.run(); ev = json.loads(row["evidence"]); m = got["m"]
+    assert row["status"] == "pass" and m["M7"] == (48, 48) and ev["marks"]["M7"] == "48/48 tops above flops", ev
+    r1 = (6, 6, [])
+    assert FJ.verdict(r1, dict(m, M7=(42, 48)))[0] is True and FJ.verdict(r1, dict(m, M7=(41, 48)))[0] is False and FJ.verdict(r1, dict(m, M7=(0, 0)))[0] is False
+    assert FJ.verdict(r1, dict(m, M7=(41, 48)))[1]["M7"] == "41/48 tops above flops"
+    monkeypatch.setattr(FJ, "judge_marks", real); core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); flops = [p["flop"] for p in rig.js["pairs"]]
+    for f in flops[:2]: rig.script[f] = _ans(8.0)          # two known flops level with the tops: 12 of the 48 comparisons are lost
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["marks"]["M6"].startswith("18/18 order"), ev          # above our rejected films is not above the flops
