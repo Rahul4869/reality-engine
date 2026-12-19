@@ -301,3 +301,85 @@ def test_j4_a_file_mend_shows_the_look_every_picture_and_makes_again_only_a_pict
     with pytest.raises(_Captions): SH.make(sc_, SH.voice(sc_, ep, wd), pl, ep, wd, redo={i: SH.PICTURE_MOVES})
     assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}|file", f"{ep}|{i}|file|look"], ev      # picture 1's clip is paid and kept: named, never made again
     assert ("look", len(_own(pl))) in ev and [e[1] for e in ev if e[0] == "clip"] == [i], ev           # the look saw every picture of the Short; one clip bought
+
+
+# ---- item 2: a Short kept ONLY because a look could not run is looked at again at later ticks (at most 3 tries, each through the money door) -------
+from whatifs import contract as CON, publish as PUB, specials as SPC, stranger as STRG
+
+VOID = "could not look: the stranger's answer could not be read"
+FILE_ROWS = ("short_moving", "short_first", "short_sound", "short_variety", "short_stranger")
+SCRIPT_ROWS = ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche")
+
+
+def _kept_short(monkeypatch, setting, sid, odd=None, status="HELD (short_stranger)"):
+    """A made Short kept by the release rule: its film in his Drive (stand-in), both gates on the ledger - every row PASS but `odd` {check: (status,
+    evidence)}. The stranger's eye is driven by the test (M.ask_video); returns the list of its calls."""
+    from tests.test_v12_owner import _short8
+    setting("SHORT_EYE_ON", "TRUE"); _short8(monkeypatch, setting, sid=sid)
+    odd = {"short_stranger": (CON.NA, VOID)} if odd is None else odd
+    t = core.iso(core.now_utc() - dt.timedelta(days=1))
+    core.store().update("Specials", "id", sid, {"status": status, "made": t, "ts": t, "file": f"drive:f{sid}", "premise": "You wake up at noon", "sec": "30", "steps": "{}",
+                                                "script": "You wake up at noon."})
+    core.store().append("Feature_Ledger", [{"ts": t, "episode_id": sid, "stage": stg, "feature": f, "status": (odd.get(f) or (CON.PASS, "ok"))[0], "evidence": (odd.get(f) or (CON.PASS, "ok"))[1], "promise": ""}
+                                           for stg, names in (("short", SCRIPT_ROWS), ("short_file", FILE_ROWS)) for f in names])
+    monkeypatch.setattr(PUB, "drive_download", lambda fid, path: (open(path, "wb").write(b"film"), path)[1])
+    calls = []; monkeypatch.setattr(M, "ask_video", lambda *a, **k: (calls.append(a[2]), k.get("fake"))[1])      # the stranger's fake answer: it understood the film
+    return calls
+
+def _steps(sid): return json.loads(next(r for r in core.store().rows("Specials") if r["id"] == sid).get("steps") or "{}")
+def _status(sid): return next(r for r in core.store().rows("Specials") if r["id"] == sid)["status"]
+
+def test_item2_a_short_kept_only_because_the_stranger_could_not_look_is_looked_at_again_and_handed_over(monkeypatch, setting):
+    """BROKEN (19 Dec): the stranger looked again only inside the making job (30 s, 90 s); kept for a look that could not run, a Short was kept for ever."""
+    sid = "SH209912190901"; calls = _kept_short(monkeypatch, setting, sid)
+    assert SH.relook() == [sid] and len(calls) == 1, calls                                                  # one look, at the next tick
+    assert _status(sid) == "AWAITING_APPROVAL" and _steps(sid)["relook"]["tries"] == 1, (_status(sid), _steps(sid))      # handed over on the road of every checked Short
+    rows = [r for r in core.store().rows("Feature_Ledger") if r["episode_id"] == sid and r["feature"] == "short_stranger"]
+    assert [r["status"] for r in rows] == [CON.NA, CON.PASS], rows                                          # the look's row written again: it passed
+    assert SH.relook() == [] and len(calls) == 1                                                            # handed over: never looked at again
+
+def test_item2_after_three_void_tries_it_stays_kept_and_each_try_waits_its_hours(monkeypatch, setting):
+    sid = "SH209912190902"; calls = _kept_short(monkeypatch, setting, sid)
+    monkeypatch.setattr(M, "ask_video", lambda *a, **k: calls.append(a[2]))                              # the look keeps failing (no answer)
+    t0 = core.now_utc()
+    for n in range(1, 6):
+        SH.relook(now=t0 + dt.timedelta(hours=SH.RELOOK_GAP_H * (n - 1)))
+        SH.relook(now=t0 + dt.timedelta(hours=SH.RELOOK_GAP_H * (n - 1) + 1))                              # a tick inside the gap: no look
+        assert len(calls) == min(n, SH.RELOOK_TRIES) and _steps(sid)["relook"]["tries"] == min(n, SH.RELOOK_TRIES), (n, calls, _steps(sid))
+    assert SH.RELOOK_TRIES == 3 and _status(sid) == "HELD (short_stranger)"                              # then kept, as before
+
+@pytest.mark.parametrize("odd", [{"short_stranger": (CON.NA, VOID), "short_moving": (CON.FAIL, "nothing changes at 3 s")},
+                                 {"short_stranger": (CON.NA, VOID), "short_sound": (CON.WAIVED, "waived by the owner (late)")},
+                                 {"short_stranger": (CON.NA, VOID), "short_plain": (CON.NA, "the seat is switched off")}])
+def test_item2_a_short_kept_for_a_fail_or_anything_but_a_look_is_never_looked_at_again(monkeypatch, setting, odd):
+    sid = "SH209912190903"; calls = _kept_short(monkeypatch, setting, sid, odd=odd)
+    assert SH.relook() == [] and calls == [] and _steps(sid) == {} and _status(sid) == "HELD (short_stranger)"
+
+def test_item2_a_file_held_short_is_never_looked_at_again(monkeypatch, setting):
+    sid = "SH209912190904"; calls = _kept_short(monkeypatch, setting, sid, status="FILE_HELD (short_moving)")
+    assert SH.relook() == [] and calls == []
+
+def test_item2_each_try_goes_through_the_money_door_and_a_shut_door_spends_no_try(monkeypatch, setting):
+    sid = "SH209912190905"; calls = _kept_short(monkeypatch, setting, sid); asked = []
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (False, "Rs 0 left"))[1])
+    assert SH.relook() == [] and calls == [] and _steps(sid) == {} and asked == [STRG.inr(30.0)], asked      # the stranger's one call on its 30 s, asked first
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    assert SH.relook() == [sid] and len(calls) == 1 and len(asked) == 2
+
+def test_item2_every_tick_asks_for_the_looks_again_unless_the_cell_is_false(monkeypatch, setting):
+    import inspect
+    assert "SH2.relook()" in inspect.getsource(SPC.ready_sweep)
+    sid = "SH209912190906"; calls = _kept_short(monkeypatch, setting, sid); setting("SHORT_RELOOK_ON", "FALSE")
+    SPC.ready_sweep(); assert calls == [] and _status(sid) == "HELD (short_stranger)"                     # FALSE: kept, as before
+    setting("SHORT_RELOOK_ON", "TRUE"); SPC.ready_sweep(); assert len(calls) == 1 and _status(sid) == "AWAITING_APPROVAL", (calls, _status(sid))
+
+def test_item2_a_look_bar_that_could_not_look_is_asked_again_through_its_own_session(monkeypatch, setting):
+    from whatifs.org import look as LOOK
+    from whatifs.org.runner import Out
+    sid = "SH209912190907"; calls = _kept_short(monkeypatch, setting, sid, odd={"short_stranger": (CON.PASS, "A stranger who saw only the film: ok"), "short_variety": (CON.PASS, "ok")}, status="HELD (short_look)")
+    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_look", "status": CON.NA, "evidence": "void by its canary", "promise": ""}])
+    seen, asked = [], []
+    monkeypatch.setattr(LOOK, "on", lambda: True); monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(LOOK, "run", lambda b, ep, master, out, kind, fixed="": (seen.append((ep, kind, os.path.isfile(master))), Out(output={"status": "pass", "why": "7 of 8 look points"}, memo_actions={}, measures={}))[1])
+    assert SH.relook() == [sid] and seen == [(sid, "short", True)] and calls == [], (seen, calls)          # the look bar alone, on the film from Drive; the stranger had passed
+    assert asked == [SH.S("LOOK_EST_INR", float)] and _status(sid) == "AWAITING_APPROVAL", (asked, _status(sid))

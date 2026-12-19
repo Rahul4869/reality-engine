@@ -2369,14 +2369,96 @@ def _not_checked(gates):
     PASS (void, not run, waived or failed). K2 (MEND list, review 3): a row `contract.run` wrote as NOT PART OF THIS RUN (part=False: the check does not
     belong to the format, its own switch is off, S3's one continuous move, the look bar with no kit filed) is no check of this Short; every other row
     that is not PASS - COULD NOT LOOK (a gate or tool that did not run, a void judge, a kit filed but unread, a waived row) or FAIL - keeps it."""
-    from whatifs import contract as CON
     gs = list(gates or ()) + [None] * max(0, 2 - len(list(gates or ())))
     gone = [n for n, x in zip(GATE_NAMES, gs) if not isinstance(x, dict) or not (x.get("rows") or [])]
     if gone: return "not every gate of the Short ran: " + " and ".join(gone) + " could not run"      # JOINB J1: the gate that truly did not run, named (specials.held_words says it to him)
     # JOINB J1 (D-a; the desk's ruling): a gate whose every row he switched off (CONTRACT_OFF) RAN - his own switches; it carries no check of the Short and holds nothing
-    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False
-           and not str(r.get("evidence") or "").startswith(("not part of format", CON.RECORD_NOTE))]      # K2: a row written part=False is no check of the Short; ROLES B1: nor a row a format never has, nor a record row ("a record, never a hold")
+    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if _keeps(r)]
     return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""
+
+def _keeps(r):
+    """Does this gate row keep a made Short (_not_checked)? Every row that is not PASS - except a row written part=False (K2: no check of the Short),
+    a row a format never has, and a record row (ROLES B1: "a record, never a hold")."""
+    from whatifs import contract as CON
+    return r.get("status") != CON.PASS and r.get("part", True) is not False and not str(r.get("evidence") or "").startswith(("not part of format", CON.RECORD_NOTE))
+
+# ------------------------------------------------------------------ STAGE 1B item 2 (19 Dec): a Short kept ONLY because a look could not run is looked at again at later ticks
+RELOOK_TRIES = 3                     # the most later ticks a Short kept only for looks that could not run is looked at again, each through the money door; then it stays kept, as before
+RELOOK_GAP_H = 6                     # the least hours between two of them: three tries span half a day, so one outage of the looks' service does not spend them all
+RELOOK_CHECKS = ("short_stranger", "short_look")      # the rows a LOOK writes at the gate of a Short's finished file (the stranger, the look bar); every other row is a measure by code
+GATE_STAGES = ("short", "short_file")                 # the two gates of a Short in Feature_Ledger, in GATE_NAMES order
+
+def _gates_on_record(ep):
+    """The Short's two gates as Feature_Ledger holds them now: the NEWEST row of each check of each gate ({"rows": [...]} per gate, GATE_STAGES order;
+    None for a gate with no row) - what `_not_checked` reads at a later tick."""
+    newest = {}
+    for r in store().rows("Feature_Ledger"):
+        if str(r.get("episode_id")) == str(ep) and r.get("stage") in GATE_STAGES: newest[(r["stage"], r.get("feature"))] = r
+    return tuple(({"rows": rows} if rows else None) for rows in ([r for (s, _f), r in newest.items() if s == st_] for st_ in GATE_STAGES))
+
+def _to_relook(gates):
+    """The checks of a kept Short to look at again: the RELOOK_CHECKS rows that could not look (N/A, part of the run) - only when nothing else keeps it.
+    [] when any row is a FAIL or waived, a gate did not run, or a row outside the two looks keeps it: such a Short is never looked at again."""
+    from whatifs import contract as CON
+    if any(g is None for g in gates): return []
+    keep = [r for g in gates for r in g["rows"] if _keeps(r)]
+    if not keep or any(r.get("status") != CON.NA or r.get("stage") != "short_file" or r.get("feature") not in RELOOK_CHECKS for r in keep): return []
+    return sorted({str(r["feature"]) for r in keep})
+
+def _relook_inr(todo, sec):
+    """The most one re-look of `todo` can cost: the stranger's one call on a film of `sec` seconds (stranger.inr; three minutes when not on record)
+    and one look-bar session (LOOK_EST_INR, the line 'look' of a Short's estimate)."""
+    from whatifs import stranger as STRG
+    return round((STRG.inr(sec or 180.0) if "short_stranger" in todo else 0.0) + (S("LOOK_EST_INR", float) if "short_look" in todo else 0.0), 2)
+
+def relook(now=None):
+    """STAGE 1B item 2: every tick (from specials.ready_sweep) a made Short kept by the release rule ('HELD (<checks>)', specials.kept_status) ONLY because
+    a look could not run - the stranger or the look bar wrote COULD NOT LOOK (_to_relook) - is looked at again: those looks alone, on the finished file
+    from his Drive, through the Short's money door; their rows are written again and the release rule asked again (_not_checked). Clean -> handed over
+    on the road of every checked Short (_route). At most RELOOK_TRIES tries, RELOOK_GAP_H hours apart, counted on its row (Specials column steps:
+    "relook" {tries, at}); then it stays kept, as before. A Short with a FAIL or a waived row, or kept by a check that is not a look, is never looked at
+    again. A shut money door spends no try. Cell SHORT_RELOOK_ON (FALSE = kept, as before). Never raises. Returns the ids handed over."""
+    from whatifs import stranger as STRG, contract as CON, specials as SP
+    if not S("SHORT_RELOOK_ON", bool): return []
+    now = now or now_utc(); st = store(); done = []
+    for r in [x for x in _rows() if _made(x) and str(x.get("status") or "").startswith("HELD (")]:
+        ep = str(r["id"])
+        try:
+            try: steps = json.loads(r.get("steps") or "{}")
+            except ValueError: steps = {}
+            steps = steps if isinstance(steps, dict) else {}; rl = steps.get("relook") if isinstance(steps.get("relook"), dict) else {}
+            tries, last = int(rl.get("tries") or 0), parse_iso(rl.get("at"))
+            if tries >= RELOOK_TRIES or (last and now - last < dt.timedelta(hours=RELOOK_GAP_H)): continue
+            gates = _gates_on_record(ep); todo = _to_relook(gates)
+            if not todo: continue
+            est = _relook_inr(todo, float(r.get("sec") or 0)); ok, why = _budget_ok(est)
+            if not ok: log(f"Short {ep}: kept because a look could not run - not looked at again this tick: the month's money refused Rs {est:.2f} ({why})", "WARN", ep); continue
+            steps["relook"] = {"tries": tries + 1, "at": iso(now)}; st.update("Specials", "id", ep, {"steps": json.dumps(steps, separators=(",", ":"), sort_keys=True)})      # counted BEFORE the look: a crash spends its try
+            wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True); path = os.path.join(wd, f"{ep}.mp4")
+            if not os.path.isfile(path):
+                fid = str(r.get("file") or "").replace("drive:", "")
+                if not fid: raise RuntimeError("its film is not in Drive")
+                from whatifs import publish as PUB
+                PUB.drive_download(fid, path)
+            ctx = {"ep": ep, "short_file": {"path": path}}
+            if "short_stranger" in todo:
+                ctx["stranger"] = STRG.look(path, str(r.get("premise") or r.get("title") or ""), str(r.get("title") or ""), ep, wd, waits=())      # one call: this tick is its try
+                st.update("Specials", "id", ep, {"stranger": STRG.record(r.get("stranger"), "eye", ctx["stranger"])})
+            if "short_look" in todo:
+                from whatifs.org import runner as ORG, look as LOOK
+                ctx["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short"), measure=LOOK.m_run))
+            res = CON.run("short_file", ctx, ep, only=[pr for fid_, stg, pr, _w in CON.FEATURES if stg == "short_file" and fid_ in todo])
+            redone = {x["feature"]: x for x in res["rows"]}
+            gates = (gates[0], {"rows": [redone.get(x.get("feature"), x) for x in gates[1]["rows"]]})
+            left = _not_checked(gates)
+            if left:
+                st.update("Specials", "id", ep, {"status": SP.kept_status(left)})
+                log(f"Short {ep}: looked at again ({tries + 1} of {RELOOK_TRIES}) - still kept: {left}", "WARN", ep); continue
+            reviewed = sum(1 for x in _rows() if x.get("id") != ep and not _unmade(x) and not _kept(x))
+            _route(dict(r, steps=json.dumps(steps)), str(r.get("title") or ""), [l for l in str(r.get("script") or "").split("\n") if l.strip()], None, None, reviewed, now, STRG.seen(res["rows"]))
+            done.append(ep); log(f"Short {ep}: kept because a look could not run - looked at again ({tries + 1} of {RELOOK_TRIES}), every check passed: handed over", "INFO", ep)
+        except Exception as e: log(f"Short {ep}: its look again failed ({scrub(e)[:160]}) - it stays kept", "WARN", ep)
+    return done
 
 def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     """A Short is made and on record; now where it goes. The first SHORTS_REVIEW_FIRST_N wait for the owner's Approve (one message with the film).

@@ -551,6 +551,9 @@ def ready_sweep():
     try:                                                            # LIST D (D6): a checked Short whose hand-over failed is handed over once more (shorts2.hand_again)
         from whatifs import shorts2 as SH2; SH2.hand_again()
     except Exception as e: log(f"the failed hand-overs were not tried again: {scrub(e)[:160]}", "WARN")
+    try:                                                            # STAGE 1B item 2: a Short kept only because a look could not run is looked at again (shorts2.relook)
+        from whatifs import shorts2 as SH2; SH2.relook()
+    except Exception as e: log(f"the Shorts kept for a look that could not run were not looked at again: {scrub(e)[:160]}", "WARN")
     if not S("TWO_SCREENS_ON", bool): return 0
     from whatifs import notify as NT
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
