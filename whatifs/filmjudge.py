@@ -330,14 +330,14 @@ def judge_marks(S_):
     return out
 
 def verdict(m1res, marks):
-    """pass / fail and the printed 'k/n' of every mark. The run PASSES only if every runnable mark passes; a mark that could not be read fails."""
+    """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2, the help desk's ruling): the run PASSES only on M1, M2, M3, M4, M6 and M7 - a mark
+    that could not be read fails. M5 (a channel's hit above the SAME channel's flop) is printed as before and never read here: it is 'picking' (picking())."""
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
     share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are; M7: (7, 8) - 42 of 48
     ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
           "M3": share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
           "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
-          "M5": marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0],
           "M6": marks["mark"] is not None and marks["M6_order"][1] > 0 and marks["M6_order"][0] == marks["M6_order"][1]
                 and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1],
           "M7": share("M7", BAR["M7"])}
@@ -347,12 +347,19 @@ def verdict(m1res, marks):
             "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops"}
     return all(ok.values()), text
 
+def picking(marks):
+    """JOB 33 Y2: M5's own word, for the row's own key 'picking' (picking among good films: a channel's hit above the SAME channel's flop) - 'pass' only when
+    all 8 pairs were readable and BAR['M5'] of them were won, else 'fail'. Never part of the row's status: the door does not read it, and nothing may claim
+    picking until this says 'pass'."""
+    return "pass" if marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0] else "fail"
+
 # ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------
-def write_row(form, status, mark, marks_text, rupees, why="", **extra):
+def write_row(form, status, mark, marks_text, rupees, why="", picking="fail", **extra):
     """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise ''].
-    extra = the run's own counts (ours_found, ours_read, m5_opening_picks), into the evidence as they are."""
+    The status is THE DOOR's (verdict). The evidence's key 'picking' is M5's own word (picking()): 'pass' only when told so, 'fail' on every other row - a run
+    that stopped has not proven it. extra = the run's own counts (ours_found, ours_read, m5_opening_picks), into the evidence as they are."""
     ev = {"form": form, "version": version(), "model": _model(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
-          "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON]}
+          "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON], "picking": "pass" if picking == "pass" else "fail"}
     if why: ev["why"] = str(why)[:160]
     ev.update(extra)
     row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
@@ -535,7 +542,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
     for what, line in kept(set_, based): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
-    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)
+    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, picking=picking(marks), m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)
 
 def _tell_ret(row, looked=0):
     _tell(row, looked); return row
