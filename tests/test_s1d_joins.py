@@ -149,6 +149,19 @@ def test_a_void_look_is_never_a_verdict_and_is_paid_a_bounded_number_of_times(mo
     assert FJ.film_verdict("SHV3", "short")[0] == "pass" and len(seen) == 2
 
 
+def test_a_looks_cost_is_booked_on_the_film_the_live_judge_names(monkeypatch, tmp_path):
+    """JOB 36 item 3 (a): main's look and pair look are ONE call (filmjudge._asked). The live judge names its Short on each (episode=) and _asked hands the
+    name to models._gemini, which books the call's cost row on it. The proving run names no film: then no episode is sent at all."""
+    from whatifs import filmjudge as FJ, models as M
+    sent, good = [], {"opening_act": "yes", "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes", "ends_clean": "yes", "design_changes": "no", "score": 7, "why": "clear"}
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: sent.append(k) or json.dumps({"better": "first", "why": "clear"} if prompt == FJ.PAIR_QUESTION else good))
+    f = make_film(tmp_path / "o.mp4", 6, shot=2); adr = FJ.address("abcdefghijk")
+    assert FJ.look(f, 6, episode="SHE1")["score"] == 7 and FJ.pair_look(f, adr, episode="SHE1")["better"] == "first" and FJ.pair_look(adr, f, episode="SHE1")["better"] == "first"
+    assert [k.get("episode") for k in sent] == ["SHE1"] * 3                                         # a look, and a pair look in both orders: each booked on the Short
+    assert FJ.look(f) and FJ.look(adr) and FJ.pair_look(f, adr) and len(sent) == 6 and all("episode" not in k for k in sent[3:])      # no film named: nothing sent
+
+
 def test_the_judges_two_looks_are_in_a_form_d_shorts_estimate(setting):
     """The one cost model: a form-D Short's estimate carries the film judge's two looks (the form the judge is proven for; the other forms are not judged)."""
     from whatifs import costguard as CG, filmjudge as FJ, stranger as ST

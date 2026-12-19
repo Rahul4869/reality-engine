@@ -257,11 +257,11 @@ def _whose(src):
     if os.path.isfile(str(src)): return f"file {os.path.splitext(os.path.basename(str(src)))[0]}"
     return f"address {str(src).split('v=')[-1][:40]}"
 
-def _asked(src, question, road, fake, clean):
+def _asked(src, question, road, fake, clean, episode=None):
     """ONE call of the model half and the one reading of its answer - a look (src = one film) and a pair look (src = (first, second)) alike. Straight through
     models._gemini, so a failure's own text stays in the private run log. road() = the call's own parts (built after the size check); fake() = the offline
     answer; clean = the reading. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log);
-    _VOID["why"] says why."""
+    _VOID["why"] says why. episode: the film the call's cost row is booked on (the live judge names its Short; the proving run names none)."""
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
@@ -276,7 +276,7 @@ def _asked(src, question, road, fake, clean):
     if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
     all_ = src if isinstance(src, tuple) else (src,); files = [str(x) for x in all_ if os.path.isfile(str(x))]
     if files and sum(os.path.getsize(x) for x in files) + len(SYSTEM) + len(question) > M.INLINE_MAX * 3 // 4: return void("large", f"{' and '.join(os.path.basename(x) for x in files)} is too large to send inline")
-    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road()))
+    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road(), episode=str(episode)) if episode else road())))
     except Exception as e: return void(_transport(e) or ("denied" if _denied(e, len(files) < len(all_)) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
@@ -286,12 +286,12 @@ def _inline(path):
     from whatifs import models as M
     return {"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(path))}}
 
-def look(src, seconds=SECONDS):
+def look(src, seconds=SECONDS, episode=None):
     """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
     LOW resolution, as models.ask_sheet does). ONE question text for both. None = void (_asked)."""
     f = os.path.isfile(str(src))
     return _asked(src, QUESTION, lambda: {"parts": [_inline(src), {"text": QUESTION}], "video": (None, 0, "low")} if f else {"video": (str(src), int(seconds), "low")},
-                  lambda: _fake_answer(src), _clean)
+                  lambda: _fake_answer(src), _clean, episode)
 
 def _pair_clean(a):
     """Of a pair look's answer keep ONE word - 'first' or 'second', read by its first word as a look's fields are - and 120 characters of its reason. None when
@@ -301,13 +301,13 @@ def _pair_clean(a):
     w = _word(a.get("better"))
     return {"better": w, "why": scrub(str(a.get("why") or ""))[:120]} if w in ("first", "second") else None
 
-def pair_look(first, second):
+def pair_look(first, second, episode=None):
     """JOB 35 P2: THE PAIR LOOK - TWO films in ONE request, each named FIRST or SECOND and shown in full at LOW resolution: a file of ours inline, a film of
     theirs by its public address (its first SECONDS seconds - the tops and the pairs are 45-75 s films). One question (PAIR_QUESTION), one answer:
     {"better": "first" | "second", "why"}. Google's own page: the 2.5 models and later take up to 10 videos a request (PLATFORM_FACTS). None = void (_asked)."""
     part = lambda x: _inline(x) if os.path.isfile(str(x)) else {"fileData": {"fileUri": str(x)}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{SECONDS}s"}}
     return _asked((first, second), PAIR_QUESTION, lambda: {"parts": [{"text": "FIRST film:"}, part(first), {"text": "SECOND film:"}, part(second), {"text": PAIR_QUESTION}], "video": (None, 0, "low")},
-                  lambda: _fake_pair(first, second), _pair_clean)
+                  lambda: _fake_pair(first, second), _pair_clean, episode)
 
 def _fake_pair(first, second):
     """Offline only: a steady choice that reads no position - a film of theirs over a file of ours, else by the name alone; the same film in both orders."""
