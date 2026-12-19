@@ -75,3 +75,19 @@ def test_j8_the_dashboard_says_the_months_pass_rate_per_step_from_the_rows(monke
 
 def test_j8_no_short_with_a_step_this_month_says_nothing():
     assert DS._pass_line(dt.datetime(2031, 1, 5, tzinfo=dt.timezone.utc)) == ""
+
+
+# ---- J7: the file mend buys again only the shots short_moving found frozen ----------------------------------------------------------------------
+PLAN = {"shots": [{"i": 0, "src": "picture", "start": 0, "end": 2.5}, {"i": 1, "src": "picture", "start": 2.5, "end": 5.0},
+                  {"i": 2, "src": "same", "of": 1, "start": 5.0, "end": 6.0}, {"i": 3, "src": "picture", "start": 6.0, "end": 9.0},
+                  {"i": 4, "src": "picture", "type": "still", "start": 9.0, "end": 11.0}, {"i": 5, "src": "loop", "start": 11.0, "end": 12.0}]}
+FROZEN = "6 of 24 half seconds of the Short do not move (75% moves; a Short moves in every second): nothing changes at {} s"
+
+def test_j7_the_frozen_seconds_name_the_shots_made_again_and_nothing_else():
+    gf = {"failed": [("short_moving", FROZEN.format("3, 3.5, 5.5"))]}
+    assert SH._file_redo(gf, None, PLAN) == {1: SH.PICTURE_MOVES}, SH._file_redo(gf, None, PLAN)      # 5.5 s is a later view of shot 2's scene: its own shot
+
+def test_j7_a_frozen_second_a_new_clip_cannot_mend_keeps_the_hold_as_before():
+    for at in ("9.5", "11.2"):                                                   # a code-moved still, the free loop
+        assert SH._file_redo({"failed": [("short_moving", FROZEN.format(at))]}, None, PLAN) == {}, at
+    assert SH._file_redo({"failed": [("short_moving", FROZEN.format("3")), ("short_sound", "late")]}, None, PLAN) == {}      # another fault: held, nothing bought (as before)
