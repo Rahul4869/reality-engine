@@ -26,9 +26,9 @@ def test_the_flags_follow_the_plants():
     assert FJ.planted_flag("text", {}, dict(ok, captions_ok=False)) and not FJ.planted_flag("text", {}, ok)
     assert FJ.planted_flag("slate", {}, dict(ok, ends_clean=False)) and not FJ.planted_flag("slate", {}, ok)
     assert FJ.planted_flag("fade", {"fade": True}, ok) and not FJ.planted_flag("fade", {"fade": False}, ok)
-    no_end = dict(ok, ends_clean=False)          # JOB 33 Y4: the model's 'not a clean end' counts toward a fade only on a base whose own end was clean in both looks
-    assert FJ.planted_flag("fade", {"fade": False}, no_end, True) and not FJ.planted_flag("fade", {"fade": False}, no_end, False) and not FJ.planted_flag("fade", {"fade": False}, no_end)
-    assert FJ.planted_flag("fade", {"fade": True}, no_end) and not FJ.planted_flag("fade", {"fade": True}, None, True)
+    no_end = dict(ok, ends_clean=False)          # JOB 35 P4: the CODE's flag alone counts for a fade - the model is not asked to see a one-second end fade, and no look is needed
+    assert FJ.planted_flag("fade", {"fade": True}, None) and FJ.planted_flag("fade", {"fade": True}, no_end) and not FJ.planted_flag("fade", {"fade": False}, no_end)
+    assert not FJ.planted_flag("fade", {"fade": None}, no_end) and not FJ.planted_flag("fade", {}, None) and not FJ.planted_flag("slate", {"fade": True}, None)
     assert FJ.clean_passed(ok) and not FJ.clean_passed(dict(ok, captions_ok=False)) and not FJ.clean_passed(dict(ok, ends_clean=False)) and not FJ.clean_passed(dict(ok, ends_clean=None))      # JOB 33 Y3: a top's address look - no file, no fade
 
 def test_a_base_is_clean_on_the_field_that_flags_its_plant():

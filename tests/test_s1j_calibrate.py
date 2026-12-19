@@ -49,11 +49,16 @@ class Rig:
 
 def rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("feature") == FJ.FEATURE]
 
+def looks_of(js, ours=3, record=0):
+    """The looks of a whole run: two passes at every film by address (the tops, the pairs, the changed design), at each film of ours and at each plant the model
+    is asked about - the text and the slate plants (JOB 35 P4: a fade plant is the code's alone, no look) - and at `record` of our films by address."""
+    return 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + len(js.get("design_tops", [])) + ours + 2 * ours + record)
+
 def test_a_judge_meeting_m1_to_m6_writes_pass_with_its_mark(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); row = rig.run()
     ev = json.loads(row["evidence"]); assert row["status"] == "pass", ev
     assert ev["mark"] == 5.0 and len(rows()) == 1          # the midpoint of the lowest top (8) and the highest of ours (2)
-    assert rig.n == 2 * (len(set(TOPS) | {p["hit"] for p in rig.js["pairs"]} | {p["flop"] for p in rig.js["pairs"]}) + 1 + 3 + 9)          # theirs, the design top, ours, 3 x 3 plants
+    assert rig.n == looks_of(rig.js) == 60          # theirs, the design top, ours, the text and slate plants (3 x 2: a fade plant gets no look)
 
 def test_five_of_eight_pairs_fails_picking_and_never_the_door(monkeypatch, tmp_path):
     """JOB 33 Y2: M5 (a channel's hit above the SAME channel's flop) left the door. Three flops above their own hits and under every top: M5 is 5/8, the row's
@@ -99,8 +104,8 @@ def test_a_shifted_scale_moves_the_mark_only(monkeypatch, tmp_path):
 
 def test_three_calls_priced_over_the_bound_stop_the_run(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); orig = rig.look
-    def priced(src, seconds=None): a = orig(src, seconds); rig.cost += 10.0; return a          # Rs 10 a look x 66 looks > Rs 600
-    rig.cost = 0.0; monkeypatch.setattr(FJ, "look", priced); monkeypatch.setattr(FJ, "_spent_inr", lambda: 10.0)
+    def priced(src, seconds=None): a = orig(src, seconds); rig.cost += 11.0; return a          # Rs 11 a look x 60 looks > Rs 600
+    rig.cost = 0.0; monkeypatch.setattr(FJ, "look", priced); monkeypatch.setattr(FJ, "_spent_inr", lambda: 11.0)
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n <= 4, (ev, rig.n)          # stopped at the third call
 
@@ -225,7 +230,7 @@ def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(
     assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 0 left out: base not clean, 6/6 clean", ev          # 9-s films fail the length gate on a read number
     wide = lambda f: int(__import__("subprocess").run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip())
     files = [s for s in n if os.path.isfile(str(s))]; assert files and {wide(s) for s in files} == {360}, sorted({wide(s) for s in files})          # finding 3: every file looked at is the small copy (stranger.small_copy), never a master
-    assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 9)      # theirs + the design top + ours + one of ours by address + 9 plants
+    assert len(n) == looks_of(js, record=1)      # theirs + the design top + ours + one of ours by address + the 6 plants the model is asked about
     assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}{m}.mp4" for i in range(3) for m in ("", "_master")] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(9)])
 
 def test_the_money_doors_no_reaches_the_public_log_without_the_months_figures(monkeypatch, tmp_path, capsys):
@@ -361,7 +366,7 @@ def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, t
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "_spent_inr", lambda: 295.0)
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 2 and ev["rupees"] == 590.0, (ev, rig.n)          # 295 + 295 = 590; one more could be 885
-    assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 64 not made" in ev["why"], ev["why"]
+    assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 58 not made" in ev["why"], ev["why"]
     assert 12.0 < FJ._worst_inr(75) < 12.5 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 99 a dollar
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
     monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0)
@@ -375,7 +380,7 @@ def test_the_run_stops_itself_before_the_jobs_time_runs_out(monkeypatch, tmp_pat
     assert FJ.CLOCK_STOP_S == 100 * 60
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("JUDGE_T0", str(time.time() - 101 * 60))
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 66 not made" in ev["why"] and rig.n == 0, ev
+    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 60 not made" in ev["why"] and rig.n == 0, ev
     core.store().rows("Feature_Ledger").clear(); monkeypatch.setenv("JUDGE_T0", str(time.time()))
     assert rig.run()["status"] == "pass"
 
@@ -450,7 +455,7 @@ def test_an_answer_that_is_read_breaks_the_row_of_unread_looks_and_no_other_void
     rig = Rig(monkeypatch, tmp_path); ids = [t["id"] for t in rig.js["tops"]]
     for i in (0, 1, 3, 4): rig.script[ids[i]] = _void("unread")          # the first pass: unread, unread, READ, unread, unread, read ...; the second pass the same
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and "why" not in ev and rig.n == 66 and ev["marks"]["M4"].startswith("2/6 tops"), (ev, rig.n)          # judged to its end: a verdict, not a stop
+    assert row["status"] == "fail" and "why" not in ev and rig.n == looks_of(rig.js) and ev["marks"]["M4"].startswith("2/6 tops"), (ev, rig.n)          # judged to its end: a verdict, not a stop
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
     rig.script = {ids[1]: _void("unread"), ids[2]: _void("unread"), ids[3]: _void("error"), ids[4]: _void("unread")}          # read, unread, unread, another void, unread
     row = rig.run(); ev = json.loads(row["evidence"])
@@ -472,7 +477,7 @@ def test_a_film_denied_on_the_address_road_is_never_tried_again_and_counts_as_no
         return json.dumps(_ans(8.0 if src != "file" else 2.0))
     monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "_gemini", google); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
     monkeypatch.setattr(FJ, "look", real); row = rig.run(); ev = json.loads(row["evidence"]); out = capsys.readouterr().out
-    assert asked.count(FJ.address(flop)) == 2 and rig.waits == [] and len(asked) == 66, (asked.count(FJ.address(flop)), rig.waits, len(asked))
+    assert asked.count(FJ.address(flop)) == 2 and rig.waits == [] and len(asked) == looks_of(rig.js), (asked.count(FJ.address(flop)), rig.waits, len(asked))
     assert row["status"] == "fail" and "why" not in ev and "(7 readable)" in ev["marks"]["M5"] and ev["picking"] == "fail" and ev["marks"]["M7"] == "0/48 tops above flops", ev
     assert out.count("void (denied)") == 2 and "PERMISSION" not in out and flop not in out, out
 
@@ -500,7 +505,7 @@ def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_pub
         "pass 2: score 8.0 opening yes explaining yes captions_ok no look_ok yes same_figure - design_changes yes ends_clean yes; why: top look 1 | top look 2"), line(f"top {top}")
     assert "score 7.0" in line("top -zkLyHzl030 (the changed design): ")[0] and "design_changes yes" in line("top -zkLyHzl030")[0] and line(f"top {TOPS[4]}: pass 1: ")
     assert line("ours SH202612150001: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean no score 2.5; pass 2: captions_ok yes ends_clean no score 2.5; why: ours why | ours why"), line("ours")
-    assert line("plant 2 (fade on SH202612150000): ")[0].endswith("fade yes; pass 1: captions_ok yes ends_clean no score 3.0; pass 2: captions_ok yes ends_clean no score 3.0; why: x | x"), line("plant 2")
+    assert line("plant 2 (fade on SH202612150000): ")[0].endswith("counted; fade yes; no look: the code's flag alone counts for a fade"), line("plant 2")          # JOB 35 P4
     assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on SH202612150001): ")[0] and line("plant 8 (fade on SH202612150002): ")
     said4 = lambda n, on: line(f"plant {n} ({on}): ")[0].split("): ")[1].split("; fade ")[0]          # JOB 33 Y4: each plant's kept line says whether it was counted
     assert said4(2, "fade on SH202612150000") == "counted" and said4(3, "text on SH202612150001") == "left out: base not clean", line("plant 3")
@@ -526,16 +531,16 @@ def test_a_kept_line_fits_one_cell_of_the_run_log():
 # ---- JOB 32 W2: a void look of the run names OUR film in the private line -----------------------------------------------------------------------------
 def test_a_void_look_of_the_run_names_our_film_and_its_road_in_the_private_line_only(monkeypatch, tmp_path, capsys):
     """The REAL look, offline: one film of ours and one plant answer what cannot be read, in both passes. Each void's private line names the film by our own
-    id (the plant by its number and kind) and the road 'file'; the public line names neither; the kept line of each (W1) says 'void' for both passes."""
+    id (the plant by its number and kind - a slate: no look is bought for a fade plant, JOB 35 P4) and the road 'file'; the public line names neither; the kept line of each (W1) says 'void' for both passes."""
     real = FJ.look; rig = Rig(monkeypatch, tmp_path); good = FJ._fake_answer
-    monkeypatch.setattr(FJ, "_fake_answer", lambda src: {"score": "good"} if os.path.basename(str(src)) in ("SH202612150001.mp4", "plant5_fade.mp4") else good(src))
+    monkeypatch.setattr(FJ, "_fake_answer", lambda src: {"score": "good"} if os.path.basename(str(src)) in ("SH202612150001.mp4", "plant4_slate.mp4") else good(src))
     monkeypatch.setattr(FJ, "look", real); rig.run(); out = capsys.readouterr().out
     logged = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")]
     assert sum(m.startswith("film judge: a look was void (unread) by file SH202612150001: ") for m in logged) == 2, [m for m in logged if "void" in m]
-    assert sum(m.startswith("film judge: a look was void (unread) by file plant5_fade: ") for m in logged) == 2 and sum("a look was void" in m for m in logged) == 4
-    assert out.count("film judge: a look failed - void (unread); the reason is in the run log") == 4 and "SH2026" not in out and "plant5" not in out and "by file" not in out, out
+    assert sum(m.startswith("film judge: a look was void (unread) by file plant4_slate: ") for m in logged) == 2 and sum("a look was void" in m for m in logged) == 4
+    assert out.count("film judge: a look failed - void (unread); the reason is in the run log") == 4 and "SH2026" not in out and "plant4" not in out and "by file" not in out, out
     assert [m for m in logged if m.startswith("film judge: kept ours SH202612150001: ") and m.endswith("pass 1: void; pass 2: void; why: void | void")]
-    assert [m for m in logged if m.startswith("film judge: kept plant 5 (fade on SH202612150001): ") and "pass 1: void; pass 2: void" in m]
+    assert [m for m in logged if m.startswith("film judge: kept plant 4 (slate on SH202612150001): ") and "pass 1: void; pass 2: void" in m]
 
 # ---- JOB 33 Y1: M7, the tops above the KNOWN FLOPS (the help desk's ruling on the design note, typed before any run reads anything) --------------------
 def _S7(tops, flops, design=(0.0, 0.0), hit=(1.0, 1.0)):
@@ -609,7 +614,7 @@ def test_the_clean_half_is_the_tops_own_address_looks(monkeypatch, tmp_path):
     monkeypatch.setattr(FJ, "judge_marks", seen)
     row = rig.run(); ev = json.loads(row["evidence"]); n = rig.n
     assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean" and len(got["s"]["clean"]) == 6, ev
-    assert n == 2 * (len(set(TOPS) | {p[k] for p in rig.js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 9)          # the looks of before: nothing is bought for the clean half
+    assert n == looks_of(rig.js)          # the looks of before: nothing is bought for the clean half
     def again(**script):
         rig.script.clear(); rig.script.update(script); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
         r = rig.run(); return r["status"], json.loads(r["evidence"])["marks"]
@@ -646,9 +651,9 @@ def test_a_plant_on_a_base_not_clean_on_its_field_is_left_out_of_the_count():
     S_ = lambda planted: {"tops": {}, "pairs": [], "reads": {}, "ours": ours, "planted": planted, "clean": []}
     P = lambda k, b, fade=False, a=None: (k, {"fade": fade}, [a or flag[k]] * 2, b)
     m = FJ.judge_marks(S_([P(k, b) for b in "ABC" for k in FJ.PLANT_KINDS]))
-    assert m["M3_planted"] == (5, 6) and m["M3_left_out"] == 3, m          # A: all three counted and flagged. B: only its slate. C: its text, and its fade counted but NOT flagged (the model's word on a base that never ended clean)
+    assert m["M3_planted"] == (4, 6) and m["M3_left_out"] == 3, m          # A: three counted, its text and slate flagged. B: only its slate. C: its text, and its fade counted. JOB 35 P4: no fade is flagged by the model's word
     assert FJ.judge_marks(S_([P("fade", "C", fade=True)]))["M3_planted"] == (1, 1)                                   # the code's own flag counts on a base with no measured fade
-    assert FJ.judge_marks(S_([P("fade", "A"), P("fade", "A", a=y)]))["M3_planted"] == (1, 2)                         # a clean-ended base: the model's 'no' flags, its 'yes' does not
+    assert FJ.judge_marks(S_([P("fade", "A"), ("fade", {"fade": True}, [], "A")]))["M3_planted"] == (1, 2)         # JOB 35 P4: the code's flag alone - the model's 'no' never flags a fade, and a flagged fade needs no look
     assert FJ.judge_marks(S_([P("fade", "B", fade=True), P("text", "B"), P("slate", "C")])) ["M3_planted"] == (0, 0)  # nothing counted is nothing flagged
     assert FJ.judge_marks(S_([P("fade", "B", fade=True), P("text", "B"), P("slate", "C")]))["M3_left_out"] == 3
     unread = dict(ours, A={"m": {"fade": None}, "a": [y, None]})                                                     # a base not read in a pass, its fade not read: clean on nothing
@@ -670,12 +675,12 @@ def test_fewer_than_three_plants_counted_fails_m3_and_says_too_few_clean_bases(m
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["marks"]["M3"] == "0/0 planted, 9 left out: base not clean, 6/6 clean; too few clean bases (0)" and len(rig.planted) == 18, ev          # the same 9 plants are made and looked at: no new look, none fewer
 
-def test_the_models_word_on_a_fade_counts_only_where_the_base_ended_clean(monkeypatch, tmp_path):
-    """The run, with a code half that finds no fade anywhere: the three fade plants can only be flagged by the model's 'not a clean end'. On a base whose own
-    end was clean in both looks that word counts; on a base that already read 'not a clean end' in one look it is no evidence of the plant."""
-    rig = Rig(monkeypatch, tmp_path)
+def test_the_codes_flag_alone_counts_for_a_fade_and_no_look_is_bought_for_it(monkeypatch, tmp_path):
+    """JOB 35 P4: the model is not asked to see a one-second end fade. A fade plant is flagged by the code's own reading of its file and by nothing else, and the
+    run buys no look for it. With a code half that finds no fade anywhere, the three fade plants are counted and not flagged, whatever the model would say."""
+    rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean" and len(rig.planted) == 9, ev
+    assert not [k for k in rig.calls if "fade" in k] and len([k for k in rig.calls if k.startswith("plant")]) == 6 and rig.n == looks_of(rig.js), sorted(rig.calls)
     monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": False, "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
-    row = rig.run(); ev = json.loads(row["evidence"]); assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", ev
-    rig.script["SH202612150002.mp4"] = lambda run: _ans(2, ends_clean="no" if run == 1 else "yes"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
-    row = rig.run(); ev = json.loads(row["evidence"])          # its slate plant is left out; its fade plant is counted (no measured fade) and not flagged
-    assert row["status"] == "fail" and ev["marks"]["M3"] == "7/8 planted, 1 left out: base not clean, 6/6 clean", ev
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M3"] == "6/9 planted, 0 left out: base not clean, 6/6 clean", ev

@@ -60,3 +60,23 @@ def test_a_check_that_could_not_look_never_passes(tmp_path):
     assert FJ._ends_in_fade(bad, 10.0) is None
     short = make_film(tmp_path / "short.mp4", 1.5, shot=0.5); m = FJ.measures(short, words(4))
     assert m["fade"] is None and "fade" in FJ.code_gates(m) and "fade" not in FJ.failed_measured(m), m
+
+# ---- JOB 35 P4: the fade is read to the LAST frame (proving run 3: all three fade plants read "fade no") ---------------------------------------------------
+def test_the_fade_is_read_to_the_last_frame(tmp_path):
+    """Four pictures a second read 'last' about a quarter second before the end: on a film whose last shot is brighter than its usual, a one-second fade to black
+    stood at 0.6 to 0.7 of usual there, over the 0.35 bar, and was missed. Every frame of the last 1.5 s is read now, so 'last' is the true last frame. The bar stays."""
+    from tests.s1j_kit import make_clip
+    base = make_clip(tmp_path / "base.mp4", [("0x606060", 5.0), ("0xF0F0F0", 1.6)]); planted = FJ.plant(base, "fade", tmp_path / "planted.mp4")
+    assert FJ._ends_in_fade(planted, FJ._duration(planted)) is True and FJ.measures(planted)["fade"] is True
+    assert FJ._ends_in_fade(base, FJ._duration(base)) is False and FJ.measures(base)["fade"] is False          # unplanted: no fade
+    for secs in (3.04, 5.25):          # the lengths of our banked clips (P5): the plants go on them
+        b = make_clip(tmp_path / f"b{secs}.mp4", [("0x909090", secs)]); q = FJ.plant(b, "fade", tmp_path / f"q{secs}.mp4")
+        assert FJ._ends_in_fade(b, FJ._duration(b)) is False and FJ._ends_in_fade(q, FJ._duration(q)) is True, secs
+
+def test_a_dark_film_is_not_read_for_a_fade_never_clean(tmp_path):
+    """A film whose usual brightness is under 40 cannot be told from its own fade: 'not read' (None), never 'no fade' (False) - with a fade planted or not. So
+    code_gates fails it (the careful side), M2 never counts it as a measured failure, and base_clean never takes it as a clean base for a fade plant."""
+    dark = make_film(tmp_path / "dark.mp4", 6, shot=2, dark=True); m = FJ.measures(dark)
+    assert FJ._ends_in_fade(dark, 6.0) is None and m["fade"] is None and "fade" in FJ.code_gates(m) and "fade" not in FJ.failed_measured(m), m
+    assert FJ._ends_in_fade(FJ.plant(dark, "fade", tmp_path / "darkfade.mp4"), 6.0) is None
+    assert FJ.base_clean("fade", {"m": m, "a": []}) is False

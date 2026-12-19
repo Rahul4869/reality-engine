@@ -21,6 +21,8 @@ GATES = {"length_s": (45.0, 75.0), "median_shot_s": (1.3, 1.9), "longest_shot_s"
          "first_change_s": (None, 2.8), "last_shot_s": (None, 4.1), "frame0_light": (75.0, None), "words_per_s": (2.6, 3.2)}      # no fade: GATES["fade"] is False
 NO_FADE = True
 SCENE_T = 0.30             # ffmpeg's scene score above which two frames are two shots
+FADE_TAIL_S = 1.5          # JOB 35 P4: every frame of the film's last seconds is read for the fade, so "last" is the true last frame
+FADE_USUAL_MIN = 40.0      # a film whose usual brightness is under this is not read for a fade (None), never "no fade"
 M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")      # the gates the design gives EACH top's own value for (5.1); the rest are a range only
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
@@ -62,7 +64,7 @@ def version():
     A change of any is unproven."""
     try: raw = open(SET_PATH, "rb").read()
     except OSError: raw = b""
-    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS], sort_keys=True, default=str).encode()
+    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -85,14 +87,25 @@ def _frame0(path):
     from whatifs.org import shortseat as SEAT
     return float(SEAT.light_of(path)["luma"])
 
+def _yavg(path, pre=(), vf=""):
+    """The mean brightness (YAVG) of the frames ffmpeg reads: `vf` thins them (fps=4,), `pre` are options before the input (a seek)."""
+    r = _ff(list(pre) + ["-i", str(path), "-an", "-vf", vf + "signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"])
+    return [float(v) for v in re.findall(r"YAVG=([0-9.]+)", r.stderr)]
+
 def _ends_in_fade(path, dur):
-    """True when the picture's brightness runs down to the end: the last frame is far darker than the film's usual and it was brighter just before.
-    None when it could not be read (fewer than 8 values): code_gates fails None, M2 never counts it."""
-    r = _ff(["-i", str(path), "-an", "-vf", "fps=4,signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"])
-    ys = [float(v) for v in re.findall(r"YAVG=([0-9.]+)", r.stderr)]
+    """True when the picture's brightness runs down to the end: the LAST frame is far darker than the film's usual and it was brighter just before.
+    JOB 35 P4 (proving run 3: three planted fades read 'no'): the usual is the median of four pictures a second, as before; 'last' is the TRUE last frame -
+    EVERY frame of the last FADE_TAIL_S seconds is read (four a second read 'last' a quarter second before the end: 0.28 to 0.36 of usual against the 0.35 bar).
+    None = NOT READ, never 'no fade': fewer than 8 values, no frame of the end, or a film whose usual is under FADE_USUAL_MIN (a dark film cannot be told from
+    its own fade). code_gates fails None, M2 never counts it, and it is never a clean base for a fade plant."""
+    ys = _yavg(path, vf="fps=4,")
     if len(ys) < 8: return None
-    usual, last, before = statistics.median(ys), ys[-1], max(ys[-6:-1])
-    return usual >= 40.0 and last <= 0.35 * usual and before > last * 1.4
+    usual = statistics.median(ys)
+    if usual < FADE_USUAL_MIN: return None
+    tail = _yavg(path, pre=["-ss", f"{max(0.0, float(dur) - FADE_TAIL_S):.3f}"])
+    if len(tail) < 2: return None
+    last, before = tail[-1], max(tail[:-1])
+    return last <= 0.35 * usual and before > last * 1.4
 
 def measures(path, script=""):
     """The numbers of GATES from the FILE and its script alone. Raises on a file that cannot be read (the run counts it void, never a pass)."""
@@ -263,18 +276,18 @@ def plant(path, kind, out):
     if r.returncode != 0: raise RuntimeError(f"plant {kind} failed: {r.stderr[-200:]}")
     return str(out)
 
-def planted_flag(kind, m, a, base_ended_clean=False):
-    """Was a planted fault FLAGGED: by the code half (a fade) or by the model half (text over the middle: captions not ok; a slate or a fade: not a clean end). Void = not flagged.
-    A fade (JOB 33 Y4): the code's own flag counts; the model's 'not a clean end' counts toward it only when the BASE's own end was clean in both its looks."""
+def planted_flag(kind, m, a):
+    """Was a planted fault FLAGGED: a text or a slate by the model half (captions not ok; not a clean end) - void = not flagged; a FADE by the code half ALONE
+    (JOB 35 P4: its own reading of the file, to the last frame - the model is not asked to see a one-second end fade, so a fade needs no look: `a` is not read)."""
+    if kind == "fade": return m.get("fade") is True
     if a is None: return False
     if kind == "text": return a.get("captions_ok") is False
-    if kind == "slate": return a.get("ends_clean") is False
-    return bool(m.get("fade")) or (bool(base_ended_clean) and a.get("ends_clean") is False)
+    return kind == "slate" and a.get("ends_clean") is False
 
 def base_clean(kind, base):
     """JOB 33 Y4 (the help desk's ruling): is the film of ours a plant was made on CLEAN ON THE FIELD THAT FLAGS THAT PLANT - read from the base's own two looks
     of the same run ({"m": its measures, "a": [look, look]}): text -> its captions_ok yes in both; slate -> its ends_clean yes in both; fade -> its measured
-    fade is False (not read is not False). A plant on a base that is not is left out of M3_planted: a flag that was there before the plant proves nothing."""
+    fade is False (not read is not False; the base's looks are not asked). A plant on a base that is not is left out of M3_planted: a flag that was there before the plant proves nothing."""
     both = lambda k: len(base["a"]) == 2 and all(a is not None and a.get(k) is True for a in base["a"])
     if kind == "text": return both("captions_ok")
     if kind == "slate": return both("ends_clean")
@@ -303,7 +316,7 @@ def _mean(xs):
 
 def judge_marks(S_):
     """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
-    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look], the id in "ours" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
+    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look] - [] for a fade: no look, the id in "ours" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
     out = {}
     ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
@@ -312,7 +325,7 @@ def judge_marks(S_):
     # M3: planted faults flagged, the clean half (the tops' own looks: no copy, no new look) passed - BOTH runs must agree (a coin that flags once does not count)
     # A plant COUNTS only on a base clean on the field that flags it (Y4: base_clean); the others are left out of M3_planted and counted in M3_left_out
     counted = [(k, m, ls, ours[b]) for k, m, ls, b in S_["planted"] if b in ours and base_clean(k, ours[b])]
-    pf = sum(1 for k, m, ls, o in counted if ok(ls) and all(planted_flag(k, m, a, base_clean("slate", o)) for a in ls)); cp = sum(1 for ls in S_["clean"] if ok(ls) and all(clean_passed(a) for a in ls))
+    pf = sum(1 for k, m, ls, o in counted if (planted_flag(k, m, None) if k == "fade" else ok(ls) and all(planted_flag(k, m, a) for a in ls))); cp = sum(1 for ls in S_["clean"] if ok(ls) and all(clean_passed(a) for a in ls))
     out["M3_planted"] = (pf, len(counted)); out["M3_left_out"] = len(S_["planted"]) - len(counted); out["M3_clean"] = (cp, len(S_["clean"]))
     # M4: the six tops pass the model rows in both runs; same figure on the realistic tops; the changing design is flagged
     p4 = [i for i, t in tops.items() if not t.get("design") and ok(t["a"]) and all(a["explaining"] is True and a["captions_ok"] is True and a["look_ok"] is True for a in t["a"])]
@@ -430,7 +443,8 @@ def kept(S_):
     for sid, o in S_["ours"].items(): out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
     for n, (k, m, ls, b) in enumerate(S_["planted"]):
         word = "counted" if b in S_["ours"] and base_clean(k, S_["ours"][b]) else "left out: base not clean"
-        out.append(("a plant", f"film judge: kept plant {n} ({k} on {b}): {word}; {fade(m)}; {passes(ls, three)}; why: {why(ls)}"))
+        said = "no look: the code's flag alone counts for a fade" if k == "fade" else f"{passes(ls, three)}; why: {why(ls)}"          # JOB 35 P4
+        out.append(("a plant", f"film judge: kept plant {n} ({k} on {b}): {word}; {fade(m)}; {said}"))
     return out
 
 def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
@@ -537,14 +551,15 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     for i in range(min(PLANTED, 3 * len(ids))):          # each film gets each kind (film i // 3, kind i % 3), made on its small copy; no clean copy is bought: the clean half is the tops' own looks
         k = PLANT_KINDS[i % 3]; base = ids[(i // 3) % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth)); based.append(base)
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
-    n_films = len(films) + len(mine) + len(plants) + sum(1 for v in mine.values() if v[2])
+    seen_by_model = [i for i, p in enumerate(plants) if p[0] != "fade"]          # JOB 35 P4: a fade plant is the code's alone - no look is bought for it
+    n_films = len(films) + len(mine) + len(seen_by_model) + sum(1 for v in mine.values() if v[2])
     plan_calls = 2 * n_films
     try:
         runs = []
         for run in (0, 1):
             P_ = f"pass {run + 1}, "          # the whole first pass (theirs, ours, the plants, the record) before any of the second
             R = {"addr": {i: ask(address(i), films[i], P_ + "the tops and pairs") for i in films}, "ours": {s: ask(mine[s][0], ms[s]["length_s"], P_ + "our films") for s in ids},
-                 "planted": [ask(p[2], pm[i]["length_s"], P_ + "the plants") for i, p in enumerate(plants)],
+                 "planted": {i: ask(plants[i][2], pm[i]["length_s"], P_ + "the plants") for i in seen_by_model},
                  "record": {s: ask(address(mine[s][2]), SECONDS, P_ + "the record") for s in ids if mine[s][2]}}
             runs.append(R)
     except _Money as why:
@@ -559,7 +574,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
     set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
             "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
-            "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]], based[i]) for i, (k, _s, _p) in enumerate(plants)],
+            "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]] if i in seen_by_model else [], based[i]) for i, (k, _s, _p) in enumerate(plants)],
             "clean": [two(t["id"]) for t in tops]}          # Y3: the six tops' own two address looks (Rs 0, no new look); our rejected films stay in M2, M6 and the kept lines
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
     for what, line in kept(set_): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
