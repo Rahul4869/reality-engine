@@ -346,7 +346,7 @@ def test_a_case_files_upload_whose_hd_row_cannot_be_written_returns_its_id(monke
     no word. Now the id is returned, nothing raises, exactly one upload. Only spinoff's OWN fake early return (139) is switched off: `yt_upload`
     runs its real offline path."""
     from whatifs import spinoff as SPO
-    _quiet(monkeypatch); failed, sent = _row_fails_twice(monkeypatch); monkeypatch.setattr(SPO, "FAKE", False)
+    _quiet(monkeypatch); failed, sent = _row_fails_twice(monkeypatch); monkeypatch.setattr(SPO, "FAKE", False); _door_passes(monkeypatch)
     got = SPO._publish_long("x/CFHD41.mp4", "Case Files", "desc", "CFHD41")
     assert got == {"status": "POSTED", "yt_id": "FAKE_CFHD41.mp4"} and sent == ["FAKE_CFHD41.mp4"] and len(failed) == 2
     assert HG.row("FAKE_CFHD41.mp4") is None and _sent_privacy("FAKE_CFHD41.mp4") == "private" and _told("FAKE_CFHD41.mp4") == ["hd_blocked"]
@@ -607,10 +607,18 @@ def test_the_sheets_privacy_line_is_true_of_both_states():
     assert "at once while HD_GATE_ON is off" in line, line
     assert "private until YouTube shows it in HD (at most HD_SHORT_CAP_MIN minutes and the wait for the pipeline's next tick), then public" in line, line
 
-def test_a_blocked_video_is_refused_at_the_door(gate_on):
+def _door_passes(monkeypatch):
+    """JOB 26 T11: `go_public` asks the film judge's door first (its own tests: test_m9_public_door.py). These uploads have no film record; the
+    tests are about the gate's own checks AFTER that door, so the door says the film passed."""
+    from whatifs import publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "film_of", lambda vid: ("SH" + str(vid), "short"))
+    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "stand-in: the film judge passed it"))
+
+def test_a_blocked_video_is_refused_at_the_door(monkeypatch, gate_on):
     """PART 9, A FAILED CHECK STILL HOLDS ("state BLOCKED, never public"). FOUND AT THE FINISH: only `tick` and `finish` passed over a BLOCKED row;
     `go_public` itself - THE ONE DOOR, which another batch may call - judged the video afresh and made it public once the flag was gone."""
     vid = PUB.yt_upload("x/SHHD29.mp4", "T", "D", [], short=True, now=NOW); assert HG.row(vid)["state"] == HG.WAITING
+    _door_passes(monkeypatch)
     PUB.FAKE_FAULTS["youtube"] = {"drift": {"kids": True}}
     assert HG.go_public(vid, NOW + M) == (False, "blocked: YouTube marked it made for kids") and HG.row(vid)["state"] == HG.BLOCKED
     PUB.FAKE_FAULTS.clear()                                                                            # the flag is gone: the block still holds, at the door itself
@@ -645,7 +653,7 @@ def test_a_change_youtube_did_not_take_is_not_the_lock(monkeypatch, gate_on):
     act. A refused change waits and is counted ("refused n"); a later call that is taken makes it public; only the third refusal in a row AND
     PRIVATE_ALERT_HOURS past the cap is the lock (R22 (4)'s own two numbers)."""
     seen = []; monkeypatch.setattr(LA, "lock_detected", lambda vid, issues: seen.append(issues))
-    vid = PUB.yt_upload("x/SHHD22.mp4", "T", "D", [], short=True, now=NOW)
+    vid = PUB.yt_upload("x/SHHD22.mp4", "T", "D", [], short=True, now=NOW); _door_passes(monkeypatch)
     PUB.FAKE_FAULTS["youtube"] = {"refuse": ("privacy",)}
     assert HG.go_public(vid, NOW + M) == (False, "not set") and HG.row(vid)["state"] == HG.WAITING and HG.row(vid)["note"] == "refused 1" and seen == []
     late = 60 + core.S("PRIVATE_ALERT_HOURS", float) * 60
