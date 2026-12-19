@@ -36,7 +36,7 @@ def test_a_first_picture_over_the_floor_but_inside_the_margin_is_made_once_more_
     assert made[:2] == ["SHMGN1|0", "SHMGN1|0|light"] and m["first"]["remade"] and m["first"]["ok"] and m["pictures"] == new + 1, (made[:3], m["first"], m["pictures"], new)
 
 def test_a_first_picture_at_the_margin_is_kept_and_its_finished_frame_one_passes_the_gate(tmp_path, monkeypatch, setting):
-    on(setting); floor = 70; at = floor + SEAT.FIRST_MARGIN
+    on(setting); floor = 70; at = int(SH.first_floor({"luma_min": floor}))      # STAGE 1B J3: the margin sits on the film judge's own floor (75), not on 70
     made, pl, m = _make(tmp_path, monkeypatch, "SHMGN2", at)
     new = len([s for s in pl["shots"] if s["src"] != "loop"])
     assert "SHMGN2|0|light" not in made and not m["first"].get("remade") and m["first"]["luma"] == at and m["pictures"] == new, (made[:3], m["first"])

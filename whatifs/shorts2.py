@@ -94,9 +94,19 @@ def time_left_min():
     try: return SHORT_JOB_MIN - (time.time() - float(t0)) / 60 if t0 else None
     except ValueError: return None
 
+STEP_NAMES = ("text", "gate", "stills", "file", "judge")      # STAGE 1B J8: the steps a Short passes, in order (the judge's from its verdict rows: dash._pass_line)
+STEP_CODES = {"1": "passed at its first try", "m": "passed after a mend", "h": "held or lost there"}
+_STEPS_SEEN = {}                      # STAGE 1B J8: {Short id: {step: code}} of this job - written on the Short's row by _put (column steps)
+
+def step(ep, name, code):
+    """STAGE 1B J8 (F12 part 4: no pass rate was written anywhere): how Short `ep` came through step `name` - a later mark of the same step replaces
+    the earlier one. On its row at its next _put; dash._pass_line counts the month's rows. Never raises: bookkeeping never stops a Short."""
+    if name in STEP_NAMES and code in STEP_CODES: _STEPS_SEEN.setdefault(str(ep), {})[name] = code
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
+    if str(rec.get("id")) in _STEPS_SEEN: rec = dict(rec, steps=json.dumps(_STEPS_SEEN[str(rec["id"])], separators=(",", ":"), sort_keys=True))      # STAGE 1B J8
     if not st.update("Specials", "id", rec["id"], rec): st.append("Specials", [rec])
 
 def _unmade(r): return not _made(r)
@@ -1307,6 +1317,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
         if r["ok"]: return n
         if k == PICTURE_FIX_TRIES:
             eye["faulty"] += 1
+            step(ep, "stills", "h")                                                               # STAGE 1B J8
             raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}): held before its clip was bought")      # T7 (F13)
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         try:
@@ -1349,9 +1360,11 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                 _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
                 if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
-                first = _first_light(img)
-                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
+                first = _first_light(img); floor = first_floor(first)      # STAGE 1B J3: the floor is the film judge's own (its free gate on frame 1) + the margin, never under it
+                if not first["ok"] or first["luma"] < floor or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
+                if first["luma"] < floor: first = _lift_first(img, floor, first, ep)      # STAGE 1B (F11 change 5): still under it after the one remake - lifted by code to the floor (Rs 0) before it is failed
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
+                    step(ep, "stills", "h")                          # STAGE 1B J8
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
             if (s.get("src") == "picture" or not clips or again) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
@@ -1367,6 +1380,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                 paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
+    if redo is None: step(ep, "stills", "m" if ((eye or {}).get("remade") or (first or {}).get("remade") or (first or {}).get("lifted")) else "1")      # STAGE 1B J8
     if eye and (eye["open"] or eye["closed"]): log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty"
                                                   + (f"; then the eye was closed ({eye['closed']}) and the rest kept as made" if eye["closed"] else ""), "INFO", ep)      # PICTURE MEND 15 Dec | PICTURE CLOCK 15 Dec: also when the eye was closed mid-way
     if eye and eye.get("unread"): log(f"Short {ep}: shots {', '.join(str(i + 1) for i in sorted(eye['unread']))} were never read by the picture eye - each moved by code as a still, no clip bought on it", "INFO", ep)      # T7 (DH)
@@ -1415,6 +1429,31 @@ def _first_light(img):
     g = img + ".graded.png"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", img, "-vf", RN.GRADE, "-frames:v", "1", g], check=True, timeout=120)
     return dict(SEAT.light_of(g), graded=True)
+
+def first_floor(first):
+    """STAGE 1B J3 (DUET/F12_JUDGE_SIDE_19DEC.md gap 3): the grey frame 1's PICTURE must reach before its clip is bought - the higher of the Short's own
+    floor (SHORT_FIRST_LUMA_MIN) and the film judge's free gate on the finished frame 1 (filmjudge.GATES["frame0_light"], read, never copied), plus
+    SEAT.FIRST_MARGIN (the measured drift of up to 1.4 grey from the picture to the file). Before: 70 + 3 = 73 passed a picture the judge then failed at 75."""
+    from whatifs import filmjudge as FJ
+    return max(float(first["luma_min"]), float(FJ.GATES["frame0_light"][0] or 0)) + SEAT.FIRST_MARGIN
+
+def _lift_first(img, floor, first, ep):
+    """STAGE 1B (F11 change 5, the last cheap try at frame 1): a frame-1 picture still under `floor` after its one remake is brightened by code (Rs 0)
+    - the same picture, every grey raised alike so its spread stays - and measured again as the file will show it. Returns the new measure (lifted=True)
+    or `first` unchanged when the lift cannot be made (the Short then goes on, or is failed, exactly as before)."""
+    import cv2, numpy as np
+    try:
+        im = cv2.imread(img)
+        if im is None: return first
+        out, now = im, first
+        for _ in range(3):                                         # clipping at white can leave it a little short: at most three small steps
+            d = float(floor) - float(now["luma"]) + 0.6
+            if d <= 0: break
+            out = np.clip(out.astype(np.float32) + d, 0, 255).astype(np.uint8); cv2.imwrite(img, out); now = _first_light(img)
+        log(f"Short {ep}: frame 1 lifted by code from mean grey {first['luma']:g} to {now['luma']:g} (the floor is {floor:g}) - nothing paid", "INFO", ep)
+        return dict(now, lifted=True, **({"remade": True} if first.get("remade") else {}))
+    except Exception as e:
+        log(f"Short {ep}: frame 1 could not be lifted by code ({scrub(e)[:100]}) - kept as made", "WARN", ep); return first
 
 def regrade(made, shots):
     """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing.
@@ -1547,6 +1586,12 @@ def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
     log(f"Short {ep} ({fmt}) HELD by a free check before its voice, not made, nothing paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in held[:4]), "WARN", ep)
     if brk: LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
     return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+
+def _text_step(ep, held, spent):
+    """STAGE 1B J8: the free text checks' step - held by a text fault = 'h' (a time, pause or void-topic stop is no verdict on the text: not counted);
+    clear = '1', or 'm' when the free mend rewrote it (`spent`, the run's list of its tries)."""
+    if not held: step(ep, "text", "m" if spent else "1")
+    elif held[0][0] not in ("time", "paused", "topic_void"): step(ep, "text", "h")
 
 _NO_MEND = ("time", "paused", "topic_void", "topic_gate")       # JOB 34 fault 4: stops a rewrite of the text cannot mend (the clock, his pause, the topic itself)
 
@@ -1797,11 +1842,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             from whatifs import shorthook as SHH
             fm_ = []                                                 # JOB 34 fault 4: the free mend's tries of this Short in this run
             sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4: a text fault is mended here, before any voice
+            _text_step(ep, held_, fm_)                               # STAGE 1B J8
             stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing but its mend
             if stop: return stop
             sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
             sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4
+            _text_step(ep, held_, fm_)                               # STAGE 1B J8
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
             stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
             if stop: return stop
@@ -1813,6 +1860,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
             _ROAD_S[ep] = time.monotonic() - t_road
+            g_first, sc_first = g["ok"], sc                          # STAGE 1B J8: the short gate's first word, and the script it was given
             fb_ = json.loads(wait["draft"]).get("fallback") if wait else None
             if fb_ and not g["ok"]:                                  # JOB 26 D2: the ear's rule - a rewrite the gate holds = the passing first version is made (voiced again here)
                 log(f"Short {ep}: its ear rewrite was held by the short gate ({', '.join(f for f, _ in g['failed'])}) - the passing first version is voiced again and made", "WARN", ep)
@@ -1820,6 +1868,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
+            step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
             from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
@@ -1887,12 +1936,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 fctx["stranger"] = sg
                 gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
                 return lk, sg, gf
-            lk, sg, gf = _judged()
+            lk, sg, gf = _judged(); f_first = gf is None or gf["ok"]      # STAGE 1B J8
             if gf is not None and not gf["ok"]:                     # JOB 24 B (FILE MEND): the stranger named the scenes it missed - those scenes are made again, ONCE, then judged again
                 m2 = _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt)
                 if m2:
                     made = m2; lk, sg, gf = _judged()
                     log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
+            if gf is not None: step(ep, "file", "1" if f_first else ("m" if gf["ok"] else "h"))      # STAGE 1B J8
         out = made["path"]
         try: footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         except Exception as x: footage = None; log(f"Short {ep}: its footage was not kept ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): bookkeeping never loses a paid Short; LAD.enter notes "footage not kept"
