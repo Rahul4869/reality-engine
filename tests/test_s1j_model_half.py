@@ -34,7 +34,7 @@ def test_an_unreadable_film_is_void_never_pass(monkeypatch):
     for bad in (None, {}, {"score": "x", "opening_act": "yes"}, {"score": 11, "opening_act": "yes"}, {"score": 5, "opening_act": "maybe"}, "text"):
         monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(bad) if bad is not None else (_ for _ in ()).throw(RuntimeError("down")))
         assert FJ.look(FJ.address("abcdefghijk")) is None
-    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed(None) is False
+    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed([None, None]) is False
 
 def test_nothing_of_theirs_but_numbers_and_a_short_why_is_kept(monkeypatch):
     long = dict(GOOD, why="x" * 400, extra_field="their words", title="a title")
@@ -186,3 +186,48 @@ def test_a_void_look_names_its_film_and_its_road_in_the_private_line(tmp_path, m
     assert FJ.look(addr) is None and private()[-1].startswith("film judge: a look was void (cap) by address abcdefghijk: "), private()[-1]
     out = [l.split("film judge: ")[1] for l in capsys.readouterr().out.splitlines() if "film judge: " in l]
     assert out == [f"a look failed - void ({c}); the reason is in the run log" for c in ("denied", "transport", "unread", "unread", "weak", "cap")], out          # as it was: no film, no road
+
+def test_the_captions_question_passes_big_captions_and_faults_words_that_are_wrong_garbled_or_hard_to_read():
+    """JOB 35 P3 (proving run 3: captions_ok flipped between the passes on 4 of 7 tops): the old question faulted words over the middle of the picture - where
+    the top Shorts put their captions. The new one says large captions across the middle are normal; the fault is words that are wrong, garbled or hard to read
+    on a phone; and a film with no words is a yes. The question is part of the judge's version."""
+    q = FJ.QUESTION; part = q[q.index('"captions_ok"'):q.index('"look_ok"')]
+    assert "clear of the middle" not in q and part.startswith('"captions_ok": "yes|no (')
+    for w in ("misspelled", "garbled", "hard to read", "phone", "across the middle", "normal", "yes when there are no words"): assert w in part, (w, part)
+    assert q.count('"captions_ok"') == 1 and len(q) < 1400
+
+# ---- JOB 35 P2: the pair look - TWO films in one request, one answer -----------------------------------------------------------------------------
+def test_a_pair_look_shows_two_films_in_one_request_and_keeps_one_word(tmp_path, monkeypatch):
+    """One request carries both films in full - a file of ours inline, a film of theirs by its public address (its first SECONDS seconds: the whole film) - each
+    named FIRST or SECOND, at LOW resolution, to the strong role, with the one question of a stranger choosing which Short to watch to the end. The answer
+    kept is one word, first or second, and 120 characters of its reason; nothing else."""
+    got = []; monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: got.append((role, system, prompt, mt, k)) or '{"better": "Second - its opening pulls harder", "why": "' + "w" * 300 + '", "more": "x"}')
+    f = make_film(tmp_path / "o.mp4", 6, shot=2); a = FJ.pair_look(f, FJ.address("abcdefghijk"))
+    assert a == {"better": "second", "why": "w" * 120}, a
+    role, system, prompt, mt, k = got[0]; parts = k["parts"]
+    assert role == FJ.LOOK_ROLE and system == FJ.SYSTEM and mt == FJ.ANSWER_TOK and k["think"] == FJ.THINK_TOK and k["video"] == (None, 0, "low")
+    assert [sorted(x) for x in parts] == [["text"], ["inlineData"], ["text"], ["fileData", "videoMetadata"], ["text"]], [sorted(x) for x in parts]
+    assert parts[0] == {"text": "FIRST film:"} and parts[2] == {"text": "SECOND film:"} and parts[4] == {"text": FJ.PAIR_QUESTION} and parts[1]["inlineData"]["mimeType"] == "video/mp4"
+    assert parts[3] == {"fileData": {"fileUri": FJ.address("abcdefghijk")}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{FJ.SECONDS}s"}}
+    FJ.pair_look(FJ.address("abcdefghijk"), FJ.address("lmnopqrstuv")); parts = got[1][4]["parts"]          # two addresses in one request (Google: up to 10 videos a request from the 2.5 models on)
+    assert [sorted(x) for x in parts] == [["text"], ["fileData", "videoMetadata"], ["text"], ["fileData", "videoMetadata"], ["text"]] and parts[1]["fileData"]["fileUri"].endswith("abcdefghijk")
+    q = FJ.PAIR_QUESTION
+    assert '{"better": "first|second", "why": "<one short sentence>"}' in q and "stranger" in q and "to the end" in q and "FIRST" in q and "SECOND" in q and "score" not in q
+
+def test_a_pair_look_that_cannot_be_read_is_void_never_a_choice(tmp_path, monkeypatch, capsys):
+    """Void, with the same short codes as a look: an answer that is not 'first' or 'second' (the form's own list written back, a third word, nothing), a call
+    that failed, an answer by a weaker model. The private line names both films and their roads; the line anyone can read names neither."""
+    from whatifs import core
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE}); f = make_film(tmp_path / "SH202612150000.mp4", 6, shot=2); adr = FJ.address("abcdefghijk")
+    for bad in ({"better": "first|second"}, {"better": "both"}, {"why": "x"}, {}, "text", [{"better": "first"}, {"better": "second"}]):
+        monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(bad)); assert FJ.pair_look(f, adr) is None and FJ._VOID["why"] == "unread", bad
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps([{"better": "FIRST."}])); assert FJ.pair_look(f, adr) == {"better": "first", "why": ""}
+    monkeypatch.setattr(M, "last_call", lambda: {"role": "gem_flash"}); assert FJ.pair_look(f, adr) is None and FJ._VOID["why"] == "weak"
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Gemini 403: no")))
+    assert FJ.pair_look(adr, f) is None and FJ._VOID["why"] == "denied"
+    out = capsys.readouterr().out; logged = [r["message"] for r in core._logbuf]
+    assert any("by address abcdefghijk beside file SH202612150000" in m for m in logged) and "abcdefghijk" not in out and "SH2026" not in out and "film judge: a look failed - void (denied)" in out, out
+    monkeypatch.setattr(FJ, "FAKE", True)          # offline: a steady stand-in that reads no position - the same film is chosen in both orders
+    one, two = FJ.pair_look(f, adr), FJ.pair_look(adr, f); assert (one["better"], two["better"]) == ("second", "first") and FJ.pair_look(adr, FJ.address("lmnopqrstuv"))["better"] != FJ.pair_look(FJ.address("lmnopqrstuv"), adr)["better"]
+
