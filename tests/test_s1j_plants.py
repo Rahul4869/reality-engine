@@ -26,4 +26,4 @@ def test_the_flags_follow_the_plants():
     assert FJ.planted_flag("text", {}, dict(ok, captions_ok=False)) and not FJ.planted_flag("text", {}, ok)
     assert FJ.planted_flag("slate", {}, dict(ok, ends_clean=False)) and not FJ.planted_flag("slate", {}, ok)
     assert FJ.planted_flag("fade", {"fade": True}, ok) and FJ.planted_flag("fade", {"fade": False}, dict(ok, ends_clean=False)) and not FJ.planted_flag("fade", {"fade": False}, ok)
-    assert FJ.clean_passed({"fade": False}, ok) and not FJ.clean_passed({"fade": True}, ok) and not FJ.clean_passed({"fade": False}, dict(ok, captions_ok=False))
+    assert FJ.clean_passed(ok) and not FJ.clean_passed(dict(ok, captions_ok=False)) and not FJ.clean_passed(dict(ok, ends_clean=False)) and not FJ.clean_passed(dict(ok, ends_clean=None))      # JOB 33 Y3: a top's address look - no file, no fade

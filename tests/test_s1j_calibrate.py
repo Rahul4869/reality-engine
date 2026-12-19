@@ -209,7 +209,7 @@ def test_a_run_that_breaks_after_the_door_writes_fail_with_what_it_spent(monkeyp
 def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(monkeypatch, tmp_path):
     """Nothing of the judge is stubbed but the set's recorded numbers: real masters from the offline Drive, real measures, real plants by ffmpeg, the real money door,
     the offline answers. The offline eye says yes to everything, so only the code half can flag a plant: the three fades are found, the run fails M3 and says so.
-    Each film of ours gets each kind of plant once (9); the clean half is the three films' own looks; nothing is bought twice."""
+    Each film of ours gets each kind of plant once (9); the clean half is the six tops' own looks (JOB 33 Y3); nothing is bought twice."""
     js = FJ.load_set()
     for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD)
     monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(js))
@@ -221,7 +221,7 @@ def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(
     n = []; real = FJ.look; monkeypatch.setattr(FJ, "look", lambda src, seconds=FJ.SECONDS: n.append(src) or real(src, seconds))
     w = tmp_path / "w"; row = FJ.calibrate("D", work=str(w)); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and "why" not in ev and len(rows()) == 1, ev
-    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 3/3 clean", ev          # 9-s films fail the length gate on a read number
+    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 6/6 clean", ev          # 9-s films fail the length gate on a read number
     wide = lambda f: int(__import__("subprocess").run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip())
     files = [s for s in n if os.path.isfile(str(s))]; assert files and {wide(s) for s in files} == {360}, sorted({wide(s) for s in files})          # finding 3: every file looked at is the small copy (stranger.small_copy), never a master
     assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 9)      # theirs + the design top + ours + one of ours by address + 9 plants
@@ -250,14 +250,14 @@ def test_only_shorts_count_as_our_films_and_their_ids_stay_private(monkeypatch, 
     assert any("SH202612150002" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
 
 def test_each_film_of_ours_gets_each_fault_once_and_no_clean_copy_is_bought(monkeypatch, tmp_path):
-    """Finding 6 (R2): a plant is a distinct observation - each film of ours gets each kind once, at most PLANTED in all; the clean half is each film's own
-    looks (bought for M6 already), counted once a film: k of n, at least 90 in 100. No copy is bought twice, so one miss counts once."""
+    """Finding 6 (R2): a plant is a distinct observation - each film of ours gets each kind once, at most PLANTED in all. No clean copy is bought: the clean
+    half is the tops' own looks (JOB 33 Y3), so a film of ours that reads badly on captions no longer counts against the clean half."""
     rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
     assert sorted(rig.planted) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
-    assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 3/3 clean", ev
+    assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean", ev
     rig.script["SH202612150001.mp4"] = _ans(2, captions_ok="no"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["marks"]["M3"] == "9/9 planted, 2/3 clean", ev          # one film's own looks fail the clean half once, never three times
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean", ev          # our rejected films left the clean half: it is the tops' six
 
 def test_four_films_of_ours_take_ten_plants_each_kind_on_each_film_first(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path, ours=4); rig.run()
@@ -580,7 +580,7 @@ def test_m5_leaves_the_door_and_is_carried_as_picking(monkeypatch, tmp_path):
     for m5, readable, word in (((8, 8), (8, 8), "pass"), ((7, 8), (8, 8), "pass"), ((6, 8), (8, 8), "fail"), ((0, 8), (8, 8), "fail"), ((7, 8), (7, 8), "fail"), ((0, 8), (0, 8), "fail")):
         marks = dict(m, M5=m5, M5_readable=readable); ok, text = FJ.verdict(r1, marks)
         assert ok is True and FJ.picking(marks) == word and text["M5"] == f"{m5[0]}/8 ({readable[0]} readable)", (m5, readable, ok, text["M5"])          # the door never moves with M5
-    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (2, 3)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_order", (17, 18)), ("M7", (41, 48))):
+    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (5, 6)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_order", (17, 18)), ("M7", (41, 48))):
         assert FJ.verdict(r1, dict(m, **{k: bad}))[0] is False, k                                                             # ... and still moves with every other mark
     assert FJ.verdict((5, 6, []), m)[0] is False and FJ.verdict(r1, dict(m, mark=None))[0] is False
 
@@ -591,3 +591,37 @@ def test_a_row_of_a_run_that_stopped_never_claims_picking(monkeypatch, tmp_path)
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok")); monkeypatch.setattr(FJ, "judge_marks", lambda s: (_ for _ in ()).throw(KeyError("broke")))
     row = rig.run(); ev = json.loads(row["evidence"]); assert ev["why"] == "the run broke: KeyError" and ev["picking"] == "fail", ev
     assert json.loads(FJ.write_row("D", "pass", 5.0, {}, 0.0, picking="yes")["evidence"])["picking"] == "fail"          # only the word 'pass' is a pass
+
+# ---- JOB 33 Y3: the clean half of M3 is the six tops' own two address looks; our rejected films leave it ---------------------------------------------------
+def test_the_clean_half_is_the_tops_own_address_looks(monkeypatch, tmp_path):
+    """A non-design top is clean in a pass when captions_ok is yes and ends_clean is yes (no fade: an address has no file), and clean when both passes say so.
+    The clean half is the six tops - not our films, not the design top - and no look is bought for it."""
+    rig = Rig(monkeypatch, tmp_path); got = {}; real = FJ.judge_marks
+    def seen(s): got["s"] = s; return real(s)
+    monkeypatch.setattr(FJ, "judge_marks", seen)
+    row = rig.run(); ev = json.loads(row["evidence"]); n = rig.n
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean" and len(got["s"]["clean"]) == 6, ev
+    assert n == 2 * (len(set(TOPS) | {p[k] for p in rig.js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 9)          # the looks of before: nothing is bought for the clean half
+    def again(**script):
+        rig.script.clear(); rig.script.update(script); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+        r = rig.run(); return r["status"], json.loads(r["evidence"])["marks"]
+    st, mk = again(**{TOPS[2]: lambda run: _ans(8.0, ends_clean="no" if run == 1 else "yes")})          # one top, one pass, not a clean end: a coin is not clean
+    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean" and mk["M4"].startswith("6/6 tops"), mk          # 5 of 6 is under 9 in 10; M4 never read ends_clean
+    st, mk = again(**{TOPS[0]: lambda run: _ans(8.0, captions_ok="no" if run == 0 else "yes")})
+    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean" and mk["M4"].startswith("5/6 tops"), mk
+    st, mk = again(**{TOPS[5]: lambda run: _ans(8.0, ends_clean="perhaps")})                               # no answer on the field is not a yes
+    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean", mk
+    st, mk = again(**{TOPS[4]: lambda run: None if run == 1 else _ans(8.0)})                               # a top not read in a pass is not clean
+    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean", mk
+    st, mk = again(**{"-zkLyHzl030": _ans(7, design_changes="yes", captions_ok="no", ends_clean="no")})    # the changed design is not in the clean half
+    assert st == "pass" and mk["M3"] == "9/9 planted, 6/6 clean", mk
+    st, mk = again(**{f"SH20261215{i:04d}.mp4": _ans(2, captions_ok="no", ends_clean="no") for i in range(3)})      # our films: in M2, M6 and the kept lines, never here
+    assert st == "pass" and mk["M3"] == "9/9 planted, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 order"), mk
+
+def test_a_clean_top_needs_both_yeses_and_no_file():
+    ok = FJ._clean(_ans(8)); two = lambda **kw: [ok, FJ._clean(_ans(8, **kw))]
+    S_ = lambda clean: {"tops": {}, "pairs": [], "reads": {}, "ours": {}, "planted": [], "clean": clean}
+    assert FJ.judge_marks(S_([[ok, ok]] * 6))["M3_clean"] == (6, 6) and FJ.judge_marks(S_([]))["M3_clean"] == (0, 0)
+    assert FJ.judge_marks(S_([[ok, ok]] * 5 + [two(captions_ok="no")]))["M3_clean"] == (5, 6) and FJ.judge_marks(S_([[ok, ok]] * 5 + [two(ends_clean="no")]))["M3_clean"] == (5, 6)
+    assert FJ.judge_marks(S_([[ok, ok]] * 5 + [[ok, None]]))["M3_clean"] == (5, 6) and FJ.judge_marks(S_([[ok, ok]] * 5 + [[ok]]))["M3_clean"] == (5, 6)
+    assert FJ.clean_passed(ok) is True and FJ.clean_passed(None) is False and FJ.BAR["M3_clean"] == (9, 10)

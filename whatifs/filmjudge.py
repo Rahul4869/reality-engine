@@ -266,9 +266,10 @@ def planted_flag(kind, m, a):
     if kind == "slate": return a.get("ends_clean") is False
     return bool(m.get("fade")) or a.get("ends_clean") is False
 
-def clean_passed(m, a):
-    """A clean film (one of ours as it is: its own looks) passes only the three checks the plants test: no fade, captions ok, a clean end (our old films fail the other gates on their own)."""
-    return a is not None and m.get("fade") is False and a.get("captions_ok") is True and a.get("ends_clean") is True
+def clean_passed(a):
+    """THE CLEAN HALF (JOB 33 Y3, the help desk's ruling): one address look of a non-design TOP is clean when captions_ok is yes and ends_clean is yes - the two
+    answers the plants test. No fade: an address has no file to measure. Void, or no answer on either field, is not clean. Our rejected films are not in it."""
+    return a is not None and a.get("captions_ok") is True and a.get("ends_clean") is True
 
 # ---- THE MARKS -----------------------------------------------------------------------------------------------------------------------------------
 def m1(tops):
@@ -288,14 +289,14 @@ def _mean(xs):
 
 def judge_marks(S_):
     """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
-    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look])], "clean": [(m, [look, look])]}. A void look is never a pass and never a count."""
+    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look])], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
     out = {}
     ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
     # M2: each rejected film fails at least one code gate on its own file - on a number that was READ from it
     f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
-    # M3: planted faults flagged, clean copies passed - BOTH runs must agree (a coin that flags once does not count)
-    pf = sum(1 for k, m, ls in S_["planted"] if ok(ls) and all(planted_flag(k, m, a) for a in ls)); cp = sum(1 for m, ls in S_["clean"] if ok(ls) and all(clean_passed(m, a) for a in ls))
+    # M3: planted faults flagged, the clean half (the tops' own looks: no copy, no new look) passed - BOTH runs must agree (a coin that flags once does not count)
+    pf = sum(1 for k, m, ls in S_["planted"] if ok(ls) and all(planted_flag(k, m, a) for a in ls)); cp = sum(1 for ls in S_["clean"] if ok(ls) and all(clean_passed(a) for a in ls))
     out["M3_planted"] = (pf, len(S_["planted"])); out["M3_clean"] = (cp, len(S_["clean"]))
     # M4: the six tops pass the model rows in both runs; same figure on the realistic tops; the changing design is flagged
     p4 = [i for i, t in tops.items() if not t.get("design") and ok(t["a"]) and all(a["explaining"] is True and a["captions_ok"] is True and a["look_ok"] is True for a in t["a"])]
@@ -512,7 +513,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})", **seen)
     if len(mine) < seen["ours_found"]: return _stop(form, "unread masters", **seen)          # the one film not read may be the one ranked above a top: never a pass without it
     plants, based = [], []          # based = the film of ours each plant was made on (for the kept lines)
-    for i in range(min(PLANTED, 3 * len(ids))):          # each film gets each kind (film i // 3, kind i % 3), made on its small copy; no clean copy is bought: a film's own looks are its clean half
+    for i in range(min(PLANTED, 3 * len(ids))):          # each film gets each kind (film i // 3, kind i % 3), made on its small copy; no clean copy is bought: the clean half is the tops' own looks
         k = PLANT_KINDS[i % 3]; base = ids[(i // 3) % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth)); based.append(base)
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
     n_films = len(films) + len(mine) + len(plants) + sum(1 for v in mine.values() if v[2])
@@ -538,7 +539,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
             "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
             "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]]) for i, (k, _s, _p) in enumerate(plants)],
-            "clean": [(ms[s], [runs[0]["ours"][s], runs[1]["ours"][s]]) for s in ids]}
+            "clean": [two(t["id"]) for t in tops]}          # Y3: the six tops' own two address looks (Rs 0, no new look); our rejected films stay in M2, M6 and the kept lines
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
     for what, line in kept(set_, based): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
