@@ -1294,3 +1294,35 @@ Z7 - TOPICGATE IS ADVISORY UNTIL PROVEN: until its proving run passes (known top
 END: the WHOLE suite, one process a file, green on the head; REHEARSAL GREEN (WI_FAKE=1 WI_SMALL=1); plan_guard GREEN; gen_docs no diff; the node
 test; 0 CR and ASCII in every touched file; DUET/REPORT_JOB_34.md (what is typed, the fit, what stays unproven, NOT RUN). NOT CHANGED: the film
 judge's bar, question and money stops; calibrate.yml's judge step; every money limit and cell (his tap alone moves them). STOP: USD 120 of the week's meter.
+
+## JOB 34A - ADDED TO JOB 34: ONE TAP, DECEMBER MAKES JANUARY'S FIRST SHORTS, GOOGLE'S LINES, THE FIT AGAIN (the desk, 19 Dec 2026, 02:49 UTC; help desk 3's ruling on DUET/FIT_JOB_34.md a59d7f5; the same chat, the same branch duet/stage1-formd, the same STOP USD 120)
+Why: FIT_JOB_34 s.3a - at 8,340 January carries neither 23 nor 27 form-D Shorts, even at 5 s. 23 Shorts plus 4 long videos in January is his floor (items 867, 873):
+stage 1 does not merge until January carries it on measured figures. No count lowered, no limit raised past his Rs 20,000, no look he rejected brought back.
+Do A1 as part of Z2 (if Z2 is already pushed, mend it in one more commit). Then A2, A3, A4, before Z3. Each: its test first (red quoted in its commit).
+A1 - ONE TAP (item 830: "his ONE tap"). FIT s.5 shows the Claude lane's cover (Rs 2,800) counted twice: held out of the cap AND every Claude call
+  priced at list inside the plan. It is counted once, inside the plan. The second tap "My Claude credit pays" (T27b) goes: not offered, not typed,
+  no test of it kept. His ONE tap writes the cells of T27 (DUET/JOB26/TAP_FIGURES.md s.1, branch duet-jobs) with only these differences:
+  - MONTH_CAP_OVERRIDES: 2026-12 = 15940 (Rs 20,000 less GitHub's December most Rs 4,059; no cover held out). NO 2027-01 entry: January reads
+    the cells, 11,140 (= 13,500 - 2,360). February 11,140 as before.
+  - CREDIT_FLOOR_INR = 990 and the lane's month cover raised to the credit's usable rest, as T27b wrote them (item 837: he reported the credit
+    pays; item 811: the credit never lapses). READ finance.py:221-298 and governor.py:284-289 first: the cover never passes the credit line less
+    CREDIT_FLOOR_INR. If the cover cannot take this by its cell, leave both cells as they are, say so in the report, and go on.
+  - CREDIT_AHEAD_ON stays as it ships (OFF): Claude's calls stay priced at list inside the plan.
+  - The card, one line: "Rs 20,000 a month for everything is set: the pipeline has Rs 11,140 a month for AI and services (Rs 15,940 this
+    December); GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000." allin.py OVERRIDES, CARD_TEXT, DONE_TEXT and their test
+    pins follow; tests: December 15,940 and January 11,140 after the one tap; nothing moves without it; the tap twice changes nothing more.
+A2 - DECEMBER MAKES JANUARY'S FIRST SHORTS (help desk 3, ruling 2). December's room left after December's own plan makes January's first Shorts
+  ahead: a buffer held for January, each one through the calibrated gate, never published before its own day, counted against December's money.
+  READ first whether the code has this road (a month's free room making the next month's Shorts ahead; the buffer, makeup.py, governor.yields):
+  file:line. If a road exists, use it with its test. If it needs more than a small change, STOP A2's typing, say what it needs in the report,
+  and still measure its count in A4.
+A3 - GOOGLE'S LINES (help desk 3, ruling 3a; Rs 0, read and ran on the code only): for ONE form-D Short and ONE long video, every line of
+  governor.plan_parts with its seller, its rupees at 117 and the file:line of its price; mark each line billed by Google (Gemini API, Vertex,
+  Veo, Imagen, Google TTS, Cloud) or not. Total the Google-billed rupees of each. Whether his Ultra's Google credit can pay them is NOT yours to say
+  (the desk checks Google's pages).
+A4 - THE FIT AGAIN, pushed as DUET/FIT_JOB_34A.md before Z3 (RAN figures only, the same seeded Sheet as Z1, the same columns):
+  after A1's one tap: December as it stands AND December at 18 Shorts (item 800); January at 23 and at 27 Shorts with its 4 long videos,
+  with January's first k Shorts already made in December (k = what December's free room buys at one form-D Short; say k for each December case);
+  February at 12 Shorts and 4 long videos. Each row at form D's OWN hero length AND at the 5 s floor, plus the month's Google-billed rupees (A3).
+  If January at 23 still does not fit at form D's own hero length: the gap in rupees, and from the code's price table every hero-clip tool and
+  its price a second at 117 (READ: file:line); no tool is switched.
