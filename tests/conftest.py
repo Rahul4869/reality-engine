@@ -7,6 +7,8 @@ os.environ["WI_FAKE"] = "1"; os.environ["WI_SMALL"] = "1"; os.environ["WI_WORK"]
 for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY"): os.environ.pop(k, None)
 import pytest
 from whatifs import core
+from whatifs import art as _art      # STAGE 1B item 6: art keeps the media.still it finds when first imported; imported here, before any test, it is the real one - first imported inside a test that
+                                     # fakes media.still (episode.py imports art at load time; tests/test_qc_mend_15dec.py), it kept that fake for every later test of the process (5 look tests red in one process)
 
 # v12 V2d: what the older tests were written for - the hero clip model of that time at a flat price for a 5-second clip, and a cadence the month's money does not bind
 OLD_CLIPS = {"CLIP_VALUE_ON": "FALSE", "SPLIT_ON": "FALSE", "FAL_HERO_MODEL": "fal-ai/kling-video/o3/standard/image-to-video", "PRICE_KLING_USD": "0.42"}
