@@ -756,6 +756,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False):
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
+        if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
@@ -848,7 +849,9 @@ def _shown(sc):
 def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
-    return dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
+    return out
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
