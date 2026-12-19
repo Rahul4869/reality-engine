@@ -3,7 +3,7 @@
 #  - THE CODE HALF  (measures, code_gates): numbers read from the FILE (and its script) and held to the table of gates below - never fitted;
 #  - THE MODEL HALF (look): one question, asked of a file (ours) or of a public address (theirs) at LOW resolution, answer capped at 9,000 tokens (thinking included);
 #  - THE PLANTS     (plant): faults made on copies of OUR films by code, to see whether the judge finds them;
-#  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M7
+#  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M8
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
 # JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
@@ -18,6 +18,12 @@
 # P3 - captions_ok asks whether the words are RIGHT and easy to read on a phone (large captions across the middle are normal; no words = yes); the text plant is a
 # garbled, misspelled caption; a yes/no field counts only when both looks agree (settled), a disagreement on a field that counts gets ONE third look and the
 # majority counts; the third looks are priced inside the bound; for OUR film at publish time an unresolved disagreement is a HOLD (publish_rows).
+# P2 - THE PAIRWISE DOOR: a second look (pair_look) shows TWO films in one request and asks a stranger's one choice. M6 is now each rejected film of ours (its
+# file) beside the tops (their addresses), each pair in both orders - the pro chosen in 9 of 10 comparisons AND the two orders agreeing in 9 of 10 pairs; M8 is
+# position, hit beside flop in both orders - the film shown first chosen inside position_band(n). The door is M1, M2, M3, M4, M6, M8; the old score mark is a
+# printed number. The set is SIZED before the first look from run 3's measured price (size_set); the pair looks are bought after every single look, so the
+# run's two money stops read them last. THE PUBLISH GATE's rule is publish_choice (a new film beside 5 tops, both orders: chosen in 3 of 10) - kept here as a
+# record on each rejected film; film_verdict (job 29's branch) is where it is asked of a new film.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -32,9 +38,17 @@ FADE_USUAL_MIN = 40.0      # a film whose usual brightness is under this is not 
 M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")      # the gates the design gives EACH top's own value for (5.1); the rest are a range only
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
-       "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10),
+       "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8),
+       "M6_pro": (9, 10), "M6_agree": (9, 10),      # JOB 35 P2 (help desk 3's ruling, typed on 19 Dec before any pair look): THE PAIRWISE MARK - each rejected film of ours beside a pro Short, both orders: the pro chosen in 9 of 10 comparisons AND the two orders of one pair agreeing in 9 of 10 pairs
+       "M8": "the first-shown film chosen inside position_band(n)",      # JOB 35 P2: pro beside pro, both orders - a judge that reads position, not films, fails the door
        "M7": (7, 8)}      # M7 (JOB 33 Y1): the tops above the KNOWN FLOPS, as a share - the rate of M5's 7 of 8, typed on 19 Dec before any kept line was read; never fitted. JOB 35 P1: picking's, with M5 - never the door's
 MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
+MIN_VERSUS = 24            # JOB 35 P2: M6 needs at least this many comparisons (4 tops beside each of 3 films of ours, both orders): 22 of 24 chosen, 11 of 12 pairs agreeing
+MIN_POSITION = 8           # ... and M8 at least this many pro-beside-pro looks READ (4 pro pairs, both orders): 2 to 6 first-shown wins of 8
+POSITION_WITHIN = (9, 10)  # the band a judge with NO position bias falls inside at least 9 in 10 times (binomial, p = 0.5): position_band(n)
+VERSUS_LEAST, POSITION_LEAST = 4, 4      # the least set: this many tops beside each film of ours, this many pro pairs (size_set); under it the run buys nothing
+PUBLISH_TOPS, PUBLISH_PASS = 5, (3, 10)  # THE PUBLISH GATE's rule (help desk 3): a new film beside 5 named tops in both orders (n = 10 exactly) passes when it is chosen in at least 3 of 10 (publish_choice)
+LOOK_USD = 154.28 / 99.0 / 68            # proving run 3's MEASURED price of one look: Rs 154.28 over 68 looks (the desk's reading of Cost_Log), booked at Rs 99 a dollar - the set is sized from it
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
 CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
@@ -65,6 +79,9 @@ QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer O
             '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)", "design_changes": "yes|no (does the drawing style change between shots)", '
             '"score": <0 to 10: would you watch to the end and again>, "why": "<one short sentence>"}')
 SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
+# JOB 35 P2: THE PAIR LOOK - two films in one request, one answer; the question of a stranger choosing which Short to watch to the end
+PAIR_QUESTION = ('You are a stranger on a phone with time for ONE of these two vertical Shorts. Watch both in full: the FIRST film, then the SECOND film. Which one would you '
+                 'rather watch to the end? Answer ONLY with this JSON: {"better": "first|second", "why": "<one short sentence>"}')
 
 def _model():
     """The model id behind LOOK_ROLE now (the Models tab: models.model); "" when it cannot be read - a version no pass was written under."""
@@ -80,7 +97,8 @@ def version():
     try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()          # JOB 35 P5: the banked clips the plants are made on
     except OSError: pass
     body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES,
-                       PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS], sort_keys=True, default=str).encode()
+                       PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS, PAIR_QUESTION, MIN_VERSUS, MIN_POSITION, POSITION_WITHIN, VERSUS_LEAST, POSITION_LEAST, PUBLISH_TOPS, PUBLISH_PASS],
+                      sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -233,14 +251,17 @@ def _wait(seconds):
 
 def _whose(src):
     """JOB 32 W2: which film a look was of and by which road, for the PRIVATE line of a void look: 'file <the file's own name>' (our film's id: its small copy
-    is <id>.mp4; a plant: its number and kind) or 'address <the video id>'. Never for public=: the Actions log names no film."""
+    is <id>.mp4; a plant: its number and kind) or 'address <the video id>'; a pair look (JOB 35 P2): the first 'beside' the second. Never for public=: the
+    Actions log names no film."""
+    if isinstance(src, tuple): return " beside ".join(_whose(x) for x in src)
     if os.path.isfile(str(src)): return f"file {os.path.splitext(os.path.basename(str(src)))[0]}"
     return f"address {str(src).split('v=')[-1][:40]}"
 
-def look(src, seconds=SECONDS):
-    """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
-    LOW resolution, as models.ask_sheet does) - both straight through models._gemini, so a failure's own text stays in the private run log (ask_video prints it
-    where anyone can read it). ONE question text for both. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log); _VOID["why"] says why."""
+def _asked(src, question, road, fake, clean):
+    """ONE call of the model half and the one reading of its answer - a look (src = one film) and a pair look (src = (first, second)) alike. Straight through
+    models._gemini, so a failure's own text stays in the private run log. road() = the call's own parts (built after the size check); fake() = the offline
+    answer; clean = the reading. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log);
+    _VOID["why"] says why."""
     from whatifs import models as M
     from whatifs.governor import monthly_cap_reached
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
@@ -248,20 +269,50 @@ def look(src, seconds=SECONDS):
         _VOID["why"] = code
         log(f"film judge: a look was void ({code}) by {_whose(src)}: {scrub(str(why))[:200]}" + (f"; its shape: {shape[:SHAPE_MOST]}" if shape else ""), "WARN",
             public=f"film judge: a look failed - void ({code}); the reason is in the run log"); return None
-    def read(raw):          # the one reading of an answer, offline too: what _clean refuses is void 'unread' and leaves its shape
-        a = _clean(raw)
+    def read(raw):          # the one reading of an answer, offline too: what the reading refuses is void 'unread' and leaves its shape
+        a = clean(raw)
         return a if a is not None else void("unread", "the answer cannot be read", _shape(raw))
-    if FAKE: return read(_fake_answer(src))
+    if FAKE: return read(fake())
     if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
-    f = os.path.isfile(str(src))
-    if f and os.path.getsize(str(src)) + len(SYSTEM) + len(QUESTION) > M.INLINE_MAX * 3 // 4: return void("large", f"{os.path.basename(str(src))} is too large to send inline")
-    road = ({"parts": [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(src))}}, {"text": QUESTION}], "video": (None, 0, "low")} if f
-            else {"video": (str(src), int(seconds), "low")})
-    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, QUESTION, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road))
-    except Exception as e: return void(_transport(e) or ("denied" if _denied(e, not f) else "error"), e)
+    all_ = src if isinstance(src, tuple) else (src,); files = [str(x) for x in all_ if os.path.isfile(str(x))]
+    if files and sum(os.path.getsize(x) for x in files) + len(SYSTEM) + len(question) > M.INLINE_MAX * 3 // 4: return void("large", f"{' and '.join(os.path.basename(x) for x in files)} is too large to send inline")
+    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **road()))
+    except Exception as e: return void(_transport(e) or ("denied" if _denied(e, len(files) < len(all_)) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
     return read(raw)
+
+def _inline(path):
+    from whatifs import models as M
+    return {"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(path))}}
+
+def look(src, seconds=SECONDS):
+    """The model half on one film: a FILE of ours (sent INLINE at LOW resolution, as models.ask_video sends one) or the public ADDRESS of theirs (the video part at
+    LOW resolution, as models.ask_sheet does). ONE question text for both. None = void (_asked)."""
+    f = os.path.isfile(str(src))
+    return _asked(src, QUESTION, lambda: {"parts": [_inline(src), {"text": QUESTION}], "video": (None, 0, "low")} if f else {"video": (str(src), int(seconds), "low")},
+                  lambda: _fake_answer(src), _clean)
+
+def _pair_clean(a):
+    """Of a pair look's answer keep ONE word - 'first' or 'second', read by its first word as a look's fields are - and 120 characters of its reason. None when
+    it names neither (the form's own list written back, a third word, nothing): never a choice."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
+    if not isinstance(a, dict): return None
+    w = _word(a.get("better"))
+    return {"better": w, "why": scrub(str(a.get("why") or ""))[:120]} if w in ("first", "second") else None
+
+def pair_look(first, second):
+    """JOB 35 P2: THE PAIR LOOK - TWO films in ONE request, each named FIRST or SECOND and shown in full at LOW resolution: a file of ours inline, a film of
+    theirs by its public address (its first SECONDS seconds - the tops and the pairs are 45-75 s films). One question (PAIR_QUESTION), one answer:
+    {"better": "first" | "second", "why"}. Google's own page: the 2.5 models and later take up to 10 videos a request (PLATFORM_FACTS). None = void (_asked)."""
+    part = lambda x: _inline(x) if os.path.isfile(str(x)) else {"fileData": {"fileUri": str(x)}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{SECONDS}s"}}
+    return _asked((first, second), PAIR_QUESTION, lambda: {"parts": [{"text": "FIRST film:"}, part(first), {"text": "SECOND film:"}, part(second), {"text": PAIR_QUESTION}], "video": (None, 0, "low")},
+                  lambda: _fake_pair(first, second), _pair_clean)
+
+def _fake_pair(first, second):
+    """Offline only: a steady choice that reads no position - a film of theirs over a file of ours, else by the name alone; the same film in both orders."""
+    rank = lambda x: (os.path.isfile(str(x)), hashlib.sha256(str(x).encode()).hexdigest())
+    return {"better": "first" if rank(first) < rank(second) else "second", "why": "offline stand-in"}
 
 def _fake_answer(src):
     """Offline only: a steady answer that depends on the name alone - no real service is asked."""
@@ -276,6 +327,55 @@ def _worst_inr(seconds):
     except Exception: pin, pout = S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     tin = float(seconds or LONG_SECONDS) * S("STRANGER_VIDEO_TOK_S", float) + (len(SYSTEM) + len(QUESTION)) // 3
     return (tin * float(pin) + (ANSWER_TOK + THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+
+def _look_inr():
+    """What ONE look is priced at when the set is sized: proving run 3's measured price (LOOK_USD), in the day's rupees a dollar."""
+    return LOOK_USD * S("USD_INR", float)
+
+def _pair_inr():
+    """What ONE pair look is priced at: ESTIMATED (none is measured yet) - one look, and one more film of video in: SECONDS seconds at LOW at the price the call
+    is booked at. The first paid run measures it."""
+    from whatifs import models as M
+    try: pin = M._gem_prices(LOOK_ROLE, M.model(LOOK_ROLE))[0]
+    except Exception: pin = S("PRICE_GEM_PRO_IN", float)
+    return _look_inr() + SECONDS * S("STRANGER_VIDEO_TOK_S", float) * float(pin) / 1e6 * S("USD_INR", float)
+
+def size_set(room, look, pair, ours, tops, design, clips, plants, pairs, pair_films):
+    """JOB 35 P2: THE SET'S SIZE, from the room (the run's bound, read at its start) and the price of a look and of a pair look. The LEAST set: VERSUS_LEAST tops
+    beside each film of ours and POSITION_LEAST pro pairs, with every single look the door needs (the tops, the changed design, our films, our clips and the
+    plants, twice) and one third look for every film a field counts for. As the room allows, in this order: the pro pairs up to all of them, the tops up to
+    all of them, then picking's own looks at the pairs' films (M5 and M7: never the door). Never more than fits; None when the least set does not fit."""
+    def priced(t, q, picking):
+        singles, thirds, pl = 2 * (tops + design + ours + clips + plants + (pair_films if picking else 0)), tops + design + ours + clips + plants, 2 * ours * t + 2 * q
+        return {"tops": t, "pairs": q, "picking": picking, "singles": singles, "thirds": thirds, "pair_looks": pl, "priced": (singles + thirds) * look + pl * pair}
+    if tops < VERSUS_LEAST or pairs < POSITION_LEAST: return None
+    best = priced(VERSUS_LEAST, POSITION_LEAST, False)
+    if best["priced"] > room: return None
+    for step in [(VERSUS_LEAST, q, False) for q in range(POSITION_LEAST + 1, pairs + 1)] + [(t, pairs, False) for t in range(VERSUS_LEAST + 1, tops + 1)] + [(tops, pairs, True)]:
+        nxt = priced(*step)
+        if nxt["priced"] > room: break
+        best = nxt
+    return best
+
+def position_band(n, within=POSITION_WITHIN):
+    """JOB 35 P2: of n pro-beside-pro looks, the band (lo, hi) of FIRST-SHOWN wins a judge with no position bias - a fair coin a look - falls inside at least
+    `within` of the time: the narrowest such band, symmetric about n / 2, from n alone (binomial, p = 0.5). 8 looks: 2 to 6; 16 looks: 5 to 11."""
+    from math import comb
+    lo = 0
+    while 2 * (lo + 1) <= n and within[1] * sum(comb(n, k) for k in range(lo + 1, n - lo)) >= within[0] * 2 ** n: lo += 1
+    return lo, n - lo
+
+def _chose(a, pro_word):
+    """Who a pair look of a film of ours and a pro chose: 'pro' when its word is the pro's place (pro_word), 'ours' when the other, None when void."""
+    return None if a is None else "pro" if a["better"] == pro_word else "ours"
+
+def publish_choice(chosen):
+    """JOB 35 P2, THE PUBLISH GATE's rule (help desk 3's ruling): chosen = who each pair look of a NEW film of ours beside the first PUBLISH_TOPS tops chose, each
+    pair in both orders - 'ours' | 'pro' | None (void). ('pass' | 'fail', 'k/10') on exactly 10 looks, all read: pass = the new film chosen in at least 3. At
+    n = 10 a film as good as a top (p = 0.5) fails 5.5 in 100; a film like our rejected ones (p <= 0.1) passes about 7 in 100. Else ('hold', 'n of 10 looks')."""
+    read = [c for c in chosen if c in ("ours", "pro")]
+    if len(chosen) != PUBLISH_PASS[1] or len(read) != len(chosen): return "hold", f"{len(read)} of {PUBLISH_PASS[1]} looks"
+    return ("pass" if read.count("ours") >= PUBLISH_PASS[0] else "fail"), f"{read.count('ours')}/{PUBLISH_PASS[1]}"
 
 def _started():
     """When the job started (JUDGE_T0, epoch seconds, written by calibrate.yml's first step), else now (the run's own start: it is asked once, as the run starts)."""
@@ -423,39 +523,45 @@ def judge_marks(S_):
         if sh > sf and oh >= of: won += 1
         if oh > of: picks += 1
     out["M5"] = (won, len(S_["pairs"])); out["M5_readable"] = (len(readable), len(S_["pairs"])); out["M5_opening"] = (picks, len(S_["pairs"]))
-    # M6: every top above every rejected film of ours (means of the two runs); and the two runs agree pass/fail on films at the mark
+    # M6 (JOB 35 P2): THE PAIRWISE MARK - each film of ours beside a pro, in both orders: the comparisons the pro was chosen in, and the pairs whose two
+    # orders chose the same film. A void look is no choice of the pro, and its pair does not agree. "versus": [(ours id, pro id, [ours shown first, the pro shown first])]
+    won = [(_chose(ls[0], "second"), _chose(ls[1], "first")) for _o, _p, ls in (S_.get("versus") or [])]
+    out["M6_pro"] = (sum(c == "pro" for w in won for c in w), 2 * len(won)); out["M6_agree"] = (sum(1 for a, b in won if a is not None and a == b), len(won))
+    # M8 (JOB 35 P2): position, pro beside pro - of the looks READ, how many chose the film shown FIRST; hit_chosen (picking's, never the door's): how many chose
+    # the hit. "position": [(hit id, flop id, [the hit shown first, the flop shown first])]
+    read = [(i, a) for _h, _f, ls in (S_.get("position") or []) for i, a in enumerate(ls) if a is not None]
+    out["M8"] = (sum(a["better"] == "first" for _i, a in read), len(read)); out["hit_chosen"] = (sum(a["better"] == ("first", "second")[i] for i, a in read), len(read))
+    # the old mark (the midpoint between the lowest top's score and the highest of ours): a printed number, no part of the door since JOB 35 P2
     tm = {i: _mean([a["score"] for a in t["a"][:2]]) for i, t in tops.items() if not t.get("design") and ok(t["a"])}
     om = {i: _mean([a["score"] for a in o["a"][:2]]) for i, o in ours.items() if ok(o["a"])}
-    pairs6 = [(t, o) for t in tm.values() for o in om.values()]
-    out["M6_order"] = (sum(1 for t, o in pairs6 if t > o), 6 * len(ours)) if len(tm) == 6 and len(om) == len(ours) else (0, 6 * len(ours))
-    mark = mark_between(list(tm.values()), list(om.values())) if tm and om else None
-    out["mark"] = mark
-    films = [t["a"][:2] for t in tops.values()] + [o["a"][:2] for o in ours.values()]
-    both = [ls for ls in films if ok(ls)]
-    out["M6_agree"] = (sum(1 for ls in both if mark is not None and (ls[0]["score"] >= mark) == (ls[1]["score"] >= mark)), len(films))
+    out["mark"] = mark_between(list(tm.values()), list(om.values())) if tm and om else None
     # M7 (JOB 33 Y1, the help desk's ruling): every top above every KNOWN FLOP - the flop of each pair - by the means of the two runs. A comparison is won when the
-    # top's mean is ABOVE the flop's (a tie loses); a top or a flop not read in both passes loses all its comparisons (as M6 counts 6 x len(ours)): 6 x 8 = 48.
+    # top's mean is ABOVE the flop's (a tie loses); a top or a flop not read in both passes loses all its comparisons: 6 x 8 = 48.
     flops = [f for _h, f in S_["pairs"]]; fm = {f: _mean([a["score"] for a in reads[f]]) for f in flops if ok(reads.get(f, [None]))}
     out["M7"] = (sum(1 for t in tm.values() for f in flops if f in fm and t > fm[f]), sum(1 for t in tops.values() if not t.get("design")) * len(flops))
     return out
 
 def verdict(m1res, marks):
-    """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1, help desk 3 after proving run 3): the run PASSES only on M1, M2, M3, M4
-    and M6 - a mark that could not be read fails. M5 (a channel's hit above the SAME channel's flop) and M7 (the tops above the known flops) are printed as
+    """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1 and P2, help desk 3 after proving run 3): the run PASSES only on M1, M2,
+    M3, M4, M6 - THE PAIRWISE MARK: the pro chosen beside each rejected film of ours, BAR as shares, on at least MIN_VERSUS comparisons - and M8 - the film shown
+    first chosen inside position_band(n), on at least MIN_POSITION looks read. A mark that could not be read fails. M5 (a channel's hit above the SAME channel's flop) and M7 (the tops above the known flops) are printed as
     before and never read here: they are 'picking' (picking()). The gate's job is quality beside named top Shorts, not picking hits."""
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
+    lo, hi = position_band(marks["M8"][1])
     share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are
     ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
           "M3": marks["M3_planted"][1] >= MIN_PLANTS and share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
           "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
-          "M6": marks["mark"] is not None and marks["M6_order"][1] > 0 and marks["M6_order"][0] == marks["M6_order"][1]
-                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1]}
+          "M6": marks["M6_pro"][1] >= MIN_VERSUS and share("M6_pro", BAR["M6_pro"]) and share("M6_agree", BAR["M6_agree"]),
+          "M8": marks["M8"][1] >= MIN_POSITION and lo <= marks["M8"][0] <= hi}
     text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_left_out']} left out: base not clean, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean"
                   + (f"; too few clean bases ({marks['M3_planted'][1]})" if marks["M3_planted"][1] < MIN_PLANTS else ""),
             "M4": f"{marks['M4_tops'][0]}/{marks['M4_tops'][1]} tops, {marks['M4_figure'][0]}/{marks['M4_figure'][1]} figure, {marks['M4_design'][0]}/{marks['M4_design'][1]} design",
-            "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)", "M6": f"{marks['M6_order'][0]}/{marks['M6_order'][1]} order, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} agree",
-            "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops"}
+            "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)",
+            "M6": f"{marks['M6_pro'][0]}/{marks['M6_pro'][1]} pro chosen, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} orders agree" + (f"; too few comparisons ({marks['M6_pro'][1]})" if marks["M6_pro"][1] < MIN_VERSUS else ""),
+            "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops",
+            "M8": f"{marks['M8'][0]}/{marks['M8'][1]} first-shown chosen (band {lo}-{hi})" + (f"; too few looks read ({marks['M8'][1]})" if marks["M8"][1] < MIN_POSITION else "")}
     return all(ok.values()), text
 
 def picking(marks):
@@ -507,24 +613,34 @@ def kept(S_):
     passes = lambda ls, one: "; ".join(("third look: " if i == 2 else f"pass {i + 1}: ") + ("void" if a is None else one(a)) for i, a in enumerate(ls))          # JOB 35 P3: the third look is kept beside the two
     full = lambda a: f"score {a['score']} opening {said(a, 'opening')} " + " ".join(f"{k} {yn(a[k])}" for k in _KEPT_YN)
     three = lambda a: f"captions_ok {yn(a['captions_ok'])} ends_clean {yn(a['ends_clean'])} score {a['score']}"
-    out = []
+    out = []; versus = S_.get("versus") or []
     for i, t in S_["tops"].items():
         tag = " (the changed design)" if t.get("design") else " (realistic)" if t.get("realistic") else ""
         out.append(("a top", f"film judge: kept top {i}{tag}: {passes(t['a'], full)}; why: {why(t['a'])}"))
     for n, (h, f) in enumerate(S_["pairs"]):
+        if h not in S_["reads"] and f not in S_["reads"]:          # JOB 35 P2: the set was sized without picking's looks - nothing was asked, which is not 'void'
+            out.append(("a pair", f"film judge: kept pair {n + 1}: hit {h}, flop {f}: no single look was bought (picking's looks did not fit the room)")); continue
         lh, lf = S_["reads"].get(h) or [None, None], S_["reads"].get(f) or [None, None]
         out.append(("a pair", f"film judge: kept pair {n + 1}: hit {h} score {both(lh, 'score')} opening {both(lh, 'opening')}; flop {f} score {both(lf, 'score')} "
                               f"opening {both(lf, 'opening')}; why hit: {why(lh)}; why flop: {why(lf)}"))
     for sid, o in S_["ours"].items():
         out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
-        word, rows = publish_rows(o["a"])          # JOB 35 P3: what the publish gate's rows would say of this REJECTED film of ours - a record, never a mark
-        out.append(("one of our films", f"film judge: kept ours {sid} at the publish gate (a record, never a mark): its rows would {word}" + (f" ({', '.join(rows)})" if rows else "")))
+        word, rows = publish_rows(o["a"])          # JOB 35 P3 and P2: what the publish gate would say of this REJECTED film of ours - its rows, and its choice beside the first PUBLISH_TOPS tops; a record, never a mark
+        beside = [c for o_, _p, ls in versus if o_ == sid for c in (_chose(ls[0], "second"), _chose(ls[1], "first"))][:2 * PUBLISH_TOPS]; word2, said2 = publish_choice(beside)
+        out.append(("one of our films", f"film judge: kept ours {sid} at the publish gate (a record, never a mark): its rows would {word}" + (f" ({', '.join(rows)})" if rows else "")
+                                        + f"; beside {PUBLISH_TOPS} tops " + (f"{said2} were read" if word2 == "hold" else f"it was chosen in {said2}") + f": would {word2}"))
     made_on = dict(S_.get("bases") or {}, **S_["ours"])
     for b, o in (S_.get("bases") or {}).items(): out.append(("one of our own clips", f"film judge: kept base {b}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
     for n, (k, m, ls, b) in enumerate(S_["planted"]):
         word = "counted" if b in made_on and base_clean(k, made_on[b]) else "left out: base not clean"
         said = "no look: the code's flag alone counts for a fade" if k == "fade" else f"{passes(ls, three)}; why: {why(ls)}"          # JOB 35 P4
         out.append(("a plant", f"film judge: kept plant {n} ({k} on {b}): {word}; {fade(m)}; {said}"))
+    who = {"pro": "the pro chosen", "ours": "ours chosen", None: "void"}          # JOB 35 P2: the pair looks - who was chosen in each order, and why
+    for o_, pro, ls in versus:
+        out.append(("a pair look", f"film judge: kept versus {o_} beside {pro}: ours first: {who[_chose(ls[0], 'second')]}; the pro first: {who[_chose(ls[1], 'first')]}; why: {why(ls)}"))
+    hit = lambda a, word: "void" if a is None else "the hit chosen" if a["better"] == word else "the flop chosen"
+    for n, (h, f, ls) in enumerate(S_.get("position") or []):
+        out.append(("a pair look", f"film judge: kept position pair {n + 1}: hit {h} first: {hit(ls[0], 'first')}; flop {f} first: {hit(ls[1], 'second')}; why: {why(ls)}"))
     return out
 
 def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
@@ -533,8 +649,9 @@ def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
 def _tell(row, looked=0):
     """His one line: 'was checked' only when the run looked at a film (looked = its calls); a stop before any look says 'was not checked' and why. Keyed by
     the run (GITHUB_RUN_ID, else the row's time), so a second run's line is its own row, never swallowed by an earlier one still open."""
-    ev = json.loads(row["evidence"])
-    text = (f"The film judge was checked: it passed ({ev['mark']} is its mark)." if row["status"] == "pass"
+    ev = json.loads(row["evidence"]); m6 = re.match(r"(\d+)/(\d+) pro chosen", str((ev.get("marks") or {}).get("M6") or ""))          # JOB 35 P2: the door's sentence is the pairwise mark's
+    text = (f"The film judge was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} comparisons)." if row["status"] == "pass" and m6
+            else "The film judge was checked: it passed." if row["status"] == "pass"
             else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does." if looked
             else f"The film judge was not checked: {ev.get('why')}. Nothing new is made or posted until it is.")
     try:
@@ -584,7 +701,7 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     spent, calls, dearest = 0.0, 0, 0.0
     most = tally.get("most", CALIB_MOST_INR)          # the run's bound (run_bound), asked of the door
     plan_calls, t0 = None, _started()
-    first = {"address": [], "file": []}          # the first 3 looks of each road: all three void = Google refuses that road, and the run stops there
+    first = {"address": [], "file": [], "pair": []}          # the first 3 looks of each road (a pair look is a road of its own): all three void = Google refuses that road, and the run stops there
     class _Money(Exception): pass
     class _Void(Exception): pass
     class _Time(Exception): pass
@@ -600,13 +717,13 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
                 raise _Money(f"the most one more look can cost would take the run past Rs {most:.0f} - stopped before {what}")
             if _try: _wait(RETRY_WAIT_S)          # only before the one more try; the clock below is read after the wait
             if time.time() - t0 > CLOCK_STOP_S: raise _Time(f"stopped before {what}")
-            _VOID["why"] = ""; a = look(src, secs); c = _spent_inr()
+            _VOID["why"] = ""; a = pair_look(*src) if isinstance(src, tuple) else look(src, secs); c = _spent_inr()          # JOB 35 P2: src = (first, second) is a pair look, secs the two films' seconds together
             if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
             spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
             if a is not None or _VOID["why"] not in ("transport", "lost"): break
         unread = 0 if a is not None else unread + (_VOID["why"] == "unread")
         if unread >= UNREAD_STOP: raise _Unread()          # before the road's stop below: Google DID read the road - it is our reading of its answers that fails
-        road = "file" if os.path.isfile(str(src)) else "address"
+        road = "pair" if isinstance(src, tuple) else "file" if os.path.isfile(str(src)) else "address"
         if len(first[road]) < 3:
             first[road].append(a)
             if len(first[road]) == 3 and all(x is None for x in first[road]): raise _Void(road)
@@ -642,8 +759,20 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
             pth = os.path.join(work, f"plant{len(plants)}_{k}.mp4"); plants.append((k, plant(where(src[j]), k, pth), pth)); based.append(src[j])
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
     seen_by_model = [i for i, p in enumerate(plants) if p[0] != "fade"]          # JOB 35 P4: a fade plant is the code's alone - no look is bought for it
+    # JOB 35 P2: THE SET'S SIZE, before the first look - from the room (most: run_bound, read at the run's start) and run 3's measured price a look
+    top_ids = [t["id"] for t in tops]; picking_only = [i for i in films if i not in top_ids and i not in {t["id"] for t in js.get("design_tops", [])}]
+    plan = size_set(most, _look_inr(), _pair_inr(), ours=len(ids), tops=len(top_ids), design=len(films) - len(top_ids) - len(picking_only), clips=len(names), plants=len(seen_by_model),
+                    pairs=len(js["pairs"]), pair_films=len(picking_only))
+    if plan is None:          # the room is the month's figure: the private run log only
+        log(f"film judge: the least set does not fit the room of Rs {most:.0f} (a look is priced Rs {_look_inr():.2f}, a pair look Rs {_pair_inr():.2f}): nothing is bought", "WARN",
+            public="film judge: the set was not sized (the figures are in the run log)")
+        return _stop(form, "money: the least set does not fit the room", **seen)
+    seen["sized"] = f"{plan['tops']} tops a film, {plan['pairs']} pro pairs, picking looks {'bought' if plan['picking'] else 'not bought'}"
+    log(f"film judge: the set is sized - {seen['sized']}: {plan['singles']} looks, {plan['thirds']} third looks at most and {plan['pair_looks']} pair looks, priced Rs {plan['priced']:.2f} in a room of Rs {most:.0f}",
+        public="film judge: the set is sized (its figures are in the run log)")
+    if not plan["picking"]: films = {i: v for i, v in films.items() if i not in picking_only}          # the pairs' films are looked at singly for picking alone (M5, M7): only when they fit
     n_films = len(films) + len(mine) + len(bank) + len(seen_by_model)
-    due = 2 * n_films          # the looks of the two passes: what a stop says was 'not made'
+    due = 2 * n_films + plan["pair_looks"]          # the looks of the two passes and the pair looks: what a stop says was 'not made'
     plan_calls = due + third_most(js, len(mine), len(bank), len(seen_by_model))          # JOB 35 P3: the third looks are priced inside the bound from the first look on
     try:
         runs = []
@@ -669,10 +798,15 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
         third = [x for x in third if third_due(x[0], x[1])]
         of_plants = lambda: [(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]], plants[i][2], pm[i]["length_s"]) for i in seen_by_model
                              if third_due(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]]) and base_clean(plants[i][0], made_on[based[i]])]
-        due = plan_calls = calls + len(third)          # what is left to buy is known now: the plan is no longer the most
+        due = plan_calls = calls + len(third) + plan["pair_looks"]          # what is left to buy is known now: the plan is no longer the most
         for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
-        third = of_plants(); due = plan_calls = calls + len(third)
+        third = of_plants(); due = plan_calls = calls + len(third) + plan["pair_looks"]
         for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
+        # JOB 35 P2: THE PAIR LOOKS, after every single look - each film of ours (its file) beside each of the plan's tops (its address), ours shown first and then
+        # the top shown first; then each of the plan's pro pairs, the hit shown first and then the flop shown first. No third look: the two orders are the check
+        beside = lambda a, b, secs, what: [ask((a, b), secs, what), ask((b, a), secs, what)]
+        set_["versus"] = [(s, t, beside(mine[s][0], address(t), ms[s]["length_s"] + SECONDS, "the pair looks")) for s in ids for t in top_ids[:plan["tops"]]]
+        set_["position"] = [(p["hit"], p["flop"], beside(address(p["hit"]), address(p["flop"]), 2 * SECONDS, "the position looks")) for p in js["pairs"][:plan["pairs"]]]
     except _Money as why:
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
     except _Time as why:
@@ -683,7 +817,8 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for what, line in kept(set_): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
-    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, picking=picking(marks), m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)
+    return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, picking=picking(marks), m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}",
+                     picking_hit_chosen=f"{marks['hit_chosen'][0]}/{marks['hit_chosen'][1]}", **seen)          # JOB 35 P2: which of hit and flop the pair looks chose - under picking, never the door
 
 def _tell_ret(row, looked=0):
     _tell(row, looked); return row
