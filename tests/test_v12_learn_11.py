@@ -223,6 +223,9 @@ def test_a_shorts_clip_that_fails_leaves_no_made_short(monkeypatch, tmp_path):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30:duration=5", "-pix_fmt", "yuv420p", path], check=True)
         return path
     monkeypatch.setattr(MD, "animate", flaky); sc = good("S1"); wd = str(tmp_path / "s"); os.makedirs(wd)
+    # MOVED BY JOB 34 END (E4: a dollar is Rs 117): at the seed limit the month is bridged and this Short buys ONE clip, so the second (failing) call was
+    # never made and nothing raised. The test's own Sheet carries the cells after his one tap (Rs 10,710): the Short buys its three clips, as it did at Rs 99.
+    core.set_setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")
     v = SH.voice(sc, "SHL1", wd); pl = SEAT.shape(SH.plan(sc, v["timeline"], "S1"), sc, "S1")
     with pytest.raises(RuntimeError, match="the clip gave up"): SH.make(sc, v, pl, "SHL1", wd)
     assert n[0] == 2 and not [r for r in store().rows("Specials") if r.get("line_map")]

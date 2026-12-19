@@ -5,7 +5,7 @@ import pytest
 from whatifs import core, spinoff as SPO, publish as PUB, contract as CON, costguard as CG, governor as G, manage as MG
 
 NOW = dt.datetime(2026, 12, 10, 12, 0, 0, tzinfo=dt.timezone.utc)
-MEASURED_TEXT_INR = 7.52          # FX-D (TESTGAP_MG_D MED-3): compilation_text at the shipped cells for 4 cases, MEASURED on the clone: (13,000 x 2 + 5,000 x 10) / 1e6 x 99
+MEASURED_TEXT_INR = 8.89          # FX-D (TESTGAP_MG_D MED-3): compilation_text at the shipped cells for 4 cases, MEASURED on the clone: (13,000 x 2 + 5,000 x 10) / 1e6 x 117 (MOVED BY JOB 34 END: it was 7.52, the same tokens at Rs 99 a dollar - E4 counts a dollar at Rs 117)
 SRT = "1\n00:00:01,000 --> 00:00:03,000\nThe first line.\n\n2\n00:00:03,500 --> 00:00:05,000\nThe second line.\n"
 
 def _case(i, month="2026-11", views=100, assets=True, status="LIVE"):

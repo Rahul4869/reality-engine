@@ -27,4 +27,8 @@ def test_the_months_plan_still_pays_the_hero_model_when_the_voice_price_doubles(
     setting("BUDGET_FLOOR_INR", core.DEFAULTS["BUDGET_FLOOR_INR"][0]); setting("BUDGET_CEILING_INR", core.DEFAULTS["BUDGET_CEILING_INR"][0])       # the tools join part B (h6): January at the SEED, the standing need (Rs 6,370: 4 long videos + 12 Shorts with every tool on pay the hero); JOIN4 had set his Rs 5,800 when the seed was 5350 and 8 Shorts. His live 5,800 with 12 Shorts is the budget card's case: tests/test_tools_partb_money.py
     assert TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     pk = CL.choice(); line = G.line_usd_s()
+    # MOVED BY JOB 34 END (E4: a dollar is Rs 117): at the SEED (Rs 6,370) the doubled voice no longer leaves the hero its price (the line is USD 0.0345 a
+    # second, the hero USD 0.035; at Rs 99 it did). No limit is raised by code: the cells after his one tap (Rs 10,710, this test's own Sheet) pay it.
+    assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and not pk["fits"] and line < CL.usd_s(pk["row"]), (line, pk and pk["why"])
+    setting("BUDGET_FLOOR_INR", "10710"); setting("BUDGET_CEILING_INR", "10710"); pk = CL.choice(); line = G.line_usd_s()
     assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"] and line + 1e-9 >= CL.usd_s(pk["row"]), (line, pk and pk["why"])

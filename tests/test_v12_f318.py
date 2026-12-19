@@ -136,7 +136,7 @@ def test_a_remake_is_bought_only_from_the_lifetime_caps_spare(monkeypatch, setti
 def test_a_remake_asks_the_months_money_first(monkeypatch, setting):
     _seed_portrait(); rec = _stubs(monkeypatch, setting, [3], gov=(False, "growth allowance used"))
     assert SH.masters()["made"] == 1 and len(rec["pics"]) == 1
-    assert rec["asks"] == [core.S("PRICE_GEM_IMAGE_USD", float) * core.S("USD_INR", float)] and abs(rec["asks"][0] - 6.633) < 1e-9
+    assert rec["asks"] == [core.S("PRICE_GEM_IMAGE_USD", float) * core.S("USD_INR", float)] and abs(rec["asks"][0] - 7.839) < 1e-9      # MOVED BY JOB 34 END: 6.633 was the same picture at Rs 99 a dollar (USD 0.067 x 117 = 7.839)
     assert "GRIMM (1 picture(s), no money room this month)" in _card()["text"], _card()["text"]
     core.store().d["Character_Sheets"] = []; core.store().d["Owner_Actions"] = []; _seed_portrait(); rec = _stubs(monkeypatch, setting, [3])
     SH.masters()
