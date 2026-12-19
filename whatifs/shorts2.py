@@ -1239,9 +1239,12 @@ PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical
                'Answer two questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
                "2. clean - is it free of the faults a viewer notices at once: a deformed or extra face, hand, finger or limb; garbled or nonsense text, letters or signs; a melted or doubled object?\n"
-               'Return ONLY JSON: {{"shows": true|false, "clean": true|false, "why": "<one short line: what is wrong, or fine>"}}')      # PICTURE MEND 15 Dec: the eye's words (the desk's brief, exact); CODE decides ok = shows and clean
+               'When a question is no, also say what the picture should show instead, in positive words only: name what to draw, never the fault.\n'
+               'Return ONLY JSON: {{"shows": true|false, "clean": true|false, "why": "<one short line: what is wrong, or fine>", "show": "<one short line: what to draw instead, or empty>"}}')      # PICTURE MEND 15 Dec: the eye's words (the desk's brief, exact); CODE decides ok = shows and clean | STAGE 1B item 3: + "show"
 PICTURE_NOT_SHOWN = " Show exactly this, clearly, as the main subject: {picture}."      # PICTURE MEND 15 Dec: added at the END of a re-made picture's words when the eye saw it not show its scene
 PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and simple, or out of frame."      # PICTURE MEND 15 Dec: added at the END when the eye saw a deformed face or hand or garbled text
+PICTURE_SIMPLE = " Keep it simple: one figure at most, its hands out of the frame, plain surfaces without lettering."      # STAGE 1B item 3 (F11 change 5): the words of the ONE last try of a picture still faulty after its re-makes
+PICTURE_LAST_TRIES = 1               # STAGE 1B item 3: that last try - one re-make with the simpler words, then one look; still faulty -> PictureHeld (the money door counts it)
 
 def _picture_eye(img, say, picture, ep):
     """PICTURE MEND 15 Dec: the eye - ONE picture of a Short sent to the vision model (models.ask_vision) with the words the voice speaks over its scene
@@ -1269,7 +1272,8 @@ def _picture_eye(img, say, picture, ep):
         r = got.get("r")
     except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
-    return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given"}
+    return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given",
+            "show": _show(r.get("show"))}      # STAGE 1B item 3: what to draw instead - never the fault's own words (the why goes to the log only)
 
 def _picture_door(shots, ep, brk, w, h, usd=None):
     """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
@@ -1280,7 +1284,7 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
     u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
-    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound)
+    est = n * ((1 + PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * look + (PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound) | STAGE 1B item 3: + the last simple try
     if S("SHORT_STILLS_LOOK_ON", bool) and n >= 2:               # STAGE 1B J4/J5: + the ONE look over all of them (as many tokens in a picture as a look of the eye, one answer out) and its re-makes, each looked at once
         est += (n * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
@@ -1294,12 +1298,14 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here.
     PICTURE CLOCK 15 Dec: before EACH look the job's clock is read - under PICTURE_EYE_LEFT_MIN minutes left, or a look not answered in PICTURE_LOOK_S,
     the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on.
-    STAGE 1 D5: still = the buyer of this shot's picture (form D: looks.buyer - a re-made picture is bought as its first was); None = media.still."""
+    STAGE 1 D5: still = the buyer of this shot's picture (form D: looks.buyer - a re-made picture is bought as its first was); None = media.still.
+    STAGE 1B item 3: a re-made picture's words end on the eye's "show" (what to draw instead, positive words; its why stays in the log), and a picture
+    still faulty after its PICTURE_FIX_TRIES re-makes gets ONE last try in simpler words (PICTURE_SIMPLE) before it is held (PictureHeld)."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
     pic, say = _scene_words(sc, s)
     n = unread = 0; ns = nc = False
-    for k in range(PICTURE_FIX_TRIES + 1):
+    for k in range(PICTURE_FIX_TRIES + PICTURE_LAST_TRIES + 1):
         left = time_left_min()                                                                         # PICTURE CLOCK 15 Dec: None (a laptop, the sweep, a test) = no clock, nothing changes
         if left is not None and left < PICTURE_EYE_LEFT_MIN:
             eye["open"] = False; eye["closed"] = "too little of the job's time left"
@@ -1313,20 +1319,22 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
         eye["looked"] += not k
         if r is None:                                                                                  # T7 (F12, DH): an unreadable look is one of its looks - looked at once more, then a still
             unread += 1
-            if unread >= 2 or k == PICTURE_FIX_TRIES: eye.setdefault("unread", set()).add(s["i"]); return n
+            if unread >= 2 or k >= PICTURE_FIX_TRIES: eye.setdefault("unread", set()).add(s["i"]); return n
             continue
         if r["ok"]: return n
-        if k == PICTURE_FIX_TRIES:
+        if k == PICTURE_FIX_TRIES + PICTURE_LAST_TRIES:
             eye["faulty"] += 1
             step(ep, "stills", "h")                                                               # STAGE 1B J8
-            raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}): held before its clip was bought")      # T7 (F13)
+            raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes and a last simpler one ({r['why']}): held before its clip was bought")      # T7 (F13) | STAGE 1B item 3
         ns, nc = ns or not r["shows"], nc or not r["clean"]
+        last = k >= PICTURE_FIX_TRIES                                                                  # STAGE 1B item 3 (F11 change 5): the last try, in simpler words
+        words = made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else "") + (PICTURE_SIMPLE if last else "") + (f" {r['show']}." if r.get("show") else "")      # STAGE 1B item 3: the eye's "show" LAST - never its why
         try:
-            with cost_mark(PICTURE_MEND): (still or MD.still)(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
+            with cost_mark(PICTURE_MEND): (still or MD.still)(words, img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
         except Exception as e:
             log(f"Short {ep}: picture {s['i'] + 1} could not be made again ({scrub(e)[:100]}) - the make goes on with the picture it has", "WARN", ep); return n
         n += 1; eye["remade"] += not k
-        log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - {k + 1} of {PICTURE_FIX_TRIES}", "INFO", ep)
+        log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - " + ("its last try, in simpler words" if last else f"{k + 1} of {PICTURE_FIX_TRIES}"), "INFO", ep)
     return n
 
 def _scene_words(sc, s):

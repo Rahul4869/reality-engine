@@ -286,7 +286,7 @@ def test_j4_the_look_stands_behind_its_cell_and_the_picture_money_door(tmp_path,
     ev, pl, lines, asked = _stills(tmp_path, monkeypatch, setting, ep, cell="FALSE" if why == "cell" else "TRUE", door=(False, "Rs 0 left") if why == "door" else None)
     n = len(_own(pl)); u = SH.S("USD_INR", float); sw, sh = SH._still_size()
     look = (SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u; pic = MD.still_usd(sw, sh) * u
-    eyes = n * ((1 + SH.PICTURE_FIX_TRIES) * look + SH.PICTURE_FIX_TRIES * pic)
+    eyes = n * ((1 + SH.PICTURE_FIX_TRIES + SH.PICTURE_LAST_TRIES) * look + (SH.PICTURE_FIX_TRIES + SH.PICTURE_LAST_TRIES) * pic)      # STAGE 1B item 3: + the last simple try
     whole = (n * SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + SH.STILLS_LOOK_MOST * (pic + look)
     assert [e[0] for e in ev].count("look") == (why == "on"), ev                                   # the cell FALSE or the door shut: no look, make() as before
     assert len(asked) == 1 and abs(asked[0] - (eyes + (0 if why == "cell" else whole))) < 1e-6, (asked, eyes, whole)      # the door is asked ONCE, for the worst case with the look and its re-makes
