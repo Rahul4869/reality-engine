@@ -4,7 +4,7 @@
 from __future__ import annotations
 import calendar, hashlib, json, re, time
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
 
 COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
 SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
@@ -183,7 +183,7 @@ def sweep(now=None):
     this order (a) premise.refill_bench(force=True) and (b) preprod.run() - WITHOUT force, so it obeys the pair rule and its one waiting draft. Both on their own
     half-price roads. Returns the jobs run ('<until>:<job>'); a job that raised is logged and never tried again in that line."""
     now = now or now_utc(); ran = []
-    if not on(): return ran
+    if not on() or _paused(now): return ran                                          # F2: his pause stops the sweep's spending too
     zero = S("CREDIT_TRUE_ZERO_OK", bool); floor = S("CREDIT_FLOOR_INR", float)
     for ls in line_state(now):
         if not ls["open"]: continue
@@ -479,10 +479,17 @@ def _failed():
     except (TypeError, ValueError): d = {}
     return d if isinstance(d, dict) else {}
 
+def _paused(now=None):
+    """Help desk 3 audit F2 (19 Dec 2026): his pause, read as manage.paused reads it (PAUSED, or PAUSED_UNTIL still ahead) - the credit lanes spend nothing while it holds."""
+    if S("PAUSED", bool): return True
+    pu = parse_iso(S("PAUSED_UNTIL"))
+    return bool(pu and pu > (now or now_utc()))
+
 def wide_why(now=None):
-    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, the switch off, no credit line open, his true zero not confirmed."""
+    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
     now = now or now_utc()
     if not on(): return "the CEO is off"
+    if _paused(now): return "the pipeline is paused"
     if not S("CREDIT_WIDE_ON", bool): return "CREDIT_WIDE_ON is FALSE"
     if not _open_lines(now): return "no credit line is open"
     if not S("CREDIT_TRUE_ZERO_OK", bool): return "your true zero is not confirmed (CREDIT_TRUE_ZERO_OK)"
