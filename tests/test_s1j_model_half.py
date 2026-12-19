@@ -231,3 +231,13 @@ def test_a_pair_look_that_cannot_be_read_is_void_never_a_choice(tmp_path, monkey
     monkeypatch.setattr(FJ, "FAKE", True)          # offline: a steady stand-in that reads no position - the same film is chosen in both orders
     one, two = FJ.pair_look(f, adr), FJ.pair_look(adr, f); assert (one["better"], two["better"]) == ("second", "first") and FJ.pair_look(adr, FJ.address("lmnopqrstuv"))["better"] != FJ.pair_look(FJ.address("lmnopqrstuv"), adr)["better"]
 
+
+def test_the_design_question_asks_whether_a_thing_seen_twice_is_redrawn_between_shots():
+    """JUDGE FIX (19 Dec, run 50481554834, M4 0/1): asked 'does the drawing style change between shots', the judge said 'no' of the changed-design top
+    (-zkLyHzl030, photo-real throughout, its spacecraft redrawn from shot to shot) while once saying its figure was not the same. The question now asks of
+    any thing seen in more than one shot - a vehicle, a machine, an animal, a person - whether it looks different from one shot to the next; the art style
+    stays in it. The other fields' words are untouched."""
+    q = FJ.QUESTION; d = q[q.index('"design_changes"'):]; d = d[:d.index('", ') + 1]
+    assert "drawing style change between shots" not in d and "in more than one shot" in d and "look different from one shot to the next" in d, d
+    assert all(w in d for w in ("vehicle", "machine", "animal", "person", "shape", "colours", "art style")), d
+    assert '"same_figure": "yes|no|none (is ONE main figure drawn the same way in every shot; none = no figure)"' in q and '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)"' in q

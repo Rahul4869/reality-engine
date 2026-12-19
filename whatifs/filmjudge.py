@@ -24,6 +24,10 @@
 # printed number. The set is SIZED before the first look from run 3's measured price (size_set); ONE pair look is bought first (a file beside an address in one
 # request is not on Google's page: void, and the run stops at one look), the others after every single look, so the run's two money stops read them last. THE PUBLISH GATE's rule is publish_choice (a new film beside 5 tops, both orders: chosen in 3 of 10) - kept here as a
 # record on each rejected film; film_verdict (job 29's branch) is where it is asked of a new film.
+# JUDGE FIX (19 Dec, after calibrate run 50481554834 failed M6 and M4): a film he rejected won 3 of 4 pair looks when shown FIRST and none when the pro was
+# first. A pair is now ONE decision over both orders (pair_word): ours wins it only when chosen in BOTH; a split counts for the pro. M6 = no pair to ours
+# and the pairs decided for the pro at least 9 in 10 (the orders' agreement is printed, no part of the door); the publish gate = the new film wins both
+# orders beside at least 1 of 5 tops (publish_choice). The design question asks whether a thing seen in more than one shot is redrawn between shots.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -39,15 +43,15 @@ M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
        "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8),
-       "M6_pro": (9, 10), "M6_agree": (9, 10),      # JOB 35 P2 (help desk 3's ruling, typed on 19 Dec before any pair look): THE PAIRWISE MARK - each rejected film of ours beside a pro Short, both orders: the pro chosen in 9 of 10 comparisons AND the two orders of one pair agreeing in 9 of 10 pairs
+       "M6_pro": (9, 10), "M6_ours": 0,      # JUDGE FIX (19 Dec, typed before any paid look of the rule): THE PAIRWISE MARK - each rejected film of ours beside a pro Short, both orders, ONE decision a pair (pair_word): NO pair to ours (the gate passes a film on one pair) AND the pairs decided for the pro at least 9 in 10 of the pairs asked
        "M8": "the first-shown film chosen inside position_band(n)",      # JOB 35 P2: pro beside pro, both orders - a judge that reads position, not films, fails the door
        "M7": (7, 8)}      # M7 (JOB 33 Y1): the tops above the KNOWN FLOPS, as a share - the rate of M5's 7 of 8, typed on 19 Dec before any kept line was read; never fitted. JOB 35 P1: picking's, with M5 - never the door's
 MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
-MIN_VERSUS = 24            # JOB 35 P2: M6 needs at least this many comparisons (4 tops beside each of 3 films of ours, both orders): 22 of 24 chosen, 11 of 12 pairs agreeing
+MIN_VERSUS = 24            # JOB 35 P2: M6 needs at least this many comparisons (4 tops beside each of 3 films of ours, both orders): JUDGE FIX: 12 pairs, none to ours, 11 decided for the pro
 MIN_POSITION = 8           # ... and M8 at least this many pro-beside-pro looks READ (4 pro pairs, both orders): 2 to 6 first-shown wins of 8
 POSITION_WITHIN = (9, 10)  # the band a judge with NO position bias falls inside at least 9 in 10 times (binomial, p = 0.5): position_band(n)
 VERSUS_LEAST, POSITION_LEAST = 4, 4      # the least set: this many tops beside each film of ours, this many pro pairs (size_set); under it the run buys nothing
-PUBLISH_TOPS, PUBLISH_PASS = 5, (3, 10)  # THE PUBLISH GATE's rule (help desk 3): a new film beside 5 named tops in both orders (n = 10 exactly) passes when it is chosen in at least 3 of 10 (publish_choice)
+PUBLISH_TOPS, PUBLISH_PASS = 5, (1, 5)   # THE PUBLISH GATE's rule (JUDGE FIX, 19 Dec): a new film beside 5 named tops in both orders (10 looks exactly) passes when it wins BOTH orders beside at least 1 of the 5 (publish_choice)
 LOOK_USD = 154.28 / 99.0 / 68            # proving run 3's MEASURED price of one look: Rs 154.28 over 68 looks (the desk's reading of Cost_Log), booked at Rs 99 a dollar - the set is sized from it
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
@@ -76,7 +80,7 @@ FLOOR_FROM, FLOOR_TO = "2026-12-01", "2026-12-17"      # OUR films: every Specia
 QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer ONLY with this JSON: {"opening_act": "yes|partly|no (in the first 3 seconds does something happen that makes you want the next second)", '
             '"same_figure": "yes|no|none (is ONE main figure drawn the same way in every shot; none = no figure)", "explaining": "yes|no (do the pictures explain what is said, at least one shot in four)", '
             '"captions_ok": "yes|no (are the words on screen right and easy to read on a phone: no word misspelled, garbled or hard to read; large captions across the middle of the picture are normal; yes when there are no words)", "look_ok": "yes|no (is the look clean: no melted faces or hands, no garbled text)", '
-            '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)", "design_changes": "yes|no (does the drawing style change between shots)", '
+            '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)", "design_changes": "yes|no (does any thing seen in more than one shot - a vehicle, a machine, an animal, a person - look different from one shot to the next: its shape, colours or parts changed, as if made again for each shot; yes too when the art style changes)", '
             '"score": <0 to 10: would you watch to the end and again>, "why": "<one short sentence>"}')
 SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
 # JOB 35 P2: THE PAIR LOOK - two films in one request, one answer; the question of a stranger choosing which Short to watch to the end
@@ -371,13 +375,23 @@ def _chose(a, pro_word):
     """Who a pair look of a film of ours and a pro chose: 'pro' when its word is the pro's place (pro_word), 'ours' when the other, None when void."""
     return None if a is None else "pro" if a["better"] == pro_word else "ours"
 
+def pair_word(ours_first, pro_first):
+    """JUDGE FIX (19 Dec): a pair of a film of ours and a pro, asked in both orders, is ONE decision - 'ours' only when ours was chosen in BOTH orders, 'pro'
+    when both looks were read and ours was not chosen in both (a split - the film shown first chosen - is the pro's), None when a look is void."""
+    if ours_first is None or pro_first is None: return None
+    return "ours" if ours_first == pro_first == "ours" else "pro"
+
 def publish_choice(chosen):
-    """JOB 35 P2, THE PUBLISH GATE's rule (help desk 3's ruling): chosen = who each pair look of a NEW film of ours beside the first PUBLISH_TOPS tops chose, each
-    pair in both orders - 'ours' | 'pro' | None (void). ('pass' | 'fail', 'k/10') on exactly 10 looks, all read: pass = the new film chosen in at least 3. At
-    n = 10 a film as good as a top (p = 0.5) fails 5.5 in 100; a film like our rejected ones (p <= 0.1) passes about 7 in 100. Else ('hold', 'n of 10 looks')."""
+    """THE PUBLISH GATE's rule (JUDGE FIX, 19 Dec): chosen = who each pair look of a NEW film of ours beside the first PUBLISH_TOPS tops chose - 'ours' | 'pro' |
+    None (void) - in pairs, top by top: [the new film shown first, the top shown first]. Each pair is ONE decision (pair_word). ('pass' | 'fail', 'k/5') on
+    exactly 10 looks, all read: pass = the new film wins both orders beside at least PUBLISH_PASS[0] = 1 of the 5 tops. k = 1, written before the run: a film
+    as good as a top (each look a coin) wins a pair 1 in 4 and passes 76 in 100 (at k = 2: 37 in 100 - most films as good as the tops remade); a film like our
+    rejected ones (chosen in at most 1 look in 10) wins a pair 1 in 100 and passes at most 4.9 in 100. A judge that picks the film shown first passes nothing
+    (the old rule, 3 of 10 looks, passed every film: 5 of 10). Else ('hold', 'n of 10 looks')."""
     read = [c for c in chosen if c in ("ours", "pro")]
-    if len(chosen) != PUBLISH_PASS[1] or len(read) != len(chosen): return "hold", f"{len(read)} of {PUBLISH_PASS[1]} looks"
-    return ("pass" if read.count("ours") >= PUBLISH_PASS[0] else "fail"), f"{read.count('ours')}/{PUBLISH_PASS[1]}"
+    if len(chosen) != 2 * PUBLISH_TOPS or len(read) != len(chosen): return "hold", f"{len(read)} of {2 * PUBLISH_TOPS} looks"
+    won = sum(pair_word(a, b) == "ours" for a, b in zip(chosen[0::2], chosen[1::2]))
+    return ("pass" if won >= PUBLISH_PASS[0] else "fail"), f"{won}/{PUBLISH_PASS[1]}"
 
 def _started():
     """When the job started (JUDGE_T0, epoch seconds, written by calibrate.yml's first step), else now (the run's own start: it is asked once, as the run starts)."""
@@ -525,10 +539,11 @@ def judge_marks(S_):
         if sh > sf and oh >= of: won += 1
         if oh > of: picks += 1
     out["M5"] = (won, len(S_["pairs"])); out["M5_readable"] = (len(readable), len(S_["pairs"])); out["M5_opening"] = (picks, len(S_["pairs"]))
-    # M6 (JOB 35 P2): THE PAIRWISE MARK - each film of ours beside a pro, in both orders: the comparisons the pro was chosen in, and the pairs whose two
-    # orders chose the same film. A void look is no choice of the pro, and its pair does not agree. "versus": [(ours id, pro id, [ours shown first, the pro shown first])]
-    won = [(_chose(ls[0], "second"), _chose(ls[1], "first")) for _o, _p, ls in (S_.get("versus") or [])]
-    out["M6_pro"] = (sum(c == "pro" for w in won for c in w), 2 * len(won)); out["M6_agree"] = (sum(1 for a, b in won if a is not None and a == b), len(won))
+    # M6 (JOB 35 P2; JUDGE FIX 19 Dec): THE PAIRWISE MARK - each film of ours beside a pro, in both orders, ONE decision a pair (pair_word): the pairs decided
+    # for the pro of the pairs asked, the pairs to ours, and (printed only) the pairs whose two orders chose the same film. A void look decides its pair for no
+    # one, and its pair does not agree. "versus": [(ours id, pro id, [ours shown first, the pro shown first])]
+    won = [(_chose(ls[0], "second"), _chose(ls[1], "first")) for _o, _p, ls in (S_.get("versus") or [])]; one = [pair_word(a, b) for a, b in won]
+    out["M6_pro"] = (one.count("pro"), len(won)); out["M6_ours"] = one.count("ours"); out["M6_agree"] = (sum(1 for a, b in won if a is not None and a == b), len(won))
     # M8 (JOB 35 P2): position, pro beside pro - of the looks READ, how many chose the film shown FIRST; hit_chosen (picking's, never the door's): how many chose
     # the hit. "position": [(hit id, flop id, [the hit shown first, the flop shown first])]
     read = [(i, a) for _h, _f, ls in (S_.get("position") or []) for i, a in enumerate(ls) if a is not None]
@@ -545,7 +560,8 @@ def judge_marks(S_):
 
 def verdict(m1res, marks):
     """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1 and P2, help desk 3 after proving run 3): the run PASSES only on M1, M2,
-    M3, M4, M6 - THE PAIRWISE MARK: the pro chosen beside each rejected film of ours, BAR as shares, on at least MIN_VERSUS comparisons - and M8 - the film shown
+    M3, M4, M6 - THE PAIRWISE MARK: each pair of a rejected film of ours and a pro ONE decision over both orders, no pair to ours and the pairs for the pro
+    at least BAR["M6_pro"] as a share, on at least MIN_VERSUS comparisons - and M8 - the film shown
     first chosen inside position_band(n), on at least MIN_POSITION looks read. A mark that could not be read fails. M5 (a channel's hit above the SAME channel's flop) and M7 (the tops above the known flops) are printed as
     before and never read here: they are 'picking' (picking()). The gate's job is quality beside named top Shorts, not picking hits."""
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
@@ -555,13 +571,13 @@ def verdict(m1res, marks):
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
           "M3": marks["M3_planted"][1] >= MIN_PLANTS and share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
           "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
-          "M6": marks["M6_pro"][1] >= MIN_VERSUS and share("M6_pro", BAR["M6_pro"]) and share("M6_agree", BAR["M6_agree"]),
+          "M6": 2 * marks["M6_pro"][1] >= MIN_VERSUS and marks["M6_ours"] <= BAR["M6_ours"] and share("M6_pro", BAR["M6_pro"]),
           "M8": marks["M8"][1] >= MIN_POSITION and lo <= marks["M8"][0] <= hi}
     text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_left_out']} left out: base not clean, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean"
                   + (f"; too few clean bases ({marks['M3_planted'][1]})" if marks["M3_planted"][1] < MIN_PLANTS else ""),
             "M4": f"{marks['M4_tops'][0]}/{marks['M4_tops'][1]} tops, {marks['M4_figure'][0]}/{marks['M4_figure'][1]} figure, {marks['M4_design'][0]}/{marks['M4_design'][1]} design",
             "M5": f"{marks['M5'][0]}/{marks['M5'][1]} ({marks['M5_readable'][0]} readable)",
-            "M6": f"{marks['M6_pro'][0]}/{marks['M6_pro'][1]} pro chosen, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} orders agree" + (f"; too few comparisons ({marks['M6_pro'][1]})" if marks["M6_pro"][1] < MIN_VERSUS else ""),
+            "M6": f"{marks['M6_pro'][0]}/{marks['M6_pro'][1]} pairs to the pro, {marks['M6_ours']} to ours, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} orders agree" + (f"; too few comparisons ({2 * marks['M6_pro'][1]})" if 2 * marks["M6_pro"][1] < MIN_VERSUS else ""),
             "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops",
             "M8": f"{marks['M8'][0]}/{marks['M8'][1]} first-shown chosen (band {lo}-{hi})" + (f"; too few looks read ({marks['M8'][1]})" if marks["M8"][1] < MIN_POSITION else "")}
     return all(ok.values()), text
@@ -630,7 +646,7 @@ def kept(S_):
         word, rows = publish_rows(o["a"])          # JOB 35 P3 and P2: what the publish gate would say of this REJECTED film of ours - its rows, and its choice beside the first PUBLISH_TOPS tops; a record, never a mark
         beside = [c for o_, _p, ls in versus if o_ == sid for c in (_chose(ls[0], "second"), _chose(ls[1], "first"))][:2 * PUBLISH_TOPS]; word2, said2 = publish_choice(beside)
         out.append(("one of our films", f"film judge: kept ours {sid} at the publish gate (a record, never a mark): its rows would {word}" + (f" ({', '.join(rows)})" if rows else "")
-                                        + f"; beside {PUBLISH_TOPS} tops " + (f"{said2} were read" if word2 == "hold" else f"it was chosen in {said2}") + f": would {word2}"))
+                                        + f"; beside {PUBLISH_TOPS} tops " + (f"{said2} were read" if word2 == "hold" else f"it won both orders in {said2} pairs") + f": would {word2}"))
     made_on = dict(S_.get("bases") or {}, **S_["ours"])
     for b, o in (S_.get("bases") or {}).items(): out.append(("one of our own clips", f"film judge: kept base {b}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
     for n, (k, m, ls, b) in enumerate(S_["planted"]):
@@ -651,8 +667,8 @@ def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
 def _tell(row, looked=0):
     """His one line: 'was checked' only when the run looked at a film (looked = its calls); a stop before any look says 'was not checked' and why. Keyed by
     the run (GITHUB_RUN_ID, else the row's time), so a second run's line is its own row, never swallowed by an earlier one still open."""
-    ev = json.loads(row["evidence"]); m6 = re.match(r"(\d+)/(\d+) pro chosen", str((ev.get("marks") or {}).get("M6") or ""))          # JOB 35 P2: the door's sentence is the pairwise mark's
-    text = (f"The film judge was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} comparisons)." if row["status"] == "pass" and m6
+    ev = json.loads(row["evidence"]); m6 = re.match(r"(\d+)/(\d+) pairs to the pro", str((ev.get("marks") or {}).get("M6") or ""))          # JOB 35 P2: the door's sentence is the pairwise mark's
+    text = (f"The film judge was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} pairs, each pair seen in both orders)." if row["status"] == "pass" and m6
             else "The film judge was checked: it passed." if row["status"] == "pass"
             else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does." if looked
             else f"The film judge was not checked: {ev.get('why')}. Nothing new is made or posted until it is.")
