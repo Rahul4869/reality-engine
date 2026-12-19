@@ -164,6 +164,23 @@ SHEET_ITEM = "sheet_{look}"                      # JOB 30 E6: the sample card's 
 SHEET_NAME = "FIGURE SHEET {look}.png"           # ... its name in his Drive (a private file)
 SHEET_LOOK_H = 6.0                               # ... and the hours between two looks for it while it is not filed
 SHEET_RUNS = 30                                  # the newest sample runs a look reads
+SHEET_KEPT = {"B": ("data/figure/sheet_B.png", "f6eea296f47b253ac4e715c69f7243d4b0ab3217bca8fd2ef056891ffc2e5b82")}      # JOB 34 Z3: the sheet of a look as the sample run of 18 Dec 2026 bought it, kept in this repository (a place that does not expire; GitHub drops that run's files on 21 Dec): its file under whatifs/ and the sha256 of its bytes, typed here
+
+def kept_sheet(lk):
+    """JOB 34 Z3: (the bytes of the look's sheet kept in this repository, None) - only when the file's sha256 is the one typed beside it and the
+    bytes are a picture; else (None, why). The file is read, never written; its bytes go nowhere but his own Drive (file_sheet)."""
+    import hashlib, io
+    row = SHEET_KEPT.get(lk)
+    if not row: return None, f"no sheet of look {lk} is kept in the repository"
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), *row[0].split("/")), "rb") as f: data = f.read()
+    except OSError: return None, f"the sheet of look {lk} kept in the repository cannot be read"
+    if hashlib.sha256(data).hexdigest() != row[1]: return None, f"the sheet of look {lk} kept in the repository is not the file that was bought (its sha256 differs)"
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im: im.verify()
+    except Exception: return None, f"the sheet of look {lk} kept in the repository is no picture"
+    return data, None
 
 def _his_day(ts):
     """'18 Dec' - the India day of a GitHub time stamp ('' when it cannot be read)."""
@@ -198,9 +215,12 @@ def find_sheet(api, lk):
 
 def file_sheet(now=None, api=None, upload=None):
     """JOB 30 E6: THE FIGURE'S SHEET FILES ITSELF - its address is typed nowhere in this repository. While stage 1 is on and SHORT_SHEET_FILE is
-    empty, at most once every SHEET_LOOK_H hours: the sheet of the cell's look is looked for in the record the sample run left (find_sheet), put in
-    his Drive as a PRIVATE file, and drive:<its id> is written to SHORT_SHEET_FILE - on his Sheet only; the id is never logged. Not found, or a
-    fault on the way: SHORT_SHEET_NOTE keeps when it looked and why (his dashboard's line, dash._sheet_line), and the next look tries again.
+    empty, at most once every SHEET_LOOK_H hours: the sheet of the cell's look is looked for, put in his Drive as a PRIVATE file, and drive:<its id>
+    is written to SHORT_SHEET_FILE - on his Sheet only; the id is never logged. JOB 34 Z3 - TWO ROADS, in this order: (1) the sheet kept in this
+    repository (kept_sheet: its sha256 is typed beside it; it does not expire); (2) only when that one cannot be used, the record the sample run
+    left on GitHub (find_sheet; GitHub keeps a run's files for a few days). Not found on either, or a fault on the way: SHORT_SHEET_NOTE keeps when
+    it looked and why (his dashboard's line, dash._sheet_line), and the next look tries again. Offline (fake mode with no stand-in given: a test,
+    the rehearsal) nothing is read and nothing is filed, as before - a rehearsal's Shorts keep their forms.
     Returns 'filed', 'set', 'off', 'waiting' or the reason."""
     import tempfile
     from whatifs.core import now_utc, iso, parse_iso, set_setting, log, env, FAKE
@@ -211,16 +231,19 @@ def file_sheet(now=None, api=None, upload=None):
     if look() not in LOOKS: return note(f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})")
     last = parse_iso(str(S("SHORT_SHEET_NOTE") or "").split(" ", 1)[0])
     if last and 0 <= (t - last).total_seconds() < SHEET_LOOK_H * 3600: return "waiting"
-    if api is None:
-        if FAKE: data, why = None, "no sample run's record holds the sheet"      # offline: no GitHub call is made
-        elif not (env("GH_REPO") and (env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))): data, why = None, "this job has no GitHub token to read the sample run's record"
-        else:
-            from whatifs import samples as SMP
-            api = SMP.GitHub(env("GH_REPO"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))
-    if api is not None:
-        try: data, why = find_sheet(api, look())
-        except Exception as e: data, why = None, f"the sample run's record could not be read ({type(e).__name__})"      # never its text: it may hold an address
-    if data is None: return note(why)
+    offline = FAKE and api is None and upload is None                        # a test or the rehearsal, no stand-in given: neither road is walked
+    data, kept_why = (None, None) if offline else kept_sheet(look())         # THE FIRST ROAD (JOB 34 Z3): the sheet kept in this repository, checked by its sha256
+    if data is None:                                                         # THE SECOND ROAD: the record a sample run left on GitHub
+        if api is None:
+            if FAKE: data, why = None, "no sample run's record holds the sheet"      # offline: no GitHub call is made
+            elif not (env("GH_REPO") and (env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))): data, why = None, "this job has no GitHub token to read the sample run's record"
+            else:
+                from whatifs import samples as SMP
+                api = SMP.GitHub(env("GH_REPO"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN"))
+        if api is not None:
+            try: data, why = find_sheet(api, look())
+            except Exception as e: data, why = None, f"the sample run's record could not be read ({type(e).__name__})"      # never its text: it may hold an address
+        if data is None: return note(why + (f"; {kept_why}" if kept_why and look() in SHEET_KEPT else ""))      # a kept sheet that could not be used is said beside it
     try:
         if upload is None:
             from whatifs import publish as PUB
