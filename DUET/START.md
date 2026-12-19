@@ -1302,13 +1302,16 @@ Do A1 as part of Z2 (if Z2 is already pushed, mend it in one more commit). Then 
 A1 - ONE TAP (item 830: "his ONE tap"). FIT s.5 shows the Claude lane's cover (Rs 2,800) counted twice: held out of the cap AND every Claude call
   priced at list inside the plan. It is counted once, inside the plan. The second tap "My Claude credit pays" (T27b) goes: not offered, not typed,
   no test of it kept. His ONE tap writes the cells of T27 (DUET/JOB26/TAP_FIGURES.md s.1, branch duet-jobs) with only these differences:
-  - MONTH_CAP_OVERRIDES: 2026-12 = 15940 (Rs 20,000 less GitHub's December most Rs 4,059; no cover held out). NO 2027-01 entry: January reads
-    the cells, 11,140 (= 13,500 - 2,360). February 11,140 as before.
+  - MONTH_CAP_OVERRIDES: 2026-12 = 15203 (Rs 20,000 less GitHub's December most AT RS 117: USD 41 x 117 = Rs 4,797; no cover held out; help
+    desk 3's correction - 15940 counted GitHub at 99). NO 2027-01 entry: January and February read the cells (13,500 less GitHub's most).
+  - GITHUB_MONTH_MOST_INR: READ how 2,360 was made (NOTES' PLAN_20K: the bad case's highest month, Jan 2,348 / Feb 2,289 / Mar 2,357, RAN when a
+    dollar counted at 99; file:line). If it is dollars counted at 99, re-measure it at 117 (about 2,357 x 117 / 99 = 2,786 -> 2,790; cells about
+    10,710). If not, say why (file:line) and keep 2,360 (cells 11,140). A4 uses what this finds.
   - CREDIT_FLOOR_INR = 990 and the lane's month cover raised to the credit's usable rest, as T27b wrote them (item 837: he reported the credit
     pays; item 811: the credit never lapses). READ finance.py:221-298 and governor.py:284-289 first: the cover never passes the credit line less
     CREDIT_FLOOR_INR. If the cover cannot take this by its cell, leave both cells as they are, say so in the report, and go on.
   - CREDIT_AHEAD_ON stays as it ships (OFF): Claude's calls stay priced at list inside the plan.
-  - The card, one line: "Rs 20,000 a month for everything is set: the pipeline has Rs 11,140 a month for AI and services (Rs 15,940 this
+  - The card, one line: "Rs 20,000 a month for everything is set: the pipeline has Rs <the cells> a month for AI and services (Rs 15,203 this
     December); GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000." allin.py OVERRIDES, CARD_TEXT, DONE_TEXT and their test
     pins follow; tests: December 15,940 and January 11,140 after the one tap; nothing moves without it; the tap twice changes nothing more.
 A2 - DECEMBER MAKES JANUARY'S FIRST SHORTS (help desk 3, ruling 2). December's room left after December's own plan makes January's first Shorts
@@ -1321,7 +1324,9 @@ A3 - GOOGLE'S LINES (help desk 3, ruling 3a; Rs 0, read and ran on the code only
   Veo, Imagen, Google TTS, Cloud) or not. Total the Google-billed rupees of each. Whether his Ultra's Google credit can pay them is NOT yours to say
   (the desk checks Google's pages).
 A4 - THE FIT AGAIN, pushed as DUET/FIT_JOB_34A.md before Z3 (RAN figures only, the same seeded Sheet as Z1, the same columns):
-  after A1's one tap: December as it stands AND December at 18 Shorts (item 800); January at 23 and at 27 Shorts with its 4 long videos,
+  after A1's one tap: December as it stands AND December at 18 Shorts (item 800), each starting from December's real spend to date (his live Sheet,
+  READ by the desk 19 Dec ~03:00 UTC: Rs 1,783 booked 2 to 18 Dec at Rs 99, about Rs 2,107 at 117; no December film on the Episodes tab; paused),
+  and the case where December's Shorts are not all made by 31 Dec (what January then carries by P1, RAN); January at 23 and at 27 Shorts with its 4 long videos,
   with January's first k Shorts already made in December (k = what December's free room buys at one form-D Short; say k for each December case);
   February at 12 Shorts and 4 long videos. Each row at form D's OWN hero length AND at the 5 s floor, plus the month's Google-billed rupees (A3).
   If January at 23 still does not fit at form D's own hero length: the gap in rupees, and from the code's price table every hero-clip tool and
