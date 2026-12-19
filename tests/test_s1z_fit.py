@@ -66,14 +66,14 @@ def test_before_his_tap_the_month_is_planned_inside_the_old_cells_and_nothing_is
 
 def test_before_his_tap_his_one_line_says_the_gap_at_117_and_that_his_rs_20000_waits(setting, monkeypatch):
     """His Sheet as the desk saw it on 18 Dec, stage 1's Short (form D), his Rs 20,000 card open and not tapped. December's old cap Rs 7,775 is
-    Rs 2,998 short of the plan at Rs 117 (MOVED BY F5: the picture at its measured Rs 5.89, was Rs 3,284 at the bound); the line offers no other tap - it names the one that waits. The month's money alarm does the same."""
+    Rs 3,504 short of the plan at Rs 117 (MOVED BY F5: the picture at its measured Rs 5.89, was Rs 3,284 at the bound; MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): was Rs 2,998); the line offers no other tap - it names the one that waits. The month's money alarm does the same."""
     _his(setting, monkeypatch); _clock(monkeypatch, DEC); monkeypatch.setattr(AI, "now_utc", lambda: DEC)
     assert AI.card(DEC) and AI.waits() and not AI.done()
-    assert G.cap_inr() == 7775 and G.month_need_inr() == 10780
+    assert G.cap_inr() == 7775 and G.month_need_inr() == 11280          # MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): was 10,780
     y = G.yields(DEC); b = y["bridge"]
-    assert y["off"] == frozenset() and y["fits"] is False and b["clip_s_max"] == float(CL.buy(0.1)[1]) and b["short_inr"] == pytest.approx(1687.54, abs=0.01), y      # MOVED BY F5 (was 1973.5; need 11,060 -> 10,780)
+    assert y["off"] == frozenset() and y["fits"] is False and b["clip_s_max"] == float(CL.buy(0.1)[1]) and b["short_inr"] == pytest.approx(2193.58, abs=0.01), y      # MOVED BY F5 (was 1973.5; need 11,060 -> 10,780); MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24) (was 1687.54)
     row = _text(G.yield_tell(DEC)); t = row["text"]
-    assert t.startswith("Rs 7,775 this month is Rs 2,998 short of the plan; all 12 Shorts and 4 long videos are still planned, but Rs 1,688 stays uncovered"), t
+    assert t.startswith("Rs 7,775 this month is Rs 3,504 short of the plan; all 12 Shorts and 4 long videos are still planned, but Rs 2,194 stays uncovered"), t      # MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): was 2,998 and 1,688
     assert t.endswith(" " + AI.WAIT_LINE) and "Tap Set Rs" not in t and row["buttons"] == '[["OK", "OK"]]', (t, row["buttons"])
     G.cap_reached_tell("the test's reason")
     stop = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "money_stop")
@@ -107,20 +107,20 @@ def test_after_his_tap_the_rehearsals_plan_fits_every_month_with_no_clip_cut(set
 def test_after_his_tap_stage_1s_plan_month_by_month_as_measured(setting, monkeypatch):
     """His Sheet of 18 Dec with stage 1's Short (form D = 100), after his ONE tap (JOB 34A A1; RAN, the figures of DUET/FIT_JOB_34A.md). December
     (Rs 15,203) and February (the cells, Rs 10,710) pay the whole plan. January at the cells does NOT: while the push runs the plan counts 27
-    Shorts and needs Rs 16,300; even at the floor of motion Rs 3,011 stay uncovered (MOVED BY F5 from 16,940 and 3,655) (at 8,340 it was Rs 6,025). Nothing he hears yields there
+    Shorts and needs Rs 17,440; even at the floor of motion Rs 4,150 stay uncovered (MOVED BY F5 from 16,940 and 3,655; MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24) from 16,300 and 3,011) (at 8,340 it was Rs 6,025). Nothing he hears yields there
     either, and no video leaves the plan: his line says the rupees. The tap also wrote the Claude credit's floor and cover (the lane is open)."""
     _his(setting, monkeypatch); _tap(monkeypatch, DEC)
     assert core.S("MONTH_CAP_OVERRIDES") == "2026-12=15203" and core.S("CREDIT_FLOOR_INR") == "990" and core.S("CREDIT_COVER_MONTH_MAX_INR") == "22410"
     floor = float(CL.buy(0.1)[1])
     _clock(monkeypatch, DEC); y = G.yields(DEC)
-    assert G.cap_inr() == 15203 and G.month_need_inr() == 10780 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    assert G.cap_inr() == 15203 and G.month_need_inr() == 11280 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
     _clock(monkeypatch, FEB); y = G.yields(FEB)
-    assert G.cap_inr() == 10710 and G.month_need_inr() == 9920 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    assert G.cap_inr() == 10710 and G.month_need_inr() == 10430 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y      # MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): Dec 10,780 -> 11,280, Feb 9,920 -> 10,430 (both still fit)
     _clock(monkeypatch, JAN); y = G.yields(JAN); b = y["bridge"]
-    assert G.cap_inr() == 10710 and G.push_shorts(12, JAN) == 27 and G.month_need_inr() == 16300, (G.cap_inr(), G.month_need_inr())
-    assert y["fits"] is False and y["off"] == frozenset() and b["clip_s_max"] == floor and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(3011.16, abs=0.01), y      # MOVED BY F5 (was 3654.57; Feb 10,210 -> 9,920, Jan 16,940 -> 16,300)
+    assert G.cap_inr() == 10710 and G.push_shorts(12, JAN) == 27 and G.month_need_inr() == 17440, (G.cap_inr(), G.month_need_inr())
+    assert y["fits"] is False and y["off"] == frozenset() and b["clip_s_max"] == floor and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(4149.75, abs=0.01), y      # MOVED BY F5 (was 3654.57; Feb 10,210 -> 9,920, Jan 16,940 -> 16,300); MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24) (was 3011.16; Jan 16,300 -> 17,440)
     t = _text(G.yield_tell(JAN))["text"]
-    assert t.startswith("Rs 10,710 this month is Rs 5,586 short of the plan") and "Rs 3,011 stays uncovered" in t and AI.WAIT_LINE not in t, t      # tapped: nothing waits any more
+    assert t.startswith("Rs 10,710 this month is Rs 6,724 short of the plan") and "Rs 4,150 stays uncovered" in t and AI.WAIT_LINE not in t, t      # tapped: nothing waits any more
 
 
 def test_the_rehearsal_makes_his_tap_before_anything_is_produced():
