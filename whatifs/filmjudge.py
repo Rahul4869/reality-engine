@@ -15,6 +15,9 @@
 # JOB 35 (help desk 3's ruling after proving run 3): P1 - M7 left the door and sits with M5 under picking. P4 - the fade is read to the film's LAST frame and the
 # code's flag alone counts for a fade (no look is bought for a fade plant). P5 - the text and the fade plants are made on OUR OWN banked clips (data/judge_bases,
 # each checked against its typed sha256: bases); a film of ours is looked at by FILE only - never by its address.
+# P3 - captions_ok asks whether the words are RIGHT and easy to read on a phone (large captions across the middle are normal; no words = yes); the text plant is a
+# garbled, misspelled caption; a yes/no field counts only when both looks agree (settled), a disagreement on a field that counts gets ONE third look and the
+# majority counts; the third looks are priced inside the bound; for OUR film at publish time an unresolved disagreement is a HOLD (publish_rows).
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -38,6 +41,11 @@ CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUD
 UNREAD_STOP = 3            # this many looks in a row whose answer cannot be read stop the run at once (JOB 31 F3): a fault of reading, not a verdict
 RETRY_WAIT_S = 45          # the one more try of a look that failed on the way waits this long first: a per-minute 429 is not over at once
 PLANT_KINDS = ("text", "slate", "fade")
+PLANT_TEXT = ("TEH WRNOG", "WODRS HREE")      # JOB 35 P3: the text plant's two rows - real words with their letters out of order (letters only: nothing the filter must escape), never a clean caption
+# JOB 35 P3: the yes/no fields that COUNT for each kind of film - a third look is bought only where the two looks differ on one of them (third_due), and the marks read them through settled()
+THIRD_FIELDS = {"top": ("explaining", "captions_ok", "look_ok", "ends_clean"), "figure": ("same_figure",), "design": ("design_changes",), "ours": ("ends_clean",),
+                "base": ("captions_ok",), "text": ("captions_ok",), "slate": ("ends_clean",)}
+PUBLISH_ROWS = ("explaining", "captions_ok", "look_ok", "ends_clean")      # the rows OUR film must have a settled yes on at publish time (publish_rows)
 MIN_PLANTS = 3             # fewer plants COUNTED (each on a base clean on the field that flags it: base_clean) = M3 fails "too few clean bases" (JOB 33 Y4): never a pass on no evidence
 PLANTED = 10               # the most plants (finding 6: distinct observations only). JOB 35 P5: each banked clip of ours gets the text and the fade once, each film of ours the slate once
 MIN_BASES = 3              # fewer banked clips of ours (BASES_DIR, each the file its typed sha256 names) = the run stops before any paid call
@@ -53,7 +61,7 @@ FLOOR_FROM, FLOOR_TO = "2026-12-01", "2026-12-17"      # OUR films: every Specia
 
 QUESTION = ('You are a stranger watching ONE vertical Short on a phone. Answer ONLY with this JSON: {"opening_act": "yes|partly|no (in the first 3 seconds does something happen that makes you want the next second)", '
             '"same_figure": "yes|no|none (is ONE main figure drawn the same way in every shot; none = no figure)", "explaining": "yes|no (do the pictures explain what is said, at least one shot in four)", '
-            '"captions_ok": "yes|no (are the words easy to read, and clear of the middle of the picture)", "look_ok": "yes|no (is the look clean: no melted faces or hands, no garbled text)", '
+            '"captions_ok": "yes|no (are the words on screen right and easy to read on a phone: no word misspelled, garbled or hard to read; large captions across the middle of the picture are normal; yes when there are no words)", "look_ok": "yes|no (is the look clean: no melted faces or hands, no garbled text)", '
             '"ends_clean": "yes|no (does it end on its story, not on a fade or a closing slate)", "design_changes": "yes|no (does the drawing style change between shots)", '
             '"score": <0 to 10: would you watch to the end and again>, "why": "<one short sentence>"}')
 SYSTEM = "You judge finished Shorts for a viewer. Reply with the JSON only."
@@ -71,7 +79,8 @@ def version():
     except OSError: raw = b""
     try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()          # JOB 35 P5: the banked clips the plants are made on
     except OSError: pass
-    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES], sort_keys=True, default=str).encode()
+    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES,
+                       PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -285,16 +294,21 @@ def _font():
     return None
 
 def plant(path, kind, out):
-    """A copy of OUR film (JOB 35 P5: for the text and the fade, of one of our own banked clips) with ONE fault: 'text' = a large line over the middle for the middle third of the film; 'slate' = a closing slate over the last 2.5 s;
-    'fade' = the picture fading to black over the last second. The copy is local, in the run's own work folder, and is never uploaded."""
+    """A copy of OUR film (JOB 35 P5: for the text and the fade, of one of our own banked clips) with ONE fault: 'text' = a garbled, misspelled caption (PLANT_TEXT,
+    JOB 35 P3: large, over the middle, for the middle third of the film - a clean caption there is normal, WRONG words are the fault); 'slate' = a closing slate
+    over the last 2.5 s; 'fade' = the picture fading to black over the last second. The copy is local, in the run's own work folder, and is never uploaded."""
     if kind not in PLANT_KINDS: raise ValueError(f"no such plant: {kind}")
     d = _duration(path); f = _font()
     if kind == "fade": vf = f"fade=t=out:st={max(0.0, d - 1.0):.2f}:d=1.0"
+    elif kind == "text":          # two rows, each w/8 high and inside the picture with either font; a white box is no word ('no words' is a yes), so without a font there is no plant
+        if not f: raise RuntimeError("plant text failed: no font to draw its words with")
+        a, b = d / 3.0, 2.0 * d / 3.0
+        vf = ",".join(f"drawtext=fontfile='{f}':text='{row}':fontcolor=white:borderw=3:bordercolor=black:fontsize=w/8:x=(w-text_w)/2:y=h/2+({i}-1)*w/7:enable='between(t,{a:.2f},{b:.2f})'"
+                      for i, row in enumerate(PLANT_TEXT))
     else:
-        a, b = (d / 3.0, 2.0 * d / 3.0) if kind == "text" else (max(0.0, d - 2.5), d)
-        word = "WAIT WHAT" if kind == "text" else "THANKS FOR WATCHING"
-        box = f"drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between(t,{a:.2f},{b:.2f})'," if kind == "slate" else ""
-        txt = (f"drawtext=fontfile='{f}':text='{word}':fontcolor=white:fontsize=h/12:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,{a:.2f},{b:.2f})'" if f
+        a, b = max(0.0, d - 2.5), d
+        box = f"drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between(t,{a:.2f},{b:.2f})',"
+        txt = (f"drawtext=fontfile='{f}':text='THANKS FOR WATCHING':fontcolor=white:fontsize=h/12:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,{a:.2f},{b:.2f})'" if f
                else f"drawbox=x=iw/8:y=ih*0.42:w=iw*0.75:h=ih*0.16:color=white@1:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
         vf = box + txt
     r = _ff(["-y", "-i", str(path), "-vf", vf, "-c:a", "copy", "-pix_fmt", "yuv420p", str(out)])
@@ -309,19 +323,56 @@ def planted_flag(kind, m, a):
     if kind == "text": return a.get("captions_ok") is False
     return kind == "slate" and a.get("ends_clean") is False
 
+def settled(ls, k):
+    """JOB 35 P3 (proving run 3: captions_ok flipped between the passes on 4 of 7 tops): what the yes/no field k of one film COUNTS as. ls = [look 1, look 2],
+    or with the ONE third look after them. Both first looks read and of one word = that word (None when neither answered). They differ = nothing (None), until
+    the third look is there: then the word two of the three say; a third look that is void or has no answer settles nothing. A look of the first two that was
+    not read is no count, and no third look mends it. For OUR film at publish time None is a HOLD (publish_rows)."""
+    if len(ls) < 2 or ls[0] is None or ls[1] is None: return None
+    v1, v2 = ls[0].get(k), ls[1].get(k)
+    if v1 == v2: return v1
+    v3 = ls[2].get(k) if len(ls) > 2 and ls[2] is not None else None
+    return v3 if v3 is not None and v3 in (v1, v2) else None
+
+def third_due(ls, fields):
+    """Is the ONE third look of a film due: its two looks were both read, differ on a field that counts for it (`fields`), and no third look was made yet."""
+    return len(ls) == 2 and ls[0] is not None and ls[1] is not None and any(ls[0].get(k) != ls[1].get(k) for k in fields)
+
+def third_most(js, ours, clips, plants_seen):
+    """The most third looks one run can buy: one for every film a field counts for - the tops, the changed design, our films, our banked clips and the plants
+    the model is asked about. Priced inside the bound from the first look on (_paid_run), so the run never goes on into a third look it cannot pay."""
+    return len(js["tops"]) + len(js.get("design_tops", [])) + ours + clips + plants_seen
+
+def publish_rows(ls, figure=False):
+    """JOB 35 P3, for the publish gate of OUR film (its looks: two, or with the third): ('pass', []) when every row of PUBLISH_ROWS is a settled yes; ('fail',
+    [rows]) when a row is a settled no (a form with a figure: also 'the figure changes'); else ('hold', [rows]) - a disagreement without its third look, a third
+    look that resolved nothing, a look not read, a row without an answer. A hold waits (the careful side): it is never published on a coin."""
+    got = {k: settled(ls, k) for k in PUBLISH_ROWS + (("same_figure",) if figure else ())}
+    bad = [k for k, v in got.items() if v is False]
+    if bad: return "fail", bad
+    read2 = len(ls) >= 2 and ls[0] is not None and ls[1] is not None
+    still = [k for k, v in got.items() if v is not True and not (k == "same_figure" and read2 and ls[0].get(k) is None and ls[1].get(k) is None)]          # 'no figure' in both looks is no fault
+    return ("hold", still) if still else ("pass", [])
+
 def base_clean(kind, base):
     """JOB 33 Y4 (the help desk's ruling): is the film or the banked clip of ours a plant was made on CLEAN ON THE FIELD THAT FLAGS THAT PLANT - read from the base's own two looks
     of the same run ({"m": its measures, "a": [look, look]}): text -> its captions_ok yes in both; slate -> its ends_clean yes in both; fade -> its measured
-    fade is False (not read is not False; the base's looks are not asked). A plant on a base that is not is left out of M3_planted: a flag that was there before the plant proves nothing."""
-    both = lambda k: len(base["a"]) == 2 and all(a is not None and a.get(k) is True for a in base["a"])
-    if kind == "text": return both("captions_ok")
-    if kind == "slate": return both("ends_clean")
+    fade is False (not read is not False; the base's looks are not asked). A plant on a base that is not is left out of M3_planted: a flag that was there before the plant proves nothing.
+    JOB 35 P3: 'in both' is settled() - two looks that differ and a third look that says yes is a yes."""
+    if kind == "text": return settled(base["a"], "captions_ok") is True
+    if kind == "slate": return settled(base["a"], "ends_clean") is True
     return base["m"].get("fade") is False
 
-def clean_passed(a):
-    """THE CLEAN HALF (JOB 33 Y3, the help desk's ruling): one address look of a non-design TOP is clean when captions_ok is yes and ends_clean is yes - the two
-    answers the plants test. No fade: an address has no file to measure. Void, or no answer on either field, is not clean. Our rejected films are not in it."""
-    return a is not None and a.get("captions_ok") is True and a.get("ends_clean") is True
+def plant_flagged(kind, m, ls):
+    """Was the plant FLAGGED, for M3: a fade by the code's reading alone (planted_flag); a text or a slate when its field is a SETTLED no (JOB 35 P3: both looks,
+    or two of three)."""
+    return planted_flag(kind, m, None) if kind == "fade" else settled(ls, THIRD_FIELDS[kind][0]) is False
+
+def clean_passed(ls):
+    """THE CLEAN HALF (JOB 33 Y3, the help desk's ruling): a non-design TOP is clean when captions_ok and ends_clean - the two answers the plants test - are each
+    a SETTLED yes over its own address looks (JOB 35 P3: both looks, or two of three). No fade: an address has no file to measure. A look not read, or no
+    answer on either field, is not clean. Our rejected films are not in it."""
+    return settled(ls, "captions_ok") is True and settled(ls, "ends_clean") is True
 
 # ---- THE MARKS -----------------------------------------------------------------------------------------------------------------------------------
 def m1(tops):
@@ -342,9 +393,11 @@ def _mean(xs):
 def judge_marks(S_):
     """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
     "ours": {id: {"m": measures, "a": [look, look]}}, "bases": {name: {"m": measures, "a": [look, look]}} - our own banked clips (JOB 35 P5; in no mark of their own),
+    JOB 35 P3: a film's [look, look] may carry its ONE third look after them - every yes/no field is read through settled(); a score is of the first two looks alone.
     "planted": [(kind, m, [look, look] - [] for a fade: no look, the id in "ours" or the name in "bases" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
     out = {}
-    ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
+    ok = lambda ls: len(ls) >= 2 and all(x is not None for x in ls[:2])          # read in both passes (a third look is never a score)
+    yes = lambda ls, *ks: all(settled(ls, k) is True for k in ks)
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
     # M2: each rejected film fails at least one code gate on its own file - on a number that was READ from it
     f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
@@ -352,15 +405,15 @@ def judge_marks(S_):
     # A plant COUNTS only on a base clean on the field that flags it (Y4: base_clean); the others are left out of M3_planted and counted in M3_left_out
     made_on = dict(S_.get("bases") or {}, **ours)
     counted = [(k, m, ls, made_on[b]) for k, m, ls, b in S_["planted"] if b in made_on and base_clean(k, made_on[b])]
-    pf = sum(1 for k, m, ls, o in counted if (planted_flag(k, m, None) if k == "fade" else ok(ls) and all(planted_flag(k, m, a) for a in ls))); cp = sum(1 for ls in S_["clean"] if ok(ls) and all(clean_passed(a) for a in ls))
+    pf = sum(1 for k, m, ls, o in counted if plant_flagged(k, m, ls)); cp = sum(1 for ls in S_["clean"] if clean_passed(ls))
     out["M3_planted"] = (pf, len(counted)); out["M3_left_out"] = len(S_["planted"]) - len(counted); out["M3_clean"] = (cp, len(S_["clean"]))
     # M4: the six tops pass the model rows in both runs; same figure on the realistic tops; the changing design is flagged
-    p4 = [i for i, t in tops.items() if not t.get("design") and ok(t["a"]) and all(a["explaining"] is True and a["captions_ok"] is True and a["look_ok"] is True for a in t["a"])]
+    p4 = [i for i, t in tops.items() if not t.get("design") and yes(t["a"], "explaining", "captions_ok", "look_ok")]
     out["M4_tops"] = (len(p4), sum(1 for t in tops.values() if not t.get("design")))
     real = {i: t for i, t in tops.items() if t.get("realistic")}
-    out["M4_figure"] = (sum(1 for t in real.values() if ok(t["a"]) and all(a["same_figure"] is True for a in t["a"])), len(real))
+    out["M4_figure"] = (sum(1 for t in real.values() if yes(t["a"], "same_figure")), len(real))
     des = {i: t for i, t in tops.items() if t.get("design")}
-    out["M4_design"] = (sum(1 for t in des.values() if ok(t["a"]) and all(a["design_changes"] is True for a in t["a"])), len(des))
+    out["M4_design"] = (sum(1 for t in des.values() if yes(t["a"], "design_changes")), len(des))
     # M5: the hit's score above its flop's and its opening answer not below, in both runs' means; fewer than 8 READABLE pairs = unproven.
     # M5_opening (a count, never the mark): the pairs the opening question ALONE ranks the hit above (the row's m5_opening_picks)
     readable = [(h, f) for h, f in S_["pairs"] if ok(reads.get(h, [None])) and ok(reads.get(f, [None]))]
@@ -371,13 +424,13 @@ def judge_marks(S_):
         if oh > of: picks += 1
     out["M5"] = (won, len(S_["pairs"])); out["M5_readable"] = (len(readable), len(S_["pairs"])); out["M5_opening"] = (picks, len(S_["pairs"]))
     # M6: every top above every rejected film of ours (means of the two runs); and the two runs agree pass/fail on films at the mark
-    tm = {i: _mean([a["score"] for a in t["a"]]) for i, t in tops.items() if not t.get("design") and ok(t["a"])}
-    om = {i: _mean([a["score"] for a in o["a"]]) for i, o in ours.items() if ok(o["a"])}
+    tm = {i: _mean([a["score"] for a in t["a"][:2]]) for i, t in tops.items() if not t.get("design") and ok(t["a"])}
+    om = {i: _mean([a["score"] for a in o["a"][:2]]) for i, o in ours.items() if ok(o["a"])}
     pairs6 = [(t, o) for t in tm.values() for o in om.values()]
     out["M6_order"] = (sum(1 for t, o in pairs6 if t > o), 6 * len(ours)) if len(tm) == 6 and len(om) == len(ours) else (0, 6 * len(ours))
     mark = mark_between(list(tm.values()), list(om.values())) if tm and om else None
     out["mark"] = mark
-    films = [ls for t in tops.values() for ls in [t["a"]]] + [o["a"] for o in ours.values()]
+    films = [t["a"][:2] for t in tops.values()] + [o["a"][:2] for o in ours.values()]
     both = [ls for ls in films if ok(ls)]
     out["M6_agree"] = (sum(1 for ls in both if mark is not None and (ls[0]["score"] >= mark) == (ls[1]["score"] >= mark)), len(films))
     # M7 (JOB 33 Y1, the help desk's ruling): every top above every KNOWN FLOP - the flop of each pair - by the means of the two runs. A comparison is won when the
@@ -444,13 +497,14 @@ def kept(S_):
     score and the opening of each pass and their means (a mean only when both passes were read); a film of ours, a banked clip of ours and a plant with the
     measured fade and captions_ok / ends_clean / score of each pass; KEPT_WHY characters of each "why". A plant's line names what it was made on and says whether it
     was COUNTED in M3 (JOB 33 Y4: base_clean, the rule judge_marks counts by) or left out.
+    JOB 35 P3: a film of ours has a second line - what the publish gate's rows (publish_rows) would say of it; a third look stands beside the two passes.
     For the private run log ALONE (a line names films and holds answers): the run gives each a public= line that says only what kind of film it was."""
     yn = lambda v: "yes" if v is True else "no" if v is False else "-"          # "-" = no answer (none, or a word the form does not know)
     fade = lambda m: "fade " + {True: "yes", False: "no"}.get(m.get("fade"), "not read")
     why = lambda ls: " | ".join("void" if a is None else " ".join(scrub(str(a.get("why") or "")).split())[:KEPT_WHY] for a in ls)
     said = lambda a, k: str(_KEPT_OPEN.get(a[k], a[k]) if k == "opening" else a[k])
     both = lambda ls, k: ", ".join("void" if a is None else said(a, k) for a in ls) + f" (mean {round(_mean([a[k] for a in ls]), 2) if all(a is not None for a in ls) else '-'})"
-    passes = lambda ls, one: "; ".join(f"pass {i + 1}: " + ("void" if a is None else one(a)) for i, a in enumerate(ls))
+    passes = lambda ls, one: "; ".join(("third look: " if i == 2 else f"pass {i + 1}: ") + ("void" if a is None else one(a)) for i, a in enumerate(ls))          # JOB 35 P3: the third look is kept beside the two
     full = lambda a: f"score {a['score']} opening {said(a, 'opening')} " + " ".join(f"{k} {yn(a[k])}" for k in _KEPT_YN)
     three = lambda a: f"captions_ok {yn(a['captions_ok'])} ends_clean {yn(a['ends_clean'])} score {a['score']}"
     out = []
@@ -461,7 +515,10 @@ def kept(S_):
         lh, lf = S_["reads"].get(h) or [None, None], S_["reads"].get(f) or [None, None]
         out.append(("a pair", f"film judge: kept pair {n + 1}: hit {h} score {both(lh, 'score')} opening {both(lh, 'opening')}; flop {f} score {both(lf, 'score')} "
                               f"opening {both(lf, 'opening')}; why hit: {why(lh)}; why flop: {why(lf)}"))
-    for sid, o in S_["ours"].items(): out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
+    for sid, o in S_["ours"].items():
+        out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
+        word, rows = publish_rows(o["a"])          # JOB 35 P3: what the publish gate's rows would say of this REJECTED film of ours - a record, never a mark
+        out.append(("one of our films", f"film judge: kept ours {sid} at the publish gate (a record, never a mark): its rows would {word}" + (f" ({', '.join(rows)})" if rows else "")))
     made_on = dict(S_.get("bases") or {}, **S_["ours"])
     for b, o in (S_.get("bases") or {}).items(): out.append(("one of our own clips", f"film judge: kept base {b}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
     for n, (k, m, ls, b) in enumerate(S_["planted"]):
@@ -586,7 +643,8 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
     seen_by_model = [i for i, p in enumerate(plants) if p[0] != "fade"]          # JOB 35 P4: a fade plant is the code's alone - no look is bought for it
     n_films = len(films) + len(mine) + len(bank) + len(seen_by_model)
-    plan_calls = 2 * n_films
+    due = 2 * n_films          # the looks of the two passes: what a stop says was 'not made'
+    plan_calls = due + third_most(js, len(mine), len(bank), len(seen_by_model))          # JOB 35 P3: the third looks are priced inside the bound from the first look on
     try:
         runs = []
         for run in (0, 1):
@@ -595,21 +653,34 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
                  "bases": {b: ask(bank[b], bm[b]["length_s"], P_ + "our own clips") for b in names},
                  "planted": {i: ask(plants[i][2], pm[i]["length_s"], P_ + "the plants") for i in seen_by_model}}
             runs.append(R)
+        two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
+        set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
+                "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
+                "bases": {b: {"m": bm[b], "a": [runs[0]["bases"][b], runs[1]["bases"][b]]} for b in names},
+                "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]] if i in seen_by_model else [], based[i]) for i, (k, _s, _p) in enumerate(plants)]}
+        set_["clean"] = [set_["tops"][t["id"]]["a"] for t in tops]          # Y3: the six tops' own looks (Rs 0, no new look; the SAME list: a top's third look settles its clean half too)
+        for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
+        # JOB 35 P3: ONE third look where a film's two looks differ on a field that counts for it (third_due), in the order of the passes; the plants last - a
+        # plant whose base is not clean (after the base's own third look) is left out, and nothing is bought for it
+        made_on = dict(set_["bases"], **set_["ours"])
+        third = ([(set_["tops"][t["id"]]["a"], THIRD_FIELDS["top"] + (THIRD_FIELDS["figure"] if t.get("realistic") else ()), address(t["id"]), films[t["id"]]) for t in tops]
+                 + [(set_["tops"][t["id"]]["a"], THIRD_FIELDS["design"], address(t["id"]), films[t["id"]]) for t in js.get("design_tops", [])]
+                 + [(set_["ours"][s]["a"], THIRD_FIELDS["ours"], mine[s][0], ms[s]["length_s"]) for s in ids] + [(set_["bases"][b]["a"], THIRD_FIELDS["base"], bank[b], bm[b]["length_s"]) for b in names])
+        third = [x for x in third if third_due(x[0], x[1])]
+        of_plants = lambda: [(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]], plants[i][2], pm[i]["length_s"]) for i in seen_by_model
+                             if third_due(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]]) and base_clean(plants[i][0], made_on[based[i]])]
+        due = plan_calls = calls + len(third)          # what is left to buy is known now: the plan is no longer the most
+        for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
+        third = of_plants(); due = plan_calls = calls + len(third)
+        for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
     except _Money as why:
-        return _stop(form, f"money: {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
+        return _stop(form, f"money: {why} ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
     except _Time as why:
-        return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
+        return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
     except _Unread:          # F3: nothing more is paid; what the answers held is in the private run log (F2: _shape)
         return _stop(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
-    two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
-    set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
-            "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
-            "bases": {b: {"m": bm[b], "a": [runs[0]["bases"][b], runs[1]["bases"][b]]} for b in names},
-            "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]] if i in seen_by_model else [], based[i]) for i, (k, _s, _p) in enumerate(plants)],
-            "clean": [two(t["id"]) for t in tops]}          # Y3: the six tops' own two address looks (Rs 0, no new look); our rejected films stay in M2, M6 and the kept lines
-    for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
     for what, line in kept(set_): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
     marks = judge_marks(set_); passed, text = verdict(r1, marks)
     return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, picking=picking(marks), m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}", **seen)

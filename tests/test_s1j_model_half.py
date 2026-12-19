@@ -34,7 +34,7 @@ def test_an_unreadable_film_is_void_never_pass(monkeypatch):
     for bad in (None, {}, {"score": "x", "opening_act": "yes"}, {"score": 11, "opening_act": "yes"}, {"score": 5, "opening_act": "maybe"}, "text"):
         monkeypatch.setattr(M, "_gemini", lambda *a, **k: __import__("json").dumps(bad) if bad is not None else (_ for _ in ()).throw(RuntimeError("down")))
         assert FJ.look(FJ.address("abcdefghijk")) is None
-    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed(None) is False
+    assert FJ.planted_flag("text", {}, None) is False and FJ.clean_passed([None, None]) is False
 
 def test_nothing_of_theirs_but_numbers_and_a_short_why_is_kept(monkeypatch):
     long = dict(GOOD, why="x" * 400, extra_field="their words", title="a title")
@@ -186,3 +186,13 @@ def test_a_void_look_names_its_film_and_its_road_in_the_private_line(tmp_path, m
     assert FJ.look(addr) is None and private()[-1].startswith("film judge: a look was void (cap) by address abcdefghijk: "), private()[-1]
     out = [l.split("film judge: ")[1] for l in capsys.readouterr().out.splitlines() if "film judge: " in l]
     assert out == [f"a look failed - void ({c}); the reason is in the run log" for c in ("denied", "transport", "unread", "unread", "weak", "cap")], out          # as it was: no film, no road
+
+def test_the_captions_question_passes_big_captions_and_faults_words_that_are_wrong_garbled_or_hard_to_read():
+    """JOB 35 P3 (proving run 3: captions_ok flipped between the passes on 4 of 7 tops): the old question faulted words over the middle of the picture - where
+    the top Shorts put their captions. The new one says large captions across the middle are normal; the fault is words that are wrong, garbled or hard to read
+    on a phone; and a film with no words is a yes. The question is part of the judge's version."""
+    q = FJ.QUESTION; part = q[q.index('"captions_ok"'):q.index('"look_ok"')]
+    assert "clear of the middle" not in q and part.startswith('"captions_ok": "yes|no (')
+    for w in ("misspelled", "garbled", "hard to read", "phone", "across the middle", "normal", "yes when there are no words"): assert w in part, (w, part)
+    assert q.count('"captions_ok"') == 1 and len(q) < 1400
+
