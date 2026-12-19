@@ -3,7 +3,9 @@ Rs 6,500 inside it): ONE card, ONE tap of his writes exactly six cells; a month 
 cells; no mode and no fund lifts a month above it; nothing but his tap writes them. Fake mode, no keys.
 JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"), pins moved by that ruling: December stands at Rs 15,203 (Rs 20,000 less GitHub's
 December most at Rs 117 a dollar, USD 41 = Rs 4,797; no cover held out: it was 13,140); there is NO January entry - the tap takes the push's own
-January figure out and January reads the cells (it was 8,340); GitHub's most is 2,790 at Rs 117 (it was 2,360), so the cells are 10,710 (11,140)."""
+January figure out and January reads the cells (it was 8,340); GitHub's most is 2,790 at Rs 117 (it was 2,360), so the cells are 10,710 (11,140).
+Help desk 3 ruling 8.3 (19 Dec 2026): GitHub's most follows the ONE read of the code's visibility - these tests' Sheet holds no read, so they pin
+the private set (2,790 / 10,710, the careful side); the public set (250 / 13,250) is pinned in tests/test_s1f_visibility.py."""
 import ast, datetime as dt, glob, json, os
 import pytest
 from whatifs import core, governor as G, push as PU, notify as NT, manage as MG

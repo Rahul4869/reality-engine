@@ -30,7 +30,7 @@ def test_there_is_no_second_tap(cred):
         _at(cred, when); AI.card()
     kinds = {r.get("kind") for r in core.store().rows("Owner_Actions")}
     assert "credit_pays" not in kinds and len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == "budget_all"]) == 1, kinds
-    assert "My Claude credit pays" not in AI.CARD_TEXT + AI.DONE_TEXT
+    assert "My Claude credit pays" not in AI.card_text() + AI.done_text()      # MOVED BY RULING 8.3: the words follow the cells
 
 
 def test_the_one_tap_sets_the_floor_and_the_cover_while_the_lane_is_open(cred):

@@ -37,7 +37,9 @@ def test_a_dollar_is_rs_117_and_no_limit_or_cell_is_raised_for_it():
     assert D["USD_INR"][0] == "117" and core.S("USD_INR", float) == 117.0
     assert (D["BUDGET_FLOOR_INR"][0], D["BUDGET_CEILING_INR"][0], D["BUDGET_ALL_IN_INR"][0], D["GITHUB_MONTH_MOST_INR"][0]) == ("6370", "6370", "6500", "125")
     assert (D["MONTH_RESERVE_INR"][0], D["SHORTS_PER_MONTH"][0], D["SPECIAL_REEL_CAP_INR"][0]) == ("300", "12", "180")
-    assert dict(AI.CELLS) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2790", "BUDGET_FLOOR_INR": "10710", "BUDGET_CEILING_INR": "10710", "ELEVEN_MONTH_USD": "20"}
+    assert dict(AI.cells(False)) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2790", "BUDGET_FLOOR_INR": "10710", "BUDGET_CEILING_INR": "10710", "ELEVEN_MONTH_USD": "20"}
+    assert dict(AI.cells(True)) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250", "ELEVEN_MONTH_USD": "20"}
+    assert AI.cells() == AI.cells(False)                                                                   # MOVED BY RULING 8.3: the cells follow the ONE visibility read; this test's Sheet has none = private, the careful side
     assert AI.OVERRIDES == {"2026-12": "15203"} and AI.DROPPED == ("2027-01",)                            # the tap's figures are his tap's alone (JOB 34A A1: one tap; December 15,203, no January entry, GitHub's most at Rs 117)
 
 

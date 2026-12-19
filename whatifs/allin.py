@@ -6,14 +6,28 @@ from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub
 KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
 BUTTON = ("Set Rs 20,000/month", CHOICE)                # 19 characters: whole on WhatsApp's 20
-CELLS = (("BUDGET_ALL_IN_INR", "13500"), ("GITHUB_MONTH_MOST_INR", "2790"), ("BUDGET_FLOOR_INR", "10710"), ("BUDGET_CEILING_INR", "10710"),
-         ("ELEVEN_MONTH_USD", "20"))                    # DUET/JOB26/TAP_FIGURES.md section 1: the target is these constants, never computed or read. JOB 34A A1: GitHub's most is dollars (the plan's bad case, 2,357 when a dollar counted at Rs 99), so at Rs 117 it is 2,357 x 117 / 99 = 2,786 -> 2,790, and the cap cells are 13,500 - 2,790 = 10,710 (they were 2,360 and 11,140)
+ALL_IN = "13500"                                        # his Rs 20,000 less Gemini Ultra's Rs 6,500 (item 830)
+GH_MOST = {True: "250", False: "2790"}                  # help desk 3 ruling 8.3 (19 Dec 2026; item 892): GitHub's month most follows the ONE visibility read - Rs 250 while the code is public (its standard machines cost nothing), Rs 2,790 while private or unread. JOB 34A A1: 2,790 = the plan's bad case 2,357 x 117 / 99 = 2,786 -> 2,790
+
+
+def cells(public="read"):
+    """The five cells the tap writes (DUET/JOB26/TAP_FIGURES.md section 1: constants, never computed from spend). Ruling 8.3: GitHub's most follows
+    machine_time.repo_public (read once a run; None = unread counts as private) and the cap cells are Rs 13,500 less it: public 250 / 13,250,
+    private 2,790 / 10,710."""
+    if public == "read":
+        from whatifs import machine_time as MT
+        public = MT.repo_public()
+    gh = GH_MOST[public is True]; cap = str(int(ALL_IN) - int(gh))
+    return (("BUDGET_ALL_IN_INR", ALL_IN), ("GITHUB_MONTH_MOST_INR", gh), ("BUDGET_FLOOR_INR", cap), ("BUDGET_CEILING_INR", cap), ("ELEVEN_MONTH_USD", "20"))
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
-CARD_TEXT = ("Set Rs 20,000 a month for everything: the pipeline gets Rs 10,710 a month for AI and services (Rs 15,203 this December); "
-             "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000.")
-DONE_TEXT = ("Rs 20,000 a month for everything is set: the pipeline has Rs 10,710 a month for AI and services (Rs 15,203 this December); "
-             "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000.")
+def _text(head, has):
+    cap = int(dict(cells())["BUDGET_FLOOR_INR"])
+    return (f"{head}: the pipeline {has} Rs {cap:,} a month for AI and services (Rs {int(OVERRIDES['2026-12']):,} this December); "
+            "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000.")
+
+def card_text(): return _text("Set Rs 20,000 a month for everything", "gets")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
+def done_text(): return _text("Rs 20,000 a month for everything is set", "has")
 CREDIT_FLOOR = "990"                                    # USD 10 (it was 2,970; his item 837: he reported the credit pays; item 811): written by the one tap while the Claude lane is open
 CREDIT_LANE_END = "2027-01-10"                          # the USD 200 line's last day: a tap after it leaves the credit's two cells as they are
 CREDIT_CELLS = ("CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR")
@@ -47,7 +61,7 @@ WAIT_LINE = "Your Rs 20,000 a month (your word of 18 Dec) waits for one tap: Set
 
 def says_it():
     """The cells already hold what the tap would write."""
-    if any(str(S(k) or "").strip() != v for k, v in CELLS): return False
+    if any(str(S(k) or "").strip() != v for k, v in cells()): return False
     ov = _parse(S("MONTH_CAP_OVERRIDES"))
     return all(ov.get(k) == v for k, v in OVERRIDES.items()) and not any(k in ov for k in DROPPED)
 
@@ -75,8 +89,10 @@ def card(now=None):
                 st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(now), "channel": "self",
                                                            "answer": (NT.SELF_CLOSED + ": the cells already say Rs 20,000 a month")[:120]})
         return ""
-    if done() or str(S("BUDGET_ALL_CARD_AT") or "").strip(): return ""
-    aid = NT.send("budget_all", CARD_TEXT, [BUTTON], tier="now", default="nothing changes: the present caps stay", dedupe_key="budget_all|20000")
+    if done():
+        follow(now); return ""
+    if str(S("BUDGET_ALL_CARD_AT") or "").strip(): return ""
+    aid = NT.send("budget_all", card_text(), [BUTTON], tier="now", default="nothing changes: the present caps stay", dedupe_key="budget_all|20000")
     set_setting("BUDGET_ALL_CARD_AT", iso(now))
     return aid
 
@@ -96,9 +112,10 @@ def _answer(row, choice):
     if done(): return "Rs 20,000 a month for everything was already set"
     if str(choice).strip() != CHOICE: return reopen("that is not the offered tap")
     if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
-    keys = [k for k, _ in CELLS] + ["MONTH_CAP_OVERRIDES"]
+    tap = cells()
+    keys = [k for k, _ in tap] + ["MONTH_CAP_OVERRIDES"]
     old = {k: S(k) for k in keys + list(CREDIT_CELLS)}
-    want = dict(CELLS); want["MONTH_CAP_OVERRIDES"] = _overrides_after(old["MONTH_CAP_OVERRIDES"])
+    want = dict(tap); want["MONTH_CAP_OVERRIDES"] = _overrides_after(old["MONTH_CAP_OVERRIDES"])
     wrote = []
     try:
         for k in keys:
@@ -122,15 +139,35 @@ def _answer(row, choice):
             FI.forget()
         except Exception as x: log(f"the credit's meter was not read again after a failed Rs 20,000 tap: {scrub(x)[:100]}", "WARN")
         return reopen("nothing changed - tap again")
-    try: st.update("Owner_Actions", "id", aid, {"text": DONE_TEXT})
+    said = done_text()
+    try: st.update("Owner_Actions", "id", aid, {"text": said})
     except Exception as e: log(f"the Rs 20,000 card's words were not updated: {scrub(e)[:100]}", "WARN")
     try:
         from whatifs import governor as G
         G._YMEMO.clear(); G.yield_tell()
     except Exception as e: log(f"what yields was not read again after his Rs 20,000 tap: {scrub(e)[:100]}", "WARN")
     log("his Rs 20,000 tap: " + json.dumps(want))
-    return DONE_TEXT
+    return said
 
+
+
+def follow(now=None):
+    """Ruling 8.3 ("by themselves"): after his tap GitHub's most and the two cap cells follow the run's ONE visibility read - only while the three
+    hold one of the two sets the tap writes (a figure typed by hand is never moved; his Rs 13,500 is never moved). Returns the cells written."""
+    if not done(): return ()
+    want = dict(cells()); keys = ("GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR")
+    cur = {k: str(S(k) or "").strip() for k in keys}
+    if all(cur[k] == want[k] for k in keys): return ()
+    if not any(all(cur[k] == dict(cells(p))[k] for k in keys) for p in (True, False)):
+        log(f"the cells do not hold a set his tap writes ({json.dumps(cur)}) - the visibility read moves nothing", "WARN"); return ()
+    moved = tuple(k for k in keys if cur[k] != want[k])
+    for k in moved: set_setting(k, want[k])
+    log(f"the code's visibility moved GitHub's most to Rs {want['GITHUB_MONTH_MOST_INR']} and the cap cells to Rs {want['BUDGET_CEILING_INR']} (his Rs 20,000 unchanged)")
+    try:
+        from whatifs import governor as G
+        G._YMEMO.clear()
+    except Exception as e: log(f"what yields was not read again after the visibility read: {scrub(e)[:100]}", "WARN")
+    return moved
 
 
 def _lane_open(now=None):

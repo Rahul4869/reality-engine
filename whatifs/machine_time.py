@@ -63,9 +63,35 @@ def _minutes(job, since, now=None, first=None):
     if first and end < first: return 0
     return max(1, math.ceil((end - st).total_seconds() / 60))
 
+_VIS = []      # the run's ONE read of the code's visibility (repo_public), kept for the rest of the run
+
+def repo_public():
+    """Help desk 3 ruling 8.3 (19 Dec 2026; his item 892): the ONE read of the code's visibility on GitHub, kept for the run - True public, False
+    private, None not read. It feeds the machine count (billed, F1) and the GitHub cell of his one tap (allin.cells); None counts as private, the
+    careful side. Fake mode reads the cell REPO_VISIBILITY only. A read is written to REPO_VISIBILITY (the dashboard's line, the next run); a read
+    that fails keeps the last one written."""
+    if _VIS: return _VIS[0]
+    seen = {"public": True, "private": False}.get(str(S("REPO_VISIBILITY") or "").strip().lower())
+    if not FAKE:
+        try:
+            j = _get("")
+            v = str(j.get("visibility") or "").lower()
+            if v not in ("public", "private") and isinstance(j.get("private"), bool): v = "private" if j["private"] else "public"
+            if v in ("public", "private"):
+                if seen is not (v == "public"): set_setting("REPO_VISIBILITY", v)
+                seen = v == "public"
+            else: log("the code's visibility: GitHub's answer has no visibility - the last read stands", "WARN")
+        except Exception as e: log(f"the code's visibility was not read ({scrub(e)[:100]}) - the last read stands", "WARN")
+        _VIS.append(seen)                                  # live: one read a run; fake mode reads the cell each time (a test's planted state never leaks into the next)
+    return seen
+
 def billed(job, since, now=None, first=None):
-    """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core)."""
-    return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if "ubuntu-slim" in (job.get("labels") or []) else "std"]
+    """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core). F1 (ruling 8.3): while the code
+    is public GitHub's standard machines cost nothing ("free and unlimited on public repositories", docs.github.com GitHub-hosted runners
+    reference, read 19 Dec 2026); the 1-core slim machine is not proven free there and is still counted."""
+    slim = "ubuntu-slim" in (job.get("labels") or [])
+    if not slim and repo_public(): return 0.0
+    return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if slim else "std"]
 
 def _since(now):
     first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

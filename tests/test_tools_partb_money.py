@@ -283,7 +283,7 @@ def test_h8_the_standing_need_is_the_seed_and_under_his_ceiling(setting, monkeyp
         need = G.month_need_inr(full_library=True); assert need == G.month_need_inr() == 8270 > G.cells_most_inr(), (when, need)
         _cap(setting, seed); y = G.yields()                                                              # the seed, not raised: at Rs 117 the floor is short at it
         assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] == pytest.approx(581.28, abs=0.01) and not _hero_paid()[0], (when, y)
-        assert seed < stand <= need <= int(dict(AI.CELLS)["BUDGET_FLOOR_INR"]) == 10710                 # the standing need and the plan's need: inside his tap's cells
+        assert seed < stand <= need <= int(dict(AI.cells(False))["BUDGET_FLOOR_INR"]) == 10710                 # the standing need and the plan's need: inside his tap's cells
         _cap(setting, stand); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"]["clip_s_max"] == floor and _hero_paid()[0], (when, y)
         _cap(setting, stand - 10); y = G.yields()                                                        # the smallest: Rs 10 less and the floor itself is not paid
         assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] > 0 and not _hero_paid()[0], (when, y)

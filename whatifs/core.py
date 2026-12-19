@@ -1289,6 +1289,7 @@ DEFAULTS = {
  "SPEND_WARN_PCTS": ("70,90", "one email when this month's spend passes each of these percentages of the cap"),
  "SPEND_WARN_SENT": ("", "auto - which spend warnings were sent this month"),
  "MACHINE_LIMIT_USD": ("12", "PR10: GitHub machine time a month the pipeline counts with, USD: the included 12 plus the owner's own GitHub budget; his Budget +5 / -5 taps move it"),
+ "REPO_VISIBILITY": ("", "help desk 3 ruling 8.3 (19 Dec 2026): the last read of the code's visibility on GitHub (public / private), written by machine_time.repo_public only; empty = never read, counted as private (the careful side). It sets GitHub's most in his one tap's cells (Rs 250 public, Rs 2,790 private) and counts a public repo's standard machines at nothing"),
  "MACHINE_RATES": ("std=0.006,slim=0.002", "PR10: USD a billed minute on GitHub's 2-core and 1-core Linux machines (GitHub's price page, 6 Dec 2026)"),
  "MACHINE_COUNT_FROM": ("2026-12-05T03:39:36Z", "PR10: jobs started before this moment are not billed (the repo went private then); every later month starts on its 1st"),
  "MACHINE_EST_USD": ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59", "PR10: estimates used only until the count has measured each"),
