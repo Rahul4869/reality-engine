@@ -3,7 +3,8 @@ from __future__ import annotations
 from whatifs.data import THUMB_STYLE      # v8.9: dark cinematic look, subject kept bright for phones
 import os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageOps
-from whatifs.media import still, font
+from whatifs import media as MEDIA      # STAGE 1B item 6: the picture call is found when it runs - a copy made at import kept a test's fake for every later test of its worker
+from whatifs.media import font
 
 def _grade(im):
     im = ImageEnhance.Contrast(im).enhance(1.18); im = ImageEnhance.Color(im).enhance(1.22); im = ImageEnhance.Sharpness(im).enhance(1.3)
@@ -86,6 +87,6 @@ def thumbnail(prompt, text, out_dir, episode, side="left", seed=None):
     full = prompt + ". Ultra-detailed cinematic key art, one dramatic focal subject placed on the " + ("right" if side == "left" else "left") + \
            " two-thirds, strong rim light, deep contrast, volumetric haze, " + THUMB_STYLE + \
            ", 8k detail, no text, no letters, no logos, no watermark"
-    raw, _ = still(full, os.path.join(out_dir, "thumb_raw.jpg"), episode, seed=str(seed or episode) + "thumb", w=1920, h=1080, premium=True)
+    raw, _ = MEDIA.still(full, os.path.join(out_dir, "thumb_raw.jpg"), episode, seed=str(seed or episode) + "thumb", w=1920, h=1080, premium=True)
     return compose_thumbnail(raw, out_dir, text, side)
 

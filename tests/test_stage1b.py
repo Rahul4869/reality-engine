@@ -423,3 +423,20 @@ def test_item4_the_move_runs_in_the_daily_run_and_in_setup():
     for fn in (MG.learn, MG.setup):
         src = inspect.getsource(fn)
         assert "try: observatory_on_move(st)" in src and src.index("try: stage1_form_d(st)") < src.index("try: observatory_on_move(st)"), fn.__name__
+
+
+# ---- item 6: art.py kept the picture call a test had faked when it was first imported (5 look tests red in a shared -n 4 worker) ---
+def test_item6_art_finds_the_picture_call_when_it_runs_so_an_earlier_tests_fake_never_stays(monkeypatch, tmp_path):
+    import importlib, sys
+    import whatifs
+    from whatifs import media as MD
+    was = importlib.import_module("whatifs.art")
+    monkeypatch.setitem(sys.modules, "whatifs.art", was); monkeypatch.setattr(whatifs, "art", was)      # both put back after this test
+    del sys.modules["whatifs.art"]; real = MD.still
+    def paid(*a, **k): raise RuntimeError("picture paid")
+    MD.still = paid                                                                # an earlier test's fake (tests/test_qc_mend_15dec.py) ...
+    try: art = importlib.import_module("whatifs.art")                              # ... standing when art is first imported (episode.py imports it)
+    finally: MD.still = real                                                       # that test ends: its fake is undone
+    calls = []; monkeypatch.setattr(MD, "still", lambda *a, **k: (calls.append(a[2]), real(*a, **k))[1])
+    art.thumbnail("a hot cave", "WHAT IF", str(tmp_path / "t"), "EPART")
+    assert calls == ["EPART"]                                                      # the picture call of NOW, never the fake of then
