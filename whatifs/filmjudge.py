@@ -3,12 +3,15 @@
 #  - THE CODE HALF  (measures, code_gates): numbers read from the FILE (and its script) and held to the table of gates below - never fitted;
 #  - THE MODEL HALF (look): one question, asked of a file (ours) or of a public address (theirs) at LOW resolution, answer capped at 9,000 tokens (thinking included);
 #  - THE PLANTS     (plant): faults made on copies of OUR films by code, to see whether the judge finds them;
-#  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M6
+#  - THE RUN        (calibrate): reads the set (data/judge_set.json), asks the money door once, looks twice at every film, scores the marks M1 to M7
 #    typed below BEFORE anything runs, and writes ONE row on Feature_Ledger that job 29's door reads. A threshold is an OUTPUT (the MARK), never a test.
 # Theirs go by public address only (nothing of theirs is downloaded, framed or stored but a number and a 120-character reason). Ours are files.
 # JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
 # JOB 32: what each look ANSWERED (the form's own fields and 80 characters of its reason: kept) is written to the private run log after the two passes and before
 # the marks, and a void look names its film and its road there (_whose) - so why a mark failed is seen. The public log still names no film and holds no answer.
+# JOB 33 (the help desk's ruling on that job's design note): THE DOOR - the row's status - is M1, M2, M3, M4, M6 and M7 (the tops above the KNOWN FLOPS, 42 of 48).
+# M5 (a channel's hit above the SAME channel's flop) is printed as before and carried on the row under its own key "picking"; the status never reads it. M3's clean
+# half is the tops' own two address looks (no new look), and a plant counts only on a base clean on the field that flags it (base_clean; under MIN_PLANTS counted fails).
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
