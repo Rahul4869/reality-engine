@@ -57,7 +57,8 @@ def test_a_judge_meeting_m1_to_m6_writes_pass_with_its_mark(monkeypatch, tmp_pat
 
 def test_five_of_eight_pairs_fails_picking_and_never_the_door(monkeypatch, tmp_path):
     """JOB 33 Y2: M5 (a channel's hit above the SAME channel's flop) left the door. Three flops above their own hits and under every top: M5 is 5/8, the row's
-    own key 'picking' says 'fail' - and the row PASSES, because the door reads M1, M2, M3, M4, M6 and M7 alone. Three flops above the TOPS fail the door by M7."""
+    own key 'picking' says 'fail' - and the row PASSES, because the door does not read M5. JOB 35 P1: three flops above the TOPS no longer fail the door either -
+    M7 (the tops above the known flops) left it too and sits with M5 under picking."""
     rig = Rig(monkeypatch, tmp_path)
     for p in rig.js["pairs"][:3]: rig.script[p["hit"]] = _ans(4.0); rig.script[p["flop"]] = _ans(5.0)          # these three hits are no tops (P11's and P15's are)
     row = rig.run(); ev = json.loads(row["evidence"])
@@ -65,18 +66,18 @@ def test_five_of_eight_pairs_fails_picking_and_never_the_door(monkeypatch, tmp_p
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.script.clear()
     for p in rig.js["pairs"][:3]: rig.script[p["flop"]] = _ans(9)          # three flops above their hits AND above the tops
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["marks"]["M5"].startswith("5/8") and ev["picking"] == "fail" and ev["marks"]["M7"] == "30/48 tops above flops", ev
+    assert row["status"] == "pass" and ev["marks"]["M5"].startswith("5/8") and ev["picking"] == "fail" and ev["marks"]["M7"] == "30/48 tops above flops", ev
 
 def test_seven_readable_pairs_is_unproven(monkeypatch, tmp_path):
-    """Fewer than 8 readable pairs: PICKING is unproven ('fail'), whatever it won. The door (JOB 33 Y2) does not read it: one flop not read loses its six of
-    M7's 48 - 42 is the bar exactly, the row passes; two flops not read are 36 of 48 and the door fails."""
+    """Fewer than 8 readable pairs: PICKING is unproven ('fail'), whatever it won. The door does not read it (JOB 33 Y2), nor M7 (JOB 35 P1): one flop not read
+    loses its six of M7's 48, two lose twelve - the row passes both times and picking says 'fail' both times."""
     rig = Rig(monkeypatch, tmp_path); rig.script[rig.js["pairs"][0]["flop"]] = lambda run: None          # one film cannot be read in either run
     row = rig.run(); ev = json.loads(row["evidence"])
     assert "(7 readable)" in ev["marks"]["M5"] and ev["marks"]["M5"].startswith("7/8") and ev["picking"] == "fail", ev
     assert row["status"] == "pass" and ev["marks"]["M7"] == "42/48 tops above flops", ev
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.script[rig.js["pairs"][1]["flop"]] = lambda run: None
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["picking"] == "fail", ev
+    assert row["status"] == "pass" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["picking"] == "fail", ev
 
 def test_one_rejected_film_above_a_top_fails_m6(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); rig.script["SH202612150001.mp4"] = _ans(9)
@@ -463,7 +464,7 @@ def test_an_answer_that_is_read_breaks_the_row_of_unread_looks_and_no_other_void
 def test_a_film_denied_on_the_address_road_is_never_tried_again_and_counts_as_not_read(monkeypatch, tmp_path, capsys):
     """The REAL look and the real run, Google scripted: one flop's address answers 403 in both passes. It is asked once a pass (no wait, no second try), the
     run goes on to its end, and the film counts as not read - its pair is not readable (7 readable), so picking is unproven; and here every address answers the
-    same score, so no top stands ABOVE a flop (M7 0/48) and the row is 'fail'."""
+    same score, so no top stands ABOVE a flop (M7 0/48: printed, picking's). The row is 'fail' by M3: the scripted eye flags no plant."""
     real = FJ.look; rig = Rig(monkeypatch, tmp_path); flop = rig.js["pairs"][0]["flop"]; asked = []
     def google(role, system, prompt, mt, t, s, j, **k):
         src = k["video"][0] or "file"; asked.append(src)
@@ -558,24 +559,27 @@ def test_m7_counts_every_top_above_every_known_flop():
     assert m7(T, F[:7] + [(3.0, None)]) == (42, 48) and m7(T, F[:6] + [(None, 3.0), (None, None)]) == (36, 48)          # a flop not read in both passes loses its six
     assert m7([(8.0, 8.0)] * 6, [(7.0, 9.0)] * 8) == (0, 48) and m7([], F) == (0, 0)
 
-def test_the_door_needs_seven_in_eight_of_the_tops_above_the_flops(monkeypatch, tmp_path):
-    """BAR['M7'] = (7, 8) as a share, the rate of M5's 7 of 8, typed before any kept line is read: 42 of 48 passes, 41 fails. The row prints 'k/48 tops above flops'."""
+def test_picking_needs_seven_in_eight_of_the_tops_above_the_flops(monkeypatch, tmp_path):
+    """BAR['M7'] = (7, 8) as a share: 42 of 48. JOB 35 P1 (help desk 3 after proving run 3: every top, hit and flop scored 7): M7 LEFT THE DOOR - verdict() never
+    reads it - and joined M5 under picking(): the row's 'picking' is 'pass' only when M5 AND M7 meet their bar. The row still prints 'k/48 tops above flops'."""
     assert FJ.BAR["M7"] == (7, 8)
     rig = Rig(monkeypatch, tmp_path); got = {}; real = FJ.judge_marks
     monkeypatch.setattr(FJ, "judge_marks", lambda s: got.setdefault("m", real(s)))
     row = rig.run(); ev = json.loads(row["evidence"]); m = got["m"]
     assert row["status"] == "pass" and m["M7"] == (48, 48) and ev["marks"]["M7"] == "48/48 tops above flops", ev
     r1 = (6, 6, [])
-    assert FJ.verdict(r1, dict(m, M7=(42, 48)))[0] is True and FJ.verdict(r1, dict(m, M7=(41, 48)))[0] is False and FJ.verdict(r1, dict(m, M7=(0, 0)))[0] is False
+    assert ev["picking"] == "pass" and all(FJ.verdict(r1, dict(m, M7=x))[0] is True for x in ((42, 48), (41, 48), (0, 48), (0, 0)))          # the door never moves with M7
+    assert [FJ.picking(dict(m, M7=x)) for x in ((48, 48), (42, 48), (41, 48), (0, 48), (0, 0))] == ["pass", "pass", "fail", "fail", "fail"]
+    assert FJ.picking(dict(m, M7=(48, 48), M5=(6, 8))) == "fail" and FJ.picking(dict(m, M7=(48, 48), M5_readable=(7, 8))) == "fail"          # M5 AND M7, never one alone
     assert FJ.verdict(r1, dict(m, M7=(41, 48)))[1]["M7"] == "41/48 tops above flops"
     monkeypatch.setattr(FJ, "judge_marks", real); core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); flops = [p["flop"] for p in rig.js["pairs"]]
     for f in flops[:2]: rig.script[f] = _ans(8.0)          # two known flops level with the tops: 12 of the 48 comparisons are lost
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["marks"]["M6"].startswith("18/18 order"), ev          # above our rejected films is not above the flops
+    assert row["status"] == "pass" and ev["picking"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["marks"]["M6"].startswith("18/18 order"), ev          # the door holds; picking is not claimed
 
 # ---- JOB 33 Y2: the door reads M1, M2, M3, M4, M6 and M7; M5 is 'picking', its own key and its own word ------------------------------------------------
 def test_m5_leaves_the_door_and_is_carried_as_picking(monkeypatch, tmp_path):
-    """verdict() passes on M1, M2, M3, M4, M6 and M7 and never reads M5; M5 is computed and printed as before ('k/8 (n readable)') and the row's evidence carries
+    """verdict() passes on M1, M2, M3, M4 and M6 (JOB 35 P1: M7 left it too) and never reads M5; M5 is computed and printed as before ('k/8 (n readable)') and the row's evidence carries
     it under its own key 'picking' with its own word: 'pass' only with all 8 pairs readable and 7 won - never claimed before. ONE row, as before."""
     rig = Rig(monkeypatch, tmp_path); got = {}; real = FJ.judge_marks
     monkeypatch.setattr(FJ, "judge_marks", lambda s: got.setdefault("m", real(s)))
@@ -584,7 +588,7 @@ def test_m5_leaves_the_door_and_is_carried_as_picking(monkeypatch, tmp_path):
     for m5, readable, word in (((8, 8), (8, 8), "pass"), ((7, 8), (8, 8), "pass"), ((6, 8), (8, 8), "fail"), ((0, 8), (8, 8), "fail"), ((7, 8), (7, 8), "fail"), ((0, 8), (0, 8), "fail")):
         marks = dict(m, M5=m5, M5_readable=readable); ok, text = FJ.verdict(r1, marks)
         assert ok is True and FJ.picking(marks) == word and text["M5"] == f"{m5[0]}/8 ({readable[0]} readable)", (m5, readable, ok, text["M5"])          # the door never moves with M5
-    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (5, 6)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_order", (17, 18)), ("M7", (41, 48))):
+    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (5, 6)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_order", (17, 18))):
         assert FJ.verdict(r1, dict(m, **{k: bad}))[0] is False, k                                                             # ... and still moves with every other mark
     assert FJ.verdict((5, 6, []), m)[0] is False and FJ.verdict(r1, dict(m, mark=None))[0] is False
 

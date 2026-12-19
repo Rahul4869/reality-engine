@@ -9,7 +9,7 @@
 # JOB 31: of an answer that cannot be READ, its shape (type, keys, 12 characters a value: _shape) stays in the private run log, so the cause is seen.
 # JOB 32: what each look ANSWERED (the form's own fields and 80 characters of its reason: kept) is written to the private run log after the two passes and before
 # the marks, and a void look names its film and its road there (_whose) - so why a mark failed is seen. The public log still names no film and holds no answer.
-# JOB 33 (the help desk's ruling on that job's design note): THE DOOR - the row's status - is M1, M2, M3, M4, M6 and M7 (the tops above the KNOWN FLOPS, 42 of 48).
+# JOB 33 (the help desk's ruling on that job's design note): THE DOOR - the row's status - was M1, M2, M3, M4, M6 and M7 (the tops above the KNOWN FLOPS, 42 of 48).
 # M5 (a channel's hit above the SAME channel's flop) is printed as before and carried on the row under its own key "picking"; the status never reads it. M3's clean
 # half is the tops' own two address looks (no new look), and a plant counts only on a base clean on the field that flags it (base_clean; under MIN_PLANTS counted fails).
 from __future__ import annotations
@@ -25,7 +25,7 @@ M1_PROVEN_ON = ("length_s", "median_shot_s", "longest_shot_s", "first_change_s")
 # ---- THE BAR: typed before anything runs, never fitted. (passes, of) per mark; M4 and M5 and M6 carry their own counts --------------------------------
 BAR = {"M1": (6, 6), "M2": "every rejected film of ours fails at least one code gate", "M3_planted": (9, 10), "M3_clean": (9, 10),
        "M4_tops": (6, 6), "M4_figure": (4, 4), "M4_design": (1, 1), "M5": (7, 8), "M6_order": "every top above every rejected film of ours", "M6_agree": (9, 10),
-       "M7": (7, 8)}      # M7 (JOB 33 Y1): the tops above the KNOWN FLOPS, as a share - the rate of M5's 7 of 8, typed on 19 Dec before any kept line was read; never fitted
+       "M7": (7, 8)}      # M7 (JOB 33 Y1): the tops above the KNOWN FLOPS, as a share - the rate of M5's 7 of 8, typed on 19 Dec before any kept line was read; never fitted. JOB 35 P1: picking's, with M5 - never the door's
 MIN_OURS = 3               # fewer rejected films of ours with a master file = the run stops before any paid call
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
@@ -347,17 +347,17 @@ def judge_marks(S_):
     return out
 
 def verdict(m1res, marks):
-    """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2, the help desk's ruling): the run PASSES only on M1, M2, M3, M4, M6 and M7 - a mark
-    that could not be read fails. M5 (a channel's hit above the SAME channel's flop) is printed as before and never read here: it is 'picking' (picking())."""
+    """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1, help desk 3 after proving run 3): the run PASSES only on M1, M2, M3, M4
+    and M6 - a mark that could not be read fails. M5 (a channel's hit above the SAME channel's flop) and M7 (the tops above the known flops) are printed as
+    before and never read here: they are 'picking' (picking()). The gate's job is quality beside named top Shorts, not picking hits."""
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
-    share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are; M7: (7, 8) - 42 of 48
+    share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are
     ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
           "M3": marks["M3_planted"][1] >= MIN_PLANTS and share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
           "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
           "M6": marks["mark"] is not None and marks["M6_order"][1] > 0 and marks["M6_order"][0] == marks["M6_order"][1]
-                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1],
-          "M7": share("M7", BAR["M7"])}
+                and marks["M6_agree"][1] > 0 and 10 * marks["M6_agree"][0] >= 9 * marks["M6_agree"][1]}
     text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_left_out']} left out: base not clean, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean"
                   + (f"; too few clean bases ({marks['M3_planted'][1]})" if marks["M3_planted"][1] < MIN_PLANTS else ""),
             "M4": f"{marks['M4_tops'][0]}/{marks['M4_tops'][1]} tops, {marks['M4_figure'][0]}/{marks['M4_figure'][1]} figure, {marks['M4_design'][0]}/{marks['M4_design'][1]} design",
@@ -366,10 +366,12 @@ def verdict(m1res, marks):
     return all(ok.values()), text
 
 def picking(marks):
-    """JOB 33 Y2: M5's own word, for the row's own key 'picking' (picking among good films: a channel's hit above the SAME channel's flop) - 'pass' only when
-    all 8 pairs were readable and BAR['M5'] of them were won, else 'fail'. Never part of the row's status: the door does not read it, and nothing may claim
-    picking until this says 'pass'."""
-    return "pass" if marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0] else "fail"
+    """The word of the row's own key 'picking' (picking among good films). JOB 33 Y2: M5 - a channel's hit above the SAME channel's flop, all 8 pairs readable
+    and BAR['M5'] of them won. JOB 35 P1: AND M7 - the tops above the known flops, BAR['M7'] as a share (42 of 48). 'pass' only when BOTH meet their bar, else
+    'fail'. Never part of the row's status: the door reads neither, and nothing may claim picking until this says 'pass'."""
+    m5 = marks["M5_readable"][0] == marks["M5_readable"][1] == 8 and marks["M5"][0] >= BAR["M5"][0]
+    m7 = marks["M7"][1] > 0 and BAR["M7"][1] * marks["M7"][0] >= BAR["M7"][0] * marks["M7"][1]
+    return "pass" if m5 and m7 else "fail"
 
 # ---- THE ROW AND THE RUN -------------------------------------------------------------------------------------------------------------------------
 def write_row(form, status, mark, marks_text, rupees, why="", picking="fail", **extra):
