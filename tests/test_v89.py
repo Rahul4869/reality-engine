@@ -183,7 +183,7 @@ def test_claude_md_and_deployed_kernel_exist_and_match_the_package():
 # It was 360.61 until the one cost model: - 55 (the objections round of the optional room v1 never runs under the room in use), + 19.90 (3 start
 # pictures that no estimate counted), + 7.21 (a still at the price really paid), - 6 (the cut-downs' planning call is gone), + 0.5 (the promise
 # line-up), + 3.0 (two small community lines that only the month's estimate counted).
-GOLDEN = 330.22
+GOLDEN = 358.71      # MOVED BY JOB 34 END (E4: a dollar is Rs 117): it was 330.22, the same lines with their dollars counted at Rs 99
 
 def _allowances():
     from whatifs import costguard as CG

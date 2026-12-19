@@ -156,7 +156,11 @@ def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip
     long_ = tl(good("S2"), pace=0.64); pl = SH.plan(good("S2"), long_, "S2")                                                     # a 44 s Short: longer beats need a second clip
     assert 40 < pl["seconds"] <= 45 and sum(1 for s in pl["shots"] if s["src"] == "chain") >= 3 and all(s["end"] - s["start"] <= 6.51 for s in pl["shots"])
 
-def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions():
+def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions(setting):
+    # MOVED BY JOB 34 END (E4: a dollar is Rs 117): at the seed limit the month is bridged by the even cut, so a Short planned before his tap keeps stills
+    # where the moving seconds were cut and "every second animated" is not asked of it. The test's own Sheet carries the cells after his one tap (Rs 10,710):
+    # the month is not bridged and the rule is judged as it was at Rs 99. No assertion is changed.
+    setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")
     sc = good(); t = tl(sc); pl = SEAT.shape(SH.plan(sc, t, "S1"), sc, "S1")
     def P(f):
         out = json.loads(json.dumps(pl)); f(out); return SEAT.shape_report(sc, "S1", t["units"], out)["problems"]
@@ -171,6 +175,7 @@ def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions():
     assert any("under the platform's buttons" in p for p in P(lambda o: o["captions"].update(margin=0.1)))
 
 def test_the_seat_repairs_the_plan_by_code_before_any_picture_is_paid(setting):
+    setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")      # MOVED BY JOB 34 END: as the test above - the cells after his one tap, a month that is not bridged
     sc = dict(good(), promise="one two three four five six seven eight nine"); t = tl(sc); raw = SH.plan(sc, t, "S1")
     bad = json.loads(json.dumps(raw)); bad["shots"][0].update(type="plate", start=0.5, src="chain"); bad["shots"][2]["type"] = "stock"
     bad["shots"][-1].update(src="picture", loop=False); bad["captions"] = {"on": False, "margin": 0.05}; bad["promise"]["at"] = 2.0

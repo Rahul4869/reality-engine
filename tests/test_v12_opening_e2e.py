@@ -111,7 +111,13 @@ def test_a_long_video_whose_footage_is_gone_is_held_before_any_picture_and_goes_
 
 def test_a_retry_on_another_machine_fetches_the_footage_again_and_does_not_pay_the_writing_twice(monkeypatch, setting):
     from whatifs import checkpoint as CK
-    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"; assert climb_shipped(ep, setting) is True
+    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"
+    # MOVED BY JOB 34 END (E4: a dollar is Rs 117): at the seed limit the month is bridged ("this month's money carries 0 of 4 whole stories") and the
+    # Short of the climb is made another way; one stretch of its footage is then a pale picture, and the finished film, which DOES show it, measured
+    # 0.49 alike where opening_shown asks 0.5 - the film was held and this test, which is about the retry, never reached its point. The test's own
+    # Sheet carries the cells after his one tap (Rs 10,710): the Short is made as it was at Rs 99. No assertion is changed; the bar is not touched.
+    setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")
+    assert climb_shipped(ep, setting) is True
     real = EP._assets; slot = _slot(10)
     def died(*a, **k): raise RuntimeError("the runner died before the pictures")
     monkeypatch.setattr(EP, "_assets", died); paid = watch(monkeypatch)
