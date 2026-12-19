@@ -1,10 +1,21 @@
 """JOB 28 J5: the run (offline, scripted answers): a judge that meets M1 to M6 writes pass with its mark; each way of missing writes fail; the row has the agreed form."""
-import copy, json, os, shutil
+import copy, hashlib, json, os, shutil
 import pytest
 from whatifs import filmjudge as FJ, governor as G, publish as P, core, models as M
-from tests.s1j_kit import make_film, GOOD
+from tests.s1j_kit import make_film, make_clip, GOOD
 
 TOPS = ["9_WNQtFkz3U", "jXH8kEj7Lks", "T2IXHs8UKd0", "hzKoTQZznos", "GNI6NRZRIes", "0hZsdQiiGtc"]
+
+BASES = ["base_h3turbo_v1", "base_heygen_v1", "base_heygen_v2"]          # JOB 35 P5: the three banked clips of ours, as whatifs/data/judge_bases/SHA256SUMS names them
+
+def bank(folder, *films):
+    """A folder as whatifs/data/judge_bases is: each named clip (a copy of films[i]; the last one again when they run out) and the SHA256SUMS that types its hash."""
+    os.makedirs(folder, exist_ok=True); lines = []
+    for i, name in enumerate(BASES):
+        q = os.path.join(str(folder), name + ".mp4"); shutil.copy(films[min(i, len(films) - 1)], q)
+        lines.append(f"{hashlib.sha256(open(q, 'rb').read()).hexdigest()} *{name}.mp4")
+    with open(os.path.join(str(folder), "SHA256SUMS"), "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
+    return str(folder)
 
 def _ans(score, opening="yes", **kw):
     a = {"opening_act": opening, "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes", "ends_clean": "yes", "design_changes": "no", "score": score, "why": "x"}
@@ -22,6 +33,7 @@ class Rig:
         monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok"))
         film = make_film(tmp_path / "base.mp4", 6, shot=2); self.film = film
         os.makedirs(P._fake_drive(), exist_ok=True)
+        self.bank = bank(tmp_path / "bank", film); monkeypatch.setattr(FJ, "BASES_DIR", self.bank)          # JOB 35 P5: our own banked clips with their sums
         for i in range(ours):
             sid = f"SH20261215{i:04d}"; shutil.copy(film, os.path.join(P._fake_drive(), f"d{i}"))
             core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": sid, "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:d{i}", "yt_id": f"ytPUB{i}" if i < public else "", "script": "a b c", "status": "FILE_HELD"}])
@@ -39,6 +51,7 @@ class Rig:
     def default(self, k):
         if k in TOPS: return _ans(self.tops_score)
         if k.startswith("SH"): return _ans(self.ours_score, captions_ok="yes")
+        if k.startswith("base_"): return _ans(4)          # a banked clip of ours: no words on it, a clean end
         if k.startswith("plant"):
             kind = k.split("_")[1].split(".")[0]; bad = {"text": {"captions_ok": "no"}, "slate": {"ends_clean": "no"}, "fade": {"ends_clean": "no"}}[kind]; return _ans(3, **bad)
         if k.startswith("clean"): return _ans(3)
@@ -49,16 +62,17 @@ class Rig:
 
 def rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("feature") == FJ.FEATURE]
 
-def looks_of(js, ours=3, record=0):
-    """The looks of a whole run: two passes at every film by address (the tops, the pairs, the changed design), at each film of ours and at each plant the model
-    is asked about - the text and the slate plants (JOB 35 P4: a fade plant is the code's alone, no look) - and at `record` of our films by address."""
-    return 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + len(js.get("design_tops", [])) + ours + 2 * ours + record)
+def looks_of(js, ours=3, bases=3):
+    """The looks of a whole run: two passes at every film by address (the tops, the pairs, the changed design), at each film of ours and each banked clip of
+    ours by file (JOB 35 P5), and at each plant the model is asked about - a text plant a clip, a slate plant a film of ours (JOB 35 P4: a fade plant is the
+    code's alone, no look). No film of ours is looked at by address."""
+    return 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + len(js.get("design_tops", [])) + ours + bases + bases + ours)
 
 def test_a_judge_meeting_m1_to_m6_writes_pass_with_its_mark(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); row = rig.run()
     ev = json.loads(row["evidence"]); assert row["status"] == "pass", ev
     assert ev["mark"] == 5.0 and len(rows()) == 1          # the midpoint of the lowest top (8) and the highest of ours (2)
-    assert rig.n == looks_of(rig.js) == 60          # theirs, the design top, ours, the text and slate plants (3 x 2: a fade plant gets no look)
+    assert rig.n == looks_of(rig.js) == 66          # theirs, the design top, ours, our 3 banked clips (JOB 35 P5), the text and slate plants (3 x 2: a fade plant gets no look)
 
 def test_five_of_eight_pairs_fails_picking_and_never_the_door(monkeypatch, tmp_path):
     """JOB 33 Y2: M5 (a channel's hit above the SAME channel's flop) left the door. Three flops above their own hits and under every top: M5 is 5/8, the row's
@@ -104,7 +118,7 @@ def test_a_shifted_scale_moves_the_mark_only(monkeypatch, tmp_path):
 
 def test_three_calls_priced_over_the_bound_stop_the_run(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path); orig = rig.look
-    def priced(src, seconds=None): a = orig(src, seconds); rig.cost += 11.0; return a          # Rs 11 a look x 60 looks > Rs 600
+    def priced(src, seconds=None): a = orig(src, seconds); rig.cost += 11.0; return a          # Rs 11 a look x 66 looks > Rs 600
     rig.cost = 0.0; monkeypatch.setattr(FJ, "look", priced); monkeypatch.setattr(FJ, "_spent_inr", lambda: 11.0)
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n <= 4, (ev, rig.n)          # stopped at the third call
@@ -157,15 +171,15 @@ def test_the_real_set_passes_m1_on_the_four_gates_and_the_row_names_them(monkeyp
     assert ev["m1_proven_on"] == ["length_s", "median_shot_s", "longest_shot_s", "first_change_s"]
     assert ev["m1_range_only"] == ["third_rate_per_10s", "last_shot_s", "frame0_light", "words_per_s", "fade"]
 
-def test_a_public_film_of_ours_is_read_by_both_roads_and_the_two_scores_are_a_record_never_a_mark(monkeypatch, tmp_path):
-    rig = Rig(monkeypatch, tmp_path, public=1); rig.script["ytPUB0"] = lambda run: _ans(7) if run == 0 else None; seen = []
-    monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((msg, public)))
+def test_our_rejected_films_are_looked_at_by_file_only(monkeypatch, tmp_path):
+    """JOB 35 P5 (proving run 3: a private Short's address is a 403): a film of ours is never looked at by its address, public or not - no look, no 'record'
+    line, and the count of looks is the same with three public films as with none."""
+    rig = Rig(monkeypatch, tmp_path, public=3); seen = []; real = FJ.log
+    monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append(str(msg)) or real(msg, level, episode, public))
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["mark"] == 5.0 and rig.calls["ytPUB0"] == 2          # read twice by address; the mark has not moved (by file 2, by address 7)
-    rec = [(m, pub) for m, pub in seen if "record" in m]; assert len(rec) == 1, seen           # one line for the one public film; the two that are not public have none
-    msg, pub = rec[0]
-    assert "SH202612150000" in msg and "by file 2.0, 2.0" in msg and "by address 7.0, void" in msg and "never a mark" in msg, msg
-    assert pub and "SH2026" not in pub and "ytPUB" not in pub and "ytPUB" not in msg           # the log anyone can read names no film; no line names its address
+    assert row["status"] == "pass" and ev["mark"] == 5.0 and rig.n == looks_of(rig.js), (ev, rig.n)
+    assert not [k for k in rig.calls if "ytPUB" in k] and not [m for m in seen if "ytPUB" in m or "by address" in m or "record" in m], sorted(rig.calls)
+    assert all(rig.calls[f"SH20261215{i:04d}.mp4"] == 2 for i in range(3)) and not hasattr(FJ, "road_record")
 
 def test_m2_counts_only_a_gate_failed_on_a_measured_number(monkeypatch, tmp_path):
     """A film with no script has no words a second: that holds the film, it never proves the judge. M2 asks for a gate failed on a number that was read."""
@@ -215,11 +229,14 @@ def test_a_run_that_breaks_after_the_door_writes_fail_with_what_it_spent(monkeyp
 def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(monkeypatch, tmp_path):
     """Nothing of the judge is stubbed but the set's recorded numbers: real masters from the offline Drive, real measures, real plants by ffmpeg, the real money door,
     the offline answers. The offline eye says yes to everything, so only the code half can flag a plant: the three fades are found, the run fails M3 and says so.
-    Each film of ours gets each kind of plant once (9); the clean half is the six tops' own looks (JOB 33 Y3); nothing is bought twice."""
+    JOB 35 P5: the text and the fade plants are made on our own banked clips (here three plain clips of their lengths, with their sums), the slates on our
+    films (9 in all); the clean half is the six tops' own looks (JOB 33 Y3); nothing is bought twice and no film of ours is looked at by address."""
     js = FJ.load_set()
     for t in js["tops"]: t["recorded"] = copy.deepcopy(GOOD)
     monkeypatch.setattr(FJ, "load_set", lambda: copy.deepcopy(js))
     film = make_film(tmp_path / "base.mp4", 9, shot=1.5, size="720x1280"); os.makedirs(P._fake_drive(), exist_ok=True)
+    clips = [make_clip(tmp_path / f"c{i}.mp4", [("0x8090A0", secs)], size="720x1280") for i, secs in enumerate((3.04, 5.25, 5.25))]          # our own banked clips: plain, no words, no fade
+    monkeypatch.setattr(FJ, "BASES_DIR", bank(tmp_path / "bank", *clips))
     for i in range(3):
         shutil.copy(film, os.path.join(P._fake_drive(), f"w{i}"))
         core.store().append("Specials", [{"ts": "2026-12-15T10:00:00Z", "id": f"SH20261215{i:04d}", "kind": "short", "made": "2026-12-15T09:00:00Z", "file": f"drive:w{i}",
@@ -230,8 +247,8 @@ def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(
     assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 0 left out: base not clean, 6/6 clean", ev          # 9-s films fail the length gate on a read number
     wide = lambda f: int(__import__("subprocess").run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip())
     files = [s for s in n if os.path.isfile(str(s))]; assert files and {wide(s) for s in files} == {360}, sorted({wide(s) for s in files})          # finding 3: every file looked at is the small copy (stranger.small_copy), never a master
-    assert len(n) == looks_of(js, record=1)      # theirs + the design top + ours + one of ours by address + the 6 plants the model is asked about
-    assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}{m}.mp4" for i in range(3) for m in ("", "_master")] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(9)])
+    assert len(n) == looks_of(js) and not [x for x in n if "pubAAAAAAAA" in str(x)]      # theirs + the design top + ours + our 3 clips + the 6 plants the model is asked about
+    assert sorted(os.listdir(w)) == sorted([f"SH20261215{i:04d}{m}.mp4" for i in range(3) for m in ("", "_master")] + [b + ".mp4" for b in BASES] + [f"plant{i}_{FJ.PLANT_KINDS[i % 3]}.mp4" for i in range(9)])
 
 def test_the_money_doors_no_reaches_the_public_log_without_the_months_figures(monkeypatch, tmp_path, capsys):
     """Finding 19 (R5): the door's reason carries the month's share of the cap and its rupees: those stay in the private run log; the public line, the row and
@@ -255,20 +272,55 @@ def test_only_shorts_count_as_our_films_and_their_ids_stay_private(monkeypatch, 
     assert "SH20261215" not in out and "SH20261215" not in row["evidence"], out
     assert any("SH202612150002" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log"))
 
-def test_each_film_of_ours_gets_each_fault_once_and_no_clean_copy_is_bought(monkeypatch, tmp_path):
-    """Finding 6 (R2): a plant is a distinct observation - each film of ours gets each kind once, at most PLANTED in all. No clean copy is bought: the clean
-    half is the tops' own looks (JOB 33 Y3), so a film of ours that reads badly on captions no longer counts against the clean half."""
+def test_the_text_and_fade_plants_are_made_on_our_own_banked_clips_and_the_slates_on_our_films(monkeypatch, tmp_path):
+    """Finding 6 (R2): a plant is a distinct observation. JOB 35 P5: each banked clip of ours (AI-made, no captions) gets the text and the fade once, each
+    rejected film of ours the slate once, at most PLANTED in all. Each clip is looked at twice by file: its own captions_ok decides whether its text plant
+    counts (base_clean, as before). No clean copy is bought: the clean half is the tops' own looks (JOB 33 Y3)."""
     rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
-    assert sorted(rig.planted) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
+    assert sorted(rig.planted) == sorted([(b + ".mp4", k) for b in BASES for k in ("text", "fade")] + [(f"SH20261215{i:04d}.mp4", "slate") for i in range(3)]), rig.planted
+    assert [k for _f, k in rig.planted] == list(FJ.PLANT_KINDS) * 3 and all(rig.calls[b + ".mp4"] == 2 for b in BASES), (rig.planted, sorted(rig.calls))
     assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", ev
     rig.script["SH202612150001.mp4"] = _ans(2, captions_ok="no"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["marks"]["M3"] == "8/8 planted, 1 left out: base not clean, 6/6 clean", ev          # our rejected films left the clean half (Y3); the text plant on that film is left out (Y4)
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", ev          # a film of ours that reads badly on captions costs no plant: no text plant stands on it
+    rig.script.clear(); rig.script["base_heygen_v1.mp4"] = lambda run: _ans(4, captions_ok="no" if run == 1 else "yes"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "8/8 planted, 1 left out: base not clean, 6/6 clean", ev          # a clip whose own captions are not ok in ONE look: its text plant is left out (Y4)
 
-def test_four_films_of_ours_take_ten_plants_each_kind_on_each_film_first(monkeypatch, tmp_path):
-    rig = Rig(monkeypatch, tmp_path, ours=4); rig.run()
-    assert len(rig.planted) == 10 and sorted(rig.planted[:9]) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
-    assert rig.planted[9] == ("SH202612150003.mp4", "text")
+def test_four_films_of_ours_take_ten_plants_and_no_clip_gets_a_fault_twice(monkeypatch, tmp_path):
+    rig = Rig(monkeypatch, tmp_path, ours=5); rig.run()
+    assert len(rig.planted) == 10 == FJ.PLANTED and rig.planted[9] == ("SH202612150003.mp4", "slate") and len(set(rig.planted)) == 10, rig.planted          # the fourth film's slate; a fifth film gets none
+    assert sorted(rig.planted[:9]) == sorted([(b + ".mp4", k) for b in BASES for k in ("text", "fade")] + [(f"SH20261215{i:04d}.mp4", "slate") for i in range(3)])
+
+def test_the_banked_clips_are_read_with_their_sums_and_a_missing_or_changed_one_stops_the_run_at_nothing_spent(monkeypatch, tmp_path):
+    """JOB 35 P5: bases() gives the clips SHA256SUMS names, each checked against its typed hash. A list that cannot be read, a clip that is missing and a clip
+    that is not the banked one each stop the run before the money door is asked: no look, Rs 0, and the row says how many clips are not there."""
+    rig = Rig(monkeypatch, tmp_path); got = FJ.bases()
+    assert [n for n, _p in got] == BASES and all(os.path.isfile(q) and os.path.dirname(q) == rig.bank for _n, q in got), got
+    v = FJ.version(); asked = []; monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append(est) or (True, "ok"))
+    with open(os.path.join(rig.bank, "base_heygen_v2.mp4"), "ab") as f: f.write(b"x")          # one byte more: not the banked clip
+    with pytest.raises(ValueError): FJ.bases()
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["why"] == "bases: 1 of 3 banked clips are missing or are not the banked ones" and rig.n == 0 and ev["rupees"] == 0 and not asked, ev
+    os.remove(os.path.join(rig.bank, "base_heygen_v1.mp4")); core.store().rows("Feature_Ledger").clear()
+    ev = json.loads(rig.run()["evidence"]); assert ev["why"] == "bases: 2 of 3 banked clips are missing or are not the banked ones" and rig.n == 0, ev
+    with open(os.path.join(rig.bank, "SHA256SUMS"), "w", encoding="utf-8") as f: f.write("not a list\n")
+    with pytest.raises(ValueError): FJ.bases()
+    core.store().rows("Feature_Ledger").clear(); ev = json.loads(rig.run()["evidence"]); assert ev["why"] == "bases: the list names 0 clips, fewer than 3" and rig.n == 0 and FJ.MIN_BASES == 3, ev
+    assert FJ.version() != v          # the list of the banked clips is part of what makes the judge THIS judge
+
+def test_the_repositorys_own_list_names_three_clips_and_a_clip_that_is_there_is_the_banked_one():
+    """The repository's own folder (whatifs/data/judge_bases): its list names the three clips; every clip that IS there has the typed hash; the ignore file lets
+    a clip of that folder in. While a clip is missing, bases() refuses - the run stops at nothing spent and never plants on something else."""
+    folder = FJ.BASES_DIR; names = []
+    for line in open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8").read().split("\n"):
+        if line.strip(): h, n = line.split(); n = n.lstrip("*"); names.append(n); q = os.path.join(folder, n); assert not os.path.isfile(q) or hashlib.sha256(open(q, "rb").read()).hexdigest() == h, n
+    assert sorted(names) == [b + ".mp4" for b in BASES]
+    if all(os.path.isfile(os.path.join(folder, n)) for n in names): assert [n for n, _p in FJ.bases()] == BASES
+    else:
+        with pytest.raises(ValueError): FJ.bases()
+    ig = open(os.path.join(os.path.dirname(os.path.dirname(folder)), "..", ".gitignore"), encoding="utf-8").read().split("\n")
+    assert "!whatifs/data/judge_bases/*.mp4" in ig and ig.index("!whatifs/data/judge_bases/*.mp4") > ig.index("*.mp4")
 
 def test_a_plant_that_cannot_be_measured_stops_the_run_before_any_paid_call(monkeypatch, tmp_path):
     """Finding 13: every copy is made and measured BEFORE the first paid look - a copy that cannot be read breaks the run at Rs 0, never after the whole spend."""
@@ -366,7 +418,7 @@ def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, t
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "_spent_inr", lambda: 295.0)
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 2 and ev["rupees"] == 590.0, (ev, rig.n)          # 295 + 295 = 590; one more could be 885
-    assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 58 not made" in ev["why"], ev["why"]
+    assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 64 not made" in ev["why"], ev["why"]
     assert 12.0 < FJ._worst_inr(75) < 12.5 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 99 a dollar
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
     monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0)
@@ -380,16 +432,17 @@ def test_the_run_stops_itself_before_the_jobs_time_runs_out(monkeypatch, tmp_pat
     assert FJ.CLOCK_STOP_S == 100 * 60
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setenv("JUDGE_T0", str(time.time() - 101 * 60))
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 60 not made" in ev["why"] and rig.n == 0, ev
+    assert row["status"] == "fail" and ev["why"].startswith("time") and "0 looks made, 66 not made" in ev["why"] and rig.n == 0, ev
     core.store().rows("Feature_Ledger").clear(); monkeypatch.setenv("JUDGE_T0", str(time.time()))
     assert rig.run()["status"] == "pass"
 
 def test_a_new_model_behind_the_role_changes_the_version_and_the_row_names_it(monkeypatch, tmp_path):
     """Finding 10: the model behind the role is part of the judge - when the Models tab moves the role to another model, a pass of the old one is unproven."""
+    rig = Rig(monkeypatch, tmp_path)          # first: the rig's own banked clips are part of the version too (JOB 35 P5)
     monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); v = FJ.version()
     monkeypatch.setattr(M, "model", lambda role: "pro-b" if role == FJ.LOOK_ROLE else None); assert FJ.version() != v
     monkeypatch.setattr(M, "model", lambda role: "pro-a" if role == FJ.LOOK_ROLE else None); assert FJ.version() == v
-    rig = Rig(monkeypatch, tmp_path); ev = json.loads(rig.run()["evidence"])
+    ev = json.loads(rig.run()["evidence"])
     assert ev["model"] == "pro-a" and ev["version"] == v, ev
 
 def test_the_runs_spend_is_counted_in_the_growth_allowance_the_door_asked(monkeypatch, tmp_path):
@@ -482,7 +535,7 @@ def test_a_film_denied_on_the_address_road_is_never_tried_again_and_counts_as_no
     assert out.count("void (denied)") == 2 and "PERMISSION" not in out and flop not in out, out
 
 # ---- JOB 32 W1: what each look ANSWERED is kept (the second paid run read every answer, failed M3, M4 and M5, and why was not seen) ----------------------
-KEPT_PUBLIC = {f"film judge: the answers of {k} are kept (in the run log)" for k in ("a top", "a pair", "one of our films", "a plant")}
+KEPT_PUBLIC = {f"film judge: the answers of {k} are kept (in the run log)" for k in ("a top", "a pair", "one of our films", "one of our own clips", "a plant")}
 
 def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_public(monkeypatch, tmp_path, capsys):
     """After the two passes and BEFORE the marks, one private line a film read: a pair's hit and flop with the score and the opening of each pass and their
@@ -493,10 +546,11 @@ def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_pub
     rig.script[p["flop"]] = lambda run: _ans(6.0, opening="no", why="flop look 1") if run == 0 else None          # its second look is void
     rig.script[top] = lambda run: _ans(9.0 if run == 0 else 8.0, explaining="no" if run == 0 else "yes", captions_ok="no", same_figure="none", design_changes="yes" if run else "no", why=f"top look {run + 1}")
     rig.script["SH202612150001.mp4"] = lambda run: _ans(2.5, captions_ok="no" if run == 0 else "yes", ends_clean="no", why="ours\nwhy")
+    rig.script["base_heygen_v1.mp4"] = lambda run: _ans(4, captions_ok="no" if run == 0 else "yes", why="clip")          # JOB 35 P5: a banked clip of ours, its captions not ok in one look
     seen = []; real = FJ.log
     monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((str(msg), public)) or real(msg, level, episode, public))
     rig.run(); out = capsys.readouterr().out; kept = [(m, pub) for m, pub in seen if m.startswith("film judge: kept ")]; line = lambda start: [m for m, _ in kept if m.startswith("film judge: kept " + start)]
-    assert len(kept) == 6 + 1 + 8 + 3 + 9, [m[:40] for m, _ in kept]          # the tops, the changed design, the pairs, our films, the plants
+    assert len(kept) == 6 + 1 + 8 + 3 + 3 + 9, [m[:40] for m, _ in kept]          # the tops, the changed design, the pairs, our films, our own clips, the plants
     pair = line("pair 1: ")[0]
     assert f"hit {p['hit']} score 8.5, 7.5 (mean 8.0) opening partly, yes (mean 0.75)" in pair and f"flop {p['flop']} score 6.0, void (mean -) opening no, void (mean -)" in pair, pair
     why = f"hit look 1 {long}"; assert why[:80] in pair and why[:81] not in pair and "why flop: flop look 1 | void" in pair, pair          # 80 characters of a why, never more
@@ -505,18 +559,19 @@ def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_pub
         "pass 2: score 8.0 opening yes explaining yes captions_ok no look_ok yes same_figure - design_changes yes ends_clean yes; why: top look 1 | top look 2"), line(f"top {top}")
     assert "score 7.0" in line("top -zkLyHzl030 (the changed design): ")[0] and "design_changes yes" in line("top -zkLyHzl030")[0] and line(f"top {TOPS[4]}: pass 1: ")
     assert line("ours SH202612150001: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean no score 2.5; pass 2: captions_ok yes ends_clean no score 2.5; why: ours why | ours why"), line("ours")
-    assert line("plant 2 (fade on SH202612150000): ")[0].endswith("counted; fade yes; no look: the code's flag alone counts for a fade"), line("plant 2")          # JOB 35 P4
-    assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on SH202612150001): ")[0] and line("plant 8 (fade on SH202612150002): ")
+    assert line("base base_heygen_v1: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean yes score 4.0; pass 2: captions_ok yes ends_clean yes score 4.0; why: clip | clip"), line("base")
+    assert line("plant 2 (fade on base_h3turbo_v1): ")[0].endswith("counted; fade yes; no look: the code's flag alone counts for a fade"), line("plant 2")          # JOB 35 P4
+    assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on base_heygen_v1): ")[0] and line("plant 8 (fade on base_heygen_v2): ")
     said4 = lambda n, on: line(f"plant {n} ({on}): ")[0].split("): ")[1].split("; fade ")[0]          # JOB 33 Y4: each plant's kept line says whether it was counted
-    assert said4(2, "fade on SH202612150000") == "counted" and said4(3, "text on SH202612150001") == "left out: base not clean", line("plant 3")
-    assert said4(4, "slate on SH202612150001") == "left out: base not clean" and said4(5, "fade on SH202612150001") == "counted" and said4(0, "text on SH202612150000") == "counted", line("plant 4")
+    assert said4(2, "fade on base_h3turbo_v1") == "counted" and said4(3, "text on base_heygen_v1") == "left out: base not clean", line("plant 3")
+    assert said4(4, "slate on SH202612150001") == "left out: base not clean" and said4(5, "fade on base_heygen_v1") == "counted" and said4(0, "text on base_h3turbo_v1") == "counted", line("plant 4")
     logged = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")]; assert all(m in logged for m, _ in kept)          # each is a row of the private run log, whole
     ids = set(TOPS) | {"-zkLyHzl030", "ytPUB0"} | {p_[k] for p_ in rig.js["pairs"] for k in ("hit", "flop")} | {f"SH20261215{i:04d}" for i in range(3)}
     assert {pub for _, pub in kept} == KEPT_PUBLIC and not [i for i in ids if i in out], [i for i in ids if i in out]
     said = [l for l in out.splitlines() if "are kept" in l]; words = ("score", "opening", "explaining", "captions", "look_ok", "ends_clean", "figure", "design", "fade", "mean", "why", "hand", "void", "yes", "partly")
-    assert len(said) == 27 and not [w for l in said for w in words if w in l.split("film judge: ")[1]], said[:3]
+    assert len(said) == 30 and not [w for l in said for w in words if w in l.split("film judge: ")[1]], said[:3]
     monkeypatch.setattr(FJ, "judge_marks", lambda s: (_ for _ in ()).throw(KeyError("broke"))); seen.clear(); core.store().rows("Feature_Ledger").clear(); row = rig.run()
-    assert json.loads(row["evidence"])["why"] == "the run broke: KeyError" and len([m for m, _ in seen if m.startswith("film judge: kept ")]) == 27          # kept BEFORE the marks: a run whose marks break has kept them
+    assert json.loads(row["evidence"])["why"] == "the run broke: KeyError" and len([m for m, _ in seen if m.startswith("film judge: kept ")]) == 30          # kept BEFORE the marks: a run whose marks break has kept them
 
 def test_a_kept_line_fits_one_cell_of_the_run_log():
     """core.log keeps 1,500 characters of a line: the longest kept line (a pair, four reasons of 120 characters each, every id 11 long) stays far inside it."""
@@ -629,7 +684,7 @@ def test_the_clean_half_is_the_tops_own_address_looks(monkeypatch, tmp_path):
     st, mk = again(**{"-zkLyHzl030": _ans(7, design_changes="yes", captions_ok="no", ends_clean="no")})    # the changed design is not in the clean half
     assert st == "pass" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", mk
     st, mk = again(**{f"SH20261215{i:04d}.mp4": _ans(2, captions_ok="no", ends_clean="no") for i in range(3)})      # our films: in M2, M6 and the kept lines, never here
-    assert st == "pass" and mk["M3"] == "3/3 planted, 6 left out: base not clean, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 order"), mk          # Y4: their text and slate plants are left out
+    assert st == "pass" and mk["M3"] == "6/6 planted, 3 left out: base not clean, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 order"), mk          # Y4: their slate plants are left out; the text plants stand on our own clips (JOB 35 P5)
 
 def test_a_clean_top_needs_both_yeses_and_no_file():
     ok = FJ._clean(_ans(8)); two = lambda **kw: [ok, FJ._clean(_ans(8, **kw))]
@@ -658,6 +713,10 @@ def test_a_plant_on_a_base_not_clean_on_its_field_is_left_out_of_the_count():
     assert FJ.judge_marks(S_([P("fade", "B", fade=True), P("text", "B"), P("slate", "C")]))["M3_left_out"] == 3
     unread = dict(ours, A={"m": {"fade": None}, "a": [y, None]})                                                     # a base not read in a pass, its fade not read: clean on nothing
     assert FJ.judge_marks({"tops": {}, "pairs": [], "reads": {}, "ours": unread, "planted": [P(k, "A") for k in FJ.PLANT_KINDS] + [P("text", "Z")], "clean": []})["M3_left_out"] == 4
+    # JOB 35 P5: a plant on one of our own banked clips ("bases") is counted by that clip's own two looks and its own measured fade, as a film of ours is
+    clips = {"K": {"m": {"fade": False}, "a": [y, y]}, "L": {"m": {"fade": None}, "a": [no_cap, y]}}
+    m = FJ.judge_marks(dict(S_([P("text", "K"), P("fade", "K", fade=True), P("text", "L"), P("fade", "L", fade=True), P("slate", "A"), P("slate", "K")]), bases=clips))
+    assert m["M3_planted"] == (4, 4) and m["M3_left_out"] == 2 and m["M2"][1] == 3, m          # K: all counted and flagged; L: neither (captions not ok in one look, its fade not read); a clip is never in M2 (3 = our films)
 
 def test_fewer_than_three_plants_counted_fails_m3_and_says_too_few_clean_bases(monkeypatch, tmp_path):
     """Never a pass on no evidence: under three plants counted, M3 fails whatever was flagged, and its printed line says 'too few clean bases (n)'."""
@@ -669,8 +728,9 @@ def test_fewer_than_three_plants_counted_fails_m3_and_says_too_few_clean_bases(m
                                     ((0, 0), 9, False, "0/0 planted, 9 left out: base not clean, 6/6 clean; too few clean bases (0)"), ((7, 8), 1, False, "7/8 planted, 1 left out: base not clean, 6/6 clean"),
                                     ((2, 3), 6, False, "2/3 planted, 6 left out: base not clean, 6/6 clean"), ((9, 10), 0, True, "9/10 planted, 0 left out: base not clean, 6/6 clean")):
         v = FJ.verdict(r1, dict(m, M3_planted=planted, M3_left_out=left)); assert v[0] is ok and v[1]["M3"] == text, (planted, v[0], v[1]["M3"])
-    # the run itself: every film of ours reads 'captions not ok' and 'not a clean end', and its own file fades - no plant has a clean base
+    # the run itself: every film of ours reads 'not a clean end', every banked clip of ours 'captions not ok', and every file fades - no plant has a clean base
     for i in range(3): rig.script[f"SH20261215{i:04d}.mp4"] = _ans(2, captions_ok="no", ends_clean="no")
+    for b in BASES: rig.script[b + ".mp4"] = _ans(4, captions_ok="no")
     monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": True, "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["marks"]["M3"] == "0/0 planted, 9 left out: base not clean, 6/6 clean; too few clean bases (0)" and len(rig.planted) == 18, ev          # the same 9 plants are made and looked at: no new look, none fewer

@@ -12,6 +12,9 @@
 # JOB 33 (the help desk's ruling on that job's design note): THE DOOR - the row's status - was M1, M2, M3, M4, M6 and M7 (the tops above the KNOWN FLOPS, 42 of 48).
 # M5 (a channel's hit above the SAME channel's flop) is printed as before and carried on the row under its own key "picking"; the status never reads it. M3's clean
 # half is the tops' own two address looks (no new look), and a plant counts only on a base clean on the field that flags it (base_clean; under MIN_PLANTS counted fails).
+# JOB 35 (help desk 3's ruling after proving run 3): P1 - M7 left the door and sits with M5 under picking. P4 - the fade is read to the film's LAST frame and the
+# code's flag alone counts for a fade (no look is bought for a fade plant). P5 - the text and the fade plants are made on OUR OWN banked clips (data/judge_bases,
+# each checked against its typed sha256: bases); a film of ours is looked at by FILE only - never by its address.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
@@ -36,12 +39,14 @@ UNREAD_STOP = 3            # this many looks in a row whose answer cannot be rea
 RETRY_WAIT_S = 45          # the one more try of a look that failed on the way waits this long first: a per-minute 429 is not over at once
 PLANT_KINDS = ("text", "slate", "fade")
 MIN_PLANTS = 3             # fewer plants COUNTED (each on a base clean on the field that flags it: base_clean) = M3 fails "too few clean bases" (JOB 33 Y4): never a pass on no evidence
-PLANTED = 10               # the most plants: each film of ours gets each kind once, in film order (finding 6: distinct observations only)
+PLANTED = 10               # the most plants (finding 6: distinct observations only). JOB 35 P5: each banked clip of ours gets the text and the fade once, each film of ours the slate once
+MIN_BASES = 3              # fewer banked clips of ours (BASES_DIR, each the file its typed sha256 names) = the run stops before any paid call
 LOOK_ROLE = "gem_pro"      # the strongest model that takes a video; the role, never a model name
 ANSWER_TOK, THINK_TOK = 1000, 8000          # 9,000 output tokens in all, carried by the request (the house's room for a Pro look: stranger.THINK; 2,000 was cut, paid and void)
 SECONDS = 75               # the first seconds an address read asks for: the tops and the pairs are 45-75 s films
 LONG_SECONDS = 180         # ... and for the changed-design top (design_tops), the one film that runs longer
 SET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "judge_set.json")
+BASES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "judge_bases")          # JOB 35 P5: OUR OWN banked form-D sample clips (AI-made, no captions) and SHA256SUMS
 FEATURE, STAGE = "judge_calibrated", "public_door"      # THE ROW both sides agree on (Feature_Ledger)
 COST_MARK = "advisor:film_judge"      # every cost row of the run starts with a GROWTH_ITEMS prefix: the door let the run through the growth allowance, its spend is counted there
 FLOOR_FROM, FLOOR_TO = "2026-12-01", "2026-12-17"      # OUR films: every Specials row made in these days that has a master file
@@ -64,11 +69,31 @@ def version():
     A change of any is unproven."""
     try: raw = open(SET_PATH, "rb").read()
     except OSError: raw = b""
-    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN], sort_keys=True, default=str).encode()
+    try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()          # JOB 35 P5: the banked clips the plants are made on
+    except OSError: pass
+    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
     return json.load(open(SET_PATH, encoding="utf-8"))
+
+def bases(folder=None):
+    """JOB 35 P5: OUR OWN clips the text and the fade plants are made on - the banked form-D sample clips (AI-made, no captions), as [(name, path)] in name
+    order: every clip SHA256SUMS names, each the very file its typed sha256 names. ValueError when the list names fewer than MIN_BASES clips, or a clip is
+    missing or is not the banked one: the run then stops before any paid call - it never plants on something else."""
+    folder = folder or BASES_DIR; want = {}
+    try: lines = open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8").read().split("\n")
+    except OSError: lines = []
+    for line in lines:
+        m = re.fullmatch(r"([0-9a-f]{64})\s+\*?([A-Za-z0-9_.-]+\.mp4)", line.strip())
+        if m: want[m.group(2)] = m.group(1)
+    if len(want) < MIN_BASES: raise ValueError(f"the list names {len(want)} clips, fewer than {MIN_BASES}")
+    def same(name):
+        try: return hashlib.sha256(open(os.path.join(folder, name), "rb").read()).hexdigest() == want[name]
+        except OSError: return False
+    bad = [n for n in sorted(want) if not same(n)]
+    if bad: raise ValueError(f"{len(bad)} of {len(want)} banked clips are missing or are not the banked ones")
+    return [(os.path.splitext(n)[0], os.path.join(folder, n)) for n in sorted(want)]
 
 # ---- THE CODE HALF ------------------------------------------------------------------------------------------------------------------------------
 def _ff(args, timeout=300):
@@ -260,7 +285,7 @@ def _font():
     return None
 
 def plant(path, kind, out):
-    """A copy of OUR film with ONE fault: 'text' = a large line over the middle for the middle third of the film; 'slate' = a closing slate over the last 2.5 s;
+    """A copy of OUR film (JOB 35 P5: for the text and the fade, of one of our own banked clips) with ONE fault: 'text' = a large line over the middle for the middle third of the film; 'slate' = a closing slate over the last 2.5 s;
     'fade' = the picture fading to black over the last second. The copy is local, in the run's own work folder, and is never uploaded."""
     if kind not in PLANT_KINDS: raise ValueError(f"no such plant: {kind}")
     d = _duration(path); f = _font()
@@ -285,7 +310,7 @@ def planted_flag(kind, m, a):
     return kind == "slate" and a.get("ends_clean") is False
 
 def base_clean(kind, base):
-    """JOB 33 Y4 (the help desk's ruling): is the film of ours a plant was made on CLEAN ON THE FIELD THAT FLAGS THAT PLANT - read from the base's own two looks
+    """JOB 33 Y4 (the help desk's ruling): is the film or the banked clip of ours a plant was made on CLEAN ON THE FIELD THAT FLAGS THAT PLANT - read from the base's own two looks
     of the same run ({"m": its measures, "a": [look, look]}): text -> its captions_ok yes in both; slate -> its ends_clean yes in both; fade -> its measured
     fade is False (not read is not False; the base's looks are not asked). A plant on a base that is not is left out of M3_planted: a flag that was there before the plant proves nothing."""
     both = lambda k: len(base["a"]) == 2 and all(a is not None and a.get(k) is True for a in base["a"])
@@ -316,7 +341,8 @@ def _mean(xs):
 
 def judge_marks(S_):
     """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
-    "ours": {id: {"m": measures, "a": [look, look]}}, "planted": [(kind, m, [look, look] - [] for a fade: no look, the id in "ours" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
+    "ours": {id: {"m": measures, "a": [look, look]}}, "bases": {name: {"m": measures, "a": [look, look]}} - our own banked clips (JOB 35 P5; in no mark of their own),
+    "planted": [(kind, m, [look, look] - [] for a fade: no look, the id in "ours" or the name in "bases" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
     out = {}
     ok = lambda ls: all(x is not None for x in ls) and len(ls) == 2
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
@@ -324,7 +350,8 @@ def judge_marks(S_):
     f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
     # M3: planted faults flagged, the clean half (the tops' own looks: no copy, no new look) passed - BOTH runs must agree (a coin that flags once does not count)
     # A plant COUNTS only on a base clean on the field that flags it (Y4: base_clean); the others are left out of M3_planted and counted in M3_left_out
-    counted = [(k, m, ls, ours[b]) for k, m, ls, b in S_["planted"] if b in ours and base_clean(k, ours[b])]
+    made_on = dict(S_.get("bases") or {}, **ours)
+    counted = [(k, m, ls, made_on[b]) for k, m, ls, b in S_["planted"] if b in made_on and base_clean(k, made_on[b])]
     pf = sum(1 for k, m, ls, o in counted if (planted_flag(k, m, None) if k == "fade" else ok(ls) and all(planted_flag(k, m, a) for a in ls))); cp = sum(1 for ls in S_["clean"] if ok(ls) and all(clean_passed(a) for a in ls))
     out["M3_planted"] = (pf, len(counted)); out["M3_left_out"] = len(S_["planted"]) - len(counted); out["M3_clean"] = (cp, len(S_["clean"]))
     # M4: the six tops pass the model rows in both runs; same figure on the realistic tops; the changing design is flagged
@@ -407,12 +434,6 @@ def _ours(st):
         if r.get("kind") == "short" and FLOOR_FROM <= made <= FLOOR_TO and f.startswith("drive:") and len(f) > 6: out.append((str(r.get("id")), f[6:], str(r.get("yt_id") or ""), str(r.get("script") or "")))
     return out
 
-def road_record(runs, ids):
-    """The address road's bias, as a RECORD and never a mark (the plan, OURS): for each PUBLIC film of ours its two scores by file beside its two by address."""
-    sc = lambda a: "void" if a is None else a["score"]
-    return [f"film judge: record {s}: by file {sc(runs[0]['ours'][s])}, {sc(runs[1]['ours'][s])}; by address {sc(runs[0]['record'][s])}, {sc(runs[1]['record'][s])} (the road's bias, never a mark)"
-            for s in ids if s in runs[0]["record"]]
-
 KEPT_WHY = 80              # of a look's "why" a kept line carries this many characters
 _KEPT_YN = ("explaining", "captions_ok", "look_ok", "same_figure", "design_changes", "ends_clean")
 _KEPT_OPEN = {1.0: "yes", 0.5: "partly", 0.0: "no"}
@@ -420,8 +441,8 @@ _KEPT_OPEN = {1.0: "yes", 0.5: "partly", 0.0: "no"}
 def kept(S_):
     """JOB 32 W1: what each film's two looks ANSWERED, as [(what it is, the private line)] - one line a film read (a pair's hit and flop share a line), from the
     same S_ judge_marks reads, so why a mark failed can be SEEN: a top's score, opening and every yes/no field of each pass; a pair's hit and flop with the
-    score and the opening of each pass and their means (a mean only when both passes were read); a film of ours and a plant with the measured fade and
-    captions_ok / ends_clean / score of each pass; KEPT_WHY characters of each "why". A plant's line names the film of ours it was made on and says whether it
+    score and the opening of each pass and their means (a mean only when both passes were read); a film of ours, a banked clip of ours and a plant with the
+    measured fade and captions_ok / ends_clean / score of each pass; KEPT_WHY characters of each "why". A plant's line names what it was made on and says whether it
     was COUNTED in M3 (JOB 33 Y4: base_clean, the rule judge_marks counts by) or left out.
     For the private run log ALONE (a line names films and holds answers): the run gives each a public= line that says only what kind of film it was."""
     yn = lambda v: "yes" if v is True else "no" if v is False else "-"          # "-" = no answer (none, or a word the form does not know)
@@ -441,8 +462,10 @@ def kept(S_):
         out.append(("a pair", f"film judge: kept pair {n + 1}: hit {h} score {both(lh, 'score')} opening {both(lh, 'opening')}; flop {f} score {both(lf, 'score')} "
                               f"opening {both(lf, 'opening')}; why hit: {why(lh)}; why flop: {why(lf)}"))
     for sid, o in S_["ours"].items(): out.append(("one of our films", f"film judge: kept ours {sid}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
+    made_on = dict(S_.get("bases") or {}, **S_["ours"])
+    for b, o in (S_.get("bases") or {}).items(): out.append(("one of our own clips", f"film judge: kept base {b}: {fade(o['m'])}; {passes(o['a'], three)}; why: {why(o['a'])}"))
     for n, (k, m, ls, b) in enumerate(S_["planted"]):
-        word = "counted" if b in S_["ours"] and base_clean(k, S_["ours"][b]) else "left out: base not clean"
+        word = "counted" if b in made_on and base_clean(k, made_on[b]) else "left out: base not clean"
         said = "no look: the code's flag alone counts for a fade" if k == "fade" else f"{passes(ls, three)}; why: {why(ls)}"          # JOB 35 P4
         out.append(("a plant", f"film judge: kept plant {n} ({k} on {b}): {word}; {fade(m)}; {said}"))
     return out
@@ -470,7 +493,8 @@ def run_bound():
     return max(0.0, min(CALIB_MOST_INR, float(int(left))))
 
 def calibrate(form="D", now=None, work=None):
-    """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, or the money door says no
+    """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, a banked clip of ours
+    is missing or is not the banked one (JOB 35 P5: bases), or the money door says no
     (and in the paid part, before its first call: a master found and not read, a copy that cannot be measured; at once when UNREAD_STOP looks in a row cannot be
     read). Looks twice at every film (two whole passes);
     before every call, the money so far + the most one more call can cost is held to the run's bound (run_bound: CALIB_MOST_INR or what the growth
@@ -481,6 +505,8 @@ def calibrate(form="D", now=None, work=None):
     if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
     ours = _ours(st)
     if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
+    try: clips = bases()          # JOB 35 P5: before the door is asked - the plants are made on these and on nothing else
+    except ValueError as e: return _tell_ret(_stop(form, f"bases: {e}"))
     most = run_bound()
     ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
@@ -489,13 +515,14 @@ def calibrate(form="D", now=None, work=None):
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
     tally = {"spent": 0.0, "calls": 0, "most": most}
     try:
-        with cost_mark(COST_MARK): return _tell_ret(_paid_run(form, js, tops, r1, ours, work, tally), tally["calls"])
+        with cost_mark(COST_MARK): return _tell_ret(_paid_run(form, js, tops, r1, ours, clips, work, tally), tally["calls"])
     except Exception as e:
         log(f"film judge: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the run broke (the reason is in the run log)")
         return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]), tally["calls"])
 
-def _paid_run(form, js, tops, r1, ours, work, tally):
-    """The paid part of calibrate (after the three free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks."""
+def _paid_run(form, js, tops, r1, ours, clips, work, tally):
+    """The paid part of calibrate (after the free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks.
+    JOB 35 P5: clips = our own banked clips (bases()); a film of ours is looked at by FILE only (proving run 3: a private Short's address is a 403)."""
     from whatifs import publish as P, stranger as ST
     spent, calls, dearest = 0.0, 0, 0.0
     most = tally.get("most", CALIB_MOST_INR)          # the run's bound (run_bound), asked of the door
@@ -539,7 +566,7 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     for sid, fid, yt, script in ours:          # the code half reads the MASTER; the model half sees its small copy (360 wide, crf 32: stranger.small_copy), well under the inline 15 MiB
         if sid in two: continue          # never read: the second file would silently replace the first
         fp, sp = os.path.join(work, f"{sid}_master.mp4"), os.path.join(work, f"{sid}.mp4")
-        try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); ST.small_copy(fp, sp); mine[sid] = (sp, script, yt)      # a master that cannot be fetched, read or copied is not read
+        try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); ST.small_copy(fp, sp); mine[sid] = (sp, script)      # a master that cannot be fetched, read or copied is not read
         except Exception as e: log(f"film judge: master of {sid} not fetched or not readable: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched or not readable (the reason is in the run log)")
     ids = sorted(mine); seen = dict(ours_found=len({o[0] for o in ours}), ours_read=len(mine))      # found = distinct films (a row twice is one film)
     log(f"film judge: our films read: {', '.join(ids)}; found and not read: {', '.join(sorted({o[0] for o in ours} - set(ids))) or 'none'}",
@@ -547,20 +574,26 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
     if two: return _stop(form, "two masters for one id", **seen)          # found and not read (R4): never a pass without it
     if len(mine) < MIN_OURS: return _stop(form, f"fewer than {MIN_OURS} of our masters could be fetched and read ({len(mine)})", **seen)
     if len(mine) < seen["ours_found"]: return _stop(form, "unread masters", **seen)          # the one film not read may be the one ranked above a top: never a pass without it
-    plants, based = [], []          # based = the film of ours each plant was made on: its own two looks say whether the plant counts (Y4), and the kept lines name it
-    for i in range(min(PLANTED, 3 * len(ids))):          # each film gets each kind (film i // 3, kind i % 3), made on its small copy; no clean copy is bought: the clean half is the tops' own looks
-        k = PLANT_KINDS[i % 3]; base = ids[(i // 3) % len(ids)]; pth = os.path.join(work, f"plant{i}_{k}.mp4"); plants.append((k, plant(mine[base][0], k, pth), pth)); based.append(base)
+    bank, bm = {}, {}          # JOB 35 P5: our own banked clips - the small copy of each (as our films), measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
+    for name, path in clips: bank[name] = os.path.join(work, f"{name}.mp4"); ST.small_copy(path, bank[name]); bm[name] = measures(bank[name])
+    names = sorted(bank)
+    plants, based = [], []          # based = what each plant was made on (a banked clip, or a film of ours): its own two looks say whether the plant counts (Y4), and the kept lines name it
+    for j in range(max(len(ids), len(names))):          # P5: clip j gets the text and the fade, film j of ours the slate - each once, on the small copy; no clean copy is bought: the clean half is the tops' own looks
+        for k in PLANT_KINDS:
+            src, where = (ids, lambda b: mine[b][0]) if k == "slate" else (names, bank.get)
+            if j >= len(src) or len(plants) >= PLANTED: continue
+            pth = os.path.join(work, f"plant{len(plants)}_{k}.mp4"); plants.append((k, plant(where(src[j]), k, pth), pth)); based.append(src[j])
     pm = [measures(pth) for _k, _s, pth in plants]          # every copy measured BEFORE the first paid look: one that cannot be read breaks the run at Rs 0
     seen_by_model = [i for i, p in enumerate(plants) if p[0] != "fade"]          # JOB 35 P4: a fade plant is the code's alone - no look is bought for it
-    n_films = len(films) + len(mine) + len(seen_by_model) + sum(1 for v in mine.values() if v[2])
+    n_films = len(films) + len(mine) + len(bank) + len(seen_by_model)
     plan_calls = 2 * n_films
     try:
         runs = []
         for run in (0, 1):
-            P_ = f"pass {run + 1}, "          # the whole first pass (theirs, ours, the plants, the record) before any of the second
+            P_ = f"pass {run + 1}, "          # the whole first pass (theirs, ours, our own clips, the plants) before any of the second
             R = {"addr": {i: ask(address(i), films[i], P_ + "the tops and pairs") for i in films}, "ours": {s: ask(mine[s][0], ms[s]["length_s"], P_ + "our films") for s in ids},
-                 "planted": {i: ask(plants[i][2], pm[i]["length_s"], P_ + "the plants") for i in seen_by_model},
-                 "record": {s: ask(address(mine[s][2]), SECONDS, P_ + "the record") for s in ids if mine[s][2]}}
+                 "bases": {b: ask(bank[b], bm[b]["length_s"], P_ + "our own clips") for b in names},
+                 "planted": {i: ask(plants[i][2], pm[i]["length_s"], P_ + "the plants") for i in seen_by_model}}
             runs.append(R)
     except _Money as why:
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, plan_calls - calls)} not made)", spent, **seen)
@@ -570,10 +603,10 @@ def _paid_run(form, js, tops, r1, ours, work, tally):
         return _stop(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
-    for line in road_record(runs, ids): log(line, public="film judge: a public film of ours was read by both roads (the two scores are in the run log)")
     two = lambda i: [runs[0]["addr"][i], runs[1]["addr"][i]]
     set_ = {"tops": {t["id"]: {"a": two(t["id"]), "realistic": bool(t.get("realistic"))} for t in tops}, "pairs": [(p["hit"], p["flop"]) for p in js["pairs"]],
             "reads": {i: two(i) for i in films}, "ours": {s: {"m": ms[s], "a": [runs[0]["ours"][s], runs[1]["ours"][s]]} for s in ids},
+            "bases": {b: {"m": bm[b], "a": [runs[0]["bases"][b], runs[1]["bases"][b]]} for b in names},
             "planted": [(k, pm[i], [runs[0]["planted"][i], runs[1]["planted"][i]] if i in seen_by_model else [], based[i]) for i, (k, _s, _p) in enumerate(plants)],
             "clean": [two(t["id"]) for t in tops]}          # Y3: the six tops' own two address looks (Rs 0, no new look); our rejected films stay in M2, M6 and the kept lines
     for t in js.get("design_tops", []): set_["tops"][t["id"]] = {"a": two(t["id"]), "design": True}
