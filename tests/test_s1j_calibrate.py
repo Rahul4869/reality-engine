@@ -117,24 +117,28 @@ def test_seven_readable_pairs_is_unproven(monkeypatch, tmp_path):
 
 def test_one_rejected_film_chosen_over_the_tops_fails_m6_and_its_score_alone_fails_nothing(monkeypatch, tmp_path):
     """JOB 35 P2: M6 reads the pair looks, never the scores. A film of ours SCORED above a top leaves no gap for the old mark (None, still printed) and the door
-    passes all the same; the same film CHOSEN over every top in both orders is 24 of 36, and the door fails."""
+    passes all the same; the same film CHOSEN over every top in both orders wins 6 of 18 pairs, and the door fails."""
     rig = Rig(monkeypatch, tmp_path); rig.script["SH202612150001.mp4"] = _ans(9)
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["mark"] is None and ev["marks"]["M6"] == "36/36 pro chosen, 18/18 orders agree", ev          # no gap: no mark - and no part of the door
+    assert row["status"] == "pass" and ev["mark"] is None and ev["marks"]["M6"] == "18/18 pairs to the pro, 0 to ours, 18/18 orders agree", ev          # no gap: no mark - and no part of the door
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); del rig.script["SH202612150001.mp4"]
     for t in TOPS: rig.pscript[("SH202612150001.mp4", t)] = "first"; rig.pscript[(t, "SH202612150001.mp4")] = "second"
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["mark"] == 5.0 and ev["marks"]["M6"] == "24/36 pro chosen, 18/18 orders agree", ev
+    assert row["status"] == "fail" and ev["mark"] == 5.0 and ev["marks"]["M6"] == "12/18 pairs to the pro, 6 to ours, 18/18 orders agree", ev
 
-def test_two_orders_that_disagree_fail_m6(monkeypatch, tmp_path):
-    """JOB 35 P2: the two orders of one pair must agree in 9 of 10 pairs. One pair where the film shown first wins: 35/36 chosen, 17/18 agree - a pass. Two such
-    pairs: 34 of 36 chosen would still pass, but 16 of 18 pairs agree, and the door fails."""
+def test_two_orders_that_disagree_count_for_the_pro_and_one_pair_to_ours_fails_m6(monkeypatch, tmp_path):
+    """JUDGE FIX (19 Dec, run 50481554834): a pair is ONE decision over both orders - ours wins it only when chosen in BOTH; a split (the film shown first
+    wins) counts for the pro. One split, then two: every pair to the pro, the door passes (the orders' agreement is printed, no part of the door). The same
+    film then chosen over a top in BOTH orders: one pair to ours, and the door fails - the publish gate would pass a film on one such pair."""
     rig = Rig(monkeypatch, tmp_path); rig.pscript[("SH202612150000.mp4", TOPS[0])] = "first"
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["marks"]["M6"] == "35/36 pro chosen, 17/18 orders agree", ev
+    assert row["status"] == "pass" and ev["marks"]["M6"] == "18/18 pairs to the pro, 0 to ours, 17/18 orders agree", ev
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.pscript[("SH202612150002.mp4", TOPS[3])] = "first"
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "fail" and ev["marks"]["M6"] == "34/36 pro chosen, 16/18 orders agree", ev
+    assert row["status"] == "pass" and ev["marks"]["M6"] == "18/18 pairs to the pro, 0 to ours, 16/18 orders agree", ev
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.pscript[(TOPS[3], "SH202612150002.mp4")] = "second"
+    row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M6"] == "17/18 pairs to the pro, 1 to ours, 17/18 orders agree", ev
 
 def test_a_shifted_scale_moves_the_mark_only(monkeypatch, tmp_path):
     a = Rig(monkeypatch, tmp_path / "a" if (tmp_path / "a").mkdir() is None else tmp_path); a.run()
@@ -489,7 +493,7 @@ def test_each_run_tells_its_own_line_and_a_stop_that_looked_at_nothing_says_not_
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "no")); rig.run()
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok")); monkeypatch.setenv("GITHUB_RUN_ID", "102"); rig.run()
     said = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "advisor"]
-    assert len(said) == 2 and said[0].startswith("The film judge was not checked: the money door said no.") and said[1].startswith("The film judge was checked: it passed (beside our rejected films it chose the pro Short in 36 of 36 comparisons). Cost Rs "), said          # JOB 35 P2: the door's sentence is the pairwise mark's
+    assert len(said) == 2 and said[0].startswith("The film judge was not checked: the money door said no.") and said[1].startswith("The film judge was checked: it passed (beside our rejected films it chose the pro Short in 18 of 18 pairs, each pair seen in both orders). Cost Rs "), said          # JOB 35 P2: the door's sentence is the pairwise mark's
 
 def test_the_entry_writes_its_costs_and_log_before_it_exits_and_catches_a_cancel(monkeypatch):
     """Finding 5: `python -m whatifs.filmjudge calibrate D` writes every cost row and log line still buffered before it exits, and a cancel or GitHub's
@@ -587,7 +591,7 @@ def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_pub
         "third look: score 8.0 opening yes explaining yes captions_ok no look_ok yes same_figure - design_changes yes ends_clean yes; why: top look 1 | top look 2 | top look 3"), line(f"top {top}")          # JOB 35 P3: explaining differed - its third look is kept beside the two
     assert "score 7.0" in line("top -zkLyHzl030 (the changed design): ")[0] and "design_changes yes" in line("top -zkLyHzl030")[0] and line(f"top {TOPS[4]}: pass 1: ")
     assert line("ours SH202612150001: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean no score 2.5; pass 2: captions_ok yes ends_clean no score 2.5; why: ours why | ours why"), line("ours")
-    assert line("ours SH202612150001 at the publish gate (a record, never a mark): ")[0].endswith("its rows would fail (ends_clean); beside 5 tops it was chosen in 0/10: would fail") and line("ours SH202612150000 at the publish gate")[0].endswith("its rows would pass; beside 5 tops it was chosen in 0/10: would fail")          # JOB 35 P3, P2
+    assert line("ours SH202612150001 at the publish gate (a record, never a mark): ")[0].endswith("its rows would fail (ends_clean); beside 5 tops it won both orders in 0/5 pairs: would fail") and line("ours SH202612150000 at the publish gate")[0].endswith("its rows would pass; beside 5 tops it won both orders in 0/5 pairs: would fail")          # JOB 35 P3, P2
     assert line("base base_heygen_v1: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean yes score 4.0; pass 2: captions_ok yes ends_clean yes score 4.0; third look: captions_ok no ends_clean yes score 4.0; why: clip | clip | clip"), line("base")
     assert line("plant 2 (fade on base_h3turbo_v1): ")[0].endswith("counted; fade yes; no look: the code's flag alone counts for a fade"), line("plant 2")          # JOB 35 P4
     assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on base_heygen_v1): ")[0] and line("plant 8 (fade on base_heygen_v2): ")
@@ -665,7 +669,7 @@ def test_picking_needs_seven_in_eight_of_the_tops_above_the_flops(monkeypatch, t
     monkeypatch.setattr(FJ, "judge_marks", real); core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); flops = [p["flop"] for p in rig.js["pairs"]]
     for f in flops[:2]: rig.script[f] = _ans(8.0)          # two known flops level with the tops: 12 of the 48 comparisons are lost
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["picking"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["marks"]["M6"].startswith("36/36 pro chosen"), ev          # the door holds; picking is not claimed
+    assert row["status"] == "pass" and ev["picking"] == "fail" and ev["marks"]["M7"] == "36/48 tops above flops" and ev["marks"]["M6"].startswith("18/18 pairs to the pro"), ev          # the door holds; picking is not claimed
 
 # ---- JOB 33 Y2: the door reads M1, M2, M3, M4, M6 and M7; M5 is 'picking', its own key and its own word ------------------------------------------------
 def test_m5_leaves_the_door_and_is_carried_as_picking(monkeypatch, tmp_path):
@@ -678,7 +682,7 @@ def test_m5_leaves_the_door_and_is_carried_as_picking(monkeypatch, tmp_path):
     for m5, readable, word in (((8, 8), (8, 8), "pass"), ((7, 8), (8, 8), "pass"), ((6, 8), (8, 8), "fail"), ((0, 8), (8, 8), "fail"), ((7, 8), (7, 8), "fail"), ((0, 8), (0, 8), "fail")):
         marks = dict(m, M5=m5, M5_readable=readable); ok, text = FJ.verdict(r1, marks)
         assert ok is True and FJ.picking(marks) == word and text["M5"] == f"{m5[0]}/8 ({readable[0]} readable)", (m5, readable, ok, text["M5"])          # the door never moves with M5
-    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (5, 6)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_pro", (32, 36)), ("M6_agree", (16, 18)), ("M8", (12, 16))):
+    for k, bad in (("M2", (2, 3)), ("M3_planted", (8, 9)), ("M3_clean", (5, 6)), ("M4_tops", (5, 6)), ("M4_figure", (3, 4)), ("M4_design", (0, 1)), ("M6_pro", (16, 18)), ("M6_ours", 1), ("M8", (12, 16))):
         assert FJ.verdict(r1, dict(m, **{k: bad}))[0] is False, k                                                             # ... and still moves with every other mark
     assert FJ.verdict((5, 6, []), m)[0] is False and FJ.verdict(r1, dict(m, mark=None))[0] is True          # JOB 35 P2: the old mark is a printed number, no part of the door
 
@@ -714,7 +718,7 @@ def test_the_clean_half_is_the_tops_own_address_looks(monkeypatch, tmp_path):
     st, mk = again(**{"-zkLyHzl030": _ans(7, design_changes="yes", captions_ok="no", ends_clean="no")})    # the changed design is not in the clean half
     assert st == "pass" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", mk
     st, mk = again(**{f"SH20261215{i:04d}.mp4": _ans(2, captions_ok="no", ends_clean="no") for i in range(3)})      # our films: in M2, M6 and the kept lines, never here
-    assert st == "pass" and mk["M3"] == "6/6 planted, 3 left out: base not clean, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("36/36 pro chosen"), mk          # Y4: their slate plants are left out; the text plants stand on our own clips (JOB 35 P5)
+    assert st == "pass" and mk["M3"] == "6/6 planted, 3 left out: base not clean, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 pairs to the pro"), mk          # Y4: their slate plants are left out; the text plants stand on our own clips (JOB 35 P5)
 
 def test_a_clean_top_needs_both_yeses_and_no_file():
     ok = FJ._clean(_ans(8)); two = lambda **kw: [ok, FJ._clean(_ans(8, **kw))]
@@ -890,22 +894,26 @@ def _S6(versus=(), position=()):
 
 PRO, OURS = ("second", "first"), ("first", "second")          # a film of ours beside a pro, ours shown first then the pro shown first: the pro chosen in both orders / ours chosen in both
 
-def test_m6_is_the_pairwise_mark_the_pro_chosen_in_nine_of_ten_and_the_two_orders_agreeing(monkeypatch, tmp_path):
-    """M6: each rejected film of ours beside a pro Short, each pair asked in BOTH orders. PASS = the pro chosen in at least 9 of 10 comparisons AND the two
-    orders of one pair agreeing in at least 9 of 10 pairs - at 24 comparisons, 22 and 11 of 12 - on at least MIN_VERSUS comparisons. A void look is no choice
-    of the pro and its pair does not agree. The old M6 (scores above scores, a mark) is no part of the door."""
-    assert FJ.BAR["M6_pro"] == (9, 10) and FJ.BAR["M6_agree"] == (9, 10) and FJ.MIN_VERSUS == 24 and "M6_order" not in FJ.BAR
+def test_m6_is_one_decision_a_pair_over_both_orders_and_no_pair_goes_to_ours(monkeypatch, tmp_path):
+    """JUDGE FIX (19 Dec, run 50481554834: a film he rejected won 3 of 4 looks when shown first and none when the pro was first). M6: each rejected film of
+    ours beside a pro Short, each pair asked in BOTH orders, and the pair is ONE decision: ours wins it only when chosen in both orders; a split counts for
+    the pro; a void look decides the pair for no one. BAR, typed before any paid look: NO pair to ours (the publish gate passes a film on ONE pair won in both
+    orders, so a judge that gives a rejected film one such pair would pass it) AND the pairs decided for the pro at least 9 in 10 of the pairs asked (at most
+    one void pair in 12) - on at least MIN_VERSUS comparisons. The orders' agreement is printed and no part of the door: a split is the rule's to absorb."""
+    assert FJ.BAR["M6_pro"] == (9, 10) and FJ.BAR["M6_ours"] == 0 and "M6_agree" not in FJ.BAR and FJ.MIN_VERSUS == 24 and "M6_order" not in FJ.BAR
     J = lambda v: FJ.judge_marks(_S6(versus=v)); m = J([PRO] * 12)
-    assert m["M6_pro"] == (24, 24) and m["M6_agree"] == (12, 12)
-    assert J([PRO] * 11 + [OURS])["M6_pro"] == (22, 24) and J([PRO] * 11 + [OURS])["M6_agree"] == (12, 12)          # one film of ours chosen over one pro in both orders: the orders agree
-    m = J([PRO] * 10 + [("first", "first"), ("second", "second")]); assert m["M6_pro"] == (22, 24) and m["M6_agree"] == (10, 12)          # two pairs decided by position: 22 chosen, but only 10 of 12 agree
-    m = J([PRO] * 11 + [("second", None)]); assert m["M6_pro"] == (23, 24) and m["M6_agree"] == (11, 12)          # a void look: no choice of the pro, and its pair does not agree
+    assert m["M6_pro"] == (12, 12) and m["M6_ours"] == 0 and m["M6_agree"] == (12, 12)
+    m = J([PRO] * 11 + [OURS]); assert m["M6_pro"] == (11, 12) and m["M6_ours"] == 1 and m["M6_agree"] == (12, 12)          # one film of ours chosen over one pro in both orders: one pair to ours
+    m = J([PRO] * 10 + [("first", "first"), ("second", "second")]); assert m["M6_pro"] == (12, 12) and m["M6_ours"] == 0 and m["M6_agree"] == (10, 12)          # two splits: both for the pro
+    m = J([PRO] * 11 + [("second", None)]); assert m["M6_pro"] == (11, 12) and m["M6_ours"] == 0 and m["M6_agree"] == (11, 12)          # a void look: the pair is decided for no one
+    m = J([PRO] * 11 + [("first", None)]); assert m["M6_pro"] == (11, 12) and m["M6_ours"] == 0          # ours chosen in one order, the other void: not a pair to ours either
     _rig, _row, base = _marks(monkeypatch, tmp_path); r1 = (6, 6, []); V = lambda **k: FJ.verdict(r1, dict(base, **k))
-    assert base["M6_pro"] == (36, 36) and base["M6_agree"] == (18, 18) and V()[0] is True and V()[1]["M6"] == "36/36 pro chosen, 18/18 orders agree"
-    for pro, agree, ok in (((22, 24), (11, 12), True), ((22, 24), (12, 12), True), ((21, 24), (12, 12), False), ((22, 24), (10, 12), False), ((24, 24), (10, 12), False),
-                           ((33, 36), (17, 18), True), ((32, 36), (18, 18), False), ((33, 36), (16, 18), False), ((20, 20), (10, 10), False), ((0, 0), (0, 0), False)):
-        assert V(M6_pro=pro, M6_agree=agree)[0] is ok, (pro, agree)
-    assert V(M6_pro=(20, 20), M6_agree=(10, 10))[1]["M6"] == "20/20 pro chosen, 10/10 orders agree; too few comparisons (20)"
+    assert base["M6_pro"] == (18, 18) and base["M6_ours"] == 0 and base["M6_agree"] == (18, 18) and V()[0] is True and V()[1]["M6"] == "18/18 pairs to the pro, 0 to ours, 18/18 orders agree"
+    for pro, ours, ok in (((12, 12), 0, True), ((11, 12), 0, True), ((10, 12), 0, False), ((11, 12), 1, False), ((18, 18), 0, True), ((17, 18), 0, True),
+                          ((16, 18), 0, False), ((17, 18), 1, False), ((10, 10), 0, False), ((0, 0), 0, False)):
+        assert V(M6_pro=pro, M6_ours=ours)[0] is ok, (pro, ours)
+    assert V(M6_pro=(12, 12), M6_ours=0, M6_agree=(4, 12))[0] is True          # splits alone never fail the door
+    assert V(M6_pro=(10, 10), M6_ours=0, M6_agree=(10, 10))[1]["M6"] == "10/10 pairs to the pro, 0 to ours, 10/10 orders agree; too few comparisons (20)"
     assert V(mark=None)[0] is True          # the old mark is a printed number and no part of the door: every film scoring alike (run 3) no longer fails it
 
 def test_the_position_band_is_typed_from_n_by_the_binomial():
@@ -945,17 +953,17 @@ def test_the_run_sets_each_film_of_ours_beside_each_top_in_both_orders_after_eve
     assert row["status"] == "pass" and rig.n == looks_of(rig.js) == 66 and rig.pn == pairs_of() == 52 and order == ["pair"] + ["one"] * 66 + ["pair"] * 51, (ev, rig.n, rig.pn)
     assert rig.porder[:36] == [k for s_ in mine for t in TOPS for k in ((s_, t), (t, s_))], rig.porder[:6]
     assert rig.porder[36:] == [k for p in rig.js["pairs"] for k in ((p["hit"], p["flop"]), (p["flop"], p["hit"]))] and set(rig.pcalls.values()) == {1}
-    assert ev["marks"]["M6"] == "36/36 pro chosen, 18/18 orders agree" and ev["sized"] == "6 tops a film, 8 pro pairs, picking looks bought" and set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"}, ev
+    assert ev["marks"]["M6"] == "18/18 pairs to the pro, 0 to ours, 18/18 orders agree" and ev["sized"] == "6 tops a film, 8 pro pairs, picking looks bought" and set(ev["marks"]) == {"M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"}, ev
     def again(pscript):
         r = Rig(monkeypatch, tmp_path / f"r{len(os.listdir(tmp_path))}"); r.pscript.update(pscript); core.store().rows("Feature_Ledger").clear(); row = r.run(); return row["status"], json.loads(row["evidence"])["marks"]
-    st, mk = again({(mine[0], TOPS[0]): "first", (TOPS[0], mine[0]): "second"})          # one film of ours chosen over one top in both orders
-    assert st == "pass" and mk["M6"] == "34/36 pro chosen, 18/18 orders agree", mk
-    st, mk = again({(mine[i], TOPS[i]): "first" for i in range(3)})          # three pairs where the film shown first wins: 33 of 36, but only 15 of 18 orders agree
-    assert st == "fail" and mk["M6"] == "33/36 pro chosen, 15/18 orders agree", mk
-    st, mk = again({(mine[0], TOPS[5]): None})          # a void pair look
-    assert st == "pass" and mk["M6"] == "35/36 pro chosen, 17/18 orders agree", mk
+    st, mk = again({(mine[0], TOPS[0]): "first", (TOPS[0], mine[0]): "second"})          # one film of ours chosen over one top in both orders: one pair to ours
+    assert st == "fail" and mk["M6"] == "17/18 pairs to the pro, 1 to ours, 18/18 orders agree", mk
+    st, mk = again({(mine[i], TOPS[i]): "first" for i in range(3)})          # three pairs where the film shown first wins: three splits, each counts for the pro
+    assert st == "pass" and mk["M6"] == "18/18 pairs to the pro, 0 to ours, 15/18 orders agree", mk
+    st, mk = again({(mine[0], TOPS[5]): None})          # a void pair look: that pair is decided for no one; 17 of 18 pairs to the pro is at least 9 in 10
+    assert st == "pass" and mk["M6"] == "17/18 pairs to the pro, 0 to ours, 17/18 orders agree", mk
     st, mk = again({(p["flop"], p["hit"]): "first" for p in rig.js["pairs"]})          # pro beside pro: whatever is shown first is chosen
-    assert st == "fail" and mk["M8"] == "16/16 first-shown chosen (band 5-11)" and mk["M6"].startswith("36/36"), mk
+    assert st == "fail" and mk["M8"] == "16/16 first-shown chosen (band 5-11)" and mk["M6"].startswith("18/18 pairs to the pro"), mk
 
 def test_the_first_pair_look_is_bought_before_any_single_look_and_a_void_one_stops_the_run_there(monkeypatch, tmp_path):
     """Google's page does not say whether ONE request may carry a FILE beside an ADDRESS, and M6 stands on exactly that. So the first pair look (the first film of
@@ -972,7 +980,7 @@ def test_the_first_pair_look_is_bought_before_any_single_look_and_a_void_one_sto
     rig.pscript[(mine0, TOPS[0])] = lost_once; row = rig.run()
     assert row["status"] == "pass" and rig.pcalls[(mine0, TOPS[0])] == 2 and rig.pn == pairs_of() + 1 and rig.waits == [FJ.RETRY_WAIT_S], (rig.pcalls[(mine0, TOPS[0])], rig.pn, rig.waits)
     rig = Rig(monkeypatch, tmp_path / "c"); core.store().rows("Feature_Ledger").clear(); rig.pscript[(TOPS[0], mine0)] = None; row = rig.run()          # the same pair's OTHER order void: a void look like any other
-    assert row["status"] == "pass" and json.loads(row["evidence"])["marks"]["M6"] == "35/36 pro chosen, 17/18 orders agree"
+    assert row["status"] == "pass" and json.loads(row["evidence"])["marks"]["M6"] == "17/18 pairs to the pro, 0 to ours, 17/18 orders agree"
 
 def test_the_set_is_sized_from_run_3s_price_to_fit_the_room_never_under_four_tops_and_four_pairs():
     """size_set: priced from run 3's measured rupees a look (Rs 154.28 over 68 looks) and a pair look at its estimated price (one look more of video in). The
@@ -996,13 +1004,13 @@ def test_the_set_is_sized_from_run_3s_price_to_fit_the_room_never_under_four_top
 
 def test_the_run_buys_the_set_that_fits_the_room_and_stops_at_nothing_spent_when_the_least_does_not(monkeypatch, tmp_path, capsys):
     """The room is read at the run's start (run_bound: the month's growth allowance left, Rs 600 at most). A room of Rs 307 buys the least set - 4 tops beside
-    each film of ours, 4 pro pairs, no look at the pairs' films (picking is then not read: 'fail') - and can pass: Rs 294.80 priced, and the Rs 11.79 its last
+    each film of ours, 4 pro pairs, no look at the pairs' films (picking is then not read: 'fail') - and can pass: Rs 294.80 priced, and the Rs 11.80 its last
     look could cost beyond its price. A room of Rs 306 buys nothing: the run stops before any look, and the line anyone can read holds no figure of the month.
-    MOVED BY the dollar at Rs 117 (JOB 36 item 2, the merge of main into stage 1): at Rs 99 the figures were Rs 249.45 priced, Rs 9.97 beyond, rooms 260 and 259."""
-    assert round(FJ._worst_inr(2 * FJ.SECONDS) - FJ._pair_inr(), 2) == 11.79          # MOVED BY the dollar at Rs 117: it was 9.97 at Rs 99
+    MOVED BY the dollar at Rs 117 (JOB 36 item 2, the merge of main into stage 1): at Rs 99 the figures were Rs 249.45 priced, Rs 9.99 beyond (main's judge fix: the design question is longer), rooms 260 and 259."""
+    assert round(FJ._worst_inr(2 * FJ.SECONDS) - FJ._pair_inr(), 2) == 11.8          # MOVED BY the dollar at Rs 117: it was 9.99 at Rs 99 (main's judge fix; 9.97 before it): the room the least set needs is Rs 306.60
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "run_bound", lambda: 307.0); row = rig.run(); ev = json.loads(row["evidence"]); mk = ev["marks"]
     assert row["status"] == "pass" and rig.n == 38 and rig.pn == 32 and ev["sized"] == "4 tops a film, 4 pro pairs, picking looks not bought" and ev["picking"] == "fail", (ev, rig.n, rig.pn)
-    assert mk["M6"] == "24/24 pro chosen, 12/12 orders agree" and mk["M8"] == "4/8 first-shown chosen (band 2-6)" and mk["M5"] == "0/8 (0 readable)" and mk["M7"] == "0/48 tops above flops", mk
+    assert mk["M6"] == "12/12 pairs to the pro, 0 to ours, 12/12 orders agree" and mk["M8"] == "4/8 first-shown chosen (band 2-6)" and mk["M5"] == "0/8 (0 readable)" and mk["M7"] == "0/48 tops above flops", mk
     assert {b for _a, b in rig.porder[:24:2]} == set(TOPS[:4]) and not [k for k in rig.calls if k not in set(TOPS) | {"-zkLyHzl030"} and not k.endswith(".mp4")], rig.porder[:4]
     p0 = rig.js["pairs"][0]; pairs_kept = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log") if r["message"].startswith("film judge: kept pair ")]
     assert len(pairs_kept) == 8 and pairs_kept[0] == f"film judge: kept pair 1: hit {p0['hit']}, flop {p0['flop']}: no single look was bought (picking's looks did not fit the room)", pairs_kept[:1]          # never 'void': nothing was asked
@@ -1029,25 +1037,31 @@ def test_a_run_that_costs_exactly_what_its_set_was_priced_at_ends_inside_a_room_
     rig = Rig(monkeypatch, tmp_path / "b"); core.store().rows("Feature_Ledger").clear(); monkeypatch.setattr(FJ, "run_bound", lambda: least + spare - 0.01); row = rig.run()
     assert json.loads(row["evidence"])["why"] == "money: the least set does not fit the room" and rig.n == 0 and rig.pn == 0
 
-def test_the_publish_gate_passes_a_new_film_chosen_in_three_of_ten_beside_five_named_tops():
-    """THE PUBLISH GATE's rule (help desk 3's ruling): a new film beside PUBLISH_TOPS named tops, each pair in both orders - n = 10 exactly. PASS = the new film
-    chosen in at least 3 of 10. At n = 10 a film as good as a top (p = 0.5) fails 5.5 in 100; a film like our rejected ones (p <= 0.1) passes about 7 in 100.
-    Fewer or more than 10 looks, or a look not read, is a hold - never a pass, never a fail."""
+def test_the_publish_gate_passes_a_new_film_that_wins_both_orders_beside_one_of_five_named_tops():
+    """THE PUBLISH GATE's rule, JUDGE FIX (19 Dec): a new film beside PUBLISH_TOPS named tops, each pair in both orders - n = 10 looks exactly, in pairs (the new
+    film shown first, then the top shown first). A pair is ONE decision: won only when the new film is chosen in BOTH orders; a split is the top's. PASS = at
+    least PUBLISH_PASS[0] = 1 of the 5 pairs won. k = 1, written before the run: a film as good as a top (each look a coin) wins a pair 1 time in 4 and passes
+    76 in 100 - at k = 2 only 37 in 100, so most films as good as the tops would be remade; a film like our rejected ones (chosen in at most 1 look in 10
+    whichever order) wins a pair 1 in 100 and passes at most 4.9 in 100 - below the old rule's 7. A judge that only ever picks the film shown first passes
+    NOTHING here (every pair a split); under the old rule (3 of 10 looks) it passed EVERY film (5 of 10). A look not read, or not 10 looks, is a hold."""
     from math import comb
     B = lambda n, p, ks: sum(comb(n, k) * p ** k * (1 - p) ** (n - k) for k in ks)
-    assert FJ.PUBLISH_TOPS == 5 and FJ.PUBLISH_PASS == (3, 10)
-    fails_good, passes_bad = B(10, 0.5, range(0, 3)), B(10, 0.1, range(3, 11))
-    assert fails_good == 56 / 1024 and round(100 * fails_good, 1) == 5.5 and round(100 * passes_bad, 1) == 7.0 and B(10, 0.05, range(3, 11)) < passes_bad
-    P = FJ.publish_choice
-    assert P(["ours"] * 3 + ["pro"] * 7) == ("pass", "3/10") and P(["pro"] * 8 + ["ours"] * 2) == ("fail", "2/10") and P(["pro"] * 10) == ("fail", "0/10") and P(["ours"] * 10) == ("pass", "10/10")
-    assert P(["ours"] * 9) == ("hold", "9 of 10 looks") and P(["ours"] * 9 + [None]) == ("hold", "9 of 10 looks") and P(["ours"] * 11) == ("hold", "11 of 10 looks") and P([]) == ("hold", "0 of 10 looks")
+    assert FJ.PUBLISH_TOPS == 5 and FJ.PUBLISH_PASS == (1, 5)
+    good, bad = B(5, 0.5 ** 2, range(1, 6)), B(5, 0.1 ** 2, range(1, 6))
+    assert round(100 * good) == 76 and round(100 * B(5, 0.5 ** 2, range(2, 6))) == 37 and round(100 * bad, 1) == 4.9 and bad < B(10, 0.1, range(3, 11))
+    P = FJ.publish_choice; W, L, S1, S2 = ["ours", "ours"], ["pro", "pro"], ["ours", "pro"], ["pro", "ours"]
+    assert P(W + L * 4) == ("pass", "1/5") and P(L * 4 + W) == ("pass", "1/5") and P(W * 5) == ("pass", "5/5") and P(L * 5) == ("fail", "0/5")
+    assert P(S1 * 5) == ("fail", "0/5") and P(S2 * 5) == ("fail", "0/5") and P(S1 + S2 + S1 + S2 + L) == ("fail", "0/5")          # splits are the tops': position alone passes nothing
+    assert P(["pro", "ours", "ours", "pro"] + L * 3) == ("fail", "0/5")          # two looks for ours, never both of ONE pair: no pair won
+    assert P(["ours"] * 3 + ["pro"] * 7) == ("pass", "1/5") and P(["ours"] * 9) == ("hold", "9 of 10 looks") and P(W * 4 + ["ours", None]) == ("hold", "9 of 10 looks")
+    assert P(["ours"] * 11) == ("hold", "11 of 10 looks") and P([]) == ("hold", "0 of 10 looks")
 
 def test_the_pair_looks_are_kept_and_the_publish_gates_word_on_each_rejected_film_is_a_record(monkeypatch, tmp_path):
     """Kept in the private run log, before the marks: a line a pair of a film of ours and a top (who was chosen in each order, and why), a line a pro pair (which
     of hit and flop in each order), and on the publish line of each REJECTED film of ours what the publish gate would say of it - its rows, and its choice
     beside the first five tops (10 looks). A record, never a mark. The line anyone can read names no film and holds no answer."""
     rig = Rig(monkeypatch, tmp_path); mine = [f"SH20261215{i:04d}" for i in range(3)]; p0 = rig.js["pairs"][0]; seen = []; real = FJ.log
-    for t in TOPS[:3]: rig.pscript[(mine[1] + ".mp4", t)] = "first"; rig.pscript[(t, mine[1] + ".mp4")] = "second"          # our second film is chosen over three tops in both orders: 6 of 10
+    for t in TOPS[:3]: rig.pscript[(mine[1] + ".mp4", t)] = "first"; rig.pscript[(t, mine[1] + ".mp4")] = "second"          # our second film is chosen over three tops in both orders: 3 of 5 pairs
     rig.pscript[(TOPS[5], mine[2] + ".mp4")] = None; rig.pscript[(p0["flop"], p0["hit"])] = "first"
     monkeypatch.setattr(FJ, "log", lambda msg, level="INFO", episode=None, public=None: seen.append((str(msg), public)) or real(msg, level, episode, public))
     rig.run(); kept = [(m, pub) for m, pub in seen if m.startswith("film judge: kept ")]; line = lambda start: [m for m, _ in kept if m.startswith("film judge: kept " + start)]
@@ -1056,7 +1070,7 @@ def test_the_pair_looks_are_kept_and_the_publish_gates_word_on_each_rejected_fil
     assert line(f"versus {mine[1]} beside {TOPS[2]}: ")[0].endswith("ours first: ours chosen; the pro first: ours chosen; why: p | p") and line(f"versus {mine[2]} beside {TOPS[5]}: ")[0].endswith("ours first: the pro chosen; the pro first: void; why: p | void")
     assert line("position pair 1: ") == [f"film judge: kept position pair 1: hit {p0['hit']} first: the hit chosen; flop {p0['flop']} first: the flop chosen; why: p | p"] and len(line("position pair ")) == 8
     gate = lambda i: line(f"ours {mine[i]} at the publish gate (a record, never a mark): ")[0].split("): ")[1]
-    assert gate(0) == "its rows would pass; beside 5 tops it was chosen in 0/10: would fail" and gate(1) == "its rows would pass; beside 5 tops it was chosen in 6/10: would pass" and gate(2) == "its rows would pass; beside 5 tops it was chosen in 0/10: would fail", (gate(0), gate(1), gate(2))
+    assert gate(0) == "its rows would pass; beside 5 tops it won both orders in 0/5 pairs: would fail" and gate(1) == "its rows would pass; beside 5 tops it won both orders in 3/5 pairs: would pass" and gate(2) == "its rows would pass; beside 5 tops it won both orders in 0/5 pairs: would fail", (gate(0), gate(1), gate(2))
     S_ = _S6(versus=[PRO] * 4); S_["ours"] = {"SH0": {"m": {"fade": False}, "a": [FJ._clean(_ans(5))] * 2}}
     S_["versus"] = [("SH0", f"top{i}", ls) for i, (_o, _p, ls) in enumerate(S_["versus"])]          # only 4 tops beside it (the least set): 8 looks are not the publish gate's 10
     assert [l for _k, l in FJ.kept(S_) if "publish gate" in l] == ["film judge: kept ours SH0 at the publish gate (a record, never a mark): its rows would pass; beside 5 tops 8 of 10 looks were read: would hold"]
