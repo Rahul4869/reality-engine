@@ -1548,6 +1548,47 @@ def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
     if brk: LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
     return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
 
+_NO_MEND = ("time", "paused", "topic_void", "topic_gate")       # JOB 34 fault 4: stops a rewrite of the text cannot mend (the clock, his pause, the topic itself)
+
+def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
+    """JOB 34 fault 4 (REPORT_JOB_34, FOR THE DESK 1): since T10 (job 26) the free check holds a script with a TEXT fault before any voice, so the QC
+    mend of 15 Dec ("quality is made in") never reached it and a Short one rewrite could mend was thrown away (its five tests were green only with the
+    check set aside). Now a text hold of the free check is mended THERE, before the voice: the same writer, the same brief, the gate mend's prompt,
+    switch (SHORT_GATE_MEND_ON) and Cost_Log mark (GATE_MEND), told the check's own words; each rewrite is checked free again (and by the topic gate)
+    before anything else is paid - only the rewrite is paid while the text fails. At most GATE_MEND_TRIES rewrites a Short in a run (`spent`, the
+    run's own list, shared by both free stops). The money door is the gate mend's: the rewrite plus the Short's whole road still to buy. Never tried:
+    a time, pause or topic stop, a hold that includes short_contract (a process check). Returns (sc, held): the newest script, what still holds it."""
+    def why(h): return [f for f, _ in h]
+    if not held or held[0][0] in _NO_MEND or "short_contract" in why(held) or not S("SHORT_GATE_MEND_ON", bool): return sc, held
+    from whatifs import governor as G, costguard as CG, push as PU, shorthook as SHH
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    while held and len(spent) < GATE_MEND_TRIES and held[0][0] not in _NO_MEND and "short_contract" not in why(held):
+        i = len(spent) + 1; est = S("SHORT_VARIANT_EST_INR", float) + sum(l["inr"] for l in CG.lines("short", fmt=fmt))
+        ok, w = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: held by a free check ({', '.join(why(held))}); not mended - the month's money refused the mend (Rs {est:.0f} with the road after it; {w})", "WARN", ep); break
+        spent.append(i)
+        said = "\n".join(f"- {f}: {' '.join(str(e).split())[:600]}" for f, e in held)
+        system, base = _brief_of(ep, fmt, arch, topic)
+        try:
+            with cost_mark(GATE_MEND):
+                fx = ask("short_writer", system, base + f"A FREE CHECK HELD THIS SHORT BEFORE ITS VOICE (mend {i} of {GATE_MEND_TRIES}). REWRITE it: keep the idea and everything that works, "
+                         "and repair EXACTLY what each failed check says:\n" + said + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_gate_mend", max_tokens=FMT.short_tokens(fmt))
+            fx = _carried(sc, fx)                                     # K4: what the writer was not asked to change is never lost
+            if valid(fx, fmt):
+                log(f"Short {ep}: held by a free check ({', '.join(why(held))}); the mend had not the shape asked for ({', '.join(valid(fx, fmt))[:120]})", "WARN", ep); break
+        except Exception as e:
+            log(f"Short {ep}: held by a free check ({', '.join(why(held))}); its mend failed ({scrub(e)[:120]})", "WARN", ep); break
+        sc2 = dict(fx)
+        for k_ in ("day", "title_form"):
+            if sc.get(k_): sc2[k_] = sc[k_]
+        was = why(held); sc = sc2
+        held = SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic)
+        log(f"Short {ep}: held by a free check before its voice ({', '.join(was)}), so the writer mended exactly that (try {i} of {GATE_MEND_TRIES}) and the free checks ran again -> "
+            + ("passed" if not held else "held: " + "; ".join(f"{f}: {' '.join(str(e).split())[:90]}" for f, e in held[:4])), episode=ep)
+    return sc, held
+
 def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
     tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
@@ -1754,11 +1795,15 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
                   ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk), measure=m_write, topic=fmt))
             from whatifs import shorthook as SHH
-            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch), rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing
+            fm_ = []                                                 # JOB 34 fault 4: the free mend's tries of this Short in this run
+            sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4: a text fault is mended here, before any voice
+            stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing but its mend
             if stop: return stop
             sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
-            stop = _free_stop(SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
+            sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
             if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
             if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))

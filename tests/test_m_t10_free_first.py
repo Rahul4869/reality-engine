@@ -13,6 +13,18 @@ def _faulty(sc):
     return out
 
 
+def _mend_faulty(monkeypatch):
+    """JOB 34 fault 4: a text fault of the free check is now mended before the voice (shorts2._free_mend); here the writer's mend keeps the fault,
+    so the Short is still held - and nothing but the mend's text calls (Cost_Log rows marked short_gate_mend) is paid."""
+    import json
+    from whatifs import fakes as FK
+    real = FK.fake_reply
+    monkeypatch.setattr(FK, "fake_reply", lambda key, prompt: json.dumps(_faulty(json.loads(real(key, prompt)))) if key == "short_gate_mend" else real(key, prompt))
+
+
+def _only_mend_paid(ep): return all("short_gate_mend" in " ".join(str(v) for v in r.values()) for r in _paid(ep))
+
+
 @pytest.fixture
 def road(setting, monkeypatch):
     """A Short's run up to its first money, with every paid step after the writer spied (each records its name and stops the test)."""
@@ -32,15 +44,16 @@ def _paid(ep): return [r for r in core.store().rows("Cost_Log") if r.get("episod
 
 def test_a_script_failing_a_free_check_buys_no_before_spend_score(road, monkeypatch):
     real = SH.write
-    monkeypatch.setattr(SH, "write", lambda *a, **k: _faulty(real(*a, **k)))
+    monkeypatch.setattr(SH, "write", lambda *a, **k: _faulty(real(*a, **k))); _mend_faulty(monkeypatch)      # JOB 34 fault 4: the mend keeps the fault
     out = SH.run(force=True, publish=False, now=core.now_utc())
     row = _row()
     assert road == [] and out.get("held") and "short_plain" in out["failed"], (road, out)          # no score, no tags, no voice
-    assert row["status"].startswith("HELD (") and "short_plain" in row["status"] and _paid(row["id"]) == [], row
+    assert row["status"].startswith("HELD (") and "short_plain" in row["status"] and _only_mend_paid(row["id"]), row      # JOB 34 fault 4: was == [] - now only the text mend is paid
 
 
 def test_a_short_whose_text_checks_fail_after_before_spend_buys_no_voice(road, monkeypatch):
     monkeypatch.setattr(SHH, "before_spend", lambda sc, fmt, ep, hist, rec, wait=None: road.append("score") or _faulty(sc))      # its rewrite breaks a check
+    _mend_faulty(monkeypatch)                                                                                     # JOB 34 fault 4: the mend keeps the fault
     out = SH.run(force=True, publish=False, now=core.now_utc())
     row = _row()
     assert road == ["score"] and out.get("held") and "short_plain" in out["failed"], (road, out)   # scored; then neither the tags nor the voice
