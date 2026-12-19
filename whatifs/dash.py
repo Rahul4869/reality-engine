@@ -235,7 +235,9 @@ def _judge_line():
     never disagree): ready = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
     checked yet, the check did not pass, the judge changed since its check, a pass that left no numbers) and what that means for him. '' while
     stage 1 is off (STAGE1_FORM_D_ON) and when the record cannot be read just now (no claim either way). Never a number that is not on the row; the
-    row's own codes never reach his page."""
+    row's own codes never reach his page. JOB 34 Z5 (the desk on 19 Dec 2026; the door of job 33 is M1, M2, M3, M4, M6 and M7): the two numbers are
+    THE DOOR's - M7, the tops above the known flops. PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's
+    own evidence key "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it."""
     if not S("STAGE1_FORM_D_ON", bool): return ""
     from whatifs import publicdoor as PD
     try:
@@ -248,11 +250,14 @@ def _judge_line():
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
     if str(r.get("status") or "").strip().lower() != "pass": return not_yet.format(f"its check on {day} did not pass")
     if not ready: return not_yet.format(f"the judge has changed since its check on {day}")
-    try: marks = json.loads(r.get("evidence") or "{}").get("marks") or {}
-    except (ValueError, AttributeError): marks = {}
-    m = re.match(r"\s*(\d+)/(\d+)", str(marks.get("M5") or "") if isinstance(marks, dict) else "")
+    try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
+    except (ValueError, AttributeError): ev, marks = {}, {}
+    num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")
+    m = num("M7")                                                                  # THE DOOR's own number (job 33): the tops above the known flops
     if not m: return not_yet.format(f"its check on {day} left no numbers to read")
-    return f"Film judge: checked on {day}: it ranked {m.group(1)} of {m.group(2)} top Shorts above the weaker Shorts of their own channels and failed every film of ours you turned down."
+    line = f"Film judge: checked on {day}: it placed the top Shorts above the known flops in {m.group(1)} of {m.group(2)} comparisons and failed every film of ours you turned down."
+    p = num("M5") if ev.get("picking") == "pass" else None                         # picking is claimed only on the row's own word, with the row's own numbers
+    return line + (f" It also ranked {p.group(1)} of {p.group(2)} top Shorts above the weaker Shorts of their own channels." if p else "")
 
 def _whole_line():
     """PART B C10; THIRD PR T2 (the desk's ruling 1, 12 Dec 2026): the whole-story line under the month's money, read from cell WHOLE_CARRIED (formats.whole_carried

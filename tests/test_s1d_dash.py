@@ -1,13 +1,17 @@
 """STAGE 1 D11 - THE FILM JUDGE'S LINE on the dashboard (whatifs/dash.py: _judge_line, on the Videos card): what the judge's last check found, read
 from THE ROW the check writes on Feature_Ledger (stage public_door, feature judge_calibrated, episode_id JUDGE-<form>) - never a number that is not on
-the row, never "posted only if it passes". Fake mode, no keys, no network."""
+the row, never "posted only if it passes". Fake mode, no keys, no network.
+JOB 34 Z5 (the desk on 19 Dec 2026, after job 33): the door is M1, M2, M3, M4, M6 and M7. On a pass the line says THE DOOR's sentence, from M7 (the tops
+above the known flops, k of n comparisons). It claims PICKING (M5: a channel's hit above the same channel's flop) only when the row's own evidence key
+"picking" is "pass" - never from M5's numbers alone."""
 import html, json, pathlib, shutil, subprocess, pytest
 from whatifs import core, dash as DS
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CHECKED = "Film judge: checked on {date}: it ranked {k} of {n} top Shorts above the weaker Shorts of their own channels and failed every film of ours you turned down."
+CHECKED = "Film judge: checked on {date}: it placed the top Shorts above the known flops in {k} of {n} comparisons and failed every film of ours you turned down."
+PICKING = " It also ranked {k} of {n} top Shorts above the weaker Shorts of their own channels."
 NOT_YET = "Film judge: not yet trusted ({why}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
-MARKS = {"M1": "6/6", "M2": "3/3", "M3": "9/10 planted, 10/10 clean", "M4": "6/6 tops, 4/4 figure, 1/1 design", "M5": "7/8 (8 readable)", "M6": "18/18 order, 10/10 agree"}
+MARKS = {"M1": "6/6", "M2": "3/3", "M3": "9/10 planted, 10/10 clean", "M4": "6/6 tops, 4/4 figure, 1/1 design", "M5": "7/8 (8 readable)", "M6": "18/18 order, 10/10 agree", "M7": "44/48 tops above flops"}
 
 
 def _row(ts, status, marks=MARKS, form="D", feature="judge_calibrated", stage="public_door", **ev):
@@ -19,11 +23,11 @@ def _row(ts, status, marks=MARKS, form="D", feature="judge_calibrated", stage="p
 
 def test_the_line_says_checked_with_its_numbers(setting, tmp_path):
     setting("STAGE1_FORM_D_ON", "TRUE"); _row("2026-12-19T10:30:00Z", "pass")
-    want = CHECKED.format(date="19 Dec", k=7, n=8)
+    want = CHECKED.format(date="19 Dec", k=44, n=48)
     assert DS._judge_line() == want and DS._videos()["judge"] == want
     snap = json.loads(json.dumps(DS.build_snapshot())); assert snap["videos"]["judge"] == want and DS.unsourced(snap) == []
-    _row("2026-12-20T20:00:00Z", "pass", marks=dict(MARKS, M5="8/8 (8 readable)"))                       # the NEWEST row speaks; its day is his day (20:00 UTC is the 21st in India)
-    assert DS._judge_line() == CHECKED.format(date="21 Dec", k=8, n=8)
+    _row("2026-12-20T20:00:00Z", "pass", marks=dict(MARKS, M7="46/48 tops above flops"))                # the NEWEST row speaks; its day is his day (20:00 UTC is the 21st in India)
+    assert DS._judge_line() == CHECKED.format(date="21 Dec", k=46, n=48)
     setting("STAGE1_FORM_D_ON", "FALSE"); assert DS._judge_line() == "" and DS._videos()["judge"] == ""      # stage 1 off: no line, the page as before
     src = (ROOT / "whatifs" / "dash.py").read_text(encoding="utf-8"); assert "only if it passes" not in src and "only if it passes" not in want
     if not shutil.which("node"): pytest.skip("node not installed")
@@ -43,16 +47,33 @@ def test_the_line_says_not_yet_and_why(setting, monkeypatch):
     assert DS._judge_line() == NOT_YET.format(why="it has not been checked yet")                        # another form's row, another feature's, another stage's: not this judge's check
     _row("2026-12-19T10:40:00Z", "fail", why="M5: 6/8"); failed = NOT_YET.format(why="its check on 19 Dec did not pass")
     assert DS._judge_line() == failed and DS._videos()["judge"] == failed and "M5" not in failed       # plain words: the row's own code never reaches his page
-    _row("2026-12-19T11:00:00Z", "pass"); assert DS._judge_line().startswith("Film judge: checked on 19 Dec: it ranked 7 of 8 ")
+    _row("2026-12-19T11:00:00Z", "pass"); assert DS._judge_line() == CHECKED.format(date="19 Dec", k=44, n=48)
     _row("2026-12-19T12:00:00Z", "fail"); assert DS._judge_line() == failed                              # a later check that failed: the earlier pass no longer stands
     _row("2026-12-19T13:00:00Z", "pass", marks={"M1": "6/6"})                                            # a pass whose numbers are not on the row: no number is made up
     assert DS._judge_line() == NOT_YET.format(why="its check on 19 Dec left no numbers to read")
-    _row("2026-12-19T14:00:00Z", "PASS "); assert DS._judge_line().startswith("Film judge: checked on 19 Dec: it ranked 7 of 8 ")      # D12: a status is read as the DOOR reads it (case and spaces aside) - the page and the door never disagree
+    _row("2026-12-19T13:30:00Z", "pass", marks={k: v for k, v in MARKS.items() if k != "M7"}, picking="pass")      # JOB 34 Z5: the door's own number (M7) is not on the row - M5's is never said in its place
+    assert DS._judge_line() == NOT_YET.format(why="its check on 19 Dec left no numbers to read")
+    _row("2026-12-19T14:00:00Z", "PASS "); assert DS._judge_line() == CHECKED.format(date="19 Dec", k=44, n=48)      # D12: a status is read as the DOOR reads it (case and spaces aside) - the page and the door never disagree
     from whatifs import publicdoor as PD                                                                # D12: the page asks the door's own question - a pass counts for the judge as it is NOW
     assert PD.judge_ready("D")[0] is True
     monkeypatch.setattr(PD, "_judge_version", lambda: "a-newer-judge"); assert PD.judge_ready("D")[0] is False
     changed = NOT_YET.format(why="the judge has changed since its check on 19 Dec"); assert DS._judge_line() == changed and DS._videos()["judge"] == changed
-    _row("2026-12-21T05:00:00Z", "pass", version="a-newer-judge"); assert DS._judge_line().startswith("Film judge: checked on 21 Dec: it ranked 7 of 8 ")
+    _row("2026-12-21T05:00:00Z", "pass", version="a-newer-judge"); assert DS._judge_line() == CHECKED.format(date="21 Dec", k=44, n=48)
     def boom(tab): raise RuntimeError("the Sheet did not answer")
     monkeypatch.setattr(core.store(), "rows", boom)
     assert DS._judge_line() == ""                                                                        # the record could not be read: no claim either way, and the page still draws
+
+
+def test_picking_is_claimed_only_when_the_row_itself_says_pass(setting):
+    """JOB 34 Z5: 'ranked k of n ... their own channels' is PICKING (M5). The door does not read it (job 33), so the line says it only when the row's
+    evidence key "picking" is "pass" - not when the key is absent, "fail" or any other word, whatever M5's own numbers read; and never a number that
+    is not on the row."""
+    setting("STAGE1_FORM_D_ON", "TRUE"); door = CHECKED.format(date="19 Dec", k=44, n=48)
+    _row("2026-12-19T10:00:00Z", "pass", marks=dict(MARKS, M5="8/8 (8 readable)")); assert DS._judge_line() == door          # no key on the row: no claim, although M5 reads 8 of 8
+    for i, word in enumerate(("fail", "", "PASS", "yes", None, True)):
+        _row(f"2026-12-19T10:{10 + i}:00Z", "pass", marks=dict(MARKS, M5="8/8 (8 readable)"), picking=word)
+        line = DS._judge_line(); assert line == door and "their own channels" not in line and "ranked" not in line, (word, line)
+    _row("2026-12-19T11:00:00Z", "pass", picking="pass"); both = door + PICKING.format(k=7, n=8)
+    assert DS._judge_line() == both and DS._videos()["judge"] == both                                     # the row says pass: the door's sentence, then picking with the row's own two numbers
+    _row("2026-12-19T11:10:00Z", "pass", marks={k: v for k, v in MARKS.items() if k != "M5"}, picking="pass"); assert DS._judge_line() == door      # pass, but no numbers of it on the row: none is made up
+    _row("2026-12-19T11:20:00Z", "fail", picking="pass"); assert "their own channels" not in DS._judge_line() and "not yet trusted" in DS._judge_line()      # the door failed: nothing is claimed
