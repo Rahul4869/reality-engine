@@ -120,13 +120,29 @@ def test_a_card_passes_at_the_mark_in_both_runs_and_above_the_rejected_line(monk
     assert TG.judge("p7", "", "short", title=TITLE)[0] == "pass"
 
 
-def test_before_it_is_proven_only_step_0_sieves_and_nothing_is_paid(monkeypatch):
+ROBLOX = "Your Roblox house floods."
+
+
+def _words(): return [r for r in core.store().rows("Feature_Ledger") if r.get("stage") == TG.STAGE and r.get("feature") == TG.VERDICT]
+
+
+def test_before_it_is_proven_it_holds_nothing_passes_nothing_and_only_writes_its_word(monkeypatch):
+    """JOB 34 Z7 (the desk, 19 Dec 2026): ADVISORY UNTIL PROVEN. Until a proving run has passed the gate holds nothing and passes nothing: what its
+    free step 0 would say is written once as its word (status "advice"), and no row says pass or fail. (Before Z7 this test, then named
+    ..._only_step_0_sieves_and_nothing_is_paid, pinned that step 0 alone held a line while the gate was not proven.)"""
     monkeypatch.setattr(TG, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("an unproven judge is never paid")))
-    assert TG.judge("p", LINE, "short", title=TITLE) == ("pass", TG.UNPROVEN)
-    assert TG.judge("p", "Your Roblox house floods.", "short", title=TITLE)[0] == "fail"
+    assert TG.ADVICE not in ("pass", "fail", "void")
+    assert TG.judge("p", LINE, "short", title=TITLE) == (TG.ADVICE, TG.UNPROVEN) and _words() == []                  # nothing to say: no row, and no pass
+    w0 = TG.step0(TITLE, ROBLOX, "p")[0]; st, why = TG.judge("p", ROBLOX, "short", title=TITLE)
+    assert w0 == "our stay-away list: Roblox" and st == TG.ADVICE and w0 in why and "not proven" in why, (w0, st, why)   # it would hold it; it holds nothing
+    r = _words(); ev = json.loads(r[0]["evidence"])
+    assert [x["status"] for x in r] == [TG.ADVICE] and ev["why"] == w0 and ev["step"] == 0 and ev["version"] == TG.version(), r
+    assert TG.judge("p", ROBLOX, "short", title=TITLE)[0] == TG.ADVICE and len(_words()) == 1                         # the same card, the same word: written once
     _calib("fail")
-    assert TG.judge("p", LINE, "short", title=TITLE) == ("pass", TG.UNPROVEN) and not TG.proven()
-    assert TG.bank("short") == [] and not [r for r in core.store().rows("Feature_Ledger") if r.get("feature") == TG.VERDICT and r.get("status") == "pass"]      # below the mark no topic is banked
+    assert TG.judge("p", LINE, "short", title=TITLE) == (TG.ADVICE, TG.UNPROVEN) and not TG.proven()                  # checked and not passed: still advisory
+    assert TG.bank("short") == [] and not [x for x in _words() if x.get("status") in ("pass", "fail")]                # nothing passed, nothing failed, nothing banked
+    _calib("pass"); _model(monkeypatch)
+    assert TG.judge("p", ROBLOX, "short", title=TITLE) == ("fail", w0) and _words()[-1]["status"] == "fail"           # proven: step 0 holds, as it was built
 
 
 def test_ready_is_a_pass_of_the_current_version():
@@ -198,19 +214,29 @@ def test_only_scores_are_stored(monkeypatch):
 
 
 def test_the_proving_run_asks_the_money_door_and_stops_at_its_bound(monkeypatch):
-    from whatifs import governor as G
+    """JOB 34 Z7: the bound is the money door's (filmjudge.run_bound: the proving run's ruled most, or what the growth room has left) - the gate has no
+    bound of its own (its Rs 150 constant went)."""
+    from whatifs import governor as G, filmjudge as FJ
+    assert not hasattr(TG, "CALIB_MOST_INR")
+    most = FJ.run_bound(); assert 0 < most <= FJ.CALIB_MOST_INR
     fetch = _world(monkeypatch); real_score = TG._score; asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (asked.append((est, kind)), (False, "no room"))[1])
     monkeypatch.setattr(TG, "_score", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call after the door said no")))
     row = TG.calibrate(fetch=fetch)
-    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == [(TG.CALIB_MOST_INR, "extra")]
+    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == [(most, "extra")]
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "room")); monkeypatch.setattr(TG, "_score", real_score)
     fetch = _world(monkeypatch); n = []
     real = TG._ask
     monkeypatch.setattr(TG, "_ask", lambda cards, run, episode=None: (n.append(1), real(cards, run, episode))[1])
     monkeypatch.setattr(TG, "_spent_inr", lambda: 40.0)                                           # each call measured at Rs 40
     row = TG.calibrate(fetch=fetch)
-    assert row["status"] == "fail" and "bound" in json.loads(row["evidence"])["why"] and len(n) * 40.0 <= TG.CALIB_MOST_INR < (len(n) + 1) * 40.0
+    assert row["status"] == "fail" and "bound" in json.loads(row["evidence"])["why"] and len(n) * 40.0 <= most < (len(n) + 1) * 40.0
+    monkeypatch.setattr(FJ, "run_bound", lambda: 90.0); asked.clear()                             # the growth room has Rs 90 left: that is asked, and the run stops inside it
+    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (asked.append((est, kind)), (True, "room"))[1])
+    n.clear(); row = TG.calibrate(fetch=fetch)
+    assert asked == [(90.0, "extra")] and len(n) == 2 and row["status"] == "fail" and "Rs 90" in json.loads(row["evidence"])["why"], (asked, len(n), row)
+    monkeypatch.setattr(FJ, "run_bound", lambda: 0.0); n.clear(); asked.clear(); row = TG.calibrate(fetch=fetch)
+    assert n == [] and asked == [] and row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"]      # no room at all: no call is made
 
 
 def test_with_fewer_than_twelve_pairs_to_read_nothing_is_paid(monkeypatch):
@@ -248,7 +274,8 @@ def test_the_pick_takes_only_what_the_gate_passed_once_it_is_proven(monkeypatch,
     from whatifs import shorts2 as SH
     _bench("your roblox house floods", "the ocean leaves", "the moon falls")
     monkeypatch.setattr(TG, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("an unproven judge is never paid")))
-    assert SH.pick_topic()["premise"] == "the ocean leaves"                                        # never proven: step 0 alone sieves, free (D5)
+    assert SH.pick_topic()["premise"] == "your roblox house floods"                                # JOB 34 Z7: never proven - the gate holds nothing, the bench's own order picks
+    assert [r["status"] for r in _words()] == [TG.ADVICE] and SH.pick_topic()["premise"] == "your roblox house floods" and len(_words()) == 1      # its word, once
     _calib("pass"); calls = _model(monkeypatch, score=lambda c: 3 if "moon" in c["first20"] else 7)
     t = SH.pick_topic()
     assert t["premise"] == "the ocean leaves" and len(calls) == TG.RUNS                            # the stay-away topic fell at step 0 (free); the next was judged, topic only
@@ -300,7 +327,12 @@ def test_before_it_is_proven_the_voice_step_is_as_it_was(monkeypatch):
     from whatifs import shorthook as SHH
     monkeypatch.setattr(SHH, "free_text", lambda *a, **k: []); monkeypatch.setattr(TG, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("never paid")))
     assert TG.voice_guard(LINE, "SHX1") is None and SHH.pre_voice(_sc(LINE), "A", "SHX1", (), "", {"premise": "p"})
-    with pytest.raises(SHH.FreeHeld): SHH.pre_voice(_sc("Your Roblox house floods."), "A", "SHX1", (), "", {"premise": "p"})      # step 0 sieves from stage 1
+    sc = _sc(ROBLOX)                                                                               # JOB 34 Z7: not proven - nothing is held before the voice; its word is written
+    assert SHH.topic_held(sc, "SHX1", {"premise": "p"}) == [] and SHH.pre_voice(sc, "A", "SHX1", (), "", {"premise": "p"}) is sc
+    r = _words(); assert [x["status"] for x in r] == [TG.ADVICE] and json.loads(r[0]["evidence"])["episode"] == "SHX1", r
+    _calib("pass"); _model(monkeypatch)
+    with pytest.raises(SHH.FreeHeld) as e: SHH.pre_voice(sc, "A", "SHX1", (), "", {"premise": "p"})      # proven: step 0 holds the same line before its voice
+    assert "topic_gate" in str(e.value) and "Roblox" in str(e.value)
 
 
 # ---- the door, the cost, the workflow, the spacing ---------------------------------------------------------------------------------------

@@ -115,11 +115,12 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
 def topic_held(sc, ep, topic=None, kind="short"):
     """JOB 30 E9 (D-TG): [] = the topic gate lets this first line be voiced; else [("topic_gate", why)] - it failed, the script is held - or
     [("topic_void", why)] - no verdict could be had, and nothing is voiced unjudged. Step 0 is free; the model half is paid once for a card
-    (topicgate.judge keeps its fingerprint) and only once the gate is proven."""
+    (topicgate.judge keeps its fingerprint) and only once the gate is proven. JOB 34 Z7: until it is proven the gate holds nothing - its word
+    (topicgate.ADVICE) is written by the judge and the answer here is []."""
     from whatifs import topicgate as TPG
     t = topic if isinstance(topic, dict) else {"premise": str(topic or "")}
     st, why = TPG.judge(str(t.get("premise") or sc.get("title") or ""), _first(sc), kind, title=str(sc.get("title") or ""), family=str(t.get("family") or sc.get("family") or ""), episode=ep)
-    return [] if st == "pass" else [("topic_gate" if st == "fail" else "topic_void", str(why)[:300])]
+    return [] if st in ("pass", TPG.ADVICE) else [("topic_gate" if st == "fail" else "topic_void", str(why)[:300])]
 
 
 def pre_voice(sc, fmt, ep, hist=(), arch="", topic=None):
