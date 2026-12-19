@@ -91,3 +91,91 @@ def test_j7_a_frozen_second_a_new_clip_cannot_mend_keeps_the_hold_as_before():
     for at in ("9.5", "11.2"):                                                   # a code-moved still, the free loop
         assert SH._file_redo({"failed": [("short_moving", FROZEN.format(at))]}, None, PLAN) == {}, at
     assert SH._file_redo({"failed": [("short_moving", FROZEN.format("3")), ("short_sound", "late")]}, None, PLAN) == {}      # another fault: held, nothing bought (as before)
+
+
+# ---- J7 (rest): the faults of the finished file the CODE can mend are mended with every paid picture and clip kept (Rs 0) -------------------------
+import os
+
+import numpy as np
+
+from whatifs import media as MD, shortab as AB
+
+DARK = "frame 1 is too dark or too flat for a phone in daylight: mean grey {} (at least 70), spread 40 (at least {})"
+FADES = "the first fifth of a second is only -40 dBFS loud (at least -30): it fades in"
+
+def test_j7_each_fault_the_code_can_mend_names_its_knob_and_the_rest_is_left_whole(setting):
+    fix = lambda *f: SH._code_fix({"failed": list(f)}, {})
+    assert fix(("short_first", DARK.format(66, 20))) == ({"lift": round(SH.first_floor({"luma_min": 70}) - 66 + 0.6, 1)}, [])      # to the judge's own floor + margin
+    assert fix(("short_first", DARK.format(66, 50)))[0] == {} and fix(("short_first", DARK.format(20, 20)))[0] == {}      # flat: a lift cannot mend it; too dark to lift
+    assert fix(("short_sound", FADES + "; the first second clips (0.2 dBFS); the Short is -20 LUFS loud, outside -16 to -12 (recorded, no hold)"))[0] == {"head_db": 11.0, "gain_db": -1.7}
+    assert fix(("short_sound", FADES + "; the guide's first word starts at 1.8 s (inside 1 s)"))[0] == {}      # a late word: not mended by code
+    lo, hi = AB.BED_UNDER; under = SH.S("SHORT_BED_UNDER_DB", float)
+    assert fix(("short_bed", f"the bed is 3 dB under the voice (from {lo:g} to {hi:g} dB)"))[0] == {"bed_under": round(under + under - 3, 1)}
+    assert fix(("short_bed", "an accent on 3 of 5 scene changes (every one)"))[0] == {}
+    k = fix(("short_type", "the captions are 3.5% of the frame height (at least 4%); the font named Anton, as libass drew it here: capitals 0.5 of the font size, a letter 30 wide"))[0]
+    assert k == {"type_k": round(4 / 3.5 * 1.08, 3)}, k
+    assert fix(("short_type", "its caption font was missing when it was drawn, so its words are in a stand-in font"))[0] == {}
+    knobs, left = fix(("short_bed", f"the bed is 30 dB under the voice (from {lo:g} to {hi:g} dB)"), ("short_stranger", "x"))
+    assert set(knobs) == {"bed_under"} and left == [("short_stranger", "x")]
+
+def _on_disk(wd, pl):
+    os.makedirs(wd, exist_ok=True)
+    for s in pl["shots"]:
+        if s["src"] not in ("same", "loop"): open(os.path.join(wd, f"c{s['i']}.mp4"), "wb").close()
+
+def test_j7_a_hold_only_for_faults_the_code_mends_is_made_again_from_its_paid_clips_paying_only_its_second_look(tmp_path, monkeypatch, setting):
+    pl = {"shots": [dict(s) for s in PLAN["shots"]], "seconds": 12}; wd = str(tmp_path / "w"); _on_disk(wd, pl)
+    gf = {"ok": False, "failed": [("short_first", DARK.format(66, 20)), ("short_bed", f"the bed is 3 dB under the voice (from {AB.BED_UNDER[0]:g} to {AB.BED_UNDER[1]:g} dB)")]}
+    seen, asked = [], []
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "time_left_min", lambda: None)
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(SH, "make", lambda sc, v, pl_, ep, wd_, brk=False, redo=None: (seen.append((redo, dict(pl_.get("mend") or {}))), {"path": "m.mp4"})[1])
+    from whatifs import stranger as STRG
+    assert SH._file_mend({}, {}, pl, "SHJ7A", wd, False, gf, None, "A") == {"path": "m.mp4"}
+    assert seen == [({}, {"lift": SH._code_fix(gf, {})[0]["lift"], "bed_under": SH._code_fix(gf, {})[0]["bed_under"]})], seen      # nothing made again, the knobs on the plan
+    assert asked == [STRG.inr(12.0)], asked                                                            # the money door: its second look alone
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); os.remove(os.path.join(wd, "c3.mp4"))
+    assert SH._file_mend({}, {}, pl, "SHJ7B", wd, False, gf, None, "A") is None and len(seen) == 1      # a paid clip not on disk: a make would buy it - held as before
+
+def test_j7_scenes_to_remake_and_a_bed_miss_are_mended_in_one_make(tmp_path, monkeypatch, setting):
+    pl = {"shots": [{"i": 0, "src": "picture", "scene": 0, "picture": "a", "start": 0, "end": 4}, {"i": 1, "src": "picture", "scene": 1, "picture": "b", "start": 4, "end": 8}], "seconds": 8}
+    gf = {"ok": False, "failed": [("short_stranger", "x"), ("short_bed", f"the bed is 30 dB under the voice (from {AB.BED_UNDER[0]:g} to {AB.BED_UNDER[1]:g} dB)")]}
+    seen = []
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "time_left_min", lambda: None); monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, ""))
+    monkeypatch.setattr(SH, "make", lambda sc, v, pl_, ep, wd_, brk=False, redo=None: (seen.append((redo, set(pl_.get("mend") or {}))), {"path": "m.mp4"})[1])
+    assert SH._file_mend({}, {}, pl, "SHJ7C", str(tmp_path), False, gf, {"answer": {"mismatch": [2], "defects": []}}, "A") == {"path": "m.mp4"}
+    assert seen == [({1: SH.PICTURE_NOT_SHOWN.format(picture="b")}, {"bed_under"})], seen
+    gf2 = {"ok": False, "failed": [("short_stranger", "x"), ("short_bed", "an accent on 3 of 5 scene changes (every one)")]}
+    monkeypatch.setattr(SH, "_FILE_MENDED", set())
+    assert SH._file_mend({}, {}, pl, "SHJ7D", str(tmp_path), False, gf2, {"answer": {"mismatch": [2], "defects": []}}, "A") is None and len(seen) == 1      # a fault nobody mends: held as before
+
+def test_j7_the_lift_raises_frame_one_on_the_made_file_and_buys_nothing(tmp_path, monkeypatch, setting):
+    on(setting); ep = "SHJ7LIFT"
+    made, pl, m = _make(tmp_path, monkeypatch, ep, 100)
+    before = SEAT.light_of(m["path"])["luma"]
+    monkeypatch.setattr(MD, "still", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a picture bought")))
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a clip bought")))
+    pl["mend"] = {"lift": 20.0}
+    from tests.test_pr14_short_pictures import film
+    sc = film(); wd = os.path.dirname(m["path"]); v = SH.voice(sc, ep, wd)
+    m2 = SH.make(sc, v, pl, ep, wd, redo={})
+    after = SEAT.light_of(m2["path"])["luma"]
+    assert m2["clips"] == 0 and m2["pictures"] == 0 and m2["parts"]["lift"] == 20.0 and 16 <= after - before <= 24, (before, after, m2["clips"], m2["pictures"])
+
+def test_j7_the_first_second_is_raised_or_lowered_by_code_on_the_mix_and_its_stems_alike(tmp_path):
+    import soundfile as sf
+    r = 48000; t = np.arange(r * 2) / r; y = 0.3 * np.sin(2 * np.pi * 220 * t); y[: int(r * 0.2)] *= 0.05      # a mix whose first fifth fades in
+    mix, stem = str(tmp_path / "mix.wav"), str(tmp_path / "mix_bed.wav")
+    sf.write(mix, np.stack([y, y], 1).astype(np.float32), r); sf.write(stem, y.astype(np.float32), r, subtype="FLOAT")
+    db = lambda p, a, b: 20 * np.log10(np.sqrt(np.mean(sf.read(p, always_2d=True)[0][int(a * r):int(b * r)] ** 2)) + 1e-12)
+    h0, t0 = db(mix, 0, 0.2), db(mix, 1, 2)
+    SH._mend_sound(mix, {"head_db": 12.0}, [stem])
+    assert 11 <= db(mix, 0, 0.2) - h0 <= 13 and abs(db(mix, 1, 2) - t0) < 0.05 and 11 <= db(stem, 0, 0.2) - h0 <= 13, (db(mix, 0, 0.2), h0)
+    assert sf.info(stem).subtype == "FLOAT" and sf.info(mix).subtype == "PCM_16"                     # each file keeps its own kind
+    SH._mend_sound(mix, {"gain_db": -2.0}); assert abs(db(mix, 1, 2) - (t0 - 2.0)) < 0.1
+
+def test_j7_words_measured_too_small_are_drawn_larger_by_code(tmp_path):
+    pl = {"captions": {"words": 2}, "scenes": [{"start": 0.0, "end": 4.0, "label": "", "role": "arrive"}], "seconds": 4.0, "loop_at": 4.0, "top_s": 2.0}
+    size = lambda p: int([ln for ln in open(AB.ass({"units": []}, str(tmp_path / "c.ass"), p, 1080, 1920), encoding="utf-8").read().splitlines() if ln.startswith("Style: Cap,")][0].split(",")[2])
+    a = size(dict(pl)); b = size(dict(pl, mend={"type_k": 1.3}))
+    assert b >= a * 1.25, (a, b)

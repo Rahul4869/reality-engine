@@ -1204,11 +1204,12 @@ def _frames(shot):
     """The short-repair job (10 Dec): how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
     return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
 
-def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
+def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0):
     """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
     captions, never over them. `ass` and `fd` as `make` quoted them. The short-repair job (10 Dec): every shot is cut by its FRAME count (`_frames`), so the joined
     picture is round(total x FPS) frames on every ffmpeg and the closing `-t` never cuts into the loop; the loop shot keeps its LAST frames, so the
-    file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames."""
+    file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames.
+    STAGE 1B J7: lift = grey levels added to the whole picture under the grade and the captions (the code mend of a frame 1 the file gate found too dark)."""
     from whatifs import specials as SP
     W, H = SP._vsize()
     inputs, filt = [], []
@@ -1220,7 +1221,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
         filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
                     f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
-    filt.append(f"[body]{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")
+    filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True, timeout=900)
     return out
@@ -1406,19 +1407,22 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     elif MOT.on():                                             # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
+    mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
+    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
+    if mk.get("head_db") or mk.get("gain_db"): _mend_sound(snd, mk, list((pl.get("stems") or {}).values()))      # STAGE 1B J7: the first second's sound mended by code
     fd = AB.fonts_dir()                                         # JOIN5: the folder shortab.measure measured the font in
     if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
     out = os.path.join(wd, f"{ep}.mp4")
     from whatifs import render as RN
-    _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "")      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
+    lift = float(mk.get("lift") or 0)                           # STAGE 1B J7: frame 1 too dark on the file - every picture raised alike, by code
+    _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "", lift=lift)      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
     cov = ""
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
-            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
+            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
 def _first_light(img):
     """Frame 1's picture measured as the finished file will show it (SEAT.light_of): THE ONE PR D1 (review 20D 1) - with SHORT_GRADE_ON every Short
@@ -1462,7 +1466,7 @@ def regrade(made, shots):
     from whatifs import render as RN
     from whatifs.org import shortseat as SEAT
     p = made["parts"]; look = made["path"] + ".look.mp4"
-    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE)
+    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE, lift=float(p.get("lift") or 0))      # STAGE 1B J7: a mended frame 1 keeps its lift
     if S("SHORT_SIGHTS_ON", bool):
         before, after = SEAT.light_of(made["path"]), SEAT.light_of(look)
         if before["ok"] and not after["ok"]:
@@ -1996,6 +2000,79 @@ PICTURE_ONE_SHOT = " One continuous view: no cut, flash or sudden change inside 
 FROZEN_AT = re.compile(r"nothing changes at ([\d.]+(?:, [\d.]+)*) s$")      # STAGE 1B J7: p_short_moving's words for the half seconds that do not move
 PICTURE_MOVES = " Clear, continuous movement through the whole shot: something visibly moves in every second."      # STAGE 1B J7: added at the END of a frozen shot's new picture words
 _FILE_MENDED = set()                 # JOB 24 B: the Short ids mended at the file in this job: one mend per id
+CODE_MEND_CHECKS = ("short_first", "short_sound", "short_bed", "short_type")      # STAGE 1B J7: faults of the file the code mends with the paid clips kept (Rs 0)
+LIFT_MAX = 30.0                      # STAGE 1B J7: the most grey levels a too-dark film is raised by code; darker = not mended (it would wash out)
+TYPE_K_MAX = 1.6                     # STAGE 1B J7: the most the words are made larger by code in one mend
+HEAD_S = 0.2                         # STAGE 1B J7: a first fifth of a second that fades in (p_short_sound measures 200 ms) is raised over HEAD_S, back to its own level by 2 x HEAD_S
+DARK_AT = re.compile(r"mean grey (-?[\d.]+) \(at least (-?[\d.]+)\), spread (-?[\d.]+) \(at least (-?[\d.]+)\)$")      # p_short_first's words
+SOUND_FADES = re.compile(r"^the first fifth of a second is only (-?[\d.]+) dBFS loud \(at least (-?[\d.]+)\): it fades in$")      # p_short_sound's words
+SOUND_CLIPS = re.compile(r"^the first second clips \((-?[\d.]+) dBFS\)$")
+BED_LEVEL = re.compile(r"^the bed is (-?[\d.]+) dB under the voice \(from (-?[\d.]+) to (-?[\d.]+) dB\)$")      # shortab.bed_report's words
+TYPE_SMALL = re.compile(r"^the .+ (?:is|are) (-?[\d.]+)% of the frame height \(at least (-?[\d.]+)%\)$")      # shortab.type_report's words
+
+def _code_fix(gf, pl):
+    """STAGE 1B J7 (F11 change 2): ({knob: value}, [(check, evidence) left]) - for each fault of the finished file's gate in CODE_MEND_CHECKS whose
+    OWN words say what the code can change with every paid picture and clip kept: frame 1 only too dark -> `lift` (grey levels, to first_floor);
+    a first second that fades in -> `head_db`; a first second that clips -> `gain_db`; the bed out of its band -> `bed_under` (shortab.mix's
+    under_db, moved by the measured miss); words too small -> `type_k` (shortab.ass). A fault the code cannot mend (no sound, a late first word, a
+    missing accent or font, a flat frame 1, words it cannot read) is left, whole check and all. Measures nothing, buys nothing."""
+    knobs, left, mk = {}, [], (pl or {}).get("mend") or {}
+    for f, ev in (gf or {}).get("failed") or []:
+        e, k = str(ev).strip(), {}
+        if f == "short_first":
+            m = DARK_AT.search(e)
+            if m and float(m.group(3)) >= float(m.group(4)):
+                d = first_floor({"luma_min": float(m.group(2))}) - float(m.group(1)) + 0.6
+                if 0 < d and float(mk.get("lift") or 0) + d <= LIFT_MAX: k = {"lift": round(float(mk.get("lift") or 0) + d, 1)}
+        elif f == "short_sound":
+            parts = [x.strip() for x in e.split("; ") if x.strip() and not x.strip().endswith("(recorded, no hold)")]
+            for x in parts:
+                a, b = SOUND_FADES.match(x), SOUND_CLIPS.match(x)
+                if a: k["head_db"] = round(float(mk.get("head_db") or 0) + float(a.group(2)) - float(a.group(1)) + 1.0, 1)
+                elif b: k["gain_db"] = round(float(mk.get("gain_db") or 0) - 1.5 - float(b.group(1)), 1)
+                else: k = {}; break
+        elif f == "short_bed":
+            m = BED_LEVEL.match(e)
+            if m:
+                lo, hi = float(m.group(2)), float(m.group(3)); cur = float(mk["bed_under"]) if "bed_under" in mk else S("SHORT_BED_UNDER_DB", float)
+                aim = min(max(S("SHORT_BED_UNDER_DB", float), lo + 2.0), hi - 2.0)
+                k = {"bed_under": round(min(max(cur + aim - float(m.group(1)), 0.0), 40.0), 1)}
+        elif f == "short_type":
+            parts = [x.strip() for x in e.split("; ") if x.strip()]
+            cut = next((j for j, x in enumerate(parts) if x.startswith("the font named")), len(parts)); ks = []
+            for x in parts[:cut]:
+                m = TYPE_SMALL.match(x)
+                if not m or float(m.group(1)) <= 0: ks = []; break
+                ks.append(float(m.group(2)) / float(m.group(1)))
+            kk = float(mk.get("type_k") or 1.0) * max(ks) * 1.08 if ks else 0
+            if ks and kk <= TYPE_K_MAX: k = {"type_k": round(kk, 3)}
+        if k: knobs.update(k)
+        else: left.append((f, ev))
+    return knobs, left
+
+def _mend_sound(path, mk, stems=()):
+    """STAGE 1B J7: the first second's sound mended by code on the mastered mix (and its stems alike, so check short_bed reads them as the file):
+    gain_db on the whole; head_db over the first HEAD_S seconds, eased back by 2 x HEAD_S, never past 0.89 of full scale. Buys nothing."""
+    import numpy as np, soundfile as sf
+    for p in [path] + list(stems or []):
+        if not p or not os.path.isfile(p): continue
+        x, r = sf.read(p, dtype="float64", always_2d=True); sub = sf.info(p).subtype
+        x = x * 10 ** (float(mk.get("gain_db") or 0) / 20.0)
+        h = float(mk.get("head_db") or 0)
+        if h > 0 and len(x):
+            n1, n2 = min(len(x), int(r * HEAD_S)), min(len(x), int(r * HEAD_S * 2)); b = max(1, r // 100)
+            g = min(10 ** (h / 20.0), max(1.0, 0.89 / (float(np.max(np.abs(x[:n1]))) + 1e-9))); env = np.ones(len(x)); env[:n1] = g
+            if n2 > n1:
+                env[n1:n2] = np.linspace(g, 1.0, n2 - n1)
+                pk = np.maximum.reduceat(np.max(np.abs(x[n1:n2]), 1), np.arange(0, n2 - n1, b))      # the ramp never past 0.89 of full scale, 10 ms at a time
+                env[n1:n2] = np.maximum(1.0, np.minimum(env[n1:n2], np.repeat(0.89 / (pk + 1e-9), b)[: n2 - n1]))
+            x = x * env[:, None]
+        sf.write(p, x.astype(np.float32), r, subtype=sub)
+
+def _clips_kept(pl, wd):
+    """STAGE 1B J7: every shot with a clip of its own has its paid clip on disk - so a make that keeps them buys nothing."""
+    own = [s for s in pl.get("shots") or [] if s.get("src") not in ("same", "loop")]
+    return bool(own) and all(os.path.isfile(os.path.join(wd, f"c{s['i']}.mp4")) for s in own)
 
 def _file_redo(gf, sg, pl):
     """JOB 24 B: {shot index: words for its new picture} - the shots to make again for a Short held at its finished file ONLY for checks of
@@ -2047,11 +2124,14 @@ def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
     held as before. Its paid calls are Cost_Log rows marked FILE_MEND. SHORT_FILE_MEND_ON FALSE = never. Returns the new `made` or None. Never raises."""
     try:
         if not S("SHORT_FILE_MEND_ON", bool) or ep in _FILE_MENDED: return None
-        redo = _file_redo(gf, sg, pl)
-        if not redo: return None
+        knobs, left = _code_fix(gf, pl)                       # STAGE 1B J7: the faults the code mends (Rs 0); the rest must be scenes a re-make can mend
+        redo = _file_redo(dict(gf, failed=left), sg, pl) if left else {}
+        if (left and not redo) or not (knobs or redo): return None
+        if not redo and not _clips_kept(pl, wd):
+            log(f"Short {ep}: held at its finished file; not mended by code - a paid clip of it is not on disk, and a make would buy it again", "WARN", ep); return None
         from whatifs import governor as G, costguard as CG, stranger as STRG, push as PU
         from whatifs.core import cost_mark
-        est = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals") + STRG.inr(float(pl.get("seconds") or 0))
+        est = (sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals") if redo else 0.0) + STRG.inr(float(pl.get("seconds") or 0))      # STAGE 1B J7: a code mend pays only its second look
         ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
         if not ok:
             log(f"Short {ep}: held at its finished file; its scenes are not made again - the month's money refused it (Rs {est:.0f}; {why})", "WARN", ep); return None
@@ -2059,7 +2139,10 @@ def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
             log(f"Short {ep}: held at its finished file; its scenes are not made again - less than {MAKE_MIN} minutes of the job are left", "WARN", ep); return None
         _FILE_MENDED.add(ep)
         held = ", ".join(f for f, _ in gf["failed"])
-        log(f"Short {ep}: held at its finished file ({held}) - shot(s) {', '.join(str(i + 1) for i in sorted(redo))} are made again from new pictures; the rest is kept as paid", "INFO", ep)
+        if knobs: pl["mend"] = dict(pl.get("mend") or {}, **knobs)      # STAGE 1B J7: on the plan - every later make of this Short keeps them
+        code = f"mended by code ({', '.join(f'{k} {v:g}' for k, v in sorted(knobs.items()))})" if knobs else ""
+        if redo: log(f"Short {ep}: held at its finished file ({held}) - shot(s) {', '.join(str(i + 1) for i in sorted(redo))} are made again from new pictures; the rest is kept as paid" + (f"; {code}" if code else ""), "INFO", ep)
+        else: log(f"Short {ep}: held at its finished file ({held}) - {code}; every paid picture and clip kept, nothing bought but its second look", "INFO", ep)
         with cost_mark(FILE_MEND): return make(sc, v, pl, ep, wd, brk=brk, redo=redo)
     except Exception as e:
         log(f"Short {ep}: its file mend failed ({scrub(e)[:120]}) - it is held as it was made", "WARN", ep); return None
