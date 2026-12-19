@@ -310,8 +310,11 @@ def pair_look(first, second, episode=None):
                   lambda: _fake_pair(first, second), _pair_clean, episode)
 
 def _fake_pair(first, second):
-    """Offline only: a steady choice that reads no position - a film of theirs over a file of ours, else by the name alone; the same film in both orders."""
-    rank = lambda x: (os.path.isfile(str(x)), hashlib.sha256(str(x).encode()).hexdigest())
+    """Offline only: a steady choice that reads no position - a film of theirs over a file of ours, else by the name alone; the same film in both orders.
+    JOB 36 item 3 (b): the live judge's own copy of a made Short (a file in its work folder, LIVE_WORK) is chosen instead - offline a made Short passes its
+    gate, as its looks say yes on every row (_fake_answer)."""
+    live = lambda x: os.path.basename(os.path.dirname(str(x))).startswith(LIVE_WORK)
+    rank = lambda x: (not live(x), os.path.isfile(str(x)), hashlib.sha256(str(x).encode()).hexdigest())
     return {"better": "first" if rank(first) < rank(second) else "second", "why": "offline stand-in"}
 
 def _fake_answer(src):
@@ -836,27 +839,26 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
 def _tell_ret(row, looked=0):
     _tell(row, looked); return row
 
-# ---- THE LIVE JUDGE: one made Short of ours, judged before it may go public (JOB 30 E2 - stage 1's D12; called by publicdoor.sweep on every tick) ----
-LIVE_LOOKS = 2             # as the proving run looks: twice at every film - and a pass needs BOTH looks
-LIVE_TRIES = 3             # the paid tries a film gets while a look comes back void; after them nobody looks again (the door's judged days then end its wait: lost and owed)
-LIVE_ROWS = ("explaining", "captions_ok", "look_ok", "ends_clean")      # the model rows the proving run proved: on the tops (M4) and on the planted faults (M3)
+# ---- THE LIVE JUDGE: one made Short of ours, judged before it may go public (JOB 30 E2 - stage 1's D12; called by publicdoor.sweep on every tick). JOB 36 item 3 (b): it asks THE PUBLISH GATE (publish_rows, then publish_choice), never a score mark ----
+LIVE_LOOKS = 2             # the single looks at OUR film: twice, as the proving run looks
+LIVE_THIRD = 1             # ... and the ONE third look, bought only when the two differ on a row that counts (third_due)
+LIVE_PAIRS = 2 * PUBLISH_TOPS      # the publish gate's pair looks: our film beside each of the first PUBLISH_TOPS tops, in both orders
+LIVE_TRIES = 3             # the paid tries a film gets while a try ends void (a look not read, rows the looks do not settle, a pair look not read); after them nobody looks again (the door's judged days then end its wait: lost and owed)
 TRIED = "judge_tried"      # the door's ledger (stage public_door): one row for each paid try that ended void
 LIVE_MARK = "film_judge"   # the looks' cost rows are marked and booked on the Short itself: its own bill (costguard.lines' line film_judge), never the growth allowance
-
-def _mark(form):
-    """THE MARK the live judge holds a film to: the newest row of this form's proving run (THE ROW the door reads), None when it holds no number."""
-    rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FEATURE and str(r.get("episode_id") or "") == f"JUDGE-{form}"]
-    try: return float(json.loads(str(rs[-1].get("evidence") or "{}")).get("mark")) if rs else None
-    except (TypeError, ValueError): return None
+LIVE_WORK = "judge_live_"  # the folder a film's small copy is made in (offline, _fake_pair knows our own made film by it)
 
 def film_verdict(film_id, kind, path=None):
     """(status, evidence) for ONE made film - "pass", "fail" or "void" (not judged: nothing is recorded as a verdict, the film waits). A Short only, of a form
     whose proving run passed at the judge's CURRENT version (publicdoor.judge_ready(form)). The CODE half reads the MASTER - the file at hand, else the copy
     kept in Drive, and only the file whose hash is on the Short's record (release.master) - and a film that fails a code gate fails there, for free. The MODEL
-    half looks at its small copy LIVE_LOOKS times; a pass needs every look at or above THE MARK of the proving run with every proven row a yes (LIVE_ROWS; a
-    form with a figure: never 'the figure changes'); the first look that fails ends it (the next is not bought). Before the looks the month's production
-    money must hold the most they can cost (_worst_inr); a look that comes back void is a try (TRIED), at most LIVE_TRIES a film. evidence carries the cut's
-    digest and the judge's version: the door passes that cut alone. Never raises for a film it cannot judge: void, with why."""
+    half is THE PUBLISH GATE (JOB 35 P2 and P3; JOB 36 item 3 b), on its small copy. First its ROWS: LIVE_LOOKS looks, and the ONE third look when the two
+    differ on a row that counts, must settle every row of PUBLISH_ROWS a yes (publish_rows; a form with a figure: never 'the figure changes') - a settled no
+    fails the film there and no pair look is bought. Then its CHOICE: LIVE_PAIRS pair looks beside the first PUBLISH_TOPS tops of the judge's set, top by top,
+    ours shown first and then the top shown first; publish_choice's word is the verdict. Before any look the month's production money must hold the most all
+    of them can cost (_worst_inr: a pair look carries our film and the top's first SECONDS seconds). A try that ends void - a look not read, rows the looks
+    do not settle (a hold), a pair look not read - is a TRY (TRIED), at most LIVE_TRIES a film: a hold is never a verdict, and never bought again on every
+    tick. evidence carries the cut's digest and the judge's version: the door passes that cut alone. Never raises for a film it cannot judge: void, with why."""
     import shutil
     from whatifs import publicdoor as PD, formats as FMT
     fid, v = str(film_id or ""), version()
@@ -866,49 +868,64 @@ def film_verdict(film_id, kind, path=None):
     if kind != "short": return void("the film judge is proven on Shorts only")
     row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
     if not row: return void("no Short of this id is on record")
-    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form); mark = _mark(form) if ok else None
-    if not ok or mark is None: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
+    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form)
+    if not ok: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
     try:
         from whatifs import release as REL
         p, digest = REL.master(row, path)
     except Exception as e: return void(f"its master could not be had: {e}")
     try: m = measures(p, str(row.get("script") or ""))
     except Exception as e: return void(f"its master could not be measured: {e}", digest=digest)
-    ev = {"form": form, "digest": digest, "version": v, "mark": mark, "measures": m}
+    ev = {"form": form, "digest": digest, "version": v, "measures": m}
     bad = code_gates(m)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))
     tries = len(PD._rows(fid, TRIED))
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
+    try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
+    except Exception as e: return void(f"the judge's set could not be read: {e}", digest=digest)
+    if len(tops) < PUBLISH_TOPS: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
     try:
         from whatifs import governor as G
-        most, room = LIVE_LOOKS * _worst_inr(m["length_s"]), G.production_room_inr()
+        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + LIVE_PAIRS * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
-    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); looks, faults = [], []
-    work = tempfile.mkdtemp(prefix="judge_live_"); small = os.path.join(work, f"{fid}.mp4")
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, chosen = [], []
+    work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
     try:
         from whatifs import stranger as ST
         ST.small_copy(p, small)
         with cost_mark(LIVE_MARK):
-            for i in range(LIVE_LOOKS):
-                a = look(small, m["length_s"], episode=fid); looks.append(a)
-                if a is None: break
-                if a["score"] < mark: faults.append(f"look {i + 1}: its score {a['score']:g} is under the mark {mark:g}")
-                faults += [f"look {i + 1}: {k} is not a yes" for k in LIVE_ROWS if a.get(k) is not True]
-                if figure and a.get("same_figure") is False: faults.append(f"look {i + 1}: the figure changes between shots")
-                if faults: break          # a pass needs every look: the first that fails ends it, and the next is not bought
+            for _i in range(LIVE_LOOKS):
+                looks.append(look(small, m["length_s"], episode=fid))
+                if looks[-1] is None: break          # a look not read settles nothing: the next is not bought
+            if third_due(looks, fields): looks.append(look(small, m["length_s"], episode=fid))
+            word, rows = publish_rows(looks, figure)
+            if word == "pass":          # the rows are settled: only now the pair looks are bought - top by top, ours shown first and then the top shown first
+                for first, second, pro in [x for t in tops for x in ((small, t, "second"), (t, small, "first"))]:
+                    chosen.append(_chose(pair_look(first, second, episode=fid), pro))
+                    if chosen[-1] is None: break          # a pair look not read: the choice cannot be read at all its looks, so no more is bought
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
     finally: shutil.rmtree(work, ignore_errors=True)
-    if looks and looks[-1] is None:
-        PD._put(fid, TRIED, "void", {"why": _VOID["why"], "version": v, "try": tries + 1})
-        return void(f"a look was void ({_VOID['why'] or 'unread'}), try {tries + 1} of {LIVE_TRIES}", digest=digest)
-    ev.update(scores=[a["score"] for a in looks], said=[str(a.get("why") or "")[:80] for a in looks])
-    if faults:
-        log(f"film judge: {fid} fails: {'; '.join(faults)[:200]}", "WARN", fid)
-        return "fail", dict(ev, why="; ".join(faults)[:300])
-    log(f"film judge: {fid} passes ({', '.join(f'{s:g}' for s in ev['scores'])} at the mark {mark:g})", "INFO", fid)
+    read = [a for a in looks if a is not None]
+    ev.update(rows=word, scores=[a.get("score") for a in read], said=[str(a.get("why") or "")[:80] for a in read])
+    def tried(code, why):          # a try that ended void: counted, so a film nobody can settle is not bought again for ever
+        PD._put(fid, TRIED, "void", {"why": code, "version": v, "try": tries + 1})
+        return void(f"{why}, try {tries + 1} of {LIVE_TRIES}", digest=digest)
+    if word == "fail":
+        said = ", ".join("the figure changes between shots" if k == "same_figure" else f"{k} is a no" for k in rows)
+        log(f"film judge: {fid} fails its rows: {said}", "WARN", fid)
+        return "fail", dict(ev, why=("the rows: " + said)[:300])
+    if word == "hold":
+        if looks[-1] is None: return tried(_VOID["why"] or "unread", f"a look was void ({_VOID['why'] or 'unread'})")
+        return tried("unsettled", f"its looks did not settle {', '.join(rows)}")
+    word, said = publish_choice(chosen); ev["chosen"] = said
+    if word == "hold": return tried(_VOID["why"] or "unread", f"a pair look was void ({_VOID['why'] or 'unread'}; {said} read)")
+    if word == "fail":
+        log(f"film judge: {fid} fails its choice: beside {PUBLISH_TOPS} tops it was chosen in {said}", "WARN", fid)
+        return "fail", dict(ev, why=f"the choice: beside {PUBLISH_TOPS} tops it was chosen in {said}")
+    log(f"film judge: {fid} passes (every row a settled yes; beside {PUBLISH_TOPS} tops it was chosen in {said})", "INFO", fid)
     return "pass", ev
 
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
