@@ -1331,3 +1331,53 @@ A4 - THE FIT AGAIN, pushed as DUET/FIT_JOB_34A.md before Z3 (RAN figures only, t
   February at 12 Shorts and 4 long videos. Each row at form D's OWN hero length AND at the 5 s floor, plus the month's Google-billed rupees (A3).
   If January at 23 still does not fit at form D's own hero length: the gap in rupees, and from the code's price table every hero-clip tool and
   its price a second at 117 (READ: file:line); no tool is switched.
+
+## JOB 35 - THE DOOR BECOMES A FORCED CHOICE BESIDE NAMED PRO SHORTS; M7 TO PICKING; A CAPTIONS QUESTION THE TOPS PASS; THE FADE READ TO THE LAST FRAME; OUR OWN CLIPS AS BASES (the desk, 19 Dec 2026, 03:53 UTC; help desk 3's ruling after proving run 3; branch duet/judge-pair-19dec cut from origin/main 3f6a677; FOR THE CHAT "Job 31 duet-jobs branch" THAT RAN JOBS 31-33; it runs beside job 34)
+Why: proving run 3 (50437457618) FAILED at a mark of 6.25 (Rs 154.28). Its kept lines are on his Sheet's Run_Log; the desk gives you the lines you need (below).
+- Every top, hit and flop scored 7/7. Our films scored 4-6. So M7 was 0/48.
+- captions_ok flipped between passes on 4 of 7 tops.
+- All 3 fade plants read "fade no".
+- SH202612100222's address looks were void: Gemini 403, the Short is private.
+The gate's job is quality beside named top Shorts (CLAUDE.md s.0), not picking hits.
+WI_FAKE=1 throughout. No paid or live call, no workflow started, no pull request opened. Each task: its test first, red quoted in its commit; one commit a task, pushed after each.
+P1 - M7 LEAVES THE DOOR. verdict() (filmjudge.py:349) no longer reads M7. M7 joins M5 under picking(): printed, and the row's "picking" key is "pass"
+  only when M5 AND M7 meet their BAR. Nothing claims picking otherwise. Re-pin tests/test_s1j_calibrate.py and dash.py's _judge_line (job 34 Z5
+  reads the door's sentence from M7 - say what it now reads, in your report).
+P2 - THE PAIRWISE DOOR (design note 32's B1). A new look: TWO films in one request, one answer: {"better": "first|second", "why": "<one short
+  sentence>"}, both films shown in full, the question that of a stranger choosing which Short to watch to the end. READ first, from Google's own
+  page (ai.google.dev), how many videos, files and YouTube addresses one request may carry for the model behind LOOK_ROLE: file:line + URL in
+  the report. If two addresses in one request are not allowed, P2(b) STOPS and is reported; P2(a) goes on (our film by FILE, the pro by address).
+  (a) M6 becomes the pairwise mark (at 24 comparisons: the pro chosen in >= 22, the two orders agree in >= 11 of 12 pairs). Each rejected film of ours (by FILE) is set against pro Shorts (the tops, then the pair films), each pair asked
+      in BOTH orders. PASS = the pro is chosen in at least 9 of 10 comparisons, AND the two orders of one pair agree in at least 9 of 10 pairs.
+  (b) Position bias, pro against pro (the hit/flop pairs, both orders): the band is the one a judge with NO position bias falls inside at least
+      90 in 100 times (binomial, p = 0.5) at the run's n - at 8 looks, 2 to 6 first-shown wins of 8. Outside it the door fails: the judge reads
+      position, not films. Type the band from n in code, with its test; say n and the band in the report. Which of hit and flop wins is printed under picking, never the door.
+  The bar is typed in BAR before any look and never fitted.
+  The set's size: priced from run 3's measured rupees a look (READ: Cost_Log, Rs 154.28 / 68 looks) with a pair look at its measured or estimated
+  price. Sized so the run's priced bound fits run_bound and December's growth room read at the run's start. Never more pros than fit; at least
+  4 tops for each of our 3 films (24 comparisons) and 4 pro pairs (8 looks). Say the priced total in the report.
+  THE PUBLISH GATE (film_verdict; READ where it lives, file:line) uses the same form: a new film against 5 named tops, each pair in both orders
+  (n = 10 exactly). PASS = the new film is chosen in at least 3 of 10 (help desk 3's ruling: at n = 10 a film as good as a top, p = 0.5, fails
+  5.5 in 100; a film like our rejected ones, p <= 0.1, passes about 7 in 100). Type it with that test (the two binomial figures computed in
+  the test). Say its price per Short in the report (10 pair looks, the third looks, a remake): the desk adds it to January's fit.
+P3 - CAPTIONS. Rewrite captions_ok's question so the top Shorts pass: big captions across the middle are normal in top Shorts. The fault is
+  words that are wrong, garbled or hard to read on a phone. "yes" when there are no words. The TEXT PLANT follows: a garbled, misspelled line
+  over the middle third (not a clean caption), so the plant is still a fault under the new question.
+  A field counts only when both looks agree. A disagreement gets ONE third look, and the majority counts. For OUR film at publish time, a
+  disagreement the third look does not resolve HOLDS it (the careful side). Price the third looks inside the bound.
+  Test on run 3's kept lines (given below): the 4 flipping tops resolve by the third look's rule (a planted third answer in the test).
+P4 - THE FADE READ TO THE LAST FRAME (the desk's check, RAN: fps=4 reads "last" about 0.25 s before the end; 0.28-0.36 of usual against the 0.35 bar).
+  _ends_in_fade (:88-95) reads EVERY frame of the last 1.5 s, so "last" is the true last frame. The bar stays. A film whose usual is under 40
+  returns None ("not read", never "clean"). Test on a synthetic clip made by ffmpeg in the test: plant fade -> True, unplanted -> False, dark
+  film -> None. The code's flag alone counts for a fade (:272); the model is not asked to see a 1 s end fade; slates stay the model's.
+P5 - OUR OWN CLIPS AS THE CLEAN BASES. The text and fade plants go on the banked form-D sample clips: ours, AI-made, no captions. The desk
+  commits them to branch desk/judge-bases-19dec (whatifs/data/judge_bases/, each with its sha256 beside it). Merge it. base_clean reads them
+  as before. Our rejected films are looked at by FILE only; their address looks go (a private Short is a 403, run 3).
+END: the WHOLE suite, one process a file, green; REHEARSAL GREEN (WI_FAKE=1 WI_SMALL=1); plan_guard GREEN; gen_docs no diff; 0 CR and ASCII in
+  every touched file; DUET/REPORT_JOB_35.md (each task, the priced run, what stays unproven).
+NOT CHANGED: run_bound, the two money stops in ask(), CALIB_MOST_INR, the clock stop, calibrate.yml's judge step, every money cell. STOP: USD 60 of the week's meter.
+RUN 3'S KEPT ANSWERS FOR THE TESTS (his Sheet, Run_Log 2343-2376, READ by the desk; tops are public ids; our films are named A, B, C here - their ids stay in the private log):
+  tops, score pass1/pass2, captions_ok pass1/pass2, ends_clean both: 9_WNQtFkz3U 7/7 yes/yes yes; jXH8kEj7Lks 7/7 yes/no yes; T2IXHs8UKd0 6/7 no/yes yes;
+  hzKoTQZznos 7/7 yes/yes yes; GNI6NRZRIes 7/7 yes/no yes (design_changes yes/yes); 0hZsdQiiGtc 7/7 yes/yes yes; design top -zkLyHzl030 7/7 yes/no yes.
+  8 pairs: every hit and flop 7/7, except one hit (yqHUi3iHDEA) 6/6. Ours by file: A 4/5, B 6/6, C 6/6; all captions_ok no, ends_clean yes, fade no.
+  Plants: 3 slate -> ends_clean no in both looks (flagged); 3 fade -> fade no, ends_clean yes (not flagged); 3 text -> left out (base captions no).
