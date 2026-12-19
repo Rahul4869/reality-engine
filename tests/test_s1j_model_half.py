@@ -165,3 +165,24 @@ def test_a_403_on_the_address_road_is_void_denied(tmp_path, monkeypatch, capsys)
     out = capsys.readouterr().out
     assert out.count("void (denied)") == 1 and "PERMISSION" not in out and "permission" not in out, out
     assert any("void (denied)" in r["message"] and "PERMISSION_DENIED" in r["message"] for r in core._logbuf)          # Google's own words: the private run log
+
+# ---- JOB 32 W2: a void look names its film and its road (two looks of the second paid run were 'denied' and which film it was had to be worked out) ---------
+def test_a_void_look_names_its_film_and_its_road_in_the_private_line(tmp_path, monkeypatch, capsys):
+    """Whatever made a look void, its private line says WHICH film (the id of the address, or the file's own name: our film's id, a plant's number and kind),
+    by WHICH road ('address' or 'file') and its code. The public line stays as it was: the code alone."""
+    from whatifs import core, governor as G
+    monkeypatch.setattr(FJ, "FAKE", False); monkeypatch.setattr(M, "FAKE", False, raising=False); monkeypatch.setattr(M, "last_call", lambda: {"role": FJ.LOOK_ROLE})
+    ours = make_film(tmp_path / "SH202612150001.mp4", 6, shot=2); plant = make_film(tmp_path / "plant4_slate.mp4", 6, shot=2); addr = FJ.address("abcdefghijk")
+    boom = lambda text: (lambda *a, **k: (_ for _ in ()).throw(RuntimeError(text))); says = lambda v: (lambda *a, **k: __import__("json").dumps(v))
+    private = lambda: [r["message"] for r in core._logbuf if "a look was void" in r["message"]]
+    for src, google, want in ((addr, boom("Gemini 403: PERMISSION_DENIED"), "film judge: a look was void (denied) by address abcdefghijk: Gemini 403: PERMISSION_DENIED"),
+                              (ours, boom("Gemini 503: down"), "film judge: a look was void (transport) by file SH202612150001: Gemini 503: down"),
+                              (plant, says({"score": "good"}), "film judge: a look was void (unread) by file plant4_slate: the answer cannot be read; its shape: dict{score: str 'good'}"),
+                              (addr, says([1, 2]), "film judge: a look was void (unread) by address abcdefghijk: the answer cannot be read; its shape: list of 2: int '1'; int '2'")):
+        monkeypatch.setattr(M, "_gemini", google); assert FJ.look(src) is None and private()[-1] == want, private()[-1]
+    monkeypatch.setattr(M, "_gemini", says(GOOD)); monkeypatch.setattr(M, "last_call", lambda: {"role": "gem_flash"})
+    assert FJ.look(ours) is None and private()[-1].startswith("film judge: a look was void (weak) by file SH202612150001: "), private()[-1]
+    monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: True)
+    assert FJ.look(addr) is None and private()[-1].startswith("film judge: a look was void (cap) by address abcdefghijk: "), private()[-1]
+    out = [l.split("film judge: ")[1] for l in capsys.readouterr().out.splitlines() if "film judge: " in l]
+    assert out == [f"a look failed - void ({c}); the reason is in the run log" for c in ("denied", "transport", "unread", "unread", "weak", "cap")], out          # as it was: no film, no road
