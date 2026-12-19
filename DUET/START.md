@@ -1237,3 +1237,27 @@ note only:
 NOT CHANGED: the BAR (filmjudge.py:20-22), the question text, the money stops (run_bound and the two in ask()), the clock stop, the set
 (whatifs/data/judge_set.json), calibrate.yml. STOP: USD 40 of the week's meter on this job.
 The desk then opens the pull request; no paid run follows until the desk and the help desk have read W3.
+
+## JOB 33 - THE DOOR PROVES TOPS ABOVE FLOPS; THE CLEAN HALF FROM THE TOPS; PLANTS ONLY ON CLEAN BASES; M5 ITS OWN LINE (the desk, 19 Dec 2026, 00:40 UTC; branch duet/judge-door-19dec cut from origin/duet/judge-why-18dec 8a93fb1)
+The ruling of the help desk on DUET/JUDGE_DESIGN_NOTE_32.md (c) and (a), typed BEFORE any run reads anything. WI_FAKE=1 throughout: no paid
+or live call, no workflow started, no pull request opened. Each task: its test first (red quoted in its commit), one commit a task, pushed after each.
+Y1 - M7, TOPS ABOVE THE KNOWN FLOPS (whatifs/filmjudge.py, judge_marks and verdict): for every non-design top read in both passes and every FLOP of
+  the 8 pairs read in both passes, compare the two runs' mean scores; a comparison is won when the top's mean is ABOVE the flop's (a tie loses).
+  The count is (won, 6 x 8 = 48); a top or a flop not read in both passes loses all its comparisons (as M6 counts 6 x len(ours)).
+  BAR["M7"] = (7, 8) as a share, the same rate as M5's 7 of 8 (typed now, before any kept line is read; never fitted). Printed "k/48 tops above flops".
+Y2 - THE DOOR: verdict() passes only on M1, M2, M3, M4, M6 and M7. M5 (same channel, hit above flop) leaves the door: it is computed and printed as
+  now, and the row's evidence carries it under its own key "picking" with its own word "pass" or "fail" ("picking among good films"; never claimed
+  until it passes). The row's status never reads M5. No second Feature_Ledger row: first grep every reader of Feature_Ledger, of "judge_calibrated"
+  and of the row's evidence keys (job 29's door, the dashboard, mails, tests) and list them in the report; nothing that reads them may break.
+Y3 - M3 CLEAN HALF = THE TOPS' ADDRESS LOOKS (A1, Rs 0, no new look): a non-design top is clean in a pass when captions_ok is yes and ends_clean is
+  yes (no fade: an address has no file). S_["clean"] is built from the tops' own two looks; our rejected films leave the clean half (they stay in
+  M2, M6 and the kept lines). BAR["M3_clean"] stays (9, 10) as a share.
+Y4 - A PLANT COUNTS ONLY ON A BASE CLEAN ON THE FIELD THAT FLAGS IT, read from the base's own two looks of the same run: text -> the base's
+  captions_ok yes in both; slate -> the base's ends_clean yes in both; fade -> the base's measured fade is False (then the code flag counts; the
+  model's ends_clean "no" counts toward it only when the base's ends_clean was yes in both). A plant on a base not clean on its field is LEFT OUT of
+  M3_planted (counted and printed: "k/n planted, x left out: base not clean"). Fewer than 3 plants counted = M3 fails "too few clean bases (n)":
+  never a pass on no evidence. BAR["M3_planted"] stays (9, 10) as a share. The kept line of each plant says whether it was counted.
+END: the judge's own tests + test_v11_audit + test_s1j_workflow + test_duet20_f3_judged_word + test_v12_b10 green; plan_guard GREEN; gen_docs
+leaves no diff; 0 CR and ASCII in every touched file; DUET/REPORT_JOB_33.md (what is typed, the readers listed in Y2, what the next run can and
+cannot pass, NOT RUN). NOT CHANGED: every other bar figure, the question text, the money stops (run_bound and the two in ask()), the clock stop,
+the set (whatifs/data/judge_set.json), calibrate.yml, the gates, the looks bought (no new look, no new rupee). STOP: USD 40 of the week's meter.
