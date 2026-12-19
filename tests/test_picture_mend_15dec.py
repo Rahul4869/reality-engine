@@ -37,10 +37,11 @@ def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=Fal
     def idx(path): return int(os.path.basename(str(path))[1:-4])
     def still(prompt, path, ep_, seed=None, w=None, h=None, **k):
         ev.append(("still", idx(path), seed, prompt, k.get("tail"), mark())); real(prompt, path, ep_, seed=seed, w=w, h=h, **k)
-        if seed == f"{ep}|0": cv2.imwrite(path, _striped(h, w, 40 if dark else 70 + SEAT.FIRST_MARGIN + 3))      # frame 1: dark (its light remake) or clear
+        if seed == f"{ep}|0": cv2.imwrite(path, _striped(h, w, 40 if dark else SH.first_floor({"luma_min": 70}) + 3))      # frame 1: dark (its light remake) or clear - over the floor the film judge's gate sets (STAGE 1B J3: 78, was 73)
         return path, None
     def animate(*a, **k): ev.append(("clip", idx(a[1]))); return anim(*a, **k)
     def eye(system, prompt, images, episode=None):
+        if "pictures made for ONE short vertical video" in prompt: return {"answers": {k: "yes" for k in SH.stills_asked()}, "remake": []}      # STAGE 1B J4/J5: the one look over all of them (its own tests: tests/test_stage1b.py) - one set here
         i = next(s["i"] for s in made if f'show: "{" ".join(str(s["picture"]).split())}"' in prompt)
         seen[i] = seen.get(i, 0) + 1; ev.append(("eye", i, mark())); core.cost("vision", "google", 1, 0.001, episode, role="gem_flash")      # what a real look writes
         r = answer(i, seen[i], made) if answer else FINE
@@ -188,7 +189,7 @@ def test_k_with_time_to_spare_or_no_job_clock_the_pictures_are_looked_at_as_befo
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY if (i == _kling(mk)["i"] and n == 1) else FINE)
     k = _kling(made)["i"]; looks = sum(1 for e in ev if e[0] == "eye")
     assert looks == len(made) + 1 and [e[2] for e in ev if e[0] == "still" and e[1] == k] == [f"{ep}|{k}", f"{ep}|{k}|eye1"], ev
-    assert reads["reads"] == looks, (reads, looks)                                                             # the job's clock read before EACH look
+    assert reads["reads"] == looks + 1, (reads, looks)                                                         # the job's clock read before EACH look - and once more before the one look over all of them (STAGE 1B J4/J5)
     assert not [l for lv, l in lines if lv == "WARN" and "picture eye" in l], lines
     assert ("INFO", f"Short {ep}: {len(made)} pictures looked at as made, 1 made again, 0 still faulty") in lines, lines
 

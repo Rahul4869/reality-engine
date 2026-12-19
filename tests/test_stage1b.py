@@ -179,3 +179,125 @@ def test_j7_words_measured_too_small_are_drawn_larger_by_code(tmp_path):
     size = lambda p: int([ln for ln in open(AB.ass({"units": []}, str(tmp_path / "c.ass"), p, 1080, 1920), encoding="utf-8").read().splitlines() if ln.startswith("Style: Cap,")][0].split(",")[2])
     a = size(dict(pl)); b = size(dict(pl, mend={"type_k": 1.3}))
     assert b >= a * 1.25, (a, b)
+
+
+# ---- J4/J5: every picture still of a Short is made and judged BEFORE any clip money (the stills pass, ONE look over all of them, the clips pass) ----
+import hashlib
+
+import pytest
+
+from whatifs import models as M
+
+FINE = {"shows": True, "clean": True, "why": "fine"}
+WHY = "the man in picture 2 wears a blue coat with six buttons"
+SHOW = "the same low-poly man in the red coat, seen from the side in warm light"
+
+
+class _Captions(Exception):
+    """Raised where make() draws its captions: every picture and clip is made by then."""
+
+
+def _yes(**no): return dict({k: "yes" for k in SH.stills_asked()}, **no)
+
+def _stills(tmp_path, monkeypatch, setting, ep, look=None, eye=None, redo=None, cell="TRUE", door=None):
+    """A fake Short (format S1: one made picture a sight) made to its captions - twice when `redo` is given (the second time with it). Returns
+    (events, plan, log lines); the events of the LAST make, in order: ('still', shot, seed, words, sha of the file), ('eye', shot), ('look', pictures
+    shown), ('clip', shot). look(k) = the answer of the k-th all-stills look (None: every question yes); eye(shot, n) = the picture eye's n-th answer."""
+    on(setting); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", cell)
+    from tests.test_pr14_short_pictures import film
+    sc = film(); wd = str(tmp_path / "w"); os.makedirs(wd, exist_ok=True); v = SH.voice(sc, ep, wd); pl = SH.plan(sc, v["timeline"], "S1")
+    ev, lines, asked = [], [], []; real, anim, real_log = MD.still, MD.animate, SH.log
+    idx = lambda p: int(os.path.basename(str(p))[1:-4])
+    def still(prompt, path, ep_, seed=None, w=None, h=None, **k):
+        real(prompt, path, ep_, seed=seed, w=w, h=h, **k)
+        cv2.imwrite(path, _striped(h, w, 90 + len(ev) % 40))      # clear light (frame 1 is never made again for it); every picture its own grey
+        ev.append(("still", idx(path), seed, prompt, hashlib.sha1(open(path, "rb").read()).hexdigest())); return path, None
+    def animate(*a, **k): ev.append(("clip", idx(a[1]))); return anim(*a, **k)
+    def vision(system, prompt, images, episode=None):
+        if "1. shows - does the picture" in prompt:
+            i = [e for e in ev if e[0] == "still"][-1][1]; ev.append(("eye", i))      # a picture is looked at right after it is made
+            return eye(i, ev.count(("eye", i))) if eye else FINE
+        assert "pictures made for ONE short vertical video" in prompt, prompt[:90]
+        ev.append(("look", len(images))); return look(sum(1 for e in ev if e[0] == "look")) if look else {"answers": _yes(), "remake": []}
+    monkeypatch.setattr(MD, "still", still); monkeypatch.setattr(MD, "animate", animate); monkeypatch.setattr(M, "ask_vision", vision)
+    monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append((a[0] if a else k.get("level", "INFO"), str(m))), real_log(m, *a, **k))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), door or (True, ""))[1])
+    stop = lambda *a, **k: (_ for _ in ()).throw(_Captions())
+    monkeypatch.setattr(SH, "_ass", stop); monkeypatch.setattr(AB, "ass", stop)
+    with pytest.raises(_Captions): SH.make(sc, v, pl, ep, wd)
+    if redo is not None:
+        del ev[:]
+        with pytest.raises(_Captions): SH.make(sc, v, pl, ep, wd, redo=redo)
+    return ev, pl, lines, asked
+
+def _own(pl): return [s["i"] for s in pl["shots"] if s["src"] == "picture"]
+def _kling(pl): return [s["i"] for s in pl["shots"] if s["src"] == "picture" and s["type"] == "kling"]
+
+def test_j4_a_still_the_all_stills_look_fails_is_made_again_before_any_clip_is_bought(tmp_path, monkeypatch, setting):
+    """BROKEN (19 Dec): make() bought still, clip, still, clip - a picture that fell out of the set was seen only on the finished film, every clip paid."""
+    ep = "SHJ4A"
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=lambda k: {"answers": _yes(figure="no"), "why": WHY, "remake": [{"n": 2, "key": "figure", "show": SHOW, "why": WHY}]})
+    own = _own(pl); k = own[1]; kinds = [e[0] for e in ev]; at = kinds.index("look"); clip0 = kinds.index("clip")
+    again = [n for n, e in enumerate(ev) if e[0] == "still" and e[2] != f"{ep}|{e[1]}"]
+    assert [e[2] for e in ev[:at] if e[0] == "still"] == [f"{ep}|{i}" for i in own], ev[:at]      # every picture of the Short is made before the look ...
+    assert ev[at] == ("look", len(own)) and kinds.count("look") == 1, ev[at]                      # ... which is ONE look over all of them together
+    assert len(again) == 1 and ev[again[0]][1:3] == (k, f"{ep}|{k}|look") and at < again[0] < clip0, (again, at, clip0)      # still 2 alone is made again, once, before any clip
+    first = next(e for e in ev if e[0] == "still" and e[1] == k)
+    assert ev[again[0]][3] == first[3] + f" {SHOW}." and not any("six buttons" in e[3] or "blue coat" in e[3] for e in ev if e[0] == "still"), ev[again[0]][3]      # what to show; never the fault's own words
+    assert ("eye", k) in ev[again[0]:clip0], ev[again[0]:clip0]                                   # the new picture passes the picture eye before its clip
+    assert [e[1] for e in ev if e[0] == "clip"] == _kling(pl) and not [x for x in kinds[clip0:] if x != "clip"], kinds      # then the clips, nothing else after the first
+    assert hashlib.sha1(open(str(tmp_path / "w" / f"f{k}.png"), "rb").read()).hexdigest() == ev[again[0]][4] != first[4]      # its clip was bought from the new picture
+    assert ("INFO", f"Short {ep}: its {len(own)} pictures looked at together before any clip - failed on the same figure; made again: picture 2 (used)") in lines, [l for l in lines if "together" in l[1]]
+
+def test_j4_with_the_look_passing_the_paid_clips_are_the_same_in_number_and_order_as_before(tmp_path, monkeypatch, setting):
+    ep = "SHJ4B"
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep)
+    own = _own(pl); kinds = [e[0] for e in ev]
+    assert [e[1] for e in ev if e[0] == "clip"] == _kling(pl) and len(_kling(pl)) == SEAT.clip_count(), ev      # what make() bought before the split, shot for shot (proved on 470e747 too)
+    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}" for i in own] and kinds.count("eye") == len(own) and kinds.count("look") == 1, ev      # the same pictures, each once
+    assert kinds.index("clip") > max(n for n, x in enumerate(kinds) if x != "clip"), kinds                       # every still, every look - and only then the first clip
+    assert ("INFO", f"Short {ep}: its {len(own)} pictures looked at together before any clip - they pass as one set") in lines, [l for l in lines if "together" in l[1]]
+
+def test_j4_a_remade_still_the_picture_eye_fails_is_set_aside_and_the_one_that_passed_is_kept(tmp_path, monkeypatch, setting):
+    ep = "SHJ4C"; k = {}
+    def eye(i, n): return {"shows": True, "clean": False, "why": "a hand with six fingers"} if (i == k.get("i") and n == 2) else FINE
+    def look(n): return {"answers": _yes(style="no"), "remake": [{"n": 3, "key": "style", "show": SHOW}]}
+    monkeypatch.setattr(SH, "plan", (lambda real: lambda *a, **kw: (lambda pl: (k.update(i=_own(pl)[2]), pl)[1])(real(*a, **kw)))(SH.plan))
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look, eye=eye)
+    i = k["i"]; st = [e for e in ev if e[0] == "still" and e[1] == i]
+    assert [e[2] for e in st] == [f"{ep}|{i}", f"{ep}|{i}|look"] and st[0][4] != st[1][4], st
+    assert hashlib.sha1(open(str(tmp_path / "w" / f"f{i}.png"), "rb").read()).hexdigest() == st[0][4]      # the picture that passed the eye is back in its place
+    assert [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev                                         # and the Short goes on: never held for it
+    assert ("INFO", f"Short {ep}: its {len(_own(pl))} pictures looked at together before any clip - failed on one style; made again: picture 3 (set aside: the picture eye did not pass it - the one that passed is kept)") in lines, [l for l in lines if "together" in l[1]]
+
+@pytest.mark.parametrize("bad", ["none", "unreadable", "raises", "no picture named"])
+def test_j4_a_look_that_cannot_be_read_or_names_no_picture_never_stops_the_short(tmp_path, monkeypatch, setting, bad):
+    ep = "SHJ4D"
+    def look(n):
+        if bad == "raises": raise RuntimeError("timed out")
+        return {"none": None, "unreadable": {"answers": {"figure": "perhaps"}}, "no picture named": {"answers": _yes(figure="no"), "remake": [{"n": 99, "key": "figure", "show": SHOW}]}}[bad]
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look)
+    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}" for i in _own(pl)] and [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev      # nothing made again, every clip bought
+    assert [e[0] for e in ev].count("look") == 1, ev                                                                                             # asked once, never again
+
+@pytest.mark.parametrize("why", ["on", "cell", "door"])
+def test_j4_the_look_stands_behind_its_cell_and_the_picture_money_door(tmp_path, monkeypatch, setting, why):
+    ep = "SHJ4E"
+    ev, pl, lines, asked = _stills(tmp_path, monkeypatch, setting, ep, cell="FALSE" if why == "cell" else "TRUE", door=(False, "Rs 0 left") if why == "door" else None)
+    n = len(_own(pl)); u = SH.S("USD_INR", float); sw, sh = SH._still_size()
+    look = (SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u; pic = MD.still_usd(sw, sh) * u
+    eyes = n * ((1 + SH.PICTURE_FIX_TRIES) * look + SH.PICTURE_FIX_TRIES * pic)
+    whole = (n * SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + SH.STILLS_LOOK_MOST * (pic + look)
+    assert [e[0] for e in ev].count("look") == (why == "on"), ev                                   # the cell FALSE or the door shut: no look, make() as before
+    assert len(asked) == 1 and abs(asked[0] - (eyes + (0 if why == "cell" else whole))) < 1e-6, (asked, eyes, whole)      # the door is asked ONCE, for the worst case with the look and its re-makes
+    assert [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev
+
+def test_j4_a_file_mend_shows_the_look_every_picture_and_makes_again_only_a_picture_of_its_own(tmp_path, monkeypatch, setting):
+    ep = "SHJ4F"; k = {}
+    def look(n): return {"answers": _yes(same="no", style="no"), "remake": [{"n": 1, "key": "style", "show": SHOW}, {"n": k["n"], "key": "same", "show": SHOW}]}
+    monkeypatch.setattr(SH, "plan", (lambda real: lambda *a, **kw: (lambda pl: (k.update(i=_kling(pl)[1], n=_own(pl).index(_kling(pl)[1]) + 1), pl)[1])(real(*a, **kw)))(SH.plan))
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look, redo={})
+    i = k["i"]; del ev[:]; sc_ = __import__("tests.test_pr14_short_pictures", fromlist=["film"]).film(); wd = str(tmp_path / "w")
+    with pytest.raises(_Captions): SH.make(sc_, SH.voice(sc_, ep, wd), pl, ep, wd, redo={i: SH.PICTURE_MOVES})
+    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}|file", f"{ep}|{i}|file|look"], ev      # picture 1's clip is paid and kept: named, never made again
+    assert ("look", len(_own(pl))) in ev and [e[1] for e in ev if e[0] == "clip"] == [i], ev           # the look saw every picture of the Short; one clip bought
