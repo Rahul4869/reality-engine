@@ -26,7 +26,7 @@ def test_a_pair_is_one_channel():
 
 def test_the_bar_is_in_code_not_in_the_set():
     """M1 to M6 are constants of filmjudge.py, pinned here; the set carries no threshold."""
-    assert FJ.BAR["M1"] == (6, 6) and FJ.BAR["M3_planted"] == (9, 10) and FJ.BAR["M3_clean"] == (9, 10) and FJ.BAR["M4_tops"] == (6, 6)
+    assert FJ.BAR["M1"] == (6, 6) and FJ.BAR["M3_planted"] == (9, 10) and FJ.BAR["M3_clean"] == (9, 10) and FJ.BAR["M4_tops"] == (6, 6) and FJ.BAR["M7"] == (7, 8)
     assert FJ.BAR["M4_figure"] == (4, 4) and FJ.BAR["M4_design"] == (1, 1) and FJ.BAR["M5"] == (7, 8) and FJ.BAR["M6_agree"] == (9, 10)
     assert FJ.MIN_OURS == 3 and FJ.CALIB_MOST_INR == 600.0
     raw = open(FJ.SET_PATH, encoding="utf-8").read().lower()
