@@ -221,7 +221,7 @@ def test_the_whole_run_offline_on_real_files_with_real_plants_and_the_real_door(
     n = []; real = FJ.look; monkeypatch.setattr(FJ, "look", lambda src, seconds=FJ.SECONDS: n.append(src) or real(src, seconds))
     w = tmp_path / "w"; row = FJ.calibrate("D", work=str(w)); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and "why" not in ev and len(rows()) == 1, ev
-    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 6/6 clean", ev          # 9-s films fail the length gate on a read number
+    assert ev["marks"]["M1"] == "6/6" and ev["marks"]["M2"] == "3/3" and ev["marks"]["M3"] == "3/9 planted, 0 left out: base not clean, 6/6 clean", ev          # 9-s films fail the length gate on a read number
     wide = lambda f: int(__import__("subprocess").run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip())
     files = [s for s in n if os.path.isfile(str(s))]; assert files and {wide(s) for s in files} == {360}, sorted({wide(s) for s in files})          # finding 3: every file looked at is the small copy (stranger.small_copy), never a master
     assert len(n) == 2 * (len({t["id"] for t in js["tops"]} | {p[k] for p in js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 1 + 9)      # theirs + the design top + ours + one of ours by address + 9 plants
@@ -254,10 +254,10 @@ def test_each_film_of_ours_gets_each_fault_once_and_no_clean_copy_is_bought(monk
     half is the tops' own looks (JOB 33 Y3), so a film of ours that reads badly on captions no longer counts against the clean half."""
     rig = Rig(monkeypatch, tmp_path); row = rig.run(); ev = json.loads(row["evidence"])
     assert sorted(rig.planted) == sorted((f"SH20261215{i:04d}.mp4", k) for i in range(3) for k in FJ.PLANT_KINDS), rig.planted
-    assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean", ev
+    assert not [k for k in rig.calls if k.startswith("clean")] and row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", ev
     rig.script["SH202612150001.mp4"] = _ans(2, captions_ok="no"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
     row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean", ev          # our rejected films left the clean half: it is the tops' six
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "8/8 planted, 1 left out: base not clean, 6/6 clean", ev          # our rejected films left the clean half (Y3); the text plant on that film is left out (Y4)
 
 def test_four_films_of_ours_take_ten_plants_each_kind_on_each_film_first(monkeypatch, tmp_path):
     rig = Rig(monkeypatch, tmp_path, ours=4); rig.run()
@@ -501,6 +501,9 @@ def test_what_every_look_answered_is_kept_in_the_private_run_log_and_nowhere_pub
     assert line("ours SH202612150001: ")[0].endswith("fade no; pass 1: captions_ok no ends_clean no score 2.5; pass 2: captions_ok yes ends_clean no score 2.5; why: ours why | ours why"), line("ours")
     assert line("plant 2 (fade on SH202612150000): ")[0].endswith("fade yes; pass 1: captions_ok yes ends_clean no score 3.0; pass 2: captions_ok yes ends_clean no score 3.0; why: x | x"), line("plant 2")
     assert "fade no; pass 1: captions_ok no ends_clean yes score 3.0" in line("plant 3 (text on SH202612150001): ")[0] and line("plant 8 (fade on SH202612150002): ")
+    said4 = lambda n, on: line(f"plant {n} ({on}): ")[0].split("): ")[1].split("; fade ")[0]          # JOB 33 Y4: each plant's kept line says whether it was counted
+    assert said4(2, "fade on SH202612150000") == "counted" and said4(3, "text on SH202612150001") == "left out: base not clean", line("plant 3")
+    assert said4(4, "slate on SH202612150001") == "left out: base not clean" and said4(5, "fade on SH202612150001") == "counted" and said4(0, "text on SH202612150000") == "counted", line("plant 4")
     logged = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")]; assert all(m in logged for m, _ in kept)          # each is a row of the private run log, whole
     ids = set(TOPS) | {"-zkLyHzl030", "ytPUB0"} | {p_[k] for p_ in rig.js["pairs"] for k in ("hit", "flop")} | {f"SH20261215{i:04d}" for i in range(3)}
     assert {pub for _, pub in kept} == KEPT_PUBLIC and not [i for i in ids if i in out], [i for i in ids if i in out]
@@ -513,10 +516,11 @@ def test_a_kept_line_fits_one_cell_of_the_run_log():
     """core.log keeps 1,500 characters of a line: the longest kept line (a pair, four reasons of 120 characters each, every id 11 long) stays far inside it."""
     a = FJ._clean(_ans(7.25, opening="partly", why="w" * 400)); m = {"fade": None}
     S_ = {"tops": {"t" * 11: {"a": [a, a], "realistic": True}, "d" * 11: {"a": [a, None], "design": True}}, "pairs": [("h" * 11, "f" * 11)], "reads": {"h" * 11: [a, a], "f" * 11: [a, a]},
-          "ours": {"SH202612150000": {"m": m, "a": [a, a]}}, "planted": [("slate", m, [a, a])], "clean": []}
-    lines = FJ.kept(S_, ["SH202612150000"]); assert [k for k, _ in lines] == ["a top", "a top", "a pair", "one of our films", "a plant"], [k for k, _ in lines]
+          "ours": {"SH202612150000": {"m": m, "a": [a, a]}}, "planted": [("slate", m, [a, a], "SH202612150000"), ("fade", m, [a, a], "SH202612150000")], "clean": []}
+    lines = FJ.kept(S_); assert lines.pop()[1].startswith("film judge: kept plant 1 (fade on SH202612150000): left out: base not clean; fade not read; ") and [k for k, _ in lines] == ["a top", "a top", "a pair", "one of our films", "a plant"], [k for k, _ in lines]
     assert max(len(l) for _, l in lines) < 700 and FJ.KEPT_WHY == 80 and all(l.count("w" * 80) >= 1 and "w" * 81 not in l for _, l in lines), [len(l) for _, l in lines]
     assert "fade not read" in lines[3][1] and "fade not read" in lines[4][1] and "pass 2: void" in lines[1][1] and lines[1][1].endswith("| void"), lines          # a fade that could not be read is said, never 'no'
+    assert lines[4][1].startswith("film judge: kept plant 0 (slate on SH202612150000): counted; fade not read; pass 1: "), lines[4][1][:90]
 
 # ---- JOB 32 W2: a void look of the run names OUR film in the private line -----------------------------------------------------------------------------
 def test_a_void_look_of_the_run_names_our_film_and_its_road_in_the_private_line_only(monkeypatch, tmp_path, capsys):
@@ -600,23 +604,23 @@ def test_the_clean_half_is_the_tops_own_address_looks(monkeypatch, tmp_path):
     def seen(s): got["s"] = s; return real(s)
     monkeypatch.setattr(FJ, "judge_marks", seen)
     row = rig.run(); ev = json.loads(row["evidence"]); n = rig.n
-    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 6/6 clean" and len(got["s"]["clean"]) == 6, ev
+    assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean" and len(got["s"]["clean"]) == 6, ev
     assert n == 2 * (len(set(TOPS) | {p[k] for p in rig.js["pairs"] for k in ("hit", "flop")}) + 1 + 3 + 9)          # the looks of before: nothing is bought for the clean half
     def again(**script):
         rig.script.clear(); rig.script.update(script); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
         r = rig.run(); return r["status"], json.loads(r["evidence"])["marks"]
     st, mk = again(**{TOPS[2]: lambda run: _ans(8.0, ends_clean="no" if run == 1 else "yes")})          # one top, one pass, not a clean end: a coin is not clean
-    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean" and mk["M4"].startswith("6/6 tops"), mk          # 5 of 6 is under 9 in 10; M4 never read ends_clean
+    assert st == "fail" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 5/6 clean" and mk["M4"].startswith("6/6 tops"), mk          # 5 of 6 is under 9 in 10; M4 never read ends_clean
     st, mk = again(**{TOPS[0]: lambda run: _ans(8.0, captions_ok="no" if run == 0 else "yes")})
-    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean" and mk["M4"].startswith("5/6 tops"), mk
+    assert st == "fail" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 5/6 clean" and mk["M4"].startswith("5/6 tops"), mk
     st, mk = again(**{TOPS[5]: lambda run: _ans(8.0, ends_clean="perhaps")})                               # no answer on the field is not a yes
-    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean", mk
+    assert st == "fail" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 5/6 clean", mk
     st, mk = again(**{TOPS[4]: lambda run: None if run == 1 else _ans(8.0)})                               # a top not read in a pass is not clean
-    assert st == "fail" and mk["M3"] == "9/9 planted, 5/6 clean", mk
+    assert st == "fail" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 5/6 clean", mk
     st, mk = again(**{"-zkLyHzl030": _ans(7, design_changes="yes", captions_ok="no", ends_clean="no")})    # the changed design is not in the clean half
-    assert st == "pass" and mk["M3"] == "9/9 planted, 6/6 clean", mk
+    assert st == "pass" and mk["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", mk
     st, mk = again(**{f"SH20261215{i:04d}.mp4": _ans(2, captions_ok="no", ends_clean="no") for i in range(3)})      # our films: in M2, M6 and the kept lines, never here
-    assert st == "pass" and mk["M3"] == "9/9 planted, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 order"), mk
+    assert st == "pass" and mk["M3"] == "3/3 planted, 6 left out: base not clean, 6/6 clean" and mk["M2"] == "3/3" and mk["M6"].startswith("18/18 order"), mk          # Y4: their text and slate plants are left out
 
 def test_a_clean_top_needs_both_yeses_and_no_file():
     ok = FJ._clean(_ans(8)); two = lambda **kw: [ok, FJ._clean(_ans(8, **kw))]
@@ -625,3 +629,49 @@ def test_a_clean_top_needs_both_yeses_and_no_file():
     assert FJ.judge_marks(S_([[ok, ok]] * 5 + [two(captions_ok="no")]))["M3_clean"] == (5, 6) and FJ.judge_marks(S_([[ok, ok]] * 5 + [two(ends_clean="no")]))["M3_clean"] == (5, 6)
     assert FJ.judge_marks(S_([[ok, ok]] * 5 + [[ok, None]]))["M3_clean"] == (5, 6) and FJ.judge_marks(S_([[ok, ok]] * 5 + [[ok]]))["M3_clean"] == (5, 6)
     assert FJ.clean_passed(ok) is True and FJ.clean_passed(None) is False and FJ.BAR["M3_clean"] == (9, 10)
+
+# ---- JOB 33 Y4: a plant counts only on a base clean on the field that flags it; fewer than three counted is never a pass -----------------------------------
+def test_a_plant_on_a_base_not_clean_on_its_field_is_left_out_of_the_count():
+    """The base's OWN two looks of the same run decide: text - the base's captions_ok yes in both; slate - its ends_clean yes in both; fade - its measured fade
+    is False (then the code flag counts, and the model's 'not a clean end' counts toward it only where the base's own end was clean in both)."""
+    y, no_cap, no_end = FJ._clean(_ans(2)), FJ._clean(_ans(2, captions_ok="no")), FJ._clean(_ans(2, ends_clean="no"))
+    ours = {"A": {"m": {"fade": False}, "a": [y, y]},                   # clean on all three fields
+            "B": {"m": {"fade": True}, "a": [no_cap, y]},               # captions not ok in ONE look; its own file fades; its end is clean in both
+            "C": {"m": {"fade": False}, "a": [no_end, no_end]}}         # not a clean end; no measured fade; captions ok in both
+    flag = {"text": FJ._clean(_ans(3, captions_ok="no")), "slate": FJ._clean(_ans(3, ends_clean="no")), "fade": FJ._clean(_ans(3, ends_clean="no"))}
+    S_ = lambda planted: {"tops": {}, "pairs": [], "reads": {}, "ours": ours, "planted": planted, "clean": []}
+    P = lambda k, b, fade=False, a=None: (k, {"fade": fade}, [a or flag[k]] * 2, b)
+    m = FJ.judge_marks(S_([P(k, b) for b in "ABC" for k in FJ.PLANT_KINDS]))
+    assert m["M3_planted"] == (5, 6) and m["M3_left_out"] == 3, m          # A: all three counted and flagged. B: only its slate. C: its text, and its fade counted but NOT flagged (the model's word on a base that never ended clean)
+    assert FJ.judge_marks(S_([P("fade", "C", fade=True)]))["M3_planted"] == (1, 1)                                   # the code's own flag counts on a base with no measured fade
+    assert FJ.judge_marks(S_([P("fade", "A"), P("fade", "A", a=y)]))["M3_planted"] == (1, 2)                         # a clean-ended base: the model's 'no' flags, its 'yes' does not
+    assert FJ.judge_marks(S_([P("fade", "B", fade=True), P("text", "B"), P("slate", "C")])) ["M3_planted"] == (0, 0)  # nothing counted is nothing flagged
+    assert FJ.judge_marks(S_([P("fade", "B", fade=True), P("text", "B"), P("slate", "C")]))["M3_left_out"] == 3
+    unread = dict(ours, A={"m": {"fade": None}, "a": [y, None]})                                                     # a base not read in a pass, its fade not read: clean on nothing
+    assert FJ.judge_marks({"tops": {}, "pairs": [], "reads": {}, "ours": unread, "planted": [P(k, "A") for k in FJ.PLANT_KINDS] + [P("text", "Z")], "clean": []})["M3_left_out"] == 4
+
+def test_fewer_than_three_plants_counted_fails_m3_and_says_too_few_clean_bases(monkeypatch, tmp_path):
+    """Never a pass on no evidence: under three plants counted, M3 fails whatever was flagged, and its printed line says 'too few clean bases (n)'."""
+    rig = Rig(monkeypatch, tmp_path); got = {}; real = FJ.judge_marks
+    def seen(s): got["m"] = real(s); return got["m"]
+    monkeypatch.setattr(FJ, "judge_marks", seen); row = rig.run(); m = got["m"]; r1 = (6, 6, [])
+    assert row["status"] == "pass" and m["M3_planted"] == (9, 9) and m["M3_left_out"] == 0 and FJ.MIN_PLANTS == 3 and FJ.BAR["M3_planted"] == (9, 10), m
+    for planted, left, ok, text in (((3, 3), 6, True, "3/3 planted, 6 left out: base not clean, 6/6 clean"), ((2, 2), 7, False, "2/2 planted, 7 left out: base not clean, 6/6 clean; too few clean bases (2)"),
+                                    ((0, 0), 9, False, "0/0 planted, 9 left out: base not clean, 6/6 clean; too few clean bases (0)"), ((7, 8), 1, False, "7/8 planted, 1 left out: base not clean, 6/6 clean"),
+                                    ((2, 3), 6, False, "2/3 planted, 6 left out: base not clean, 6/6 clean"), ((9, 10), 0, True, "9/10 planted, 0 left out: base not clean, 6/6 clean")):
+        v = FJ.verdict(r1, dict(m, M3_planted=planted, M3_left_out=left)); assert v[0] is ok and v[1]["M3"] == text, (planted, v[0], v[1]["M3"])
+    # the run itself: every film of ours reads 'captions not ok' and 'not a clean end', and its own file fades - no plant has a clean base
+    for i in range(3): rig.script[f"SH20261215{i:04d}.mp4"] = _ans(2, captions_ok="no", ends_clean="no")
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": True, "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); row = rig.run(); ev = json.loads(row["evidence"])
+    assert row["status"] == "fail" and ev["marks"]["M3"] == "0/0 planted, 9 left out: base not clean, 6/6 clean; too few clean bases (0)" and len(rig.planted) == 18, ev          # the same 9 plants are made and looked at: no new look, none fewer
+
+def test_the_models_word_on_a_fade_counts_only_where_the_base_ended_clean(monkeypatch, tmp_path):
+    """The run, with a code half that finds no fade anywhere: the three fade plants can only be flagged by the model's 'not a clean end'. On a base whose own
+    end was clean in both looks that word counts; on a base that already read 'not a clean end' in one look it is no evidence of the plant."""
+    rig = Rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": {"length_s": 6.0, "fade": False, "third_rate_per_10s": [1, 1, 1], "median_shot_s": 2.0})
+    row = rig.run(); ev = json.loads(row["evidence"]); assert row["status"] == "pass" and ev["marks"]["M3"] == "9/9 planted, 0 left out: base not clean, 6/6 clean", ev
+    rig.script["SH202612150002.mp4"] = lambda run: _ans(2, ends_clean="no" if run == 1 else "yes"); core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    row = rig.run(); ev = json.loads(row["evidence"])          # its slate plant is left out; its fade plant is counted (no measured fade) and not flagged
+    assert row["status"] == "fail" and ev["marks"]["M3"] == "7/8 planted, 1 left out: base not clean, 6/6 clean", ev
