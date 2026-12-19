@@ -96,6 +96,19 @@ def quality_spend_inr():
 def quality_fund_left_inr():
     return max(0.0, quality_fund_inr() - quality_spend_inr())
 
+def _floor_first(carry):
+    """Help desk 3 ruling 6.2 (19 Dec 2026): after his one tap (allin.done) the month's cap is all-in, so the carry's pockets sit inside this
+    month's own money - they take only what the month's own plan (its Shorts, its long videos and the reserve, nothing yielding, every second at
+    the hero's price) leaves free; an unread plan leaves no carry (the planned Shorts come first). Before the tap: the carry as it was."""
+    from whatifs import allin as AI
+    if not AI.done(): return carry
+    try:
+        from whatifs import clips as CL
+        with assume((), None): p = plan_parts()
+        return min(carry, max(0.0, p["left"] - CL.hero_usd_s() * p["secs"] * p["u"]))
+    except Exception as e:
+        log(f"the carry: the month's plan could not be read ({str(e)[:100]}) - no carry, the planned Shorts come first", "WARN"); return 0.0
+
 def rollover_month(now=None):
     """Once per month: record last month's cap/spend and set this month's breakout fund = min(cap, unspent). Idempotent. v12 V4c step 14 (TREASURY_ON): the carry
     (unspent, at most RESERVE_CAP_INR, empty = one month's cap) is two pockets - the quality pocket first, up to the month's own-money savings, the rest breakout."""
@@ -109,6 +122,7 @@ def rollover_month(now=None):
         except ValueError: cap = cap_inr()
         cap = min(cap, S("BREAKOUT_FUND_CAP_INR", float))      # CR-2C F1: the pockets sit INSIDE this month's cap (production_room_inr), so the reserve never takes more of it than v11's fund did
         carry = min(cap, max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
+        carry = _floor_first(carry)                                   # ruling 6.2: the month's own plan first
         try: sv = FIN.savings(now.replace(day=1) - dt.timedelta(days=1))
         except Exception as e: sv = {}; log(f"month {mk}: the savings were not read ({str(e)[:100]}); the whole carry is the breakout pocket", "WARN")      # CR-2C F2
         own_saved = sv.get("batch", 0.0) + sv.get("under_estimate", 0.0) + sv.get("cheaper_model", 0.0)      # the savings are INSIDE the carry, never added again
@@ -118,6 +132,7 @@ def rollover_month(now=None):
         log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
         return breakout
     fund = min(S("BREAKOUT_FUND_CAP_INR", float), max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
+    fund = _floor_first(fund)                                         # ruling 6.2: the month's own plan first
     set_setting("BREAKOUT_FUND_INR", f"{fund:.0f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
     log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
     return fund
