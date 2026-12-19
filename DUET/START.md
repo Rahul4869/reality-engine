@@ -1261,3 +1261,36 @@ END: the judge's own tests + test_v11_audit + test_s1j_workflow + test_duet20_f3
 leaves no diff; 0 CR and ASCII in every touched file; DUET/REPORT_JOB_33.md (what is typed, the readers listed in Y2, what the next run can and
 cannot pass, NOT RUN). NOT CHANGED: every other bar figure, the question text, the money stops (run_bound and the two in ask()), the clock stop,
 the set (whatifs/data/judge_set.json), calibrate.yml, the gates, the looks bought (no new look, no new rupee). STOP: USD 40 of the week's meter.
+
+## JOB 34 - STAGE 1 TO GREEN: E4 OFF THE MACHINE FIRST, THE FIT AT RS 117, THE TAP, THE SHEET KEPT, THE DASH LINE, EVERY TEST GREEN (the desk, 19 Dec 2026, 02:50 UTC; branch duet/stage1-formd, head abd0481; FOR THE CHAT THAT RAN JOB 30 - it holds E4's code)
+The help desk's rulings on DUET/REPORT_JOB_30.md. WI_FAKE=1 throughout: no paid or live call, no workflow started, no pull request opened.
+Each task: its test first (red quoted in its commit), one commit a task, pushed after each. In this order:
+Z0 - FIRST, BEFORE ANYTHING ELSE: push E4's code, its 7 tests and the older tests it moved, exactly as they stand on this machine, to a NEW branch
+  duet/stage1-e4 (cut from abd0481). Red tests may stay red on that branch; nothing is changed to make them green there. Then go on.
+Z1 - THE FIT, PUSHED AS SOON AS IT IS MEASURED (DUET/FIT_JOB_34.md, its own commit, before Z2): with E4's code at USD_INR 117, the whole plan of
+  each month against the figures AFTER his Rs 20,000 tap (whatifs/allin.py, T27 of job 26: overrides 2026-12 13,140 and 2027-01 8,340 "until you tap
+  My Claude credit pays", then BUDGET_FLOOR/CEILING_INR 11,140): December as it stands; January at 23 Shorts AND at 27 Shorts (items 867, 873),
+  with its long videos; February at 12 Shorts and 4 long videos. Each: the plan's rupees (library full and empty), the room, the gap. Say how the
+  Claude credit part is counted in January's 8,340 (READ from allin.py, file:line). RAN figures only; if the code cannot price a month, say so.
+Z2 - E4 LANDS IN THIS BRANCH WITH ALLIN.PY'S TAP (the same pull request): before his tap the pipeline plans inside the old cells at 117 and makes
+  what fits (it is paused anyway), and WAIT_LINE tells him the tap waits; E4's fit check runs against the post-tap figures month by month (Z1's).
+  Counting at 99 is never kept as a fall-back: his card's true cost is not optional. No limit or cell is raised by this job.
+Z3 - THE SHEET FROM A PLACE THAT DOES NOT EXPIRE: merge origin/desk/figure-sheet-19dec (f004c53: whatifs/data/figure/sheet_B.png, 1,071,520
+  bytes, sha256 f6eea296f47b253ac4e715c69f7243d4b0ab3217bca8fd2ef056891ffc2e5b82 - the same bytes as sample run 50242251003's sample-bought/sheet_B.png,
+  which GitHub drops on 21 Dec 06:46 UTC). E6 reads the committed file first (checked by its sha256 typed beside it); the artifact road stays only
+  as the second road. Test: with every artifact expired, the sheet still files itself.
+Z4 - MAIN: merge origin/main (it holds the film judge's jobs 31-32). If pull request #25 (job 33, duet/judge-door-19dec 8f6ac7e) has not merged
+  into main when you reach this step, merge that branch too: it is what main will hold. filmjudge.py: keep both sides, as at f5c1687.
+Z5 - THE DASH LINE (whatifs/dash.py _judge_line): after job 33 the door is M1-M4, M6, M7. On a pass it says the door's sentence from M7 (the tops
+  above the known flops, k of 48); it claims picking ("ranked k of n ... their own channels") ONLY when the row's evidence "picking" is "pass".
+  Re-pin tests/test_s1d_dash.py to it.
+Z6 - EVERY TEST GREEN (nothing merges red: the item-853 exception needs every check green). For each of the 37 red tests in the 9 files (report
+  item 2): its cause first (the one test alone, its output kept), then the least mend, 3 tries a fault. If origin/duet/mends-26 carries a mend,
+  merge it; if not, mend it here. An assertion is changed only where the test pins old behaviour this stage replaces by design - named in its commit.
+  No test deleted, skipped or loosened; no money stop lowered; no check switched off.
+Z7 - TOPICGATE IS ADVISORY UNTIL PROVEN: until its proving run passes (known top topics ranked above the same channels' flop topics), it holds
+  nothing and passes nothing - it only writes its word. Its proving asks the money door (run_bound / the growth room), never a bound of its own:
+  the Rs 150 constant goes. Fable's starting values stand (pass mark 6 of 8, the words, the weights). "No ? in titles" stays a writer hint.
+END: the WHOLE suite, one process a file, green on the head; REHEARSAL GREEN (WI_FAKE=1 WI_SMALL=1); plan_guard GREEN; gen_docs no diff; the node
+test; 0 CR and ASCII in every touched file; DUET/REPORT_JOB_34.md (what is typed, the fit, what stays unproven, NOT RUN). NOT CHANGED: the film
+judge's bar, question and money stops; calibrate.yml's judge step; every money limit and cell (his tap alone moves them). STOP: USD 120 of the week's meter.
