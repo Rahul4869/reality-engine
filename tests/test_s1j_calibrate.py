@@ -319,11 +319,11 @@ def test_a_look_that_failed_on_the_way_is_tried_once_more_and_only_once(monkeypa
 def test_a_look_that_timed_out_counts_its_worst_case_and_a_run_near_the_bound_stops_instead_of_trying_again(monkeypatch, tmp_path):
     """Fault A (R2): a look that timed out, or lost its connection after sending ('lost'), may still be billed - each such try counts the most one look can
     cost (_worst_inr), so the retry is weighed with it; Google's 429 or 5xx ('transport') is not billed and counts what was booked (Rs 0 here)."""
-    rig = Rig(monkeypatch, tmp_path)
-    rig.script[TOPS[0]] = lambda run: _void("lost")(run) if run < 2 else _ans(8.0)
+    rig = Rig(monkeypatch, tmp_path); late = TOPS[-1]          # JOB 34 Z6 (a dollar is Rs 117): the two lost looks are the LAST top's. On the first top two worst cases (Rs 14.46 each, it was 12.24) are now
+    rig.script[late] = lambda run: _void("lost")(run) if run < 2 else _ans(8.0)          # the whole measured price of the first 3 calls, and that price x the 63 calls left passes the run's Rs 600 - the money stop then ends the run, rightly
     ev = json.loads(rig.run()["evidence"])
-    assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == pytest.approx(round(2 * FJ._worst_inr(75), 2)), (ev, rig.calls[TOPS[0]])          # timed out twice in pass 1: two worst cases
-    core.store().rows("Feature_Ledger").clear(); rig.calls.clear()
+    assert rig.calls[late] == 3 and ev["rupees"] == pytest.approx(round(2 * FJ._worst_inr(75), 2)), (ev, rig.calls[late])          # timed out twice in pass 1: two worst cases
+    core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); del rig.script[late]
     rig.script[TOPS[0]] = lambda run: _void("transport")(run) if run < 2 else _ans(8.0)
     ev = json.loads(rig.run()["evidence"]); assert rig.calls[TOPS[0]] == 3 and ev["rupees"] == 0, ev
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
@@ -361,7 +361,7 @@ def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, t
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n == 2 and ev["rupees"] == 590.0, (ev, rig.n)          # 295 + 295 = 590; one more could be 885
     assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 64 not made" in ev["why"], ev["why"]
-    assert 12.0 < FJ._worst_inr(75) < 12.5 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 99 a dollar
+    assert 14.2 < FJ._worst_inr(75) < 14.8 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 117 a dollar (JOB 34 Z6: the pin moved BY DESIGN with the dollar; it was 12.0 to 12.5 at Rs 99)
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
     monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0)
     row = rig.run(); ev = json.loads(row["evidence"])
