@@ -37,8 +37,8 @@ def test_a_dollar_is_rs_117_and_no_limit_or_cell_is_raised_for_it():
     assert D["USD_INR"][0] == "117" and core.S("USD_INR", float) == 117.0
     assert (D["BUDGET_FLOOR_INR"][0], D["BUDGET_CEILING_INR"][0], D["BUDGET_ALL_IN_INR"][0], D["GITHUB_MONTH_MOST_INR"][0]) == ("6370", "6370", "6500", "125")
     assert (D["MONTH_RESERVE_INR"][0], D["SHORTS_PER_MONTH"][0], D["SPECIAL_REEL_CAP_INR"][0]) == ("300", "12", "180")
-    assert dict(AI.CELLS) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2360", "BUDGET_FLOOR_INR": "11140", "BUDGET_CEILING_INR": "11140", "ELEVEN_MONTH_USD": "20"}
-    assert AI.OVERRIDES == {"2026-12": "13140", "2027-01": "8340"}                                        # the tap's figures are his tap's alone
+    assert dict(AI.CELLS) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2790", "BUDGET_FLOOR_INR": "10710", "BUDGET_CEILING_INR": "10710", "ELEVEN_MONTH_USD": "20"}
+    assert AI.OVERRIDES == {"2026-12": "15203"} and AI.DROPPED == ("2027-01",)                            # the tap's figures are his tap's alone (JOB 34A A1: one tap; December 15,203, no January entry, GitHub's most at Rs 117)
 
 
 # ------------------------------------------------------------------ BEFORE his tap: planned inside the old cells at Rs 117, what fits is made
@@ -79,15 +79,15 @@ def test_before_his_tap_his_one_line_says_the_gap_at_117_and_that_his_rs_20000_w
 
 
 # ------------------------------------------------------------------ AFTER his tap: the fit against the tap's own figures, month by month
-FULL = (("2026-12", DEC, 13140, None), ("2027-01", JAN, 8340, None), ("2027-02", FEB, 11140, None))
-EMPTY = (("2026-12", DEC, 13140, None), ("2027-01", JAN, 8340, 97.6), ("2027-02", FEB, 11140, None))
+FULL = (("2026-12", DEC, 15203, None), ("2027-01", JAN, 10710, None), ("2027-02", FEB, 10710, None))
+EMPTY = FULL                                                                                             # JOB 34A A1: at the cells January no longer leans on the reserve (at 8,340 it did, for Rs 98)
 
 
 @pytest.mark.parametrize("full,months", [(True, FULL), (False, EMPTY)])
 def test_after_his_tap_the_rehearsals_plan_fits_every_month_with_no_clip_cut(setting, monkeypatch, full, months):
-    """The rehearsal's Sheet (every cell as it ships, Shorts A and B) after his tap: December at Rs 13,140, January at Rs 8,340, February at the
-    cells' Rs 11,140. The whole plan (Rs 8,270; Rs 8,440 while the sound library is empty) is paid in each: nothing he hears yields, no Short's
-    clip is shortened, the hero is paid. Only January with an empty library leans on the month's reserve, for Rs 98."""
+    """The rehearsal's Sheet (every cell as it ships, Shorts A and B) after his ONE tap (JOB 34A A1): December at Rs 15,203, January and February
+    at the cells' Rs 10,710. The whole plan (Rs 8,270; Rs 8,440 while the sound library is empty) is paid in each: nothing he hears yields, no
+    Short's clip is shortened, the hero is paid, and no month leans on the reserve."""
     _shipped(setting, monkeypatch)
     if full: _fill()
     _tap(monkeypatch, DEC)
@@ -103,27 +103,24 @@ def test_after_his_tap_the_rehearsals_plan_fits_every_month_with_no_clip_cut(set
 
 
 def test_after_his_tap_stage_1s_plan_month_by_month_as_measured(setting, monkeypatch):
-    """His Sheet of 18 Dec with stage 1's Short (form D = 100), after his tap - DUET/FIT_JOB_34.md section 3a. December (Rs 13,140) and February
-    (Rs 11,140) pay the whole plan. January at Rs 8,340 does NOT: while the push runs the plan counts 27 Shorts and needs Rs 16,940; even at the
-    floor of motion Rs 6,025 stay uncovered. Nothing he hears yields there either, and no video leaves the plan: his line says the rupees."""
+    """His Sheet of 18 Dec with stage 1's Short (form D = 100), after his ONE tap (JOB 34A A1; RAN, the figures of DUET/FIT_JOB_34A.md). December
+    (Rs 15,203) and February (the cells, Rs 10,710) pay the whole plan. January at the cells does NOT: while the push runs the plan counts 27
+    Shorts and needs Rs 16,940; even at the floor of motion Rs 3,655 stay uncovered (at 8,340 it was Rs 6,025). Nothing he hears yields there
+    either, and no video leaves the plan: his line says the rupees. The tap also wrote the Claude credit's floor and cover (the lane is open)."""
     _his(setting, monkeypatch); _tap(monkeypatch, DEC)
+    assert core.S("MONTH_CAP_OVERRIDES") == "2026-12=15203" and core.S("CREDIT_FLOOR_INR") == "990" and core.S("CREDIT_COVER_MONTH_MAX_INR") == "22410"
     floor = float(CL.buy(0.1)[1])
     _clock(monkeypatch, DEC); y = G.yields(DEC)
-    assert G.cap_inr() == 13140 and G.month_need_inr() == 11060 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    assert G.cap_inr() == 15203 and G.month_need_inr() == 11060 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
     _clock(monkeypatch, FEB); y = G.yields(FEB)
-    assert G.cap_inr() == 11140 and G.month_need_inr() == 10210 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    assert G.cap_inr() == 10710 and G.month_need_inr() == 10210 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
     _clock(monkeypatch, JAN); y = G.yields(JAN); b = y["bridge"]
-    assert G.cap_inr() == 8340 and G.push_shorts(12, JAN) == 27 and G.month_need_inr() == 16940, (G.cap_inr(), G.month_need_inr())
-    assert y["fits"] is False and y["off"] == frozenset() and b["clip_s_max"] == floor and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(6024.57, abs=0.01), y
+    assert G.cap_inr() == 10710 and G.push_shorts(12, JAN) == 27 and G.month_need_inr() == 16940, (G.cap_inr(), G.month_need_inr())
+    assert y["fits"] is False and y["off"] == frozenset() and b["clip_s_max"] == floor and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(3654.57, abs=0.01), y
     t = _text(G.yield_tell(JAN))["text"]
-    assert t.startswith("Rs 8,340 this month is Rs 8,599 short of the plan") and "Rs 6,025 stays uncovered" in t and AI.WAIT_LINE not in t, t      # tapped: nothing waits any more
-    _tap(monkeypatch, DEC, credit=True)                                                                   # his second tap, "My Claude credit pays": January reads the cells
-    _clock(monkeypatch, DEC); assert G.cap_inr() == 15940 and G.yields(DEC)["bridge"] is None
-    _clock(monkeypatch, JAN); y = G.yields(JAN)
-    assert G.cap_inr() == 11140 and y["fits"] is False and y["bridge"]["short_inr"] == pytest.approx(3224.57, abs=0.01), y
+    assert t.startswith("Rs 10,710 this month is Rs 6,229 short of the plan") and "Rs 3,655 stays uncovered" in t and AI.WAIT_LINE not in t, t      # tapped: nothing waits any more
 
 
-# ------------------------------------------------------------------ the rehearsal's month runs on the figures after his tap
 def test_the_rehearsal_makes_his_tap_before_anything_is_produced():
     src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
     tap = src.index('tap34 = AI34.card(); assert tap34 and not NT34.answer(tap34, AI34.CHOICE, who="dash").startswith(NT34.UNDONE) and AI34.done()')

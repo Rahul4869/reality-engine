@@ -1,6 +1,9 @@
 """T27 of job 26 (his item 795; the figures of DUET/JOB26/TAP_FIGURES.md, the desk, 18 Dec: Rs 20,000 a month for everything, his Gemini Ultra's
 Rs 6,500 inside it): ONE card, ONE tap of his writes exactly six cells; a month the tap names stands at its own figure, every other month at the
-cells; no mode and no fund lifts a month above it; nothing but his tap writes them. Fake mode, no keys."""
+cells; no mode and no fund lifts a month above it; nothing but his tap writes them. Fake mode, no keys.
+JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"), pins moved by that ruling: December stands at Rs 15,203 (Rs 20,000 less GitHub's
+December most at Rs 117 a dollar, USD 41 = Rs 4,797; no cover held out: it was 13,140); there is NO January entry - the tap takes the push's own
+January figure out and January reads the cells (it was 8,340); GitHub's most is 2,790 at Rs 117 (it was 2,360), so the cells are 10,710 (11,140)."""
 import ast, datetime as dt, glob, json, os
 import pytest
 from whatifs import core, governor as G, push as PU, notify as NT, manage as MG
@@ -11,7 +14,7 @@ def T(s): return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=dt.tim
 HIS_SHEET_18DEC = (("PAUSED", "TRUE"), ("BUDGET_FLOOR_INR", "6375"), ("BUDGET_CEILING_INR", "6375"), ("MONTH_CAP_OVERRIDES", "2026-12=7775,2027-01=9260"),
                    ("PUSH_ON", "TRUE"), ("PUSH_SAVED", ""), ("PUSH_WROTE", "2026-12=7200,2027-01=9000"),
                    ("CLAUDE_CREDIT_LINES", "24.68 2026-12-05 2026-12-09; 200.0 2026-12-13 2027-01-10"), ("MACHINE_LIMIT_USD", "53.00"))
-SIX = {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2360", "BUDGET_FLOOR_INR": "11140", "BUDGET_CEILING_INR": "11140", "ELEVEN_MONTH_USD": "20"}
+SIX = {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2790", "BUDGET_FLOOR_INR": "10710", "BUDGET_CEILING_INR": "10710", "ELEVEN_MONTH_USD": "20"}
 NOT_TOUCHED = ("CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR", "PUSH_WINNER_SHORTS_MONTH", "PUSH_MONEY", "PAUSED", "MACHINE_LIMIT_USD", "SHORTS_PER_MONTH",
                "PUSH_SHORTS_PER_WEEK", "PUSH_WROTE", "PUSH_SAVED", "CLAUDE_CREDIT_LINES")
 
@@ -50,38 +53,40 @@ def test_the_tap_writes_exactly_these_cells(his):
     assert changed == set(SIX) | {"MONTH_CAP_OVERRIDES", "BUDGET_ALL_TAP_AT"}, changed
     assert all(after[k] == v for k, v in SIX.items())
     ov = dict(p.split("=") for p in after["MONTH_CAP_OVERRIDES"].split(","))
-    assert ov == {"2026-12": "13140", "2027-01": "8340", "2027-03": "5000"}, ov
+    assert ov == {"2026-12": "15203", "2027-03": "5000"}, ov                                  # JOB 34A A1: December 15,203; January's entry is taken out (it reads the cells); his own month is kept
     assert all(before.get(k) == after.get(k) for k in NOT_TOUCHED)
-    assert out == ("Rs 20,000 a month for everything is set: the pipeline has Rs 11,140 a month for AI and services (Rs 13,140 this December and "
-                   "Rs 8,340 in January until you tap My Claude credit pays); GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000."), out
+    assert out == ("Rs 20,000 a month for everything is set: the pipeline has Rs 10,710 a month for AI and services (Rs 15,203 this December); "
+                   "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000."), out
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == row["id"])["text"] == out                      # the answered card says what was set
 
 
 def test_the_tap_on_his_sheet_as_it_is_creates_the_missing_rows(his):
     _tap(_card()); c = _cells()
-    assert c["BUDGET_ALL_IN_INR"] == "13500" and c["GITHUB_MONTH_MOST_INR"] == "2360" and c["BUDGET_ALL_TAP_AT"].strip()
-    assert c["BUDGET_FLOOR_INR"] == c["BUDGET_CEILING_INR"] == "11140"
+    assert c["BUDGET_ALL_IN_INR"] == "13500" and c["GITHUB_MONTH_MOST_INR"] == "2790" and c["BUDGET_ALL_TAP_AT"].strip()
+    assert c["BUDGET_FLOOR_INR"] == c["BUDGET_CEILING_INR"] == "10710"
     assert all(c[k] == v for k, v in HIS_SHEET_18DEC if k != "BUDGET_FLOOR_INR" and k != "BUDGET_CEILING_INR" and k != "MONTH_CAP_OVERRIDES")
     assert "PUSH_MONEY" not in c and "PUSH_SHORTS_PER_WEEK" not in c
 
 
-def test_december_reads_13140_after_the_tap(his):
+def test_december_reads_15203_after_the_tap(his):
     _tap(_card())
-    assert G.cells_most_inr() == 11140 and G.cap_inr() == 13140 and G.limit_inr() == 13140      # the month the tap names stands above the cells
-    his["fund"] = 1000.0; assert G.cap_inr() == 13140                                            # a fund rides inside it, never on top
+    assert G.cells_most_inr() == 10710 and G.cap_inr() == 15203 and G.limit_inr() == 15203      # the month the tap names stands above the cells
+    his["fund"] = 1000.0; assert G.cap_inr() == 15203                                            # a fund rides inside it, never on top
 
 
-def test_january_reads_8340_and_february_11140_after_the_tap(his):
-    _tap(_card())
-    for when, cap in (("2027-01-05 06:00", 8340), ("2027-02-10 06:00", 11140), ("2027-07-10 06:00", 11140)):
+def test_january_and_february_read_the_cells_after_the_tap(his):
+    """JOB 34A A1: no January entry - before the tap January stood at the push's own Rs 9,260; after it January reads the cells like every later month."""
+    _at(his, "2027-01-05 06:00"); assert G.cap_inr() == 9260; _at(his, "2026-12-20 06:00")
+    _tap(_card()); assert "2027-01" not in _cells()["MONTH_CAP_OVERRIDES"]
+    for when, cap in (("2027-01-05 06:00", 10710), ("2027-02-10 06:00", 10710), ("2027-07-10 06:00", 10710)):
         _at(his, when); assert G.cap_inr() == cap, (when, G.cap_inr())
 
 
 def test_after_the_tap_no_mode_and_no_fund_lifts_a_month_above_its_figure(his, monkeypatch):
     _tap(_card()); _at(his, "2027-02-10 06:00"); his["fund"] = 1000.0
-    assert G.cap_inr() == 11140                                                                   # standard: was 12140 with the fund on top
-    his["rev"] = 30000.0; monkeypatch.setattr(G, "budget_mode", lambda: "growth"); assert G.cap_inr() == 11140
-    monkeypatch.setattr(G, "budget_mode", lambda: "runway"); assert G.cap_inr() == min(11140, core.S("RUNWAY_CAP_INR", float))
+    assert G.cap_inr() == 10710                                                                   # standard: the fund rides inside, never on top
+    his["rev"] = 30000.0; monkeypatch.setattr(G, "budget_mode", lambda: "growth"); assert G.cap_inr() == 10710
+    monkeypatch.setattr(G, "budget_mode", lambda: "runway"); assert G.cap_inr() == min(10710, core.S("RUNWAY_CAP_INR", float))
 
 
 def test_before_the_tap_the_fund_stays_on_top_as_today(his):
@@ -100,7 +105,7 @@ def test_the_push_ending_puts_nothing_back(his):
     _tap(_card()); ov = _cells()["MONTH_CAP_OVERRIDES"]
     PU.stop("its date passed", T("2027-02-01 06:00"))
     assert _cells()["MONTH_CAP_OVERRIDES"] == ov and _cells()["PUSH_SAVED"] == ""
-    _at(his, "2027-02-10 06:00"); assert G.cap_inr() == 11140
+    _at(his, "2027-02-10 06:00"); assert G.cap_inr() == 10710
 
 
 def test_the_tap_twice_changes_nothing_more(his, monkeypatch):
@@ -148,9 +153,12 @@ def test_the_card_is_sent_once_while_paused_and_goes_by_itself(his):
     assert not rows[0].get("expires_at") and rows[0]["kind"] not in NT.DEFAULTS                  # his silence changes nothing: no clock, no default that acts
     assert rows[0]["dedupe_key"] == "budget_all|20000" and not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "card_rule"]
     nums = sorted(set(__import__("re").findall(r"[0-9][0-9,]*", rows[0]["text"])))
-    assert nums == ["11,140", "13,140", "20,000", "8,340"], nums                                   # no other number on the card
+    assert nums == ["10,710", "15,203", "20,000"], nums                                            # no other number on the card
+    assert "My Claude credit pays" not in rows[0]["text"] and "January" not in rows[0]["text"]     # JOB 34A A1: one tap - the card names no second one
     for k, v in SIX.items(): core.set_setting(k, v)
-    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=13140,2027-01=8340")
+    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203,2027-01=9260"); AI.card()               # January's own entry still stands: the cells do not say it yet
+    assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == rows[0]["id"])["status"] in ("OPEN", "QUEUED")
+    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203")
     AI.card()
     r = next(r for r in core.store().rows("Owner_Actions") if r["id"] == rows[0]["id"])
     assert r["status"] == "ANSWERED" and str(r["answer"]).startswith(NT.SELF_CLOSED), r
@@ -159,7 +167,7 @@ def test_the_card_is_sent_once_while_paused_and_goes_by_itself(his):
 def test_no_card_when_the_cells_already_say_it(his):
     from whatifs import allin as AI
     for k, v in SIX.items(): core.set_setting(k, v)
-    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=13140,2027-01=8340")
+    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203")
     assert AI.card() == "" and not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "budget_all"]
 
 

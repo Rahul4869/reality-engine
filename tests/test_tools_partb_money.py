@@ -72,15 +72,14 @@ def _hero_paid():
     return bool(p and p["fits"] and p["row"]["id"] == core.S("FAL_HERO_MODEL")), p
 
 
-def _tap(monkeypatch, when, credit=False):
-    """JOB 34 Z2: his Rs 20,000 tap (credit=True: his second tap, "My Claude credit pays"), made as a tap is made - the one card, then his answer
-    on the dashboard. At Rs 117 a dollar the fit of a month is checked against the tap's own figures; no test raises a limit of its own for it."""
+def _tap(monkeypatch, when):
+    """JOB 34 Z2: his Rs 20,000 tap, made as a tap is made - the one card, then his answer on the dashboard. At Rs 117 a dollar the fit of a
+    month is checked against the tap's own figures; no test raises a limit of its own for it. JOB 34A A1: it is his ONE tap - no second tap."""
     import json
     from whatifs import allin as AI
     _clock(monkeypatch, when); monkeypatch.setattr(AI, "now_utc", lambda: when)
-    (AI.credit_card if credit else AI.card)(when)
-    kind = "credit_pays" if credit else "budget_all"
-    row = next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind and r.get("status") in ("OPEN", "QUEUED"))
+    AI.card(when)
+    row = next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == "budget_all" and r.get("status") in ("OPEN", "QUEUED"))
     out = NT.answer(row["id"], json.loads(row["buttons"])[0][1], who="dash")
     assert not out.startswith(NT.UNDONE), out
     _forget()
@@ -113,10 +112,10 @@ def test_h2_his_5800_the_tools_yield_in_order_and_every_short_is_made(setting, m
     Every Short and long video stays planned at every limit; under the limit where the floor fits the rupees that stay uncovered are counted.
     MOVED BY JOB 34 Z2 (E4: a dollar is Rs 117; the figures were Rs 99's): the floor fits from Rs 6,960 (it was the seed, Rs 6,370), so his old
     most Rs 6,375 is under it too; 15 s of moving clip from Rs 7,460 (Rs 7,000); the plan's own need is Rs 8,270 (Rs 7,520) - and his tap's
-    Rs 11,140 pays all of it. The limits above Rs 6,375 are this test's own Sheet: no cell is raised by code."""
+    Rs 10,710 (the cells of his tap, JOB 34A A1) pays all of it. The limits above Rs 6,375 are this test's own Sheet: no cell is raised by code."""
     _shipped(setting, monkeypatch); _fill(); _clock(monkeypatch, DEC)
     floor = float(CL.buy(0.1)[1]); seen = {}
-    for c in (5800, 5850, 5900, 6000, 6200, 6370, 6375, 6960, 7460, 8270, 11140):
+    for c in (5800, 5850, 5900, 6000, 6200, 6370, 6375, 6960, 7460, 8270, 10710):
         _cap(setting, c); y = G.yields(); br = y["bridge"]
         assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5), (c, sorted(y["off"]))                        # what he hears: ON at every limit
         assert G.split()["fit"] == 12 and G.max_long_videos() == 4, c                                                      # never a Short, never a long video
@@ -124,7 +123,7 @@ def test_h2_his_5800_the_tools_yield_in_order_and_every_short_is_made(setting, m
         seen[c] = (y["fits"], br["clip_s_max"] if br else None, br["short_inr"] if br else None)
     under = [seen[c] for c in (5800, 5850, 5900, 6000, 6200, 6370, 6375)]                                                  # under the floor's limit: the floor kept, the rest counted
     assert all(f is False and clip == floor and unc > 0 for f, clip, unc in under) and [u for _f, _c, u in under] == sorted((u for _f, _c, u in under), reverse=True), under
-    assert seen[6960] == (True, floor, 0.0) and seen[7460] == (True, 15.0, 0.0) and seen[8270] == seen[11140] == (True, None, None), seen      # more money = more moving seconds; at the plan's own need no bridge at all
+    assert seen[6960] == (True, floor, 0.0) and seen[7460] == (True, 15.0, 0.0) and seen[8270] == seen[10710] == (True, None, None), seen      # more money = more moving seconds; at the plan's own need no bridge at all
     order = [i for s in G.YIELD_STEPS for i in s]
     assert order == ["sound_variety", "voice_long", "voice_short", "short_music", "clip_sound"]                           # the names of what he hears (yields takes none of these steps any more)
     _cap(setting, 6000)                                                     # what stays on is what the cost model prices and what make time does
@@ -274,7 +273,7 @@ def test_h8_the_standing_need_is_the_seed_and_under_his_ceiling(setting, monkeyp
     yielded). The plan with all 25 s of moving clip in every Short needs more than his all-in allows; at that need nothing gives way at all.
     MOVED BY JOB 34 Z2 (E4: a dollar is Rs 117; this test pinned that the seed IS that smallest limit at Rs 99 - its name is kept, the matrix
     names it): the seed and his old ceiling are NOT raised, so at Rs 117 the seed is Rs 590 under the standing need (Rs 6,960) and Rs 581 stay
-    uncovered at it; the plan's own need is Rs 8,270. Both lie inside the cells his Rs 20,000 tap writes (Rs 11,140): the fit is his tap's."""
+    uncovered at it; the plan's own need is Rs 8,270. Both lie inside the cells his Rs 20,000 tap writes (Rs 10,710, JOB 34A A1): the fit is his tap's."""
     from whatifs import allin as AI
     _shipped(setting, monkeypatch); _fill()
     seed = int(core.DEFAULTS["BUDGET_FLOOR_INR"][0]); floor = float(CL.buy(0.1)[1]); stand = 6960
@@ -284,7 +283,7 @@ def test_h8_the_standing_need_is_the_seed_and_under_his_ceiling(setting, monkeyp
         need = G.month_need_inr(full_library=True); assert need == G.month_need_inr() == 8270 > G.cells_most_inr(), (when, need)
         _cap(setting, seed); y = G.yields()                                                              # the seed, not raised: at Rs 117 the floor is short at it
         assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] == pytest.approx(581.28, abs=0.01) and not _hero_paid()[0], (when, y)
-        assert seed < stand <= need <= int(dict(AI.CELLS)["BUDGET_FLOOR_INR"]) == 11140                 # the standing need and the plan's need: inside his tap's cells
+        assert seed < stand <= need <= int(dict(AI.CELLS)["BUDGET_FLOOR_INR"]) == 10710                 # the standing need and the plan's need: inside his tap's cells
         _cap(setting, stand); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"]["clip_s_max"] == floor and _hero_paid()[0], (when, y)
         _cap(setting, stand - 10); y = G.yields()                                                        # the smallest: Rs 10 less and the floor itself is not paid
         assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] > 0 and not _hero_paid()[0], (when, y)
@@ -300,7 +299,7 @@ def test_h8_at_6375_with_an_empty_library_in_a_full_month_everything_is_paid(set
     sound line; his line says so) - before, the variety gave way. With the library full the same Rs 6,375 pays everything at the floor.
     MOVED BY JOB 34 Z2 (E4: a dollar is Rs 117; this test pinned that Rs 6,375 pays everything at the floor at Rs 99 - its name is kept): at
     Rs 6,375 everything he hears is still ON and every video planned, but Rs 752 stay uncovered with the library empty and Rs 576 with it full;
-    the month's need is Rs 8,440 (it was 7,670). At the cells his Rs 20,000 tap writes (Rs 11,140) everything is paid with no bridge at all."""
+    the month's need is Rs 8,440 (it was 7,670). At the cells his Rs 20,000 tap writes (Rs 10,710, JOB 34A A1) everything is paid with no bridge at all."""
     _shipped(setting, monkeypatch); _clock(monkeypatch, JAN); _cap(setting, 6375)
     from whatifs import clipsound as CS
     y = G.yields(); ok, p = _hero_paid(); b = y["bridge"]
@@ -311,7 +310,7 @@ def test_h8_at_6375_with_an_empty_library_in_a_full_month_everything_is_paid(set
     assert G.month_need_inr() == 8440 and G.budget_figure() == 6375                                       # the month's need; the card never offers more than Rs 6,375
     _fill(); y = G.yields()                                                                               # the library full: Rs 576 short at the floor, nothing he hears yields, 12 Shorts planned
     assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["short_inr"] == pytest.approx(576.28, abs=0.01) and not _hero_paid()[0] and G.split()["fit"] == 12, y
-    _cap(setting, 11140); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"] is None and _hero_paid()[0] and G.split()["fit"] == 12, y      # his tap's cells: paid
+    _cap(setting, 10710); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"] is None and _hero_paid()[0] and G.split()["fit"] == 12, y      # his tap's cells: paid
 
 
 def test_h8_the_budget_card_says_the_figure_what_it_buys_what_was_done_and_the_all_in(setting, monkeypatch):

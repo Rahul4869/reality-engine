@@ -114,7 +114,7 @@ def test_his_tap_on_that_figure_makes_them(clock, his_plan):
     """D-P1: his tap writes that month's MONTH_CAP_OVERRIDES = the cap + the figure, and the all-in limit yields to an override he tapped above it."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=13140")
+    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203")
     clock[0] = jan
     MU.turn(jan); card = _owed_cards()[0]; fig = MU.owed_figure(5)
     was = core.now_utc
