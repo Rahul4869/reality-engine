@@ -79,5 +79,5 @@ def test_the_lab_as_built_still_searches_with_the_wide_search_ended_off(setting,
 
 
 def test_the_month_table_cells_are_unchanged_by_the_lab(setting):
-    assert core.DEFAULTS["GROWTH_ALLOWANCE_INR"][0] == "700" and core.DEFAULTS["OBSERVATORY_ON"][0] == "FALSE"
+    assert core.DEFAULTS["GROWTH_ALLOWANCE_INR"][0] == "700" and core.DEFAULTS["OBSERVATORY_ON"][0] == "TRUE"      # STAGE 1B item 4: the Observatory ships on (a pin moved BY DESIGN)
     assert json.loads(json.dumps(OL.watch_inr())) == 2.3

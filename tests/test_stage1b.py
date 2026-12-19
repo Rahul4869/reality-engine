@@ -383,3 +383,43 @@ def test_item2_a_look_bar_that_could_not_look_is_asked_again_through_its_own_ses
     monkeypatch.setattr(LOOK, "run", lambda b, ep, master, out, kind, fixed="": (seen.append((ep, kind, os.path.isfile(master))), Out(output={"status": "pass", "why": "7 of 8 look points"}, memo_actions={}, measures={}))[1])
     assert SH.relook() == [sid] and seen == [(sid, "short", True)] and calls == [], (seen, calls)          # the look bar alone, on the film from Drive; the stranger had passed
     assert asked == [SH.S("LOOK_EST_INR", float)] and _status(sid) == "AWAITING_APPROVAL", (asked, _status(sid))
+
+
+# ---- item 4: the Observatory on, its watch list of channel ids read from each channel's own page, its cap Rs 150 ---
+def _obs_fresh(setting):
+    from whatifs import core
+    setting("OBSERVATORY_ON", "FALSE"); setting("OBS_WATCHLIST", ""); setting("OBS_ON_DONE", ""); return core.store()      # a Sheet at the old defaults
+
+def test_item4_the_defaults_say_on_and_a_list_the_observatory_reads_with_no_bad_entry(setting):
+    import re
+    from whatifs import core, observatory as OBS
+    assert core.DEFAULTS["OBSERVATORY_ON"][0] == "TRUE" and core.DEFAULTS["OBS_CAP_INR"][0] == "150"      # on; the cap stays Rs 150
+    setting("OBS_WATCHLIST", core.DEFAULTS["OBS_WATCHLIST"][0])
+    good, bad, typed = OBS._entries()
+    assert bad == [] and typed == len(good) == 16, (bad, typed, len(good))       # the sixteen channels help desk 3 named, every entry read
+    assert all(re.fullmatch(r"UC[A-Za-z0-9_-]{22}", c) for _r, c in good), good    # a channel id as YouTube gives it, never a handle
+    assert len({c for _r, c in good}) == 16 and {r for r, _c in good} == {"lane", "near", "far"}
+    assert len({c for _r, c in good}) >= OBS.MIN_CHANNELS
+
+def test_item4_the_move_sets_the_live_cells_once_and_never_again(setting):
+    from whatifs import core, manage as MG
+    st = _obs_fresh(setting)
+    assert MG.observatory_on_move(st) == ["OBSERVATORY_ON", "OBS_WATCHLIST"]
+    assert core.S("OBSERVATORY_ON") == "TRUE" and core.S("OBS_WATCHLIST") == core.DEFAULTS["OBS_WATCHLIST"][0] and core.S("OBS_CAP_INR") == "150"
+    assert core.S("OBS_ON_DONE").strip()
+    setting("OBSERVATORY_ON", "FALSE"); setting("OBS_WATCHLIST", "lane:UCobs01")      # changed after the move (by hand)
+    assert MG.observatory_on_move(st) == [] and core.S("OBSERVATORY_ON") == "FALSE" and core.S("OBS_WATCHLIST") == "lane:UCobs01"      # never again
+
+def test_item4_a_list_he_typed_stays_and_an_empty_default_waits(setting, monkeypatch):
+    from whatifs import core, manage as MG
+    st = _obs_fresh(setting); setting("OBS_WATCHLIST", "near:UCobs02")
+    assert MG.observatory_on_move(st) == ["OBSERVATORY_ON"] and core.S("OBS_WATCHLIST") == "near:UCobs02"
+    st = _obs_fresh(setting); monkeypatch.setitem(core.DEFAULTS, "OBS_WATCHLIST", ("", "none read"))
+    assert MG.observatory_on_move(st) == [] and core.S("OBSERVATORY_ON") == "FALSE" and not core.S("OBS_ON_DONE")      # nothing to watch: it waits
+
+def test_item4_the_move_runs_in_the_daily_run_and_in_setup():
+    import inspect
+    from whatifs import manage as MG
+    for fn in (MG.learn, MG.setup):
+        src = inspect.getsource(fn)
+        assert "try: observatory_on_move(st)" in src and src.index("try: stage1_form_d(st)") < src.index("try: observatory_on_move(st)"), fn.__name__
