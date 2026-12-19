@@ -1,0 +1,155 @@
+"""JOB 34 Z2 (the desk, 19 Dec 2026) - A DOLLAR AT RS 117 AND HIS RS 20,000 TAP. E4 counts a dollar at the rupees his card really pays (117; it was
+99). At that figure the old cells no longer carry the month's plan, and no limit or cell is raised by code. BEFORE his tap the month is planned
+inside the old cells: every Short and long video stays planned, what he hears stays on, the moving seconds go to the floor, and his one line says
+the rupees that stay uncovered and that his Rs 20,000 waits for one tap. AFTER it the fit is checked against the tap's own figures, month by
+month - the figures DUET/FIT_JOB_34.md measured. Fake mode only: FAL_KEY is made up, nothing is bought."""
+import datetime as dt, json, os
+import pytest
+from whatifs import core, governor as G, clips as CL, notify as NT, allin as AI
+from tests.test_tools_partb_money import _shipped, _clock, _fill, _forget, _hero_paid, _tap, _real_clock_after, ALL5      # _real_clock_after: the planted clock is put back after each test
+from tests.test_m_allin_tap import HIS_SHEET_18DEC
+from tests.test_m_allin_credit import LINES_JSON
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def T(s): return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc)
+
+
+DEC, JAN, FEB = T("2026-12-19 12:00"), T("2027-01-01 12:00"), T("2027-02-01 12:00")
+
+
+def _his(setting, monkeypatch):
+    """Every cell as it ships, then the nine cells the desk saw on his Sheet on 18 Dec (tests/test_m_allin_tap.py), then stage 1's Short: form D = 100."""
+    _shipped(setting, monkeypatch, ab=False)
+    for k, v in HIS_SHEET_18DEC: setting(k, v)
+    setting("CLAUDE_CREDIT_LINES", LINES_JSON)
+    for k in ("S1", "S2", "S3", "A", "B", "C", "D"): setting("SHORT_SHARE_" + k, "100" if k == "D" else "0")
+    core._settings_cache = None; _forget()
+
+
+def _text(aid): return next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+
+
+# ------------------------------------------------------------------ no limit and no cell is raised; a dollar is Rs 117
+def test_a_dollar_is_rs_117_and_no_limit_or_cell_is_raised_for_it():
+    D = core.DEFAULTS
+    assert D["USD_INR"][0] == "117" and core.S("USD_INR", float) == 117.0
+    assert (D["BUDGET_FLOOR_INR"][0], D["BUDGET_CEILING_INR"][0], D["BUDGET_ALL_IN_INR"][0], D["GITHUB_MONTH_MOST_INR"][0]) == ("6370", "6370", "6500", "125")
+    assert (D["MONTH_RESERVE_INR"][0], D["SHORTS_PER_MONTH"][0], D["SPECIAL_REEL_CAP_INR"][0]) == ("300", "12", "180")
+    assert dict(AI.CELLS) == {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2360", "BUDGET_FLOOR_INR": "11140", "BUDGET_CEILING_INR": "11140", "ELEVEN_MONTH_USD": "20"}
+    assert AI.OVERRIDES == {"2026-12": "13140", "2027-01": "8340"}                                        # the tap's figures are his tap's alone
+
+
+# ------------------------------------------------------------------ BEFORE his tap: planned inside the old cells at Rs 117, what fits is made
+@pytest.mark.parametrize("when", [DEC, JAN])
+def test_before_his_tap_the_month_is_planned_inside_the_old_cells_and_nothing_is_taken_from_the_count(setting, monkeypatch, when):
+    """A new Sheet (every cell as it ships; the rehearsal's Shorts, A and B; the sound library full). The old seed Rs 6,370 stands. At Rs 117 the
+    whole plan needs Rs 8,270 and even the floor of motion needs Rs 6,960: Rs 581 stay uncovered. Nothing he hears yields, no Short and no long
+    video leaves the plan, every Short keeps the floor's 5 s of moving clip - the month's money stop holds whatever the cap cannot pay."""
+    _shipped(setting, monkeypatch); _fill(); _clock(monkeypatch, when)
+    floor = float(CL.buy(0.1)[1])
+    assert not AI.done() and G.cap_inr() == 6370 and G.cells_most_inr() == 6375 and G.budget_figure() == 6375
+    assert G.month_need_inr(full_library=True) == G.month_need_inr() == 8270 > G.cells_most_inr()
+    y = G.yields(); b = y["bridge"]; sp = G.split(when)
+    assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5), sorted(y["off"])                 # what he hears: on
+    assert y["fits"] is False and b["clip_s_max"] == floor == G.short_clip_s_max() and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(581.28, abs=0.01), y
+    assert sp["fit"] == sp["plan"] == 12 and G.max_long_videos() == 4, sp                                  # the count: never fewer
+    assert G.can_start_episode()[0], G.can_start_episode()                                                 # what fits is made: nothing is held while the cap has room
+    core.set_setting("BUDGET_FLOOR_INR", "6960"); core.set_setting("BUDGET_CEILING_INR", "6960"); _forget()      # a limit, in this test's own Sheet, at which the floor would fit: Rs 590 above the old seed
+    y = G.yields(); assert y["fits"] and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] == 0, y
+    core.set_setting("BUDGET_FLOOR_INR", "6950"); core.set_setting("BUDGET_CEILING_INR", "6950"); _forget()
+    assert G.yields()["fits"] is False
+
+
+def test_before_his_tap_his_one_line_says_the_gap_at_117_and_that_his_rs_20000_waits(setting, monkeypatch):
+    """His Sheet as the desk saw it on 18 Dec, stage 1's Short (form D), his Rs 20,000 card open and not tapped. December's old cap Rs 7,775 is
+    Rs 3,284 short of the plan at Rs 117; the line offers no other tap - it names the one that waits. The month's money alarm does the same."""
+    _his(setting, monkeypatch); _clock(monkeypatch, DEC); monkeypatch.setattr(AI, "now_utc", lambda: DEC)
+    assert AI.card(DEC) and AI.waits() and not AI.done()
+    assert G.cap_inr() == 7775 and G.month_need_inr() == 11060
+    y = G.yields(DEC); b = y["bridge"]
+    assert y["off"] == frozenset() and y["fits"] is False and b["clip_s_max"] == float(CL.buy(0.1)[1]) and b["short_inr"] == pytest.approx(1973.5, abs=0.01), y
+    row = _text(G.yield_tell(DEC)); t = row["text"]
+    assert t.startswith("Rs 7,775 this month is Rs 3,284 short of the plan; all 12 Shorts and 4 long videos are still planned, but Rs 1,974 stays uncovered"), t
+    assert t.endswith(" " + AI.WAIT_LINE) and "Tap Set Rs" not in t and row["buttons"] == '[["OK", "OK"]]', (t, row["buttons"])
+    G.cap_reached_tell("the test's reason")
+    stop = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "money_stop")
+    assert stop["text"].endswith(" " + AI.WAIT_LINE) and "Set Rs" not in stop["buttons"], stop
+
+
+# ------------------------------------------------------------------ AFTER his tap: the fit against the tap's own figures, month by month
+FULL = (("2026-12", DEC, 13140, None), ("2027-01", JAN, 8340, None), ("2027-02", FEB, 11140, None))
+EMPTY = (("2026-12", DEC, 13140, None), ("2027-01", JAN, 8340, 97.6), ("2027-02", FEB, 11140, None))
+
+
+@pytest.mark.parametrize("full,months", [(True, FULL), (False, EMPTY)])
+def test_after_his_tap_the_rehearsals_plan_fits_every_month_with_no_clip_cut(setting, monkeypatch, full, months):
+    """The rehearsal's Sheet (every cell as it ships, Shorts A and B) after his tap: December at Rs 13,140, January at Rs 8,340, February at the
+    cells' Rs 11,140. The whole plan (Rs 8,270; Rs 8,440 while the sound library is empty) is paid in each: nothing he hears yields, no Short's
+    clip is shortened, the hero is paid. Only January with an empty library leans on the month's reserve, for Rs 98."""
+    _shipped(setting, monkeypatch)
+    if full: _fill()
+    _tap(monkeypatch, DEC)
+    for mk, when, cap, reserve in months:
+        _clock(monkeypatch, when)
+        assert G.cap_inr() == cap and when.strftime("%Y-%m") == mk, (mk, G.cap_inr())
+        assert G.month_need_inr() == (8270 if full else 8440), (mk, G.month_need_inr())
+        y = G.yields(); b = y["bridge"]
+        assert y["fits"] and y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and _hero_paid()[0] and G.split(when)["fit"] == 12, (mk, y)
+        if reserve is None: assert b is None, (mk, b)
+        else: assert b["clip_s_max"] is None and b["cut_s"] == 0 and b["short_inr"] == 0 and b["reserve_inr"] == b["gap_inr"] == pytest.approx(reserve, abs=0.01), (mk, b)
+        assert G.short_clip_s_max() == core.S("SHORT_CLIP_S_MAX", float), mk                               # every Short keeps all its moving seconds
+
+
+def test_after_his_tap_stage_1s_plan_month_by_month_as_measured(setting, monkeypatch):
+    """His Sheet of 18 Dec with stage 1's Short (form D = 100), after his tap - DUET/FIT_JOB_34.md section 3a. December (Rs 13,140) and February
+    (Rs 11,140) pay the whole plan. January at Rs 8,340 does NOT: while the push runs the plan counts 27 Shorts and needs Rs 16,940; even at the
+    floor of motion Rs 6,025 stay uncovered. Nothing he hears yields there either, and no video leaves the plan: his line says the rupees."""
+    _his(setting, monkeypatch); _tap(monkeypatch, DEC)
+    floor = float(CL.buy(0.1)[1])
+    _clock(monkeypatch, DEC); y = G.yields(DEC)
+    assert G.cap_inr() == 13140 and G.month_need_inr() == 11060 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    _clock(monkeypatch, FEB); y = G.yields(FEB)
+    assert G.cap_inr() == 11140 and G.month_need_inr() == 10210 and y["fits"] and y["bridge"] is None and y["off"] == frozenset(), y
+    _clock(monkeypatch, JAN); y = G.yields(JAN); b = y["bridge"]
+    assert G.cap_inr() == 8340 and G.push_shorts(12, JAN) == 27 and G.month_need_inr() == 16940, (G.cap_inr(), G.month_need_inr())
+    assert y["fits"] is False and y["off"] == frozenset() and b["clip_s_max"] == floor and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(6024.57, abs=0.01), y
+    t = _text(G.yield_tell(JAN))["text"]
+    assert t.startswith("Rs 8,340 this month is Rs 8,599 short of the plan") and "Rs 6,025 stays uncovered" in t and AI.WAIT_LINE not in t, t      # tapped: nothing waits any more
+    _tap(monkeypatch, DEC, credit=True)                                                                   # his second tap, "My Claude credit pays": January reads the cells
+    _clock(monkeypatch, DEC); assert G.cap_inr() == 15940 and G.yields(DEC)["bridge"] is None
+    _clock(monkeypatch, JAN); y = G.yields(JAN)
+    assert G.cap_inr() == 11140 and y["fits"] is False and y["bridge"]["short_inr"] == pytest.approx(3224.57, abs=0.01), y
+
+
+# ------------------------------------------------------------------ the rehearsal's month runs on the figures after his tap
+def test_the_rehearsal_makes_his_tap_before_anything_is_produced():
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
+    tap = src.index('tap34 = AI34.card(); assert tap34 and not NT34.answer(tap34, AI34.CHOICE, who="dash").startswith(NT34.UNDONE) and AI34.done()')
+    assert src.index("MG.setup(); print(\"setup ok\")") < tap < min(src.index("EP.produce("), src.index("SH12.run("))
+    assert '("at the seed limit a tool he hears yields", sorted(y12["off"]), y12["line"])' in src         # the money step's own line is not edited
+
+
+# ------------------------------------------------------------------ what Rs 117 leaves outside its cap as shipped: said, not hidden
+def test_at_rs_117_a_special_reel_is_above_its_own_cap_so_none_is_made_as_shipped(setting):
+    """Specials ship paused. A special reel (4 clips and its pictures) is estimated at Rs 200 at Rs 117 a dollar; its cap is the owner's Rs 180 and
+    is not raised by code - so with the cells as shipped no special reel is made, and the reason is said in one line."""
+    from whatifs import specials as SP
+    assert core.DEFAULTS["SPECIALS_ON"][0] == "FALSE" and core.S("SPECIAL_REEL_CAP_INR", float) == 180.0
+    assert round(SP.est_inr(4)) == 200 and SP.allowed(4) == (False, "estimated Rs 200 is above the per-reel cap Rs 180")
+
+
+# ------------------------------------------------------------------ his phone: a cut line keeps inside its width, the three dots included
+def test_a_cut_phone_line_never_runs_past_its_width():
+    """At Rs 117 the money line's first sentence (181 characters) was cut after "money stop": 157 characters and " ..." = 161, one past the
+    phone's 160. The dots are counted inside the width now; a sentence that fits is left whole, and an https address is still never cut."""
+    first = ("Rs 5,800 this month is Rs 2,462 short of the plan; all 12 Shorts and 4 long videos are still planned, but Rs 1,151 stays uncovered "
+             "and the month's money stop holds the last of them.")
+    lines, cut = NT.phone_lines(first + " Until you tap, the reserve and shorter clips cover the rest.")
+    assert cut and len(first) == 181 and lines[0].endswith(" ...") and len(lines[0]) <= NT.PHONE_LINE_CHARS == 160, (len(lines[0]), lines[0])
+    assert lines[0] == first[:first.index(" stop holds")] + " ..." and lines[1] == "Until you tap, the reserve and shorter clips cover the rest."
+    for n in range(150, 175):                                                                             # every length around the width
+        s = ("word " * 60)[:n].rstrip() + "."
+        got = NT.phone_lines(s)[0][0]
+        assert len(got) <= 160 and (got == s if len(s) <= 160 else got.endswith(" ...")), (n, len(got))

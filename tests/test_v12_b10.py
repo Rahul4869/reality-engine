@@ -169,6 +169,7 @@ def test_no_older_door_is_left(monkeypatch, setting):
     def never(*a, **k): raise AssertionError("an older door posted")
     for f in ("yt_upload", "ig_reel", "fb_reel"): monkeypatch.setattr(PUB, f, never)
     setting("SPECIALS_ON", "TRUE")
+    setting("SPECIAL_REEL_CAP_INR", "200")          # JOB 34 Z2 (E4: a dollar is Rs 117): a special reel's estimate (Rs 200) is above its shipped cap (Rs 180), so as shipped none is made - tests/test_s1z_fit.py pins that, and no code raises the cap. This test is about the door: its own Sheet gives the reel room, so the door is still walked.
     r = SP.run(kind="special", publish=True); assert r.get("status") == "HELD", r
     sid = r["id"]; st = core.store()
     assert not [x for x in st.rows("Release_Sheet") if sid in str(x)], "a special has no row on the release sheet"

@@ -258,7 +258,7 @@ def style_samples():
     not touched."""
     from whatifs import anim as ANIM, publish as PUB, specials as SP, notify as NT
     from whatifs.core import FAKE
-    fx = S("USD_INR", float) or 92.0
+    fx = S("USD_INR", float) or 117.0
     est = len(ANIM.FACE_CAST) * len(SAMPLE_STYLES) * S("PRICE_GEM_IMAGE_USD", float) * fx
     if est > S("STYLE_SAMPLES_CAP_INR", float): return {"ok": False, "why": f"estimated Rs {est:.0f} is above STYLE_SAMPLES_CAP_INR"}
     out_dir = os.path.join(WORK, "style_samples"); os.makedirs(out_dir, exist_ok=True)

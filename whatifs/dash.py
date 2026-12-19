@@ -1164,7 +1164,7 @@ def github_state(r):
 
 def _balance_rows():
     from whatifs import governor as G, manage as MG
-    fx = S("USD_INR", float) or 99.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
+    fx = S("USD_INR", float) or 117.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
     def row(k, v, days, state, src, note=""):
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",

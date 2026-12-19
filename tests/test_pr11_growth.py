@@ -57,7 +57,7 @@ def test_t0b_it_has_arrived_opens_the_line_from_the_day_of_the_tap(monkeypatch, 
     assert said.startswith("Thank you. USD 200 of Claude credit counts from today until 2027-01-10"), said
     assert json.loads(core.S("CLAUDE_CREDIT_LINES")) == [OLD_LINE, {"usd": 200.0, "from": "2026-12-11", "until": "2027-01-10"}]
     assert core.S("CLAUDE_CREDIT_PENDING") == "[]"
-    FIN.forget(); ln = FIN.lane(D(12, 11)); assert ln and ln["open"] and ln["amount_inr"] == 19800.0, ln
+    FIN.forget(); ln = FIN.lane(D(12, 11)); assert ln and ln["open"] and ln["amount_inr"] == 23400.0, ln      # JOB 30 E4: USD 200 at Rs 117 a dollar (was 19,800 at Rs 99)
     assert FIN.arrivals(D(12, 13)) == 0                                                                 # settled: never asked again
 
 def test_t0b_with_only_the_v4_cells_the_old_line_is_kept_beside_the_new(monkeypatch, setting):
@@ -316,8 +316,8 @@ def test_t0b_switch_on_the_plan_counts_the_cover_still_to_come_inside_its_limits
     assert s["more"] > s0["more"] and abs(s["free_inr"] - (s0["free_inr"] + ah - (s["fit"] - s0["fit"]) * s0["short_inr"])) <= 2, (s, s0, ah)
     setting("CREDIT_COVER_MONTH_MAX_INR", "100"); assert FIN.ahead(N10, 4, 16) == 100.0                        # at most the month's cover cap ...
     setting("CLAUDE_CREDIT_COVERED", json.dumps({"2026-12": 60})); assert FIN.ahead(N10, 4, 16) == 40.0       # ... less the cover the month already holds
-    setting("CREDIT_COVER_MONTH_MAX_INR", "2800"); _ahead(monkeypatch, setting, True, [{**OPEN, "usd": 31}])
-    assert FIN.ahead(N10, 4, 16) == round(31 * 99 - 2970, 2)                                                  # and at most the line's left less the floor
+    setting("CREDIT_COVER_MONTH_MAX_INR", "2800"); _ahead(monkeypatch, setting, True, [{**OPEN, "usd": 26}])      # JOB 30 E4 (a dollar is Rs 117): a line of USD 26 leaves Rs 72 over the floor (USD 31 left Rs 99 at Rs 99; at Rs 117 it leaves Rs 657, more than the plan's own Rs 628, and the floor would not be what holds)
+    assert FIN.ahead(N10, 4, 16) == round(26 * 117 - 2970, 2) == 72.0                                         # and at most the line's left less the floor
 
 def test_t0b_switch_on_with_the_credit_absent_or_finance_off_the_plan_is_the_old_one(monkeypatch, setting):
     for lines, strategy in (((), "TRUE"), (({**OPEN, "until": "2026-12-09"},), "TRUE"), ((OPEN,), "FALSE")):        # no line, a line that ended, Finance off
@@ -504,7 +504,7 @@ def test_g3b_wider_the_scout_writes_each_lines_price_against_the_price_in_use_an
     keep = {k: core.S(k) for k in ("FAL_STILL_MODEL", "FAL_PREMIUM_MODEL", "PRICE_STILL_PER_MP", "PRICE_GEM_TTS_OUT", "FAL_HERO_MODEL")}
     res = SC.weekly(WED); rows = {r["category"]: r for r in core.store().rows("Tool_Scout")}
     assert set(rows) == {"image-to-video", "text-to-image", "text-to-speech"} and rows["image-to-video"]["note"] == ""          # the clip line: today's row
-    assert rows["text-to-image"]["note"].startswith("50% under the price in use (PRICE_STILL_PER_MP: USD 0.003 per megapixel); Elo 1200, 8080.8 Elo per rupee"), rows["text-to-image"]
+    assert rows["text-to-image"]["note"].startswith("50% under the price in use (PRICE_STILL_PER_MP: USD 0.003 per megapixel); Elo 1200, 6837.6 Elo per rupee"), rows["text-to-image"]
     assert rows["text-to-speech"]["note"] == "unit 1000 characters: not comparable with the price in use"                       # price only: no quality word without a rank
     assert ("aa_ranking", "text-to-image") in calls and ("fal_catalog", "text-to-speech") in calls and any("new text-to-image model" in m for m in said)
     assert (core.S("BAKEOFF_CLIP_MODELS"), core.S("BAKEOFF_CLIP_PRICES")) == ("fal-ai/newclip/v1/image-to-video", "0.25") and res["bakeoff"] == ["fal-ai/newclip/v1/image-to-video"]

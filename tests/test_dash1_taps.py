@@ -20,7 +20,7 @@ def test_each_tap_says_what_it_changes_costs_and_what_no_tap_means(setting):
     why.update({r["id"]: r["text"] for g in snap["groups"].values() for r in g if r["id"].startswith("A_TAP_") and r["id"] not in why})      # an idea row is listed under his inputs
     rows = {r["kind"]: r for r in core.store().rows("Owner_Actions") if r["id"].startswith("A_TAP_")}
     idea = next(v for k, v in why.items() if "myth-or-fact" in v)
-    assert "Build it: the pipeline writes this change (about Rs " in idea and "at most Rs 198" in idea and "Park: nothing is built" in idea
+    assert "Build it: the pipeline writes this change (about Rs " in idea and "at most Rs 234" in idea and "Park: nothing is built" in idea
     stuck = next(v for v in why.values() if "thumbnail study" in v)
     assert "Keep pushing: one more window" in stuck and "costs nothing" in stuck and "No tap: nothing happens until you tap." in stuck
     dec = next(v for v in why.values() if "6 pm" in v)

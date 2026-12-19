@@ -82,7 +82,7 @@ def _memo_exists(key, st=None):
 def lines(now=None):
     """v12 V4b step 10 (memo 3.10, LINES AS DATA): the credit's lines sorted by `until`: CLAUDE_CREDIT_LINES (JSON [{usd, from, until}], his cell) or, with it
     empty, V4's three cells as ONE line. Each: {usd, from, until, amount_inr}. A line that does not parse or has no amount or date is dropped."""
-    raw, data = _data(); rate = S("USD_INR", float) or 99.0; out = []
+    raw, data = _data(); rate = S("USD_INR", float) or 117.0; out = []
     for i, d in enumerate(data):
         try: usd = max(0.0, float(d.get("usd") or 0)); frm = _day(d.get("from")); until = _day(d.get("until")); bad = _issues_of(_cells(d, i if raw else None))
         except (AttributeError, TypeError, ValueError): continue
@@ -219,7 +219,7 @@ def credit(now=None):
     floor left. v12 V4b step 10: with CLAUDE_CREDIT_LINES set, the same figures are the sums over the lines open today."""
     now = now or now_utc()
     if str(S("CLAUDE_CREDIT_LINES") or "").strip(): return _credit_of_lines(now)
-    amount = max(0.0, S("CLAUDE_CREDIT_USD_MONTH", float)) * (S("USD_INR", float) or 99.0)
+    amount = max(0.0, S("CLAUDE_CREDIT_USD_MONTH", float)) * (S("USD_INR", float) or 117.0)
     frm, until = _day(S("CLAUDE_CREDIT_FROM")), _day(S("CLAUDE_CREDIT_UNTIL")); bad = window_issues(now)          # v12 V4c step 18: days are dates; a window with an issue is no window
     floor = S("CREDIT_FLOOR_INR", float); today = now.date(); first = today.replace(day=1)
     rows = [r for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and _day(r.get("ts")) is not None and frm <= _day(r.get("ts")) <= until] if (amount > 0 and frm and until and not bad) else []
@@ -712,7 +712,7 @@ def advice(now=None, fuel=False):
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if fuel and str(S("ADVICE_BREAKOUT_MONTH") or "") == mk: fuel = False                   # the second advice of the month is told: never a third
     if str(S("ADVICE_MONTH") or "") == mk and not fuel: return ""
-    rate = S("USD_INR", float) or 99.0; lns = line_state(now); near = min((l["until"] for l in lns), default="")
+    rate = S("USD_INR", float) or 117.0; lns = line_state(now); near = min((l["until"] for l in lns), default="")
     parts = []; pick = None
     for p in _providers():
         if p.get("unread"): parts.append(f"{p['provider']}: the balance could not be read today"); continue

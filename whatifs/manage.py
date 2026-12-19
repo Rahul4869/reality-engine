@@ -975,6 +975,8 @@ def learn():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
+    except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1355,6 +1357,26 @@ def ladderprice_upgrade(st):
     set_setting("LADDERPRICE_FLIPS_DONE", iso() + " " + (",".join(done[:1]) or "none"))
     if done: log(f"JOB 30 E5: the living rung of {CLIPPRICE_ID} is priced at fal's true price (USD {LADDER_LIVING_NEW:g} a 5 s clip, was {LADDER_LIVING_OLD:g})")
     return done[:1]
+
+USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
+USDINR_NEW = "117"           # core.DEFAULTS["USD_INR"]: Rs 99 times 1.18, India's GST on a foreign online service (the desk, 18 Dec 2026)
+
+def usdinr_upgrade(st):
+    """JOB 30 E4, ONE time (the way T24a's clipprice_upgrade moves a cell): his live USD_INR cell moves from 99 to 117 - the rupees his card really
+    pays for a dollar - only where it still holds 99. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped; never
+    runs twice. A Sheet without the cell, or already at 117, is stamped without a word."""
+    if str(S("USDINR_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "USD_INR" in have:
+        raw = have["USD_INR"].strip()
+        try: v = float(raw)
+        except ValueError: v = None
+        if v == USDINR_OLD: set_setting("USD_INR", USDINR_NEW); done.append("USD_INR")
+        elif v != float(USDINR_NEW): log(f"JOB 30 E4: the cell USD_INR holds {raw[:20]!r}, neither the old 99 nor the new {USDINR_NEW}: left as it is - a dollar is counted at that figure until it is changed", "WARN")
+    set_setting("USDINR_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"JOB 30 E4: a dollar is counted at Rs {USDINR_NEW} from now on (was 99): what his card really pays, India's GST included")
+    return done
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
 # the cell still holds the old default (a value the owner typed is never touched).
@@ -2281,6 +2303,8 @@ def setup():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
+    except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

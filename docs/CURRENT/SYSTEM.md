@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 193 code modules, 1465 settings, 121 Sheet tabs, 27 GitHub workflows.
+- Size: 193 code modules, 1466 settings, 121 Sheet tabs, 27 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -968,12 +968,12 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ### long
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| animated scenes of the hero model | 20 s | 3.465 | 69.3 |
-| the reference-locked start picture of each animated scene | 4 | 6.633 | 26.53 |
-| pictures | 83 | 0.594 | 49.3 |
-| stills brought to life: seconds of a clip model of the market | 88 s | 3.465 | 304.92 |
-| the thumbnail and its runner-up | 2 | 7.92 | 15.84 |
-| the narration, by the second | 1 | 24.7787 | 24.78 |
+| animated scenes of the hero model | 20 s | 4.095 | 81.9 |
+| the reference-locked start picture of each animated scene | 4 | 7.839 | 31.36 |
+| pictures | 83 | 0.702 | 58.27 |
+| stills brought to life: seconds of a clip model of the market | 88 s | 4.095 | 360.36 |
+| the thumbnail and its runner-up | 2 | 9.36 | 18.72 |
+| the narration, by the second | 1 | 29.2839 | 29.28 |
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
@@ -982,26 +982,26 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
-| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.099 | 10.69 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.117 | 12.64 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 867.01 |
+| one video | | | 959.75 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| animated scenes of the hero model | 15 s | 3.465 | 51.98 |
-| the reference-locked start picture of each animated scene | 3 | 6.633 | 19.9 |
-| pictures | 82 | 0.594 | 48.71 |
-| stills brought to life: seconds of a clip model of the market | 81 s | 3.465 | 280.67 |
-| the thumbnail and its runner-up | 2 | 7.92 | 15.84 |
-| the narration, by the second | 1 | 24.7787 | 24.78 |
+| animated scenes of the hero model | 15 s | 4.095 | 61.43 |
+| the reference-locked start picture of each animated scene | 3 | 7.839 | 23.52 |
+| pictures | 82 | 0.702 | 57.56 |
+| stills brought to life: seconds of a clip model of the market | 81 s | 4.095 | 331.7 |
+| the thumbnail and its runner-up | 2 | 9.36 | 18.72 |
+| the narration, by the second | 1 | 29.2839 | 29.28 |
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
@@ -1010,72 +1010,72 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
-| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.099 | 9.5 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.117 | 11.23 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 817.03 |
+| one video | | | 900.66 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 15 s | 3.465 | 51.98 |
-| the start picture of each beat | 15 | 0.594 | 8.91 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
-| the guide's voice, by the second | 1 | 1.2619 | 1.26 |
-| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
-| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
-| a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 15 s | 0.099 | 1.49 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
-| one video | | | 125.1 |
-### short S2
-| line | count | price (Rs) | Rs |
-|---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 15 s | 3.465 | 51.98 |
-| the start picture of each beat | 19 | 0.594 | 11.29 |
+| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
+| the start picture of each beat | 15 | 0.702 | 10.53 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.79 | 3.79 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 15 s | 0.099 | 1.49 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
-| one video | | | 127.84 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
+| one video | | | 95.92 |
+### short S2
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
+| the start picture of each beat | 19 | 0.702 | 13.34 |
+| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| the guide's voice, by the second | 1 | 1.7625 | 1.76 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.96 | 3.96 |
+| a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
+| one video | | | 99.15 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 14 s | 3.465 | 48.51 |
-| the start picture of each beat | 1 | 0.594 | 0.59 |
+| every second of the Short but the loop's: clips of the hero model | 7 s | 4.095 | 28.67 |
+| the start picture of each beat | 1 | 0.702 | 0.7 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
-| the guide's voice, by the second | 1 | 1.2619 | 1.26 |
+| the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 14 s | 0.099 | 1.39 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.4529 | 0.45 |
-| one video | | | 113.21 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
+| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
+| one video | | | 94.51 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 867.01 | 3468.04 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 123.82 | 1609.63 |
+| long videos | 4 | 959.75 | 3839.0 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 96.93 | 1260.09 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5597.36 |
+| one month | | | 5618.78 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

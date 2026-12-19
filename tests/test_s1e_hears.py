@@ -12,7 +12,7 @@ def _floor_s(): return float(CL.buy(0.1)[1])          # the hero's shortest clip
 
 
 def test_what_he_hears_stays_on_and_the_moving_seconds_give_way_first(setting, monkeypatch):
-    _shipped(setting, monkeypatch); _fill(1); _clock(monkeypatch, DEC); _cap(setting, 7000)          # a limit too small for everything (the whole plan needs about Rs 7,670), the library still filling
+    _shipped(setting, monkeypatch); _fill(1); _clock(monkeypatch, DEC); _cap(setting, 7400)          # a limit too small for everything (at Rs 117 a dollar the whole plan needs about Rs 8,440; E4 moved it from 7,000 at Rs 99), the library still filling
     need = G.sound_plan()["line_usd"]; assert need > 0
     y = G.yields()
     assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5)                                 # nothing he hears yields
@@ -29,16 +29,23 @@ def test_what_he_hears_stays_on_and_the_moving_seconds_give_way_first(setting, m
     assert f"at most {b['clip_s_max']:.0f} s of moving clip in every Short, not {cell:.0f}" in row["text"] and "all 12 Shorts and 4 long videos are still made" in row["text"], row["text"]
 
 
-def test_at_the_seed_limit_nothing_he_hears_yields_and_the_plan_fits(setting, monkeypatch):
-    """The rehearsal's own line (tools/rehearsal.py: 'at the seed limit a tool he hears yields'), at a new Sheet's seed: green by the rule, not by an edit."""
+def test_at_the_seed_limit_nothing_he_hears_yields_and_at_rs_117_the_floor_is_rs_545_short(setting, monkeypatch):
+    """The rehearsal's own line (tools/rehearsal.py: 'at the seed limit a tool he hears yields'), at a new Sheet's seed. At Rs 99 a dollar (E3) the
+    seed limit paid the floor of motion and that line was green by the rule. At Rs 117 (E4: what his card really pays) a whole month from its
+    first day is Rs 545 short even at the floor: E3's STOP clause, reported FOR THE DESK - nothing he hears is turned off for it, the count
+    stays, and the floor fits from a limit of Rs 6,915 (his most, Rs 6,375, does not hold it). The rehearsal's line is not edited and is red by this."""
     _shipped(setting, monkeypatch, ab=False); _fill(); _clock(monkeypatch, DEC); _forget()
-    assert core.S("BUDGET_FLOOR_INR") == core.DEFAULTS["BUDGET_FLOOR_INR"][0]
-    y = G.yields(); assert not (y["off"] - {"sound_variety"}) and y["fits"] is not False, (sorted(y["off"]), y)
-    assert y["off"] == frozenset() and (y["bridge"] is None or y["bridge"]["short_inr"] == 0)
+    assert core.S("BUDGET_FLOOR_INR") == core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "6370" and core.S("USD_INR", float) == 117.0
+    y = G.yields(); b = y["bridge"]
+    assert y["off"] == frozenset() and b and b["clip_s_max"] == _floor_s()                             # nothing he hears yields; the first sight still moves
+    assert y["fits"] is False and b["short_inr"] == pytest.approx(544.57, abs=0.5), b                  # ... and the floor itself is short at the seed limit
+    p = G.plan_parts(); assert (p["n_long"], p["n_short"]) == (G.max_long_videos(), core.S("SHORTS_PER_MONTH", int))      # the count is never lowered
+    _cap(setting, int(G.cells_most_inr())); y = G.yields(); assert y["fits"] is False and y["off"] == frozenset(), y      # his most does not hold it either
+    _cap(setting, 6915); y = G.yields(); assert y["fits"] is True and y["off"] == frozenset() and y["bridge"]["short_inr"] == 0 and y["bridge"]["clip_s_max"] == _floor_s(), y
 
 
 def test_below_the_floor_the_line_says_what_stays_uncovered_and_still_nothing_he_hears_yields(setting, monkeypatch):
-    _shipped(setting, monkeypatch); _fill(1); _clock(monkeypatch, DEC); _cap(setting, 5800)          # so small that even the floor of motion does not fit (it fits from about Rs 6,370)
+    _shipped(setting, monkeypatch); _fill(1); _clock(monkeypatch, DEC); _cap(setting, 5800)          # so small that even the floor of motion does not fit (at Rs 117 a dollar it fits from about Rs 7,130 while the library fills)
     y = G.yields(); b = y["bridge"]
     assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False
     assert b["clip_s_max"] == _floor_s() and b["short_inr"] > 0                                        # the floor is kept: the first sight still moves
@@ -61,14 +68,16 @@ def test_the_bridge_prices_the_sound_line_it_keeps(setting, monkeypatch):
         assert y["fits"] is (real <= res + 0.005), (cap, real)
 
 
-def test_at_the_seed_limit_while_the_library_fills_the_floor_is_short_by_less_than_the_sound_line(setting, monkeypatch):
-    """The finding E3 reports, held as a fact: with the tools on and the sound library still EMPTY, the seed limit does not pay even the floor of
-    motion - by less than the library's own sound line. Nothing he hears is turned off for it; the count stays; his line says the rupees. With
-    the library full (a standing month) the same limit pays the floor."""
+def test_at_the_seed_limit_while_the_library_fills_the_floor_is_short_and_the_sound_line_is_part_of_it(setting, monkeypatch):
+    """The finding E3 reports, held as a fact, at E4's rupees (117 a dollar): with the tools on and the sound library still EMPTY, the seed limit
+    does not pay even the floor of motion - Rs 757 short. Nothing he hears is turned off for it; the count stays; his line says the rupees.
+    With the library full (a standing month) the same limit is still Rs 581 short: the difference is the library's own sound line. (At Rs 99
+    the empty library was short by less than that line and the full one paid the floor.)"""
     _shipped(setting, monkeypatch); _clock(monkeypatch, DEC); _cap(setting, int(core.DEFAULTS["BUDGET_FLOOR_INR"][0]))
-    y = G.yields(); b = y["bridge"]; line_inr = y["variety_usd"] * core.S("USD_INR", float)
-    assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and b["clip_s_max"] == _floor_s() and 0 < b["short_inr"] < line_inr, (y, line_inr)
+    y = G.yields(); b = y["bridge"]; line_inr = y["variety_usd"] * core.S("USD_INR", float); empty = b["short_inr"]
+    assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and b["clip_s_max"] == _floor_s() and empty == pytest.approx(756.72, abs=0.5) and line_inr == 175.5, (y, line_inr)
     assert G.split()["fit"] == core.S("SHORTS_PER_MONTH", int) and G.max_long_videos() == 4
     aid = G.yield_tell(DEC); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs {b['short_inr']:,.0f} stays uncovered" in t and "Tap Set Rs 6,375 to cover Rs 5 of it" in t, t
-    _fill(); y = G.yields(); assert y["off"] == frozenset() and y["fits"] is True and y["bridge"]["clip_s_max"] == _floor_s() and y["bridge"]["short_inr"] == 0, y
+    _fill(); y = G.yields(); full = y["bridge"]["short_inr"]
+    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == _floor_s() and full == pytest.approx(581.28, abs=0.5) and empty - full == pytest.approx(line_inr, abs=0.1), y

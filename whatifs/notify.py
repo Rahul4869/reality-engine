@@ -670,7 +670,7 @@ def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS, buttons=()):
         if len(s) > width and k not in said:
             keep_ = ""
             for w in s.split(" "):
-                if keep_ and len(keep_) + 1 + len(w) > width:
+                if keep_ and len(keep_) + 1 + len(w) > width - 4:                 # JOB 34 Z2: the " ..." that ends a cut line is inside the width (a line cut at 157 to 160 characters came out 161 to 164)
                     if w.startswith("https://"): keep_ += " " + w
                     break
                 keep_ = f"{keep_} {w}".strip()

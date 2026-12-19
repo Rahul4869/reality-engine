@@ -304,7 +304,7 @@ def month_usd(prefix="eleven_"):
             try: inr += float(r.get("inr") or 0)
             except (TypeError, ValueError): pass
     _SNAP.update(mk=mk, eps=eps, of=store())          # this store's month (a job in production; one test in the suite)
-    return inr / (S("USD_INR", float) or 99.0)
+    return inr / (S("USD_INR", float) or 117.0)
 
 _SNAP = {}
 MISSED_RUN = 3               # the TV join (C): the month line goes out when this many videos in a row were voiced by the stand-by, or when the new voice is back

@@ -213,6 +213,7 @@ def _broken_make(monkeypatch, setting, breaks):
     """A whole offline Short whose clip purchase raises at the purchases named in `breaks` (1-based, counted over the whole job)."""
     from whatifs import shorts2 as SH, media as MD
     spy = _made_short(monkeypatch, setting, [PASS]); monkeypatch.setattr(SH, "_MADE_AGAIN", set())
+    setting("SHORTS_PER_MONTH", "8")      # JOB 30 E4 (a dollar is Rs 117, not 99): a month of 12 at the shipped tools is Rs 458 short and its moving seconds give way to the floor (2 clips) - a break on the THIRD clip needs the whole plan, and a month of 8 holds it
     n = [0]; real = MD.animate
     def anim(u, img, prompt, path, ep, **k):
         n[0] += 1

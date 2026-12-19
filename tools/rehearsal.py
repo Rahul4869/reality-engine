@@ -199,6 +199,9 @@ def run(ep_id=None):
         MG.setup(); print("setup ok")
         DOOR_REAL[0] = stand_in_judge(replay); print("stand-in film judge ok")             # JOB 26 T11/T12: no start without a calibrated judge, nothing public without its pass
         for k, v in (("A", "50"), ("B", "50"), ("C", "0")): set_setting("SHORT_SHARE_" + k, v)      # PART B C: the rehearsal's Shorts as proven, A and B turn by turn (setup's first-run move now writes the decided mix A 42 / B 25 / C 33, proven by tests/test_format_c.py; a whole story in the rehearsal is described, not built - the desk's ruling)
+        from whatifs import allin as AI34, notify as NT34, governor as G34      # JOB 34 Z2 (the desk, 19 Dec 2026): at Rs 117 a dollar the seed limit no longer carries the month's plan, so the rehearsal's month runs on the figures AFTER his Rs 20,000 tap - made here as a tap is made (the one card, then his answer on the dashboard). Before the tap the pipeline plans inside the old cells and makes what fits: tests/test_s1z_fit.py
+        tap34 = AI34.card(); assert tap34 and not NT34.answer(tap34, AI34.CHOICE, who="dash").startswith(NT34.UNDONE) and AI34.done(), "his Rs 20,000 tap was not made"
+        print("his Rs 20,000 tap ok: this month's cap is Rs", round(G34.cap_inr()))
         set_setting("DUTIES_ON", "FALSE")                                                     # v12 B10 (RULING_B10D (4)): the dated duties are proven by their own tests; the run's cards stay the run's
         from whatifs import research as RS92                                  # v9.2: the research brief is a BACKGROUND job (learning / research workflow),
         RS92.save_brief(RS92.run_research()); print("research brief (background) ok")      # never made inside a preview or production

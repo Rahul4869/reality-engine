@@ -197,7 +197,7 @@ def long_videos_this_month(now=None):
 def credit_cover_inr():
     """v9.4a: this month's spend covered by provider credits (money view only; budget gates still count list prices, the safe side).
     Claude credit counts only until CLAUDE_CREDIT_UNTIL (Max ends 10 Dec 2026); Gemini credit while GEMINI_CREDIT_USD_MONTH > 0."""
-    fx = S("USD_INR", float) or 99.0; out = 0.0
+    fx = S("USD_INR", float) or 117.0; out = 0.0
     def spent(prefixes):
         return month_spend_of(prefixes)
     from whatifs.org import finance as FIN
@@ -469,7 +469,7 @@ def _balance(provider):
     if provider == "anthropic":                                                               # v12 V4: the router knows the Claude credit while its lane is open
         from whatifs.org import finance as FIN
         c = FIN.lane()
-        if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 99.0)
+        if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 def monthly_cap_reached(maintenance=False):
     """Stop starting new paid generations once logged/active-session costs hit the monthly cap.
@@ -514,7 +514,7 @@ def moving_floor(kind=None, runtime=None):
     out = {"on": usd > 0, "kind": kind, "runtime_s": run, "own_s": own, "floor_pct": lo, "target_pct": hi, "floor_s": math.ceil(lo / 100 * run), "target_s": math.ceil(hi / 100 * run)}
     if usd <= 0: return dict(out, living_s=0, living_target_s=0, inr_s=0.0)
     lf = max(0, out["floor_s"] - own)
-    return dict(out, living_s=lf, living_target_s=max(lf, out["target_s"] - own), inr_s=round(usd * (S("USD_INR", float) or 99.0), 4))
+    return dict(out, living_s=lf, living_target_s=max(lf, out["target_s"] - own), inr_s=round(usd * (S("USD_INR", float) or 117.0), 4))
 
 def moving_plan(kind=None, runtime=None, mine=False, now=None, ep=None):
     """THE MOVING SECONDS THIS LONG VIDEO GETS (v12 V2d-b): the floor, plus what the month's split leaves free (`split()["free_inr"]`: after the long
@@ -577,7 +577,7 @@ def plan_parts():
     seconds (`long_s`), a Short's (`short_other`, `short_s`: the formats' shares weighted) for `n_short` Shorts, the month's hero seconds (`secs`), the
     rupees `left` for them and the `line` (USD a hero second). Priced with what yields this month (yields(); inside `assume`: as assumed)."""
     from whatifs import costguard as CG, formats as FMT
-    u = S("USD_INR", float) or 99.0; m = S("BUDGET_SAFETY_MARGIN", float); n_long = max_long_videos(); n_short = max(0, S("SHORTS_PER_MONTH", int)) if S("SHORTS_TRACK_ON", bool) else 0
+    u = S("USD_INR", float) or 117.0; m = S("BUDGET_SAFETY_MARGIN", float); n_long = max_long_videos(); n_short = max(0, S("SHORTS_PER_MONTH", int)) if S("SHORTS_TRACK_ON", bool) else 0
     if n_short:
         try: n_short = push_shorts(n_short)                        # the tools join part B (h8, the push): while the push runs, the Shorts its rate can still make
         except Exception as e: log(f"push: its count of Shorts could not be read ({str(e)[:100]}) - the plan's count as before", "WARN")
