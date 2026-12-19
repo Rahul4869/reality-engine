@@ -243,6 +243,91 @@ def cover(now=None):
     now = now or now_utc(); held = _f(_held().get(now.strftime("%Y-%m")))
     return min(S("CREDIT_COVER_MONTH_MAX_INR", float), max(held, credit(now)["covered_month"]))
 
+# ------------------------------------------------------------------ ruling 9 (help desk 3, 19 Dec 2026): THE GOOGLE CREDIT LINE
+GOOGLE_USD = 40                       # his Gemini Ultra's Google developer credit a month (developers.google.com/profile/help/benefits: "Google AI Ultra 5x: $40 USD per month"; NOTES/GEMINI_ULTRA/FACTS.md 3a)
+GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
+GOOGLE_CHOICE = "GCREDIT 40"
+GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
+
+def google_credit_inr(now=None):
+    """Ruling 9: the rupees a month his Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
+    claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0)."""
+    if str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return 0.0
+    return max(0.0, S("GOOGLE_CREDIT_MONTH_INR", float))
+
+def google_cover(now=None):
+    """What the Google credit paid of THIS month's spend: the Cost_Log rows Google billed (provider google, not a summary), at most google_credit_inr()."""
+    c = google_credit_inr(now)
+    if c <= 0: return 0.0
+    mk = (now or now_utc()).strftime("%Y-%m")
+    return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
+
+def google_line_inr(L):
+    """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
+    it buys is a Google maker's (another form's pictures are fal's stills)."""
+    from whatifs import samplekinds as SK
+    def g(l):
+        if l["key"] not in GOOGLE_LINES: return False
+        sell = [k[5:] for k in (l.get("calls") or {}) if k.startswith("sell:")]
+        return all(SK.KINDS.get(k, {}).get("provider") == "google" for k in sell) and (l["key"] != "pictures" or bool(sell))
+    return round(sum(l["inr"] for l in L if g(l)), 2)
+
+def google_pause(err, now=None):
+    """Ruling 9 (b): a Google billing or quota error while his credit is claimed - the line counts 0 at once (GOOGLE_CREDIT_PAUSED) and he is told
+    in one plain line, on Google's recharge card (one card: it leaves by itself when a Google call works again, steward.account_ok). True = paused now."""
+    t = " " + str(err or "").lower()
+    if not (any(w in t for w in GOOGLE_BILLING) or re.search(r"\b402\b", t)): return False
+    if S("GOOGLE_CREDIT_MONTH_INR", float) <= 0 or str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return False
+    set_setting("GOOGLE_CREDIT_PAUSED", iso(now))
+    try:
+        from whatifs import notify as NT
+        from whatifs.dash import recharge_urls
+        NT.send("recharge", "Google paused your Gemini Ultra credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
+                f"above USD 0 the plan counts it as Rs 0. Add at least USD 5: {recharge_urls()['google']}", [("Seen", "SEEN")], tier="now",
+                default="nothing changes: every run tries Google again by itself and the credit counts again once a call works", expires_h=72, dedupe_key="recharge|google")
+    except Exception as e: log(f"the Google credit's line was not written: {scrub(e)[:120]}", "WARN")
+    log(f"ruling 9: Google's credit paused - counted Rs 0 until a Google call works again ({scrub(err)[:120]})", "WARN")
+    return True
+
+def google_unpause():
+    """A Google call worked: the prepaid is above 0, so the credit counts again. True = the pause was lifted now."""
+    if not str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return False
+    set_setting("GOOGLE_CREDIT_PAUSED", ""); log("ruling 9: a Google call works again - Google's credit counts again")
+    return True
+
+def google_card(now=None):
+    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM (his Ultra starts in January), ONCE, from the daily learning job: the hand-served claim step with
+    its one tap; none while the credit is set. Returns the card's id, or ''."""
+    from whatifs import notify as NT
+    now = now or now_utc()
+    if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
+    if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
+    aid = NT.send("google_credit", "Your Gemini Ultra gives USD 40 a month of Google credit for the pipeline's Google calls. Once: in Google AI Studio, "
+                  "with your own Google account, claim the Ultra credit, tick Auto-apply future Google Developer Program credits on the pipeline's billing "
+                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: the plan counts it from then on.",
+                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|40")
+    set_setting("GOOGLE_CREDIT_CARD_AT", iso(now))
+    return aid
+
+def _google_claimed(row, choice):
+    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = USD 40 at today's rate; the pause, if any, is lifted."""
+    from whatifs import notify as NT
+    st = store(); aid = row.get("id"); cur = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), row)
+    def reopen(why):
+        try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
+        except Exception as e: log(f"the Google credit card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
+        return NT.UNDONE + why
+    if str(choice).strip() != GOOGLE_CHOICE: return reopen("that is not the offered tap")
+    if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
+    inr = int(round(GOOGLE_USD * (S("USD_INR", float) or 117.0)))
+    set_setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); set_setting("GOOGLE_CREDIT_PAUSED", "")
+    try:
+        from whatifs import governor as G
+        G._YMEMO.clear(); G.yield_tell()
+    except Exception as e: log(f"the money line was not read again after his Google credit tap: {scrub(e)[:100]}", "WARN")
+    log(f"his Google credit tap: GOOGLE_CREDIT_MONTH_INR {inr}")
+    return f"Your Google credit is counted: Rs {inr:,} a month of Google's own lines (USD {GOOGLE_USD})."
+
 def boost(key, now=None):
     """A lever that ends by itself: the cell (THINK_BOOST_VARIANTS) while the credit's lane is open and Claude may be used, else 0 - the READER closes
     the boost on the end date even if no ticket ever does."""
@@ -327,6 +412,7 @@ def _arrived(row, choice):
 def register():
     from whatifs import notify as NT
     NT.register("credit_line", on_answer=_arrived)
+    NT.register("google_credit", on_answer=_google_claimed)
 
 # ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
 AHEAD_KEYS = ("writing", "hook_lab", "challenger_calls")         # the Claude lines of a video's estimate (costguard.lines)

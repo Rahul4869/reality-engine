@@ -178,6 +178,35 @@ def _push_winner_left():
         return PU.winner_left()
     except Exception as e: log(f"push: its winner part could not be read ({str(e)[:100]})", "WARN"); return 0.0
 
+def plan_free_inr():
+    """Ruling 7.3: the month's free room after the floor's plan - what the month's own plan (its Shorts, its long videos and the reserve, nothing
+    yielding, every second at the hero's price) leaves of the month's room (ruling 6.2's figure); an unread plan leaves none."""
+    try:
+        from whatifs import clips as CL
+        with assume((), None): p = plan_parts()
+        return max(0.0, p["left"] - CL.hero_usd_s() * p["secs"] * p["u"])
+    except Exception as e:
+        log(f"the month's free room was not read ({str(e)[:100]}) - none counted", "WARN"); return 0.0
+
+def _push_past_part():
+    """Ruling 7.3: (rupees the push's winner Shorts spent past their own part this month, the free room after the plan)."""
+    try:
+        from whatifs import push as PU
+        over = max(0.0, PU.winner_spend() - PU.winner_part())
+    except Exception as e: log(f"push: its winner spend could not be read ({str(e)[:100]})", "WARN"); return 0.0, 0.0
+    return over, (plan_free_inr() if over > 0 or PU.winner_part() > 0 else 0.0)
+
+def push_pocket_used_inr():
+    """Ruling 7.3: what the push's winner Shorts drew from the breakout pocket this month (their spend past their part and past the free room)."""
+    over, free = _push_past_part()
+    return max(0.0, over - free)
+
+def _push_more_inr():
+    """Ruling 7.3: what a push Short may still draw past the winner part - the free room after the plan, then the breakout pocket, less what the
+    push's Shorts already drew past their part."""
+    over, free = _push_past_part()
+    return max(0.0, free - over) + max(0.0, breakout_fund_left_inr() - max(0.0, over - free))
+
 def month_spend_of(prefixes):
     """v9.4a: this month's spend on Cost_Log rows whose role or item starts with one of the prefixes (earmarked lines, growth extras)."""
     mk = now_utc().strftime("%Y-%m"); tot = 0.0
@@ -244,16 +273,26 @@ def extras_allowed(est_inr, kind="extra", ref=None):
         if not won: return False, "a quality spend needs a change that won its experiment"
         if est_inr <= quality_fund_left_inr(): return True, "quality pocket"
         return False, f"the quality pocket has Rs {quality_fund_left_inr():.0f} left"
-    if kind == "push":                                                                        # ROLES B5 (item 639): the push's daily Short on a winner - ONLY its part pays it
+    if kind == "push":                                                                        # ROLES B5 (item 639): the push's daily Short on a winner - its part pays it first
         left = _push_winner_left()
-        return (True, "the push's winner part") if est_inr <= left else (False, f"the push's winner part has Rs {left:.0f} left")
+        if est_inr <= left: return True, "the push's winner part"
+        more = _push_more_inr()                                                               # ruling 7.3 (item 640: 7 daily Shorts on a winner): then the free room after the plan, then the breakout pocket
+        if est_inr <= left + more:
+            ok, why = _production_kept(est_inr - left)                                       # past its own part it spends production's surplus: production is never squeezed
+            return (True, "the push's winner part, the month's free room after its plan and the breakout pocket") if ok else (False, why)
+        return False, f"the push's winner part has Rs {left:.0f} left and the month's free room after its plan and the breakout pocket Rs {more:.0f}"
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
-        if est_inr <= breakout_fund_left_inr(): return True, "breakout fund"
+        if est_inr <= breakout_fund_left_inr() - push_pocket_used_inr(): return True, "breakout fund"      # ruling 7.3: what a push Short drew from the pocket is not drawn again
     if own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
         _guard_alert()
         return False, f"paused: the month is at {100 * own_spend_inr() / max(1.0, cap_inr()):.0f}% of the cap (guard {S('BUDGET_GUARD_PCT', float):.0f}%)"
     spent = month_spend_of(_prefixes("GROWTH_ITEMS"))
     if spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
+    return _production_kept(est_inr)
+
+def _production_kept(est_inr):
+    """After this spend the remaining slots' production (the long videos and, with the Shorts guard, the Shorts the month still pays) still fits
+    production's room: (ok, why). Ruling 7.3: the push's winner Shorts meet it too for what they draw past their own part."""
     left_slots = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     need = left_slots * full_episode_inr()
     sh_left = 0
@@ -308,9 +347,10 @@ def org_left_inr():
 def own_spend_inr(now=None):
     """v12 V4: what HIS money paid this month - the list-price spend less what the Claude credit covered (finance.cover: 0 with STRATEGY_ON FALSE or
     the lane closed, at most CREDIT_COVER_MONTH_MAX_INR - beyond it Claude's rows count against his cap again and the cap is the breaker it was) and
-    less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money)."""
+    less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money) and less what his Google
+    credit paid of Google's own rows (finance.google_cover, ruling 9: 0 until his claim tap and while Google pauses it)."""
     from whatifs.org import finance as FIN
-    return month_spend() - FIN.cover(now) - FIN.wide_cover(now)
+    return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
 
 def remaining_inr(): return cap_inr() - own_spend_inr()
 
@@ -599,13 +639,22 @@ def plan_parts():
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
         return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
-    lo, ls = split_of(CG.lines("long")); sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
+    from whatifs.org import finance as FIN
+    LL = CG.lines("long"); lo, ls = split_of(LL); sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
-        o, s_ = split_of(CG.lines("short", fmt=f)); so += o * w / tot; ss += s_ * w / tot
-    room = month_room_inr(); res = max(0.0, S("MONTH_RESERVE_INR", float))
+        SL = CG.lines("short", fmt=f); o, s_ = split_of(SL); so += o * w / tot; ss += s_ * w / tot; gs += FIN.google_line_inr(SL) * w / tot
+    gcr = min(FIN.google_credit_inr(), n_long * FIN.google_line_inr(LL) + n_short * gs)      # ruling 9: his Google credit pays Google's own lines - the month's room for the rest grows by it
+    room = month_room_inr() + gcr; res = max(0.0, S("MONTH_RESERVE_INR", float))
     secs = n_long * ls * m + n_short * ss; left = room - res - n_long * lo * m - n_short * so
     return {"u": u, "m": m, "n_long": n_long, "n_short": n_short, "room": room, "reserve": res, "long_other": lo, "long_s": ls, "short_other": so, "short_s": ss,
-            "secs": secs, "left": left, "line": (max(0.0, left / secs / u) if secs > 0 else 0.0)}
+            "secs": secs, "left": left, "line": (max(0.0, left / secs / u) if secs > 0 else 0.0), "google_inr": round(gcr, 2)}
+
+def google_parts():
+    """Ruling 9: (a Short's on the formats' plan shares, a long video's) rupees of the lines billed wholly by Google (finance.google_line_inr)."""
+    from whatifs import costguard as CG, formats as FMT
+    from whatifs.org import finance as FIN
+    sh = FMT.plan_shares(); tot = sum(sh.values()) or 1
+    return sum(FIN.google_line_inr(CG.lines("short", fmt=f)) * w / tot for f, w in sh.items()), FIN.google_line_inr(CG.lines("long"))
 
 def push_shorts(n_short, now=None):
     """The tools join part B (h8, THE PUSH): the month's count of Shorts the plan prices while the push runs - the Shorts made this month and what
@@ -914,6 +963,12 @@ def split(now=None):
     room = production_room_inr(); one = max(1.0, short_inr()); ah = 0.0
     if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
         from whatifs.org import finance as FIN; ah = FIN.ahead(now, long_left, max(0, plan - made))
+    try:                                     # ruling 9: what his Google credit still pays of the Google lines to come (0 until his claim and while Google pauses it)
+        from whatifs.org import finance as FIN9
+        left_g = max(0.0, FIN9.google_credit_inr(now) - FIN9.google_cover(now))
+        if left_g > 0:
+            gs, gl = google_parts(); ah += min(left_g, max(0, plan - made) * gs + long_left * gl)
+    except Exception as e: log(f"the Google credit ahead was not read: {str(e)[:100]}", "WARN")
     more = max(0, int((room + ah - need_long - reserve) // one))
     short_by = max(0.0, max(0, plan - made) * one + need_long + reserve - room - ah)
     try: br = yields(now).get("bridge")

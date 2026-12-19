@@ -121,6 +121,14 @@ def words(shot, tail=""):
     room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 1 if tail else 0)
     return _cut(lead + " " + _cut(plain(shot.get("picture")), max(SHOT_LEAST, room)) + (" " + tail if tail else ""), SK.TEXT_MOST)
 
+MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026): the mean of the 14 measured sample_pic_google rows of the sample runs SMP50242251003 and SMP50246249182 (his Cost_Log, 18 Dec 2026: Rs 69.69 at Rs 99 a dollar, Rs 4.51 to 5.44 each); the maker's bound stays 0.06
+
+def plan_usd(figure=True):
+    """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
+    file, else its bound (usd). The money doors before a buy keep the bound."""
+    k = FIGURE_KIND if figure else (plain_kind() if plain_kind() in PLAIN_KINDS else None)
+    return MEASURED_USD.get(k, usd(figure)) if k else usd(figure)
+
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
     mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
