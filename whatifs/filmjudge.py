@@ -21,8 +21,8 @@
 # P2 - THE PAIRWISE DOOR: a second look (pair_look) shows TWO films in one request and asks a stranger's one choice. M6 is now each rejected film of ours (its
 # file) beside the tops (their addresses), each pair in both orders - the pro chosen in 9 of 10 comparisons AND the two orders agreeing in 9 of 10 pairs; M8 is
 # position, hit beside flop in both orders - the film shown first chosen inside position_band(n). The door is M1, M2, M3, M4, M6, M8; the old score mark is a
-# printed number. The set is SIZED before the first look from run 3's measured price (size_set); the pair looks are bought after every single look, so the
-# run's two money stops read them last. THE PUBLISH GATE's rule is publish_choice (a new film beside 5 tops, both orders: chosen in 3 of 10) - kept here as a
+# printed number. The set is SIZED before the first look from run 3's measured price (size_set); ONE pair look is bought first (a file beside an address in one
+# request is not on Google's page: void, and the run stops at one look), the others after every single look, so the run's two money stops read them last. THE PUBLISH GATE's rule is publish_choice (a new film beside 5 tops, both orders: chosen in 3 of 10) - kept here as a
 # record on each rejected film; film_verdict (job 29's branch) is where it is asked of a new film.
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
@@ -340,20 +340,22 @@ def _pair_inr():
     except Exception: pin = S("PRICE_GEM_PRO_IN", float)
     return _look_inr() + SECONDS * S("STRANGER_VIDEO_TOK_S", float) * float(pin) / 1e6 * S("USD_INR", float)
 
-def size_set(room, look, pair, ours, tops, design, clips, plants, pairs, pair_films):
+def size_set(room, look, pair, ours, tops, design, clips, plants, pairs, pair_films, spare=0.0):
     """JOB 35 P2: THE SET'S SIZE, from the room (the run's bound, read at its start) and the price of a look and of a pair look. The LEAST set: VERSUS_LEAST tops
     beside each film of ours and POSITION_LEAST pro pairs, with every single look the door needs (the tops, the changed design, our films, our clips and the
     plants, twice) and one third look for every film a field counts for. As the room allows, in this order: the pro pairs up to all of them, the tops up to
-    all of them, then picking's own looks at the pairs' films (M5 and M7: never the door). Never more than fits; None when the least set does not fit."""
+    all of them, then picking's own looks at the pairs' films (M5 and M7: never the door). Never more than fits; None when the least set does not fit.
+    spare = what the LAST look could cost beyond its price: the run's first money stop keeps the worst case of one more look in hand before every look, so a
+    set fits only when its priced total and that much are inside the room - else a run at exactly its price would be stopped before its last look, all paid."""
     def priced(t, q, picking):
         singles, thirds, pl = 2 * (tops + design + ours + clips + plants + (pair_films if picking else 0)), tops + design + ours + clips + plants, 2 * ours * t + 2 * q
         return {"tops": t, "pairs": q, "picking": picking, "singles": singles, "thirds": thirds, "pair_looks": pl, "priced": (singles + thirds) * look + pl * pair}
     if tops < VERSUS_LEAST or pairs < POSITION_LEAST: return None
     best = priced(VERSUS_LEAST, POSITION_LEAST, False)
-    if best["priced"] > room: return None
+    if best["priced"] + spare > room: return None
     for step in [(VERSUS_LEAST, q, False) for q in range(POSITION_LEAST + 1, pairs + 1)] + [(t, pairs, False) for t in range(VERSUS_LEAST + 1, tops + 1)] + [(tops, pairs, True)]:
         nxt = priced(*step)
-        if nxt["priced"] > room: break
+        if nxt["priced"] + spare > room: break
         best = nxt
     return best
 
@@ -491,7 +493,7 @@ def _mean(xs):
     return sum(xs) / len(xs)
 
 def judge_marks(S_):
-    """Marks M2 to M7 from what the two runs read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
+    """Marks M2 to M8 from what the two runs and the pair looks read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
     "ours": {id: {"m": measures, "a": [look, look]}}, "bases": {name: {"m": measures, "a": [look, look]}} - our own banked clips (JOB 35 P5; in no mark of their own),
     JOB 35 P3: a film's [look, look] may carry its ONE third look after them - every yes/no field is read through settled(); a score is of the first two looks alone.
     "planted": [(kind, m, [look, look] - [] for a fade: no look, the id in "ours" or the name in "bases" it was made on)], "clean": [[look, look]] - the two address looks of each non-design top}. A void look is never a pass and never a count."""
@@ -706,6 +708,7 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     class _Void(Exception): pass
     class _Time(Exception): pass
     class _Unread(Exception): pass
+    class _Probe(Exception): pass
     unread = 0          # the looks in a row whose answer could not be read (F3): only an answer that WAS read starts the count again; a look void for another reason neither counts nor starts it again
     def ask(src, secs, what):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far
@@ -761,20 +764,26 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     seen_by_model = [i for i, p in enumerate(plants) if p[0] != "fade"]          # JOB 35 P4: a fade plant is the code's alone - no look is bought for it
     # JOB 35 P2: THE SET'S SIZE, before the first look - from the room (most: run_bound, read at the run's start) and run 3's measured price a look
     top_ids = [t["id"] for t in tops]; picking_only = [i for i in films if i not in top_ids and i not in {t["id"] for t in js.get("design_tops", [])}]
+    spare = max(0.0, _worst_inr(2 * SECONDS) - _pair_inr())          # the last look is a position look (two addresses): the most it can cost beyond its price
     plan = size_set(most, _look_inr(), _pair_inr(), ours=len(ids), tops=len(top_ids), design=len(films) - len(top_ids) - len(picking_only), clips=len(names), plants=len(seen_by_model),
-                    pairs=len(js["pairs"]), pair_films=len(picking_only))
+                    pairs=len(js["pairs"]), pair_films=len(picking_only), spare=spare)
     if plan is None:          # the room is the month's figure: the private run log only
-        log(f"film judge: the least set does not fit the room of Rs {most:.0f} (a look is priced Rs {_look_inr():.2f}, a pair look Rs {_pair_inr():.2f}): nothing is bought", "WARN",
+        log(f"film judge: the least set does not fit the room of Rs {most:.0f} (a look is priced Rs {_look_inr():.2f}, a pair look Rs {_pair_inr():.2f}, Rs {spare:.2f} kept to spare for the last look): nothing is bought", "WARN",
             public="film judge: the set was not sized (the figures are in the run log)")
         return _stop(form, "money: the least set does not fit the room", **seen)
     seen["sized"] = f"{plan['tops']} tops a film, {plan['pairs']} pro pairs, picking looks {'bought' if plan['picking'] else 'not bought'}"
-    log(f"film judge: the set is sized - {seen['sized']}: {plan['singles']} looks, {plan['thirds']} third looks at most and {plan['pair_looks']} pair looks, priced Rs {plan['priced']:.2f} in a room of Rs {most:.0f}",
+    log(f"film judge: the set is sized - {seen['sized']}: {plan['singles']} looks, {plan['thirds']} third looks at most and {plan['pair_looks']} pair looks, priced Rs {plan['priced']:.2f} (and Rs {spare:.2f} to spare for the last look) in a room of Rs {most:.0f}",
         public="film judge: the set is sized (its figures are in the run log)")
     if not plan["picking"]: films = {i: v for i, v in films.items() if i not in picking_only}          # the pairs' films are looked at singly for picking alone (M5, M7): only when they fit
     n_films = len(films) + len(mine) + len(bank) + len(seen_by_model)
     due = 2 * n_films + plan["pair_looks"]          # the looks of the two passes and the pair looks: what a stop says was 'not made'
     plan_calls = due + third_most(js, len(mine), len(bank), len(seen_by_model))          # JOB 35 P3: the third looks are priced inside the bound from the first look on
     try:
+        # JOB 35 P2: ONE PAIR LOOK IS BOUGHT FIRST - the first film of ours (its file) beside the first top (its address). Google's page does not say whether one
+        # request may carry a FILE beside an ADDRESS, and M6 stands on exactly that: when this look is void the run stops here, one look spent, before the
+        # single looks are paid for a door that could not be read. It is that pair's own first look (asked once), so the plan and its price do not move.
+        s0, p0 = ids[0], top_ids[0]; probe = ask((mine[s0][0], address(p0)), ms[s0]["length_s"] + SECONDS, "the first pair look")
+        if probe is None: raise _Probe()
         runs = []
         for run in (0, 1):
             P_ = f"pass {run + 1}, "          # the whole first pass (theirs, ours, our own clips, the plants) before any of the second
@@ -798,14 +807,16 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
         third = [x for x in third if third_due(x[0], x[1])]
         of_plants = lambda: [(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]], plants[i][2], pm[i]["length_s"]) for i in seen_by_model
                              if third_due(set_["planted"][i][2], THIRD_FIELDS[plants[i][0]]) and base_clean(plants[i][0], made_on[based[i]])]
-        due = plan_calls = calls + len(third) + plan["pair_looks"]          # what is left to buy is known now: the plan is no longer the most
+        left = plan["pair_looks"] - 1          # the pair looks still to buy: all but the first, bought before the passes
+        due = plan_calls = calls + len(third) + left          # what is left to buy is known now: the plan is no longer the most
         for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
-        third = of_plants(); due = plan_calls = calls + len(third) + plan["pair_looks"]
+        third = of_plants(); due = plan_calls = calls + len(third) + left
         for ls, _fields, src, secs in third: ls.append(ask(src, secs, "the third looks"))
-        # JOB 35 P2: THE PAIR LOOKS, after every single look - each film of ours (its file) beside each of the plan's tops (its address), ours shown first and then
-        # the top shown first; then each of the plan's pro pairs, the hit shown first and then the flop shown first. No third look: the two orders are the check
-        beside = lambda a, b, secs, what: [ask((a, b), secs, what), ask((b, a), secs, what)]
-        set_["versus"] = [(s, t, beside(mine[s][0], address(t), ms[s]["length_s"] + SECONDS, "the pair looks")) for s in ids for t in top_ids[:plan["tops"]]]
+        # JOB 35 P2: THE PAIR LOOKS, after every single look (but the first, above) - each film of ours (its file) beside each of the plan's tops (its address), ours
+        # shown first and then the top shown first; then each of the plan's pro pairs, the hit shown first and then the flop shown first. No third look: the two
+        # orders are the check
+        beside = lambda a, b, secs, what, had=None: [had if had is not None else ask((a, b), secs, what), ask((b, a), secs, what)]
+        set_["versus"] = [(s, t, beside(mine[s][0], address(t), ms[s]["length_s"] + SECONDS, "the pair looks", probe if (s, t) == (s0, p0) else None)) for s in ids for t in top_ids[:plan["tops"]]]
         set_["position"] = [(p["hit"], p["flop"], beside(address(p["hit"]), address(p["flop"]), 2 * SECONDS, "the position looks")) for p in js["pairs"][:plan["pairs"]]]
     except _Money as why:
         return _stop(form, f"money: {why} ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
@@ -813,6 +824,8 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
         return _stop(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
     except _Unread:          # F3: nothing more is paid; what the answers held is in the private run log (F2: _shape)
         return _stop(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent, **seen)
+    except _Probe:
+        return _stop(form, f"void: the first pair look was void - a file beside an address in one request was not read; nothing more was bought ({calls} looks made, {max(0, due - calls)} not made)", spent, **seen)
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for what, line in kept(set_): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
