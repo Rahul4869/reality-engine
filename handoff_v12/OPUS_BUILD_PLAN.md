@@ -585,7 +585,7 @@ Tool: `mcp__ccd_session__start_session` (load it with ToolSearch, alone in its m
 `initiation` "user_asked"; `context` "fresh"; `use_worktree` false (the session shares this checkout); `wake_when_done` true; `model` and
 `effort` OMITTED (it inherits Opus 5.5 at your effort); `title` "<batch>: <role>" (under 60 characters); `name` e.g. "v2b-prover".
 `background` (copy, fill the brackets): "Reality Engine v12: the code of the owner's automated YouTube channel, in `reality-engine/` (branch
-`v12-organisation`) inside `C:\Users\rrahu\OneDrive\Desktop\REALITY_ENGINE_HANDOFF`. The rest of the build runs under
+`v12-organisation`) inside `%USERPROFILE%\OneDrive\Desktop\REALITY_ENGINE_HANDOFF`. The rest of the build runs under
 `reality-engine/handoff_v12/OPUS_BUILD_PLAN.md` (the owner's order, item 33 of `02_OWNER_VERBATIM.md`): the model that builds never judges its
 own work; a script computes every verdict; fake mode only; nothing real before the pilot. Batch [X] is in phase [P] (final code commit [sha7])."
 `prompt` (copy): "You are ONE role of ONE batch. First, from the handoff folder, run `.venv/Scripts/python.exe proving/next.py` and read the
