@@ -199,11 +199,11 @@ def test_the_publish_gates_looks_are_in_a_form_d_shorts_estimate(setting):
     """The one cost model: a form-D Short's estimate carries the film judge's looks (the form the judge is proven for; the other forms are not judged).
     JOB 36 item 3 (d). MOVED BY JOB 35's mend 4: it was the 2 looks at the stranger's price (n 2, Rs 10.24 a 60 s Short at Rs 117 a dollar). The publish gate
     buys 13 at most: 3 looks at the proving run's MEASURED price (filmjudge._look_inr) and 10 pair looks at their ESTIMATED price (filmjudge._pair_inr: none
-    is measured yet) - ONE line, its key kept (finance's Google lines read it)."""
+    is measured yet) - ONE line, its key kept (finance's Google lines read it). JOB 39: + the 3 design looks film_verdict buys at most, priced as one look = 16."""
     from whatifs import costguard as CG, filmjudge as FJ
-    L = {l["key"]: l for l in CG.lines("short", fmt="D", seconds=60.0)}; n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_PAIRS
-    want = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD) * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()
-    assert n == 13 and L["film_judge"]["n"] == n and L["film_judge"]["calls"] == {"video:gem_pro": n} and L["film_judge"]["inr"] == pytest.approx(want, abs=0.01)
-    assert 52.0 < L["film_judge"]["inr"] < 52.8                                                     # about Rs 52.40 a Short at Rs 117 a dollar (REPORT_JOB_35 H)
+    L = {l["key"]: l for l in CG.lines("short", fmt="D", seconds=60.0)}; n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN + FJ.LIVE_PAIRS
+    want = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN) * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()
+    assert n == 16 and FJ.LIVE_DESIGN == 3 and L["film_judge"]["n"] == n and L["film_judge"]["calls"] == {"video:gem_pro": n} and L["film_judge"]["inr"] == pytest.approx(want, abs=0.01)
+    assert 60.0 < L["film_judge"]["inr"] < 60.9                                                     # MOVED BY JOB 39 (the M4 caller patch: + 3 design looks at Rs 2.68 each): about Rs 60.45 a Short at Rs 117 a dollar; was Rs 52.40 (REPORT_JOB_35 H)
     assert len([l for l in CG.lines("short", fmt="D", seconds=60.0) if "judge" in l["key"] and "film" in l["key"]]) == 1
     assert "film_judge" not in {l["key"] for l in CG.lines("short", fmt="A", seconds=60.0)}
