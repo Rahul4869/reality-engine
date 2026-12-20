@@ -1128,6 +1128,7 @@ def _cli(argv):
 LIVE_LOOKS = 2             # the single looks at OUR film: twice, as the proving run looks
 LIVE_THIRD = 1             # ... and the ONE third look, bought only when the two differ on a row that counts (third_due)
 LIVE_PAIRS = 2 * PUBLISH_TOPS      # the publish gate's pair looks: our film beside each of the first PUBLISH_TOPS tops, in both orders
+LIVE_DESIGN = LIVE_LOOKS + 1     # M4 FIX: the design looks a film can buy at most - LIVE_LOOKS, and one third where the two differ (costguard's film_judge line counts them)
 LIVE_TRIES = 3             # the paid tries a film gets while a try ends void (a look not read, rows the looks do not settle, a pair look not read); after them nobody looks again (the door's judged days then end its wait: lost and owed)
 TRIED = "judge_tried"      # the door's ledger (stage public_door): one row for each paid try that ended void
 LIVE_MARK = "film_judge"   # the looks' cost rows are marked and booked on the Short itself: its own bill (costguard.lines' line film_judge), never the growth allowance
@@ -1173,10 +1174,10 @@ def film_verdict(film_id, kind, path=None):
     if len(tops) < PUBLISH_TOPS: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
     try:
         from whatifs import governor as G
-        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + LIVE_PAIRS * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
+        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + LIVE_PAIRS * _worst_inr(m["length_s"] + SECONDS) + LIVE_DESIGN * _worst_inr(m["length_s"]), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
-    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, chosen = [], []
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, chosen, dls = [], [], []
     work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
     try:
         from whatifs import stranger as ST
@@ -1191,6 +1192,9 @@ def film_verdict(film_id, kind, path=None):
                 for first, second, pro in [x for t in tops for x in ((small, t, "second"), (t, small, "first"))]:
                     chosen.append(_chose(pair_look(first, second, episode=fid), pro))
                     if chosen[-1] is None: break          # a pair look not read: the choice cannot be read at all its looks, so no more is bought
+                if publish_choice(chosen)[0] == "pass":          # M4 FIX: the DESIGN look (design_look), asked only of a film every other look passed - twice, and a third where the two differ
+                    dls = [design_look(small, m["length_s"], episode=fid) for _ in range(LIVE_LOOKS)]
+                    if None not in dls and dls[0]["design_changes"] != dls[1]["design_changes"]: dls.append(design_look(small, m["length_s"], episode=fid))
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
     finally: shutil.rmtree(work, ignore_errors=True)
     read = [a for a in looks if a is not None]
@@ -1210,6 +1214,11 @@ def film_verdict(film_id, kind, path=None):
     if word == "fail":
         log(f"film judge: {fid} fails its choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs", "WARN", fid)
         return "fail", dict(ev, why=f"the choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs")
+    dv = settled(dls, "design_changes")          # M4 FIX: a settled yes (a thing redrawn between shots) fails the film; a design look void, or two that differ with no settling third, is a try that ended void - never published on a coin
+    if dv is True:
+        log(f"film judge: {fid} fails its design look: a thing is redrawn between shots", "WARN", fid)
+        return "fail", dict(ev, why="the design changes between shots (a thing is redrawn)")
+    if dv is None: return tried((_VOID["why"] or "unread") if None in dls else "unsettled", "its design look was void" if None in dls else "its design looks did not settle")
     log(f"film judge: {fid} passes (every row a settled yes; beside {PUBLISH_TOPS} tops it won both orders in {said} pairs)", "INFO", fid)
     return "pass", ev
 

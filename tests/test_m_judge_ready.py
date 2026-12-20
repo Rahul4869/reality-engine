@@ -16,6 +16,7 @@ class Paid(BaseException):
 
 def _ready(version=None):          # E2: the judge is in the code now - a plant carries the judge's CURRENT version, as the judge's own run writes it
     DOOR._put("JUDGE-D", DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version() if version is None else version, "mark": 1, "marks": [], "rupees": 0, "run": "t"})
+    from tests.test_s1d_look import design_proven; design_proven("D", version)          # JOB 39: the M4 caller patch - the door also needs a passing design row
 
 
 def _void_lines(): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == DOOR.VOID_KEY]

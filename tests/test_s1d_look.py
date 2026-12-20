@@ -39,6 +39,14 @@ def calibrated(form="D", status="pass", version=None):
     from whatifs import publicdoor as PD
     PD._put("JUDGE-" + form, PD.CALIBRATED, status, {"form": form, "version": PD._judge_version() if version is None else version, "mark": 6.5,
                                                     "marks": {"M5": "7/8 (8 readable)"}, "rupees": 0, "run": "test"})
+    design_proven(form, version)
+
+def design_proven(form="D", version=None):
+    """JOB 39 (the M4 caller patch): THE DESIGN ROW the design-only run writes for one form - a pass, beside the door version given (the judge's current one
+    unless one is given) and the design look's current version. publicdoor.judge_ready reads the door row AND this row (filmjudge.design_ready)."""
+    from whatifs import publicdoor as PD, filmjudge as FJ
+    PD._put(f"JUDGE-{form}-design", FJ.DESIGN_FEATURE, "pass", {"form": form, "door_version": PD._judge_version() if version is None else version,
+                                                              "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "test"})
 
 def _ascii_one_line(t): return t.isascii() and "\n" not in t and len(t) <= SK.TEXT_MOST
 

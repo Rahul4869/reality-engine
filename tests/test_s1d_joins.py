@@ -16,6 +16,7 @@ def _told(key): return [r for r in core.store().rows("Owner_Actions") if r.get("
 
 def test_judge_ready_needs_the_current_version(monkeypatch):
     monkeypatch.setattr(PD, "_judge_version", lambda: "v2")                          # the judge as it is now
+    from whatifs import filmjudge as FJ; monkeypatch.setattr(FJ, "version", lambda: PD._judge_version())      # JOB 39: the design row's reader (filmjudge.design_ready) asks the same judge
     assert PD.judge_ready("D") == (False, "the film judge is not calibrated for form D yet")      # never checked
     calibrated("A"); ok, why = PD.judge_ready("D")
     assert not ok and "form D" in why and PD.judge_ready("A")[0]                     # another form's pass is not form D's
