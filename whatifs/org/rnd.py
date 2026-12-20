@@ -11,6 +11,7 @@ LOOKBACK_DAYS = 28            # how far back failed checks, weak breakout compon
 OUTLIER_DAYS = 14             # Outlier Lab videos and new models younger than this become questions
 EXPIRY_SOON_DAYS = 14         # a Palace fact, plan or policy rule this close to its review date (or past it) is re-researched
 POLICY_EVERY_DAYS = 28        # the standing platform-policy question comes back this often
+STANDING_TAIL = " What changed this month, by dated official or measured sources, and what should we do about it?"   # JOB 42: the end of every standing-topic question
 GRACE_H = 48                  # research_cadence judges nothing until the organisation is this old on a Sheet
 STALE_ASK_H = 20              # a question still marked "asked" (its run died) or "failed" (no model answered) is open again after this long
 DAILY_MAX_H = 50              # R&D's daily run may be at most this old
@@ -362,6 +363,38 @@ def gaps(st=None, now=None):
         f"policies that affects an AI-assisted animated channel, and what must we do about it?", "policy", ["D9", "D8"], "P1", 6)
     return out
 
+def standing_topics():
+    """DUET JOB 42 (G12b): the owner's standing monthly topics - cell RND_STANDING_TOPICS, separated by '|'; a line that reads like an instruction to a model is never asked."""
+    out = []
+    for t in str(S("RND_STANDING_TOPICS") or "").split("|"):
+        t = re.sub(r"\s+", " ", t).strip()
+        if len(t) < 10: continue
+        if PAL.INJECT.search(t): log(f"research agenda: the standing topic '{t[:40]}' reads like an instruction to a model - not asked", "WARN"); continue
+        out.append(t)
+    return out
+
+def standing(st=None, now=None):
+    """DUET JOB 42 (G12b): one open P1 agenda row (source standing) per standing topic per calendar month (UTC), written once a month and never again in
+    that month whatever became of it; a row whose run died or whose call failed opens again after STALE_ASK_H (it was never answered); a row of an
+    earlier month never asked is dropped. deep() asks them first after the results digest, inside R&D's cap like any P1 question. Returns {new, reopened, dropped}."""
+    st = st or store(); now = now or now_utc(); month = now.strftime("%Y-%m"); rep = Counter()
+    rows = [r for r in st.rows(TAB) if r.get("source") == "standing"]; have = {r.get("signature") for r in rows}; new = []
+    for t in standing_topics():
+        ref = f"{month}|{hashlib.sha1(t.lower().encode('utf-8')).hexdigest()[:8]}"; sg = _sig("standing", ref)
+        if sg in have: continue
+        have.add(sg)
+        new.append({"id": "RA-" + sg.upper(), "ts": iso(now), "source": "standing", "ref": ref, "signature": sg, "kind": "policy", "status": "open",
+                    "question": (t + STANDING_TAIL)[:300], "priority": 6.0, "urgency": "P1", "target_depts": json.dumps(["D9", "D14", "D5"]), "updated": iso(now),
+                    "memo_id": "", "asked_at": "", "cost_inr": "", "note": "standing monthly topic (cell RND_STANDING_TOPICS)", "palace_ref": ""})
+    if new: st.append(TAB, new); rep["new"] = len(new)
+    for r in rows:
+        mine = str(r.get("ref") or "").startswith(month + "|")
+        if r.get("status") == "open" and not mine:
+            st.update(TAB, "id", r["id"], {"status": "dropped", "updated": iso(now), "note": "its month ended before it was asked"}); rep["dropped"] += 1
+        elif mine and r.get("status") in ("asked", "failed") and (parse_iso(r.get("asked_at") or r.get("updated")) or now) + dt.timedelta(hours=STALE_ASK_H) <= now:
+            st.update(TAB, "id", r["id"], {"status": "open", "updated": iso(now), "note": "asked again: its run did not finish or no model answered"}); rep["reopened"] += 1
+    return dict(rep)
+
 def refresh(st=None, now=None):
     """Bring the agenda up to date with today's gaps: a new gap becomes an open row; an open row whose gap closed is dropped; a question answered
     more than RESEARCH_REPEAT_DAYS ago opens again when its gap is still there. Returns {open, new, reopened, dropped}."""
@@ -388,7 +421,7 @@ def refresh(st=None, now=None):
             st.update(TAB, "id", r["id"], dict(upd, status="open", note=f"asked again: the gap is still there ({str(r.get('note') or '')[:120]})" if r.get("status") == "answered" else f"asked again: it had no answer ({str(r.get('note') or '')[:120]})")); rep["reopened"] += 1          # RULINGS_U2j 4
     if new: st.append(TAB, new)
     for sg, r in have.items():
-        if r.get("status") == "open" and sg not in seen:
+        if r.get("status") == "open" and sg not in seen and r.get("source") != "standing":          # JOB 42: a standing row is never a gap: standing() keeps it
             st.update(TAB, "id", r["id"], {"status": "dropped", "updated": iso(now), "note": "the gap closed before it was asked"}); rep["dropped"] += 1
     rep["open"] = sum(1 for r in st.rows(TAB) if r.get("status") == "open")
     return dict(rep)
@@ -508,11 +541,14 @@ def daily(brief):
 
 def _pick(open_rows, now):
     """The week's questions: the owner's (P0) all, then the top RESEARCH_PER_WEEK by urgency and priority (one less when the feature watch took one). ROLES R5
-    (item 636): with RESEARCH_RESULTS_N above 0 the channel's own questions (source results) come first; the organisation's gaps only in the room left."""
+    (item 636): with RESEARCH_RESULTS_N above 0 the channel's own questions (source results) come first; DUET JOB 42: then the standing monthly
+    topics (source standing); the organisation's gaps only in the room left."""
     from whatifs import facts_watch as FW
     rows = sorted(open_rows, key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
     rest = [r for r in rows if r.get("urgency") != "P0"]
     if S("RESEARCH_RESULTS_N", int) > 0: rest = [r for r in rest if r.get("source") == "results"] + [r for r in rest if r.get("source") != "results"]
+    first = [r for r in rest if r.get("source") == "results" and S("RESEARCH_RESULTS_N", int) > 0]      # DUET JOB 42: then the standing monthly topics, then the rest
+    rest = first + [r for r in rest if r.get("source") == "standing"] + [r for r in rest if r not in first and r.get("source") != "standing"]
     return [r for r in rows if r.get("urgency") == "P0"] + rest[:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
 
 def deep(brief):
@@ -521,7 +557,7 @@ def deep(brief):
     from whatifs.org.runner import Out
     from whatifs.org import runner as RUN
     pb = brief.take(); st = store(); now = now_utc()
-    refresh(st, now)
+    refresh(st, now); standing(st, now)                                    # DUET JOB 42: this month's standing topics are on the agenda before the pick
     pick = _pick([r for r in st.rows(TAB) if r.get("status") == "open"], now)
     cap = float(REG.caps().get("D2") or 0); spent = REG.spent("D2", st, now); est = _cost_estimate(st)
     memos, stat, inr, why = [], Counter(), 0.0, []

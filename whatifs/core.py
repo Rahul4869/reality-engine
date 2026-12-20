@@ -535,6 +535,7 @@ DEFAULTS = {
  "MODELS_REFRESHED_AT": ("", "auto - model list refreshed weekly"),
  # v7.4 research stage (runs before topic selection; never blocks production)
  "RESEARCH_ON": ("TRUE", "TRUE = collect public audience/topic signals before picking a topic"),
+ "RND_STANDING_TOPICS": ("How does YouTube test a new Short and which signals rank it: chose to view vs swiped away, average view duration and percent viewed, likes, surveys (support.google.com/youtube, blog.youtube)? | Where does YouTube draw the inauthentic and repetitive content line for AI-made channels (YouTube Help answer 1311392)? | What can the YouTube API not do that YouTube Studio or the app can (the Related video link on a Short, Shorts classification)? | What turns Shorts viewers into subscribers and into long-video watch hours, by official or measured sources?", "DUET JOB 42 (G12b): R&D's standing monthly topics, separated by ' | ': each goes on the research agenda (tab Research_Agenda, source standing) once a calendar month as a P1 question, asked first after the results digest inside R&D's own cap (Rs 300 a month), never past it; empty = none"),
  "RESEARCH_SOURCES": ("youtube,trends,qa", "any of: youtube, trends, qa (public Q&A from Stack Exchange science sites)"),
  "RESEARCH_QA_SITES": ("physics,astronomy,biology,chemistry,space", "Stack Exchange sites read for public question titles"),
  "RESEARCH_YT_QUERIES": ("what if|what would happen if|science explained", "YouTube searches (each costs 100 YouTube API quota units), separated by |"),
