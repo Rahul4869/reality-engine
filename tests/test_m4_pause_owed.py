@@ -3,6 +3,8 @@ its yt_id) is a lost place of its month, made up once; a Short kept by the relea
 and in the make-up's count alike. The pause tally of T5 is replaced by P1 (the desk, 18 Dec): its tests are P1's. Fake mode, no keys."""
 from tests.test_roles_b3 import T, eps, SUN, plan, iso      # noqa: F401 - plan is the make-up's fixture
 from whatifs import core, makeup as MU, governor as G, shorts2 as SH, specials as SP
+import datetime as dt
+import time_machine
 
 
 def test_a_real_dropped_long_video_is_lost_and_replaced_once(plan, monkeypatch):
@@ -43,6 +45,8 @@ def test_a_timed_out_upload_is_told_and_made_up(monkeypatch, setting):
     assert MU.long_lost(old[:7], now=now) == 1
 
 
+@time_machine.travel(dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc), tick=False)          # JOB 47 item 3 (the desk): the clock is pinned - on the real calendar, from 19 Dec
+# (a Saturday after LONG_OWED_FROM 2026-12-14 that passed with no row: makeup.long_missed counts it, rightly) the month read 2 lost places; on a Wednesday before any such day it is this test's 1
 def test_a_room_check_that_breaks_starts_no_long_video_and_writes_a_skipped_row(monkeypatch, setting):
     """T5c (F64, DC): the machine-time room check raises - the long video due now is NOT started (a check that cannot count is not an open gate):
     its slot gets an Episodes row SKIPPED, 'machine time could not be counted', and that slot is a lost place of its month (makeup.long_lost)."""
