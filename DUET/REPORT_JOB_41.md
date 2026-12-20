@@ -41,8 +41,13 @@ TESTS
 - plan_guard: GREEN. Every changed line LF and ASCII.
 - On this machine opencv-python-headless, soundfile and time-machine are not installed (installing them waits for the owner's yes in this chat), so
   whatifs/room.py does not import here. To run the job's tests and the suite I put a local stand-in for cv2 and soundfile on PYTHONPATH, OUTSIDE the
-  repository (import works, any real use fails). The whole suite on main and on this branch with the same stand-ins: see THE WHOLE SUITE below. The
-  pull request's own Checks run installs the real packages and is the true answer.
+  repository (import works, any real use fails). The whole suite on main and on this branch with the same stand-ins: see THE WHOLE SUITE below.
+
+THE WHOLE SUITE
+- Here, with the local stand-ins, on main 2daa849 and on this branch: 603 failed on both sides, the SAME 603 tests (the lists compared name by name;
+  they are the tests that need real opencv or soundfile, or this machine's network); passed 5722 on main, 5730 here (the 8 new tests). Nothing new is red.
+- Pull request 33's own Checks run on GitHub (real packages, the whole suite with WI_NO_SKIPS=1, plan_guard and the rehearsal, in 6 parts) on commit
+  22c73ff: every part GREEN (guard_and_rehearsal 1-6, already_green, ready_mail all success).
 
 COST
 - No new cost line: the one rewrite is a "rewrite" call, which the long video's "writing" line in costguard.lines already stands for (the writers'
