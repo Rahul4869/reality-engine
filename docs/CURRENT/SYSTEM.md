@@ -364,7 +364,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Breakout_Scores | 8 | ts, episode_id, format, score, grade, weakest ... |  |
 | Obs_Pairs | 17 | id, week, ring, chan, chan_h, small ... |  |
 | Small_Watch | 15 | id, ts, ring, channel, channel_id, video_id ... |  |
-| Monitor48 | 7 | yt_id, video_key, kind, published, v24, v48 ... |  |
+| Monitor48 | 8 | yt_id, video_key, kind, published, v24, v48 ... |  |
 | Breakout_Queue | 7 | ts, video_key, status, plan, left, due ... |  |
 | Jury_Log | 7 | ts, episode_id, stage, judge, order, ranking ... |  |
 | Video_Features | 14 | ts, video_key, yt_id, format, hook, title ... |  |
@@ -375,7 +375,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 27 | ts, id, kind, title, format, ask ... |  |
+| Specials | 28 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |

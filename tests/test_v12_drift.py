@@ -1113,7 +1113,7 @@ def test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on(monkeyp
     url = "https://watch.example/log"; core.set_setting("FACTS_WATCH_URLS", url)
     def down(u): raise ConnectionError("the page moved")
     seen = []; real = FW._features; monkeypatch.setattr(FW, "_features", lambda *a, **k: (seen.append(1), real(*a, **k))[1])
-    assert FW.run(fetch=lambda u: "the change log") == []
+    assert FW.run(fetch=lambda u: "the change log") == [url]                                   # JOB 38 (G12a, BY DESIGN): a page's first read is classed once
     assert FW.run(fetch=down) == [] and _cards("watch_blind") == []
     assert FW.run(fetch=down) == []
     cards = _cards("watch_blind"); assert len(cards) == 1 and url in cards[0]["text"] and cards[0]["dedupe_key"].startswith("facts_blind|"), cards

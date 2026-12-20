@@ -127,7 +127,7 @@ def alarm(row, status, note, now=None, blinds=1):
     key = f"drift|{row['id']}|{status}|{now:%G-W%V}"
     if status == "blind":
         return NT.send("watch_blind", f"An outside check could not look twice in a row: {row['what']} ({row['id']}): {note}. Nothing was changed; "
-                       "it looks again on its next run, and a build session reads why.", default="it is tried again next week", expires_h=24 * 7, dedupe_key=key)      # v12 DRIFT S10 (test 2: every card of this file has a default)
+                       "the pipeline looks again by itself on its next run.", default="it is tried again next week", expires_h=24 * 7, dedupe_key=key)      # v12 DRIFT S10 (test 2: every card of this file has a default)
     t = TIERS.get(row.get("id"))
     return NT.send(row["kind"], f"Something outside changed: {row['what']} ({row['id']}): {note}", dedupe_key=key, **({"tier": t, "urgent": t == "now"} if t else {}), default=ALARM_DEFAULTS.get(row.get("id"), "nothing changes"), expires_h=24 * 7)      # RULINGS_DRIFT10 2 (c): every card of this file has a default and closes by his silence
 
@@ -1522,7 +1522,7 @@ def probe_store():
     try:
         store().rows("Settings"); return "ok", "the Settings tab was read"
     except Exception as e:
-        why = f"the Google Sheet (the whole store) cannot be read ({scrub(e)[:120]}): no Setting, card or mail works until it answers; a build session reads why"
+        why = f"the Google Sheet (the whole store) cannot be read ({scrub(e)[:120]}): no Setting, card or mail works until it answers; the pipeline reads it again by itself on its next run"      # JOB 38 (G12c, item 630): never a Claude session
         NT.out_of_band("sheets_dead", why); return "changed", why
 
 TOKEN_KEYS = ("GH_MERGE_TOKEN", "META_TOKEN", "WA_TOKEN")      # step 24, book row K2 (the Meta Page key is K3's: probe_page_key)
