@@ -218,3 +218,28 @@ def test_5_a_pages_first_read_is_classified_once_and_its_second_read_is_not(monk
     assert [r["what"] for r in core.store().rows("Features") if r["url"] == PAGE] == ["templated stories with the same outcome are not monetised"]
     core.set_setting("FEATURES_WEEK", "")                                                    # a later week
     assert FW.run(fetch=lambda u: text) == [] and len(calls) == 1                             # the second read of the same page: none
+
+
+# ---------------- 6 (G12c, his item 630): no card sends him to a Claude chat - nothing rests on a Claude session after delivery. The three texts point
+# at what the pipeline itself does.
+CHAT_WORDS = ("build chat", "dashboard chat", "build session", "Claude")
+
+
+def test_6_the_platform_page_card_says_what_the_pipeline_does_not_a_chat(monkeypatch):
+    from whatifs import facts_watch as FW
+    for k, v in (("FEATURE_WATCH_ON", "FALSE"), ("FACTS_WATCH_ON", "TRUE"), ("FACTS_WATCH_URLS", PAGE), ("FEATURE_WATCH_URLS", "")): core.set_setting(k, v)
+    FW.run(fetch=lambda u: "The first version of the page."); FW.run(fetch=lambda u: "The second version of the page.")
+    c = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "platform_change"]
+    assert len(c) == 1 and not any(w in c[0]["text"] for w in CHAT_WORDS) and "R&D reads the page and files an action" in c[0]["text"], c
+
+
+def test_6_the_drift_texts_say_what_the_pipeline_does_not_a_session(monkeypatch):
+    from whatifs import drift as DR, notify as NT
+    row = {"id": "ZZ9", "what": "a planted outside check", "kind": "platform_change"}
+    DR.alarm(row, "blind", "the page did not answer", now=NOW, blinds=2)
+    c = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "watch_blind"]
+    assert len(c) == 1 and not any(w in c[0]["text"] for w in CHAT_WORDS) and "looks again by itself" in c[0]["text"], c
+    said = []; monkeypatch.setattr(NT, "out_of_band", lambda kind, text, kv=None: said.append(text))
+    monkeypatch.setattr(DR, "store", lambda: (_ for _ in ()).throw(RuntimeError("Sheets 503")))
+    st, why = DR.probe_store()
+    assert st == "changed" and said == [why] and not any(w in why for w in CHAT_WORDS) and "reads it again by itself" in why, why
