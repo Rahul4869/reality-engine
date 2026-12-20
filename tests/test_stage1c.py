@@ -141,3 +141,56 @@ def test_3_the_outcome_changes_only_its_own_line_the_hook_and_look_stay(monkeypa
     assert "titled 'Your bath is BOILING'" in seen["prompt"] and "Keep its TITLE FRAME" in seen["prompt"]       # the series frame kept
     assert "ended with: you survive it" in seen["prompt"] and "a different ending" in seen["prompt"], seen["prompt"]
     assert LK.look() == look
+
+
+# ---------------- 4 (G8): is it really a public Short? The API has no Shorts flag, so after a Short's upload the read-back checks what YouTube
+# reads as its length (contentDetails.duration, at most formats.PLATFORM_MAX_S) and that the rendered file is vertical (read before the upload).
+# A failure sends ONE card ("Short N may not show as a Short: <reason>"), never a delete.
+class _Reply:
+    def __init__(self, body): self.body, self.status_code = body, 200
+    def json(self): return self.body
+
+
+def _youtube_says(monkeypatch, duration):
+    from whatifs import publish as PUB
+    asked = []
+    def get(url, **k):
+        asked.append(url); assert "part=contentDetails" in url, url
+        return _Reply({"items": [{"id": "vidS1", "contentDetails": {"duration": duration}}]} if duration else {"items": []})
+    def never(*a, **k): raise AssertionError("the read-back never deletes, changes or uploads anything")
+    monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer test"})
+    monkeypatch.setattr(PUB.requests, "get", get)
+    for verb in ("delete", "put", "post"): monkeypatch.setattr(PUB.requests, verb, never)
+    return asked
+
+
+def _cards():
+    return [r for r in core.store().rows("Owner_Actions") if r["kind"] == "short_shape"]
+
+
+def test_4_a_short_that_youtube_reads_too_long_or_a_file_not_vertical_sends_one_card(monkeypatch):
+    from whatifs import publish as PUB, formats as FMT
+    asked = _youtube_says(monkeypatch, "PT3M5S")                                            # 185 s: over the 178 s of formats.PLATFORM_MAX_S
+    why = PUB.short_readback("vidS1", (1080, 1920), "Your bath is BOILING")
+    assert asked and len(why) == 1 and "185 seconds" in why[0] and f"{FMT.PLATFORM_MAX_S:.0f}" in why[0], why
+    c = _cards(); assert len(c) == 1 and c[0]["text"].startswith("Short 'Your bath is BOILING' may not show as a Short: "), c
+    PUB.short_readback("vidS1", (1080, 1920), "Your bath is BOILING"); assert len(_cards()) == 1         # ONE card, however often it is read
+    _youtube_says(monkeypatch, "PT58S")
+    why = PUB.short_readback("vidS2", (1920, 1080), "Your sky is GREEN")                    # the rendered file is wider than it is high
+    assert len(why) == 1 and "not vertical" in why[0] and len(_cards()) == 2, why
+
+
+def test_4_a_vertical_short_within_the_limit_or_an_unread_length_sends_no_card(monkeypatch):
+    from whatifs import publish as PUB
+    _youtube_says(monkeypatch, "PT2M58S")                                                   # exactly 178 s
+    assert PUB.short_readback("vidS1", (1080, 1920), "T") == [] and _cards() == []
+    _youtube_says(monkeypatch, "")                                                          # YouTube gave no item: unread, never a failure
+    assert PUB.short_readback("vidS1", (1080, 1920), "T") == [] and _cards() == []
+
+
+def test_4_the_upload_reads_the_files_shape_before_and_the_short_back_after():
+    import inspect
+    from whatifs import publish as PUB
+    src = inspect.getsource(PUB.yt_upload)
+    assert src.index("dims = _dims(path) if short else None") < src.index("def go():") < src.index("short_readback(vid, dims, title)")
+    assert PUB.iso_seconds("PT1H2M3S") == 3723 and PUB.iso_seconds("PT45S") == 45 and PUB.iso_seconds("P0D") == 0 and PUB.iso_seconds("x") is None

@@ -299,6 +299,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if gate:
             from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))      # as soon as the id is known
         return vid
+    dims = _dims(path) if short else None          # JOB 38 (G8): the rendered file's shape, read BEFORE the upload (short_readback judges it after)
     session = {}                                   # v8.3: the upload session survives a retry, so a lost final answer can never create a second video
     later = {}                                     # v12 DRIFT S7: the insert refused the paid-placement field - set right after
     def go():
@@ -367,7 +368,52 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     if verify:
         try: verify_upload(vid, body["status"]["privacyStatus"], publish_at, bool(ai_label))
         except Exception as e: log(f"upload read-back skipped: {e}", "WARN")
+    if short:
+        try: short_readback(vid, dims, title)              # JOB 38 (G8): is it really a Short - one card on a failure, never a delete
+        except Exception as e: log(f"the Short's read-back was skipped: {e}", "WARN")
     return vid
+
+def _dims(path):
+    """JOB 38 (G8): (width, height) of a rendered file's first video stream (ffprobe); None when it cannot be read."""
+    try:
+        import subprocess
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)],
+                             capture_output=True, text=True, timeout=60).stdout.strip().split(",")
+        return int(out[0]), int(out[1])
+    except Exception: return None
+
+def iso_seconds(text):
+    """JOB 38 (G8): an ISO 8601 length as YouTube gives it (PT2M58S, PT1H2M3S, P0D) -> seconds; None when it does not parse."""
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?", str(text or "").strip())
+    if not m or not str(text or "").strip() or str(text).strip() in ("P", "PT"): return None
+    d, h, mi, se = (float(x) if x else 0.0 for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + se
+
+def yt_duration_s(vid):
+    """JOB 38 (G8): the length YouTube reads for an upload (contentDetails.duration, 1 quota unit), in seconds; None when it cannot be read."""
+    if FAKE or not vid: return None
+    try:
+        it = (requests.get(YT + f"videos?part=contentDetails&id={vid}", headers=gheaders(), timeout=30).json().get("items") or [None])[0]
+        return iso_seconds(((it or {}).get("contentDetails") or {}).get("duration"))
+    except Exception as e: log(f"the length of {vid} was not read: {e}", "WARN"); return None
+
+def short_readback(vid, dims, name=""):
+    """JOB 38 (G8): the YouTube Data API has no Shorts flag, so a Short's upload is checked by what decides it: the length YouTube reads (at most
+    formats.PLATFORM_MAX_S) and a vertical file (height > width, read before the upload). A failure sends ONE card to his dashboard and WhatsApp;
+    nothing is deleted or changed. An unread length or shape is a WARN line, never a card. Returns the reasons found."""
+    from whatifs import formats as FMT
+    why = []
+    if dims and len(dims) == 2 and dims[0] and dims[1] and not dims[1] > dims[0]: why.append(f"the file is not vertical ({dims[0]} wide, {dims[1]} high)")
+    elif not dims: log(f"the Short's read-back: the shape of {vid}'s file was not read", "WARN")
+    sec = yt_duration_s(vid)
+    if sec is None: log(f"the Short's read-back: YouTube gave no length for {vid}", "WARN")
+    elif sec > FMT.PLATFORM_MAX_S: why.append(f"YouTube reads it as {sec:.0f} seconds, over the {FMT.PLATFORM_MAX_S:.0f} seconds a Short may run")
+    if why:
+        from whatifs import notify as NT
+        label = f"'{name}'" if str(name or "").strip() else NT.title_of(vid)
+        NT.send("short_shape", f"Short {label} may not show as a Short: {'; '.join(why)}. Nothing was deleted; it stays up as it is. https://youtu.be/{vid}",
+                tier="now", dedupe_key=f"short_shape|{vid}")
+    return why
 
 def verify_upload(vid, want_privacy, want_publish_at=None, want_label=True):
     """v9.3.1 (L2, UPLOAD_VERIFY_ON): read the upload back (1 quota unit). Detects the private lock (a public upload that came back private)
