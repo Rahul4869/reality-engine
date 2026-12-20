@@ -254,12 +254,11 @@ DOOR_SET_TOPS = ["9_WNQtFkz3U", "jXH8kEj7Lks", "T2IXHs8UKd0", "hzKoTQZznos", "GN
 
 def test_the_door_version_stays_and_only_the_design_version_took_the_clean_list(monkeypatch):
     assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # pinned both: the door's c04ef0628d56 never moves for this
-    with monkeypatch.context() as m:
-        m.setattr(FJ, "DESIGN_CLEAN", FJ.DESIGN_CLEAN[:-1] + ("ZZZZZZZZZZZ",))
-        assert FJ.version() == RUN2_VERSION and FJ.design_version() != DESIGN_VERSION          # the list is in the design hash only
-    with monkeypatch.context() as m:
-        m.setattr(FJ, "DESIGN_MOST_INR", 1.0)
-        assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # the bound is outside both hashes
+    typed = FJ.DESIGN_CLEAN
+    monkeypatch.setattr(FJ, "DESIGN_CLEAN", typed[:-1] + ("ZZZZZZZZZZZ",))
+    assert FJ.version() == RUN2_VERSION and FJ.design_version() != DESIGN_VERSION          # the list is in the design hash only
+    monkeypatch.setattr(FJ, "DESIGN_CLEAN", typed); monkeypatch.setattr(FJ, "DESIGN_MOST_INR", 1.0)
+    assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # the bound is outside both hashes
 
 def test_the_clean_list_is_the_one_typed_after_the_frame_check():
     assert FJ.DESIGN_CLEAN == ("9_WNQtFkz3U", "T2IXHs8UKd0", "hzKoTQZznos", "yFdXrZv39fs", "F52q3YmVZMg", "yqHUi3iHDEA")
