@@ -10,4 +10,4 @@ CHECK, each with file:line or the check's name, marked CHECKED / NOT CHECKED:
     film_judge cost line in costguard.py now counts the design looks; the January fit test still passes.
  4. Privacy: no key, e-mail address, phone number, Google Sheet id (a 44-character id) or Windows user path added by the PR.
  5. Anything that could publish a Short without the judge's pass, or spend without the money door.
-End: REVIEW_28.md with a one-line verdict at the top (READY / NOT READY + the blocking items), push, no pull request.
+End: REVIEW_28.md with a one-line verdict at the top (READY / NOT READY + the blocking items), push, no pull request; ALSO post the verdict line as a comment on the PR you reviewed.

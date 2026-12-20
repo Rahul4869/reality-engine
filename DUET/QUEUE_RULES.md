@@ -16,3 +16,7 @@ its START CONDITION, its BRANCH and its FILES. If the start condition is not met
   the whole suite again, push. Merge order of the stage 2 PRs: #32 (job 40), then job 41's, then job 42's.
 - His standing yes (item 936): a Task may install the repo's test packages inside its own workspace and run the full suite.
   Unchanged: no keys, no money spent, no merge, nothing on the live channel.
+- ADDED 20 Dec (his plan near its weekly limit, item 941): every Task finishes on its own - report pushed, "ABOUT TO MERGE <sha>"
+  commented on its PR - with no Claude Code session needed. A review Task (43/44 style) also posts its verdict line (READY /
+  NOT READY + blocking items, the item-853 points: checks, money stops, no key or personal detail) as a comment on the PR it
+  reviewed, for the owner's tap.
