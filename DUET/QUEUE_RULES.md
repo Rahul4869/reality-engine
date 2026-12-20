@@ -1,0 +1,13 @@
+RULES FOR EVERY DUET QUEUE JOB (20 Dec 2026, owner desk). Each job file says: its MODEL, its STOP (USD, by the task's own counter),
+its START CONDITION, its BRANCH and its FILES. If the start condition is not met, stop at once and say so (cost ~0).
+- Repo github.com/Rahul4869/reality-engine is PUBLIC: no key, password, personal detail, e-mail or Google Sheet id in any commit,
+  log, test or report.
+- Files LF only and ASCII only (tr -cd '\r' < file | wc -c is 0; no byte over 0x7F).
+- Touch ONLY the files your job lists (other jobs run in parallel on other files). A core.py cell goes exactly where your job says.
+- NEVER change whatifs/filmjudge.py. Nothing in proving/ or shim/. No push to main, no merge, no paid run (never start a workflow
+  by hand; a push's own Checks run is fine).
+- Each item: a test RED before the change and GREEN after (prove red on a git-archive copy of the previous commit). Tests run with
+  WI_FAKE=1 from the repo root (no keys, no network). grep tests/ before changing a line: some tests pin source text.
+- The least change that meets the done line; 3 tries a fault, then write it in the report and stop.
+- End: DUET/REPORT_JOB_NN.md on your branch (each commit, each test red/green, what is left and why), push, then open ONE pull
+  request to main titled as your job says. Do not merge.
