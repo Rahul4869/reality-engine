@@ -1,9 +1,11 @@
 DUET JOB 45 - ONE FIGURE, ONE STYLE CHECKED ON THE STILLS, NOT THE FILM (M4 moved). Read DUET/QUEUE_RULES.md first.
-MODEL: Opus. STOP: USD 50. START: only when PR #28 (stage 1) AND the stage 1b PR (desk/stage1b-19dec) are BOTH merged into main.
+MODEL: Opus. STOP: USD 70. START: only when PR #28 (stage 1) AND the stage 1b PR (desk/stage1b-19dec) are BOTH merged into main.
 Else stop at once. BRANCH: duet/job45-stillsgate from origin/main.
-FILES: whatifs/publicdoor.py, whatifs/shorts2.py (stills look record only), a NEW whatifs/stillsproof.py, a new mode in
+FILES: whatifs/filmjudge.py (film_verdict ONLY), whatifs/publicdoor.py, whatifs/shorts2.py (stills look record only), a NEW whatifs/stillsproof.py, a new mode in
 .github/workflows/calibrate.yml (no other change there), tests/test_job45_stills_gate.py, whatifs/core.py (one cell, see below).
-NEVER edit whatifs/filmjudge.py (its version() constants carry the judge's paid calibration); calling its functions is fine.
+In whatifs/filmjudge.py change ONLY film_verdict (items 2 and 4). version() and its constants (GATES, BAR, questions) stay
+byte for byte: a test asserts version() returns the same string as on main before your change. (This overrides QUEUE_RULES'
+filmjudge line for this job only; the paid calibration rests on version().)
 WHY (desk decision, 20 Dec): the film-level design look (M4) is unstable on the one film it must flag: -zkLyHzl030 said yes in
 design run 2 and settled no in run 3 (50584017508); a clean top (yFdXrZv39fs) said yes; three runs cost Rs 113.34. Uncalibrated =
 NOT CHECKED. As merged by job 39, publicdoor.judge_ready needs a passing design row (filmjudge.design_ready), which no run has
@@ -29,6 +31,14 @@ DONE:
    refuses to start and says why). Bound in code: cell
    STILLS_PROOF_MOST_INR ("25"), on the line right after SHORT_STILLS_LOOK_ON in core.py; the run starts only on a room that covers
    its whole bound (as the design run does). Writes one stills proof row. Do NOT start the run: the desk starts it after merge.
+4. CHEAPER, SAME VERDICT (review 43 priced the live gate at WORST Rs 249.30 a try, 16 calls, Rs 747.91 a Short with 3 void
+   tries: 10 of the 16 are the pair looks, 5 tops x both orders). Stop asking pair looks the moment the gate's verdict is decided
+   under ITS OWN rule (enough chosen to pass, or too few left to reach the bar); never change the rule, the tops or the bar. A test
+   runs every possible answer sequence and shows the early-stop verdict equals the full one in all of them. Item 2 already drops
+   the 3 design looks.
+5. In the report: the gate's cost per try and per Short after items 2 and 4 (worst and expected at a 50% choice rate), and the
+   January fit re-run with that cost (tests/test_zz_desk_janfit.py style if present, else costguard's per-Short lines x 23 + 4
+   long): do 23 Shorts still fit his month? Say plainly if not.
 Tests (WI_FAKE=1): judge_ready false without a stills proof row, true with one and a passing door_minus_design row; a Short with
-a stills fail cannot pass; a void stills answer waits; the proof's pass rule on faked answers (all positives twice + 0 negatives, 3 negatives at least; scored films never fail it; an insert named, not failed).
+a stills fail cannot pass; a void stills answer waits; early stop == full verdict on every sequence; version() unchanged; the proof's pass rule on faked answers (all positives twice + 0 negatives, 3 negatives at least; scored films never fail it; an insert named, not failed).
 PR TITLE: "M4 moved to the stills: one figure, one style checked before clips (Duet job 45)".
