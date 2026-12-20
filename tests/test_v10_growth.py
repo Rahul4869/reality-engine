@@ -153,8 +153,9 @@ def _eps_with_reels(n, hours_ago):
     t = (core.now_utc() - dt.timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
     core.store().append("Episodes", [{"episode_id": f"E{i}", "slot_et": t, "status": "LIVE", "yt_id": f"L{i}", "reel1_yt": f"s{i}a", "reel2_yt": f"s{i}b"} for i in range(n)])
 
-def test_link_pack_lists_only_winners_once_a_week(monkeypatch):
+def test_link_pack_lists_only_winners_once_a_week(monkeypatch, setting):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    setting("LINK_PACK_ALL", "FALSE")                                                               # Duet job 40: the winners-only card is the cell's FALSE (tests/test_job40_linkpack.py)
     _eps_with_reels(3, 30)
     views = {"s0a": 50, "s0b": 900, "s1a": 60, "s1b": 70, "s2a": 2000, "s2b": 40}
     ids = SL.link_pack(views=views)
