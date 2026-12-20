@@ -174,8 +174,8 @@ def test_a_try_that_ends_void_is_never_a_verdict_and_is_paid_a_bounded_number_of
     _made("SHV2", film, sha="0" * 64); seen = _looks(monkeypatch, [YES])
     s, ev = FJ.film_verdict("SHV2", "short"); assert s == "void" and "master" in ev["why"] and seen == []
     _made("SHV3", film); from whatifs import governor as G
-    most = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD) * FJ._worst_inr(60.0) + FJ.LIVE_PAIRS * FJ._worst_inr(60.0 + FJ.SECONDS)
-    assert 200.0 < most < 203.0          # MOVED BY JOB 35's mend 2: the worst case of 13 looks (3 of our film, 10 of our film beside a top's first 75 s), about Rs 201 at Rs 117 a dollar; it was LIVE_LOOKS * _worst_inr(60.0), about Rs 28
+    most = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN) * FJ._worst_inr(60.0) + FJ.LIVE_PAIRS * FJ._worst_inr(60.0 + FJ.SECONDS)
+    assert 242.0 < most < 245.0          # MOVED BY JOB 39 (the M4 caller patch: + the 3 design looks of our film, as many as the money door now holds): about Rs 244 at Rs 117 a dollar, was 200 to 203 (13 looks)         # MOVED BY JOB 35's mend 2: the worst case of 13 looks (3 of our film, 10 of our film beside a top's first 75 s), about Rs 201 at Rs 117 a dollar; it was LIVE_LOOKS * _worst_inr(60.0), about Rs 28
     monkeypatch.setattr(G, "production_room_inr", lambda: most - 0.01)
     s, ev = FJ.film_verdict("SHV3", "short"); assert s == "void" and "money" in ev["why"] and seen == [] and seen.pairs == [] and not PD._rows("SHV3", FJ.TRIED)      # no try is counted for a look nobody made
     monkeypatch.setattr(G, "production_room_inr", lambda: most)
