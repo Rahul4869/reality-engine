@@ -97,7 +97,8 @@ DESIGN_QUESTION = ('You are a stranger watching ONE vertical Short on a phone. T
                    'If no thing is seen in more than one shot, the answer is no. Answer ONLY with this JSON: {"design_changes": "yes|no", "why": "<one short sentence naming the thing and what changed>"}')
 DESIGN_FEATURE = "judge_design_calibrated"      # THE DESIGN ROW: Feature_Ledger, stage public_door, episode_id JUDGE-<form>-design - a feature of its own, so the door row's own reader never takes it for the door's
 DESIGN_BAR = {"design_top": (1, 1), "plants": (2, 3), "clean_yes": 0, "clean_no": (6, 6)}      # TYPED BEFORE ANY LOOK (the PR body of the M4 fix): the changed-design top settled "yes", at least 2 of 3 design plants settled "yes", 0 of 6 clean tops settled "yes" - and a void look counts against: a clean top counts only as a settled "no"
-DESIGN_MOST_INR = 175.0      # the design run's own bound through the money door (the set is priced at most Rs 82.44; 20 Dec: was Rs 100 - one look of Rs 11.45, its whole thinking budget, ended run 50555291740 after 6 looks; at 175 one such look among the first three still projects to Rs 161): never the whole door's CALIB_MOST_INR
+DESIGN_CLEAN = ("9_WNQtFkz3U", "T2IXHs8UKd0", "hzKoTQZznos", "yFdXrZv39fs", "F52q3YmVZMg", "yqHUi3iHDEA")      # THE DESIGN RUN'S SIX CLEAN TOPS (20 Dec, run 50566089622 made two of the door set's six say "yes" - jXH8kEj7Lks and GNI6NRZRIes mix media on purpose; 0hZsdQiiGtc morphs its animal on purpose): each frame-checked by eye before it was typed here (NOTES/HELP_DESK/JUDGE_M4_RUN2_20DEC.md, section 3) - every frame one look, no medium change. Kept OUT of data/judge_set.json (the door's version() hashes that file and must not move); only design_version() hashes this list. The question, the plants and DESIGN_BAR are as typed.
+DESIGN_MOST_INR = 125.0      # the design run's own bound through the money door (the set is priced at most Rs 82.44; 20 Dec: was Rs 100 - one look of Rs 11.45, its whole thinking budget, ended run 50555291740 after 6 looks - then 175; at 125 the room as it stands covers it: run 50555291740's pattern projects to Rs 115.6 and run 50566089622's worst to Rs 110.8, both inside; one such look among the first four, or two early, still stop it): never the whole door's CALIB_MOST_INR
 # the 3 design plants, each from our own banked clips (BASES_DIR): (kind, clip, clip). 'splice' = shot 1 from the first clip, shot 2 from the second, and so on - the same thing drawn two ways; 'hue' = the first clip
 # again, every second shot with its colours turned DESIGN_HUE degrees (a thing whose colours change). heygen v1 and h3turbo v1 are, to the eye, one picture: that pair shows no change and is no plant.
 DESIGN_PLANTS = (("splice", "base_heygen_v1", "base_heygen_v2"), ("splice", "base_h3turbo_v1", "base_heygen_v2"), ("hue", "base_heygen_v1", "base_heygen_v1"))
@@ -129,7 +130,7 @@ def design_version():
     try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()
     except OSError: pass
     body = json.dumps([DESIGN_QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, SECONDS, LONG_SECONDS, DESIGN_BAR, DESIGN_PLANTS, DESIGN_SHOT_S, DESIGN_SHOTS, DESIGN_HUE,
-                       THIRD_FIELDS["design"]], sort_keys=True, default=str).encode()
+                       THIRD_FIELDS["design"], DESIGN_CLEAN], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 def load_set():
@@ -1013,10 +1014,10 @@ def calibrate_design(form="D", work=None):
     """THE DESIGN-ONLY RUN: the design look alone, ONCE, for the door row already written at THIS version(). Stops before any paid call (a row 'fail' with its why) when: there is no door row of this form
     at the judge's current version, or that row fails on more than M4's design part (the design proof alone could not open the door); the set has no changed-design top; a banked clip a plant is made on is
     missing; the room (run_bound()) is under DESIGN_MOST_INR; the money door says no (asked for DESIGN_MOST_INR); or the priced set and the last look's worst case do not fit that bound. Then: the changed-design top (its first LONG_SECONDS
-    seconds), the tops (the clean half: SECONDS) and the 3 DESIGN_PLANTS, each looked at twice by the design look, one third look where the two differ; the marks and the verdict by DESIGN_BAR. Before every
+    seconds), the six DESIGN_CLEAN tops (the clean half: SECONDS) and the 3 DESIGN_PLANTS, each looked at twice by the design look, one third look where the two differ; the marks and the verdict by DESIGN_BAR. Before every
     call the money so far + the most one more call can cost is held to the bound, and after LOOKS_BEFORE_PRICE calls the measured price x the calls left too - the door's own two stops, the same words. One row."""
     from whatifs import governor as G
-    js = load_set(); tops, dtops = js["tops"], js.get("design_tops", [])
+    js = load_set(); tops, dtops = [{"id": i} for i in DESIGN_CLEAN], js.get("design_tops", [])          # the clean half is DESIGN_CLEAN, never the door set's tops
     if not tops or not dtops: return _tell_design(_stop_design(form, "the set has no top or no changed-design top"))
     dr = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FEATURE and str(r.get("episode_id") or "") == f"JUDGE-{form}"]
     if not dr: return _tell_design(_stop_design(form, "no door row of this form: the design proof alone would not open the door"))
