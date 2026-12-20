@@ -11,6 +11,7 @@ LOOKBACK_DAYS = 28            # how far back failed checks, weak breakout compon
 OUTLIER_DAYS = 14             # Outlier Lab videos and new models younger than this become questions
 EXPIRY_SOON_DAYS = 14         # a Palace fact, plan or policy rule this close to its review date (or past it) is re-researched
 POLICY_EVERY_DAYS = 28        # the standing platform-policy question comes back this often
+STANDING_PER_RUN = 1          # JOB 42: standing topics one weekly run asks on top of its quota - four topics, and a calendar month holds at least four weekly runs; one more memo still fits one Board session
 STANDING_TAIL = " What changed this month, by dated official or measured sources, and what should we do about it?"   # JOB 42: the end of every standing-topic question
 GRACE_H = 48                  # research_cadence judges nothing until the organisation is this old on a Sheet
 STALE_ASK_H = 20              # a question still marked "asked" (its run died) or "failed" (no model answered) is open again after this long
@@ -376,7 +377,7 @@ def standing_topics():
 def standing(st=None, now=None):
     """DUET JOB 42 (G12b): one open P1 agenda row (source standing) per standing topic per calendar month (UTC), written once a month and never again in
     that month whatever became of it; a row whose run died or whose call failed opens again after STALE_ASK_H (it was never answered); a row of an
-    earlier month never asked is dropped. deep() asks them first after the results digest, inside R&D's cap like any P1 question. Returns {new, reopened, dropped}."""
+    earlier month never asked is dropped. deep() asks STANDING_PER_RUN of them a week on top of its quota, inside R&D's cap like any P1 question. Returns {new, reopened, dropped}."""
     st = st or store(); now = now or now_utc(); month = now.strftime("%Y-%m"); rep = Counter()
     rows = [r for r in st.rows(TAB) if r.get("source") == "standing"]; have = {r.get("signature") for r in rows}; new = []
     for t in standing_topics():
@@ -541,15 +542,14 @@ def daily(brief):
 
 def _pick(open_rows, now):
     """The week's questions: the owner's (P0) all, then the top RESEARCH_PER_WEEK by urgency and priority (one less when the feature watch took one). ROLES R5
-    (item 636): with RESEARCH_RESULTS_N above 0 the channel's own questions (source results) come first; DUET JOB 42: then the standing monthly
-    topics (source standing); the organisation's gaps only in the room left."""
+    (item 636): with RESEARCH_RESULTS_N above 0 the channel's own questions (source results) come first; the organisation's gaps only in the room left.
+    DUET JOB 42: then STANDING_PER_RUN of this month's standing topics (source standing), on top of the quota - they never take a gap's place; deep()'s cap check still stops each."""
     from whatifs import facts_watch as FW
     rows = sorted(open_rows, key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
-    rest = [r for r in rows if r.get("urgency") != "P0"]
+    rest = [r for r in rows if r.get("urgency") != "P0" and r.get("source") != "standing"]
     if S("RESEARCH_RESULTS_N", int) > 0: rest = [r for r in rest if r.get("source") == "results"] + [r for r in rest if r.get("source") != "results"]
-    first = [r for r in rest if r.get("source") == "results" and S("RESEARCH_RESULTS_N", int) > 0]      # DUET JOB 42: then the standing monthly topics, then the rest
-    rest = first + [r for r in rest if r.get("source") == "standing"] + [r for r in rest if r not in first and r.get("source") != "standing"]
-    return [r for r in rows if r.get("urgency") == "P0"] + rest[:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
+    return ([r for r in rows if r.get("urgency") == "P0"] + rest[:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
+            + [r for r in rows if r.get("source") == "standing" and r.get("urgency") != "P0"][:STANDING_PER_RUN])
 
 def deep(brief):
     """D2 weekly: the owner's questions first (P0, asked even past the cap), then the top RESEARCH_PER_WEEK open questions by priority while the R&D
