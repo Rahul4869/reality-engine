@@ -1012,7 +1012,7 @@ def _tell_design(row, looked=0):
 def calibrate_design(form="D", work=None):
     """THE DESIGN-ONLY RUN: the design look alone, ONCE, for the door row already written at THIS version(). Stops before any paid call (a row 'fail' with its why) when: there is no door row of this form
     at the judge's current version, or that row fails on more than M4's design part (the design proof alone could not open the door); the set has no changed-design top; a banked clip a plant is made on is
-    missing; the money door says no (asked for min(run_bound(), DESIGN_MOST_INR)); or the priced set and the last look's worst case do not fit that bound. Then: the changed-design top (its first LONG_SECONDS
+    missing; the room (run_bound()) is under DESIGN_MOST_INR; the money door says no (asked for DESIGN_MOST_INR); or the priced set and the last look's worst case do not fit that bound. Then: the changed-design top (its first LONG_SECONDS
     seconds), the tops (the clean half: SECONDS) and the 3 DESIGN_PLANTS, each looked at twice by the design look, one third look where the two differ; the marks and the verdict by DESIGN_BAR. Before every
     call the money so far + the most one more call can cost is held to the bound, and after LOOKS_BEFORE_PRICE calls the measured price x the calls left too - the door's own two stops, the same words. One row."""
     from whatifs import governor as G
@@ -1026,7 +1026,11 @@ def calibrate_design(form="D", work=None):
     try: clips = dict(bases())
     except ValueError as e: return _tell_design(_stop_design(form, f"bases: {e}"))
     if {n for _k, a, b in DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell_design(_stop_design(form, "bases: a banked clip a design plant is made on is missing"))
-    most = min(run_bound(), DESIGN_MOST_INR)
+    room = run_bound()
+    if room < DESIGN_MOST_INR:          # 20 Dec: the run starts only on a room that covers its whole bound (a smaller room made run 50555291740's one dear look end it); the figure is the month's: the private run log only
+        log(f"film judge: the design run's room is Rs {room:.0f}, under its bound of Rs {DESIGN_MOST_INR:.0f}: nothing is asked or bought", "WARN", public="film judge: the room is under the design run's bound (the figures are in the run log)")
+        return _tell_design(_stop_design(form, "money: the room is under the design run's bound"))
+    most = min(room, DESIGN_MOST_INR)
     ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
