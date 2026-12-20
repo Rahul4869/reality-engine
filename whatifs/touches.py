@@ -278,11 +278,34 @@ def eye_on():
     """O3: every checked Short waits for his eye (Good / Don't publish) and his silence posts it; off = only the first SHORTS_REVIEW_FIRST_N wait."""
     return S("SHORT_EYE_ON", bool) and S("TWO_SCREENS_ON", bool)
 
-def eye_card(ep, title, h, tail, seen=""):
+TOP_ID = re.compile(r"^[A-Za-z0-9_-]{6,20}$")      # JOB 30 E8: a public video id as YouTube writes one - nothing else is ever put into an address on his card
+
+def first_films(ep, fmt, h, now=None):
+    """JOB 30 E8 (the desk, 18 Dec 2026): THE FIRST FILMS GO TO HIM WITH SOUND - not a manual gate (his two taps stay optional, his silence posts
+    what the gate passed). The words the ready card of one of the first looks.FIRST_D form-D Shorts gains: which of them it is, that the Watch
+    link is the film itself to play with its sound, the hour it goes public (India time: `h` hours on, the card's own clock) and the public
+    address of ONE top Short of the niche to set beside it - this week's highest hit of the small channels' watch (smallwatch.recent: never a
+    purged row, never a reference; only its id, as YouTube writes one - another channel's title never reaches his card). '' for any other Short."""
+    if str(fmt or "") != "D": return ""
+    from whatifs import looks as LK, shorts2 as SH, smallwatch as SW, notify as NT
+    before = sum(1 for r in SH._rows() if str(r.get("format") or "") == "D" and SH._made(r) and str(r.get("id") or "") != str(ep))
+    if before >= LK.FIRST_D: return ""
+    now = now or now_utc()
+    top = next((r for r in SW.recent(SW.DAYS, now) if TOP_ID.match(str(r.get("video_id") or ""))), None)
+    def mult(r):
+        try: return float(r.get("multiple") or 0)
+        except (TypeError, ValueError): return 0.0
+    beside = (f" Beside it, a top Short of this niche this week ({mult(top):.0f}x its channel's usual): https://www.youtube.com/shorts/{top['video_id']} ." if top
+              else " No top Short of the niche is on file this week to set beside it.")
+    return (f" This is Short {before + 1} of the first {LK.FIRST_D} in the new form: play it with the sound on (the Watch link below is the film itself)."
+            f" It goes public {NT.his_time(now + dt.timedelta(hours=float(h)))} (India time) unless you tap Don't publish.{beside}")
+
+def eye_card(ep, title, h, tail, seen="", fmt=""):
     """The ONE message of a ready Short (the `special_ready` row, reworked): Good / Don't publish; his silence posts it after `h` hours (with B3's
-    ready-ahead joined: at its slot). Its Owner_Verdicts row is made now, so the verdict ask after publication never comes for it. Returns its id."""
+    ready-ahead joined: at its slot). Its Owner_Verdicts row is made now, so the verdict ask after publication never comes for it. Returns its id.
+    JOB 30 E8: one of the first three form-D Shorts (`fmt`) also carries first_films' words."""
     from whatifs import notify as NT
-    head = f"Your new Short '{title}' is ready, nothing is posted yet: Good posts it, Don't publish keeps it off every platform." + (f" {seen}" if seen else "") + idea_line(ep)
+    head = f"Your new Short '{title}' is ready, nothing is posted yet: Good posts it, Don't publish keeps it off every platform." + (f" {seen}" if seen else "") + idea_line(ep) + first_films(ep, fmt, h)
     aid = NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
                   [("Good", f"SPECIAL GOOD {ep}"), ("Don't publish", f"SPECIAL STOP {ep}")], tier="now", urgent=True, episode=ep,
                   default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{ep}")

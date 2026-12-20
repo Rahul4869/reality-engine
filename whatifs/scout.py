@@ -91,7 +91,7 @@ def vs_price(category, p, elo=""):
             if ref > 0: out = f"{abs(up - ref) / ref * 100:.0f}% {'under' if up < ref else 'over' if up > ref else 'at'} the price in use ({cell}: USD {ref:.6g} per {word})"
             break
     if elo not in ("", None) and up > 0:
-        try: out += f"; Elo {float(elo):.0f}, {float(elo) / (up * (S('USD_INR', float) or 99.0)):.1f} Elo per rupee of its unit; Data: Artificial Analysis"
+        try: out += f"; Elo {float(elo):.0f}, {float(elo) / (up * (S('USD_INR', float) or 117.0)):.1f} Elo per rupee of its unit; Data: Artificial Analysis"
         except (TypeError, ValueError): pass
     return out
 

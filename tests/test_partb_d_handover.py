@@ -1,7 +1,8 @@
 """TOOLS JOIN PART B, LIST D (D6) - an outside review (job 8, F6): a checked Short whose hand-over failed was left "UPLOAD_WAITING (the hand-over
 failed)" - nothing tried it again and nobody was told, while it counted as a Short of the month. MENDED: it keeps its pass and is handed over ONCE
 more at the next tick on the same road (his eye card from the film it has in Drive - never a second upload); a retry that fails too keeps it (it
-costs the month no Short) and he gets ONE plain line. No keys, no network."""
+costs the month no Short) and he gets ONE plain line. T9 (18 Dec, ruling 7 of v2): a retry that fails too is tried again once a day until
+CARD_OLD_DAYS from its making, then kept with ONE grouped line (tests/test_m7_dead_ends.py). No keys, no network."""
 from whatifs import core, contract as CON
 
 
@@ -26,9 +27,9 @@ def test_d6_a_failed_hand_over_is_tried_once_more_at_the_next_tick_and_then_he_i
     SH._hand_over({"id": sid2, "file": "drive:fH2"}, _SC8, "x.mp4", None, 5, core.now_utc(), gates=_GATES8)
     SP.ready_sweep(); SP.ready_sweep()
     row = _sp_row(sid2); held = [x for x in _cards8(sid2) if x["kind"] == "special_held"]
-    assert row["status"] == "HELD (the hand-over failed twice)" and SH._kept(row) and not SH.judged_only(row), row["status"]      # kept: it costs the month no Short
-    assert len(held) == 1 and "its hand-over failed twice" in held[0]["text"] and "fH2" in held[0]["text"], held                # ONE plain line
-    assert posted == [] and SH.made_this_month() == 1, posted                                                    # nothing posted; only the first counts
+    assert row["status"].startswith("UPLOAD_WAITING (the hand-over failed; tried again ") and not SH._kept(row) and row["checks"] == "pass", row["status"]      # T9 (F38): tried again the next day - never kept for ever after two passing failures
+    assert held == [], held                                                                                     # T9: nothing to tell yet - it is still handed over (the one line comes when it is kept: tests/test_m7_dead_ends.py)
+    assert posted == [] and SH.made_this_month() == 2, posted                                                    # nothing posted; T9: still to be handed, it counts as made until it is kept
     sid3 = "SH209912121003"                                                                                    # a Short the rule keeps stays kept, as before
     core.store().append("Specials", [{"ts": core.iso(), "id": sid3, "kind": "short", "title": "t", "status": "MADE", "made": core.iso()}])
     monkeypatch.setattr(SP, "keep_short", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))

@@ -124,6 +124,11 @@ def _wps():
     from whatifs import coldstart as COLD                     # 13 Dec ruling: cold start's PACE reading - tighter words for the next Shorts
     return min(COLD.PACE_WPS_MAX, S("SHORT_WPS", float) + COLD.PACE_WPS_ADD) if COLD.mode() == "pace" else S("SHORT_WPS", float)
 
+def hook_words(by=None, wps=None):
+    """T2 (job 26): THE one hook number - the words a hook may have to end inside SHORT_HOOK_BY_S at the guide's pace, never above the aim or the gate's limit."""
+    by = S("SHORT_HOOK_BY_S", float) if by is None else by; wps = _wps() if wps is None else wps
+    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - LEAD_S) * wps)))
+
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""
     seen = 0
@@ -226,6 +231,9 @@ def shape_report(sc, fmt, units=None, plan=None):
         cap = plan.get("captions") or {}
         if not cap.get("on"): p.append("the captions are off")
         elif float(cap.get("margin") or 0) < CAPTION_MIN - 1e-9: p.append(f"the captions sit at {float(cap.get('margin') or 0):.0%} of the height, under the platform's buttons (at least {CAPTION_MIN:.0%})")
+        from whatifs import shortab as AB
+        pace = AB.pace_report(plan, fmt)                         # STAGE 1 D6: a form with a pace of its own (D) - its shots at the film judge's code numbers, a shot in four explaining
+        if "na" not in pace: p.extend(pace["problems"])
     return {"seconds": None if sec is None else round(sec, 1), "band": (lo, hi), "words": words, "asks": asks, "handback": back, "problems": p[:8]}
 
 # ------------------------------------------------------------------ the writers' one fix: everything a rewrite can repair, named
@@ -234,13 +242,13 @@ def script_issues(sc, fmt, last=()):
     its word count, the AI phrases (V4b), the format and the likeness - each as an instruction a rewrite can follow ([] = clean, or the seat is off)."""
     if not on(): return []
     out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
-    hp = list(o["problems"]); est = LEAD_S + o["hook_words"] / wps
-    if o["hook"] and est > o["hook_by_s"] * 1.15: hp.append(f"the hook would take about {est:.1f} s to say (limit {o['hook_by_s']:g} s)")
-    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {min(o['hook_max'], int((o['hook_by_s'] * 1.15 - LEAD_S) * wps))} words) and state the "
+    hp = list(o["problems"]); hw = hook_words()
+    if o["hook"] and o["hook_words"] > hw: hp.append(f"the hook has {o['hook_words']} words, too many to be said inside {o['hook_by_s']:g} s (at most {hw})")
+    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {hw} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
                                   "say what a thing DOES or looks like instead of its expert name")
-    sp = list(sh["problems"]); wlo, whi = int(lo * wps * 0.8), int(hi * wps)
+    sp = list(sh["problems"]); wlo, whi = FMT.word_band(fmt, wps, (0.8, 1.0)) if fmt in FMT.SHORTS else (int(lo * wps * 0.8), int(hi * wps))      # JOB 30 E5: form D - the film judge's words a second
     if sh["words"] < wlo or sh["words"] > whi: sp.append(f"the Short has {sh['words']} words, about {sh['words'] / wps:.0f} s of speech (format {fmt}: {lo:g} to {hi:g} s, about {wlo} to {whi} words)")
     if sp: out.append("THE SHAPE: " + "; ".join(sp) + ". No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length")
     if sights_on(fmt):                                                                                                   # PR14

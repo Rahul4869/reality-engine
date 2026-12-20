@@ -436,6 +436,7 @@ def p_static(ctx):
 
 def p_slop(ctx):
     sl = (ctx.get("qc_info") or {}).get("slop")
+    if sl is None and not S("SLOP_GUARD_ON", bool): return NA, "the slop guard is off"          # T16 (job 26, F58): his switch, not a loosened gate
     if sl is None: return FAIL, "the slop guard did not score this video"
     return (PASS, f"slop {sl}/100") if float(sl) <= S("SLOP_HOLD", float) else (FAIL, f"slop {sl}/100 (hold above {S('SLOP_HOLD', float)})")
 
@@ -1190,6 +1191,7 @@ def _short_seat(ctx):
     if not SEAT.on(): return None, off("the viewer's seat for a Short is switched off (SHORT_SEAT_ON / VIEWER_SEAT_ON)")          # K2 (a): its own switch is off
     s = _short(ctx)
     if s is None: return None, (FAIL, "no Short script reached the short gate")
+    if s.get("text_only"): return s, None                                            # T10 (job 26): the free text checks before any money - the script alone (shorthook.free_text)
     if not s.get("units") or not isinstance(s.get("plan"), dict): return None, (FAIL, "the Short reached the gate without its real voice timeline or its picture plan")
     return s, None
 
@@ -1762,7 +1764,9 @@ def _answer(row, choice):
             store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # nothing sent to YouTube; the row stays open, as below
             return f"{title} was NOT put back on the schedule: {lock}. Your Approve stays open: tap it again once that is lifted."
         raised = False
-        try: ans = str(approve(parts[1]))
+        from whatifs import publicdoor as DOOR                        # JOB 34 Z6: the hold this row answers is his own take-down's, and this tap is the way back that take-down offered him -
+        try:                                                          # the one door does not refuse him his own hold while it runs (every other question of the door is asked as ever)
+            with DOOR.his_back(parts[1]): ans = str(approve(parts[1]))
         except Exception as x: raised = True; ans = f"{type(x).__name__}: {scrub(x)[:120]}"; log(f"his Approve after a take-down raised: {ans}", "WARN", parts[1])      # CR-U1FIX_2 (3): logged - approve may have reached YouTube before it raised
         if ans.startswith("approved"): return ans
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # not put back: the row stays open, as _ran re-opens a card
@@ -1924,6 +1928,9 @@ def approve(ep):
     if not t or t < now_utc() + dt.timedelta(minutes=30) or slot in taken:
         slot = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=30)) if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
     if not slot: return "no free slot found"
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.may_go_public(ep, "R6", None, "long")              # T11 of job 26 (R6): an Approve gives a clock only to a film the judge passed
+    if not ok: return f"held: {ep} stays private ({why})"
     PUB.yt_schedule(e["yt_id"], slot)
     st.update("Episodes", "episode_id", ep, {"status": "SCHEDULED", "slot_et": slot, "public_at": "", "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties the HD gate's `public_at` (the gate is its one writer)
     return f"approved: {ep} publishes at {slot}"

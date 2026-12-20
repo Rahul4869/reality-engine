@@ -51,6 +51,72 @@ OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Sh
 OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
 
+class NetworkBlocked(OSError):
+    """T0 (F51): a test tried to connect to an address that is not this machine."""
+
+def _loopback(address):
+    import ipaddress
+    if not isinstance(address, tuple) or not address: return True          # a Unix socket path: never the internet
+    host = str(address[0])
+    if host in ("localhost", ""): return True
+    try: return ipaddress.ip_address(host.split("%")[0]).is_loopback
+    except ValueError: return False                                         # a name that is not this machine is refused
+
+# JOB 26 T11: the test files written before the public door, BUILT BY RUNNING the whole suite with the door on (125 files red, 18 Dec): in these files
+# a film with no verdict row passes the door and the film judge counts as calibrated, as before the door. Every other file (the door's own tests first) meets the real door. The list may only shrink. T11 (list), 18 Dec: 18 files left it - the rerun of the 125 with the older door gave each the same reds as with the door on.
+LEGACY_DOOR_FILES = (
+    'test_af_L1.py', 'test_af_L2.py', 'test_audit.py', 'test_audit_15dec.py', 'test_company_short.py', 'test_dash1_held.py',
+    'test_duet20_f2_outage_cap.py', 'test_duet25_mends_t21t14.py', 'test_duet25_mends_t6t8.py', 'test_duet_outage_production.py',
+    'test_duet_resil_slot.py', 'test_face2.py', 'test_finish_7dec_b.py', 'test_hardening.py', 'test_integration.py', 'test_job2b_tick.py',
+    'test_join6_rewrite_slot.py', 'test_join_11dec.py', 'test_joinb.py', 'test_long_l1.py', 'test_long_l2.py', 'test_long_l3.py', 'test_long_l5.py',
+    'test_m4_pause_owed.py', 'test_m5_voice_roads.py', 'test_m6_picture_stop.py', 'test_m_gates_guarded.py', 'test_m_keep_after_make.py',
+    'test_m_pause_paid.py', 'test_m_t10_free_first.py', 'test_mend2_11dec.py', 'test_mend_11dec.py', 'test_onepr_d.py', 'test_partb_d_paid_again.py',
+    'test_partb_d_release.py', 'test_partb_d_reorder.py', 'test_partb_to.py', 'test_patch1_publish.py', 'test_patch2_runs.py', 'test_patch2_whole.py',
+    'test_pr10_machine_time.py', 'test_pr14_short_pictures.py', 'test_review1_b.py', 'test_review1_s.py', 'test_roles_o.py', 'test_roles_r.py',
+    'test_short_fixes.py', 'test_third_t9.py', 'test_tools_partb_money.py', 'test_update2_h2.py', 'test_v101.py', 'test_v102.py',
+    'test_v11_shorts.py', 'test_v11_spinoff.py', 'test_v12_b10.py', 'test_v12_cutdowns.py', 'test_v12_desk9_11.py', 'test_v12_drawn.py',
+    'test_v12_drawn_b.py', 'test_v12_drawn_film.py', 'test_v12_drawn_film_b.py', 'test_v12_drift.py', 'test_v12_exec.py', 'test_v12_f301.py',
+    'test_v12_f301b.py', 'test_v12_f302.py', 'test_v12_f314.py', 'test_v12_floor.py', 'test_v12_floor_his_word.py', 'test_v12_floor_holds.py',
+    'test_v12_floor_report.py', 'test_v12_hdgate.py', 'test_v12_inside.py', 'test_v12_ladder.py', 'test_v12_launch.py', 'test_v12_layman.py',
+    'test_v12_learn_11.py', 'test_v12_look.py', 'test_v12_money.py', 'test_v12_motion.py', 'test_v12_opening_e2e.py', 'test_v12_org.py',
+    'test_v12_owner.py', 'test_v12_pk.py', 'test_v12_pk3.py', 'test_v12_release.py', 'test_v12_repair_9.py', 'test_v12_repairc_2.py',
+    'test_v12_rnd.py', 'test_v12_seat.py', 'test_v12_short.py', 'test_v12_strategy.py', 'test_v12_u1c_fix.py', 'test_v12_u1fix_177.py',
+    'test_v12_u1fix_218.py', 'test_v12_u1fix_236.py', 'test_v12_u1fix_239.py', 'test_v12_v4c_15.py', 'test_v12_v4c_4_prod.py', 'test_v810.py',
+    'test_v82.py', 'test_v83.py', 'test_v891.py', 'test_v91_e2e.py', 'test_v91_flaky_root.py', 'test_v91_paidcalls.py', 'test_v931.py',
+)
+LEGACY_DOOR_MAX = 107
+
+def _test_file():
+    """The running test's file name, without `request` (the proof's serial runner gives no `request`: tests/test_v12_floor.py) - pytest names the test
+    in PYTEST_CURRENT_TEST before its fixtures run; another runner is found by the first test file on the call stack."""
+    cur = os.environ.get("PYTEST_CURRENT_TEST", "")
+    if cur: return os.path.basename(cur.split("::")[0])
+    f = sys._getframe(1)
+    while f is not None:
+        name = os.path.basename(f.f_code.co_filename)
+        if name.startswith("test_") and name.endswith(".py"): return name
+        f = f.f_back
+    return ""
+
+@pytest.fixture(autouse=True)
+def _public_door_legacy(monkeypatch):
+    from whatifs import publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "LEGACY", _test_file() in LEGACY_DOOR_FILES)
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """T0 (F51): no test reaches the internet - every connect to an address that is not loopback raises NetworkBlocked."""
+    import socket
+    real, real_ex = socket.socket.connect, socket.socket.connect_ex
+    def connect(self, address):
+        if not _loopback(address): raise NetworkBlocked(f"test tried to reach {address!r}: tests run offline")
+        return real(self, address)
+    def connect_ex(self, address):
+        if not _loopback(address): raise NetworkBlocked(f"test tried to reach {address!r}: tests run offline")
+        return real_ex(self, address)
+    monkeypatch.setattr(socket.socket, "connect", connect); monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    yield
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()

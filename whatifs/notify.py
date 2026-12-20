@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.allin", "register"), ("whatifs.makeup", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -32,14 +32,15 @@ KINDS = {
     # ALARM, the fixed list (item 180): the channel's safety (five), money stopping, the pipeline stopping; U1b finding 4: a message of his the pipeline could not read
     **_kinds(ALARM, "needs", "kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "org_watchdog", "input_unread"),
     # HOLD, the named hold list (item 150): (a) a quality or policy hold; (b) what only he can lawfully do. (c), the launch un-pause, is his own sitting and has no card
-    **_kinds(HOLD, "needs", "contract_hold", "floor_hold", "look_hold", "special_review", "hd_blocked", "org_lever", "api_audit", "ypp_tier"),
+    **_kinds(HOLD, "needs", "contract_hold", "floor_hold", "look_hold", "special_review", "hd_blocked", "org_lever", "api_audit", "ypp_tier",
+             "door_private"),      # T11 of job 26: a long video with no pass from the film judge that YouTube did not take private
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
-    **_kinds(CARD, "money", "budget"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
+    **_kinds(CARD, "money", "budget", "budget_all", "owed_money", "google_credit"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself; P1 follow-up (job 26): owed_money - the one card with one figure when the month cannot pay for the videos owed (whatifs/makeup.py)
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
@@ -49,6 +50,7 @@ KINDS = {
     **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
     **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
@@ -60,7 +62,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty")       # REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty", "budget_all", "google_credit")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -75,7 +77,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
-    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private",
+    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link the winning Shorts",
@@ -89,7 +91,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
-    "budget": "New tools wait: money",      # the tools join part B (h2)
+    "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
 }
 
@@ -154,7 +156,7 @@ def stale(row, now=None):
     h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
     return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
 
-AGE_KINDS = ("org_stuck", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026)
+AGE_KINDS = ("org_stuck", "strategy", "budget_all")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026)
 
 def aged(row, now=None):
     """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, a decision's Undo) older than CARD_OLD_DAYS days
@@ -668,7 +670,7 @@ def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS, buttons=()):
         if len(s) > width and k not in said:
             keep_ = ""
             for w in s.split(" "):
-                if keep_ and len(keep_) + 1 + len(w) > width:
+                if keep_ and len(keep_) + 1 + len(w) > width - 4:                 # JOB 34 Z2: the " ..." that ends a cut line is inside the width (a line cut at 157 to 160 characters came out 161 to 164)
                     if w.startswith("https://"): keep_ += " " + w
                     break
                 keep_ = f"{keep_} {w}".strip()
@@ -746,7 +748,7 @@ def _deliver_now(row):
         from whatifs import wa as WA
         if hasattr(WA, "send_action"): WA.send_action(row)
     except Exception: pass
-    st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()})
+    st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
     return sent
 
 
@@ -866,7 +868,7 @@ def _default_alarms_gone(now=None):
 
 # ------------------------------------------------------------------ v12 PK1: ALARMS THAT CLOSE THEMSELVES (never money, publishing, policy, sign-in, his message)
 SELF_CLOSE = ("org_watchdog", "pipeline_stop")      # PK1: the only alarms whose detector re-checks its own cause; never money, publishing, policy, sign-in, his message
-SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails")      # and of those kinds only these keys
+SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails", "pipeline_stop|machine_base|")      # T28 of job 26: + the machine time base alarm      # and of those kinds only these keys
 SELF_CLOSED = "closed by itself"
 
 def cleared(prefix, why, now=None, since=None):

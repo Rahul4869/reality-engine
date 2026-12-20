@@ -58,7 +58,7 @@ def spent_this_month():
     return tot
 
 def est_inr(n_clips, kind="special"):
-    fx = S("USD_INR", float) or 99.0
+    fx = S("USD_INR", float) or 117.0
     from whatifs.media import still_usd
     pics = n_clips * S("PRICE_GEM_IMAGE_USD", float) if kind == "cast_intro" else 4 * still_usd(576, 1024)       # v10.2: reference start frames
     return n_clips * S("PRICE_KLING_USD", float) * fx + pics * fx + 2.0
@@ -501,7 +501,7 @@ def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
         h = max(1.0, float(wait_h or 0) or S("CREATIVE_REVIEW_WAIT_H", float))      # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says); PART O O3: a Short past the first ones waits SHORT_EYE_WAIT_H
         from whatifs import touches as TO
-        if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen)      # PART O O3: the same ONE row, reworked to Good / Don't publish
+        if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen, fmt=str(c.get("format") or ""))      # JOB 30 E8: the first form-D films say their hour and a top Short; PART O O3: the same ONE row, reworked to Good / Don't publish
         else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence, and Remake makes a new one instead; once it is public, only your own hand in each app takes it down." + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
@@ -523,6 +523,7 @@ def _ready_silence(row):
     if not rec: out = f"not posted: {sid} not found"
     elif rec.get("status") != "AWAITING_APPROVAL": out = f"not posted: {sid} no longer waits ({rec.get('status')})"
     elif str(rec.get("checks") or "").lower() != "pass": out = f"not posted: {sid} has no check on record"
+    elif NT.old_hold(rec, sid, keys=("made", "ts"), what="Short" if rec.get("kind") == "short" else "video"): out = f"not posted: {sid} was made more than CARD_OLD_DAYS days ago"      # JOB 26 D5: his silence never posts a film that old (he is asked once)
     elif not LA.uploads_open(): out = "not posted: uploads are not open"
     elif paused(): out = "not posted: the engine is paused"
     else: out = str(approve(sid))
@@ -578,9 +579,30 @@ def _answer(row, choice):
         return approve(p[2], replace=len(p) > 3 and p[3].upper() == "REPLACE")
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "REMAKE":
         try:
-            from whatifs import builds as BL; BL.dispatch("special.yml", {"kind": p[2]}); return f"a new {p[2]} is being made"
-        except Exception as e: return f"remake could not start: {scrub(e)[:80]}"
+            from whatifs.manage import paused
+            from whatifs import builds as BL, notify as NT
+            ep = str(row.get("episode_id") or "")
+            was = dict(next((r for r in store().rows("Specials") if r.get("id") == ep), {}) or {}); s = str(was.get("status") or "")
+            if s != "AWAITING_APPROVAL": return f"not changed: that {p[2]} is {s.lower() or 'not on the sheet'} - no new one is asked for"      # T9b (R-d): never on a Short public already
+            from whatifs import makeup as MU
+            try: MU.turn()                                                                                 # R-c (job 26): the month's turn reads it before it is given up
+            except Exception as x: log(f"the month's make-up turn was not read ({scrub(x)[:120]})", "WARN")
+            store().update("Specials", "id", ep, {"status": REMADE}); NT.close_key(f"special|{ep}", "a new one was asked for")      # T9 (F16): the old one is his refusal - kept, never posted
+            try:
+                if was.get("kind") == "short": MU.lost_late(was)                                          # R-c: made in an earlier month - its place is carried into this one
+            except Exception as x: log(f"{ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
+            if paused() and p[2] != "short": return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; no schedule makes a new {p[2]} - after your Resume, one is made when you ask for it"      # JOB 26 D8: a cast intro is started by hand only (special.yml)
+            if paused(): return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"      # T9 (F48) + T9b (R-a): no paid job starts in a pause, and no Short is left waiting with no card
+            if not BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"}): return "remake could not start: GitHub did not take the job; the old one is kept, not posted"
+            return f"a new {p[2]} is asked for: it is made at the next start the cadence allows; you get its card"
+        except Exception as e:
+            try:                                                      # JOB 26 D7: nothing was done - his card is open again (contract._answer's pattern), with no default:
+                if row.get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": "", "default_action": "", "expires_at": ""})      # his Remake stands, so his silence never posts it
+            except Exception as x: log(f"the Remake card {row.get('id')} was not opened again: {scrub(x)[:120]}", "WARN")
+            return f"remake could not start: {scrub(e)[:80]} - the old one is not posted; tap Remake again"
     return "recorded"
+
+REMADE = "HELD (his word: a new one was asked for)"      # T9 (F16): a Short he tapped Remake on - his word's family (shorts2._refused): kept, never posted
 
 def _kept_answer(row, choice):
     """K3 (c): his answer to the breaker card. "Post it" posts the last kept Short through the existing approve path (his word over its failed

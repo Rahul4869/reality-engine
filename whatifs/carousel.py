@@ -52,7 +52,8 @@ def prepare(ep, plan, title):
 
 def _public_url(fid, ep):
     """A short-lived public JPEG on the Worker (preferred), else a public Drive link."""
-    from whatifs import publish as PUB
+    from whatifs import publish as PUB, publicdoor as DOOR
+    DOOR.ask(ep, "R11", None, "carousel")                                   # T11 of job 26: no public link of a slide without the door
     base, acc, ns, tok = str(S("WORKER_PUBLIC_URL") or "").rstrip("/"), env("CF_ACCOUNT_ID"), env("CF_KV_NAMESPACE_ID"), env("CF_KV_TOKEN")
     if base and acc and ns and tok and not FAKE:
         import requests
@@ -74,6 +75,9 @@ def post(ep):
     week = [r for r in st.rows("Carousels") if r.get("status") == "POSTED" and parse_iso(r.get("ts")) and (now_utc() - parse_iso(r.get("ts"))).days < 7]
     if len(week) >= S("CAROUSEL_PER_WEEK", int):
         st.update("Carousels", "episode_id", ep, {"status": "SKIPPED (weekly cap)"}); return None
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.may_go_public(ep, "R11", None, "carousel")             # T11 of job 26 (R11): the long video's verdict, and the long itself public, before any send
+    if not ok: log(f"carousel of {ep} not sent: {why}", "WARN", ep); return None
     if FAKE:
         st.update("Carousels", "episode_id", ep, {"status": "POSTED", "ig_id": "FAKE_CAROUSEL"}); return "FAKE_CAROUSEL"
     from whatifs import publish as PUB

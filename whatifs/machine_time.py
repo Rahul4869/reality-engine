@@ -10,8 +10,12 @@ FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
 WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
-PAY = ("<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. After you raise that budget, tap Budget +5 USD once "
-       "for each USD 5: the pipeline cannot read GitHub's budget itself.</p>")
+RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+          "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
+OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+        "GitHub's budget itself.")      # T14b (job 26): "over" goes when GitHub still runs past the counted limit - often because he raised already
+TAPS = "<p>The Budget +5 USD and Budget -5 USD taps move the count by USD 5 only; a raise of another amount is told with I raised it.</p>"      # T14b: on every card that carries the two taps
+PAY = "<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. " + RAISED + "</p>"
 
 
 def _h():
@@ -59,9 +63,35 @@ def _minutes(job, since, now=None, first=None):
     if first and end < first: return 0
     return max(1, math.ceil((end - st).total_seconds() / 60))
 
+_VIS = []      # the run's ONE read of the code's visibility (repo_public), kept for the rest of the run
+
+def repo_public():
+    """Help desk 3 ruling 8.3 (19 Dec 2026; his item 892): the ONE read of the code's visibility on GitHub, kept for the run - True public, False
+    private, None not read. It feeds the machine count (billed, F1) and the GitHub cell of his one tap (allin.cells); None counts as private, the
+    careful side. Fake mode reads the cell REPO_VISIBILITY only. A read is written to REPO_VISIBILITY (the dashboard's line, the next run); a read
+    that fails keeps the last one written."""
+    if _VIS: return _VIS[0]
+    seen = {"public": True, "private": False}.get(str(S("REPO_VISIBILITY") or "").strip().lower())
+    if not FAKE:
+        try:
+            j = _get("")
+            v = str(j.get("visibility") or "").lower()
+            if v not in ("public", "private") and isinstance(j.get("private"), bool): v = "private" if j["private"] else "public"
+            if v in ("public", "private"):
+                if seen is not (v == "public"): set_setting("REPO_VISIBILITY", v)
+                seen = v == "public"
+            else: log("the code's visibility: GitHub's answer has no visibility - the last read stands", "WARN")
+        except Exception as e: log(f"the code's visibility was not read ({scrub(e)[:100]}) - the last read stands", "WARN")
+        _VIS.append(seen)                                  # live: one read a run; fake mode reads the cell each time (a test's planted state never leaks into the next)
+    return seen
+
 def billed(job, since, now=None, first=None):
-    """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core)."""
-    return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if "ubuntu-slim" in (job.get("labels") or []) else "std"]
+    """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core). F1 (ruling 8.3): while the code
+    is public GitHub's standard machines cost nothing ("free and unlimited on public repositories", docs.github.com GitHub-hosted runners
+    reference, read 19 Dec 2026); the 1-core slim machine is not proven free there and is still counted."""
+    slim = "ubuntu-slim" in (job.get("labels") or [])
+    if not slim and repo_public(): return 0.0
+    return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if slim else "std"]
 
 def _since(now):
     first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -205,7 +235,7 @@ def held(kind, why, keep=None):
         words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
         again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
                  else f"It is asked for again by itself once there is room, on {renew} at the latest.")
-        html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY
+        html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY + TAPS
         if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
         NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
         set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
@@ -232,19 +262,58 @@ def watch(now=None):
     html = f"<p>{r['line']}</p>"
     for p in sorted(int(x) for x in str(S("MACHINE_WARN_PCTS") or "").split(",") if x.strip().isdigit()):
         if r["used"] >= r["limit"] * p / 100:
-            tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
+            tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
     if r["wall"]:
-        tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
+        tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
     if r["left"] < r["reserve"] and r["used"] <= r["limit"] + 0.5:          # past the limit + 0.5 GitHub plainly does not stop the jobs: "over" says so instead
         stop = r["wall"] or min(now.date() + dt.timedelta(days=int(max(r["left"], 0.0) / max(r["base_day"], 0.01))), r["renew"] - dt.timedelta(days=1))
-        tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>Only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
+        tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>By the limit the pipeline counts with USD {r['limit']:g}, only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
                                      f"your taps alone need about USD {r['reserve']:.2f} until {_day(r['renew'])}. At this pace every job stops on about {_day(stop)}, when GitHub's "
                                      "limit is reached: the clock, releases, the dashboard and WhatsApp too, until the 1st.</p>" + PAY, dedupe_key=f"pipeline_stop|machine_base|{m}"))
+    elif r["left"] >= r["reserve"]:                                    # T28 of job 26: room for the clock again - its alarm closes by itself (past the limit, "over" speaks and it stays)
+        try:
+            from whatifs import notify as NT28
+            NT28.cleared("pipeline_stop|machine_base|", f"by the limit of USD {r['limit']:g} there is room for the clock until {_day(r['renew'])}")
+        except Exception as x: log(f"machine time: the base alarm was not closed ({scrub(x)[:120]})", "WARN")
     if r["used"] > r["limit"] + 0.5:
-        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. Tap Budget +5 USD "
-                                     "until the limit matches your budget.</p>", buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
+        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. " + OVER + "</p>" + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
     if new: set_setting("MACHINE_WARN_SENT", ",".join((sent + new)[-24:]))
     return new
+
+def settled(row, now=None):
+    """T28 of job 26 (settle.TESTS): a machine-time line that is no longer true - a past month's; a percent of TODAY's limit no longer passed (its tag
+    leaves MACHINE_WARN_SENT, so it can fire again at the new limit); a pace whose day passed with room left or that the reading no longer foresees;
+    "over" once used + live is within the limit; "held" once room(kind) is back; a limit row once a newer one exists. A count that is not fresh settles nothing."""
+    import re
+    now = now or now_utc(); k = str(row.get("dedupe_key") or "").split("|")
+    if len(k) < 3 or k[0] != "machine_time": return ""
+    if k[1] == "limit":
+        from whatifs.core import store
+        t = str(row.get("created") or "")
+        return "a newer limit was set" if any(str(o.get("dedupe_key") or "").startswith("machine_time|limit|") and str(o.get("created") or "") > t
+                                             for o in store().rows("Owner_Actions")) else ""
+    m = now.strftime("%Y-%m")
+    if k[1] < m: return "its month is over"
+    if k[1] != m: return ""
+    r = reading(now)
+    if not r["fresh"]: return ""
+    tag = k[2]
+    if tag.isdigit():
+        if r["used"] >= r["limit"] * int(tag) / 100: return ""
+        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t and t != f"{m}:{tag}"]
+        set_setting("MACHINE_WARN_SENT", ",".join(sent))
+        return f"under {tag}% of today's limit of USD {r['limit']:g}"
+    if tag == "pace":
+        d = re.search(r"runs out on (\d{1,2}) ([A-Z][a-z]{2})", str(row.get("text") or ""))
+        if r["wall"] is None: return "at this pace the limit is no longer reached this month"
+        if d:
+            try: named = dt.datetime.strptime(f"{d.group(1)} {d.group(2)} {now.year}", "%d %b %Y").date()
+            except ValueError: named = None
+            if named and named < now.date() and r["left"] > 0: return "its day passed with room left"
+        return ""
+    if tag == "over": return "the use is within the limit again" if r["used"] + r["live"] <= r["limit"] else ""
+    if tag == "held" and len(k) > 3: return "there is room again" if room(k[3], now)[0] else ""
+    return ""
 
 def _answer(row, choice):
     """His Budget +5 USD / Budget -5 USD taps: the limit the pipeline counts with moves by USD 5, never under the included 12. They spend nothing."""

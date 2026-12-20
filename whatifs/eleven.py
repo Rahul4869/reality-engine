@@ -260,9 +260,14 @@ def map_units(wts, unit_words):
     if any(not ws for ws in out) or any(y < x for x, y in zip(starts, starts[1:])): return None
     return out
 
-def _decode(b, sr):
-    """Audio bytes as mono float32 at `sr`: a WAV, an MP3 / Ogg / FLAC (through ffmpeg), else raw 16-bit PCM at `sr` (the requested pcm_<sr>)."""
-    if b[:4] == b"RIFF":
+def _decode(b, sr, asked=""):
+    """Audio bytes as mono float32 at `sr`: a WAV, an MP3 / Ogg / FLAC (through ffmpeg), else raw 16-bit PCM at `sr` (the requested pcm_<sr>).
+    T3 (job 26): asked "pcm_*", bytes that are no WAV are read raw, never sniffed (a first sample of -1 is FF FF, an MP3 frame's mark); empty or an
+    odd byte count cannot be read (ValueError)."""
+    if str(asked).startswith("pcm_") and b[:4] != b"RIFF":
+        if not b or len(b) % 2: raise ValueError(f"the raw audio cannot be read ({len(b)} bytes)")
+        a, r = np.frombuffer(b, "<i2").astype(np.float32) / 32768.0, sr
+    elif b[:4] == b"RIFF":
         import soundfile as sf
         a, r = sf.read(io.BytesIO(b), dtype="float32")
     elif b[:3] == b"ID3" or b[:4] in (b"OggS", b"fLaC") or (len(b) > 1 and b[0] == 0xFF and (b[1] & 0xE0) == 0xE0):
@@ -299,7 +304,7 @@ def month_usd(prefix="eleven_"):
             try: inr += float(r.get("inr") or 0)
             except (TypeError, ValueError): pass
     _SNAP.update(mk=mk, eps=eps, of=store())          # this store's month (a job in production; one test in the suite)
-    return inr / (S("USD_INR", float) or 99.0)
+    return inr / (S("USD_INR", float) or 117.0)
 
 _SNAP = {}
 MISSED_RUN = 3               # the TV join (C): the month line goes out when this many videos in a row were voiced by the stand-by, or when the new voice is back
@@ -403,9 +408,10 @@ def voice_need_usd():
     try:
         from whatifs import governor as G, shorts2 as SH, formats as FMT
         sh = max(0, S("SHORTS_PER_MONTH", int) - SH.made_this_month()); lg = max(0, G.max_long_videos() - G.long_videos_this_month())
-        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS if f != "C")      # THIRD PR (a join red, C x TV V3): every Short at the longest of the others,
+        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS if f not in ("C", "D"))      # THIRD PR (a join red, C x TV V3): every Short at the longest of the others,
         mix = FMT.plan_shares(); tot = float(sum(mix.values()) or 1); c = float(mix.get("C") or 0) / tot      # as before format C; only the whole stories
-        per = (1 - c) * chars(top) + c * chars(float(FMT.short_len("C")[1]))       # the month's plan carries at C's longest (C at 0 had kept every sound piece unbought)
+        d = float(mix.get("D") or 0) / tot                                          # STAGE 1 D1: form D at its own longest, by the share the plan makes (0 as it ships: the figure before D)
+        per = (1 - c - d) * chars(top) + c * chars(float(FMT.short_len("C")[1])) + d * chars(float(FMT.short_len("D")[1]))       # the month's plan carries at C's longest (C at 0 had kept every sound piece unbought)
         return (sh * per + lg * chars(S("RUNTIME_MAX_SEC", float))) / 1000.0 * usd_1k(model_id())
     except Exception as e:
         log(f"the voice's need this month was not read ({scrub(e)[:100]}): no sound is bought", "WARN"); return float("inf")
@@ -505,7 +511,15 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None):
         if purse is not None: purse.add(usd)
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
-        audio = _decode(_fetch(url), SR); words = word_list((j or {}).get("timestamps"))
+        words = word_list((j or {}).get("timestamps"))
+        for f in range(2):                                              # T3 (job 26): an answer that cannot be read is fetched again once (free), never bought again
+            try:
+                audio = _decode(_fetch(url), SR, args["output_format"])
+                if words and audio.size / SR < max(e for _w, _s, e in words) - 0.25: raise ValueError("the audio is shorter than its own word timings")
+                break
+            except Exception as e:
+                if f: raise ElevenFailed(f"ElevenLabs on fal: the audio could not be read ({scrub(e)[:160]})")
+                log(f"the ElevenLabs audio could not be read ({scrub(e)[:160]}): fetched again", "WARN", episode)
         _cache_put(_cache_key(episode, mid, voice, text, stab, seed), audio, words); return audio, words, False
     raise ElevenFailed(f"ElevenLabs on fal failed: {scrub(last)[:300]}")
 
@@ -587,9 +601,29 @@ class ElevenBackend:
 # ---------------------------------------------------------------- a Short's music bed and its two moment sounds (the library)
 def _tag(seed): return "s" + hashlib.md5(str(seed).encode()).hexdigest()[:8]
 
+SFX_S = (0.5, 30.0)          # JOB 24 part C: the sound model's duration_seconds 0.5-30 (its page, line 9)
+MUSIC_MS = (3000, 600000)    # JOB 24 part C: the music model's music_length_ms 3,000-600,000 (its page, line 10)
+
 def _bucket(kind, sec):
-    if kind == "music": return int(max(1, math.ceil(float(sec) / 60.0 - 1e-9)) * 60)      # fal bills music by the started minute
-    return round(max(0.5, math.ceil(float(sec) * 2 - 1e-9) / 2.0), 1)
+    if kind == "music": return int(min(max(1, math.ceil(float(sec) / 60.0 - 1e-9)), MUSIC_MS[1] // 60000) * 60)      # fal bills music by the started minute; never over the model's longest
+    return round(min(max(SFX_S[0], math.ceil(float(sec) * 2 - 1e-9) / 2.0), SFX_S[1]), 1)                           # JOB 24 part C: inside the model's 0.5-30 s
+
+def _fake_refusal(mid, args):
+    """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS THE MODEL DOES - raises what media.fal_run raises on the model's 422 for a field outside its
+    page's limits (a voice text over TEXT_MAX characters; a sound's text over 450 characters or a duration outside 0.5-30 s; a music prompt over
+    4,100 characters or a length outside 3,000-600,000 ms). None = taken."""
+    det = []
+    if "music" in mid:
+        if len(str(args.get("prompt") or "")) > 4100: det.append(("string_too_long", "prompt", "String should have at most 4100 characters"))
+        v = args.get("music_length_ms")
+        if not isinstance(v, int) or not MUSIC_MS[0] <= v <= MUSIC_MS[1]: det.append(("range", "music_length_ms", f"Input should be between {MUSIC_MS[0]} and {MUSIC_MS[1]}"))
+    elif "sound-effects" in mid:
+        if len(str(args.get("text") or "")) > 450: det.append(("string_too_long", "text", "String should have at most 450 characters"))
+        try: v = float(args.get("duration_seconds"))
+        except (TypeError, ValueError): v = -1.0
+        if not SFX_S[0] <= v <= SFX_S[1]: det.append(("range", "duration_seconds", f"Input should be between {SFX_S[0]} and {SFX_S[1]}"))
+    elif len(str(args.get("text") or "")) > TEXT_MAX: det.append(("string_too_long", "text", f"String should have at most {TEXT_MAX} characters"))
+    if det: raise RuntimeError("fal result 422: " + json.dumps({"detail": [{"type": t, "loc": ["body", f], "msg": m} for t, f, m in det]}))
 
 def music_buckets(fmt, seconds):
     """THIRD PR T11 (the desk, 12 Dec 2026): every music bed a Short of format `fmt` can take - the bucket of `seconds` and of EVERY length its band
@@ -654,7 +688,7 @@ def _buy(kind, mood, bucket, seed, sr):
     except Exception as e: log(f"the {kind} was not bought ({scrub(e)[:160]})", "WARN"); return None
     cost(item, "fal", bucket, usd, seed, model=mid, basis="minutes" if kind == "music" else "seconds")
     try:
-        a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr)
+        a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr, args["output_format"])
         if a.size < int(0.4 * sr) or float(np.abs(a).max()) < 1e-3: raise RuntimeError("an empty or silent piece")
     except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
     try:                                                                # DUET 20 (13): from here the paid piece is never dropped - it plays in this Short
@@ -855,6 +889,7 @@ def _fake_path(a, sr, tag):
     return p
 
 def _fake(mid, args):
+    _fake_refusal(mid, args)                                            # JOB 24 part C: refused as the model refuses it, before any reply
     if "/tts/" in mid:
         if str(args.get("voice") or "").startswith("BROKEN"): raise RuntimeError("fal result 422: voice not found (fake)")
         f0 = _FAKE_PITCH.setdefault(args.get("voice"), 140 + 11 * (len(_FAKE_PITCH) % 9)); amp = 1.0; t = 0.10; pieces = [np.zeros(int(0.10 * SR), np.float32)]; ts = []

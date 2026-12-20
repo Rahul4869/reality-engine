@@ -20,8 +20,8 @@ def _script(fmt, premise="What if the Moon left tonight?"):
 # ------------------------------------------------------------------ M1: Duet job 5's mends (c0547c5, abd4356, 789c14e)
 def test_m1_the_writer_of_a_and_b_is_told_the_hook_the_seat_lets_through_and_the_roles_and_fields_the_gate_reads(setting):
     wps = max(60.0, core.S("WPM_ESTIMATE", float)) / 60.0; by = core.S("SHORT_HOOK_BY_S", float)
-    hw = min(core.S("SHORT_HOOK_WORDS_MAX", int), int((by * 1.15 - SEAT.LEAD_S) * wps))
-    assert SEAT.LEAD_S + hw / wps <= by * 1.15 < SEAT.LEAD_S + (hw + 1) / wps, hw          # the words told are exactly the words the seat lets through
+    hw = SEAT.hook_words()                                                                  # T2 (job 26): the one hook number
+    assert SEAT.LEAD_S + hw / wps <= by < SEAT.LEAD_S + (hw + 1) / wps, hw                  # the words told are exactly the words the seat lets through
     a, b = FMT.short_brief("A"), FMT.short_brief("B")
     for br in (a, b):
         assert f"(about {hw} words at the guide's pace)" in br and "the hook shorter" in br and "spoken number in the whole Short" in br
@@ -42,7 +42,7 @@ def test_m1_the_one_fix_never_tells_b_to_end_like_a_and_names_the_hook_words(set
     assert "Keep exactly the format's beats and ending" in kept and "with that ending" not in kept, kept
     long_hook = json.loads(json.dumps(_script("A"))); long_hook["beats"][0]["line"] = "You wake up and the whole Moon has quietly left the sky above your town tonight."
     hk = [x for x in SEAT.script_issues(long_hook, "A") if x.startswith("THE HOOK")]
-    assert hk and "(about 7 words)" in hk[0], hk
+    assert hk and f"(about {SEAT.hook_words()} words)" in hk[0], hk
 
 
 def test_m1_the_short_jury_is_asked_only_about_what_it_hears():

@@ -4,7 +4,7 @@
 from __future__ import annotations
 import calendar, hashlib, json, re, time
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
 
 COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
 SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
@@ -82,7 +82,7 @@ def _memo_exists(key, st=None):
 def lines(now=None):
     """v12 V4b step 10 (memo 3.10, LINES AS DATA): the credit's lines sorted by `until`: CLAUDE_CREDIT_LINES (JSON [{usd, from, until}], his cell) or, with it
     empty, V4's three cells as ONE line. Each: {usd, from, until, amount_inr}. A line that does not parse or has no amount or date is dropped."""
-    raw, data = _data(); rate = S("USD_INR", float) or 99.0; out = []
+    raw, data = _data(); rate = S("USD_INR", float) or 117.0; out = []
     for i, d in enumerate(data):
         try: usd = max(0.0, float(d.get("usd") or 0)); frm = _day(d.get("from")); until = _day(d.get("until")); bad = _issues_of(_cells(d, i if raw else None))
         except (AttributeError, TypeError, ValueError): continue
@@ -183,7 +183,7 @@ def sweep(now=None):
     this order (a) premise.refill_bench(force=True) and (b) preprod.run() - WITHOUT force, so it obeys the pair rule and its one waiting draft. Both on their own
     half-price roads. Returns the jobs run ('<until>:<job>'); a job that raised is logged and never tried again in that line."""
     now = now or now_utc(); ran = []
-    if not on(): return ran
+    if not on() or _paused(now): return ran                                          # F2: his pause stops the sweep's spending too
     zero = S("CREDIT_TRUE_ZERO_OK", bool); floor = S("CREDIT_FLOOR_INR", float)
     for ls in line_state(now):
         if not ls["open"]: continue
@@ -219,7 +219,7 @@ def credit(now=None):
     floor left. v12 V4b step 10: with CLAUDE_CREDIT_LINES set, the same figures are the sums over the lines open today."""
     now = now or now_utc()
     if str(S("CLAUDE_CREDIT_LINES") or "").strip(): return _credit_of_lines(now)
-    amount = max(0.0, S("CLAUDE_CREDIT_USD_MONTH", float)) * (S("USD_INR", float) or 99.0)
+    amount = max(0.0, S("CLAUDE_CREDIT_USD_MONTH", float)) * (S("USD_INR", float) or 117.0)
     frm, until = _day(S("CLAUDE_CREDIT_FROM")), _day(S("CLAUDE_CREDIT_UNTIL")); bad = window_issues(now)          # v12 V4c step 18: days are dates; a window with an issue is no window
     floor = S("CREDIT_FLOOR_INR", float); today = now.date(); first = today.replace(day=1)
     rows = [r for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and _day(r.get("ts")) is not None and frm <= _day(r.get("ts")) <= until] if (amount > 0 and frm and until and not bad) else []
@@ -242,6 +242,91 @@ def cover(now=None):
     if not on(): return 0.0
     now = now or now_utc(); held = _f(_held().get(now.strftime("%Y-%m")))
     return min(S("CREDIT_COVER_MONTH_MAX_INR", float), max(held, credit(now)["covered_month"]))
+
+# ------------------------------------------------------------------ ruling 9 (help desk 3, 19 Dec 2026): THE GOOGLE CREDIT LINE
+GOOGLE_USD = 40                       # his Gemini Ultra's Google developer credit a month (developers.google.com/profile/help/benefits: "Google AI Ultra 5x: $40 USD per month"; NOTES/GEMINI_ULTRA/FACTS.md 3a)
+GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
+GOOGLE_CHOICE = "GCREDIT 40"
+GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
+
+def google_credit_inr(now=None):
+    """Ruling 9: the rupees a month his Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
+    claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0)."""
+    if str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return 0.0
+    return max(0.0, S("GOOGLE_CREDIT_MONTH_INR", float))
+
+def google_cover(now=None):
+    """What the Google credit paid of THIS month's spend: the Cost_Log rows Google billed (provider google, not a summary), at most google_credit_inr()."""
+    c = google_credit_inr(now)
+    if c <= 0: return 0.0
+    mk = (now or now_utc()).strftime("%Y-%m")
+    return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
+
+def google_line_inr(L):
+    """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
+    it buys is a Google maker's (another form's pictures are fal's stills)."""
+    from whatifs import samplekinds as SK
+    def g(l):
+        if l["key"] not in GOOGLE_LINES: return False
+        sell = [k[5:] for k in (l.get("calls") or {}) if k.startswith("sell:")]
+        return all(SK.KINDS.get(k, {}).get("provider") == "google" for k in sell) and (l["key"] != "pictures" or bool(sell))
+    return round(sum(l["inr"] for l in L if g(l)), 2)
+
+def google_pause(err, now=None):
+    """Ruling 9 (b): a Google billing or quota error while his credit is claimed - the line counts 0 at once (GOOGLE_CREDIT_PAUSED) and he is told
+    in one plain line, on Google's recharge card (one card: it leaves by itself when a Google call works again, steward.account_ok). True = paused now."""
+    t = " " + str(err or "").lower()
+    if not (any(w in t for w in GOOGLE_BILLING) or re.search(r"\b402\b", t)): return False
+    if S("GOOGLE_CREDIT_MONTH_INR", float) <= 0 or str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return False
+    set_setting("GOOGLE_CREDIT_PAUSED", iso(now))
+    try:
+        from whatifs import notify as NT
+        from whatifs.dash import recharge_urls
+        NT.send("recharge", "Google paused your Gemini Ultra credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
+                f"above USD 0 the plan counts it as Rs 0. Add at least USD 5: {recharge_urls()['google']}", [("Seen", "SEEN")], tier="now",
+                default="nothing changes: every run tries Google again by itself and the credit counts again once a call works", expires_h=72, dedupe_key="recharge|google")
+    except Exception as e: log(f"the Google credit's line was not written: {scrub(e)[:120]}", "WARN")
+    log(f"ruling 9: Google's credit paused - counted Rs 0 until a Google call works again ({scrub(err)[:120]})", "WARN")
+    return True
+
+def google_unpause():
+    """A Google call worked: the prepaid is above 0, so the credit counts again. True = the pause was lifted now."""
+    if not str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return False
+    set_setting("GOOGLE_CREDIT_PAUSED", ""); log("ruling 9: a Google call works again - Google's credit counts again")
+    return True
+
+def google_card(now=None):
+    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM (his Ultra starts in January), ONCE, from the daily learning job: the hand-served claim step with
+    its one tap; none while the credit is set. Returns the card's id, or ''."""
+    from whatifs import notify as NT
+    now = now or now_utc()
+    if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
+    if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
+    aid = NT.send("google_credit", "Your Gemini Ultra gives USD 40 a month of Google credit for the pipeline's Google calls. Once: in Google AI Studio, "
+                  "with your own Google account, claim the Ultra credit, tick Auto-apply future Google Developer Program credits on the pipeline's billing "
+                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: the plan counts it from then on.",
+                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|40")
+    set_setting("GOOGLE_CREDIT_CARD_AT", iso(now))
+    return aid
+
+def _google_claimed(row, choice):
+    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = USD 40 at today's rate; the pause, if any, is lifted."""
+    from whatifs import notify as NT
+    st = store(); aid = row.get("id"); cur = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), row)
+    def reopen(why):
+        try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
+        except Exception as e: log(f"the Google credit card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
+        return NT.UNDONE + why
+    if str(choice).strip() != GOOGLE_CHOICE: return reopen("that is not the offered tap")
+    if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
+    inr = int(round(GOOGLE_USD * (S("USD_INR", float) or 117.0)))
+    set_setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); set_setting("GOOGLE_CREDIT_PAUSED", "")
+    try:
+        from whatifs import governor as G
+        G._YMEMO.clear(); G.yield_tell()
+    except Exception as e: log(f"the money line was not read again after his Google credit tap: {scrub(e)[:100]}", "WARN")
+    log(f"his Google credit tap: GOOGLE_CREDIT_MONTH_INR {inr}")
+    return f"Your Google credit is counted: Rs {inr:,} a month of Google's own lines (USD {GOOGLE_USD})."
 
 def boost(key, now=None):
     """A lever that ends by itself: the cell (THINK_BOOST_VARIANTS) while the credit's lane is open and Claude may be used, else 0 - the READER closes
@@ -327,6 +412,7 @@ def _arrived(row, choice):
 def register():
     from whatifs import notify as NT
     NT.register("credit_line", on_answer=_arrived)
+    NT.register("google_credit", on_answer=_google_claimed)
 
 # ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
 AHEAD_KEYS = ("writing", "hook_lab", "challenger_calls")         # the Claude lines of a video's estimate (costguard.lines)
@@ -479,10 +565,17 @@ def _failed():
     except (TypeError, ValueError): d = {}
     return d if isinstance(d, dict) else {}
 
+def _paused(now=None):
+    """Help desk 3 audit F2 (19 Dec 2026): his pause, read as manage.paused reads it (PAUSED, or PAUSED_UNTIL still ahead) - the credit lanes spend nothing while it holds."""
+    if S("PAUSED", bool): return True
+    pu = parse_iso(S("PAUSED_UNTIL"))
+    return bool(pu and pu > (now or now_utc()))
+
 def wide_why(now=None):
-    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, the switch off, no credit line open, his true zero not confirmed."""
+    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
     now = now or now_utc()
     if not on(): return "the CEO is off"
+    if _paused(now): return "the pipeline is paused"
     if not S("CREDIT_WIDE_ON", bool): return "CREDIT_WIDE_ON is FALSE"
     if not _open_lines(now): return "no credit line is open"
     if not S("CREDIT_TRUE_ZERO_OK", bool): return "your true zero is not confirmed (CREDIT_TRUE_ZERO_OK)"
@@ -712,7 +805,7 @@ def advice(now=None, fuel=False):
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if fuel and str(S("ADVICE_BREAKOUT_MONTH") or "") == mk: fuel = False                   # the second advice of the month is told: never a third
     if str(S("ADVICE_MONTH") or "") == mk and not fuel: return ""
-    rate = S("USD_INR", float) or 99.0; lns = line_state(now); near = min((l["until"] for l in lns), default="")
+    rate = S("USD_INR", float) or 117.0; lns = line_state(now); near = min((l["until"] for l in lns), default="")
     parts = []; pick = None
     for p in _providers():
         if p.get("unread"): parts.append(f"{p['provider']}: the balance could not be read today"); continue

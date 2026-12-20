@@ -79,13 +79,19 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
     import whatifs.voice as V
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda *a, **k: True); ep = AFB_ID
     real_run, real_save, swept = CON.run, EP.CK.save, []
-    def run(stage, ctx, ep_, write=True):
-        r = real_run(stage, ctx, ep_, write=write)
+    def run(stage, ctx, ep_, write=True, **k):                                                          # T10 (job 26): the free checks pass `only`
+        r = real_run(stage, ctx, ep_, write=write, **k)
         return dict(r, ok=False, failed=[("aliveness", "planted: the final gate fails")]) if stage == "final" and write else r
     def save(out, ep_, stage, *a, **k):
         if stage == "hold": swept.append(CON.hold_sweep())                                                  # the tick of another job, in the gap
         return real_save(out, ep_, stage, *a, **k)
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
+    from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
+    from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
+    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
+        DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_afb_bowner"})
+        DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_v12_afb_bowner"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
     monkeypatch.setattr(EP.QC, "full_check", lambda ctx: {"ok": True, "problems": [], "info": "planted: the final QC passes"})   # the QC is not this test's subject
     monkeypatch.setattr(CON, "run", run); monkeypatch.setattr(EP.CK, "save", save)
     try:

@@ -44,14 +44,24 @@ def _writer(monkeypatch, first, fixes=(), mends=()):
 def _keys(spy): return [k for k, _, _ in spy["asks"]]
 
 
-def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A"):
+def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A", at_gate=False):
     """A whole fake Short of `fmt` up to its first paid picture (stubbed to stop there). Spies as _writer, plus every voice (its folder), every short
-    gate (its failed checks), the pictures paid, the money door's amounts and the log."""
+    gate (its failed checks), the pictures paid, the money door's amounts and the log. `at_gate` (JOB 34 Z6): the free check before the voice is set
+    aside, for the tests of the mend AT THE GATE; every other caller of this helper (tests/test_duet25_mends_t6t8.py too) keeps the real free check."""
     from whatifs import shorts2 as SH, publish as PUB, notify as NT, media as MD, contract as CON
     core.set_setting("SHORT_FORMAT_FORCE", fmt); core.set_setting("PSYCHE_TAGS_ON", "TRUE"); core.set_setting("SHORT_GATE_MEND_ON", on)
     monkeypatch.setattr(SH, "_GATE_MENDED", set(), raising=False); monkeypatch.setattr(SH, "_OPEN_RETRIED", set(), raising=False)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
+    from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
+    from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
+    from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
+    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
+        DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_qc_mend_15dec"})
+        DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_qc_mend_15dec"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
+    if at_gate:                                            # JOB 34 Z6: the tests of the mend AT THE GATE, after the voice - since T10 (job 26) the free check holds a script with a text fault before any voice
+        from whatifs import shorthook as SHH               # (its own tests: tests/test_m_t10_free_first.py), so those scripts reach the gate only with that check set aside, as in tests/test_short_fixes.py
+        monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])
     spy = _writer(monkeypatch, first, fixes, mends); spy.update(voices=[], gates=[], paid=[])
     real_v = SH.voice
     def voice(sc, ep, wd, sub="voice"):
@@ -126,7 +136,7 @@ def test_3_a_short_held_for_short_story_alone_is_mended_at_the_gate_and_made(mon
     the seat, every check of the short gate); it passes and goes on to be made (its first picture is the first thing paid after the gate). Every
     paid call of the mend carries the mark GATE_MEND."""
     from whatifs import shorts2 as SH
-    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()]); ep = _ep()
+    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], at_gate=True); ep = _ep()
     r = SH.run(force=True, now=T0)
     assert spy["gates"] == [("short", ["short_story"]), ("short", [])], spy["gates"]                                   # held for short_story alone, then every check passed
     assert spy["paid"] == ["still"] and r["ok"] is False and "picture paid" in r["why"], r                            # past the gate: the pictures were reached (stubbed to stop here)
@@ -150,7 +160,7 @@ def test_3_a_short_held_for_short_story_alone_is_mended_at_the_gate_and_made(mon
 def test_4_switched_off_a_held_short_is_held_as_before_and_nothing_more_is_paid(monkeypatch):
     """SHORT_GATE_MEND_ON FALSE: held at the first gate - one voice, one gate, no mend call, no row marked short_gate_mend: today's road."""
     from whatifs import shorts2 as SH
-    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], on="FALSE"); ep = _ep()
+    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], on="FALSE", at_gate=True); ep = _ep()
     r = SH.run(force=True, now=T0)
     assert r == {"ok": False, "held": True, "id": ep, "kind": "short", "format": "A", "failed": ["short_story"], "premise": MOON}, r
     assert spy["gates"] == [("short", ["short_story"])] and spy["voices"] == [("voice", "")] and "short_gate_mend" not in _keys(spy) and spy["paid"] == []
@@ -164,10 +174,12 @@ def test_5_the_money_door_refusing_the_mend_holds_the_short_as_before_with_one_l
     HELD as before, one line says why, nothing of the mend is paid."""
     from whatifs import shorts2 as SH, stranger as STRG
     from whatifs import costguard as CG
-    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], money=lambda n: (n == 1, "Rs 10 left after this, Rs 900 kept for 1 long slot(s)")); ep = _ep()
+    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a()], money=lambda n: (n == 1, "Rs 10 left after this, Rs 900 kept for 1 long slot(s)"), at_gate=True); ep = _ep()
     r = SH.run(force=True, now=T0)
-    assert r["held"] and r["failed"] == ["short_story"] and len(spy["money"]) == 2 and spy["gates"] == [("short", ["short_story"])] and "short_gate_mend" not in _keys(spy)
-    assert spy["money"][1] > STRG.miss_inr(1.0, True, "A") + CG.voice_inr(1.0)                                         # the rewrite, the tags, the voice and the pictures still to buy
+    assert r["held"] and r["failed"] == ["short_story"] and len(spy["money"]) == 3 and spy["gates"] == [("short", ["short_story"])] and "short_gate_mend" not in _keys(spy)
+    from whatifs.core import S
+    assert spy["money"][1] == S("SHORT_VARIANT_EST_INR", float)                                                        # JOB 24 A1: the writer's round 2 asks the door first (refused here: not paid)
+    assert spy["money"][2] > STRG.miss_inr(1.0, True, "A") + CG.voice_inr(1.0)                                         # the rewrite, the tags, the voice and the pictures still to buy
     why = [l for l in spy["log"] if "not mended" in l]
     assert len(why) == 1 and "held for short_story; not mended - the month's money refused the mend" in why[0] and "kept for 1 long slot" in why[0], spy["log"]
     assert [x["status"] for x in _specials(ep)] == ["HELD (short_story)"] and spy["voices"] == [("voice", "")] and ep not in SH._GATE_MENDED
@@ -177,7 +189,7 @@ def test_6_tries_used_up_hold_the_short_once_with_the_newest_reason(monkeypatch)
     """Both mends are still held (the second for another scene): HELD once - one Specials row (the held count, the three-in-a-row stop and the 24 h
     wait count it once), its line and the ledger with the NEWEST gate's words; no picture paid; never a second round for the id in this job."""
     from whatifs import shorts2 as SH
-    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a(1), _a(2)]); ep = _ep()
+    spy = _short(monkeypatch, _a(1), fixes=[_a(1)], mends=[_a(1), _a(2)], at_gate=True); ep = _ep()
     r = SH.run(force=True, now=T0)
     assert r["held"] and r["failed"] == ["short_story"] and spy["paid"] == [] and spy["gates"] == [("short", ["short_story"])] * 3, spy["gates"]
     assert _keys(spy).count("short_gate_mend") == 2 == SH.GATE_MEND_TRIES and [v for v, _ in spy["voices"]] == ["voice", "voice_gate_mend_1", "voice_gate_mend_2"]
@@ -220,7 +232,7 @@ def test_8_the_opening_retry_runs_first_and_alone_for_a_hold_of_short_open_alone
     from whatifs import shorts2 as SH, fakes as FK
     first = json.loads(FK.fake_reply("short_script", f"PREMISE: {MOON}\nSHORT FORMAT: S1\n"))
     first["beats"][0]["line"] = "Tonight your moon quietly changed its mind about you and told nobody. You reach out, and it answers a moment late."
-    spy = _short(monkeypatch, first, fixes=[first], mends=[first], fmt="S1"); core.set_setting("SHORT_OPEN_RETRY_ON", "TRUE")
+    spy = _short(monkeypatch, first, fixes=[first], mends=[first], fmt="S1", at_gate=True); core.set_setting("SHORT_OPEN_RETRY_ON", "TRUE")
     n = []; real_fr = FK.fake_reply
     def fr(key, prompt):
         if key == "short_open_line": n.append(1); return json.dumps({"line": TOO_LONG[len(n) - 1]})

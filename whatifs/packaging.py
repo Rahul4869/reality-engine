@@ -361,6 +361,7 @@ def short_titles(row):
     lines = [l.strip() for l in str(row.get("script") or "").splitlines() if l.strip()]
     seen = {first.lower()}; out = [first]
     cands = [" ".join(str(x or "").split()) for x in (row.get("premise"), lines[0] if lines else "")]
+    if str(row.get("format") or "").upper() == "D": cands = [c for c in cands if "?" not in c]      # STAGE 1 D1: a form-D title is never a question (its premise is one)
     for t in rank_titles([c for c in cands if c and len(c) <= 60 and not natural_issues(c)]):
         if t.lower() not in seen: seen.add(t.lower()); out.append(t)
     return out[:3]

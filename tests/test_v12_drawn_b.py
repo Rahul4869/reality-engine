@@ -414,9 +414,9 @@ def test_c12_the_variants_and_their_judge_are_lines_of_the_estimate(setting):
     _lock("VALE", "drive:test-vale")                                                                        # his lock in "neutral", no variant row
     L = {l["key"]: l for l in CG.lines("long")}
     v, j = L["living_variants"], L["living_identity"]
-    assert v["n"] == 2 and v["inr"] == 13.27 and v["calls"] == {"image_ref": 2} and v["item"] == "image_ref" and v["stage"] == "visuals", v
+    assert v["n"] == 2 and v["inr"] == 15.68 and v["calls"] == {"image_ref": 2} and v["item"] == "image_ref" and v["stage"] == "visuals", v      # MOVED BY JOB 34 END: 13.27 was the same two pictures at Rs 99 a dollar (2 x USD 0.067 x 117 = 15.68)
     assert j["n"] == 2 and j["inr"] == 80.0 and j["calls"] == {"vision": None} and j["stage"] == "ai_writing" and j["item"] is None, j
-    assert round(CG.total(CG.lines("long")) - t0, 2) == 93.27
+    assert round(CG.total(CG.lines("long")) - t0, 2) == 95.68            # MOVED BY JOB 34 END: 93.27 at Rs 99 a dollar (the two pictures 15.68, were 13.27; the judge's Rs 80 is unchanged)
     assert {"living_variants", "living_identity"} <= {l["key"] for l in CG.lines("ladder")}
 
 

@@ -127,6 +127,12 @@ def read(now=None):
     an = {r.get("yt_id"): r for r in st.rows("Analytics") if r.get("yt_id")}
     mon = {r.get("yt_id"): r for r in st.rows("Monitor48") if r.get("yt_id")}
     win = max(1, S("LADDER_WINDOW_DAYS", int))
+    from whatifs import shorts2 as SH                                   # JOB 26 D11 (T21b): a made Short whose ladder step failed once takes it now
+    have = {r.get("id") for r in st.rows(TAB)}
+    for s0 in sp.values():
+        t = parse_iso(s0.get("made") or s0.get("ts"))
+        if s0.get("kind") == "short" and s0.get("id") not in have and SH._made(s0) and t and (now - t).days <= win and enter(s0):
+            log(f"Short {s0['id']}: it was made but had no step on the ladder - added now, without its kept footage", "ERROR", s0["id"])
     for r0 in st.rows(TAB):
         r = dict(r0); upd = {}
         if r.get("state") == "MADE":                                     # it waited for the owner's Approve: public once its row on tab Specials has a YouTube id
