@@ -600,6 +600,7 @@ DEFAULTS = {
  "QC_VISION_REQUIRED": ("TRUE", "TRUE = if the independent Gemini picture check cannot run, the video is held instead of passing unchecked"),
  "VOICE_FALLBACK_OK": ("FALSE", "FALSE = if a character voice cannot load, the episode stops before any picture money is spent (never a third voice)"),
  "FACT_CHECK_ON": ("TRUE", "TRUE = a search-grounded check of the script's factual claims before any picture money is spent (about Rs 3 per video)"),
+ "HOOK_ANSWER_S": ("10", "DUET JOB 41 (G10): a long video built from a Short answers that Short's question within this many seconds of speech (counted at WPM_ESTIMATE); later = ONE rewrite of the opening only [0 = off: the brief and the check as before]"),
  "CTA_LAST": ("", "auto - which hand-written like/subscribe/share lines were used last, so two videos in a row never repeat one"),
  "CTA_ON": ("TRUE", "TRUE = witty in-story like / subscribe / share asks are written into every video (and added by code if the writer forgets them)"),
  "CTA_CHIP_ON": ("TRUE", "TRUE = a small code-drawn Like / Subscribe / Share chip appears while those lines are spoken"),

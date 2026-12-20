@@ -141,6 +141,96 @@ def _short_line_first(script, line):
     if why == "writer's opening already says this": new = HOOKS._replace_first(text, line)
     return dict(script, script=new) if new != text else script
 
+def short_question(spine):
+    """DUET JOB 41 (G10): the promoted Short a long video is built from - {premise, line} of its ladder row (its question and its spoken first line) -
+    or None: no ladder pitch, an override's own row (not a Short), no such row, or HOOK_ANSWER_S = 0 (off). A long video not built from a Short is unchanged."""
+    from whatifs import ladder as LAD
+    ref = str((spine or {}).get("ladder") or "")
+    r = LAD.row(ref) if ref else None
+    if not r or str(r.get("state") or "") == "OVERRIDE" or S("HOOK_ANSWER_S", float) <= 0: return None
+    q = {"premise": " ".join(str(r.get("premise") or r.get("title") or "").split()), "line": " ".join(str(r.get("hook_line") or "").split())}
+    return q if q["premise"] or q["line"] else None
+
+def _answer_wps():
+    """The words a second the answer's clock counts at: WPM_ESTIMATE / 60 (150 = about 2.5 words a second)."""
+    return max(0.5, S("WPM_ESTIMATE", float) / 60.0)
+
+def hook_answer_brief(spine):
+    """DUET JOB 41 (G10): the writer is told to ANSWER the Short's question - the outcome - within the first HOOK_ANSWER_S seconds of speech, then go deeper,
+    and to return that sentence as `hook_answer` (the code check finds it). '' for a long video not built from a Short (its brief stays byte for byte)."""
+    q = short_question(spine)
+    if not q: return ""
+    s = S("HOOK_ANSWER_S", float); n = int(s * _answer_wps())
+    about = f"\"{q['premise']}\"" if q["premise"] else "its first line"
+    said = f" (its spoken first line: \"{q['line']}\")" if q["line"] else ""
+    return (f"ANSWER THE SHORT FIRST (fixed): this long video is the follow-up of our Short about {about}{said}. A viewer who taps through from that Short "
+            f"wants its answer at once: within the first {s:g} seconds of speech (the first {n} spoken words, the first line counted) say plainly, in one "
+            f"sentence, what actually happens - the outcome the Short promised; then go deeper. Also return \"hook_answer\": that sentence, word for word.")
+
+def _answer_words(t):
+    return re.findall(r"[a-z0-9']+", str(t or "").lower().replace("\u2019", "'"))
+
+def hook_answer_at(text, answer):
+    """DUET JOB 41: the number of SPOKEN words (no '## BEAT' line, label or bracket tag) said before the answer sentence starts - matched on its first
+    eight words - or None when the narration does not say it (or no answer was named)."""
+    a = _answer_words(answer)[:8]
+    if not a: return None
+    words = [w for l in GR.script_lines(text)[0] for w in _answer_words(l["text"])]
+    return next((i for i in range(len(words) - len(a) + 1) if words[i:i + len(a)] == a), None)
+
+def _split_opening(text, n_words):
+    """The narration cut at a line end once n_words spoken words are said: (opening, rest). The opening ends on a spoken line."""
+    lines = str(text or "").split("\n"); w = 0
+    for i, raw in enumerate(lines):
+        w += sum(l["words"] for l in GR.script_lines(raw)[0])
+        if w >= n_words: return "\n".join(lines[:i + 1]), "\n".join(lines[i + 1:])
+    return "\n".join(lines), ""
+
+def _first_spoken(text):
+    ls = GR.script_lines(text)[0]
+    return ls[0]["text"] if ls else ""
+
+def hook_answer_pass(script, brief, spine, episode, reserve_s=0.0):
+    """DUET JOB 41 (G10): a long video built from a Short must answer that Short's question within HOOK_ANSWER_S seconds of speech. A code check (free)
+    counts the spoken words before the writer's `hook_answer` sentence at WPM_ESTIMATE (plus the seconds the hooks stage may still add before the
+    opening, reserve_s); late, or not found, = ONE rewrite of the OPENING only (max 1; the rest of the narration is kept byte for byte), kept only when
+    the answer then comes sooner, the labels, '## BEAT' lines and the Short's first line survive. Never blocks: fail-forward. Returns (script, record);
+    the record is {} for a long video not built from a Short."""
+    q = short_question(spine)
+    if not q: return script, {}
+    lim = S("HOOK_ANSWER_S", float); wps = _answer_wps(); text = script.get("script", "")
+    def at(sc):
+        i = hook_answer_at(sc.get("script", ""), sc.get("hook_answer"))
+        return None if i is None else round(reserve_s + i / wps, 1)
+    rec = {"limit_s": lim, "at_s": at(script), "rewrites": 0, "fixed": False}
+    if rec["at_s"] is not None and rec["at_s"] <= lim: return script, dict(rec, ok=True)
+    i0 = hook_answer_at(text, script.get("hook_answer"))
+    head, tail = _split_opening(text, max(int(3 * lim * wps), (i0 or 0) + len(_answer_words(script.get("hook_answer"))[:8])))
+    where = f"its answer starts only at about {rec['at_s']:.0f} s" if rec["at_s"] is not None else "no sentence that answers it was named in it"
+    log(f"Short's answer: {where} (the bar is {lim:g} s) - asking one rewrite of the opening", "WARN", episode, public="the Short's answer comes late - one rewrite of the opening")
+    lw = _answer_words(q["line"]); led = lambda t: bool(lw) and _answer_words(_first_spoken(t))[:len(lw)] == lw      # the Short's line leads the opening
+    keep = f" Keep its first line word for word: \"{q['line']}\"." if led(head) else ""
+    rec["rewrites"] = 1
+    try:
+        out = ask("rewrite", brief, f"THE SHORT'S ANSWER COMES TOO LATE: this long video is the follow-up of our Short about \"{q['premise'] or q['line']}\", "
+                  f"and in the opening below {where}. Rewrite ONLY this OPENING so one plain sentence that answers the Short's question - what actually happens - "
+                  f"is spoken within the first {lim:g} seconds ({int(lim * wps)} spoken words, the first line counted); then go deeper as before.{keep} Keep every "
+                  "speaker label, delivery tag and '## BEAT' line; keep its length within 10 percent. Return JSON: {\"opening\": \"the rewritten opening\", "
+                  "\"hook_answer\": \"that sentence, word for word\"}\nOPENING:\n" + head, episode=episode, fake_key="hook_answer", max_tokens=4000)
+        new = str(out.get("opening") or "").strip() if isinstance(out, dict) else ""
+        cand = dict(script, script=new + ("\n" + tail if tail else ""), hook_answer=str(out.get("hook_answer") or "") if isinstance(out, dict) else "")
+        a2 = at(cand)
+        if not new or new.count("## BEAT") != head.count("## BEAT") or not FE.labels_preserved(head, new) or (keep and not led(new)):
+            log("Short's answer: the opening rewrite was rejected (it changed the structure or the first line) - keeping the draft", "WARN", episode)
+        elif a2 is None or (rec["at_s"] is not None and a2 >= rec["at_s"]):
+            log("Short's answer: the opening rewrite did not bring the answer sooner - keeping the draft", "WARN", episode)
+        else:
+            script = cand; rec.update(at_s=a2, fixed=True); log(f"Short's answer: now at about {a2:.0f} s", episode=episode)
+    except Exception as e: log(f"Short's answer: the opening rewrite was skipped ({scrub(e)[:160]})", "WARN", episode)
+    rec["ok"] = rec["at_s"] is not None and rec["at_s"] <= lim
+    if not rec["ok"]: note_degraded("the Short's answer comes after its seconds")
+    return script, rec
+
 def _psyche_block(episode):
     """v12 V4b step 7b (memo 3.7, R15 on review 12a): a drive that led 2 of the last 4 long videos - the Showrunner is told first, for a free AND a forced premise."""
     from whatifs.org import psyche as PSY
@@ -373,6 +463,7 @@ def _run_room(draw, episode):
         "THE PROMISE (packaging first: the title and thumbnail were decided before you write; pay them off ON SCREEN and IN WORDS within the first 30 s): " + GR.promise_text(spine.get("promise")),
         first_line_brief(spine), GR.rhythm_brief(d.get("rhythm_plan"), defs), PB.text_for("writer", d.get("playbook")), guest_brief(d), tease_brief(spine), _writer_extra(episode),
         _show_writer(spine), _format_block("writer"), _inside_brief()) if x))
+    wbrief = GR.insert_before_json(wbrief, hook_answer_brief(spine))      # DUET JOB 41 (G10): a long video built from a Short answers it first ('' otherwise)
     if S("EFFORT_AB_ON", bool):                           # v9: medium vs high effort for the script, alternating by episode (the A/B machinery records the arm)
         from whatifs import models as _M
         arm = "medium" if int(hashlib.md5(episode.encode()).hexdigest(), 16) % 2 else "high"
@@ -477,6 +568,7 @@ def _run_room(draw, episode):
         if S("CTA_ON", bool):
             script = _place_asks(script, d, episode)[0]      # U1 J 201 (a): the SAME asks (d['cta_picked']), never other lines
         script = ensure_tease(script, spine.get("next_tease"), episode)
+    script, d["hook_answer"] = hook_answer_pass(script, wbrief, spine, episode, reserve_s=reserve)      # DUET JOB 41 (G10): the Short's answer within HOOK_ANSWER_S s, after the last rewrite
     if S("CTA_ON", bool):                                    # U1 J 201 (a): the variety memory names the asks the FINAL text carries
         final_code = CTA.code_of(script.get("script", ""))
         if final_code != S("CTA_LAST"): set_setting("CTA_LAST", final_code)
