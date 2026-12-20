@@ -244,14 +244,14 @@ def _judge_line():
     from whatifs import publicdoor as PD
     try:
         rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (PD.STAGE, PD.CALIBRATED, "JUDGE-" + JUDGE_FORM)]
-        ready = bool(rows) and PD.judge_ready(JUDGE_FORM)[0]
+        ready, why_r = PD.judge_ready(JUDGE_FORM) if rows else (False, "")
     except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
     not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
     if not rows: return not_yet.format("it has not been checked yet")
     r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
-    if str(r.get("status") or "").strip().lower() != "pass": return not_yet.format(f"its check on {day} did not pass")
-    if not ready: return not_yet.format(f"the judge has changed since its check on {day}")
+    if str(r.get("status") or "").strip().lower() != "pass" and not ready: return not_yet.format(f"its check on {day} did not pass")      # JOB 39 (the M4 caller patch): a row that failed on M4's design part alone is the door, once its design row passed (publicdoor.judge_ready)
+    if not ready: return not_yet.format(why_r if "design look" in why_r else f"the judge has changed since its check on {day}")      # JOB 39: the design look's own reason (not proven yet, its proof failed, or changed since it), in its own plain words
     try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
     except (ValueError, AttributeError): ev, marks = {}, {}
     num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")

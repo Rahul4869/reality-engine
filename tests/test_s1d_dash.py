@@ -25,6 +25,8 @@ def _row(ts, status, marks=MARKS, form="D", feature="judge_calibrated", stage="p
     from whatifs import filmjudge as FJ
     core.store().append("Feature_Ledger", [{"ts": ts, "episode_id": f"JUDGE-{form}", "stage": stage, "feature": feature, "status": status, "promise": "",
                                             "evidence": json.dumps(dict({"form": form, "version": FJ.version(), "mark": 6.5, "marks": marks, "rupees": 412.0, "run": "1"}, **ev), sort_keys=True)}])
+    if (stage, feature) == ("public_door", "judge_calibrated"):          # JOB 39 (the M4 caller patch): the door also needs a passing design row beside this door version (filmjudge.design_ready)
+        from tests.test_s1d_look import design_proven; design_proven(form, ev.get("version") or FJ.version())
 
 
 def test_the_line_says_checked_with_its_numbers(setting, tmp_path):
@@ -65,6 +67,7 @@ def test_the_line_says_not_yet_and_why(setting, monkeypatch):
     from whatifs import publicdoor as PD                                                                # D12: the page asks the door's own question - a pass counts for the judge as it is NOW
     assert PD.judge_ready("D")[0] is True
     monkeypatch.setattr(PD, "_judge_version", lambda: "a-newer-judge"); assert PD.judge_ready("D")[0] is False
+    from whatifs import filmjudge as FJ; monkeypatch.setattr(FJ, "version", lambda: PD._judge_version())      # JOB 39: the design row's reader (filmjudge.design_ready) asks the same judge
     changed = NOT_YET.format(why="the judge has changed since its check on 19 Dec"); assert DS._judge_line() == changed and DS._videos()["judge"] == changed
     _row("2026-12-21T05:00:00Z", "pass", version="a-newer-judge"); assert DS._judge_line() == CHECKED.format(date="21 Dec", k=11, n=12)
     def boom(tab): raise RuntimeError("the Sheet did not answer")
@@ -85,3 +88,16 @@ def test_picking_is_claimed_only_when_the_row_itself_says_pass(setting):
     assert DS._judge_line() == both and DS._videos()["judge"] == both                                     # the row says pass: the door's sentence, then picking with the row's own two numbers
     _row("2026-12-19T11:10:00Z", "pass", marks={k: v for k, v in MARKS.items() if k != "M5"}, picking="pass"); assert DS._judge_line() == door      # pass, but no numbers of it on the row: none is made up
     _row("2026-12-19T11:20:00Z", "fail", picking="pass"); assert "their own channels" not in DS._judge_line() and "not yet trusted" in DS._judge_line()      # the door failed: nothing is claimed
+
+
+def test_the_line_says_the_design_look_is_not_proven_in_its_own_words(setting):
+    """JOB 39 (the M4 caller patch): the door is the door row AND a passing design row. A passing door row with no design row is not trusted, and the line
+    says why in the design look's own words - never that the judge has changed; a door row that failed on M4's design part alone is the door once its
+    design row passes."""
+    from whatifs import filmjudge as FJ
+    setting("STAGE1_FORM_D_ON", "TRUE")
+    core.store().append("Feature_Ledger", [{"ts": "2026-12-19T10:30:00Z", "episode_id": "JUDGE-D", "stage": "public_door", "feature": "judge_calibrated", "status": "pass", "promise": "",
+                                            "evidence": json.dumps({"form": "D", "version": FJ.version(), "mark": 6.5, "marks": MARKS, "rupees": 412.0, "run": "1"}, sort_keys=True)}])
+    assert DS._judge_line() == NOT_YET.format(why="the design look is not proven yet")
+    from tests.test_s1d_look import design_proven; design_proven("D")
+    assert DS._judge_line() == CHECKED.format(date="19 Dec", k=11, n=12)
