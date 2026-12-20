@@ -194,3 +194,27 @@ def test_4_the_upload_reads_the_files_shape_before_and_the_short_back_after():
     src = inspect.getsource(PUB.yt_upload)
     assert src.index("dims = _dims(path) if short else None") < src.index("def go():") < src.index("short_readback(vid, dims, title)")
     assert PUB.iso_seconds("PT1H2M3S") == 3723 and PUB.iso_seconds("PT45S") == 45 and PUB.iso_seconds("P0D") == 0 and PUB.iso_seconds("x") is None
+
+
+# ---------------- 5 (G12a): rules on unchanged pages never reached R&D. A page's FIRST read (no stored baseline) sends its sentences (at most 40) to
+# R&D's classification once, the same road as a changed page; later reads behave as before (only new sentences, nothing when none is new).
+PAGE = "https://support.google.com/youtube/answer/1311392"
+
+
+def test_5_a_pages_first_read_is_classified_once_and_its_second_read_is_not(monkeypatch):
+    from whatifs import facts_watch as FW, models as M
+    now = dt.datetime(2026, 11, 3, 12, 0, tzinfo=dt.timezone.utc)
+    for k, v in (("FEATURE_WATCH_ON", "TRUE"), ("FACTS_WATCH_ON", "TRUE"), ("FEATURES_WEEK", ""), ("ORG_CAPS_INR", "{}"), ("FACTS_WATCH_URLS", PAGE), ("FEATURE_WATCH_URLS", "")):
+        core.set_setting(k, v)
+    monkeypatch.setattr(FW, "now_utc", lambda: now)
+    calls = []
+    def ask(key, system, prompt, **kw):
+        assert key == "features"; calls.append(prompt)
+        return {"changes": [{"i": 0, "class": "C", "what": "templated stories with the same outcome are not monetised", "source_date": "", "claim": "", "lever": ""}]}
+    monkeypatch.setattr(M, "ask", ask)
+    text = "Templated content with the same situation and the same outcome is inauthentic. " + " ".join(f"Rule number {n} is already on the page." for n in range(60))
+    assert FW.run(fetch=lambda u: text) == [PAGE] and len(calls) == 1                         # the first read: ONE classification
+    assert "same situation and the same outcome" in calls[0] and calls[0].count("\n- ") == 40, calls[0][:300]      # the page's own sentences, at most 40
+    assert [r["what"] for r in core.store().rows("Features") if r["url"] == PAGE] == ["templated stories with the same outcome are not monetised"]
+    core.set_setting("FEATURES_WEEK", "")                                                    # a later week
+    assert FW.run(fetch=lambda u: text) == [] and len(calls) == 1                             # the second read of the same page: none

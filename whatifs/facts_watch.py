@@ -168,7 +168,7 @@ def run(fetch=None):
         if feat:
             sents = _sentences(txt); sents = sents[:MAX_SENTENCES]
             old_hashes = {x for x in str((rows.get(url) or {}).get("hashes") or "").split(",") if x}
-            fresh = [s for s in sents if _h8(s) not in old_hashes][:MAX_FRESH] if old_hashes else []       # K2
+            fresh = [s for s in sents if _h8(s) not in old_hashes][:MAX_FRESH] if old_hashes else sents[:MAX_FRESH]       # K2; JOB 38 (G12a): a FIRST read (no baseline) goes to R&D's classification once - the rules already on the page
             pages[url] = sents
             if fresh: changes.append({"url": url, "sentences": fresh})
             else: _store_page(st, url, sents, rows, now)
