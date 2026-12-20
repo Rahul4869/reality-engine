@@ -30,8 +30,47 @@ def views_many(ids):
         except Exception as e: log(f"Shorts views not read: {scrub(e)[:80]}", "WARN")
     return out
 
+def _names():
+    """{Short id or yt id: its title} from tab Specials (the card names a Short by its title, never its id)."""
+    out = {}
+    for r in store().rows("Specials"):
+        t = str(r.get("title") or "").strip()
+        if t:
+            for k in (r.get("id"), r.get("yt_id")):
+                if k: out[str(k)] = t
+    return out
+
+def pairs(now=None):
+    """Duet job 40 (G6): every public Short of the last 7 days with the long video to set as its Related video, oldest first: [{yt_id, key, name,
+    url, how}]. `how`: "made from it" (the long video the Ladder row says was built from it, or the episode a reel was cut from), else "related"
+    (growth.related_episode, when it found a scored video), else "newest" (the newest public long video); url "" when no long video is public."""
+    from whatifs import growth as GR
+    now = now or now_utc(); st = store(); eps = st.rows("Episodes"); an = st.rows("Analytics")
+    built = {}
+    for r in st.rows("Ladder"):
+        if r.get("episode_id"):
+            for k in (r.get("id"), r.get("yt_id")):
+                if k: built[str(k)] = r["episode_id"]
+    reels = {str(e.get(k)): e.get("episode_id") for e in eps for k in ("reel1_yt", "reel2_yt", "reel3_yt", "reel4_yt") if e.get(k)}
+    scored = {a.get("episode_id") for a in an if _pos(a.get("score"))}
+    names = _names(); out = []
+    for yt, t, key in sorted(_shorts(7, now), key=lambda s: s[1]):
+        ep = built.get(str(key)) or built.get(yt) or reels.get(yt)
+        live = GR.related_episode([e for e in eps if ep and e.get("episode_id") == ep])       # the same "public" rule as growth: live, with an id, not killed
+        how = "made from it"
+        if not live:
+            live = GR.related_episode(eps, an); how = "related" if live and live["episode_id"] in scored else "newest"
+        out.append({"yt_id": yt, "key": key, "name": names.get(str(key)) or names.get(yt) or f"Short of {key}", "url": (live or {}).get("url", ""), "how": how})
+    return out
+
+def _pos(v):
+    try: return float(v) > 0
+    except (TypeError, ValueError): return False
+
 def link_pack(now=None, views=None):
-    """Create the weekly winners card. Returns the list of Short ids listed."""
+    """Create the weekly link card. LINK_PACK_ALL TRUE (Duet job 40): every public Short of the week with its long video; FALSE: the winners above
+    the week's median views, at most SHORTS_LINK_MAX. Returns the list of Short ids listed."""
+    if S("LINK_PACK_ALL", bool): return _link_all(now or now_utc())
     now = now or now_utc(); shorts = [s for s in _shorts(7, now) if (now - s[1]).total_seconds() >= 24 * 3600]
     if not shorts: return []
     v = views if views is not None else views_many([s[0] for s in shorts])
@@ -41,10 +80,24 @@ def link_pack(now=None, views=None):
     winners = sorted([s for s in shorts if v.get(s[0], 0) > med], key=lambda s: -v.get(s[0], 0))[:S("SHORTS_LINK_MAX", int)]
     if not winners: return []
     from whatifs import notify as NT
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) → Related video = the full episode" for s in winners)
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = the full episode" for s in winners)
     NT.send("linkpack", f"This week's winning Shorts: link each to its full episode (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
     return [s[0] for s in winners]
+
+def _link_all(now):
+    """The card that names, for every public Short of the week, the long video to set as its Related video (one tap list; YouTube Help 14075157:
+    Studio only, the API cannot set it). No card when no long video is public yet."""
+    import html
+    rows = [p for p in pairs(now) if p["url"]]
+    if not rows: return []
+    from whatifs import notify as NT
+    word = {"made from it": "made from it", "related": "best related", "newest": "newest"}
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{p['yt_id']}/edit'>{html.escape(p['name'])}</a> -> Related video: "
+                        f"<a href='{p['url']}'>{p['url']}</a> ({word[p['how']]})" for p in rows)
+    NT.send("linkpack", f"This week's Shorts: set each one's Related video in Studio (open the Short, Related video, paste the link):<br>{links}", [("Done", "LINKED")],
+            tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
+    return [p["yt_id"] for p in rows]
 
 def weekly_count(now=None):
     return len(_shorts(7, now))
