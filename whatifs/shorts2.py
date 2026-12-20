@@ -1,6 +1,6 @@
 """Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, math, os, re, subprocess
+import datetime as dt, json, math, os, re, subprocess, time
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
@@ -19,6 +19,24 @@ def _made(r):
     stands in, on the safe side: a row that is neither a refusal nor a crash counts as made, so the cadence can never run away."""
     if "made" in r: return bool(str(r.get("made") or "").strip())
     return not str(r.get("status") or "").startswith(("HELD", "FAILED", MAKING, VOICE_WAITING))
+
+def d_made(rows=None):
+    """The form-D Shorts made so far (their rows; a Short held or crashed is none)."""
+    return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("format") or "") == "D" and _made(r))
+
+def first_three(now, need, rows=None):
+    """JOB 30 E7 (the desk, 18 Dec 2026; on top of job 26's P1 and G24): THE FIRST THREE FORM-D SHORTS ARE ONE AN INDIA DAY. A day that already
+    holds one of the first looks.FIRST_D form-D Shorts gets no second Short - he sees each of them with its sound before the next (E8). Only as long as the month's count can still be reached at makeup.OWED_DAY_MAX a day
+    after them: `need` Shorts are still owed this month, the firsts not yet made take one day each from tomorrow, and the days after those hold
+    the rest; when they cannot, the rule steps aside (G24 alone). (hold, why in his words)."""
+    from whatifs import looks as LK, makeup as MU
+    from whatifs.notify import IST
+    firsts = sorted(t for t in (parse_iso(r.get("ts")) for r in (_rows() if rows is None else rows) if str(r.get("format") or "") == "D" and _made(r)) if t)[:LK.FIRST_D]
+    today = now.astimezone(IST).date()
+    if not any(t.astimezone(IST).date() == today for t in firsts): return False, ""
+    k = LK.FIRST_D - len(firsts); after = max(0, MU._ist_days_left(now) - 1 - k)
+    if need - k > MU.OWED_DAY_MAX * after: return False, ""
+    return True, f"the first {LK.FIRST_D} Shorts in the new form are made one a day (India time): {len(firsts)} of {LK.FIRST_D} are made, the next one tomorrow"
 
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
@@ -47,7 +65,9 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
     speaks. Returns the run's record, or None when the draft could not be kept (the Short then fails as before)."""
     ep = rec["id"]
     try:
-        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk)},
+        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
+                            "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
+                            "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
                            ensure_ascii=True, default=str)
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
         _put(dict(rec, status=VOICE_WAITING + " (voiced again first at the next run)", voice_tries=1, draft=draft))
@@ -129,20 +149,31 @@ def cadence(now=None, skip_wait=False):
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400 and t.strftime("%Y-%m") == mk)      # TO3 (Duet job 14 F3; the desk's RULING): the week counts THIS month's Shorts - last month's last ones never take a 28-day February's 12th; the gap below still spaces them across the turn
     from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
     per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
-    per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month)
+    per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
+    owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (never under HELD_WAIT_H / a day)
+    if MU.on():                                              # P1 (G24): at most OWED_DAY_MAX Shorts an India day
+        from whatifs.notify import IST
+        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date())
+        if today >= MU.OWED_DAY_MAX: return False, f"{today} Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day"
+        one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
+        if one: return False, why1
+    apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
         sp = G.split(now)
         if not sp["fits"]:
-            if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
-            apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
+            if month >= sp["fit"]:
+                if MU.on():                                  # P1 (D-P1): the split never cuts the count - the Shorts owed wait for his word on ONE figure
+                    MU.owed_card(per_m - month, now)
+                    return False, f"{per_m - month} Shorts owed this month wait for your word on the money (one card: Add Rs {MU.owed_figure(per_m - month):,})"
+                return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
+            if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
@@ -197,6 +228,8 @@ def _breaker(rows):
                        + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
                           f"Every Short needs that round of checks, so the pipeline keeps the next ones too until it can run again; the next Short is tried after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait."      # TOOLS PART B W9 (the desk's rule): never "Nothing for you to do" where it may not clear by itself
                           if "gate" in str(last.get("status") or "") else
+                          f"The film judge has not passed it, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do."      # T11 of job 26: a door fail names the film judge
+                          if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
@@ -257,7 +290,8 @@ def room_for_one(now=None):
     now = now or now_utc()
     try:
         made = made_this_month(now)
-        if made >= max(1, S("SHORTS_PER_MONTH", int)): return False
+        from whatifs import makeup as MU                     # P1 (job 26): the month's count (the push's, with its carry) - not the bare SHORTS_PER_MONTH
+        if made >= (MU.month_count(now.strftime("%Y-%m"), now) if MU.on() else max(1, S("SHORTS_PER_MONTH", int))): return False
         if S("SPLIT_ON", bool):
             sp = G.split(now)
             if not sp["fits"] and made >= sp["fit"]: return False
@@ -413,13 +447,15 @@ def pick_topic(order=None, now=None, fmt=None):
             order_ = sorted(order_, key=lambda b: 0 if str(_demand(b).get("video_id") or "") in fresh else 1)
             if order_ and str(_demand(order_[0]).get("video_id") or "") in fresh: log(f"Shorts: cold start - the topic answers a small channel's hit ({order_[0].get('bench_id')})")
     if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
-    for b in order_:
+    from whatifs import topicgate as TPG
+    for b in TPG.sieve(order_, "short"):                                # JOB 30 E9 (D-TG): only a premise the topic gate passed is picked (JOB 34 Z7: until it is proven it holds nothing - every row, in the bench's order)
         if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
         if week is None: week = _viewer_week(now)
         if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
         ok, why = _viewer_ok(b)
         if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
         return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
+    if order_ and TPG.proven() and not TPG.bank("short"): log("Shorts: no premise on the bench has passed the topic gate - none is picked, none is made", "WARN")      # JOB 30 E9: the bank is empty
     return None
 
 def _owner_topic(made, dropped):
@@ -521,6 +557,10 @@ def valid(sc, fmt=None):
         if not isinstance(b, dict) or len(str(b.get("line") or "").split()) < 3: p.append(f"beat {i + 1} has no spoken line")
         elif not str(b.get("picture") or "").strip(): p.append(f"beat {i + 1} names no picture")
         elif not str(b.get("role") or "").strip(): p.append(f"beat {i + 1} has no role")
+    if fmt in FMT.SHORTS and FMT.SHORTS[fmt].get("surprises"):               # STAGE 1 D3: a counted what-if marks its two surprises, in order, on scenes after the first
+        m = [(i, b.get("surprise")) for i, b in enumerate(beats) if isinstance(b, dict) and "surprise" in b]
+        if [x for _i, x in m] != [1, 2] or type(m[0][1]) is not int or type(m[1][1]) is not int or m[0][0] == 0:
+            p.append('the two surprises are not marked: one scene after the first carries "surprise": 1, a later one "surprise": 2, and no other scene carries the field')
     return p
 
 def _first_line_contest(sc, fmt, hist, topic, ep):
@@ -678,7 +718,7 @@ def _small_offer(now=None):
            + " | ".join(sm) + ".")
     return (txt if len(txt) <= SMALL_OFFER_CHARS else txt[:SMALL_OFFER_CHARS - 3].rstrip() + "...") + "\n"
 
-def write(topic, fmt, hook, ep, hist, title=""):
+def write(topic, fmt, hook, ep, hist, title="", brk=False):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
     blind jury (strong judges of two model families see every candidate); the winner gets a fix with every measured problem named - QC MEND 15 Dec: up to
     WRITE_FIX_TRIES rounds while measured problems remain, a later round taken only when valid and leaving FEWER of them."""
@@ -716,6 +756,7 @@ def write(topic, fmt, hook, ep, hist, title=""):
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
+        if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
@@ -732,9 +773,11 @@ def write(topic, fmt, hook, ep, hist, title=""):
     left = SEAT.script_issues(sc, fmt, hist); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
     if left or jn:
+        t_ask = time.monotonic()                                       # JOB 24 A2: the writer's own time, measured on its first fix (the clock of a later round)
         fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left) if left else "REWRITE this Short once. Keep the idea and what works.")
                  + ("\nTHE BLIND JUDGES FOUND THIS WEAKEST IN IT - mend it too:\n- " + "\n- ".join(jn) if jn else "")
                  + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))
+        _ASK_S[ep] = time.monotonic() - t_ask
         fx = _carried(sc, fx)                                         # K4 (MEND list): what the writer was not asked to change is never lost (format B's bar and series)
         if not valid(fx, fmt) and (left or not SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
         if day: sc["day"] = day
@@ -742,11 +785,14 @@ def write(topic, fmt, hook, ep, hist, title=""):
         left = SEAT.script_issues(sc, fmt, hist)
         rounds = 1                                                     # QC MEND 15 Dec: round 1 is today's call above, its acceptance rule K15b unchanged
         while left and rounds < WRITE_FIX_TRIES:                       # QC MEND 15 Dec: measured problems remain - the same writer again, before the voice is paid
+            if not _round_allowed(ep, rounds + 1, brk): break          # JOB 24 A1, A2: each round from the second asks the Short's money door and its clock first
             rounds += 1
+            t_ask = time.monotonic()
             try: fx = ask("short_writer", system, base + f"REWRITE this Short again (round {rounds} of {WRITE_FIX_TRIES}). Keep the idea and what works; repair EXACTLY these measured problems:\n- "
                           + "\n- ".join(left) + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))      # QC MEND 15 Dec: the NEWEST problems only, no judges' note
             except Exception as e:                                    # QC MEND 15 Dec: a later round never costs the Short its script - the rounds stop, the script as it stands goes on
                 log(f"Short {ep}: round {rounds} of the writer's fix failed ({scrub(e)[:120]}) - the script as it stands goes on", "WARN", ep); break
+            _ASK_S[ep] = max(_ASK_S.get(ep, 0.0), time.monotonic() - t_ask)
             fx = _carried(sc, fx)                                     # QC MEND 15 Dec: K4 as round 1
             if valid(fx, fmt): continue                               # QC MEND 15 Dec: a rewrite without the shape asked for never replaces the script
             fx = dict(fx, **({"day": day} if day else {}), **({"title_form": title} if title else {}))      # QC MEND 15 Dec: the code's own fields, measured as they will be carried
@@ -760,6 +806,39 @@ def write(topic, fmt, hook, ep, hist, title=""):
 
 WRITE_FIX_TRIES = 3          # QC MEND 15 Dec: the writer's rewrite of a Short's measured problems, up to 3 rounds before the voice is paid (round 1 = the K15b fix)
 
+_ASK_S = {}                  # JOB 24 A2: the Short id -> the seconds of its writer's longest fix call in this job (the clock a later round asks)
+_ROAD_S = {}                 # JOB 24 A2: the Short id -> the seconds of its longest road (tags, voice, plan, seat, short gate) in this job
+
+def _round_allowed(ep, nxt, brk):
+    """JOB 24 A1, A2: may the writer's round `nxt` (2 or 3) be paid? It asks the Short's own money door with one writer call (SHORT_VARIANT_EST_INR;
+    a breakout or push Short the winner's part) and the job's clock: the round's measured time must still leave MAKE_MIN minutes for the make. False
+    (logged once) = the rounds stop and the script as it stands goes on - nothing else changes. Never raises."""
+    try:
+        from whatifs import governor as G, push as PU
+        est = S("SHORT_VARIANT_EST_INR", float)
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: round {nxt} of the writer's fix is not paid - the month's money refused it (Rs {est:.0f}; {why}); the script as it stands goes on", "WARN", ep); return False
+        if not _time_for(ep, _ASK_S.get(ep, 0.0)):
+            log(f"Short {ep}: round {nxt} of the writer's fix is not tried - too little of the job's time is left for it and the make; the script as it stands goes on", "WARN", ep); return False
+        return True
+    except Exception as e:
+        log(f"Short {ep}: round {nxt} of the writer's fix is not tried ({scrub(e)[:100]})", "WARN", ep); return False
+
+def _time_for(ep, sec):
+    """JOB 24 A2: True when a repair that takes about `sec` seconds still leaves MAKE_MIN minutes of the job for the make; True where no job clock is
+    set (time_left_min None). The smallest sure budget: a repair is skipped, never the job's timeout raised."""
+    left = time_left_min()
+    return left is None or left - float(sec or 0) / 60 >= MAKE_MIN
+
+def _road_fits(ep, what):
+    """JOB 24 A2: may a repair ROAD (a rewrite and the whole road again: the opening retry, the gate mend, the ear rewrite) start? Its time is the
+    longest road measured in this job plus the writer's measured call; False (logged) = not tried, the Short goes on (or is held) as before."""
+    sec = _ROAD_S.get(ep, 0.0) + _ASK_S.get(ep, 0.0)
+    if _time_for(ep, sec): return True
+    log(f"Short {ep}: its {what} is not tried - about {sec / 60:.1f} minutes for it would leave less than {MAKE_MIN} minutes of the job for the make (no voice paid for it)", "WARN", ep)
+    return False
+
 SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict", "series", "bar")      # K4: every field of a Short's script the writer writes
 
 def _shown(sc):
@@ -770,7 +849,9 @@ def _shown(sc):
 def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
-    return dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
+    return out
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
@@ -815,23 +896,28 @@ def m_write(sc):
 # ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
 def voice(sc, ep, wd, sub="voice"):
     """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
-    from whatifs import episode as EPI
+    from whatifs import episode as EPI, topicgate as TPG
+    TPG.voice_guard((FMT.short_lines(sc) or [""])[0], ep)               # JOB 30 E9 (D-TG): the voice step - a first line the topic gate did not judge and pass for this Short buys nothing
     from whatifs.voice import narrate, Blend
     from whatifs import shortvoice as SV, tts_gemini as TG
     with FMT.using("F1"):                                                # a Short is never a trial: only the guide's voice is prepared, not the court's
         d = (EPI.speaker_blends() or {}).get(FMT.SHORT_VOICE) or EPI.blend()
     fv, fs = SV.guide(SV.fmt_of(sc))                                     # K12 V3: the format's own voice (a cell), spoken as one take; his pick still wins (voice.short_pick)
+    from whatifs import looks as LK
+    force = LK.voice_force(SV.fmt_of(sc))                                # STAGE 1 D8: a form-D Short speaks with the engine, model and voice of its own cell (any other form: nothing is picked)
+    if SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
     def take(free):
         return narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d},
                        unit_hook=SV.hook(sc), take=True, model=TG.pro_model(), eleven_once=ep in _FIRST_VOICE, gap_free=free)      # THIRD PR T9 (TV-b); K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
-    vo = take(False); f = SV.fmt_of(sc); lo = FMT.short_len(f)[0] if f in FMT.SHORTS else 0.0
-    if float(vo.duration) < lo and S("SHORT_GAP_MAX_S", float) > 0:      # THE ONE PR q2: the gap cap never takes a Short under its format's floor (it took the rehearsal's C Short from
-        log(f"Short {ep}: {float(vo.duration):.1f} s with its gaps held to {S('SHORT_GAP_MAX_S', float):g} s is under format {f}'s {lo:g} s - spoken again with its own gaps "      # 131 s to 122 s,
-            "(its speech from the voice cache, Rs 0)", "INFO", ep)                                                                                  # under its 125): the same take with its own gaps
-        vo = take(True)
+    with force:
+        vo = take(False); f = SV.fmt_of(sc); lo = FMT.short_len(f)[0] if f in FMT.SHORTS else 0.0
+        if float(vo.duration) < lo and S("SHORT_GAP_MAX_S", float) > 0:      # THE ONE PR q2: the gap cap never takes a Short under its format's floor (it took the rehearsal's C Short from
+            log(f"Short {ep}: {float(vo.duration):.1f} s with its gaps held to {S('SHORT_GAP_MAX_S', float):g} s is under format {f}'s {lo:g} s - spoken again with its own gaps "      # 131 s to 122 s,
+                "(its speech from the voice cache, Rs 0)", "INFO", ep)                                                                                  # under its 125): the same take with its own gaps
+            vo = take(True)
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
 
@@ -1138,6 +1224,9 @@ PICTURE_FIX_TRIES = 2                # PICTURE MEND 15 Dec: a faulty picture is 
 PICTURE_LOOK_S = 60                  # PICTURE CLOCK 15 Dec: the most seconds ONE look of the picture eye may take; slower, the eye is closed for the Short and its pictures kept as made
 PICTURE_EYE_LEFT_MIN = MAKE_MIN + 5  # PICTURE CLOCK 15 Dec: the eye looks only while the Short's job still has this many minutes (25); fewer, the rest of its pictures are kept as made
 PICTURE_SLOW = "slow"                # PICTURE CLOCK 15 Dec: what _picture_eye returns when its look did not answer within PICTURE_LOOK_S
+
+class PictureHeld(RuntimeError):
+    """T7 (F13): a picture still faulty after its re-makes - the Short stops before that picture's clip is bought (a lost place, never made again)."""
 PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
                'Answer two questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
@@ -1174,7 +1263,7 @@ def _picture_eye(img, say, picture, ep):
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given"}
 
-def _picture_door(shots, ep, brk, w, h):
+def _picture_door(shots, ep, brk, w, h, usd=None):
     """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
     1 + PICTURE_FIX_TRIES times (a look at its bound: ask_vision's 4,000 output tokens and as many in, at the Flash price) and made again
     PICTURE_FIX_TRIES times (costguard's Short picture price) - the door of the opening retry and the gate mend (a push or breakout Short pays from
@@ -1183,53 +1272,65 @@ def _picture_door(shots, ep, brk, w, h):
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
     u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
-    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * MD.still_usd(w, h) * u)
+    est = n * ((1 + PICTURE_FIX_TRIES) * look + PICTURE_FIX_TRIES * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
     return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": ""}
 
-def _picture_mend(sc, s, img, made_with, ep, w, h, eye):
+def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
     spot with a new seed (<ep>|<i>|eye<k>) and the fault's words at the END of the words it was made with (frame 1 keeps its light words and its F1L
     tail), then looked at again - at most PICTURE_FIX_TRIES re-makes. After them the make GOES ON with the last picture (one WARN, no hold: the
     finished film's gate stays the last judge). Every look and re-make is a Cost_Log row marked PICTURE_MEND. Returns the pictures bought here.
     PICTURE CLOCK 15 Dec: before EACH look the job's clock is read - under PICTURE_EYE_LEFT_MIN minutes left, or a look not answered in PICTURE_LOOK_S,
-    the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on."""
+    the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on.
+    STAGE 1 D5: still = the buyer of this shot's picture (form D: looks.buyer - a re-made picture is bought as its first was); None = media.still."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
     pic = " ".join(str(s.get("picture") or "").split()); said = s.get("said")
     if not said and isinstance(s.get("beat"), int): ls = FMT.short_lines(sc); said = ls[s["beat"]] if 0 <= s["beat"] < len(ls) else ""      # a plan without 'said': its beat's spoken line
     say = " ".join(str(said or "").split()) or pic                                                     # the words the voice speaks over this scene; none = the picture text alone
-    n = 0; ns = nc = False
+    n = unread = 0; ns = nc = False
     for k in range(PICTURE_FIX_TRIES + 1):
         left = time_left_min()                                                                         # PICTURE CLOCK 15 Dec: None (a laptop, the sweep, a test) = no clock, nothing changes
         if left is not None and left < PICTURE_EYE_LEFT_MIN:
             eye["open"] = False; eye["closed"] = "too little of the job's time left"
+            eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH): a picture not read is moved by code as a still, never a clip
             log(f"Short {ep}: {left:.0f} minutes of the job are left (the picture eye needs {PICTURE_EYE_LEFT_MIN}) - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep)
         if r == PICTURE_SLOW:
             eye["open"] = False; eye["closed"] = f"no answer in {PICTURE_LOOK_S} s"
+            eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH)
             log(f"Short {ep}: the picture eye did not answer in {PICTURE_LOOK_S} s - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
         eye["looked"] += not k
-        if r is None or r["ok"]: return n
+        if r is None:                                                                                  # T7 (F12, DH): an unreadable look is one of its looks - looked at once more, then a still
+            unread += 1
+            if unread >= 2 or k == PICTURE_FIX_TRIES: eye.setdefault("unread", set()).add(s["i"]); return n
+            continue
+        if r["ok"]: return n
         if k == PICTURE_FIX_TRIES:
-            eye["faulty"] += 1; log(f"Short {ep}: picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}) - the make goes on with it; the finished film's gate judges it", "WARN", ep); return n
+            eye["faulty"] += 1
+            raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes ({r['why']}): held before its clip was bought")      # T7 (F13)
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         try:
-            with cost_mark(PICTURE_MEND): MD.still(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
+            with cost_mark(PICTURE_MEND): (still or MD.still)(made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else ""), img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
         except Exception as e:
             log(f"Short {ep}: picture {s['i'] + 1} could not be made again ({scrub(e)[:100]}) - the make goes on with the picture it has", "WARN", ep); return n
         n += 1; eye["remade"] += not k
         log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - {k + 1} of {PICTURE_FIX_TRIES}", "INFO", ep)
     return n
 
-def make(sc, v, pl, ep, wd, brk=False):
+def make(sc, v, pl, ep, wd, brk=False, redo=None):
     """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
     loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
     {path, seconds, clips, pictures, loop_diff, cover}. PICTURE MEND 15 Dec: with SHORT_PICTURE_MEND_ON each MADE picture is looked at in its final
-    form and a faulty one made again BEFORE its clip is bought (_picture_mend); brk = a breakout or push Short (its money door)."""
-    from whatifs import specials as SP, media as MD
+    form and a faulty one made again BEFORE its clip is bought (_picture_mend); brk = a breakout or push Short (its money door).
+    JOB 24 B (FILE MEND): redo = {shot index: words added at the END of its picture} - the shots made AGAIN (each from a new picture of its own,
+    then its clip); every other shot keeps the picture and clip already made and paid (nothing bought again); the views, the loop, the sound and
+    the captions are made again by code. None = the whole Short as before."""
+    from whatifs import specials as SP, media as MD, looks as LK
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
+    sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
     for s in shots:
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
@@ -1238,28 +1339,40 @@ def make(sc, v, pl, ep, wd, brk=False):
             k0 = int(s["of"])
             if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
             else: _closer(clips[k0], clip, (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s), float(s.get("zoom") or 1.2))
+        elif redo is not None and s["i"] not in redo and os.path.isfile(clip): pass      # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
-            if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
-            else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
+            still = MD.still
+            if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
+            again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
+            if again: pp = pp + str(redo[s["i"]] or "")
+            if s.get("src") == "picture" or not clips or again: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
+            else:
+                _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
+                if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = _first_light(img)
-                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
+                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
-            if (s.get("src") == "picture" or not clips) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
-                eye = eye or _picture_door(shots, ep, brk, sw, sh)
-                n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
+            if (s.get("src") == "picture" or not clips or again) and S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
+                eye = eye or _picture_door(shots, ep, brk, sw, sh, **({"usd": LK.usd()} if sheet else {}))
+                n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
+                if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
                 if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
-            if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
+            if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
-                MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
+                mo = _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src"))
+                if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
+                else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
+                paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
     if eye and (eye["open"] or eye["closed"]): log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty"
                                                   + (f"; then the eye was closed ({eye['closed']}) and the rest kept as made" if eye["closed"] else ""), "INFO", ep)      # PICTURE MEND 15 Dec | PICTURE CLOCK 15 Dec: also when the eye was closed mid-way
+    if eye and eye.get("unread"): log(f"Short {ep}: shots {', '.join(str(i + 1) for i in sorted(eye['unread']))} were never read by the picture eye - each moved by code as a still, no clip bought on it", "INFO", ep)      # T7 (DH)
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     from whatifs import shortab as AB
@@ -1369,6 +1482,7 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
     for i in range(1, OPEN_RETRY_TRIES + 1):      # LIVE_AUDIT M1 (A5/C2): up to OPEN_RETRY_TRIES rewrites, each on the NEWEST line and its newest measure, then the hold
         if g["ok"] or [f for f, _ in g["failed"]] != ["short_open"]: break      # passed, or held for another check too: the hold as the short gate said
+        if not _road_fits(ep, f"opening retry {i}"): break           # JOB 24 A2: the clock first - a road it cannot finish is never paid
         out = _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i)
         if out is None: break
         sc, v, pl, g = out
@@ -1382,6 +1496,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     from whatifs.core import cost_mark
     from whatifs.models import ask
     from whatifs.org import psyche as PSY
+    from whatifs.voice import NewVoiceOnce
     r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
@@ -1412,6 +1527,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
                 log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return None
             sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_open_retry")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
     except Exception as e:
         log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
     a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
@@ -1419,17 +1535,78 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
         f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
     return sc2, v2, pl2, g2
 
+def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
+    """T10 (job 26): how a Short ends when a free check before its money fails - None when nothing failed. The time or pause stop: 'FAILED (<why>)', as
+    the stop before its pictures; a text check: 'HELD (<checks>)', as the short gate. Nothing was paid for it either way."""
+    if not held: return None
+    from whatifs import ladder as LAD
+    rec = dict(rec, title=sc.get("title", "") if isinstance(sc, dict) else "", script="\n".join(FMT.short_lines(sc)) if isinstance(sc, dict) else "")
+    if held[0][0] in ("time", "paused", "topic_void"):                 # JOB 30 E9: no verdict from the topic gate says nothing about the topic - it ends as a stop, never as a hold
+        why = held[0][1]; _put(dict(rec, status=("FAILED (" + why + ")")[:120]))
+        if brk: LAD.order_tried(topic["follow_of"], why, now)
+        log(f"Short {ep}: {why}", "WARN", ep); return {"ok": False, "skipped": held[0][0], "why": why, "id": ep}
+    failed = [f for f, _ in held]
+    _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
+    log(f"Short {ep} ({fmt}) HELD by a free check before its voice, not made, nothing paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in held[:4]), "WARN", ep)
+    if brk: LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
+    return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+
+_NO_MEND = ("time", "paused", "topic_void", "topic_gate")       # JOB 34 fault 4: stops a rewrite of the text cannot mend (the clock, his pause, the topic itself)
+
+def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
+    """JOB 34 fault 4 (REPORT_JOB_34, FOR THE DESK 1): since T10 (job 26) the free check holds a script with a TEXT fault before any voice, so the QC
+    mend of 15 Dec ("quality is made in") never reached it and a Short one rewrite could mend was thrown away (its five tests were green only with the
+    check set aside). Now a text hold of the free check is mended THERE, before the voice: the same writer, the same brief, the gate mend's prompt,
+    switch (SHORT_GATE_MEND_ON) and Cost_Log mark (GATE_MEND), told the check's own words; each rewrite is checked free again (and by the topic gate)
+    before anything else is paid - only the rewrite is paid while the text fails. At most GATE_MEND_TRIES rewrites a Short in a run (`spent`, the
+    run's own list, shared by both free stops). The money door is the gate mend's: the rewrite plus the Short's whole road still to buy. Never tried:
+    a time, pause or topic stop, a hold that includes short_contract (a process check). Returns (sc, held): the newest script, what still holds it."""
+    def why(h): return [f for f, _ in h]
+    if not held or held[0][0] in _NO_MEND or "short_contract" in why(held) or not S("SHORT_GATE_MEND_ON", bool): return sc, held
+    from whatifs import governor as G, costguard as CG, push as PU, shorthook as SHH
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    while held and len(spent) < GATE_MEND_TRIES and held[0][0] not in _NO_MEND and "short_contract" not in why(held):
+        i = len(spent) + 1; est = S("SHORT_VARIANT_EST_INR", float) + sum(l["inr"] for l in CG.lines("short", fmt=fmt))
+        ok, w = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: held by a free check ({', '.join(why(held))}); not mended - the month's money refused the mend (Rs {est:.0f} with the road after it; {w})", "WARN", ep); break
+        spent.append(i)
+        said = "\n".join(f"- {f}: {' '.join(str(e).split())[:600]}" for f, e in held)
+        system, base = _brief_of(ep, fmt, arch, topic)
+        try:
+            with cost_mark(GATE_MEND):
+                fx = ask("short_writer", system, base + f"A FREE CHECK HELD THIS SHORT BEFORE ITS VOICE (mend {i} of {GATE_MEND_TRIES}). REWRITE it: keep the idea and everything that works, "
+                         "and repair EXACTLY what each failed check says:\n" + said + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_gate_mend", max_tokens=FMT.short_tokens(fmt))
+            fx = _carried(sc, fx)                                     # K4: what the writer was not asked to change is never lost
+            if valid(fx, fmt):
+                log(f"Short {ep}: held by a free check ({', '.join(why(held))}); the mend had not the shape asked for ({', '.join(valid(fx, fmt))[:120]})", "WARN", ep); break
+        except Exception as e:
+            log(f"Short {ep}: held by a free check ({', '.join(why(held))}); its mend failed ({scrub(e)[:120]})", "WARN", ep); break
+        sc2 = dict(fx)
+        for k_ in ("day", "title_form"):
+            if sc.get(k_): sc2[k_] = sc[k_]
+        was = why(held); sc = sc2
+        held = SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic)
+        log(f"Short {ep}: held by a free check before its voice ({', '.join(was)}), so the writer mended exactly that (try {i} of {GATE_MEND_TRIES}) and the free checks ran again -> "
+            + ("passed" if not held else "held: " + "; ".join(f"{f}: {' '.join(str(e).split())[:90]}" for f, e in held[:4])), episode=ep)
+    return sc, held
+
 def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
     tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
     the same ORG.work wrappers, measures, lessons, emit and settle. Runs inside the caller's cost_mark. Returns (v2, pl2, g2)."""
     from whatifs import contract as CON
     from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    from whatifs import shorthook as SHH
+    SHH.pre_voice(sc2, fmt, ep, hist, arch, topic)                    # T10 (job 26): every new script is checked free before its tags and its voice - a fail raises, nothing paid; JOB 30 E9: its first line goes back through the topic gate
+    t_road = time.monotonic()                                         # JOB 24 A2: a later road's time counts too (the longest is the clock)
     if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
     v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
     pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
     ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
     g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    _ROAD_S[ep] = max(_ROAD_S.get(ep, 0.0), time.monotonic() - t_road)
     return v2, pl2, g2
 
 def _brief_of(ep, fmt, arch, topic):
@@ -1454,6 +1631,7 @@ def _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     if g["ok"] or not S("SHORT_GATE_MEND_ON", bool) or "short_contract" in why(g) or why(g) == ["short_open"] or ep in _GATE_MENDED: return sc, v, pl, g
     for i in range(1, GATE_MEND_TRIES + 1):
         if g["ok"] or "short_contract" in why(g): break           # passed, or a process check holds it: the hold as the short gate said
+        if not _road_fits(ep, f"gate mend {i}"): break                # JOB 24 A2: the clock first - a road it cannot finish is never paid
         out = _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i)
         if out is None: break
         sc, v, pl, g = out
@@ -1466,6 +1644,7 @@ def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     from whatifs.core import cost_mark
     from whatifs.models import ask
     from whatifs.org import psyche as PSY
+    from whatifs.voice import NewVoiceOnce
     held = ", ".join(f for f, _ in g["failed"])
     psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy, fmt)      # one whole rewrite at the format's size, the tags again, the voice again (the ear rewrite's sum)
     rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
@@ -1487,6 +1666,7 @@ def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, f"voice_gate_mend_{i}")
+    except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
     except Exception as e:
         log(f"Short {ep}: held for {held}; its mend failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
     log(f"Short {ep}: held for {held}, so the writer mended exactly that (try {i} of {GATE_MEND_TRIES}) and the whole road ran again (tags, voice, plan, every check of the short gate) -> "
@@ -1504,13 +1684,15 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     and the making goes on (the finished film is still judged by K11); a pass goes on. A MISS sends the stranger's OWN WORDS to the writer for ONE
     rewrite on the existing road (the opening retry's: psyche tags again, the voice again whole in its own folder, the plan, the seat, the WHOLE
     short gate); a rewrite the gate holds = the passing first version is kept and made. The rewrite asks the same money door as the Short. Every
-    answer is on the Short's record (rec['stranger']). Returns (sc, v, pl, g). Never raises."""
+    answer is on the Short's record (rec['stranger']). Returns (sc, v, pl, g). Never raises, but for the rewrite's voice failing its first try (T6:
+    NewVoiceOnce carries the rewrite's script out - the version that failed the ear is never made)."""
     if not g.get("ok") or ep in _EAR_HEARD: return sc, v, pl, g
     from whatifs import stranger as STRG
     _EAR_HEARD.add(ep)
     res = STRG.hear(v.get("wav"), topic["premise"], sc.get("title", ""), ep)
     rec["stranger"] = STRG.record(rec.get("stranger"), "ear", res)
     if res["status"] != "fail": return sc, v, pl, g          # passed, or could not hear (logged by the judge): the making goes on
+    from whatifs.voice import NewVoiceOnce
     try:
         from whatifs import contract as CON, governor as G, costguard as CG
         from whatifs.core import cost_mark
@@ -1521,6 +1703,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
         ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
         if not ok:
             log(f"Short {ep}: the stranger's ear missed it, and the month's money refused its rewrite (Rs {est:.0f}; {why}) - the first version is made", "WARN", ep); return sc, v, pl, g
+        if not _road_fits(ep, "ear rewrite"): return sc, v, pl, g      # JOB 24 A2: the clock first - the first version is made
         system, base = _brief_of(ep, fmt, arch, topic)                 # QC MEND 15 Dec: the one brief of a rewrite after the voice (the gate mend's too)
         a = res.get("answer") or {}; vo = a.get("voice") if isinstance(a.get("voice"), dict) else {}
         heard = (f"WHAT A STRANGER UNDERSTOOD, hearing ONLY your voice take (no title, no pictures): \"{a.get('about')}\"; understood at "
@@ -1537,6 +1720,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+    except NewVoiceOnce as e: e.script = sc2; e.fallback = sc; raise      # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite; JOB 26 D2: the passing first version goes with it
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
     if not g2["ok"]:
@@ -1555,6 +1739,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
+    from whatifs import publicdoor as DOOR
+    ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
+    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
@@ -1574,6 +1761,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     if not wait and not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
     if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
+    if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
+        for k_ in json.loads(wait["draft"]).get("spent") or []: {"open": _OPEN_RETRIED, "mend": _GATE_MENDED, "ear": _EAR_HEARD}[k_].add(ep)
     else:
         brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
         ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
@@ -1584,6 +1773,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
+    if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
+        from whatifs import looks as LK
+        why_d = LK.ready()
+        if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
+    ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
+    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:
@@ -1601,15 +1796,30 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
-                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or ""), measure=m_write, topic=fmt))
-            from whatifs import shorthook as SHH; sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
+                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk), measure=m_write, topic=fmt))
+            from whatifs import shorthook as SHH
+            fm_ = []                                                 # JOB 34 fault 4: the free mend's tries of this Short in this run
+            sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4: a text fault is mended here, before any voice
+            stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing but its mend
+            if stop: return stop
+            sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
+            if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
             if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
+            t_road = time.monotonic()                                # JOB 24 A2: the first road's time is the clock every repair road asks
             v = ORG.work("D7", "short_voice", ep, lambda b: voice(sc, ep, wd), measure=m_voice)
             pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            _ROAD_S[ep] = time.monotonic() - t_road
+            fb_ = json.loads(wait["draft"]).get("fallback") if wait else None
+            if fb_ and not g["ok"]:                                  # JOB 26 D2: the ear's rule - a rewrite the gate holds = the passing first version is made (voiced again here)
+                log(f"Short {ep}: its ear rewrite was held by the short gate ({', '.join(f for f, _ in g['failed'])}) - the passing first version is voiced again and made", "WARN", ep)
+                sc = fb_; v, pl, g = _road_again(sc, ep, fmt, arch, hist, wd, topic, False, "voice_first")
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
@@ -1627,6 +1837,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 log(f"Short {ep} ({fmt}) HELD at the short gate, not made, no picture paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in g["failed"][:4]), "WARN", ep)
                 if brk: LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
                 return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+            if fmt == "D":                                           # JOB 30 E5: a later form-D Short planned short of moving shots turns the maker of its figure-free pictures for the rest of the month - BEFORE they are priced and bought
+                from whatifs import looks as LK
+                LK.note_moving(pl, d_made(), now)
             est2 = est_inr(fmt, pl)                                  # v12 V2d: the plan exists - the exact seconds its clips will buy are known BEFORE any picture is paid
             if est2 > est + 0.05:
                 ok, why = G.extras_allowed(est2, kind=PU.kind(ep)) if brk else _budget_ok(est2)
@@ -1644,48 +1857,68 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
-            made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
+            t_make = dt.datetime.now().timestamp() - 1.0             # JOB 24 B: what this make writes is newer than this (a file system's clock is coarse)
+            try: made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
+            except PictureHeld: raise                              # T7 (F13, F33): a picture still faulty stops the Short before its clip - a lost place, never made again
+            except Exception as e_make:                             # JOB 24 B: a make that broke after clips were paid is made again once, the paid clips kept
+                made = _make_again(sc, v, pl, ep, wd, brk, fmt, e_make, since=t_make)
+                if not made: raise
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
             gf = None
             # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
             # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
-            lk = None
-            from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
-            if LOOK.on():
-                again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
-                if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
-                    try: made.update(regrade(made, pl["shots"]))                  # D1: a grade set aside leaves the Short as made; the judge then looks at it fresh
-                    except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
-                if again_ok:
-                    lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
-                    if lk.get("status") == "fail" and not lk.get("fix"):
-                        fx = "none" if always else "grade"
-                        try:
-                            rg = regrade(made, pl["shots"]) if fx == "grade" else {}; made.update(rg)
-                            if not rg.get("grade_aside"): lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))      # D1: set aside = the first verdict stands, a judgement he may overrule
-                        except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
-            from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
-            sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
-            fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
-            fctx["stranger"] = sg
-            gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+            def _judged():                                       # JOB 24 B: the look, the stranger and the file gate - once, and again after a file mend
+                lk = None
+                from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
+                if LOOK.on():
+                    again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
+                    if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
+                        try: made.update(regrade(made, pl["shots"]))                  # D1: a grade set aside leaves the Short as made; the judge then looks at it fresh
+                        except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
+                    if again_ok:
+                        lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
+                        if lk.get("status") == "fail" and not lk.get("fix"):
+                            fx = "none" if always else "grade"
+                            try:
+                                rg = regrade(made, pl["shots"]) if fx == "grade" else {}; made.update(rg)
+                                if not rg.get("grade_aside"): lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))      # D1: set aside = the first verdict stands, a judgement he may overrule
+                            except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
+                from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
+                sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
+                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
+                fctx["stranger"] = sg
+                gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+                return lk, sg, gf
+            lk, sg, gf = _judged()
+            if gf is not None and not gf["ok"]:                     # JOB 24 B (FILE MEND): the stranger named the scenes it missed - those scenes are made again, ONCE, then judged again
+                m2 = _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt)
+                if m2:
+                    made = m2; lk, sg, gf = _judged()
+                    log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
         out = made["path"]
-        footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
-        BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
-               arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))      # K15c (the Short audit's S9): the psyche tags reach the brain's record; ROLES R3: through _drives_kw (SHORT_DRIVES_ON, ships TRUE = K15c's row; FALSE = no drives)          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
-        BR.forecast(ep, "short", hook=arch)
+        try: footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
+        except Exception as x: footage = None; log(f"Short {ep}: its footage was not kept ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): bookkeeping never loses a paid Short; LAD.enter notes "footage not kept"
+        try:
+            BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
+                   arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))      # K15c (the Short audit's S9): the psyche tags reach the brain's record; ROLES R3: through _drives_kw (SHORT_DRIVES_ON, ships TRUE = K15c's row; FALSE = no drives)          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
+        except Exception as x: log(f"Short {ep}: its brain tag was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
+        try: BR.forecast(ep, "short", hook=arch)
+        except Exception as x: log(f"Short {ep}: its forecast was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
         if topic.get("origin") in ("bench", "viewer"):          # K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
             try:
                 from whatifs import premise as PRM_
                 PRM_.bench_mark_used(ep, topic["premise"])
             except Exception as x: log(f"Short {ep}: its bench premise was not marked used: {scrub(x)[:120]}", "WARN", ep)
-        reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
+        try: reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
+        except Exception as x: reviewed = 0; log(f"Short {ep}: the count of reviewed Shorts was not read ({scrub(x)[:120]}) - this one waits for his eye; the Short is kept", "WARN", ep)      # JOB 26 D10 (T21): bookkeeping never loses a paid Short
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
-        from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
+        try: from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
+        except Exception as x: log(f"Short {ep}: its dashboard picture was not stored ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): dash._kv() sits outside put_thumb's own try
         _put(rec)                                                  # on record at once (REVIEW1 S2: over its MAKING row): whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
-        LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
+        try: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
+        except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): it is still handed over or held below
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
         if brk:                                                 # LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
@@ -1696,7 +1929,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     except Exception as e:
         from whatifs.voice import NewVoiceOnce
         if isinstance(e, NewVoiceOnce) and not wait and "sc" in locals():      # THIRD PR T9 (TV-b, ruling A): kept with its script, voiced first at the next run
-            r_ = _voice_wait(rec, sc, topic, choice, brk, e, now)
+            r_ = _voice_wait(rec, getattr(e, "script", None) or sc, topic, choice, brk, e, now)      # T6 (F8): a repair road's failed voice carries its own script
             if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
@@ -1708,6 +1941,111 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
 def _ev(e, n=150, tail=70):
     """A check's words for his card: whole when they fit; else their start and their END, ' ... ' between - a check says last what was tried."""
     e = str(e); return e if len(e) <= n else e[:n - tail - 5].rstrip() + " ... " + e[-tail:].lstrip()
+
+FILE_MEND = "short_file_mend"        # JOB 24 B: the Cost_Log mark of a file mend's re-made pictures and clips and its second look (core.cost_mark)
+FILE_MEND_CHECKS = ("short_stranger", "short_scenes")    # JOB 24 B: the file holds a scene re-make can mend - the stranger named the scenes whose picture missed the voice or is deformed; T1b (job 26): the scenes check named a jump inside a scene
+SCENE_JUMP = re.compile(r"^\d+ scenes found on the file, the plan holds \d+ \((an unplanned jump at [\d.]+ s inside scene \d+)(, an unplanned jump at [\d.]+ s inside scene \d+)*\)$")      # T1b: shortab.scenes_report's words for a jump inside a scene
+PICTURE_ONE_SHOT = " One continuous view: no cut, flash or sudden change inside it."      # T1b: added at the END of a re-made picture's words when the scenes check found a jump inside its scene
+_FILE_MENDED = set()                 # JOB 24 B: the Short ids mended at the file in this job: one mend per id
+
+def _file_redo(gf, sg, pl):
+    """JOB 24 B: {shot index: words for its new picture} - the shots to make again for a Short held at its finished file ONLY for checks of
+    FILE_MEND_CHECKS, from the scenes the stranger named itself (mismatch: the picture does not show what the voice says; defects: a deformed face or
+    hand, garbled text). A scene of a scenes format (A, B, C) is its own picture's shot (`scene`); else the n-th shot with a picture of its own. A shot
+    that continues a re-made one on its last frame is made again too (its start changed). T1b (job 26): a scene the scenes check found a jump inside
+    is made again too, joined with the stranger's lists - only when every problem the check named is such a jump (a missing scene is not mended
+    here). {} = nothing a scene re-make can mend."""
+    failed = [f for f, _ in (gf or {}).get("failed") or []]
+    if not failed or any(f not in FILE_MEND_CHECKS for f in failed): return {}
+    a = ((sg or {}).get("answer") or {}) if isinstance(sg, dict) else {}
+    def nums(k): return sorted({int(str(x).strip()) for x in (a.get(k) if isinstance(a.get(k), list) else []) if str(x).strip().isdigit() and int(str(x).strip()) > 0})
+    mm, dd = (nums("mismatch"), nums("defects")) if "short_stranger" in failed else ([], [])
+    shots = pl.get("shots") or []; own = [s for s in shots if s.get("src") not in ("same", "loop")]
+    scened = any("scene" in s for s in own)
+    jj = []                                                   # T1b (job 26): the scenes the scenes check found a jump inside - only when EVERY problem it named is such a jump
+    for f, ev in (gf or {}).get("failed") or []:
+        if f != "short_scenes": continue
+        parts = [x.strip() for x in str(ev).split("; ") if x.strip() and not x.strip().startswith("weakest planned cut")]
+        if not scened or not parts or not all(SCENE_JUMP.match(x) for x in parts): return {}
+        jj = sorted({int(k) for x in parts for k in re.findall(r"inside scene (\d+)", x) if int(k) > 0})
+    if not mm and not dd and not jj: return {}
+    def of(n): return [s for s in own if s.get("scene") == n - 1] if scened else own[n - 1:n]
+    redo = {}
+    for n in sorted(set(mm) | set(dd) | set(jj)):
+        for s in of(n):
+            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + (PICTURE_NOT_CLEAN if n in dd else "") + (PICTURE_ONE_SHOT if n in jj else "")
+    for s in shots:                                        # a shot that starts on the frame a re-made clip ended on is made again with it
+        if s.get("src") not in ("picture", "same", "loop") and int(s["i"]) not in redo and int(s["i"]) - 1 in redo: redo[int(s["i"])] = ""
+    return redo
+
+def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
+    """JOB 24 B (the desk, 15 Dec: nothing ends "not posted" without a repair): a Short MADE and held at its finished file ONLY because the stranger
+    found scenes whose picture does not show the voice's words or shows a deformed face or hand (15 Dec: three scenes and a deformed first picture)
+    was kept with every clip paid - no re-make. Now those scenes are made AGAIN, once (one mend per id per job): a new picture told what was missed,
+    its clip, the film put together again by code; every other paid picture and clip is kept. The money door is asked first with what it can cost
+    (every picture and clip of the Short again, the most, and the second look) and the job's clock must still hold MAKE_MIN minutes; refused =
+    held as before. Its paid calls are Cost_Log rows marked FILE_MEND. SHORT_FILE_MEND_ON FALSE = never. Returns the new `made` or None. Never raises."""
+    try:
+        if not S("SHORT_FILE_MEND_ON", bool) or ep in _FILE_MENDED: return None
+        redo = _file_redo(gf, sg, pl)
+        if not redo: return None
+        from whatifs import governor as G, costguard as CG, stranger as STRG, push as PU
+        from whatifs.core import cost_mark
+        est = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals") + STRG.inr(float(pl.get("seconds") or 0))
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: held at its finished file; its scenes are not made again - the month's money refused it (Rs {est:.0f}; {why})", "WARN", ep); return None
+        if not _time_for(ep, 0):
+            log(f"Short {ep}: held at its finished file; its scenes are not made again - less than {MAKE_MIN} minutes of the job are left", "WARN", ep); return None
+        _FILE_MENDED.add(ep)
+        held = ", ".join(f for f, _ in gf["failed"])
+        log(f"Short {ep}: held at its finished file ({held}) - shot(s) {', '.join(str(i + 1) for i in sorted(redo))} are made again from new pictures; the rest is kept as paid", "INFO", ep)
+        with cost_mark(FILE_MEND): return make(sc, v, pl, ep, wd, brk=brk, redo=redo)
+    except Exception as e:
+        log(f"Short {ep}: its file mend failed ({scrub(e)[:120]}) - it is held as it was made", "WARN", ep); return None
+
+MAKE_AGAIN = "short_make_again"                              # JOB 24 B: Cost_Log mark of a broken make made again
+_MADE_AGAIN = set()
+
+
+FAL_REFUSED = re.compile(r"fal (submit|result) (?!40[1238]:|429:)4\d\d:")      # T8 (F14): fal's 4xx answer to a request (media.fal_run) - not an account's (401-403), a time-out (408) or a rate limit (429)
+
+def _make_again(sc, v, pl, ep, wd, brk, fmt, err, since=None):
+    """JOB 24 B (the desk, 15 Dec: nothing ends "not posted" without a repair): a make that BROKE after some of its pictures and clips were paid
+    (a provider's error, a failed download, ffmpeg) ended FAILED and every paid clip was lost - the make-up made a new Short and paid it all again.
+    Now it is made again ONCE in the same job: every clip already made in its folder is kept (nothing bought again), only the missing shots are made,
+    then the film is put together by code. Asked first: the money door with what the missing shots can cost and the job's clock (MAKE_MIN). Nothing
+    paid yet (a make held before its first clip, as frame 1's light) = nothing to keep: not made again. SHORT_MAKE_AGAIN_ON FALSE = never. Its paid
+    calls are Cost_Log rows marked MAKE_AGAIN. since = when the broken make began: a clip file older than it is not this make's and is removed
+    first, never kept. Returns the new `made`, or None (the caller raises the first error: FAILED as before)."""
+    try:
+        if not S("SHORT_MAKE_AGAIN_ON", bool) or ep in _MADE_AGAIN: return None
+        if FAL_REFUSED.search(str(err)):                              # T8 (F14): fal refused the request (media.fal_run's own words) - the same request is never bought again
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - fal refused the request, and the same request is refused again", "WARN", ep); return None
+        own = [x for x in pl.get("shots") or [] if x.get("src") not in ("same", "loop")]
+        for x in pl.get("shots") or []:
+            c = os.path.join(wd, f"c{x['i']}.mp4")
+            if since is not None and os.path.isfile(c) and os.path.getmtime(c) < since: os.remove(c)      # not made by the make that broke: never kept
+        kept = [x for x in own if os.path.isfile(os.path.join(wd, f"c{x['i']}.mp4"))]
+        if not own or not kept: return None
+        from whatifs import governor as G, costguard as CG, push as PU
+        from whatifs.core import cost_mark
+        vis = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+        est = vis * (len(own) - len(kept)) / len(own)
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not ok:
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - the month's money refused it (Rs {est:.0f}; {why})", "WARN", ep); return None
+        if not _time_for(ep, 0):
+            log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - less than {MAKE_MIN} minutes of the job are left", "WARN", ep); return None
+    except Exception as e:
+        log(f"Short {ep}: its make broke ({scrub(err)[:80]}); it is not made again - its cost could not be weighed ({scrub(e)[:80]})", "WARN", ep); return None
+    _MADE_AGAIN.add(ep)
+    log(f"Short {ep}: its make broke ({scrub(err)[:100]}) after {len(kept)} of {len(own)} shots were made - made again once, the made ones kept as paid", "WARN", ep)
+    try:
+        with cost_mark(MAKE_AGAIN): return make(sc, v, pl, ep, wd, brk=brk, redo={})
+    except Exception as e:
+        log(f"Short {ep}: made again, its make broke again ({scrub(e)[:120]}) - it fails as before", "WARN", ep); return None
+
 
 def _file_hold(rec, gf, publish):
     """v12 V2d-b: a finished Short whose FILE failed a check (a second that does not move, no sound in its first frame). Its clips are paid, so it is
@@ -1784,7 +2122,10 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         return upd
 
 HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
-HANDOVER_OLD = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: kept as it is, never handed again
+HANDOVER_OLD = "HELD (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: never handed again; T9 (F15): KEPT (_kept) - it no longer counts as made, one grouped line tells him
+HANDOVER_TWICE = "HELD (the hand-over failed twice)"      # JOB 26 D9: what the code before T9 wrote for a Short kept after two failed hand-overs (rows on record carry it)
+HANDOVER_OLD_WORDS = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # T9 (F15): what THE ONE PR R1 wrote - such a row is converted to HANDOVER_OLD once
+HANDOVER_RETRY = "UPLOAD_WAITING (the hand-over failed; tried again {when})"      # T9 (F38): a failed retry - tried again once a day until CARD_OLD_DAYS from its making
 
 def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     """The road of a FULLY CHECKED Short (from _hand_over; LIST D (D6): its one retry, `hand_again`, takes the same road). out = None on the retry:
@@ -1797,7 +2138,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
         wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
         if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
-        upd = SP._await_review(out, {"title": title}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
+        upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
     elif REL.on():
         st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it
@@ -1810,21 +2151,20 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
 def hand_again(now=None):
     """LIST D (D6; job 8 F6): a checked Short whose hand-over failed (HANDOVER_FAILED) was stuck - no retry, no line to him. Every tick (from
     specials.ready_sweep) it is handed over ONCE more, on the same road (`_route`: his eye card, his Approve card or Publishing, where the release rule
-    is asked at sending); a retry that fails too KEEPS it (it costs the month no Short) and he gets ONE plain line (the held line he knows). Never
-    raises. Returns the ids handed over again."""
-    from whatifs import specials as SP
+    is asked at sending). T9 (F38, F15; ruling 7 of v2): a retry that fails too stays retryable (HANDOVER_RETRY) and is tried once a day until
+    CARD_OLD_DAYS from its making; then - and a row still carrying the old words HANDOVER_OLD_WORDS - it is KEPT once (HANDOVER_OLD), and he gets
+    ONE grouped line a tick that asks nothing. Never raises. Returns the ids handed over again."""
     from whatifs import stranger as STRG
-    now = now or now_utc(); st = store(); done = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
-    for r in [x for x in _rows() if str(x.get("status") or "") == HANDOVER_FAILED and _made(x)]:
-        ep = r["id"]; fid = str(r.get("file") or "").replace("drive:", "") or None
-        from whatifs import notify as NT
-        born = NT.when(r.get("made")) or NT.when(r.get("ts"))                 # MEND3's reader: "...Z" with fractions too (Duet R12: parse_iso read only the plain Z form)
-        if NT.too_old(r, now, keys=("made", "ts")):                            # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
-            try:                                                              # whose silence posts it, no Publishing - its row kept, marked once, the film stays in Drive
-                st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
-                log(f"Short {ep}: made {(now - born).days} days ago, more than CARD_OLD_DAYS ({old}) - its failed hand-over is not done again; kept, nothing posted", episode=ep)
-            except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
+    from whatifs import notify as NT
+    now = now or now_utc(); st = store(); done = []; kept = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
+    retry = HANDOVER_RETRY.split("{")[0]
+    for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry))]:
+        ep = r["id"]; s = str(r.get("status") or "")
+        if s == HANDOVER_OLD_WORDS or NT.too_old(r, now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
+            kept.append((ep, NT.too_old(r, now, keys=("made", "ts"))))       # whose silence posts it, no Publishing - its row kept, marked once (JOB 26 D3: after his line is sent), the film stays in Drive
             continue
+        last = NT.when(s[len(retry):].rstrip(")")) if s.startswith(retry) else None
+        if last and now - last < dt.timedelta(days=1): continue           # T9 (F38): tried again once a day
         try:
             if str(r.get("checks") or "").strip().lower() != "pass": raise RuntimeError("its record carries no pass of every check")      # an older row: never sent without its pass (D2)
             reviewed = sum(1 for x in _rows() if x.get("id") != ep and not _unmade(x) and not _kept(x))
@@ -1832,9 +2172,27 @@ def hand_again(now=None):
             _route(r, str(r.get("title") or ""), [l for l in str(r.get("script") or "").split("\n") if l.strip()], None, None, reviewed, now, seen); done.append(ep)
             log(f"Short {ep}: its failed hand-over was done once more", episode=ep)
         except Exception as e:
-            log(f"Short {ep}: its hand-over failed again ({scrub(e)[:160]}) - it is kept, not posted, and he is told once", "WARN", ep)
+            log(f"Short {ep}: its hand-over failed again ({scrub(e)[:160]}) - nothing posted; it is tried again in a day, until {old} days from its making", "WARN", ep)
+            try: st.update("Specials", "id", ep, {"status": HANDOVER_RETRY.format(when=iso(now))})
+            except Exception as x: log(f"Short {ep}: its next try was not written ({scrub(x)[:120]})", "WARN", ep)
+    if kept:                                                                  # T9 (F15): ONE line for every Short kept this tick - no button, nothing asked
+        n = len(kept); aged = all(a for _, a in kept)                         # JOB 26 D4: the age is named only when every Short in the line was kept by its age
+        said = ((f"{n} Shorts are kept, not posted: their hand-over failed and they were made more than {old} days ago. Nothing is asked." if n > 1
+                 else f"1 Short is kept, not posted: its hand-over failed and it was made more than {old} days ago. Nothing is asked.") if aged else
+                (f"{n} Shorts are kept, not posted: their hand-over failed earlier and is not done again. Nothing is asked." if n > 1
+                 else "1 Short is kept, not posted: its hand-over failed earlier and is not done again. Nothing is asked."))
+        try: NT.send("special_held", said, (), tier="now", dedupe_key=f"special_held|hand_over_old|{iso(now)}")
+        except Exception as x:                                                # JOB 26 D3: not sent - nothing is marked, so the next tick tells him
+            log(f"the line about {n} kept Short(s) was not sent ({scrub(x)[:120]}) - tried again at the next tick", "WARN"); return done
+        from whatifs import makeup as MU
+        try: MU.turn(now)                                                     # R-c (job 26): the month's turn reads the rows before they are given up
+        except Exception as x: log(f"the month's make-up turn was not read ({scrub(x)[:120]})", "WARN")
+        was = {x.get("id"): dict(x) for x in _rows()}
+        for ep, _a in kept:
             try:
-                upd = SP.keep_short(None, ep, "its hand-over failed twice, so it is not posted", fid=fid); upd.pop("file", None)
-                st.update("Specials", "id", ep, dict(upd, status="HELD (the hand-over failed twice)"))
-            except Exception as x: log(f"Short {ep}: kept, but its record or its line was not written ({scrub(x)[:120]})", "WARN", ep)
+                st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
+                try: MU.lost_late(was.get(ep) or {}, now)                       # R-c: made in an earlier month - its place is carried into this one
+                except Exception as x: log(f"Short {ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
+                log(f"Short {ep}: made more than CARD_OLD_DAYS ({old}) days ago or kept by its older words - its failed hand-over is not done again; kept, nothing posted", episode=ep)
+            except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
     return done

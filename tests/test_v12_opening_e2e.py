@@ -111,7 +111,7 @@ def test_a_long_video_whose_footage_is_gone_is_held_before_any_picture_and_goes_
 
 def test_a_retry_on_another_machine_fetches_the_footage_again_and_does_not_pay_the_writing_twice(monkeypatch, setting):
     from whatifs import checkpoint as CK
-    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"; assert climb_shipped(ep, setting) is True
+    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"; assert climb_shipped(ep, setting) is True      # JOB 34 fault 4: at the seed cells again (job 34 had moved it to Rs 10,710 to dodge opening_shown's bar on a pale stretch; the bar is mended, opening.SAME_MIN)
     real = EP._assets; slot = _slot(10)
     def died(*a, **k): raise RuntimeError("the runner died before the pictures")
     monkeypatch.setattr(EP, "_assets", died); paid = watch(monkeypatch)

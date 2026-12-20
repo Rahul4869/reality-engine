@@ -293,7 +293,7 @@ _SHORT_FAKE = {
 
 _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is scenes - (title, promise, subject, verdict, [(role, line, picture, label)])
     "A": [("What If a Tiny {W} Appeared on Your Table?", "If this appeared on your table", "a tiny {w}", "Earth gone",
-           [("shock", "A tiny {w} landed on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
+           [("shock", "A tiny {w} on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
             ("clock", "The cups beside it slide toward it and crack into pieces.", "cups sliding across the table into the tiny {w}", "0.3 seconds"),
             ("clock", "Your whole table bends down into it with a long, low groan.", "the kitchen table bending and splitting around the tiny {w}", "5 minutes"),
             ("clock", "Then it sinks through the floor and keeps on falling down.", "the tiny {w} falling through a broken kitchen floor", "30 minutes"),
@@ -302,7 +302,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("clock", "The sea pulls back from every beach and rushes toward it now.", "the sea pulling away from a beach toward the tiny {w}", "6 days"),
             ("verdict", "And the kitchen table where all of this began is just...", "the planet folding into the tiny {w}, seen from high above", "40 days")]),
           ("What If a {W} Fell Into Your Bathtub?", "If this fell in your bath", "a {w} in your bathtub", "City underwater",
-           [("shock", "A {w} dropped into your warm bathtub.", "a {w} splashing down into a full white bathtub", ""),
+           [("shock", "A {w} dropped into your bathtub.", "a {w} splashing down into a full white bathtub", ""),
             ("clock", "The water jumps out of the tub and soaks the whole floor.", "water bursting out of the bathtub around the {w}", "0.5 seconds"),
             ("clock", "The bathtub cracks and the water keeps pouring out of it.", "the cracked bathtub pouring water around the {w}", "2 minutes"),
             ("clock", "It runs down the stairs and fills your kitchen.", "the kitchen flooded under the {w} glowing in the bathtub upstairs", "20 minutes"),
@@ -328,7 +328,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("next", "And tomorrow, without the {w}, the sea will rise even higher.", "the sea under starlight, no {w} above it, waiting for tomorrow", "23:30")])],
     "C": [("What If a {W} Started Growing in Your Garden?", "If this grew in your garden", "a growing {w}", "New mountain",      # PART B C: the whole story, 34 scenes in 5 stages
            [
-            ("shock", "A {w} is growing in your garden.", "a small glowing {w} pushing up out of a green garden lawn in morning light", ""),
+            ("shock", "A {w} grows in your garden.", "a small glowing {w} pushing up out of a green garden lawn in morning light", ""),
             ("stage", "It pushes up through the grass and cracks your garden path.", "the {w} cracking a stone garden path as it rises", "10 seconds"),
             ("stage", "The soil around it lifts like bread rising in a warm oven.", "brown soil bulging up around the growing {w}", "10 seconds"),
             ("stage", "Your dog backs away from it and will not stop barking.", "a dog barking at the growing {w} on the lawn", "10 seconds"),
@@ -362,6 +362,35 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("verdict", "Maps are redrawn, and the oceans settle into new shapes.", "a new map with the {w} mountain and new coastlines", "40 years"),
             ("verdict", "Children learn its name in school before they learn to swim.", "a school classroom window showing the {w} mountain", "40 years"),
             ("verdict", "And it all began with the small {w} in your garden.", "the small {w} in your garden again, glowing in morning light", "40 years")])],
+    "D": [("A {W} Just Moved Into Your House", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - a statement for a title, the count in the labels, no verdict
+           [("condition", "Your house just got a {w}.", "the man standing in his living room beside a {w}", ""),
+            ("count", "That morning you only stare at it over your breakfast.", "a {w} glowing on a kitchen table beside a bowl", "Day 1"),
+            ("count", "By evening the whole room feels warmer when you walk past it.", "the man walking past the {w} in a warm living room", "Day 2"),
+            ("count", "Your neighbours start knocking, because they can see it through the window.", "the {w} seen through a front window from the road at dusk", "Day 3"),
+            ("count", "You try to carry it outside, and it will not move at all.", "the man pushing against the {w} with both hands", "Day 4"),
+            ("count", "The floor under it starts to bend like a wet cardboard box.", "a wooden floor bending under the {w}, close", "Day 5"),
+            ("count", "So you call for help, and nobody knows what to bring.", "the man on the phone in the doorway, the {w} behind him", "Day 6"),
+            ("count", "Then comes the odd part: the plants around it grow faster.", "green plants growing tall around the {w}, close", "Day 7"),
+            ("count", "Your whole road comes to look, and the kerb fills with cars.", "a road full of parked cars under a window with the {w} in it", "Day 8"),
+            ("count", "You sleep in the garden, because the bedroom is too bright now.", "the man lying in a garden at night, the {w} glowing in the bedroom window", "Day 9"),
+            ("count", "The roof lifts a little, as if the walls were breathing.", "a roof lifting over the glowing {w}", "Day 10"),
+            ("count", "Then it goes quiet, and that is worse than all the noise.", "the man standing still in a silent hallway, looking at the {w}", "Day 11"),
+            ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room, seen from the door", "Day 12"),
+            ("ending", "And the house you woke up in now belongs to it.", "the man standing outside, looking back at his home and the {w}", "Day 13")]),
+          ("A {W} Hangs Over Your Street", "If this hung over your street", "a {w}", "",
+           [("condition", "A {w} hangs over your street.", "the man looking up at a {w} hanging over his road", ""),
+            ("count", "Every dog on the road starts barking up at it at once.", "dogs barking up at the {w} from a quiet road", "12"),
+            ("count", "You step outside in your socks to see what they can all see.", "the man stepping out of his front door under the {w}", "11"),
+            ("count", "The lamps along the kerb flicker, then every one goes dark.", "dark lamps along a kerb under the bright {w}", "10"),
+            ("count", "Your phone gets hot in your hand and then it switches itself off.", "the man holding a dark phone, the {w} above the roofs", "9"),
+            ("count", "And this is odd: the air smells like rain, with no cloud.", "dry roofs and a clear sky around the {w}, close", "8"),
+            ("count", "The cars parked along the kerb rise a little on their wheels.", "parked cars lifting slightly under the {w}", "7"),
+            ("count", "You grab the fence, because your own feet feel far too light.", "the man gripping a garden fence, the {w} overhead", "6"),
+            ("count", "Leaves, bins and washing drift upward past the bedroom windows.", "leaves and washing drifting up toward the {w}", "5"),
+            ("count", "Then it stops pulling, and everything just hangs still in the cold air.", "bins and leaves hanging still in the air under the {w}", "4"),
+            ("count", "You let go of the fence and nothing at all happens to you.", "the man standing free on the road, looking up at the {w}", "3"),
+            ("count", "It drops lower, close enough to touch the tallest roof on the road.", "the {w} resting just above the tallest roof of the road", "2"),
+            ("ending", "And your street has never been this quiet in its life.", "the man alone in the middle of his silent road under the {w}", "1")])],
 }
 
 def _short_word(premise):
@@ -375,10 +404,12 @@ def _short_word(premise):
     plain = [t for t in toks if len(t) >= 4 and ok(t)]
     return (names or plain or ["world"])[0].lower()
 
+_D_SURPRISES = ((7, 11), (5, 9))      # STAGE 1 D3: the scenes of each form-D script that are its two surprises ("the odd part", "then it goes quiet"; "this is odd", "then it stops pulling")
+
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d|A|B|C)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B|C|D)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
@@ -388,6 +419,10 @@ def _fake_short(prompt):
         if fmt == "B":                                                        # a part of a series: its stem, the day the prompt names, the word that fills
             dm = re.search(r"SERIES DAY: (\d+)", str(prompt)); day = int(dm.group(1)) if dm else 1
             return json.dumps({"title": f"{g(title)} (Day {day})", "series": g(title), "subject": g(subj), "promise": f"Day {day}", "bar": verdict, "beats": bs})
+        if fmt == "D":                                                        # STAGE 1 D1: no verdict; a picture without the man says so (looks.shows_figure reads the mark)
+            sur = {i: n for n, i in enumerate(_D_SURPRISES[len(before) % len(_SCENES_FAKE[fmt])], 1)}      # D3: the two marked surprises
+            return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise),
+                               "beats": [dict(b, **({} if "the man" in b["picture"] else {"figure": False}), **({"surprise": sur[i]} if i in sur else {})) for i, b in enumerate(bs)]})
         if fmt in ("A", "C") and "The title says the premise as ONE plain statement" in str(prompt): title = "You find " + subj + " and it CHANGES everything"      # THE ONE PR: U7's statement arm, as given
         return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]

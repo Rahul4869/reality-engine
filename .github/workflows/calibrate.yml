@@ -60,5 +60,9 @@ jobs:
           extra: fonts-dejavu-core
       - name: Python packages (the judge's own list)
         run: pip install -q -r tools/judge_requirements.txt
+      - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: python -m whatifs.topicgate calibrate
       - name: Calibrate the film judge
         run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"

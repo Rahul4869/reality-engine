@@ -220,6 +220,47 @@ def _cover():
     from whatifs.org import finance as FIN
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
+JUDGE_FORM = "D"                                     # STAGE 1 D11: the form stage 1 makes - the film judge's check writes THE ROW of this form (episode_id JUDGE-<form>)
+
+def _sheet_line():
+    """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);
+    else 'not yet set' with the reason the pipeline's last look left (SHORT_SHEET_NOTE), and what that means for him."""
+    if not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""
+    why = str(S("SHORT_SHEET_NOTE") or "").strip().partition(" ")[2].strip() or "the pipeline has not looked for it yet"
+    return f"The figure's sheet: not yet set ({why}). No Short in the new form is made until it is."
+
+def _judge_line():
+    """STAGE 1 D11: the film judge's ONE line on the Videos card, read from the NEWEST row its check wrote for the form (Feature_Ledger: the door's
+    stage and feature, episode_id JUDGE-<form>) and decided by the door's own question (D12: publicdoor.judge_ready(form) - the page and the door
+    never disagree): ready = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
+    checked yet, the check did not pass, the judge changed since its check, a pass that left no numbers) and what that means for him. '' while
+    stage 1 is off (STAGE1_FORM_D_ON) and when the record cannot be read just now (no claim either way). Never a number that is not on the row; the
+    row's own codes never reach his page. JOB 36 item 3 (c) (JOB 35's mend 1; job 35 took M7 from the door to picking, and a set sized without
+    picking's looks writes M7 "0/48"): the two numbers are THE DOOR's - M6, the pairs of our rejected films beside the pro that went to the pro, read only in the pairwise mark's
+    own words ("k/n pairs to the pro"). PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's own evidence key
+    "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it. Main's judge fix (PR #27, merged
+    by JOB 36): a pair seen in both orders is ONE decision, and M6 reads "k/n pairs to the pro, x to ours, a/b orders agree" - the line says k of n pairs."""
+    if not S("STAGE1_FORM_D_ON", bool): return ""
+    from whatifs import publicdoor as PD
+    try:
+        rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (PD.STAGE, PD.CALIBRATED, "JUDGE-" + JUDGE_FORM)]
+        ready, why_r = PD.judge_ready(JUDGE_FORM) if rows else (False, "")
+    except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
+    not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
+    if not rows: return not_yet.format("it has not been checked yet")
+    r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
+    d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
+    if str(r.get("status") or "").strip().lower() != "pass" and not ready: return not_yet.format(f"its check on {day} did not pass")      # JOB 39 (the M4 caller patch): a row that failed on M4's design part alone is the door, once its design row passed (publicdoor.judge_ready)
+    if not ready: return not_yet.format(why_r if "design look" in why_r else f"the judge has changed since its check on {day}")      # JOB 39: the design look's own reason (not proven yet, its proof failed, or changed since it), in its own plain words
+    try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
+    except (ValueError, AttributeError): ev, marks = {}, {}
+    num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")
+    m = re.match(r"\s*(\d+)/(\d+) pairs to the pro", str(marks.get("M6") or "") if isinstance(marks, dict) else "")      # THE DOOR's own number (JOB 36 item 3 c): the pro chosen beside our rejected films - never M7, which is picking's since job 35
+    if not m: return not_yet.format(f"its check on {day} left no numbers to read")
+    line = f"Film judge: checked on {day}: beside our rejected films it chose the pro Short in {m.group(1)} of {m.group(2)} pairs, each pair seen in both orders, and it failed every film of ours you turned down."
+    p = num("M5") if ev.get("picking") == "pass" else None                         # picking is claimed only on the row's own word, with the row's own numbers
+    return line + (f" It also ranked {p.group(1)} of {p.group(2)} top Shorts above the weaker Shorts of their own channels." if p else "")
+
 def _whole_line():
     """PART B C10; THIRD PR T2 (the desk's ruling 1, 12 Dec 2026): the whole-story line under the month's money, read from cell WHOLE_CARRIED (formats.whole_carried
     writes it at each draw and at every tick, worked out by the month's plan at the real limit - never typed): 'Whole-story Shorts this month: the money carries
@@ -260,14 +301,18 @@ def _money():
         pl = PU.limit_all_in()
     except Exception: pl = None
     allin = pl if pl is not None else S("BUDGET_ALL_IN_INR", float); gh = max(0.0, S("GITHUB_MONTH_MOST_INR", float))
+    try:                                                      # ruling 8.3: the run's ONE visibility read, said beside GitHub's most
+        from whatifs import machine_time as MT
+        pub = "; the code is public, its standard machines cost nothing" if MT.repo_public() is True else ""
+    except Exception: pub = ""
     try:                                                      # the desk's ruling (the count is never reduced): the reserve's read-out shows what of it bridges this month's plan
         br = G.yields().get("bridge")
         res_line = (f"Month's reserve: Rs {br['reserve_inr']:,.0f} of Rs {S('MONTH_RESERVE_INR', float):,.0f} holds this month's plan until your budget tap"
                     + (f"; every Short has at most {br['clip_s_max']:.0f} s of moving clip, not {br['clip_s_was']:.0f}" if br.get("clip_s_max") is not None else "")) if br else None
     except Exception: res_line = None
     return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()), "label": "AI and services", "all_in": round(allin),
-            "all_in_line": (f"Your all-in this month (the push): Rs {allin:,.0f}, GitHub's machines (at most Rs {gh:,.0f}) included" if pl is not None
-                            else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}) = your Rs {allin:,.0f}, everything included"),
+            "all_in_line": (f"Your all-in this month (the push): Rs {allin:,.0f}, GitHub's machines (at most Rs {gh:,.0f}{pub}) included" if pl is not None
+                            else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}{pub}) = your Rs {allin:,.0f}, everything included"),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
@@ -1115,7 +1160,9 @@ def _videos():
     making = max(0, G.long_videos_this_month(now) - made)                         # REVIEW1 A7: the money door's count less the made ones - one month, one count, told in two parts
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
-            "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"}}
+            "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
+            "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
+            "figure": _sheet_line()}     # JOB 30 E6: the figure's sheet, while it is not set - and why
 
 def github_state(r):
     """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for
@@ -1128,7 +1175,7 @@ def github_state(r):
 
 def _balance_rows():
     from whatifs import governor as G, manage as MG
-    fx = S("USD_INR", float) or 99.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
+    fx = S("USD_INR", float) or 117.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
     def row(k, v, days, state, src, note=""):
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
@@ -1226,7 +1273,21 @@ def funded(svc, amount):
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
+    else:
+        try: _machine_raise_told(old + usd)      # T14 (F44): the raise he told withdraws this month's "nearly used" and "over" messages
+        except Exception as x: log(f"GitHub's raise is counted; its old messages were not withdrawn ({scrub(x)[:120]}) - the next watch tells only what is still true", "WARN")      # JOB 26 D13 (T14b): never asks him to tap again
     return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"
+
+def _machine_raise_told(limit):
+    """T14 (F44): a GitHub raise he told ("I raised it") drops this month's base and over tags of machine_time.watch (MACHINE_WARN_SENT) and closes
+    their open rows (the keys watch gives them): the next watch tells again only what is still true by the new limit."""
+    from whatifs import notify as NT
+    m = now_utc().strftime("%Y-%m"); gone = lambda t: t in (f"{m}:base", f"{m}:over", f"{m}:pace") or t.startswith(f"{m}:held:")      # JOB 26 D14 (T14b): the pace and the holds too
+    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
+    if any(gone(t) for t in sent): set_setting("MACHINE_WARN_SENT", ",".join(t for t in sent if not gone(t)))
+    why = f"you told a raise of GitHub's budget; the pipeline counts with USD {limit:g}"
+    NT.close_key(f"pipeline_stop|machine_base|{m}", why); NT.close_key(f"machine_time|{m}|over", why)
+    NT.close_key(f"pipeline_stop|machine|{m}", why); NT.close_key(f"machine_time|{m}|pace", why); NT.close_key(f"machine_time|{m}|held|", why, prefix=True)
 
 def _fund_told(cell):
     """FACE2 F13: True when his Sheet holds the funded cell with a value (his own number, or one a recharge wrote); False when the cell is absent

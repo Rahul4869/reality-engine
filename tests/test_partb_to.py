@@ -145,8 +145,9 @@ def _last_month(k, now):
     for r in _rows("build_wait"): core.store().update("Owner_Actions", "id", r["id"], {"status": "DEFAULTED", "answer": "built on the 1st", "dedupe_key": f"build_wait|{k}|{pm}"})
 
 def _month_short_by_a_little(setting):
-    setting("SHORTS_PER_MONTH", "11"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
+    setting("SHORTS_PER_MONTH", "9"); setting("BUILDS_ON", "TRUE")                                          # the month's videos leave the build only the maintenance part
     setting("BUDGET_FLOOR_INR", "6000"); setting("BUDGET_CEILING_INR", "6000")      # JOINB (TO x M): under M's split 10 Shorts at Rs 6,370 left Rs 200 (the build started); at Rs 6,000 with 11 the room is Rs 119 and a budget under M's ceiling Rs 6,375 holds it - set at the join
+    # JOB 30 E4 (a dollar is Rs 117, not 99): the same month is 9 Shorts - the room is Rs 121, a build is Rs 175.50 and a budget of Rs 6,100 holds it (with 11, or 10, no budget up to Rs 6,375 does)
 
 def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting, clock):      # THE ONE PR (13 Dec): the clock held - the room grows as the month runs out (red from 13 Dec ~05 UTC)
     ans, sent = github; _month_short_by_a_little(setting)
@@ -237,7 +238,7 @@ def test_to3_every_month_of_a_year_makes_its_12_never_by_a_burst_and_the_push_en
     _shipped_cadence(); core.set_setting("SPLIT_ON", "FALSE")
     core.set_setting("PUSH_ON", "TRUE"); core.set_setting("PUSH_UNTIL", "2027-01-31")
     times = _walk(clock, dt.datetime(2026, 12, 12, 0, 7, tzinfo=UTC), dt.datetime(2028, 1, 1, tzinfo=UTC), step_min=60)
-    made = _by_month(times); w = core.S("PUSH_SHORTS_PER_WEEK", int)
+    made = _by_month(times); from whatifs import push as PU; w = PU.week_rate(dt.datetime(2027, 1, 15, tzinfo=UTC))      # P4: January's dated rate (6)
     assert made["2027-01"] == -(-w * 31 // 7), made                                                             # the push's month: its rate over 31 days
     assert all(made[f"2027-{m:02d}"] == 12 for m in range(2, 13)), made                                         # every month after the push: its 12, February first
     after = [t for t in times if t >= dt.datetime(2027, 2, 1, tzinfo=UTC)]

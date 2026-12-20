@@ -132,6 +132,12 @@ def test_the_real_production_makes_an_episode_that_is_not_a_trial_and_holds_one_
     from tools.rehearsal import ToneVoice
     import whatifs.voice as V
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C"); core.set_setting("FORMAT_FORCE", "F1")
+    from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
+    from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
+    from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
+    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
+        DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_formats"})
+        DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_v12_formats"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
     slot = lambda h: (now() + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
     after = []                                                                        # the steps AFTER the writers' room: each must be made in the episode's format
     for step in ("package", "plan_shots"):
@@ -149,5 +155,6 @@ def test_the_real_production_makes_an_episode_that_is_not_a_trial_and_holds_one_
     assert mine("Packaging_Tests") and mine("Experiments") and not mine("Season")        # what every format needs is kept (title and thumbnail tests, the experiment row); the trial's season row is not written
     monkeypatch.setattr(FMT, "_OTHER_VOICE", re.compile(r"\[(DIRECTOR)\]"))            # the writer keeps a voice the format does not have, and the one rewrite does not cure it
     r2 = EP.produce(slot(34), episode_id="EP209901020900")
-    assert r2.get("held") and "contract:format_kept" in r2["problems"] and FMT.current() == "", r2      # (the offline writer repeats itself, so a second episode in one Sheet can also trip the originality check)
+    # T10 (job 26): the format's own check now runs free on the room's script BEFORE its voice (episode.free_script) - the slot stops there, nothing paid
+    assert not r2.get("ok") and r2.get("skipped") == "quality" and "format_kept: a voice that is not part of this format speaks" in r2["why"] and FMT.current() == "", r2
     assert not any(s["dept"] == "D9" and s["episode_id"] == r2["episode"] for s in st.rows("Sessions"))        # held before any picture was paid

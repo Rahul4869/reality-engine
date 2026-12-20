@@ -49,7 +49,8 @@ def record(units, shots, episode=""):
     if not S("SLOP_GUARD_ON", bool): return {}
     try:
         r = score(units, shots, episode)
-        store().append("Slop_Scores", [{"ts": iso(), "episode_id": episode, **{k: r[k] for k in ("slop", "still", "motion", "template_sim", "voice_flatness", "opening_repeat", "fingerprint", "opening")}}])
+        try: store().append("Slop_Scores", [{"ts": iso(), "episode_id": episode, **{k: r[k] for k in ("slop", "still", "motion", "template_sim", "voice_flatness", "opening_repeat", "fingerprint", "opening")}}])
+        except Exception as e: log(f"slop score not written (kept for this check): {str(e)[:120]}", "WARN", episode)      # T16 (job 26, F58): a failed row write keeps the score
         if r["slop"] > S("SLOP_WARN", int):
             worst = max(("still_share", "template_sim", "voice_flatness", "opening_repeat"), key=lambda k: r[k])
             tip = {"still_share": "too much screen time on plain stills (the Visual Lab will propose motion upgrades)", "template_sim": "the shot pattern repeats recent videos (the variety guard changes the next structure)",

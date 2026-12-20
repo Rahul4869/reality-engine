@@ -447,6 +447,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
             MG.setup()
+            from tools.rehearsal import stand_in_judge; stand_in_judge()             # JOB 26 T12 follow-up: no paid start without a calibrated film judge - the sweep's child is its own process, so it holds the offline stand-in as the rehearsal and the demo do
             if not org: core.set_setting("ORG_ON", "FALSE")
             h = int(__import__("hashlib").sha1(ep.encode()).hexdigest(), 16); prem = [SHORT_PREMISES[(h + i * 7) % len(SHORT_PREMISES)] for i in range(2)]
             core.store().append("Premise_Bench", [{"bench_id": f"SW{i}", "premise": p, "status": "READY", "combined": 99 - i} for i, p in enumerate(prem)])
@@ -542,6 +543,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if not org: core.set_setting("ORG_ON", "FALSE")
             V.KokoroBackend = lambda blend: ToneVoice()
             MG.setup(); core.set_setting("VOICE", "C")
+            from tools.rehearsal import stand_in_judge; stand_in_judge()             # JOB 26 T12 follow-up: the same stand-in for a long video
             if not org: core.set_setting("ORG_ON", "FALSE")
             if drawn: drawn_moments()                                             # v12 DRAWN (DQ-3): the flag --drawn-moments - after the setup, before the long video
             if drawn and template: plant_template(template)                          # open issue 261: the flag --drawn-template

@@ -554,7 +554,9 @@ def back(ep, now=None):
     from whatifs.org import appetite as APP
     st = store(); r = APP.undone(ep, st); e = next((x for x in st.rows("Episodes") if x.get("episode_id") == ep), None) or {}
     if r is None or not e.get("yt_id"): return f"{ep}: nothing to bring back"
-    now = now or now_utc(); ok, note = HG.go_public(e["yt_id"], now, "appetite back")
+    from whatifs import publicdoor as DOOR
+    now = now or now_utc()
+    with DOOR.his_back(ep): ok, note = HG.go_public(e["yt_id"], now, "appetite back")      # JOB 34 Z6: his Undo's hold is "not yet", no judgement of the film - his own way back is not refused for it (the door's other questions stand)
     if not ok: return f"Part 2 could not be made public again ({note}); it stays private - tap Bring it back again."
     was = (re.findall(r"was (LIVE|SCHEDULED)", str(r.get("note") or "")) or ["SCHEDULED"])[-1]
     st.update("Episodes", "episode_id", ep, {"status": was, "updated": iso(), **({} if was == "LIVE" else {"slot_et": iso(now)})})

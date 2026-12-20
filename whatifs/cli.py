@@ -150,7 +150,8 @@ def main():
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped)
+        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
+                          or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
     except Exception: pass
     try:
@@ -184,6 +185,10 @@ def main():
             open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\ninbox={inbox}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
+            from whatifs import publicdoor as DOOR_
+            ok_j, why_j = DOOR_.may_start("long")                       # T12 of job 26: THE question before any paid start, the catch-ups included
+            if not ok_j:
+                print(json.dumps({"ok": False, "skipped": "judge_void"})); return
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself
             council_catch_up()                                          # v12 B6b: nor for the Council's session
             strategy_catch_up()                                         # v12 V4: nor for Strategy's round

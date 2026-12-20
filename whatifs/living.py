@@ -63,7 +63,7 @@ def cap_room():
     """v12 DRAWN-b (C11): how many more blink / mouth pictures the variants' lifetime cap (LIVING_VARIANTS_CAP_INR) lets be asked. Every row whose
     expression holds '+' counts at the picture's price - made, REJECTED or TRIED alike; the judge of each is the estimate's line living_identity,
     not in this sum. A free picture divides nothing (999: the film's count and the missing slots still bound it)."""
-    price = S("PRICE_GEM_IMAGE_USD", float) * (S("USD_INR", float) or 92.0)
+    price = S("PRICE_GEM_IMAGE_USD", float) * (S("USD_INR", float) or 117.0)
     if price <= 0: return 999
     spent = sum(1 for r in store().rows("Character_Sheets") if "+" in str(r.get("expression", ""))) * price
     cap = S("LIVING_VARIANTS_CAP_INR", float)

@@ -109,8 +109,10 @@ def test_c5_rule_h10_no_room_no_whole_story_and_twelve_shorts_still(setting, mon
     y = G.yields(); line = G.line_usd_s()
     assert y["off"] == frozenset() and y["fits"] and line >= CL.hero_usd_s() - 1e-9 and G.split()["fit"] == 12, y      # nothing yields, the hero is paid
     setting("SHORT_SHARE_C", "0"); forget(); assert G.yields()["off"] == frozenset() and abs(G.line_usd_s() - line) < 1e-9      # as without C
+    assert not y.get("bridge")                                                                                # ... and no moving second gives way
     setting("SHORT_SHARE_C", "34"); monkeypatch.setattr(FMT, "plan_shares", FMT.short_shares); forget()       # were C counted at its share,
-    assert G.yields()["off"] != frozenset(), G.yields()                                                       # a tool would yield for it
+    y2 = G.yields()                                                                                           # MOVED BY JOB 30 E3 (T24b, the desk's ruling): the moving seconds would give way for it - the
+    assert y2["off"] == frozenset() and y2.get("bridge") and y2["bridge"]["gap_inr"] > 0, y2                  # reserve and shorter clips; what he hears stays ON (the old order: a tool yielded for it)
 
 
 def test_t2_the_room_is_the_plan_at_the_real_limit_and_no_whole_story_makes_a_tool_yield(setting, monkeypatch):
@@ -129,8 +131,10 @@ def test_t2_the_room_is_the_plan_at_the_real_limit_and_no_whole_story_makes_a_to
         assert G.split()["fit"] == 12 and G.max_long_videos() == 4, k
     cap(setting, need); fig = FMT._carry()["all_in_inr"]
     cap(setting, fig - int(core.S("GITHUB_MONTH_MOST_INR", float))); assert FMT._carry()["carried"] == 4                 # the one figure carries all four
-    cap(setting, need - 200); off = G.yields()["off"]; assert off and FMT._carry()["carried"] == 0                          # the A/B plan itself yields
-    setting("SHORT_SHARE_C", "0"); forget(); assert G.yields()["off"] == off                                                 # C added nothing to it
+    cap(setting, need - 200); y = G.yields()                                                                                # MOVED BY JOB 30 E3 (T24b): the A/B plan itself is short - the reserve and the
+    assert y["off"] == frozenset() and y.get("bridge") and y["bridge"]["gap_inr"] > 0 and FMT._carry()["carried"] == 0, y     # moving seconds give way, no tool he hears (the old order: a tool yielded); no whole story is carried
+    setting("SHORT_SHARE_C", "0"); forget(); y0 = G.yields()
+    assert y0["off"] == frozenset() and abs(y0["bridge"]["gap_inr"] - y["bridge"]["gap_inr"]) < 0.05, (y0, y)               # C added nothing to it: the same gap without C
 
 
 def test_t2_a_floor_of_one_only_when_it_fits_and_the_push_count_decides(setting, monkeypatch):
@@ -457,7 +461,7 @@ def test_join_the_voice_need_counts_a_whole_story_only_as_the_plan_carries_it(se
     stories the month's plan carries. C at 0 (as it ships) = the figure before C; at 165 s for every Short, no sound piece of a new mood was bought."""
     from whatifs import eleven as EL, governor as G
     shipped(setting, monkeypatch); mix(setting, 42, 25, 0); setting("SHORTS_PER_MONTH", "12"); forget()
-    k = EL.usd_1k(EL.model_id()) / 1000.0; top = max(FMT.short_len(f)[1] for f in FMT.SHORTS if f != "C"); c_s = FMT.short_len("C")[1]
+    k = EL.usd_1k(EL.model_id()) / 1000.0; top = max(FMT.short_len(f)[1] for f in FMT.SHORTS if f not in ("C", "D")); c_s = FMT.short_len("C")[1]
     sh = 12 - SH.made_this_month(); lg = max(0, G.max_long_videos() - G.long_videos_this_month()); base = lg * EL.chars(core.S("RUNTIME_MAX_SEC", float)) * k
     assert top == FMT.short_len("B")[1] == 64 and c_s == 165 and sh > 0
     before = sh * EL.chars(top) * k + base

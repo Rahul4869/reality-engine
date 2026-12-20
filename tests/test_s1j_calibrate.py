@@ -450,7 +450,7 @@ def test_no_look_is_bought_that_could_take_the_run_past_the_bound(monkeypatch, t
     row = rig.run(); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and ev["why"].startswith("money") and rig.n + rig.pn == 2 and rig.pn == 1 and ev["rupees"] == 590.0, (ev, rig.n)          # the first pair look and one look: 295 + 295 = 590; one more could be 885
     assert "stopped before pass 1, the tops and pairs" in ev["why"] and "2 looks made, 116 not made" in ev["why"], ev["why"]          # 66 looks and 52 pair looks
-    assert 12.0 < FJ._worst_inr(75) < 12.5 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 99 a dollar
+    assert 14.2 < FJ._worst_inr(75) < 14.8 and FJ._worst_inr(180) > FJ._worst_inr(75)          # 7,500 + the text in at $2, 9,000 out at $12 a million, Rs 117 a dollar. MOVED BY the dollar at Rs 117 (JOB 34 Z6, kept through the merge of main): it was 12.0 to 12.5 at Rs 99
     core.store().rows("Feature_Ledger").clear(); rig.calls.clear(); rig.n = 0
     monkeypatch.setattr(FJ, "CALIB_MOST_INR", 20.0); monkeypatch.setattr(FJ, "_spent_inr", lambda: 5.0); rig.free()          # the set priced at nothing: it fits Rs 20
     row = rig.run(); ev = json.loads(row["evidence"])
@@ -1003,25 +1003,26 @@ def test_the_set_is_sized_from_run_3s_price_to_fit_the_room_never_under_four_top
     assert abs(FJ._look_inr() - 154.28 / 68 * S("USD_INR", float) / 99.0) < 1e-9 and abs(FJ._pair_inr() - FJ._look_inr() - 75 * 100 * 2.0 / 1e6 * S("USD_INR", float)) < 1e-6          # in the day's rupees a dollar: run 3 was booked at Rs 99
 
 def test_the_run_buys_the_set_that_fits_the_room_and_stops_at_nothing_spent_when_the_least_does_not(monkeypatch, tmp_path, capsys):
-    """The room is read at the run's start (run_bound: the month's growth allowance left, Rs 600 at most). A room of Rs 260 buys the least set - 4 tops beside
-    each film of ours, 4 pro pairs, no look at the pairs' films (picking is then not read: 'fail') - and can pass: Rs 249.45 priced, and the Rs 9.99 its last
-    look could cost beyond its price. A room of Rs 259 buys nothing: the run stops before any look, and the line anyone can read holds no figure of the month."""
-    assert round(FJ._worst_inr(2 * FJ.SECONDS) - FJ._pair_inr(), 2) == 9.99          # JUDGE FIX: the design question is longer (was 9.97): the room the least set needs is Rs 259.44
-    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "run_bound", lambda: 260.0); row = rig.run(); ev = json.loads(row["evidence"]); mk = ev["marks"]
+    """The room is read at the run's start (run_bound: the month's growth allowance left, Rs 600 at most). A room of Rs 307 buys the least set - 4 tops beside
+    each film of ours, 4 pro pairs, no look at the pairs' films (picking is then not read: 'fail') - and can pass: Rs 294.80 priced, and the Rs 11.80 its last
+    look could cost beyond its price. A room of Rs 306 buys nothing: the run stops before any look, and the line anyone can read holds no figure of the month.
+    MOVED BY the dollar at Rs 117 (JOB 36 item 2, the merge of main into stage 1): at Rs 99 the figures were Rs 249.45 priced, Rs 9.99 beyond (main's judge fix: the design question is longer), rooms 260 and 259."""
+    assert round(FJ._worst_inr(2 * FJ.SECONDS) - FJ._pair_inr(), 2) == 11.8          # MOVED BY the dollar at Rs 117: it was 9.99 at Rs 99 (main's judge fix; 9.97 before it): the room the least set needs is Rs 306.60
+    rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "run_bound", lambda: 307.0); row = rig.run(); ev = json.loads(row["evidence"]); mk = ev["marks"]
     assert row["status"] == "pass" and rig.n == 38 and rig.pn == 32 and ev["sized"] == "4 tops a film, 4 pro pairs, picking looks not bought" and ev["picking"] == "fail", (ev, rig.n, rig.pn)
     assert mk["M6"] == "12/12 pairs to the pro, 0 to ours, 12/12 orders agree" and mk["M8"] == "4/8 first-shown chosen (band 2-6)" and mk["M5"] == "0/8 (0 readable)" and mk["M7"] == "0/48 tops above flops", mk
     assert {b for _a, b in rig.porder[:24:2]} == set(TOPS[:4]) and not [k for k in rig.calls if k not in set(TOPS) | {"-zkLyHzl030"} and not k.endswith(".mp4")], rig.porder[:4]
     p0 = rig.js["pairs"][0]; pairs_kept = [r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log") if r["message"].startswith("film judge: kept pair ")]
     assert len(pairs_kept) == 8 and pairs_kept[0] == f"film judge: kept pair 1: hit {p0['hit']}, flop {p0['flop']}: no single look was bought (picking's looks did not fit the room)", pairs_kept[:1]          # never 'void': nothing was asked
-    capsys.readouterr(); rig = Rig(monkeypatch, tmp_path / "b"); monkeypatch.setattr(FJ, "run_bound", lambda: 259.0); core.store().rows("Feature_Ledger").clear(); row = rig.run(); ev = json.loads(row["evidence"])
+    capsys.readouterr(); rig = Rig(monkeypatch, tmp_path / "b"); monkeypatch.setattr(FJ, "run_bound", lambda: 306.0); core.store().rows("Feature_Ledger").clear(); row = rig.run(); ev = json.loads(row["evidence"])
     out = capsys.readouterr().out
     assert row["status"] == "fail" and ev["why"] == "money: the least set does not fit the room" and rig.n == 0 and rig.pn == 0 and ev["rupees"] == 0, ev
-    assert "259" not in out and "the least set does not fit the room" in out and any("259" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")), out
+    assert "306" not in out and "the least set does not fit the room" in out and any("306" in r["message"] for r in list(core._logbuf) + core.store().rows("Run_Log")), out
 
 def test_a_run_that_costs_exactly_what_its_set_was_priced_at_ends_inside_a_room_that_just_holds_it(monkeypatch, tmp_path):
     """The sizing and the run's two money stops agree. Every look at its priced figure, EVERY reserved third look used (each film's two looks differ on a field
     that counts for it), in a room that holds the least set and not a rupee more: the run buys all of it - 38 looks, 19 third looks, 32 pair looks - and passes
-    at exactly the priced Rs 249.45. Neither stop trips: the first keeps the worst case of one more look in hand, and the sizing kept that much to spare."""
+    at exactly the priced Rs 294.80 (MOVED BY the dollar at Rs 117, JOB 36 item 2: it was Rs 249.45 at Rs 99). Neither stop trips: the first keeps the worst case of one more look in hand, and the sizing kept that much to spare."""
     rig = Rig(monkeypatch, tmp_path); lk, pr = FJ._look_inr(), FJ._pair_inr(); spare = FJ._worst_inr(2 * FJ.SECONDS) - pr; one, two = rig.look, rig.pair
     monkeypatch.setattr(FJ, "look", lambda src, seconds=None: setattr(rig, "cost", lk) or one(src, seconds)); monkeypatch.setattr(FJ, "pair_look", lambda a, b: setattr(rig, "cost", pr) or two(a, b))
     flip = lambda field, score: (lambda run: _ans(score, **{field: ("yes", "no", "yes")[run]}))
@@ -1032,7 +1033,7 @@ def test_a_run_that_costs_exactly_what_its_set_was_priced_at_ends_inside_a_room_
     for n in (0, 3, 6): rig.script[f"plant{n}_text.mp4"] = lambda run: _ans(3, captions_ok=("no", "yes", "no")[run])
     for n in (1, 4, 7): rig.script[f"plant{n}_slate.mp4"] = lambda run: _ans(3, ends_clean=("no", "yes", "no")[run])
     least = 57 * lk + 32 * pr; monkeypatch.setattr(FJ, "run_bound", lambda: least + spare + 0.01); row = rig.run(); ev = json.loads(row["evidence"])
-    assert row["status"] == "pass" and rig.n == 38 + 19 and rig.pn == 32 and ev["rupees"] == round(least, 2) == 249.45, (ev.get("why"), ev.get("marks"), rig.n, rig.pn, ev["rupees"])
+    assert row["status"] == "pass" and rig.n == 38 + 19 and rig.pn == 32 and ev["rupees"] == round(least, 2) == 294.8, (ev.get("why"), ev.get("marks"), rig.n, rig.pn, ev["rupees"])
     rig = Rig(monkeypatch, tmp_path / "b"); core.store().rows("Feature_Ledger").clear(); monkeypatch.setattr(FJ, "run_bound", lambda: least + spare - 0.01); row = rig.run()
     assert json.loads(row["evidence"])["why"] == "money: the least set does not fit the room" and rig.n == 0 and rig.pn == 0
 

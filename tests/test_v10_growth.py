@@ -89,7 +89,7 @@ def test_special_concept_falls_back_safely_and_respects_the_money(setting, monke
     monkeypatch.setattr(M, "ask", lambda *a, **k: {"beats": [{"who": "OGGY"}]})            # a third-party character is refused -> safe fallback
     assert SP.concept("special")["title"].startswith("Meet the court")
     setting("SPECIAL_REEL_CAP_INR", "10"); ok, why = SP.allowed(4); assert not ok and "per-reel cap" in why
-    setting("SPECIAL_REEL_CAP_INR", "180")                     # v10.2 default (Kling 3.0)
+    setting("SPECIAL_REEL_CAP_INR", "200")                     # JOB 34 Z2 follow-up (E4: a dollar is Rs 117): a reel's estimate is Rs 200 now, above the shipped cap of Rs 180 (v10.2 default, Kling 3.0; pinned as shipped in tests/test_s1z_fit.py) - this test's own cap lets it reach the rule it guards, the month's specials money; no cell is raised
     core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SP202611020000", "item": "hero_clip", "provider": "fal", "inr": "290"}])
     ok, why = SP.allowed(4); assert not ok and "specials money" in why
     assert SP.run(kind="special", publish=False)["ok"] is False

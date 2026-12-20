@@ -59,7 +59,7 @@ def test_every_kind_the_code_dispatches_is_known():
                 assert len(n.args) > 2 and isinstance(n.args[2], ast.Constant), f"{rel}:{n.lineno} hands the Remake button a kind the test cannot read"
                 remake.append((rel, n.args[2].value))
     assert remake, "no caller of specials._await_review found"
-    assert '("Remake", f"SPECIAL REMAKE {kind}")' in code["whatifs/specials.py"] and 'BL.dispatch("special.yml", {"kind": p[2]})' in code["whatifs/specials.py"]
+    assert '("Remake", f"SPECIAL REMAKE {kind}")' in code["whatifs/specials.py"] and 'BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"})' in code["whatifs/specials.py"]      # the join with job 26: its T9 hands the same kind and one more input
     unknown = [x for x in sent + named + remake if x[1] not in cli.SPECIAL_KINDS]
     assert not unknown, unknown
 
@@ -95,10 +95,10 @@ def _row(key, state, kind="pic_google", bound=0.06, usd=0.0):
 
 
 def _ledger(rid, card="test-card", step="r1s1", rows=(), h=None):
-    return {"run_id": str(rid), "card_id": card, "step": step, "card_hash": hashlib.sha256(CARD_RAW).hexdigest() if h is None else h, "usd_inr": 99, "rows": list(rows)}
+    return {"run_id": str(rid), "card_id": card, "step": step, "card_hash": hashlib.sha256(CARD_RAW).hexdigest() if h is None else h, "usd_inr": 117, "rows": list(rows)}
 
 
-def _worth(inr, key="sheet_B"): return [_row(key, "paid", usd=inr / 99.0)]          # one paid row that counts `inr` rupees at Rs 99
+def _worth(inr, key="sheet_B"): return [_row(key, "paid", usd=inr / 117.0)]         # one paid row that counts `inr` rupees at Rs 117 (JOB 30 E4: was 99)
 
 
 class Hub:
@@ -202,9 +202,9 @@ def test_r2_card_needs_no_main_change():
 
 def test_count_inr_counts_every_state():
     from whatifs import samples as SMP
-    assert SMP.count_inr(LEDGER) == pytest.approx((0.04 + 0.06 + 0.06 + 0.07) * 99)            # paid, asked, unsettled, over; failed and held 0
+    assert SMP.count_inr(LEDGER) == pytest.approx((0.04 + 0.06 + 0.06 + 0.07) * 117)            # paid, asked, unsettled, over; failed and held 0
     rows = [_row("a", "clock"), _row("b", "held"), _row("c", "unsettled", bound=0.175)]
-    assert SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=95)) == pytest.approx(0.175 * 99) and SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=101)) == pytest.approx(0.175 * 101)
+    assert SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=95)) == pytest.approx(0.175 * 117) and SMP.count_inr(dict(LEDGER, rows=rows, usd_inr=121)) == pytest.approx(0.175 * 121)      # JOB 30 E4: the floor is 117 - a rate under it counts at it, a rate over it as it is
     with pytest.raises(SMP.Refused): SMP.count_inr(dict(LEDGER, rows=[_row("a", "maybe")]))
 
 
@@ -213,10 +213,10 @@ def test_gate_hands_one_ceiling_by_step(world):
     c = SMP.ceiling; r1 = lambda inr, s="r1s1": {"inr": inr, "step": s}
     assert c("r1s2", {}, 5000) == 300 and c("r1s2", {"a": r1(120)}, 5000) == 180 and c("r1s2", {"a": r1(200), "b": r1(280, "r2")}, 5000) == 20
     assert c("r1s1", {}, 50) == 50 and c("r2", {"a": r1(300), "b": r1(0, "r1s2")}, 5000) == 200 and c("r1s2", {"a": r1(400)}, 5000) == 0
-    for cell, want in (("95", 99), ("101", 101)):
+    for cell, want in (("95", 117), ("99", 117), ("121", 121)):      # JOB 30 E4: under the floor (the old 99 too) = the floor; over it = the cell
         world.core.set_setting("USD_INR", cell); world.core._settings_cache = None
         g, gh, _ = _gate(world); assert g["go"] and g["usd_inr"] == want and g["ceiling_inr"] == pytest.approx(300 - 2.04 * want), g
-    world.core.set_setting("USD_INR", "99"); world.core._settings_cache = None
+    world.core.set_setting("USD_INR", "117"); world.core._settings_cache = None
     governor.remaining_inr = lambda: 0.0
     g, gh, p = _gate(world); assert not g["go"] and "no money" in g["why"] and gh["go"] == "false"
 
@@ -250,7 +250,7 @@ def test_gate_hands_held_keys_for_the_same_card_and_step(world):
     other = _ledger(102, card="other-card", rows=[_row("V2.fig1", "paid", usd=0.07)])
     g, gh, p = _gate(world, Hub({101: _run(ledger=mine), 102: _run(ledger=other)}))
     assert g["go"] and g["held"] == ["V1.fig1", "sheet_B"] and json.load(open(p))["held"] == g["held"]
-    assert g["ceiling_inr"] == pytest.approx(300 - 0.13 * 99 - 0.07 * 99 - 2.04 * 99, abs=0.01)
+    assert g["ceiling_inr"] == pytest.approx(300 - 0.13 * 117 - 0.07 * 117 - 2.04 * 117, abs=0.01)
 
 
 @pytest.mark.parametrize("case", ["another_card", "not_stage1", "bought_nothing", "pictures_gone", "unknown_run", "r2_before_r1s2", "in_order", "r2_in_order",
@@ -281,9 +281,9 @@ def test_gate_refuses_steps_out_of_order(world, case):
 
 def test_gate_reads_and_writes_nothing(world):
     world.core.set_setting("PAUSED", "TRUE"); world.core._settings_cache = None; del world.writes[:]
-    rows = [{"episode_id": "SMP101", "inr": 40, "role": "sample:test-card:r1s1:sheet_B#1"}]; world.st.d["Cost_Log"] += rows
-    g, gh, p = _gate(world, Hub({101: _run(), 102: _run(ledger=_ledger(102, rows=_worth(30)))}))
-    assert g["go"] and world.writes == [] and world.core.S("PAUSED", bool) and g["ceiling_inr"] == pytest.approx(230 - 2.04 * 99)
+    rows = [{"episode_id": "SMP101", "inr": 20, "role": "sample:test-card:r1s1:sheet_B#1"}]; world.st.d["Cost_Log"] += rows      # JOB 30 E4: at Rs 117 the stage-2 reserve is Rs 238.68 (was 201.96) -
+    g, gh, p = _gate(world, Hub({101: _run(), 102: _run(ledger=_ledger(102, rows=_worth(15)))}))                                  # the past runs' 40 + 30 would leave no ceiling; 20 + 15 keeps the gate on its go path
+    assert g["go"] and world.writes == [] and world.core.S("PAUSED", bool) and g["ceiling_inr"] == pytest.approx(265 - 2.04 * 117)
 
 
 def test_book_books_each_run_once(world):
@@ -405,9 +405,9 @@ def test_a_book_that_died_partway_is_finished_once(world):
         return world.core.cost(*a, **k)
     with pytest.raises(RuntimeError): SMP.book([L], cost=dying)
     mine = lambda: [r for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1003"]
-    assert len(mine()) == 6 and SMP.past_spend(hub, world.st.rows("Cost_Log"), "999")["1003"]["inr"] == pytest.approx(13 * 0.05 * 99)
+    assert len(mine()) == 6 and SMP.past_spend(hub, world.st.rows("Cost_Log"), "999")["1003"]["inr"] == pytest.approx(13 * 0.05 * 117)
     assert SMP.book([L]) == 7 and len(mine()) == 13 and len({r["role"] for r in mine()}) == 13
-    assert SMP.past_spend(hub, world.st.rows("Cost_Log"), "999")["1003"]["inr"] == pytest.approx(13 * 0.05 * 99)
+    assert SMP.past_spend(hub, world.st.rows("Cost_Log"), "999")["1003"]["inr"] == pytest.approx(13 * 0.05 * 117)
 
 
 def test_a_run_counts_at_the_higher_of_rows_and_ledger(world):
@@ -437,8 +437,8 @@ def test_a_run_whose_buy_step_never_started_counts_0(world):
 def test_a_second_card_counts_the_first_cards_run_1(world):
     """R4: run 1's Rs 300 is summed over every card_id; the second card's r1s1 also keeps the stage-2 reserve."""
     cheap = _card(card_id="second-card", items=[_item("V1.plain1", "pic_plain")])
-    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(90), h="1" * 64))}), card=cheap)
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 90 - 2.04 * 99)
+    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(40), h="1" * 64))}), card=cheap)      # JOB 30 E4: 40, not 90 - at Rs 117 the reserve leaves Rs 61.32 of run 1
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 40 - 2.04 * 117)
 
 
 # ------------------------------------------------------------------ M0 v3 T-E: the reader's points (NOTES/SAMPLE_READER_M0.md) and R14 (4)
@@ -449,30 +449,30 @@ def test_r1s1_keeps_the_stage_2_reserve(world):
     B = SMP.BOUND_USD
     stage2 = 2 * B["clip_heygen_768_5s"] + B["clip_h3max_768_3s"] + B["clip_h3turbo_768_3s"] + B["clip_omni_720_3s"] + 6 * B["voice_el_v4"] + 2 * B["voice_google"] + B["music_1min"]
     assert SMP.R1S2_RESERVE_USD == 2.04 and stage2 == pytest.approx(2.04)
-    assert SMP.ceiling("r1s1", {}, 5000) == pytest.approx(300 - 201.96) and SMP.ceiling("r1s1", {}, 5000, 101) == pytest.approx(300 - 2.04 * 101)
+    assert SMP.ceiling("r1s1", {}, 5000) == pytest.approx(300 - 238.68) and SMP.ceiling("r1s1", {}, 5000, 121) == pytest.approx(300 - 2.04 * 121)      # JOB 30 E4: the reserve at Rs 117 (was 201.96 at 99)
     assert SMP.ceiling("r1s2", {}, 5000) == 300 and SMP.ceiling("r2", {}, 5000) == 500
-    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(90), h="1" * 64))}))      # 300 - 90 - 201.96 = 8.04 < 12.18
+    g, gh, p = _gate(world, Hub({101: _run(ledger=_ledger(101, card="first-card", rows=_worth(50), h="1" * 64))}))      # 300 - 50 - 238.68 = 11.32 < 14.39 (JOB 30 E4: was 300 - 90 - 201.96 = 8.04 < 12.18)
     assert not g["go"] and "pass this run's ceiling" in g["why"] and not p.exists(), g
 
 
 def test_the_room_counts_sample_spend_not_yet_booked(world, monkeypatch):
     """S4: the month's room less what past runs count above their Cost_Log rows (a BOOK that has not run yet)."""
     from whatifs import governor
-    monkeypatch.setattr(governor, "remaining_inr", lambda: 60.0); world.st.d["Cost_Log"] += [{"episode_id": "SMP102", "inr": 10, "role": "sample:test-card:r1s1:k"}]
-    g, gh, p = _gate(world, Hub({102: _run(ledger=_ledger(102, rows=_worth(30)))}))          # counted 30, booked 10: 20 not in the room yet
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(40), g
+    monkeypatch.setattr(governor, "remaining_inr", lambda: 40.0); world.st.d["Cost_Log"] += [{"episode_id": "SMP102", "inr": 10, "role": "sample:test-card:r1s1:k"}]      # JOB 30 E4: Rs 40 left, not 60 - the ROOM must stay the
+    g, gh, p = _gate(world, Hub({102: _run(ledger=_ledger(102, rows=_worth(30)))}))          # counted 30, booked 10: 20 not in the room yet                                  # binding figure (run 1's own is 300 - 30 - 238.68 = 31.32 at Rs 117)
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(20), g
 
 
 def test_rows_of_a_run_github_no_longer_lists_are_counted(world):
     """S5: Cost_Log rows SMP<id> of a run GitHub does not list count at their sum (this run's own rows aside)."""
     from whatifs import samples as SMP
-    rows = [{"episode_id": "SMP555", "inr": 30, "role": "sample:test-card:r1s1:sheet_B"}, {"episode_id": "SMP555", "inr": 20, "role": "sample:test-card:r1s1:V1.fig1"},
+    rows = [{"episode_id": "SMP555", "inr": 15, "role": "sample:test-card:r1s1:sheet_B"}, {"episode_id": "SMP555", "inr": 10, "role": "sample:test-card:r1s1:V1.fig1"},      # JOB 30 E4: 15 + 10, not 30 + 20 (the reserve at Rs 117)
             {"episode_id": "SMP999", "inr": 70, "role": "sample:test-card:r1s1:x"}, {"episode_id": "SP12", "inr": 99, "role": "special"}]
     past = SMP.past_spend(Hub({}), rows, "999")
-    assert {k: (v["inr"], v["step"], v["card_id"]) for k, v in past.items()} == {"555": (50, "r1s1", "test-card")}
+    assert {k: (v["inr"], v["step"], v["card_id"]) for k, v in past.items()} == {"555": (25, "r1s1", "test-card")}
     world.st.d["Cost_Log"] += rows[:2]
     g, gh, p = _gate(world)
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 50 - 201.96) and g["held"] == []
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 25 - 238.68) and g["held"] == []
 
 
 def test_a_refused_tap_ends_red_with_its_reason(world, tmp_path, monkeypatch):
@@ -489,12 +489,12 @@ def test_a_refused_tap_ends_red_with_its_reason(world, tmp_path, monkeypatch):
 def test_count_refuses_an_unknown_kind_or_a_negative_number(world):
     """S3 / M18: a ledger row counts and books at the higher of its bound and main's; a kind main has no bound for, or a number below 0, is refused."""
     from whatifs import samples as SMP
-    assert SMP.count_inr(dict(LEDGER, rows=[_row("a", "asked", bound=0.0)])) == pytest.approx(0.06 * 99)
+    assert SMP.count_inr(dict(LEDGER, rows=[_row("a", "asked", bound=0.0)])) == pytest.approx(0.06 * 117)
     for bad in (_row("a", "asked", kind="pic_magic"), _row("a", "paid", usd=-3.0), _row("a", "unsettled", bound=-1.0), _row("a", "paid", usd=float("nan"))):
         with pytest.raises(SMP.Refused): SMP.count_inr(dict(LEDGER, rows=[bad]))
         with pytest.raises(SMP.Refused): SMP.book([_ledger(1009, rows=[bad])])
     assert SMP.book([_ledger(1010, rows=[_row("a", "asked", bound=0.0)])]) == 1
-    assert [float(r["inr"]) for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1010"] == [pytest.approx(0.06 * 99, abs=0.01)]
+    assert [float(r["inr"]) for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1010"] == [pytest.approx(0.06 * 117, abs=0.01)]
     assert not [r for r in world.st.rows("Cost_Log") if r["episode_id"] == "SMP1009"]
 
 
@@ -608,7 +608,7 @@ def _gj(card, ceiling=300.0, held=(), known=None, prev=()):
     """gate.json as GATE hands it to BUY."""
     raw = card if isinstance(card, bytes) else json.dumps(card, indent=1).encode()
     c = json.loads(raw)
-    return raw, {"run_id": "999", "card_id": c["card_id"], "step": c["step"], "card_hash": hashlib.sha256(raw).hexdigest(), "ceiling_inr": ceiling, "usd_inr": 99,
+    return raw, {"run_id": "999", "card_id": c["card_id"], "step": c["step"], "card_hash": hashlib.sha256(raw).hexdigest(), "ceiling_inr": ceiling, "usd_inr": 117,
                  "held": list(held), "prev_runs": list(prev), "known": dict(known or {})}
 
 
@@ -657,7 +657,7 @@ def test_the_ledger_is_written_before_and_after_every_call(tmp_path):
     assert seen == [["asked"], ["paid", "asked"], ["paid", "paid", "asked"]], seen
     L = json.load(open(tmp_path / "out" / "ledger" / "ledger.json", encoding="utf-8"))
     from whatifs import samples as SMP
-    assert [r["state"] for r in L["rows"]] == ["paid", "paid", "asked"] and SMP.count_inr(L) == pytest.approx((0.03 + 0.03 + 0.003) * 99)
+    assert [r["state"] for r in L["rows"]] == ["paid", "paid", "asked"] and SMP.count_inr(L) == pytest.approx((0.03 + 0.03 + 0.003) * 117)
 
 
 def test_an_item_whose_source_failed_is_held(tmp_path):
@@ -735,7 +735,7 @@ def test_a_buy_that_dies_before_reading_leaves_a_ledger_that_counts_0(world, tmp
     hub = Hub({101: _run(ledger=L, gate_inr=300, buy="failure")})
     assert SMP.past_spend(hub, [], "999")["101"]["inr"] == 0
     monkeypatch.delenv("GITHUB_RUN_ID")
-    g, gh, p = _gate(world, hub); assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 2.04 * 99), g
+    g, gh, p = _gate(world, hub); assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 2.04 * 117), g
 
 
 def test_a_measure_past_3x_its_bound_is_booked_at_3x(world, tmp_path, monkeypatch):
@@ -748,11 +748,11 @@ def test_a_measure_past_3x_its_bound_is_booked_at_3x(world, tmp_path, monkeypatc
     r = L["rows"][0]; b = SK_BOUND("pic_google")
     assert st == ["unsettled", "held", "paid"] and r["usd"] == pytest.approx(3 * b) and r["why"] == "measure USD 3000.00 past 3x bound: read the bill", L["rows"]
     assert r["usd_measured"] == 3000.0 and [k for k in L["rows"][2] if k == "usd_measured"] == []          # only the capped row holds it
-    assert SMP.count_inr(L) == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 99) and len(s.calls) == 2
+    assert SMP.count_inr(L) == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 117) and len(s.calls) == 2
     got = []; SMP.book([L], cost=lambda *a, **k: got.append(a[3]))
     assert got == [pytest.approx(3 * b), pytest.approx(SK_BOUND("pic_plain") / 2)]
     past = SMP.past_spend(Hub({1012: _run(ledger=dict(L, run_id="1012"))}), [], "999")
-    assert past["1012"]["inr"] == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 99)
+    assert past["1012"]["inr"] == pytest.approx((3 * b + SK_BOUND("pic_plain") / 2) * 117)
     g, gh, p = _gate(world, Hub({1012: _run(ledger=dict(L, run_id="1012", card_hash=""))})); assert g["go"], g
     assert SMP.book([dict(L, run_id="1012")]) == 2
     page = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))

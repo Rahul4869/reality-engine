@@ -180,6 +180,9 @@ def resume_held():
             new = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=45))
                         if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
         if not new: continue
+        from whatifs import publicdoor as DOOR
+        ok, why = DOOR.may_go_public(e["episode_id"], "R7", None, "long")      # T11 of job 26 (R7): a held film is never re-scheduled without the judge's pass
+        if not ok: log(f"{e['episode_id']} stays held and private: {why}", "WARN"); continue
         try:
             PUB.yt_schedule(e["yt_id"], new); taken.add(new)
             st.update("Episodes", "episode_id", e["episode_id"], {"status": "SCHEDULED", "slot_et": new, "public_at": "", "notes": _note(e, f"re-scheduled {new}"), "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties public_at - the HD gate judges from the new slot
@@ -406,7 +409,7 @@ def _exam_tab():
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
              "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
-             "Packaging_Tests", "Sound_Library")      # JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
+             "Packaging_Tests", "Sound_Library", "Feature_Ledger")      # JOB 26 T12 follow-up: Feature_Ledger, read by the door's judge_ready and sweep in every tick; JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
 #                                                         JOINB (the desk's word, 12 Dec): Sound_Library, read alone in every tick by governor's yield memo key (0bdf990 h7)
 
 def tick():
@@ -415,6 +418,9 @@ def tick():
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
+    try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
+        from whatifs import publicdoor as DOOR; DOOR.sweep_private(); DOOR.sweep(paused=paused())      # T12: the waiting films judged, their judged hours counted (not while paused)
+    except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
@@ -446,6 +452,12 @@ def tick():
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+            try:                                                       # T28 of job 26: a card whose matter is settled closes in a pause too (its kind's own test; no default runs)
+                from whatifs import settle as SETTLE; SETTLE.run()
+            except Exception as x: log(f"settled cards skipped: {scrub(x)}", "WARN")
+            try:                                                       # T28 of job 26: the duties' clocks in a pause too: a duty whose cells changed closes by code
+                from whatifs.org import duties as DUT28; DUT28.sweep()
+            except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -514,7 +526,8 @@ def tick():
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
-                from whatifs import machine_time as MT
+                from whatifs import machine_time as MT, publicdoor as DOOR
+                if not DOOR.may_start("short")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26: no Short is dispatched
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
                 if not ok_m: MT.held("short", why_m)
@@ -528,13 +541,15 @@ def tick():
             made = any(r.get("kind") == "casefiles" and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials"))
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
                     and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
-                from whatifs import builds as BLD
+                from whatifs import builds as BLD, publicdoor as DOOR
+                if not DOOR.may_start("casefiles")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
-                from whatifs import builds as BLD
+                from whatifs import builds as BLD, publicdoor as DOOR
+                if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
@@ -636,15 +651,24 @@ def _makeup_slots(eps):
 
 SLOT_MAKE_H = 6.0          # JOB 19 (2): a production job runs at most 340 minutes (pipeline.yml): a try started this close to its slot cannot be counted on to finish before it
 
+class _NotStarted(Exception):
+    """T12 of job 26: a dispatch the film judge's readiness stopped - logged by the dispatch's own except, nothing started."""
+
+
 def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
     for e in stale:
+        lost_ = ""
         if e.get("yt_id"):
-            try: PUB.yt_set_privacy(e["yt_id"], "private")    # a half-finished upload must never publish on its own
+            kept_ = False
+            try: PUB.yt_set_privacy(e["yt_id"], "private"); kept_ = True    # a half-finished upload must never publish on its own
             except Exception as x: log(f"could not make {e['yt_id']} private: {x}", "WARN")
+            lost_ = " | lost_after_upload"                      # T5b (job 26, F56): a film that died after its upload is a lost place of its month (makeup._lost)
+            NT.send("slot_skipped", f"{e.get('title') or e['episode_id']} stopped after its upload; {'it is kept private' if kept_ else 'it could not be made private'}; "
+                    "its slot is made again this month if the money holds.", episode=e["episode_id"], dedupe_key=f"lost_after_upload|{e['episode_id']}")
         mv_ = " | moved=1" if "moved=1" in str(e.get("notes") or "") else ""      # LONG L2 (B2): a try cut by the clock keeps its count and its mark (never a free extra try)
-        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_, _attempts(e)), "updated": iso()})
+        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_ + lost_, _attempts(e)), "updated": iso()})
     for e in eps:                                               # LONG L5 (G2): a clean stop not resumed before its slot passed (6 h) takes the failed try's road
         t_ = parse_iso(e.get("slot_et"))                        # (adopted by the next slot, or the launch pair's own) - never RESUMING for ever
         if e.get("status") == "RESUMING" and t_ and now_utc() > t_ + dt.timedelta(hours=6):
@@ -663,6 +687,8 @@ def _produce_slot(eps):
         log(f"{len(held)} video(s) held by final QC - not starting a new episode", "WARN"); return None
     ok_a, why_a = audit_gate(eps)
     if not ok_a: log(f"upload gate: {why_a}", "WARN"); return None
+    from whatifs import publicdoor as DOOR
+    if not DOOR.may_start("long")[0]: return None             # T12 of job 26: no long video starts while the film judge cannot pass a film
     ok, why = G.can_start_episode()          # v8.1: the cap is checked BEFORE an episode row exists, so a full month never creates failed rows or half-paid videos
     if not ok:
         log(f"budget gate: not starting a new episode - {why}", "WARN")
@@ -674,8 +700,8 @@ def _produce_slot(eps):
                     html=f"<p>New videos are not started: {_html.escape(str(why)[:300], quote=False)}.</p><p>Videos already made still publish; new videos start again by themselves once this clears.</p>")
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
-    except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
-    if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
+    except Exception as x: ok_m, why_m = None, f"machine time could not be counted ({scrub(x)[:100]})"      # T5c (job 26, F64): a check that cannot count is no open gate
+    if ok_m is False: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
@@ -694,6 +720,10 @@ def _produce_slot(eps):
                 ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): the tick answers the gate's salvo branch
                 if not ok_l:
                     log(f"ladder gate: no long video is started for {s} - {why_l}", "WARN"); LAD.refuse(s, why_l); return None
+            if ok_m is None:                                    # T5c (job 26): the slot due now is not started; its SKIPPED row makes it a lost place (makeup.long_lost)
+                log(f"{why_m} - the long video of {s} is not started", "WARN")
+                store().append("Episodes", [{"episode_id": "EP" + now_utc().strftime("%Y%m%d%H%M"), "slot_et": s, "status": "SKIPPED", "notes": "machine time could not be counted", "updated": iso()}])
+                return None
             return s
         if tries >= 2: continue
         break
@@ -941,6 +971,12 @@ def learn():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
+    try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
+    except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
+    except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -953,6 +989,11 @@ def learn():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try:
+        from whatifs import looks as LK_; LK_.file_sheet()       # JOB 30 E6: the figure's sheet files itself from the sample run's record (while it is not set)
+    except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
+    try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
+    except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
@@ -968,6 +1009,12 @@ def learn():
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
         from whatifs import push as PU; PU.daily()
     except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
+    try:                                                         # T27 of job 26: his one Rs 20,000 tap, sent once (in a pause too)
+        from whatifs import allin as AI; AI.card()
+    except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
+    try:                                                         # ruling 9 (a): his Google credit's claim card, once, from January
+        from whatifs.org import finance as FIN9; FIN9.google_card()
+    except Exception as x: log(f"the Google credit card was not sent: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1264,6 +1311,73 @@ def v12v2c_upgrade(st):
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
     return done
 
+CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
+CLIPPRICE_OLD = {"480p": 0.02, "768p": 0.02, "1080p": 0.06, "2k": 0.06}
+CLIPPRICE_NEW = {"480p": 0.02, "768p": 0.035, "1080p": 0.075, "2k": 0.075}      # fal's page, read by the desk on 17 Dec 2026
+
+def clipprice_upgrade(st):
+    """T24a of job 26 (F76), ONE time: the hero clip row's usd_s in his CLIP_MODELS cell and the two PRICE cells move to fal's true price, only where they
+    still hold the old figures (every other field and row kept). A row with other figures is left and told to the desk's log. Never runs twice."""
+    if str(S("CLIPPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "CLIP_MODELS" in have:
+        try: rows = json.loads(have["CLIP_MODELS"])
+        except Exception: rows = None
+        hey = [r for r in rows if isinstance(r, dict) and r.get("id") == CLIPPRICE_ID] if isinstance(rows, list) else []
+        if hey and hey[0].get("usd_s") == CLIPPRICE_OLD:
+            hey[0]["usd_s"] = dict(CLIPPRICE_NEW); set_setting("CLIP_MODELS", json.dumps(rows)); done.append("CLIP_MODELS")
+        elif hey: log(f"T24a: the {CLIPPRICE_ID} row of CLIP_MODELS holds other figures than the old ones ({json.dumps(hey[0].get('usd_s'))}): left as it is - read its page", "WARN")
+    for k in ("PRICE_KLING_USD", "PRICE_LIVING_USD"):
+        if have.get(k, "").strip() == "0.10": set_setting(k, "0.175"); done.append(k)
+    set_setting("CLIPPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("T24a: the hero clip price moved to fal's true price: " + ", ".join(done))
+    return done
+
+LADDER_LIVING_OLD, LADDER_LIVING_NEW = 0.10, 0.175      # the living HeyGen rung of MODEL_LADDERS: 5 s at the old 768p figure, and at fal's true price (T24a: 5 x 0.035)
+
+def ladderprice_upgrade(st):
+    """JOB 30 E5, ONE time (the way T24a's clipprice_upgrade moves a cell): the living rung of the clip model CLIPPRICE_ID in his live MODEL_LADDERS
+    cell moves from 0.10 to 0.175 - the Steward writes a rung's price into PRICE_LIVING_USD when it switches to it (steward.switch), so an old rung
+    would count a living clip under fal's price again. Only where the rung still holds 0.10; every other rung and role kept. A rung with another
+    figure UNDER the true price is left and named in ONE WARN line. Stamped; never runs twice."""
+    if str(S("LADDERPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "MODEL_LADDERS" in have:
+        try: lad = json.loads(have["MODEL_LADDERS"])
+        except Exception: lad = None
+        rungs = [e for e in (lad.get("living") or []) if isinstance(e, dict) and e.get("id") == CLIPPRICE_ID] if isinstance(lad, dict) else []
+        for e in rungs:
+            try: v = float(e.get("usd"))
+            except (TypeError, ValueError): v = None
+            if v == LADDER_LIVING_OLD: e["usd"] = LADDER_LIVING_NEW; done.append("MODEL_LADDERS")
+            elif v is None or v < LADDER_LIVING_NEW: log(f"JOB 30 E5: the living rung {CLIPPRICE_ID} of MODEL_LADDERS holds {e.get('usd')!r}, not the old {LADDER_LIVING_OLD:g} and under the true {LADDER_LIVING_NEW:g}: left as it is - read its page", "WARN")
+        if done: set_setting("MODEL_LADDERS", json.dumps(lad))
+    set_setting("LADDERPRICE_FLIPS_DONE", iso() + " " + (",".join(done[:1]) or "none"))
+    if done: log(f"JOB 30 E5: the living rung of {CLIPPRICE_ID} is priced at fal's true price (USD {LADDER_LIVING_NEW:g} a 5 s clip, was {LADDER_LIVING_OLD:g})")
+    return done[:1]
+
+USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
+USDINR_NEW = "117"           # core.DEFAULTS["USD_INR"]: Rs 99 times 1.18, India's GST on a foreign online service (the desk, 18 Dec 2026)
+
+def usdinr_upgrade(st):
+    """JOB 30 E4, ONE time (the way T24a's clipprice_upgrade moves a cell): his live USD_INR cell moves from 99 to 117 - the rupees his card really
+    pays for a dollar - only where it still holds 99. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped; never
+    runs twice. A Sheet without the cell, or already at 117, is stamped without a word."""
+    if str(S("USDINR_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "USD_INR" in have:
+        raw = have["USD_INR"].strip()
+        try: v = float(raw)
+        except ValueError: v = None
+        if v == USDINR_OLD: set_setting("USD_INR", USDINR_NEW); done.append("USD_INR")
+        elif v != float(USDINR_NEW): log(f"JOB 30 E4: the cell USD_INR holds {raw[:20]!r}, neither the old 99 nor the new {USDINR_NEW}: left as it is - a dollar is counted at that figure until it is changed", "WARN")
+    set_setting("USDINR_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"JOB 30 E4: a dollar is counted at Rs {USDINR_NEW} from now on (was 99): what his card really pays, India's GST included")
+    return done
+
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
 # the cell still holds the old default (a value the owner typed is never touched).
 DRIFT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement",
@@ -1325,6 +1439,27 @@ def mix_c_move(st):
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|mix_c_move")
     except Exception as e: log(f"JOB 3 mix: the Decided row was not written: {scrub(e)[:120]}", "WARN")
     return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+STAGE1_SHARES = {"S1": 0, "S2": 0, "S3": 0, "A": 0, "B": 0, "C": 0, "D": 100}      # STAGE 1 D1: from the first tick of stage 1 every Short is form D
+
+def stage1_form_d(st):
+    """ONE time (STAGE 1 D1, DUET/STAGE1/PLAN.md; its own done cell STAGE1_D_DONE): form D takes every Short - SHORT_SHARE_D 100, every other share 0 (their
+    formats stay in the code behind their cells). Waits while its switch STAGE1_FORM_D_ON is FALSE, and while form D cannot be made with the cells as
+    they are (looks.ready: the figure's sheet not filed, a pick's cell unreadable) - the forms that can be made keep being made, and the log says why.
+    The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy or by hand) stays. Returns the cells written."""
+    if not S("STAGE1_FORM_D_ON", bool) or str(S("STAGE1_D_DONE") or "").strip(): return []
+    from whatifs import looks as LK
+    why = LK.ready()
+    if why:
+        if str(S("STAGE1_D_WAIT") or "").strip() != why:         # JOB 30 E10: a reason is SAID once (its cell), not at every setup and every tick; another reason is said again
+            set_setting("STAGE1_D_WAIT", why); log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN")
+        return []
+    was = ",".join(f"{k}={S('SHORT_SHARE_' + k)}" for k in STAGE1_SHARES)
+    for k, v in STAGE1_SHARES.items(): set_setting("SHORT_SHARE_" + k, str(v))
+    set_setting("STAGE1_D_DONE", iso() + " was " + was)
+    if str(S("STAGE1_D_WAIT") or "").strip(): set_setting("STAGE1_D_WAIT", "")
+    log("STAGE 1: the Shorts are made in form D from now on (" + was + " before)")
+    return ["SHORT_SHARE_" + k for k in STAGE1_SHARES]
 
 UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
 UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
@@ -2164,6 +2299,12 @@ def setup():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
+    except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
+    try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
+    except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
+    except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -2176,6 +2317,11 @@ def setup():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try:
+        from whatifs import looks as LK_; LK_.file_sheet()       # JOB 30 E6: the figure's sheet files itself from the sample run's record (while it is not set)
+    except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
+    try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
+    except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

@@ -55,7 +55,7 @@ def _writer(monkeypatch, first=None, fix=None, mend=None):
 # ------------------------------------------------------------------ Short formats are data
 def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, monkeypatch):
     ids = {f[0] for f in CON.FEATURES}
-    assert set(FMT.SHORTS) == set(OLD) | {"A", "B", "C"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
+    assert set(FMT.SHORTS) == set(OLD) | {"A", "B", "C", "D"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
     assert not any(set(f) & ids for f in FMT.SHORTS.values()) and not any("devices" in f for f in FMT.SHORTS.values())     # a Short format can loosen no check
     assert "object_on_trial" not in FMT.SHORT_HOOKS and set(FMT.SHORT_HOOKS) <= set(__import__("whatifs.brain", fromlist=["x"]).HOOK_ARCHETYPES)
     assert FMT.short_shares() == {"S1": 40, "S2": 40, "S3": 20} and FMT.short_len("S1") == (20.0, 35.0) and FMT.short_len("S2") == (20.0, 45.0) and FMT.short_len("S3") == (20.0, 35.0)
@@ -67,8 +67,8 @@ def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, m
     setting("SHORT_FORMAT_FORCE", "S3"); assert FMT.short_pick("SH1", ["S3"] * 9) == "S3"
     monkeypatch.setenv("WI_SHORT_FORMAT", "S2"); assert FMT.short_pick("SH1") == "S2"; monkeypatch.delenv("WI_SHORT_FORMAT"); setting("SHORT_FORMAT_FORCE", "")
     b = FMT.short_brief("S2", "you_pov", ["your moon just", "the gravity is"])
-    assert "at most 12 words" in b and "inside 3 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
-    setting("SHORT_HOOK_WORDS_MAX", "8"); assert "at most 8 words" in FMT.short_brief("S1")                # the brief carries the seat's own numbers
+    assert f"at most {SEAT.hook_words()} words" in b and "inside 3 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
+    setting("SHORT_HOOK_WORDS_MAX", "8"); assert f"at most {SEAT.hook_words()} words" in FMT.short_brief("S1")                # the brief carries the seat's own numbers
     with FMT.short_using("S3"):
         assert FMT.short_current() == "S3"
     assert FMT.short_current() == ""
@@ -156,7 +156,11 @@ def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip
     long_ = tl(good("S2"), pace=0.64); pl = SH.plan(good("S2"), long_, "S2")                                                     # a 44 s Short: longer beats need a second clip
     assert 40 < pl["seconds"] <= 45 and sum(1 for s in pl["shots"] if s["src"] == "chain") >= 3 and all(s["end"] - s["start"] <= 6.51 for s in pl["shots"])
 
-def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions():
+def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions(setting):
+    # MOVED BY JOB 34 END (E4: a dollar is Rs 117): at the seed limit the month is bridged by the even cut, so a Short planned before his tap keeps stills
+    # where the moving seconds were cut and "every second animated" is not asked of it. The test's own Sheet carries the cells after his one tap (Rs 10,710):
+    # the month is not bridged and the rule is judged as it was at Rs 99. No assertion is changed.
+    setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")
     sc = good(); t = tl(sc); pl = SEAT.shape(SH.plan(sc, t, "S1"), sc, "S1")
     def P(f):
         out = json.loads(json.dumps(pl)); f(out); return SEAT.shape_report(sc, "S1", t["units"], out)["problems"]
@@ -171,6 +175,7 @@ def test_the_plan_is_judged_every_second_animated_no_stock_the_loop_captions():
     assert any("under the platform's buttons" in p for p in P(lambda o: o["captions"].update(margin=0.1)))
 
 def test_the_seat_repairs_the_plan_by_code_before_any_picture_is_paid(setting):
+    setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=10710")      # MOVED BY JOB 34 END: as the test above - the cells after his one tap, a month that is not bridged
     sc = dict(good(), promise="one two three four five six seven eight nine"); t = tl(sc); raw = SH.plan(sc, t, "S1")
     bad = json.loads(json.dumps(raw)); bad["shots"][0].update(type="plate", start=0.5, src="chain"); bad["shots"][2]["type"] = "stock"
     bad["shots"][-1].update(src="picture", loop=False); bad["captions"] = {"on": False, "margin": 0.05}; bad["promise"]["at"] = 2.0
@@ -379,6 +384,8 @@ def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
 
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold it on short_plain before any voice (its own tests: test_m_t10_free_first.py); this test is about the seat and the gate
     flawed = with_line(with_line(good(), 1, "By breakfast two cups and three plates have slid off the table. Subscribe for more."), 3, "So tonight, do you sleep?")
     _writer(monkeypatch, first=flawed, fix=flawed, mend=flawed)                                # the writers' fixes do not repair it - QC MEND 15 Dec: nor do the gate's two mends
     paid = []; monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("still"))
@@ -395,6 +402,8 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     assert SH.pick_topic()["premise"] == "What if gravity doubled for one hour?"                                      # ... and then left (SHORT_HOLD_RETRIES 1)
     assert len(MEM.find(type="problem_memo", from_dept="D8")) == 2                                                    # one memo per class of failure, not per Short
     monkeypatch.undo(); _quiet(monkeypatch); setting("SHORT_FORMAT_FORCE", "S1")
+    from whatifs import publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "LEGACY", True)                              # T11 (job 26): undo() also undid this file's place on the older door list (tests/conftest.py) - put back
     from tests.conftest import OLD_CLIPS, OLD_MOTION
     for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): the Short that passes is made on the SHIPPED cells - its file gate runs, so it is not kept
     r3 = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert r3["ok"] and r3["premise"] == "What if gravity doubled for one hour?", r3
@@ -410,6 +419,8 @@ def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     rows = st.rows("Specials"); assert rows[0]["hook"] != rows[1]["hook"] and FMT.likeness(rows[0]["script"], rows[1]["script"]) < 0.1 and FMT.opener(rows[0]["script"]) != FMT.opener(rows[1]["script"])
     copy = good("S1", "What if your shadow arrived one second late?")                           # the first Short's script with another noun
     _writer(monkeypatch, first=copy, fix=copy)
+    from whatifs import shorthook as SHH
+    monkeypatch.setattr(SHH, "free_text", lambda *a, **k: [])            # T10 (job 26): the free check would hold the copy before any voice (its own tests: test_m_t10_free_first.py); this test is about the gate's short_kept
     c = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert c["held"] and c["failed"] == ["short_kept"], c
     assert "it reads like Short " + a["id"] in next(x["evidence"] for x in st.rows("Feature_Ledger") if x["episode_id"] == c["id"] and x["feature"] == "short_kept")
     assert next(m for m in MEM.find(type="problem_memo", from_dept="D8") if "short_kept" in str(m.get("subject")))["to_depts"] == ["D14"]      # JOINB J1: the copy's memo (an S1 Short now also meets its file gate: short_sound, D7)

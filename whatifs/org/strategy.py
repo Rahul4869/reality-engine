@@ -10,11 +10,14 @@ IN_FORCE = ("decided", "applied")                         # a decision whose tic
 TAKEN_BACK = ("rolled_back", "refused", "no_effect", "void")
 DECIDED_MAX_H = 26                                        # a row "decided" this long whose ticket is not on tab Memos: its memo is sent again at each review until it is written ("resent"); void when that written ticket is no longer on tab Memos, or at once when it cannot be written (U1b 210)
 OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "PUBLISH_DAYS",
-              "CREDIT_COVER_MONTH_MAX_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
+              "CREDIT_COVER_MONTH_MAX_INR", "CREDIT_FLOOR_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
               "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
-              "DASH_ON")           # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
+              "DASH_ON",
+              "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "PUSH_MONEY", "GOOGLE_CREDIT_MONTH_INR",      # ruling 9: his claim tap alone sets the Google credit      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
+              "SHORT_LOOK", "SHORT_CLIP_KIND", "SHORT_VOICE_D")      # STAGE 1 D10: form D's look, clip kind and voice are picked by his eye and ear on the samples - no department and no rule turns one
+              # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
 
 def on():
     """Strategy is part of the CEO (STRATEGY_ON); FALSE = exactly the code V4 is built on (the Monday re-planner card, no review)."""
@@ -386,7 +389,7 @@ def _wide_gate_safe(k, now):
 
 RULES = (
     {"id": "CREDIT", "keys": ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS + WIDE_KEYS, "target": _credit_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
-    {"id": "SHORT_ARMS", "keys": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"), "target": _short_arms_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
+    {"id": "SHORT_ARMS", "keys": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C", "SHORT_SHARE_D"), "target": _short_arms_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
     {"id": "SLOTS", "keys": ("STANDARD_MAX_LONG_PER_MONTH",), "target": _slots_target, "metric": "long_hours_per_video_28d", "board": "hours", "direction": "up", "horizon": 4},
     {"id": "SPLIT", "keys": ("SHORTS_PER_MONTH", "SHORTS_PER_WEEK"), "target": _split_target, "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 12},
     {"id": "ARMS", "keys": ("FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3"), "target": _arms_target, "metric": "long_hours_per_video_28d", "board": "hours", "direction": "up", "horizon": 8},
@@ -400,6 +403,7 @@ WORDS = {"STANDARD_MAX_LONG_PER_MONTH": "{new} long videos a month instead of {o
          **{f"SHORT_SHARE_S{i}": "Short format S%d: %s%% of the Shorts instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)},
          "SHORT_SHARE_A": "Short format A: {new}% of the Shorts instead of {old}%", "SHORT_SHARE_B": "Short format B: {new}% of the Shorts instead of {old}%",
          "SHORT_SHARE_C": "Short format C (the whole story): {new}% of the Shorts instead of {old}%",
+         "SHORT_SHARE_D": "Short format D (the counted what-if): {new}% of the Shorts instead of {old}%",
          **{f"FORMAT_SHARE_F{i}": "format F%d: %s%% of the long videos instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)}}
 
 def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)

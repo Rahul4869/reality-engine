@@ -86,7 +86,7 @@ def test_the_offline_listing_says_what_each_row_says_about_its_licence(ladder):
     assert SC.fal_licence([HEY, OLD_LIVING]) == {HEY: "commercial", OLD_LIVING: ""}
 
 def test_the_living_tier_is_a_row_of_the_same_market(ladder, setting):
-    assert CL.ladder() and CL.living()["id"] == HEY == core.S("FAL_LIVING_MODEL") and G.living_usd_s() == 0.02
+    assert CL.ladder() and CL.living()["id"] == HEY == core.S("FAL_LIVING_MODEL") and G.living_usd_s() == 0.035
     setting("FAL_LIVING_MODEL", OLD_LIVING); assert CL.row(OLD_LIVING) is None and CL.living()["id"] == HEY      # a model outside the table (the research-only one): the hero's row, never that model
     setting("CLIP_MODELS", json.dumps(_rows(pix={"lic": "research"}))); setting("FAL_LIVING_MODEL", PIX); assert CL.living()["id"] == HEY      # a row that cannot be bought: the same
     setting("FAL_LIVING_MODEL", H3); assert CL.living()["id"] == H3 and G.living_usd_s() == 0.06                  # a row that can be bought is taken as the cell says
@@ -96,10 +96,10 @@ def test_the_living_tier_is_a_row_of_the_same_market(ladder, setting):
 def test_the_weekly_review_picks_the_living_model_by_the_same_rule_and_the_steward_switches(ladder, setting, monkeypatch):
     _quiet(monkeypatch); _december(monkeypatch); setting("FAL_LIVING_MODEL", PIX); setting("CLIP_MODELS", json.dumps(_rows(pix={"shape": "follows", "res": "360p"})))
     assert CL.choice(role="living")["row"]["id"] == HEY and CL.choice(role="hero")["row"]["id"] == HEY            # the same rule at the same line; a living model ranked far lower is replaced
-    out = CL.review(); assert out["living"] == HEY and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)
+    out = CL.review(); assert out["living"] == HEY and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)
     ch = [r for r in core.store().rows("Model_Changes") if r.get("role") == "living"]; assert len(ch) == 1 and ch[0]["to"] == HEY and "picked by value" in ch[0]["why"]
     n = len(core.store().rows("Model_Changes")); CL.review(); assert len(core.store().rows("Model_Changes")) == n      # nothing to switch: nothing written
-    setting("PRICE_LIVING_USD", "0.5"); CL.review(); assert float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)      # the price cell follows the row
+    setting("PRICE_LIVING_USD", "0.5"); CL.review(); assert float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)      # the price cell follows the row
     setting("MOTION_LADDER_ON", "FALSE"); setting("FAL_LIVING_MODEL", PIX); assert "living" not in CL.review() and core.S("FAL_LIVING_MODEL") == PIX      # the ladder off: the living cell is left alone
 
 def test_the_living_pick_never_goes_below_the_living_model_in_use(ladder, setting, monkeypatch):
@@ -138,14 +138,14 @@ def test_a_real_living_request_is_its_rows_request_at_its_rows_price(ladder, set
     MD.animate("https://img", pic, "P", str(tmp_path / "o.mp4"), "EPL4", hero=False, seconds=7.4)
     assert sent == [(HEY, CL.args(CL.row(HEY), "https://img", "P", 7.4))] and sent[0][1]["duration"] == 8
     core.flush_costs(); row = next(r for r in core.store().rows("Cost_Log") if r["episode_id"] == "EPL4")
-    assert (row["item"], float(row["units"])) == ("living_clip", 8.0) and float(row["inr"]) == pytest.approx(8 * 0.02 * core.S("USD_INR", float), abs=0.01)
+    assert (row["item"], float(row["units"])) == ("living_clip", 8.0) and float(row["inr"]) == pytest.approx(8 * 0.035 * core.S("USD_INR", float), abs=0.01)
     setting("FAL_LIVING_MODEL", OLD_LIVING); sent.clear()                                                         # the cell still names the research-only model (a live Sheet before its move):
     MD.animate("https://img", pic, "P", str(tmp_path / "o2.mp4"), "EPL5", hero=False, seconds=5); assert [m for m, _ in sent] == [HEY]      # the clip is bought from the hero's row - that model is never asked
 
 def test_the_one_time_move_takes_a_live_sheet_off_the_research_only_model(ladder, setting, monkeypatch):
     _quiet(monkeypatch); _december(monkeypatch); setting("FAL_LIVING_MODEL", OLD_LIVING)
     setting("MODEL_LADDERS", json.dumps({"hero": [], "living": [{"id": OLD_LIVING, "usd": 0.02}, {"id": "code-motion", "usd": 0}]}))
-    done = MG.v12v2db_upgrade(core.store()); assert done == ["FAL_LIVING_MODEL"] and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.10)
+    done = MG.v12v2db_upgrade(core.store()); assert done == ["FAL_LIVING_MODEL"] and core.S("FAL_LIVING_MODEL") == HEY and float(core.S("PRICE_LIVING_USD")) == pytest.approx(0.175)
     assert "research only" in core.store().rows("Model_Changes")[-1]["why"] and [k for k, _o, _n in MG.V12V2DB_FLIPS] == ["FAL_LIVING_MODEL", "PRICE_LIVING_USD"]
     setting("FAL_LIVING_MODEL", OLD_LIVING); assert MG.v12v2db_upgrade(core.store()) == [] and core.S("FAL_LIVING_MODEL") == OLD_LIVING      # never twice
     setting("V12V2DB_MOVE_DONE", ""); setting("FAL_LIVING_MODEL", H3); assert MG.v12v2db_upgrade(core.store()) == [] and core.S("FAL_LIVING_MODEL") == H3      # his own choice is left alone
@@ -160,7 +160,7 @@ def test_preflight_names_a_living_model_that_cannot_be_bought(ladder, setting):
 def test_the_floor_of_a_long_video_is_seconds_every_estimate_counts(ladder, setting):
     f = G.moving_floor("ladder"); assert (f["on"], f["floor_s"], f["target_s"], f["own_s"], f["living_s"], f["living_target_s"]) == (True, 108, 216, 27, 81, 189)      # 540 s: a fifth, two fifths; 12 s of footage + 3 scenes
     g = G.moving_floor("long"); assert (g["own_s"], g["living_s"], g["living_target_s"]) == (20, 88, 196)                 # under an override: four scenes of its own, no footage
-    assert G.moving_floor("ladder", 505)["living_s"] == 74 and f["inr_s"] == pytest.approx(0.02 * core.S("USD_INR", float))
+    assert G.moving_floor("ladder", 505)["living_s"] == 74 and f["inr_s"] == pytest.approx(0.035 * core.S("USD_INR", float))
     L = CG.lines("ladder"); lv = next(l for l in L if l["key"] == "living_clips"); st = next(l for l in L if l["key"] == "stills")
     assert (lv["n"], lv["unit"], lv["item"], lv["calls"]) == (81, "s", "living_clip", {"clip": 16}) and lv["inr"] == pytest.approx(81 * f["inr_s"], abs=0.01)
     assert st["n"] == G.TIERS[0][2] + 16                                                                          # every living clip has a picture of its own
@@ -174,15 +174,18 @@ def test_the_floor_of_a_long_video_is_seconds_every_estimate_counts(ladder, sett
     old = next(l for l in CG.lines("ladder") if l["key"] == "living_clips"); assert (old["n"], old["unit"], old["calls"]) == (8, "", {"clip": 8})      # the older way: eight flat-priced clips
 
 def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, monkeypatch):
-    _december(monkeypatch); with_floor = G.line_usd_s()
+    _december(monkeypatch); setting("SHORTS_PER_MONTH", "9"); assert G.yields()["bridge"] is None      # JOB 30 E4 (a dollar is Rs 117, not 99): the line is read in a month that needs no bridge - 9 Shorts (at 12 the reserve bridges the hero's price in, and the line the bridge reports is the hero's own price)
+    with_floor = G.line_usd_s()
     setting("MOVING_SHARE_MIN_LONG", "5"); low = G.line_usd_s(); setting("MOVING_SHARE_MIN_LONG", "20")
     assert 0.02 < with_floor < low and CL.choice()["row"]["id"] == HEY and CL.choice()["fits"]                    # more seconds to pay = a lower line; today's pick still fits
     setting("CLIP_MODELS", json.dumps(_rows(hey={"usd_s": {"480p": 0.01, "768p": 0.01, "1080p": 0.06, "2k": 0.06}}))); assert G.line_usd_s() == pytest.approx(with_floor, abs=1e-6)      # the line is what the PLAN can pay for a moving second - a living second too - whatever a model costs
-    setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0])
-    setting("MOVING_SHARE_MIN_LONG", "60"); p = CL.choice(); b = G.yields()["bridge"]                               # the desk's ruling (the tools join part B): the gap is bridged - the reserve, then fewer clip seconds in every Short - and SAID (yield_tell)
+    setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0]); setting("SHORTS_PER_MONTH", "12"); getattr(G, "_YMEMO", {}).clear()
+    setting("MOVING_SHARE_MIN_LONG", "25"); p = CL.choice(); b = G.yields()["bridge"]                               # JOB 34 Z2 (E4: a dollar is Rs 117; pin moved BY DESIGN, it was 35 at Rs 99): 25 is the highest floor (in steps of 5) the even cut still bridges at the seed limit. # the desk's ruling (the tools join part B): the gap is bridged - the reserve, then fewer clip seconds in every Short - and SAID (yield_tell). JOB 30 E3 (with T24a's true clip price, pin moved BY DESIGN; was a floor of 60): 35 is the highest floor (in steps of 5) the even cut still bridges at USD 0.035 a second - 40 and above are the next test's case, asserted below
     aid = G.yield_tell(); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert b["cut_s"] > 0 and b["short_inr"] == 0 and G.line_usd_s() >= CL.hero_usd_s() - 1e-9 and p["fits"], (b, p["why"])      # THIRD PR T9 (M-d, pin moved BY DESIGN; was short_inr > 0, a line under 0.02 and no fit): every Short now takes the even cut, which bridges this floor - the hero fits
     assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still made" in t and "shorter clips cover the gap" in t, t      # ... and SAID to him: the gap, the count kept, how it is bridged (a floor past the cut: the next test)
+    for past in ("30", "35", "40", "60"):                                                                         # the floors this test held bridged (60, then 35) are past the cut at the true price and Rs 117: uncovered rupees, said - never hidden
+        setting("MOVING_SHARE_MIN_LONG", past); getattr(G, "_YMEMO", {}).clear(); b = G.yields()["bridge"]; assert b["cut_s"] > 0 and b["short_inr"] > 0 and CL.choice()["fits"] is False, (past, b)
 
 def test_third_t9_a_floor_the_even_cut_cannot_bridge_is_said_and_its_pick_does_not_fit(ladder, setting, monkeypatch):
     """THIRD PR T9 (M-d): the floor the test above held unpaid before M-d (60) is now bridged by the even cut in every Short; a floor past what the
@@ -193,22 +196,23 @@ def test_third_t9_a_floor_the_even_cut_cannot_bridge_is_said_and_its_pick_does_n
     assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still planned" in t and "money stop holds the last of them" in t, t      # the count kept
 
 def test_what_the_split_leaves_free_buys_more_seconds_up_to_the_target(ladder, setting, monkeypatch):
-    setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350"); setting("SHORTS_PER_MONTH", "8")      # the tools join part B (h6): the cap and the Shorts this arithmetic was written at (the seeds are 6370 and 12 now)
+    setting("BUDGET_FLOOR_INR", "6370"); setting("BUDGET_CEILING_INR", "6370"); setting("SHORTS_PER_MONTH", "8")      # JOB 30 E3 (with T24a's true clip price, USD 0.035 a second; pins moved BY DESIGN, each worked out again by the same formulas): the seed limit and the 8 Shorts this arithmetic was written at. At its old cap Rs 5,350 the true price leaves nothing free (asserted below: the floor, never less)
     _december(monkeypatch); sp = G.split(DEC); f = G.moving_floor("ladder"); m = core.S("BUDGET_SAFETY_MARGIN", float)
     p = G.moving_plan("ladder", now=DEC); extra = int(sp["free_inr"] // (sp["long_left"] * m * f["inr_s"]))
     assert sp["fits"] and sp["free_inr"] > 0 and extra > 0 and p["living_s"] == min(f["living_target_s"], 81 + extra) and p["living_floor_s"] == 81
     # THE JOIN (the desk's ruling, 11 Dec 2026): the stranger's look and hearing (the MEND list's K11, K11b, K14) and the long video's own hearing of its
     # opening (the join's K14b) are paid lines of every video now - money that bought seconds. At the cap Rs 5,350 the free money (Rs 884) buys a video
     # still to come 81 + 101 = 182 moving seconds, under the target 189 (the mend's line read 81 + 103 = 184; K14b's hearing line takes two more).
-    assert 81 + extra == 182 and p["living_s"] == 182 and p["bought_pct"] == 38.7 == pytest.approx(100 * (27 + p["living_s"]) / 540, abs=0.06)
+    assert 81 + extra == 95 and p["living_s"] == 95 and p["bought_pct"] == 22.6 == pytest.approx(100 * (27 + p["living_s"]) / 540, abs=0.06)      # JOB 34 Z2 (E4: a dollar is Rs 117; pins moved BY DESIGN, each worked out again by the same formulas): at the seed Rs 6,370 the free money (Rs 263) buys 81 + 14 = 95 moving seconds (E3 read 81 + 54 = 135 at Rs 99: Rs 828 free)
     setting("MONTH_CAP_OVERRIDES", "2026-12=5800"); r58 = G.moving_plan("ladder", now=DEC)
-    assert r58["living_s"] == 189 and r58["bought_pct"] == 40.0                                                    # his present month's budget, Rs 5,800 (DONE_DRAFT #53): the target, never more
-    setting("MONTH_CAP_OVERRIDES", "2026-12=5400"); r54 = G.moving_plan("ladder", now=DEC); setting("MONTH_CAP_OVERRIDES", "2026-12=5450"); r545 = G.moving_plan("ladder", now=DEC)
-    assert r54["living_s"] < 189 == r545["living_s"]; setting("MONTH_CAP_OVERRIDES", "")                         # the smallest month (to Rs 50) that holds the target: Rs 5,450
-    setting("MONTH_CAP_OVERRIDES", "2026-12=5200"); s52 = G.split(DEC); q = G.moving_plan("ladder", now=DEC); q_mine = G.moving_plan("ladder", mine=True, now=DEC); setting("MONTH_CAP_OVERRIDES", ""); x52 = int(s52["free_inr"] // (s52["long_left"] * m * f["inr_s"]))
-    assert s52["free_inr"] == sp["free_inr"] - 150 and 81 < q["living_s"] < 189 and q["living_s"] == 81 + x52 == 165 and 20 < q["bought_pct"] < 40 and q["bought_pct"] == pytest.approx(100 * (27 + q["living_s"]) / 540, abs=0.06) and q_mine["living_s"] == 93      # the old cap Rs 5,200 as a one-month cap: more than the floor, less than the target - the share still bites below the clamp (the pins of his item 379; the join: 176 -> 165 and 102 -> 93, the stranger's lines above)
+    assert r58["living_s"] == 81 and r58["bought_pct"] == 20.0 and G.split(DEC)["free_inr"] <= 0                   # his December budget, Rs 5,800 (DONE_DRAFT #53): at Rs 117 nothing is free there - the floor, never less (it was 81 + 16 at Rs 99)
+    setting("MONTH_CAP_OVERRIDES", "2026-12=5350"); r535 = G.moving_plan("ladder", now=DEC); assert r535["living_s"] == 81 and G.split(DEC)["free_inr"] <= 0      # the cap this was written at: nothing free - the floor, never less
+    setting("MONTH_CAP_OVERRIDES", "2026-12=8050"); r54 = G.moving_plan("ladder", now=DEC); setting("MONTH_CAP_OVERRIDES", "2026-12=8100"); r545 = G.moving_plan("ladder", now=DEC)
+    assert r54["living_s"] < 189 == r545["living_s"] and r545["bought_pct"] == 40.0; setting("MONTH_CAP_OVERRIDES", "")      # the smallest month (to Rs 50) that holds the target: Rs 8,100 at Rs 117 (Rs 7,200 at Rs 99; was Rs 5,450) - the target, never more
+    setting("MONTH_CAP_OVERRIDES", "2026-12=6220"); s52 = G.split(DEC); q = G.moving_plan("ladder", now=DEC); q_mine = G.moving_plan("ladder", mine=True, now=DEC); setting("MONTH_CAP_OVERRIDES", ""); x52 = int(s52["free_inr"] // (s52["long_left"] * m * f["inr_s"]))
+    assert s52["free_inr"] == sp["free_inr"] - 150 and 81 < q["living_s"] < 189 and q["living_s"] == 81 + x52 == 87 and 20 < q["bought_pct"] < 40 and q["bought_pct"] == pytest.approx(100 * (27 + q["living_s"]) / 540, abs=0.06) and q_mine["living_s"] == 81      # JOB 34 Z2 (Rs 117): Rs 150 under the seed as a one-month cap (Rs 6,220) - a video still to come 81 + 6 = 87 (E3 read 81 + 44 = 125 at Rs 99), its own row the floor (81: after its own full cost nothing is free). The older figures follow, as they were written: # the old cap Rs 5,200 as a one-month cap: more than the floor, less than the target - the share still bites below the clamp (the pins of his item 379; the join: 176 -> 165 and 102 -> 93, the stranger's lines above)
     mine = G.moving_plan("ladder", mine=True, now=DEC)                                                             # the video being planned has its row already: its own floor cost comes out of what is free
-    assert mine["free_inr"] == pytest.approx(sp["free_inr"] - G.full_episode_inr(kind="ladder") * m, abs=1) and mine["living_s"] == 106 and mine["living_s"] < p["living_s"]      # the join: 106, was 116 (the stranger's lines leave less free); RUL-MOT-U1 + RUL-U1n (F1): on today's money its own row buys fewer seconds than a video still to come, and exactly these (his item 395, RULING_PR1E: cap 5350, Rs 150 more free than at 5200: (979 free - 539.49 x 1.1 own cost = 385.56) // 10.89 = 35 -> 81 + 35 = 116; at 5200 it was 102, pinned on the line above under the one-month cap 2026-12=5200; his item 379: cap 5200, so 200 more is free than under 5000): (861 free - 539.49 x 1.1 own cost = 267.56) // ((4 left + 1) x 1.1 x 1.98 = 10.89) = 24 -> 81 + 24 = 105 with one localize call a Short; 81 + 21 = 102 since F302c R10 (a Short's cost line counts PAID_MAX = 2 localize calls, Rs 4 a Short: less is free in December; the bracket's figures are those of the one-call day, not re-worked here) (was (661 - 593.44 = 67.56) // 10.89 = 6 -> 87 under cap 5000)
+    assert mine["free_inr"] == pytest.approx(sp["free_inr"] - G.full_episode_inr(kind="ladder") * m, abs=1) and mine["living_s"] == 81 and mine["living_s"] < p["living_s"]      # JOB 34 Z2 (Rs 117): 263 free - 771.11 x 1.1 own cost is under zero -> its own row is the floor, 81 (E3 read 84 at Rs 99: 828 free - 690.71 x 1.1 = 68.2, // ((4 left + 1) x 1.1 x 3.465) = 3). The older figures follow, as they were written: # the join: 106, was 116 (the stranger's lines leave less free); RUL-MOT-U1 + RUL-U1n (F1): on today's money its own row buys fewer seconds than a video still to come, and exactly these (his item 395, RULING_PR1E: cap 5350, Rs 150 more free than at 5200: (979 free - 539.49 x 1.1 own cost = 385.56) // 10.89 = 35 -> 81 + 35 = 116; at 5200 it was 102, pinned on the line above under the one-month cap 2026-12=5200; his item 379: cap 5200, so 200 more is free than under 5000): (861 free - 539.49 x 1.1 own cost = 267.56) // ((4 left + 1) x 1.1 x 1.98 = 10.89) = 24 -> 81 + 24 = 105 with one localize call a Short; 81 + 21 = 102 since F302c R10 (a Short's cost line counts PAID_MAX = 2 localize calls, Rs 4 a Short: less is free in December; the bracket's figures are those of the one-call day, not re-worked here) (was (661 - 593.44 = 67.56) // 10.89 = 6 -> 87 under cap 5000)
     real_split = G.split; mf_ = G.full_episode_inr(kind="ladder") * m; left_ = (sp["long_left"] + 0.5) * m * f["inr_s"]; monkeypatch.setattr(G, "split", lambda now=None: dict(sp, free_inr=round(mf_ + left_, 0))); a_ = G.moving_plan("ladder", mine=True, now=DEC); assert a_["living_s"] == 81 and a_["free_inr"] == pytest.approx(left_, abs=1) and G.moving_plan("ladder", now=DEC)["living_s"] > 81; monkeypatch.setattr(G, "split", real_split)      # RUL-MOT-U1: a month whose free money, after this video's own full cost, buys less than a second for each of long_left + 1 videos (and one for long_left): the floor, never more
     setting("MONTH_CAP_OVERRIDES", "2026-12=9000"); rich = G.moving_plan("ladder", now=DEC); assert rich["living_s"] == 189 and rich["bought_pct"] == 40.0      # money enough: the target, never more
     setting("MONTH_CAP_OVERRIDES", "2026-12=3500"); poor = G.moving_plan("ladder", now=DEC); assert poor["living_s"] == 81 and poor["free_inr"] <= 0      # none free: the floor, never less

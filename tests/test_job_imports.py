@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIP_IMPORTS = {"requests": ["requests", "urllib3", "certifi", "charset_normalizer", "idna"], "numpy": ["numpy"], "pillow": ["PIL"],
                "cryptography": ["cryptography", "cffi", "pycparser"], "opencv-python-headless": ["cv2"], "soundfile": ["soundfile", "cffi", "pycparser"],
                "pytest": ["pytest", "pluggy", "iniconfig", "packaging"], "pyyaml": ["yaml"], "python-docx": ["docx", "lxml", "typing_extensions"],
-               "skia-python": ["skia"]}
+               "skia-python": ["skia"], "time-machine": ["time_machine"]}
 SYSTEM = ["tzdata"]          # the system's time zones: Ubuntu has them; on Windows the tzdata package stands in for them
 LOOK = ["look", "look_armed_this_month", "look_armed_next_month"]          # the flagship not armed; armed with Part 2's slot in this month / the next
 SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may_start", "short_due", "snapshot"],
@@ -116,6 +116,9 @@ for scenario in SCEN:
         if scenario == "video_may_start":
             st.update("Episodes", "episode_id", "EPBUSY", {"status": "FAILED"})
             core.set_setting("PRODUCE_AHEAD_HOURS", "10000"); core.set_setting("OWNER_NEXT_PREMISE", "What if the Moon were twice as close?")      # the next slot in reach; his topic passes the ladder
+            from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
+            D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})      # JOB 30 E10: the row names the judge's CURRENT version, as the rehearsal's does - the door counts a pass for that version alone, and the film judge is in this code since main's merge
+            from whatifs import filmjudge as FJ_D; D._put("JUDGE-JOBS-design", FJ_D.DESIGN_FEATURE, "pass", {"form": "JOBS", "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_job_imports"})      # JOB 39: the M4 caller patch - the door also needs a passing design row beside it (filmjudge.design_ready)
         if scenario == "short_due":
             for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", "")): core.set_setting(k, v)
             from whatifs import shorts2 as SH2

@@ -719,8 +719,10 @@ def test_the_hold_card_stays_open_and_drop_kills_the_held_film(floor_on, monkeyp
     FL.hold_card("EPH2", "T", {"hold": {"family": "claude", "reason": "r"}, "view_url": ""})
     assert "The minute could not be filed for you to watch." in next(r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == "EPH2")["text"]
 
-def test_the_floors_hold_card_is_never_folded_into_an_older_card(floor_on):
+def test_the_floors_hold_card_is_never_folded_into_an_older_card(floor_on, monkeypatch):
     """(V1c finish, C1) A film held at the final check, fixed, then refused by the floor: the floor's card is its own message - never folded into the contract's."""
+    from whatifs import publish as PUB
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)      # T17 of job 26: a row is stamped delivered only when its mail went - here it went
     CON.owner_card("EPFOLD", "final", [("aliveness", "planted")], "Nothing was uploaded.")
     res = {"status": "fail", "why": "ranked beside the rejected video: x", "hold": {"family": "gemini", "reason": "r"}, "view_url": ""}
     a = FL.hold_card("EPFOLD", "T", res)
@@ -914,7 +916,9 @@ def test_review_needed_counts_from_the_day_on_a_sheet_of_old_rows(verdict_on):
     _long("EP209912020900", status="SCHEDULED", yt="ytNEW"); assert CON.review_needed("long") is True      # the first video of the new code IS reviewed
     verdict_on("OWNER_VERDICT_ON", "FALSE"); assert CON.review_needed("long") is False
 
-def test_one_ask_a_day_oldest_first_and_never_the_last_now_place(verdict_on):
+def test_one_ask_a_day_oldest_first_and_never_the_last_now_place(verdict_on, monkeypatch):
+    from whatifs import publish as PUB
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)      # T17 of job 26: the day's "act now" places count mails that went - here each went
     V = _VER(); verdict_on("OWNER_VERDICT_SINCE", _ago(days=3))
     _short("SHA", _ago(days=2), title="A pillow Short"); _short("SHMADE", _ago(days=1), state="MADE", title="never public")
     _long("EP209912030900", title="The long one", draw={"ladder": "SHA"})

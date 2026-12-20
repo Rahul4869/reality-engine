@@ -52,6 +52,9 @@ def tell_account(provider, err):
     """ONE card per provider when its balance ran out (`account_fault` "money"): what stops, the provider's recharge page (dash.recharge_urls) and what
     his silence does. A second refusal while the card is open is the same card (its key). Never raises. Returns True when the refusal was the money's."""
     try:
+        if provider == "google":                                   # ruling 9 (b): a Google billing or quota error pauses his Google credit at once (one line)
+            from whatifs.org import finance as FIN
+            if FIN.google_pause(err): _ANSWERED.discard(provider)
         if account_fault(err) != "money": return False
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
@@ -73,6 +76,10 @@ def account_ok(provider):
     Owner_Actions tab is read once a process for a provider, and again only after `tell_account` sent its card. Returns the cards closed; never raises."""
     if provider in _ANSWERED: return 0
     _ANSWERED.add(provider)
+    if provider == "google":                                       # ruling 9 (b): a Google call works - the prepaid is above 0 and the credit counts again
+        try:
+            from whatifs.org import finance as FIN; FIN.google_unpause()
+        except Exception as e: log(f"the Google credit's pause was not read: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE

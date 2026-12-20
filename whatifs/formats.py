@@ -1,6 +1,6 @@
 """Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, re, threading
+import hashlib, json, math, os, re, threading
 from whatifs.core import S, store, channel_text
 
 # TIER 3 of the contract: the show's DEVICES. A format says for each one "must" (hard, holds the video), "advisory" (judged and reported, never holds) or
@@ -339,7 +339,25 @@ SHORTS = {
           "beats": ("shock", "stage", "verdict"), "turn": ("wrong", "right"), "ending": "whole", "scenes": (30, 42), "tail": (3, 4), "stages": (5, 6),
           "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",),
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
+    # STAGE 1 D1 (DUET/STAGE1/PLAN.md): form D, the counted what-if of the named top Shorts - 45 to 75 s in 12 to 20 scenes (a shot every 1.3 to 1.9 s once
+    # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
+    "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
+          "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
+          "pace": {"explain": 0.25},      # D6: a form with a pace of its own. Its numbers are the film judge's own table, read when asked (pace() below: filmjudge.GATES - no copy is kept here); the row holds only the share of shots that explain, which that table does not
+          "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
+def pace(fmt):
+    """The pace a plan of this form is held to before any picture is paid (shortab.pace_report), {} for a form without a pace of its own. JOB 30 E2: the
+    numbers are the film judge's code gates, read from filmjudge.GATES each time they are asked - the judge measures the finished file by the same
+    table, so a plan in pace cannot be out of the judge's pace by a number typed twice - with the row's own share of explaining shots."""
+    own = (SHORTS.get(str(fmt)) or {}).get("pace")
+    if not own: return {}
+    from whatifs import filmjudge as FJ
+    g = FJ.GATES
+    return dict(own, median_s=tuple(g["median_shot_s"]), longest_s=g["longest_shot_s"][1], first_s=g["first_change_s"][1], last_s=g["last_shot_s"][1],
+                third_per_10s=g["third_rate_per_10s"][0])
+
+
 # UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first
 # second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
 # against 0 of 30 other Shorts; B - 'you/your' (or POV) in the words on screen in the first second, 10 of 30 against 4 of 30, in caption groups of 1-3
@@ -410,7 +428,23 @@ SHORT_BRIEF = {
           "'follow' or 'stay tuned'. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what it does at YOUR scale - your body, your room or your street; the wrong / right pair is the twist "
           "the viewer did not expect, before the peak; the verdict's scenes are the biggest picture of the Short, its peak. The numbers live in the labels "
           "(the hook may say one)."),
+    "D": ("FORMAT D \"THE COUNTED WHAT-IF\": ONE what-if that happens to the viewer, told along a COUNT, inside this one Short. The title says the premise as "
+          "ONE plain statement spoken to the viewer - 'you' or 'your' in it - in everyday words, and it is NEVER a question: no question mark. Name the thing "
+          "the title is about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
+          "words (about four seconds; the hook shorter), in this order: (1) condition - ONE scene: the what-if already happening to the viewer at second 0, its "
+          "sentence spoken to 'you'; that FIRST sentence says the condition AND its answer - what happens, and how it ends for you - so that a viewer who hears "
+          "nothing else knows both; the promise on top of the screen is \"IF THIS ...\" in at most six words, with 'you' or 'your' in it; (2) count - one scene "
+          "for each step of what follows, each bigger than the one before; every one carries \"label\": where the count stands - a number with its word or unit "
+          "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
+          "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
+          "put the field on no other scene; (3) ending - ONE scene, the last, with its label: where the count ends. The numbers live in the labels (the hook "
+          "may say one)."),
 }
+SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
+                  "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
+                  "him as 'the man' and say what he does and where he stands; never describe his face, his hair or his clothes (the pictures take them from his "
+                  "own sheet), and never put a second person beside him. A scene whose picture has NO person in it - the thing itself, close and bright, a cutaway "
+                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -476,10 +510,26 @@ def short_len(key):
     lo = S("SHORT_MIN_S", float); hi = S(SHORTS[key]["max_s"], float) if key in SHORTS else lo
     return lo, max(lo, hi)
 
+def word_band(key, wps=None, near=(0.9, 0.85)):
+    """(fewest, most) words a Short of this format is written in. JOB 30 E5: a form with a pace of its own (D) AIMS AT THE FILM JUDGE'S WORDS A
+    SECOND (filmjudge.GATES["words_per_s"], read when asked - no copy kept): the counts that stay inside the format's seconds at EVERY pace the
+    judge passes - its shortest length spoken at the judge's fastest, to its longest spoken at the judge's slowest (lengths that leave no such
+    count: both at the middle of the judge's band). Any other format, as before: its seconds at `wps` (SHORT_WPS when None), drawn in by `near`."""
+    lo, hi = short_len(key)
+    if pace(key):
+        from whatifs import filmjudge as FJ
+        slow, fast = (float(x) for x in FJ.GATES["words_per_s"]); a, b = int(math.ceil(lo * fast - 1e-9)), int(hi * slow + 1e-9)
+        return (a, b) if a <= b else (int(lo * (slow + fast) / 2), int(hi * (slow + fast) / 2))
+    if wps is None:
+        from whatifs.org.shortseat import _wps
+        wps = _wps()
+    return int(lo * wps * near[0]), int(hi * wps * near[1])
+
 def scenes_cells(key):
     """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
     if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
     if key == "C": return S("SHORT_SHARE_C", int), S("SHORT_MIN_S_C", float), S("SHORT_MAX_S_C", float)      # PART B C: the whole story
+    if key == "D": return S("SHORT_SHARE_D", int), S("SHORT_MIN_S_D", float), S("SHORT_MAX_S_D", float)      # STAGE 1 D1: the counted what-if
     return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
 
 WRITE_SCENES = 16            # PART B C: the most scenes the writing allowance of one Short (REPLAN_SHORT_INR) and its 1,500 answer tokens were set for (format B)
@@ -636,12 +686,12 @@ def short_brief(key, hook="", avoid=(), title=""):
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
-    from whatifs.org.shortseat import LEAD_S, _wps
+    from whatifs.org.shortseat import _wps, hook_words
     lo, hi = short_len(key); wps = _wps(); by = S("SHORT_HOOK_BY_S", float)      # UPDATE 1 U12: SHORT_WPS
-    aim = min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int))      # UPDATE2 E2: the writer is told the aim (8); the gate keeps its own limit
-    hw = min(aim, max(1, int((by * 1.15 - LEAD_S) * wps)))      # JOB 5: the words the seat's own clock lets the hook have (shortseat.script_issues)
-    house = SHORT_HOUSE.format(hook=aim, by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
-                               wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
+    wlo, whi = word_band(key, wps)                                    # JOB 30 E5: form D's writer aims at the film judge's words a second
+    hw = hook_words()      # T2 (job 26): the ONE hook number (shortseat.hook_words) - the brief, the one fix and the offline writer read it
+    house = SHORT_HOUSE.format(hook=hw, by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
+                               wlo=wlo, whi=whi, tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     if hook and hook not in short_hooks(key): hook = short_hooks(key)[0]      # THIRD PR T9 (TO-c): a hook this format's writer cannot follow (verdict_first on A, B or C
     #                                                                       = the verdict twice, two endings) never reaches its brief: the format's own hook instead
@@ -653,7 +703,10 @@ def short_brief(key, hook="", avoid=(), title=""):
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
-        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + title_text(key, title) + arch + away + "\n" + j
+        if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - a statement for a title, no verdict stamp, and which scenes show no person
+            j = (j.replace("the plain question", "the plain statement, no question mark").replace("the thing the title asks about", "the thing the title is about")
+                 .replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene"'))
+        return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
         if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
@@ -684,6 +737,27 @@ def likeness(a, b):
         w = _W3.findall(AUD.spoken(t).lower()); return {" ".join(w[i:i + 3]) for i in range(max(0, len(w) - 2))}
     x, y = sh(a), sh(b)
     return round(len(x & y) / len(x | y), 3) if x and y else 0.0
+
+_NOT_A_SUBJECT = {"the", "and", "for", "was", "were", "are", "with", "into", "from", "that", "this", "its", "then", "than", "you", "your", "what", "again"}
+
+def _subject_words(title, frame):
+    """F9: the words of a follow-up's title that its winner's title frame does not have - the follow-up's own SUBJECT."""
+    w = lambda t: set(re.findall(r"[a-z]{3,}", str(t or "").lower())) - _NOT_A_SUBJECT
+    return w(title) - w(frame)
+
+def subject_repeat(sc):
+    """F9 (19 Dec 2026; the top channels: under one fixed title frame the SUBJECT differs in every Short, 30 of 30 on three channels; YouTube's
+    reused-content rule: never the same situation again): a winner's follow-up (the code's field `subjects_used`: the winner's title first, then
+    the titles its frame already carried) needs a title with a subject of its own - a word beyond the winner's frame, and not the subject of an
+    earlier follow-up. '' = a new subject (or not a follow-up)."""
+    used = [str(u) for u in ((sc or {}).get("subjects_used") or []) if str(u).strip()]
+    if not used: return ""
+    t = str((sc or {}).get("title") or "").strip(); frame = used[0]; mine = _subject_words(t, frame)
+    if not mine: return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' names no subject beyond the winner's own ('{frame}')"
+    for u in used[1:]:
+        theirs = _subject_words(u, frame)
+        if theirs and (mine <= theirs or theirs <= mine): return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' repeats the subject of '{u}', already used in this frame"
+    return ""
 
 def short_kept_report(sc, fmt, hook="", last=()):
     """{format, roles, trial_words, alike, problems}: is the Short what its format says, and is it unlike the Shorts before it? The beats are the
@@ -726,6 +800,8 @@ def short_kept_report(sc, fmt, hook="", last=()):
     taken = [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]
     if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
+    rep = subject_repeat(sc)                                                # F9: a winner's follow-up never carries a subject already used in its frame
+    if rep: p.append(rep)
     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
 
 def short_kept_issues(sc, fmt, last=()):

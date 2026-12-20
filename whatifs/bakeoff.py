@@ -17,7 +17,7 @@ def _models():
 def run(force=False):
     if str(S("BAKEOFF_DONE") or "").strip() and not force: return {"ok": False, "why": "already done (BAKEOFF_DONE)"}
     from whatifs import media as MD, publish as PUB, notify as NT
-    fx = S("USD_INR", float) or 99.0; models = _models()
+    fx = S("USD_INR", float) or 117.0; models = _models()
     est = sum(p for _, p in models) * len(SCENES) * fx + 2
     if est > S("BAKEOFF_CAP_INR", float): return {"ok": False, "why": f"estimate Rs {est:.0f} is above BAKEOFF_CAP_INR"}
     ep = f"BK{now_utc():%Y%m%d%H%M}"; wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True); links = {}
@@ -57,7 +57,7 @@ def judge_pair(cur_id, cur_usd, new_id, new_usd):
     import base64, subprocess
     from whatifs import media as MD
     from whatifs.models import ask_vision
-    fx = S("USD_INR", float) or 99.0
+    fx = S("USD_INR", float) or 117.0
     if (cur_usd + new_usd) * len(SCENES) * fx + 2 > S("BAKEOFF_CAP_INR", float): return {"ok": False, "why": "above BAKEOFF_CAP_INR"}
     ep = f"BKA{now_utc():%Y%m%d%H%M}"; wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True); scores = {}
     for tag, (m, p) in (("cur", (cur_id, cur_usd)), ("new", (new_id, new_usd))):
