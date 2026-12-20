@@ -728,14 +728,22 @@ def _small_offer(now=None):
            + " | ".join(sm) + ".")
     return (txt if len(txt) <= SMALL_OFFER_CHARS else txt[:SMALL_OFFER_CHARS - 3].rstrip() + "...") + "\n"
 
-def write(topic, fmt, hook, ep, hist, title="", brk=False):
+def outcome_for(fmt, topic=None):
+    """JOB 38 (G3): the ONE outcome a form D Short's brief carries ("" for any other form): the least used in the channel's last 8 made Shorts
+    (formats.pick_outcome; ties in the order of formats.OUTCOMES); a winner's follow-up never takes its winner's outcome."""
+    if fmt != "D": return ""
+    rows = _rows(); recent = [r.get("outcome") for r in reversed(rows) if _made(r)][:8]
+    win = str((topic or {}).get("follow_of") or "") if (topic or {}).get("origin") == "breakout" else ""
+    return FMT.pick_outcome(recent, next((str(r.get("outcome") or "") for r in rows if win and r.get("id") == win), ""))
+
+def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
     blind jury (strong judges of two model families see every candidate); the winner gets a fix with every measured problem named - QC MEND 15 Dec: up to
     WRITE_FIX_TRIES rounds while measured problems remain, a later round taken only when valid and leaving FEWER of them."""
     from whatifs.models import ask_many, ask
     from whatifs import room2 as R2
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
-    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title)      # UPDATE 1 U7: the title arm the code chose
+    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
@@ -753,6 +761,9 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False):
             base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
                      "the same premise from a new side, never the same lines again.\n")
         base += f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""
+        if FMT.outcome_words(outcome):                                 # JOB 38 (G3): the same frame, look and narrator - never the same ending
+            won = next((str(r.get("outcome") or "") for r in _rows() if r.get("id") == topic.get("follow_of")), "")
+            base += (f"THE WINNER ended with: {FMT.outcome_words(won)}. " if FMT.outcome_words(won) else "") + f"This follow-up keeps the series frame (title frame, look, narrator) with a different ending: {FMT.outcome_words(outcome)}.\n"
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
@@ -766,6 +777,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False):
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
+        if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
@@ -858,7 +870,9 @@ def _shown(sc):
 def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
-    return dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
+    return out
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
@@ -1978,6 +1992,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": ""}
+    if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=int(float(wait.get("voice_tries") or 1)) + 1)      # the second try
     (_FIRST_VOICE.discard if wait else _FIRST_VOICE.add)(ep)         # THIRD PR T9 (TV-b): its first run - a failure of the new voice keeps it for one more try
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
@@ -1987,7 +2002,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
-                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk), measure=m_write, topic=fmt))
+                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk, outcome=rec.get("outcome") or ""), measure=m_write, topic=fmt))
             from whatifs import shorthook as SHH
             fm_ = []                                                 # JOB 34 fault 4: the free mend's tries of this Short in this run
             sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4: a text fault is mended here, before any voice

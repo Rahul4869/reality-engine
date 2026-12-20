@@ -39,6 +39,14 @@ def calibrated(form="D", status="pass", version=None):
     from whatifs import publicdoor as PD
     PD._put("JUDGE-" + form, PD.CALIBRATED, status, {"form": form, "version": PD._judge_version() if version is None else version, "mark": 6.5,
                                                     "marks": {"M5": "7/8 (8 readable)"}, "rupees": 0, "run": "test"})
+    design_proven(form, version)
+
+def design_proven(form="D", version=None):
+    """JOB 39 (the M4 caller patch): THE DESIGN ROW the design-only run writes for one form - a pass, beside the door version given (the judge's current one
+    unless one is given) and the design look's current version. publicdoor.judge_ready reads the door row AND this row (filmjudge.design_ready)."""
+    from whatifs import publicdoor as PD, filmjudge as FJ
+    PD._put(f"JUDGE-{form}-design", FJ.DESIGN_FEATURE, "pass", {"form": form, "door_version": PD._judge_version() if version is None else version,
+                                                              "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "test"})
 
 def _ascii_one_line(t): return t.isascii() and "\n" not in t and len(t) <= SK.TEXT_MOST
 
@@ -181,7 +189,7 @@ def test_an_unknown_plain_kind_fails_before_any_paid_call(monkeypatch, tmp_path,
 
 
 def test_est_inr_of_d_counts_the_plain_kind_cell(setting):
-    u = core.S("USD_INR", float); g, p = SK.KINDS["pic_google"]["bound"], SK.KINDS["pic_plain"]["bound"]
+    u = core.S("USD_INR", float); g, p = LK.MEASURED_USD["pic_google"], SK.KINDS["pic_plain"]["bound"]      # MOVED BY F5: the plan counts the Google maker at its measured mean (looks.plan_usd); the money doors keep the bound
     with FMT.short_using("D"): pl = SH.plan(SC, tl_of(SC), "D")
     made = [s for s in pl["shots"] if s.get("src") == "picture"]; free = [s for s in made if s["figure"] is False]
     assert len(made) == len(SC["beats"]) and len(free) == len(FREE)
@@ -197,6 +205,6 @@ def test_est_inr_of_d_counts_the_plain_kind_cell(setting):
     n = FMT.SHORTS["D"]["scenes"][1] + 1
     for cell in ("pic_plain", "pic_google"):
         setting("SHORT_PLAIN_KIND", cell); L0 = lines()
-        assert "pictures_plain" not in L0 and L0["pictures"]["n"] == n and L0["pictures"]["unit_inr"] == pytest.approx(max(g, SK.KINDS[cell]["bound"]) * u), (cell, L0["pictures"])
+        assert "pictures_plain" not in L0 and L0["pictures"]["n"] == n and L0["pictures"]["unit_inr"] == pytest.approx(max(g, LK.MEASURED_USD.get(cell, SK.KINDS[cell]["bound"])) * u), (cell, L0["pictures"])
     assert {l["key"] for l in CG.lines("short", fmt="A")} >= {"pictures"} and "pictures_plain" not in {l["key"] for l in CG.lines("short", fmt="A")}      # no other form's lines change
     assert lines()["pictures"]["inr"] == pytest.approx(n * g * u, abs=0.01)

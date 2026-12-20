@@ -28,8 +28,11 @@ class Ask:
 def reader(pages): return lambda u: pages[u]
 
 def baseline(urls, text=OLD):
-    """The first read of each page (no call is made), then the pages as a dict to change."""
+    """A page READ BEFORE (no call is made), then the pages as a dict to change. JOB 38 (G12a, BY DESIGN): a page's FIRST read now goes to R&D's
+    classification once, so these tests plant the page as read before - its sentence hashes on its tab - and the next read finds nothing new."""
     core.set_setting("FACTS_WATCH_URLS", ",".join(urls)); pages = {u: text for u in urls}
+    st = core.store(); rows = {r.get("url"): r for r in st.rows(FW.PAGES)}
+    for u in urls if core.S("FEATURE_WATCH_ON", bool) else (): FW._store_page(st, u, FW._sentences(text), rows, NOW); rows = {r.get("url"): r for r in st.rows(FW.PAGES)}
     assert FW.run(fetch=reader(pages)) == []; return pages
 
 def changed(urls, answer, monkeypatch):
@@ -63,11 +66,11 @@ def test_the_sentence_hashes_sit_on_their_tab_never_in_the_state_cell(monkeypatc
     Ask(monkeypatch); pages[U1] = OLD + " Delta is a brand new sentence here."; FW.run(fetch=reader(pages))
     assert len(page(U1)) == 1 and len(page(U1)[0]["hashes"].split(",")) == 4          # written over each run: still one row
 
-def test_a_first_read_makes_no_call(monkeypatch):
+def test_a_first_read_makes_one_call_with_the_pages_own_sentences(monkeypatch):      # JOB 38 (G12a, BY DESIGN): was test_a_first_read_makes_no_call - the rules already on a page reach R&D once
     ask = Ask(monkeypatch); core.set_setting("FACTS_WATCH_URLS", U1); pages = {U1: OLD, U2: OLD}
-    assert FW.run(fetch=reader(pages)) == [] and ask.calls == [] and len(page(U1)) == 1          # the row is written, nothing is asked
-    core.set_setting("FEATURE_WATCH_URLS", U2)                                       # a page that joins later is also read once first
-    assert FW.run(fetch=reader(pages)) == [] and ask.calls == [] and len(page(U2)) == 1
+    assert FW.run(fetch=reader(pages)) == [U1] and len(ask.calls) == 1 and "Alpha one" in ask.calls[0] and len(page(U1)) == 1          # classed once, then its row is written
+    core.set_setting("FEATURE_WATCH_URLS", U2); core.set_setting("FEATURES_WEEK", "")      # a page that joins later (a later week) is classed once too; U1, read before, is not
+    assert FW.run(fetch=reader(pages)) == [U2] and len(ask.calls) == 2 and U2 in ask.calls[1] and U1 not in ask.calls[1] and len(page(U2)) == 1
 
 def test_one_call_a_week_inside_d2s_cap(monkeypatch):
     ask = Ask(monkeypatch); pages = baseline([U1]); pages[U1] = OLD + " Delta is the first new sentence here."

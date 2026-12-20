@@ -18,10 +18,10 @@ def progress(now=None):
     hours, subs = 0.0, 0
     for row in y.get("rows", []) or []:
         kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l
-        if kind != "shorts": hours += mins / 60
+        if str(kind).lower() != "shorts": hours += mins / 60          # JOB 38 (G1): Google's docs list the value as SHORTS - either case is a Short
     q = _query(d(90), d(0), "engagedViews")
     if q is None: return None
-    shorts = sum(int(r[1]) for r in (q.get("rows") or []) if r[0] == "shorts")
+    shorts = sum(int(r[1]) for r in (q.get("rows") or []) if str(r[0]).lower() == "shorts")
     uploads = len([e for e in store().rows("Episodes") if e.get("yt_id") and str(e.get("slot_et", "")) >= d(90)])
     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
 

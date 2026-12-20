@@ -253,10 +253,18 @@ def judge_ready(form=None):
         if LEGACY: return True, "legacy test: no calibration row"
         return False, "the film judge is not calibrated yet" if form is None else f"the film judge is not calibrated for form {form} yet"
     r = rs[-1]
-    if str(r.get("status") or "").strip().lower() != "pass": return False, "the film judge's newest calibration did not pass"
     v, cur = str(_ev(r).get("version") or ""), _judge_version()
+    try:
+        from whatifs import filmjudge as FJ
+        design_only = FJ.door_minus_design(_ev(r))      # M4 FIX: a row that fails on M4's design part ALONE is read as the door of its version; the design look's own row then decides (design_ready, below)
+    except Exception: design_only = False
+    if str(r.get("status") or "").strip().lower() != "pass" and not design_only: return False, "the film judge's newest calibration did not pass"
     if cur and v != cur: return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only
-    return True, f"the film judge is calibrated ({v or 'no version named'})"
+    f = form or (str(r.get("episode_id") or "")[len("JUDGE-"):] or "D")          # JOB 39: asked without a form, the form of the newest row read above (as job 26 typed it), not form D
+    try: ok_d, why_d = FJ.design_ready(store().rows("Feature_Ledger"), f)      # M4 FIX: the door is the door row AND a passing design row (filmjudge.design_ready)
+    except Exception: return False, "the film judge's design look could not be checked"
+    if not ok_d: return False, why_d
+    return True, f"the film judge is calibrated ({v or 'no version named'}) and its design look is proven"
 
 
 def _judge_version():

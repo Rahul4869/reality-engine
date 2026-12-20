@@ -22,10 +22,12 @@ def _on(monkeypatch):
 def item(i, cls, what, **kw): return {"i": i, "class": cls, "what": what, "source_date": "", "claim": "", "lever": "", **kw}
 
 def classed(monkeypatch, urls, answer):
-    """A first read of each page (no call), then one new sentence on each page: the week's one call classes them with the planted answer."""
+    """Each page READ BEFORE (no call), then one new sentence on each page: the week's one call classes them with the planted answer. JOB 38 (G12a, BY
+    DESIGN): a FIRST read is classified once now, so the page is planted as read before - its sentence hashes on its tab."""
     calls = []
     monkeypatch.setattr(M, "ask", lambda key, system, prompt, **kw: calls.append(key) or {"changes": answer})
     core.set_setting("FACTS_WATCH_URLS", ",".join(urls)); pages = {u: OLD for u in urls}
+    for u in urls: FW._store_page(core.store(), u, FW._sentences(OLD), {r.get("url"): r for r in core.store().rows(FW.PAGES)}, NOW)
     assert FW.run(fetch=lambda u: pages[u]) == [] and calls == []
     for k, u in enumerate(urls): pages[u] = OLD + f" Delta {k} is a brand new sentence on page {k}."
     assert FW.run(fetch=lambda u: pages[u]) == list(urls) and calls == ["features"]

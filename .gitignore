@@ -16,6 +16,8 @@ local_sheet.json
 last_error.txt
 *.wav
 *.mp4
+# ... but the film judge's banked clips (JOB 35 P5: each is checked against whatifs/data/judge_bases/SHA256SUMS)
+!whatifs/data/judge_bases/*.mp4
 *.srt
 *.ass
 

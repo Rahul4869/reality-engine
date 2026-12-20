@@ -348,10 +348,12 @@ def test_the_cadence_makes_what_fits_spread_over_the_month_and_the_owner_is_told
 def test_a_short_whose_real_plan_the_month_cannot_pay_is_not_made_and_no_picture_is_paid(market, setting, monkeypatch):
     from tests.test_v12_short import _quiet as q2, _bench
     from whatifs import publicdoor as DOOR
-    q2(monkeypatch); _bench("What if the Moon left tonight?"); calls = []
-    monkeypatch.setattr(MD, "animate", lambda *a, **k: calls.append("clip")); real = SH.est_inr
-    monkeypatch.setattr(SH, "est_inr", lambda fmt, pl=None: real(fmt, pl) + (5000 if pl else 0))          # the plan turns out far dearer than the format's estimate
+    q2(monkeypatch); _bench("What if the Moon left tonight?"); calls = []; gate = []
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: calls.append("clip")); real = SH.est_inr; ok_real = SH._budget_ok
+    monkeypatch.setattr(SH, "est_inr", lambda fmt, pl=None: real(fmt, pl) + (G.production_room_inr() + 1 if pl else 0))      # JOB 46: the plan costs more than ALL the month's production room - refused whatever the long slots left on any calendar day (was + Rs 5,000: from 00:00 New York time on 20 Dec one Saturday was left, Rs 560 > Rs 411 kept, so the plan check rightly let it through)
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: gate.append((est, ok_real(est))) or gate[-1][1])
     r = SH.run(force=True, publish=False, now=DEC + dt.timedelta(hours=5)); assert r == {"ok": False, "skipped": "budget", "why": r["why"], "id": r["id"]} and calls == []
+    assert len(gate) == 2 and gate[0][1][0] and not gate[1][1][0] and gate[1][0] > gate[0][0] and r["why"] == gate[1][1][1], gate      # JOB 46: the first money check (the format's estimate) lets the Short through; the PLAN check stops it, and its words are the answer
     shutil.rmtree(os.path.join(core.WORK, r["id"]), ignore_errors=True)
     row = next(x for x in core.store().rows("Specials") if x["id"] == r["id"]); assert row["status"].startswith("FAILED (money:") and not SH._made(row) and SH._failed(row)
 

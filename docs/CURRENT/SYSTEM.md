@@ -364,7 +364,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Breakout_Scores | 8 | ts, episode_id, format, score, grade, weakest ... |  |
 | Obs_Pairs | 17 | id, week, ring, chan, chan_h, small ... |  |
 | Small_Watch | 15 | id, ts, ring, channel, channel_id, video_id ... |  |
-| Monitor48 | 7 | yt_id, video_key, kind, published, v24, v48 ... |  |
+| Monitor48 | 8 | yt_id, video_key, kind, published, v24, v48 ... |  |
 | Breakout_Queue | 7 | ts, video_key, status, plan, left, due ... |  |
 | Jury_Log | 7 | ts, episode_id, stage, judge, order, ranking ... |  |
 | Video_Features | 14 | ts, video_key, yt_id, format, hook, title ... |  |
@@ -1163,5 +1163,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Money for owed videos | owed_money | card | money | nothing changes; it is reported in the morning message |
-| Your Google credit | google_credit | card | money | nothing changes; it is reported in the morning message |
+| Your Google credit | google_credit | card | money | it waits on your list |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

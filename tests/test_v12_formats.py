@@ -134,7 +134,10 @@ def test_the_real_production_makes_an_episode_that_is_not_a_trial_and_holds_one_
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C"); core.set_setting("FORMAT_FORCE", "F1")
     from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
     from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
-    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]: DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_formats"})
+    from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
+    for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
+        DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_formats"})
+        DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_v12_formats"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
     slot = lambda h: (now() + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
     after = []                                                                        # the steps AFTER the writers' room: each must be made in the episode's format
     for step in ("package", "plan_shots"):

@@ -675,13 +675,27 @@ TITLE_STATEMENT = {
           "words, NO question mark and one or two key words in CAPITALS (Your shadow WALKS AWAY for a day) - no date, holiday, news story, real person or brand in it."),
 }
 
+# JOB 38 (G3): YouTube's inauthentic-content policy names templated storylines - the same situation with the same outcome. Each form D brief carries
+# ONE outcome, the least used in the channel's last 8 Shorts (ties: in this order); a winner's follow-up never takes its winner's outcome.
+OUTCOMES = ("does not survive", "survives", "a twist", "partly survives")
+OUTCOME_WORDS = {"does not survive": "you do not survive it", "survives": "you survive it", "a twist": "it ends on a twist you did not see coming",
+                 "partly survives": "you partly survive it: you make it through, but it costs you something"}
+
+def outcome_words(outcome): return OUTCOME_WORDS.get(str(outcome or ""), "")
+
+def pick_outcome(recent, avoid=""):
+    """JOB 38 (G3): the outcome least used among `recent` (the outcomes of the channel's last 8 Shorts; blanks count for none), never `avoid`;
+    ties go to the first in OUTCOMES."""
+    seen = [str(o or "") for o in recent]
+    return min((seen.count(o), i, o) for i, o in enumerate(OUTCOMES) if o != avoid)[2]
+
 def title_text(key, form=""):
     """UPDATE 1 U7: the format's brief with its title sentence in `form` (statement = TITLE_STATEMENT's; anything else = the brief as it is)."""
     b = SHORT_BRIEF[key]
     if form == "statement" and key in TITLE_STATEMENT: b = b.replace(*TITLE_STATEMENT[key])
     return b
 
-def short_brief(key, hook="", avoid=(), title=""):
+def short_brief(key, hook="", avoid=(), title="", outcome=""):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
@@ -698,6 +712,7 @@ def short_brief(key, hook="", avoid=(), title=""):
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook) or SHORT_OPENINGS.get(hook, '')}." if hook else ""      # UPDATE 1 U6: a Short's own kind
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
+    if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. The first sentence says this ending and the ending scene shows it."      # JOB 38 (G3)
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
@@ -737,6 +752,27 @@ def likeness(a, b):
         w = _W3.findall(AUD.spoken(t).lower()); return {" ".join(w[i:i + 3]) for i in range(max(0, len(w) - 2))}
     x, y = sh(a), sh(b)
     return round(len(x & y) / len(x | y), 3) if x and y else 0.0
+
+_NOT_A_SUBJECT = {"the", "and", "for", "was", "were", "are", "with", "into", "from", "that", "this", "its", "then", "than", "you", "your", "what", "again"}
+
+def _subject_words(title, frame):
+    """F9: the words of a follow-up's title that its winner's title frame does not have - the follow-up's own SUBJECT."""
+    w = lambda t: set(re.findall(r"[a-z]{3,}", str(t or "").lower())) - _NOT_A_SUBJECT
+    return w(title) - w(frame)
+
+def subject_repeat(sc):
+    """F9 (19 Dec 2026; the top channels: under one fixed title frame the SUBJECT differs in every Short, 30 of 30 on three channels; YouTube's
+    reused-content rule: never the same situation again): a winner's follow-up (the code's field `subjects_used`: the winner's title first, then
+    the titles its frame already carried) needs a title with a subject of its own - a word beyond the winner's frame, and not the subject of an
+    earlier follow-up. '' = a new subject (or not a follow-up)."""
+    used = [str(u) for u in ((sc or {}).get("subjects_used") or []) if str(u).strip()]
+    if not used: return ""
+    t = str((sc or {}).get("title") or "").strip(); frame = used[0]; mine = _subject_words(t, frame)
+    if not mine: return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' names no subject beyond the winner's own ('{frame}')"
+    for u in used[1:]:
+        theirs = _subject_words(u, frame)
+        if theirs and (mine <= theirs or theirs <= mine): return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' repeats the subject of '{u}', already used in this frame"
+    return ""
 
 def short_kept_report(sc, fmt, hook="", last=()):
     """{format, roles, trial_words, alike, problems}: is the Short what its format says, and is it unlike the Shorts before it? The beats are the
@@ -779,6 +815,8 @@ def short_kept_report(sc, fmt, hook="", last=()):
     taken = [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]
     if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
+    rep = subject_repeat(sc)                                                # F9: a winner's follow-up never carries a subject already used in its frame
+    if rep: p.append(rep)
     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
 
 def short_kept_issues(sc, fmt, last=()):

@@ -168,7 +168,7 @@ def run(fetch=None):
         if feat:
             sents = _sentences(txt); sents = sents[:MAX_SENTENCES]
             old_hashes = {x for x in str((rows.get(url) or {}).get("hashes") or "").split(",") if x}
-            fresh = [s for s in sents if _h8(s) not in old_hashes][:MAX_FRESH] if old_hashes else []       # K2
+            fresh = [s for s in sents if _h8(s) not in old_hashes][:MAX_FRESH] if old_hashes else sents[:MAX_FRESH]       # K2; JOB 38 (G12a): a FIRST read (no baseline) goes to R&D's classification once - the rules already on the page
             pages[url] = sents
             if fresh: changes.append({"url": url, "sentences": fresh})
             else: _store_page(st, url, sents, rows, now)
@@ -183,7 +183,7 @@ def run(fetch=None):
             NT.send("watch_blind", f"A watched page could not be read twice: it may have moved: <a href='{url}'>{url}</a>.", [("Discuss", "DISCUSS facts")], tier="week",
                     default="it is tried again next week", expires_h=24 * 7, dedupe_key=f"facts_blind|{url}|{now_utc():%G-W%V}")
         for url in changed:
-            NT.send("platform_change", f"A platform page changed: <a href='{url}'>{url}</a>. Ask the build chat (or the dashboard chat) to read it and say whether anything must change.",
+            NT.send("platform_change", f"A platform page changed: <a href='{url}'>{url}</a>. Your feature watch is switched off, so nothing reads it now; switched on, R&D reads the page and files an action by itself.",      # JOB 38 (G12c, item 630): never a Claude chat
                     [("Discuss", "DISCUSS facts"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"facts|{url}|{now_utc():%G-W%V}")
     if done is not None: return done      # FEATURE_WATCH_ON: the classed pages (the watch_blind cards, if any, went above)
     log(f"facts watch: {len(state)} page(s) checked, {len(changed)} changed"); return changed

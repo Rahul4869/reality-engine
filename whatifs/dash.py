@@ -235,27 +235,29 @@ def _judge_line():
     never disagree): ready = 'checked on <his day>' with the row's own two numbers; anything else = 'not yet trusted' with the plain reason (not
     checked yet, the check did not pass, the judge changed since its check, a pass that left no numbers) and what that means for him. '' while
     stage 1 is off (STAGE1_FORM_D_ON) and when the record cannot be read just now (no claim either way). Never a number that is not on the row; the
-    row's own codes never reach his page. JOB 34 Z5 (the desk on 19 Dec 2026; the door of job 33 is M1, M2, M3, M4, M6 and M7): the two numbers are
-    THE DOOR's - M7, the tops above the known flops. PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's
-    own evidence key "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it."""
+    row's own codes never reach his page. JOB 36 item 3 (c) (JOB 35's mend 1; job 35 took M7 from the door to picking, and a set sized without
+    picking's looks writes M7 "0/48"): the two numbers are THE DOOR's - M6, the pairs of our rejected films beside the pro that went to the pro, read only in the pairwise mark's
+    own words ("k/n pairs to the pro"). PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's own evidence key
+    "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it. Main's judge fix (PR #27, merged
+    by JOB 36): a pair seen in both orders is ONE decision, and M6 reads "k/n pairs to the pro, x to ours, a/b orders agree" - the line says k of n pairs."""
     if not S("STAGE1_FORM_D_ON", bool): return ""
     from whatifs import publicdoor as PD
     try:
         rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (PD.STAGE, PD.CALIBRATED, "JUDGE-" + JUDGE_FORM)]
-        ready = bool(rows) and PD.judge_ready(JUDGE_FORM)[0]
+        ready, why_r = PD.judge_ready(JUDGE_FORM) if rows else (False, "")
     except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
     not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
     if not rows: return not_yet.format("it has not been checked yet")
     r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
-    if str(r.get("status") or "").strip().lower() != "pass": return not_yet.format(f"its check on {day} did not pass")
-    if not ready: return not_yet.format(f"the judge has changed since its check on {day}")
+    if str(r.get("status") or "").strip().lower() != "pass" and not ready: return not_yet.format(f"its check on {day} did not pass")      # JOB 39 (the M4 caller patch): a row that failed on M4's design part alone is the door, once its design row passed (publicdoor.judge_ready)
+    if not ready: return not_yet.format(why_r if "design look" in why_r else f"the judge has changed since its check on {day}")      # JOB 39: the design look's own reason (not proven yet, its proof failed, or changed since it), in its own plain words
     try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
     except (ValueError, AttributeError): ev, marks = {}, {}
     num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")
-    m = num("M7")                                                                  # THE DOOR's own number (job 33): the tops above the known flops
+    m = re.match(r"\s*(\d+)/(\d+) pairs to the pro", str(marks.get("M6") or "") if isinstance(marks, dict) else "")      # THE DOOR's own number (JOB 36 item 3 c): the pro chosen beside our rejected films - never M7, which is picking's since job 35
     if not m: return not_yet.format(f"its check on {day} left no numbers to read")
-    line = f"Film judge: checked on {day}: it placed the top Shorts above the known flops in {m.group(1)} of {m.group(2)} comparisons and failed every film of ours you turned down."
+    line = f"Film judge: checked on {day}: beside our rejected films it chose the pro Short in {m.group(1)} of {m.group(2)} pairs, each pair seen in both orders, and it failed every film of ours you turned down."
     p = num("M5") if ev.get("picking") == "pass" else None                         # picking is claimed only on the row's own word, with the row's own numbers
     return line + (f" It also ranked {p.group(1)} of {p.group(2)} top Shorts above the weaker Shorts of their own channels." if p else "")
 

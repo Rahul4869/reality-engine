@@ -10,6 +10,12 @@ on:
         required: true
         default: D
         type: string
+      mode:
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written"
+        required: false
+        default: door
+        type: choice
+        options: [door, design]
 permissions:
   contents: read
 jobs:
@@ -37,6 +43,7 @@ jobs:
       CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       JUDGE_FORM: ${{ inputs.form }}
+      JUDGE_MODE: ${{ inputs.mode }}
     steps:
       - name: The judge's clock starts (it starts no look 100 minutes after this, inside the job's 120)
         run: echo "JUDGE_T0=$(date +%s)" >> "$GITHUB_ENV"
@@ -58,4 +65,4 @@ jobs:
         continue-on-error: true
         run: python -m whatifs.topicgate calibrate
       - name: Calibrate the film judge
-        run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM"
+        run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"
