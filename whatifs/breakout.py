@@ -135,16 +135,36 @@ def apv_min(fmt):
 
 def retention_gate(yt_id, published, fmt):
     """UPDATE 1 U8 (revised, 13 Dec - a follow-up spends his money, so views alone never order one): (passes, plain words). Readable from YouTube
-    Analytics: the engaged share at least WINNER_ENGAGED_MIN and the average percentage viewed at least apv_min(fmt). Not readable yet: passes, and
-    the words say "retention not read" (views and the multiple decide). Both cells at 0: no gate, no words."""
+    Analytics: the engaged share at least WINNER_ENGAGED_MIN and the average percentage viewed at least apv_min(fmt). JOB 38 (G2): not readable yet
+    -> (None, "waiting for Analytics ...") - no winner and no paid follow-up before its numbers exist (`monitor` reads it again). Both cells at 0:
+    no gate, no words."""
     emin, amin = S("WINNER_ENGAGED_MIN", float), apv_min(fmt)
     if emin <= 0 and amin <= 0: return True, ""
     from whatifs import publish as PUB
     eng, apv = PUB.yt_retention(yt_id, str(published or "")[:10])
-    if eng is None or apv is None: return True, "retention not read"
+    if eng is None or apv is None: return None, "waiting for Analytics: YouTube has not read its retention yet (it runs 48 to 72 hours late); read again on the next run"
     if emin > 0 and eng < emin: return False, f"not followed: only {eng * 100:.0f}% of its viewers chose to keep watching (a follow-up needs {emin * 100:.0f}%)"
     if amin > 0 and apv < amin: return False, f"not followed: viewers watched {apv:.0f}% of it on average (a follow-up needs {amin:.0f}%)"
     return True, f"engaged {eng * 100:.0f}%, watched {apv:.0f}% on average"
+
+ANALYTICS_WAIT_H = 72          # JOB 38 (G2): a Short over the views line waits for YouTube Analytics this long after it went up, then is not followed
+
+def analytics_verdict(yt_id, published, fmt, hist, age_h, mark_h):
+    """JOB 38 (G2): ("order" | "wait" | "no", plain words) for a Short whose public views already cleared the winner line. Public viewCount counts
+    replays and loops, so a paid follow-up needs YouTube Analytics: the retention gate (APV at least apv_min(fmt), WINNER_APV_MIN = 70 for A and B)
+    AND its engagedViews (loops and replays left out) over the same winner line. Not read yet: "wait" up to ANALYTICS_WAIT_H after it went up."""
+    ok, why = retention_gate(yt_id, published, fmt)
+    if ok is False: return "no", why
+    if ok and not why: return "order", ""                                          # both cells at 0: no gate (the owner switched it off)
+    if ok:
+        from whatifs import publish as PUB
+        eng = PUB.yt_engaged(yt_id, str(published or "")[:10])
+        if eng is None: ok, why = None, "waiting for Analytics: its engaged views are not read yet; read again on the next run"
+        elif not short_winner(float(eng), hist)[0]:
+            return "no", f"not followed: {int(eng)} engaged views at the {mark_h}-hour mark (loops and replays left out) - under the winner line"
+        else: return "order", why
+    if age_h > ANALYTICS_WAIT_H: return "no", f"not followed: YouTube Analytics had not read it {ANALYTICS_WAIT_H} hours after it went up"
+    return "wait", why
 
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
@@ -168,13 +188,15 @@ def monitor(now=None):
         age_h = (now - parse_iso(pub)).total_seconds() / 3600
         col = "v24" if age_h < S("BREAKOUT_WINDOW_H", float) else "v48"
         row = rows.get(y) or {"yt_id": y, "video_key": key, "kind": kind, "published": pub}
-        if row.get(col) not in (None, ""): continue
+        again = kind == "short" and row.get("wait") == col and row.get(col) not in (None, "")      # JOB 38 (G2): a Short waiting for Analytics is read again
+        if row.get(col) not in (None, "") and not again: continue
         if age_h < 24: continue
-        if y not in views: continue                               # THE ONE PR R3 (Duet 21E): a read that did not return this id writes NOTHING - the cell
+        if not again:
+            if y not in views: continue                           # THE ONE PR R3 (Duet 21E): a read that did not return this id writes NOTHING - the cell
                                                                   # stays empty and is read at the next tick (a refused read was written as 0 views and drove cold start)
-        row[col] = views[y]; row["updated"] = iso(now)
-        if y in rows: st.update("Monitor48", "yt_id", y, row)
-        else: st.append("Monitor48", [row]); rows[y] = row
+            row[col] = views[y]; row["updated"] = iso(now)
+            if y in rows: st.update("Monitor48", "yt_id", y, row)
+            else: st.append("Monitor48", [row]); rows[y] = row
         if kind == "short":                                       # v12 V2c-b: the fast clock of the ladder - judged at BOTH marks, against the same mark
             from whatifs import ladder as LAD
             if not LAD.row(key): continue                             # only a standalone Short has a topic to follow up (never a cut-down reel)
@@ -184,8 +206,12 @@ def monitor(now=None):
             lr = LAD.row(key) or {}; why = ""
             if not hit and base and float(row[col]) >= S("SHORTS_BREAKOUT_X", float) * base:      # UPDATE 1 U8 (revised): a near winner held back by the floor says so
                 why = f"not followed: {int(float(row[col]))} views at the {24 if col == 'v24' else 48}-hour mark, under the {S('WINNER_FLOOR_VIEWS', float):,.0f} a follow-up needs"
+            wait = ""
             if hit:
-                hit, why = retention_gate(y, pub, lr.get("format"))
+                verdict, why = analytics_verdict(y, pub, lr.get("format"), hist, age_h, 24 if col == "v24" else 48)
+                hit, wait = verdict == "order", (col if verdict == "wait" else "")
+            if str(row.get("wait") or "") != wait:
+                row["wait"] = wait; st.update("Monitor48", "yt_id", y, {"wait": wait})
             if hit:
                 found.append({"key": key, "yt_id": y, "views": float(row[col]), "base": base, "kind": kind, "mark": 24 if col == "v24" else 48})
                 LAD.order_followup(key, y, float(row[col]), base, 24 if col == "v24" else 48, now)

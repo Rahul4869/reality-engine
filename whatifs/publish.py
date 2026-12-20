@@ -464,6 +464,17 @@ def yt_retention(vid, start_date):
         return round(float(rows[0][1]) / float(rows[0][0]), 3), round(float(rows[0][2]), 1)
     except Exception as e: log(f"retention unavailable for {vid}: {e}", "WARN"); return None, None
 
+def yt_engaged(vid, start_date):
+    """JOB 38 (G2): the engaged views of one video since start_date - YouTube Analytics engagedViews, which leaves out the replays and loops the
+    public viewCount counts. None when not readable yet (Analytics runs 48 to 72 hours late), offline, refused, or on any fault - never 0."""
+    if FAKE: return None
+    try:
+        p = {"ids": "channel==MINE", "startDate": start_date, "endDate": now_utc().strftime("%Y-%m-%d"), "metrics": "engagedViews", "filters": f"video=={vid}"}
+        rows = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json().get("rows") or []
+        if not rows or not rows[0] or rows[0][0] is None: return None
+        return int(float(rows[0][0]))
+    except Exception as e: log(f"engaged views unavailable for {vid}: {e}", "WARN"); return None
+
 def yt_read(vid):
     """v12 V2c-b2: what YouTube itself says about an upload, flattened to the rows of the release sheet ({} when it cannot be read). ONE videos.list
     call (1 quota unit). 'ai' is None when YouTube leaves the field out (it often does); 'processed' = processing has succeeded - only then may a
