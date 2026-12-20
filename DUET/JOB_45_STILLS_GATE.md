@@ -21,9 +21,10 @@ DONE:
    every shot where it appears; DELIBERATE INSERTS (diagrams, thermal or camera views, graphics, a stand-in) are allowed - the
    look NAMES them, never fails them. Put this rule in _stills_eye's question (shorts2.py) and in stillsproof.py's question.
    POSITIVES = yFdXrZv39fs (the man's face and hair redrawn shot to shot) and the design plants whose figure changes.
-   NEGATIVES = the tops whose figure stays the same: 9_WNQtFkz3U, hzKoTQZznos, and each of the F52q.., yqHU.., YM9.. tops of
-   filmjudge's design set that the desk's dense re-check confirms (a list constant in stillsproof.py, commented with that).
-   SCORED BUT NOT REQUIRED = -zkLyHzl030 (small object models change) and T2IXHs8UKd0 (same outfit, face sharper in close-ups).
+   NEGATIVES (SETTLED 20 Dec by the dense Rs 0 re-check) = 9_WNQtFkz3U, hzKoTQZznos, F52q3YmVZMg, YM9hir6xUbQ (a list
+   constant in stillsproof.py).
+   SCORED BUT NOT REQUIRED = -zkLyHzl030 (small object models change), T2IXHs8UKd0 (same outfit, face sharper in close-ups),
+   yqHUi3iHDEA (no figure, so it does not test the rule).
    PASS = every positive flagged on both passes AND 0 negatives flagged, with at least 3 negatives on the list (fewer: the run
    refuses to start and says why). Bound in code: cell
    STILLS_PROOF_MOST_INR ("25"), on the line right after SHORT_STILLS_LOOK_ON in core.py; the run starts only on a room that covers
