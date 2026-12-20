@@ -97,7 +97,7 @@ DESIGN_QUESTION = ('You are a stranger watching ONE vertical Short on a phone. T
                    'If no thing is seen in more than one shot, the answer is no. Answer ONLY with this JSON: {"design_changes": "yes|no", "why": "<one short sentence naming the thing and what changed>"}')
 DESIGN_FEATURE = "judge_design_calibrated"      # THE DESIGN ROW: Feature_Ledger, stage public_door, episode_id JUDGE-<form>-design - a feature of its own, so the door row's own reader never takes it for the door's
 DESIGN_BAR = {"design_top": (1, 1), "plants": (2, 3), "clean_yes": 0, "clean_no": (6, 6)}      # TYPED BEFORE ANY LOOK (the PR body of the M4 fix): the changed-design top settled "yes", at least 2 of 3 design plants settled "yes", 0 of 6 clean tops settled "yes" - and a void look counts against: a clean top counts only as a settled "no"
-DESIGN_MOST_INR = 100.0      # the design run's own bound through the money door (the set is priced at most Rs 82.44): never the whole door's CALIB_MOST_INR
+DESIGN_MOST_INR = 150.0      # the design run's own bound through the money door (the set is priced at most Rs 82.44; 20 Dec: was Rs 100 - one look of Rs 11.45, its whole thinking budget, ended run 50555291740 after 6 looks): never the whole door's CALIB_MOST_INR
 # the 3 design plants, each from our own banked clips (BASES_DIR): (kind, clip, clip). 'splice' = shot 1 from the first clip, shot 2 from the second, and so on - the same thing drawn two ways; 'hue' = the first clip
 # again, every second shot with its colours turned DESIGN_HUE degrees (a thing whose colours change). heygen v1 and h3turbo v1 are, to the eye, one picture: that pair shows no change and is no plant.
 DESIGN_PLANTS = (("splice", "base_heygen_v1", "base_heygen_v2"), ("splice", "base_h3turbo_v1", "base_heygen_v2"), ("hue", "base_heygen_v1", "base_heygen_v1"))
@@ -1039,6 +1039,12 @@ def calibrate_design(form="D", work=None):
         log(f"film judge: the design run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the design run broke (the reason is in the run log)")
         return _tell_design(_stop_design(form, f"the run broke: {type(e).__name__}", tally["spent"]), tally["calls"])
 
+def _design_look_line(n, who, what, a, c):
+    """The private line of ONE design look, written the moment it comes in, on either road (20 Dec: a stop that follows a look no longer throws the answers bought away): its number, whose look it was, the
+    pass, the answer (KEPT_WHY characters of its reason) or why it is void, and what it cost. The public log gets a fixed text with none of this."""
+    said = f"void ({_VOID['why'] or 'no answer'})" if a is None else f"{'yes' if a['design_changes'] else 'no'} ({' '.join(scrub(str(a.get('why') or '')).split())[:KEPT_WHY]})"
+    return f"film judge: kept design look {n} ({who}, {what}): {said}; Rs {c:.2f}"
+
 def _design_paid(form, js, tops, dtops, clips, work, most, tally):
     """The paid part of calibrate_design (after the free stops and the money door). Returns THE DESIGN ROW. The two money stops are the door's own (_paid_run's ask), kept word for word."""
     from whatifs import stranger as ST
@@ -1050,9 +1056,10 @@ def _design_paid(form, js, tops, dtops, clips, work, most, tally):
     class _Time(Exception): pass
     class _Unread(Exception): pass
     unread = 0
-    def ask(src, secs, what):
+    def ask(src, secs, what, who):
         """One look. Before EVERY paid call (a second try too): the money so far + the most one more call can cost (_worst_inr, or the dearest call so far if that was more) stays within the bound
-        (most), else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed: it counts _worst_inr, the safe side, before the one more try is weighed."""
+        (most), else the run stops before it. A look 'lost' (a timeout, a dropped connection) may still be billed: it counts _worst_inr, the safe side, before the one more try is weighed.
+        Every look that comes in is kept at once in the private run log (_design_look_line), before any stop below can end the run."""
         nonlocal spent, calls, dearest, unread
         for _try in (0, 1):          # one more try, and only one, of a look that failed on the way (_transport); any other void stands
             if spent + max(_worst_inr(secs), dearest) > most:
@@ -1062,6 +1069,7 @@ def _design_paid(form, js, tops, dtops, clips, work, most, tally):
             _VOID["why"] = ""; a = design_look(src, secs); c = _spent_inr()
             if a is None and _VOID["why"] == "lost": c = max(c, _worst_inr(secs))          # what models._gemini booked (its text in) is inside the worst case
             spent += c; calls += 1; dearest = max(dearest, c); tally["spent"] = spent; tally["calls"] = calls
+            log(_design_look_line(calls, who, what, a, c), public="film judge: a design look is kept (in the run log)")
             if a is not None or _VOID["why"] not in ("transport", "lost"): break
         unread = 0 if a is not None else unread + (_VOID["why"] == "unread")
         if unread >= UNREAD_STOP: raise _Unread()          # Google DID read the road - it is our reading of its answers that fails
@@ -1087,12 +1095,13 @@ def _design_paid(form, js, tops, dtops, clips, work, most, tally):
         public="film judge: the design set is sized (its figures are in the run log)")
     plan_calls = plan["singles"] + plan["thirds"]          # the third looks are priced inside the bound from the first look on
     try:
-        runs = [{"addr": {i: ask(address(i), secs, f"pass {p + 1}, the tops") for i, secs in films.items()},
-                 "plants": {i: ask(pth, plen[i], f"pass {p + 1}, the plants") for i, (_k, pth) in enumerate(plants)}} for p in (0, 1)]          # the whole first pass before any of the second
+        who_of = lambda i: ("the changed design " if i in {t["id"] for t in dtops} else "a clean top ") + i          # the film's id: the private log only
+        runs = [{"addr": {i: ask(address(i), secs, f"pass {p + 1}, the tops", who_of(i)) for i, secs in films.items()},
+                 "plants": {i: ask(pth, plen[i], f"pass {p + 1}, the plants", f"plant {i} ({plants[i][0]})") for i, (_k, pth) in enumerate(plants)}} for p in (0, 1)]          # the whole first pass before any of the second
         ls_of = {i: [runs[0]["addr"][i], runs[1]["addr"][i]] for i in films}; pl_of = {i: [runs[0]["plants"][i], runs[1]["plants"][i]] for i in range(len(plants))}
-        third = [(ls_of[i], address(i), films[i]) for i in films if third_due(ls_of[i], THIRD_FIELDS["design"])] + [(pl_of[i], plants[i][1], plen[i]) for i in pl_of if third_due(pl_of[i], THIRD_FIELDS["design"])]
+        third = [(ls_of[i], address(i), films[i], who_of(i)) for i in films if third_due(ls_of[i], THIRD_FIELDS["design"])] + [(pl_of[i], plants[i][1], plen[i], f"plant {i} ({plants[i][0]})") for i in pl_of if third_due(pl_of[i], THIRD_FIELDS["design"])]
         plan_calls = calls + len(third)          # what is left to buy is known now: the plan is no longer the most
-        for ls, src, secs in third: ls.append(ask(src, secs, "the third looks"))
+        for ls, src, secs, who in third: ls.append(ask(src, secs, "the third looks", who))
     except _Money as why: return _stop_design(form, f"money: {why} ({calls} looks made)", spent)
     except _Time as why: return _stop_design(form, f"time: the job's {CLOCK_STOP_S // 60} minutes are up - {why} ({calls} looks made)", spent)
     except _Unread: return _stop_design(form, f"the answers cannot be read ({UNREAD_STOP} in a row)", spent)

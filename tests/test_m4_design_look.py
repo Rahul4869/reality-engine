@@ -243,3 +243,46 @@ def test_the_entry_runs_the_design_run_for_mode_design_and_the_whole_door_for_an
     seen = []; monkeypatch.setattr(FJ, "calibrate_design", lambda form="D", **k: seen.append(("design", form)) or {"status": "pass"}); monkeypatch.setattr(FJ, "calibrate", lambda form="D", **k: seen.append(("door", form)) or {"status": "pass"})
     FJ._cli(["x", "calibrate", "D", "design"]); FJ._cli(["x", "calibrate", "D", "door"]); FJ._cli(["x", "calibrate", "D"]); FJ._cli(["x", "calibrate"])
     assert seen == [("design", "D"), ("door", "D"), ("door", "D"), ("door", "D")]
+
+# ---- 9. THE BOUND OF 150 AND THE KEPT LINE OF EVERY LOOK (20 Dec: run 50555291740 stopped on one look of Rs 11.45 and kept no answer) ----------------------
+DESIGN_VERSION = "0512541607ad"          # design_version() as run 50555291740 was made under: the model of the run-2 row, the set as banked
+
+def test_neither_version_moved_when_the_bound_and_the_kept_lines_came():
+    assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # the bound and the log lines are outside both hashes
+
+def test_the_design_bound_is_150_over_the_same_priced_set():
+    assert FJ.DESIGN_MOST_INR == 150.0
+    look, spare = FJ._look_inr(), FJ._worst_inr(FJ.LONG_SECONDS); plan = FJ.size_design(FJ.DESIGN_MOST_INR, look, spare, tops=6, design=1, plants=3)
+    assert (plan["singles"], plan["thirds"]) == (20, 10) and plan["priced"] + spare <= 82.44 + 1e-6 and FJ.DESIGN_MOST_INR < FJ.CALIB_MOST_INR          # only the room for a dear look grew
+
+PUBLIC_LOOK = "film judge: a design look is kept (in the run log)"
+
+def _seen_logs(monkeypatch):
+    seen = []; monkeypatch.setattr(FJ, "log", lambda m, level="INFO", episode=None, public=None: seen.append((m, public))); return seen
+
+def look_lines(seen): return [(m, p) for m, p in seen if m.startswith("film judge: kept design look ")]
+
+def test_every_design_look_is_kept_in_the_private_log_the_moment_it_comes_in(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); row = rig.run(); lines = look_lines(seen)
+    assert row["status"] == "pass" and rig.n == 20 and len(lines) == 20, (len(lines), rig.n)
+    assert [m.split(" (")[0] for m, _ in lines] == [f"film judge: kept design look {n}" for n in range(1, 21)]
+    assert f"(a clean top {TOPS[0]}, pass 1, the tops): no (the same van); Rs 0.00" in lines[0][0] and f"(the changed design {DT}, pass 1, the tops): yes (the van changes colour)" in lines[6][0]
+    assert "(plant 0 (splice), pass 1, the plants)" in lines[7][0] and "(plant 2 (hue), pass 2, the plants)" in lines[19][0]
+    assert {p for _, p in lines} == {PUBLIC_LOOK}          # the Actions log is public: no answer, no id, no figure
+    assert not [m for m, p in seen if p and ("van" in p or DT in p or TOPS[0] in p)]
+
+def test_a_stop_after_a_look_does_not_throw_the_bought_answers_away(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); rig.cost = 40.0; row = rig.run(); ev = ev_of(row); lines = look_lines(seen)
+    assert row["status"] == "fail" and "the measured price of 3 calls" in ev["why"] and rig.n == 3 and len(lines) == 3, (ev, rig.n)          # the stop of run 50555291740, in small
+    assert all("no (the same van); Rs 40.00" in m for m, _ in lines) and [TOPS[0], TOPS[1], TOPS[2]] == [m.split("a clean top ")[1].split(",")[0] for m, _ in lines]
+
+def test_void_looks_are_kept_too_and_so_is_each_try_of_a_lost_look(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); rig.script.update({TOPS[0]: lambda r: None, TOPS[1]: lambda r: None, TOPS[2]: lambda r: None})
+    row = rig.run(); lines = look_lines(seen)
+    assert ev_of(row)["why"].startswith("void") and rig.n == 3 and len(lines) == 3 and all("void (no answer); Rs " in m for m, _ in lines), lines
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); door(); rig2 = DRig(monkeypatch, tmp_path / "two", with_door=False); real = rig2.look
+    def lost_once(src, seconds=None, episode=None):
+        if rig2.key(src) == TOPS[0] and not rig2.calls.get(TOPS[0]): rig2.calls[TOPS[0]] = 1; rig2.n += 1; FJ._VOID["why"] = "transport"; return None
+        return real(src, seconds, episode)
+    monkeypatch.setattr(FJ, "design_look", lost_once); row = rig2.run(); lines = look_lines(seen)
+    assert row["status"] == "pass" and len(lines) == rig2.n == 21 and "void (transport)" in lines[0][0] and TOPS[0] in lines[1][0] and "no (the same van)" in lines[1][0], (row["status"], len(lines), rig2.n)
