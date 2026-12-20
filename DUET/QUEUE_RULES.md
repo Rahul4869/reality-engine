@@ -11,3 +11,8 @@ its START CONDITION, its BRANCH and its FILES. If the start condition is not met
 - The least change that meets the done line; 3 tries a fault, then write it in the report and stop.
 - End: DUET/REPORT_JOB_NN.md on your branch (each commit, each test red/green, what is left and why), push, then open ONE pull
   request to main titled as your job says. Do not merge.
+- ADDED 20 Dec: Tasks run on Opus (Job 40's report); each job's USD stop is for Opus. docs/CURRENT/ is GENERATED: never hand-edit
+  it. Before your "ABOUT TO MERGE": merge origin/main into your branch, run python tools/gen_docs.py, commit what it changes, run
+  the whole suite again, push. Merge order of the stage 2 PRs: #32 (job 40), then job 41's, then job 42's.
+- His standing yes (item 936): a Task may install the repo's test packages inside its own workspace and run the full suite.
+  Unchanged: no keys, no money spent, no merge, nothing on the live channel.
