@@ -675,13 +675,27 @@ TITLE_STATEMENT = {
           "words, NO question mark and one or two key words in CAPITALS (Your shadow WALKS AWAY for a day) - no date, holiday, news story, real person or brand in it."),
 }
 
+# JOB 38 (G3): YouTube's inauthentic-content policy names templated storylines - the same situation with the same outcome. Each form D brief carries
+# ONE outcome, the least used in the channel's last 8 Shorts (ties: in this order); a winner's follow-up never takes its winner's outcome.
+OUTCOMES = ("does not survive", "survives", "a twist", "partly survives")
+OUTCOME_WORDS = {"does not survive": "you do not survive it", "survives": "you survive it", "a twist": "it ends on a twist you did not see coming",
+                 "partly survives": "you partly survive it: you make it through, but it costs you something"}
+
+def outcome_words(outcome): return OUTCOME_WORDS.get(str(outcome or ""), "")
+
+def pick_outcome(recent, avoid=""):
+    """JOB 38 (G3): the outcome least used among `recent` (the outcomes of the channel's last 8 Shorts; blanks count for none), never `avoid`;
+    ties go to the first in OUTCOMES."""
+    seen = [str(o or "") for o in recent]
+    return min((seen.count(o), i, o) for i, o in enumerate(OUTCOMES) if o != avoid)[2]
+
 def title_text(key, form=""):
     """UPDATE 1 U7: the format's brief with its title sentence in `form` (statement = TITLE_STATEMENT's; anything else = the brief as it is)."""
     b = SHORT_BRIEF[key]
     if form == "statement" and key in TITLE_STATEMENT: b = b.replace(*TITLE_STATEMENT[key])
     return b
 
-def short_brief(key, hook="", avoid=(), title=""):
+def short_brief(key, hook="", avoid=(), title="", outcome=""):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
@@ -698,6 +712,7 @@ def short_brief(key, hook="", avoid=(), title=""):
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook) or SHORT_OPENINGS.get(hook, '')}." if hook else ""      # UPDATE 1 U6: a Short's own kind
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
+    if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. The first sentence says this ending and the ending scene shows it."      # JOB 38 (G3)
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)

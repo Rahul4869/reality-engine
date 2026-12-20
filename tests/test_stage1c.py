@@ -84,3 +84,60 @@ def test_2_analytics_still_unread_after_72_hours_ends_the_wait_with_no_follow_up
     assert _mon("yt_SHW")["wait"] == "v48" and _orders() == []
     BK.monitor(now + dt.timedelta(hours=48))                                                # 73 hours after it went up
     assert _orders() == [] and _mon("yt_SHW")["wait"] == "" and "72 hours" in LAD.row("SHW")["note"], LAD.row("SHW")["note"]
+
+
+# ---------------- 3 (G3): same situation, same outcome. Each form D brief carries ONE outcome, the least used in the channel's last 8 Shorts (ties in
+# the order of formats.OUTCOMES); a winner's follow-up gets a different outcome from its winner and keeps its series frame.
+FOUR = ("does not survive", "survives", "a twist", "partly survives")
+
+
+def _made_short(sid, outcome, fmt="D", n=0):
+    core.store().append("Specials", [{"ts": core.iso(NOW + dt.timedelta(minutes=n)), "id": sid, "kind": "short", "title": "Your bath is BOILING", "format": fmt,
+                                      "status": "POSTED", "made": core.iso(NOW + dt.timedelta(minutes=n)), "premise": "p" + sid, "hook": "you_pov", "outcome": outcome}])
+
+
+def test_3_four_form_d_briefs_in_a_row_carry_four_different_outcomes():
+    from whatifs import formats as FMT, shorts2 as SH2
+    assert FMT.OUTCOMES == FOUR
+    got = []
+    for i in range(4):
+        o = SH2.outcome_for("D", None)
+        b = FMT.short_brief("D", "you_pov", [], outcome=o)
+        assert FMT.outcome_words(o) in b and "OUTCOME" in b, (o, b[-600:])
+        got.append(o); _made_short(f"SD{i}", o, n=i)
+    assert got == list(FOUR), got                                                            # least used first; ties in that order
+    _made_short("SD4", "survives", n=4); _made_short("SD5", "a twist", n=5); _made_short("SD6", "a twist", n=6)
+    assert SH2.outcome_for("D", None) == "does not survive"                                   # 1 against 2, 3 and 1: the first of the least used
+    assert SH2.outcome_for("A", None) == ""                                                  # only form D carries one
+
+
+def test_3_a_follow_up_gets_a_different_outcome_from_its_winner():
+    from whatifs import shorts2 as SH2
+    for i, o in enumerate(("does not survive", "a twist", "partly survives")): _made_short(f"SO{i}", o, n=i)
+    _made_short("SWIN", "survives", n=5)
+    for i, o in enumerate(("does not survive", "a twist", "partly survives")): _made_short(f"SP{i}", o, n=6 + i)
+    topic = {"premise": "pSWIN", "origin": "breakout", "follow_of": "SWIN", "frame": "Your bath is BOILING", "used": []}
+    assert SH2.outcome_for("D", None) == "survives"                                           # the least used of the last 8 ...
+    assert SH2.outcome_for("D", topic) == "does not survive"                                  # ... but never the winner's own outcome
+
+
+def test_3_the_outcome_changes_only_its_own_line_the_hook_and_look_stay(monkeypatch, setting):
+    from whatifs import formats as FMT, looks as LK, shorts2 as SH2, models as MD
+    plain = FMT.short_brief("D", "you_pov", [])
+    told = FMT.short_brief("D", "you_pov", [], outcome="a twist")
+    extra = [l for l in told.splitlines() if l not in plain.splitlines()]
+    assert len(extra) == 1 and extra[0].startswith("OUTCOME") and FMT.outcome_words("a twist") in extra[0], extra
+    assert [l for l in told.splitlines() if l != extra[0]] == plain.splitlines()             # the hook archetype line and every other line unchanged
+    assert "HOOK ARCHETYPE (for the first sentence): you_pov" in told
+    setting("SHORT_LOOK", "ink"); look = LK.look()
+    _made_short("SWIN", "survives")
+    seen = {}
+    def stop(calls, *a, **k): seen["system"], seen["prompt"] = calls[0]["system"], calls[0]["prompt"]; raise RuntimeError("stop here")
+    monkeypatch.setattr(MD, "ask_many", stop)
+    topic = {"premise": "pSWIN", "origin": "breakout", "follow_of": "SWIN", "frame": "Your bath is BOILING", "used": []}
+    try: SH2.write(topic, "D", "you_pov", "BRKT3", [], outcome=SH2.outcome_for("D", topic))
+    except RuntimeError: pass
+    assert FMT.outcome_words("does not survive") in seen["system"] and "OUTCOME" in seen["system"], seen["system"][-500:]
+    assert "titled 'Your bath is BOILING'" in seen["prompt"] and "Keep its TITLE FRAME" in seen["prompt"]       # the series frame kept
+    assert "ended with: you survive it" in seen["prompt"] and "a different ending" in seen["prompt"], seen["prompt"]
+    assert LK.look() == look
