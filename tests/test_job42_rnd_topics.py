@@ -1,6 +1,7 @@
 """DUET JOB 42 (G12b) - R&D's standing monthly topics: cell RND_STANDING_TOPICS holds four topics, each put on the research agenda once a calendar month as a
 P1 question, asked first after the results digest inside R&D's own cap (never past it), and answered down the road R&D's answers already go."""
 import datetime as dt
+import pytest
 from whatifs import core
 from whatifs.org import memos as MEM, runner as RUN, rnd as RND
 
@@ -8,6 +9,9 @@ D = dt.timedelta(days=1)
 def st(): return core.store()
 def standing(): return [r for r in st().rows(RND.TAB) if r.get("source") == "standing"]
 def spend(inr): st().append("Org_Audit", [{"ts": core.iso(), "kind": "run", "dept": "D2", "budget": "org", "cost_inr": inr}])
+@pytest.fixture(autouse=True)
+def topics_on(setting): setting("RND_STANDING_TOPICS", core.DEFAULTS["RND_STANDING_TOPICS"][0])      # tests/conftest.py empties the cell for the older tests
+
 def mid_month(t=None):
     t = t or core.now_utc(); return t.replace(day=10, hour=12, minute=0, second=0, microsecond=0)
 
