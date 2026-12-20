@@ -158,7 +158,7 @@ def test_two_plants_of_three_pass_and_a_disagreement_is_settled_by_its_one_third
     row = rig.run(); ev = ev_of(row)
     assert row["status"] == "pass" and ev["marks"]["plants"] == "2/3" and rig.calls[DT] == 3 and rig.calls[TOPS[0]] == 3 and rig.n == 22, (ev, rig.calls)
 
-@pytest.mark.parametrize("setup,why", [("nodoor", "door row"), ("oldversion", "another version"), ("m6", "more than"), ("bases", "bases"), ("moneydoor", "money door"), ("room", "does not fit")])
+@pytest.mark.parametrize("setup,why", [("nodoor", "door row"), ("oldversion", "another version"), ("m6", "more than"), ("bases", "bases"), ("moneydoor", "money door"), ("room", "the room is under the design run's bound"), ("tinybound", "does not fit")])
 def test_every_free_stop_is_before_any_look(monkeypatch, tmp_path, setup, why):
     rig = DRig(monkeypatch, tmp_path, with_door=setup != "nodoor")
     if setup == "oldversion": core.store().rows("Feature_Ledger").clear(); door(version="0123456789ab")
@@ -166,6 +166,7 @@ def test_every_free_stop_is_before_any_look(monkeypatch, tmp_path, setup, why):
     if setup == "bases": monkeypatch.setattr(FJ, "BASES_DIR", str(tmp_path / "nowhere")); core.store().rows("Feature_Ledger").clear(); door()          # the sums are part of version(): the door row is written at the new one
     if setup == "moneydoor": monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "no room"))
     if setup == "room": monkeypatch.setattr(FJ, "run_bound", lambda: 40.0)
+    if setup == "tinybound": monkeypatch.setattr(FJ, "DESIGN_MOST_INR", 40.0)          # a room that covers a bound too small for the priced set: the sizer still says so
     row = rig.run(); ev = ev_of(row)
     assert row["status"] == "fail" and why in ev["why"] and rig.n == 0 and len(design_rows()) == 1, ev
 
@@ -243,3 +244,66 @@ def test_the_entry_runs_the_design_run_for_mode_design_and_the_whole_door_for_an
     seen = []; monkeypatch.setattr(FJ, "calibrate_design", lambda form="D", **k: seen.append(("design", form)) or {"status": "pass"}); monkeypatch.setattr(FJ, "calibrate", lambda form="D", **k: seen.append(("door", form)) or {"status": "pass"})
     FJ._cli(["x", "calibrate", "D", "design"]); FJ._cli(["x", "calibrate", "D", "door"]); FJ._cli(["x", "calibrate", "D"]); FJ._cli(["x", "calibrate"])
     assert seen == [("design", "D"), ("door", "D"), ("door", "D"), ("door", "D")]
+
+# ---- 9. THE BOUND OF 175 AND THE KEPT LINE OF EVERY LOOK (20 Dec: run 50555291740 stopped on one look of Rs 11.45 and kept no answer) ----------------------
+DESIGN_VERSION = "0512541607ad"          # design_version() as run 50555291740 was made under: the model of the run-2 row, the set as banked
+
+def test_neither_version_moved_when_the_bound_and_the_kept_lines_came():
+    assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # the bound and the log lines are outside both hashes
+
+def test_the_design_bound_is_175_over_the_same_priced_set():
+    assert FJ.DESIGN_MOST_INR == 175.0
+    look, spare = FJ._look_inr(), FJ._worst_inr(FJ.LONG_SECONDS); plan = FJ.size_design(FJ.DESIGN_MOST_INR, look, spare, tops=6, design=1, plants=3)
+    assert (plan["singles"], plan["thirds"]) == (20, 10) and plan["priced"] + spare <= 82.44 + 1e-6 and FJ.DESIGN_MOST_INR < FJ.CALIB_MOST_INR          # only the room for a dear look grew
+
+PUBLIC_LOOK = "film judge: a design look is kept (in the run log)"
+
+def _seen_logs(monkeypatch):
+    seen = []; monkeypatch.setattr(FJ, "log", lambda m, level="INFO", episode=None, public=None: seen.append((m, public))); return seen
+
+def look_lines(seen): return [(m, p) for m, p in seen if m.startswith("film judge: kept design look ")]
+
+def test_every_design_look_is_kept_in_the_private_log_the_moment_it_comes_in(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); row = rig.run(); lines = look_lines(seen)
+    assert row["status"] == "pass" and rig.n == 20 and len(lines) == 20, (len(lines), rig.n)
+    assert [m.split(" (")[0] for m, _ in lines] == [f"film judge: kept design look {n}" for n in range(1, 21)]
+    assert f"(a clean top {TOPS[0]}, pass 1, the tops): no (the same van); Rs 0.00" in lines[0][0] and f"(the changed design {DT}, pass 1, the tops): yes (the van changes colour)" in lines[6][0]
+    assert "(plant 0 (splice), pass 1, the plants)" in lines[7][0] and "(plant 2 (hue), pass 2, the plants)" in lines[19][0]
+    assert {p for _, p in lines} == {PUBLIC_LOOK}          # the Actions log is public: no answer, no id, no figure
+    assert not [m for m, p in seen if p and ("van" in p or DT in p or TOPS[0] in p)]
+
+def test_a_stop_after_a_look_does_not_throw_the_bought_answers_away(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); rig.cost = 40.0; row = rig.run(); ev = ev_of(row); lines = look_lines(seen)
+    assert row["status"] == "fail" and "the measured price of 3 calls" in ev["why"] and rig.n == 3 and len(lines) == 3, (ev, rig.n)          # the stop of run 50555291740, in small
+    assert all("no (the same van); Rs 40.00" in m for m, _ in lines) and [TOPS[0], TOPS[1], TOPS[2]] == [m.split("a clean top ")[1].split(",")[0] for m, _ in lines]
+
+def test_void_looks_are_kept_too_and_so_is_each_try_of_a_lost_look(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path); rig.script.update({TOPS[0]: lambda r: None, TOPS[1]: lambda r: None, TOPS[2]: lambda r: None})
+    row = rig.run(); lines = look_lines(seen)
+    assert ev_of(row)["why"].startswith("void") and rig.n == 3 and len(lines) == 3 and all("void (no answer); Rs " in m for m, _ in lines), lines
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); door(); rig2 = DRig(monkeypatch, tmp_path / "two", with_door=False); real = rig2.look
+    def lost_once(src, seconds=None, episode=None):
+        if rig2.key(src) == TOPS[0] and not rig2.calls.get(TOPS[0]): rig2.calls[TOPS[0]] = 1; rig2.n += 1; FJ._VOID["why"] = "transport"; return None
+        return real(src, seconds, episode)
+    monkeypatch.setattr(FJ, "design_look", lost_once); row = rig2.run(); lines = look_lines(seen)
+    assert row["status"] == "pass" and len(lines) == rig2.n == 21 and "void (transport)" in lines[0][0] and TOPS[0] in lines[1][0] and "no (the same van)" in lines[1][0], (row["status"], len(lines), rig2.n)
+
+def _priced_by(monkeypatch, costs):
+    seq = iter(list(costs) + [2.33] * 200); monkeypatch.setattr(FJ, "_spent_inr", lambda: next(seq))
+
+def test_one_dear_look_among_the_first_three_survives_the_bound_and_two_do_not(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path / "one"); _priced_by(monkeypatch, [2.33, 2.33, 11.45]); row = rig.run()          # Rs 16.11 after 3 calls: x 30 / 3 = Rs 161.1 inside 175
+    assert row["status"] == "pass" and rig.n == 20 and len(look_lines(seen)) == 20, (ev_of(row), rig.n)
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); rig2 = DRig(monkeypatch, tmp_path / "two"); _priced_by(monkeypatch, [11.45, 11.45, 2.33]); row = rig2.run(); ev = ev_of(row)          # each rig banks its own clips: its own door row
+    assert row["status"] == "fail" and "the measured price of 3 calls" in ev["why"] and rig2.n == 3 and len(look_lines(seen)) == 3, (ev, rig2.n)          # Rs 25.23 x 10 = 252: the stop holds
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); rig3 = DRig(monkeypatch, tmp_path / "late"); _priced_by(monkeypatch, [2.33] * 5 + [11.45]); row = rig3.run()          # run 50555291740's own pattern
+    assert row["status"] == "pass" and rig3.n == 20, (ev_of(row), rig3.n)
+
+def test_the_design_run_starts_only_on_a_room_that_covers_its_whole_bound(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path / "under"); monkeypatch.setattr(FJ, "run_bound", lambda: 174.0); row = rig.run(); ev = ev_of(row)
+    assert row["status"] == "fail" and "money: the room is under the design run's bound" in ev["why"] and rig.n == 0 and rig.asked == [] and len(design_rows()) == 1, ev          # Rs 0, and the money door is not even asked
+    assert [m for m, p in seen if "Rs 174" in m] and not [p for m, p in seen if p and "174" in p] and "174" not in json.dumps(ev)          # the room is the month's figure: the private run log only
+    core.store().rows("Feature_Ledger").clear(); rig2 = DRig(monkeypatch, tmp_path / "at"); monkeypatch.setattr(FJ, "run_bound", lambda: 175.0); row = rig2.run()
+    assert row["status"] == "pass" and rig2.asked == [175.0] and rig2.n == 20, ev_of(row)
+    core.store().rows("Feature_Ledger").clear(); rig3 = DRig(monkeypatch, tmp_path / "over"); monkeypatch.setattr(FJ, "run_bound", lambda: 182.0); row = rig3.run()
+    assert row["status"] == "pass" and rig3.asked == [175.0], ev_of(row)          # a bigger room still asks the money door for the bound only
