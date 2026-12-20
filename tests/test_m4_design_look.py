@@ -244,14 +244,14 @@ def test_the_entry_runs_the_design_run_for_mode_design_and_the_whole_door_for_an
     FJ._cli(["x", "calibrate", "D", "design"]); FJ._cli(["x", "calibrate", "D", "door"]); FJ._cli(["x", "calibrate", "D"]); FJ._cli(["x", "calibrate"])
     assert seen == [("design", "D"), ("door", "D"), ("door", "D"), ("door", "D")]
 
-# ---- 9. THE BOUND OF 150 AND THE KEPT LINE OF EVERY LOOK (20 Dec: run 50555291740 stopped on one look of Rs 11.45 and kept no answer) ----------------------
+# ---- 9. THE BOUND OF 175 AND THE KEPT LINE OF EVERY LOOK (20 Dec: run 50555291740 stopped on one look of Rs 11.45 and kept no answer) ----------------------
 DESIGN_VERSION = "0512541607ad"          # design_version() as run 50555291740 was made under: the model of the run-2 row, the set as banked
 
 def test_neither_version_moved_when_the_bound_and_the_kept_lines_came():
     assert FJ.version() == RUN2_VERSION and FJ.design_version() == DESIGN_VERSION          # the bound and the log lines are outside both hashes
 
-def test_the_design_bound_is_150_over_the_same_priced_set():
-    assert FJ.DESIGN_MOST_INR == 150.0
+def test_the_design_bound_is_175_over_the_same_priced_set():
+    assert FJ.DESIGN_MOST_INR == 175.0
     look, spare = FJ._look_inr(), FJ._worst_inr(FJ.LONG_SECONDS); plan = FJ.size_design(FJ.DESIGN_MOST_INR, look, spare, tops=6, design=1, plants=3)
     assert (plan["singles"], plan["thirds"]) == (20, 10) and plan["priced"] + spare <= 82.44 + 1e-6 and FJ.DESIGN_MOST_INR < FJ.CALIB_MOST_INR          # only the room for a dear look grew
 
@@ -286,3 +286,14 @@ def test_void_looks_are_kept_too_and_so_is_each_try_of_a_lost_look(monkeypatch, 
         return real(src, seconds, episode)
     monkeypatch.setattr(FJ, "design_look", lost_once); row = rig2.run(); lines = look_lines(seen)
     assert row["status"] == "pass" and len(lines) == rig2.n == 21 and "void (transport)" in lines[0][0] and TOPS[0] in lines[1][0] and "no (the same van)" in lines[1][0], (row["status"], len(lines), rig2.n)
+
+def _priced_by(monkeypatch, costs):
+    seq = iter(list(costs) + [2.33] * 200); monkeypatch.setattr(FJ, "_spent_inr", lambda: next(seq))
+
+def test_one_dear_look_among_the_first_three_survives_the_bound_and_two_do_not(monkeypatch, tmp_path):
+    seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path / "one"); _priced_by(monkeypatch, [2.33, 2.33, 11.45]); row = rig.run()          # Rs 16.11 after 3 calls: x 30 / 3 = Rs 161.1 inside 175
+    assert row["status"] == "pass" and rig.n == 20 and len(look_lines(seen)) == 20, (ev_of(row), rig.n)
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); rig2 = DRig(monkeypatch, tmp_path / "two"); _priced_by(monkeypatch, [11.45, 11.45, 2.33]); row = rig2.run(); ev = ev_of(row)          # each rig banks its own clips: its own door row
+    assert row["status"] == "fail" and "the measured price of 3 calls" in ev["why"] and rig2.n == 3 and len(look_lines(seen)) == 3, (ev, rig2.n)          # Rs 25.23 x 10 = 252: the stop holds
+    seen.clear(); core.store().rows("Feature_Ledger").clear(); rig3 = DRig(monkeypatch, tmp_path / "late"); _priced_by(monkeypatch, [2.33] * 5 + [11.45]); row = rig3.run()          # run 50555291740's own pattern
+    assert row["status"] == "pass" and rig3.n == 20, (ev_of(row), rig3.n)
