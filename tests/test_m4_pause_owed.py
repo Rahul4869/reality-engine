@@ -27,6 +27,8 @@ def test_a_kept_short_is_neither_made_nor_lost_in_both_counts(plan):
     assert MU.short_made("2026-12") == 0 and MU.short_lost("2026-12") == 0            # the make-up: the same - neither made nor lost
 
 
+@time_machine.travel(dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc), tick=False)          # JOB 47 item 3, the same clock: from 12:00 UTC 20 Dec the slot 7 hours back fell on 20 Dec
+# (US Eastern), so Saturday 19 Dec had no row and makeup.long_missed counted it - the month read 2 lost places where this test wants its 1
 def test_a_timed_out_upload_is_told_and_made_up(monkeypatch, setting):
     """T5b (F56): a long video whose job died after its upload (a VISUALS row with a real yt_id, untouched 7 hours) is made private, told to him
     ONCE in one plain line, marked lost_after_upload, and its place is a lost place of the month (makeup.long_lost) - the make-up decides as for any other."""
