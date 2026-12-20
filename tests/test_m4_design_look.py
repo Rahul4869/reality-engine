@@ -180,10 +180,10 @@ def test_three_void_looks_by_one_road_stop_the_run(monkeypatch, tmp_path):
     rig = DRig(monkeypatch, tmp_path); rig.script.update({CLEAN[0]: lambda r: None, CLEAN[1]: lambda r: None, CLEAN[2]: lambda r: None}); row = rig.run(); ev = ev_of(row)
     assert row["status"] == "fail" and ev["why"].startswith("void") and rig.n == 3, (ev, rig.n)
 
-def test_the_design_set_is_priced_inside_rs_82_44():
+def test_the_design_set_is_priced_inside_rs_97_39():          # JOB 47 item 2 (the desk): priced at stage 1's USD_INR 117 (JOB 30 E4, the rate with GST): 30 looks Rs 80.44 + the last look's worst Rs 16.94 = Rs 97.38 (was Rs 82.44 at Rs 99)
     look, spare = FJ._look_inr(), FJ._worst_inr(FJ.LONG_SECONDS); js = FJ.load_set()
     plan = FJ.size_design(1000.0, look, spare, tops=len(js["tops"]), design=len(js["design_tops"]), plants=3)
-    assert (plan["singles"], plan["thirds"]) == (20, 10) and abs(plan["priced"] - 30 * look) < 1e-9 and plan["priced"] + spare <= 82.44 + 1e-6, (plan, look, spare)
+    assert (plan["singles"], plan["thirds"]) == (20, 10) and abs(plan["priced"] - 30 * look) < 1e-9 and plan["priced"] + spare <= 97.39 + 1e-6, (plan, look, spare)
     again = FJ.size_set(1000.0, look, 0.0, ours=0, tops=6, design=1, clips=0, plants=3, pairs=4, pair_films=0)          # the door's own sizer, with no pair looks priced
     assert abs(again["priced"] - plan["priced"]) < 1e-9
     assert FJ.size_design(plan["priced"] + spare - 0.01, look, spare, 6, 1, 3) is None and FJ.size_design(plan["priced"] + spare, look, spare, 6, 1, 3) is not None
@@ -276,7 +276,7 @@ def test_the_run_looks_at_the_clean_list_and_never_at_the_door_sets_tops(monkeyp
 def test_the_design_bound_is_125_over_the_same_priced_set():
     assert FJ.DESIGN_MOST_INR == 125.0
     look, spare = FJ._look_inr(), FJ._worst_inr(FJ.LONG_SECONDS); plan = FJ.size_design(FJ.DESIGN_MOST_INR, look, spare, tops=len(FJ.DESIGN_CLEAN), design=1, plants=3)
-    assert (plan["singles"], plan["thirds"]) == (20, 10) and plan["priced"] + spare <= 82.44 + 1e-6 and FJ.DESIGN_MOST_INR < FJ.CALIB_MOST_INR          # the set and its price are the same as at 175
+    assert (plan["singles"], plan["thirds"]) == (20, 10) and plan["priced"] + spare <= 97.39 + 1e-6 and FJ.DESIGN_MOST_INR < FJ.CALIB_MOST_INR          # the set and its price are the same as at 175 (JOB 47 item 2: Rs 97.38 at Rs 117 a dollar; the bound stays 125, as main has it)
 
 PUBLIC_LOOK = "film judge: a design look is kept (in the run log)"
 
