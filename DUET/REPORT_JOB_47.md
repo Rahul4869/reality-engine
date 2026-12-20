@@ -73,8 +73,18 @@ FILES CHECKED: LF only and ASCII only for every file this job changed. whatifs/c
 stage 1 alike (not this job's; not changed).
 
 LEFT / SEEN, NOT MENDED
-- The other test in tests/test_m4_pause_owed.py (test_a_timed_out_upload_is_told_and_made_up) also reads core.now_utc(); it
-  passes today and did not fail. Not in this job's FILES.
 - PR #28's earlier head commit ce88163 was titled "ABOUT TO MERGE #28" while 3 tests were red. This job's comment on the PR
   names the new head.
 - Merging #33 (job 41) or #34 (job 42) after #28 will need gen_docs again (all regenerate docs/CURRENT/SYSTEM.md).
+
+SECOND ROUND (20 Dec, 12:25 UTC, the owner's ask: QUEUE_RULES "ADDED 20 Dec" before ABOUT TO MERGE)
+- Main had moved to 8aa823e (#33, job 41). Merged again: one conflict, docs/CURRENT/SYSTEM.md (generated) - main's copy, then
+  `python tools/gen_docs.py` (1471 settings), committed in the merge. Plan Guard GREEN.
+- Run here on the merge: tests/test_job41_long_hook.py, test_docs_current.py, test_v111_enforce.py, test_m4_design_look.py,
+  test_m4_pause_owed.py, test_v12_money.py -> 1 failed, 145 passed. The failure: test_m4_pause_owed.py::
+  test_a_timed_out_upload_is_told_and_made_up, assert 2 == 1 at :45. SAME CAUSE AS ITEM 3: its slot is now - 7 h on the real
+  clock; from 12:00 UTC 20 Dec that is 20 Dec in New York, so Saturday 19 Dec holds no row and makeup.long_missed counts it
+  (it passed at 10:44 UTC, when the slot fell on 19 Dec). Code right; the test pinned to the same Wed 16 Dec 12:00 UTC.
+  GREEN: tests/test_m4_pause_owed.py -> 4 passed.
+- The Checks run on 107dd6b (started 11:53 UTC) was overtaken by this push; the whole suite's result on the new head is in the
+  ABOUT TO MERGE comment on PR #28, posted only when every part is green.
