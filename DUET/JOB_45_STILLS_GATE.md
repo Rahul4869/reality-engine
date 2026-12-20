@@ -17,14 +17,17 @@ DONE:
    (filmjudge.door_minus_design) AND a passing stills proof row (item 3); film_verdict's design look is no longer asked for a
    Short; instead that Short's stills answer (item 1) must be pass, and a void one waits as a void look does.
 3. whatifs/stillsproof.py + calibrate.yml mode "stills": one frame per shot of the known films, side by side, through the same
-   _stills_eye question, two passes. LABELS FIXED 20 Dec (M4 builder's Rs 0 dense re-view, help desk 3): POSITIVES = yFdXrZv39fs (the man's
-   face and hair redrawn shot to shot - it was mislabelled clean) and the 3 design plants of filmjudge's design-only set; SCORED
-   BUT NOT REQUIRED = -zkLyHzl030 (small gold lander/rover models change between shots; our Shorts show one figure, so a miss there
-   is reported, not failed); NEGATIVES = the other 5 clean tops of that set, as a list constant in stillsproof.py with a comment
-   that the desk confirms them by a dense re-check (frames every 1-2 s and at each shot change) before the run. PASS = every
-   positive flagged on both passes AND 0 of the 5 negatives flagged. Bound in code: cell
+   _stills_eye question, two passes. THE RULE (desk, 20 Dec, from the dense re-view of the winning tops): the SAME FIGURE is drawn the same in
+   every shot where it appears; DELIBERATE INSERTS (diagrams, thermal or camera views, graphics, a stand-in) are allowed - the
+   look NAMES them, never fails them. Put this rule in _stills_eye's question (shorts2.py) and in stillsproof.py's question.
+   POSITIVES = yFdXrZv39fs (the man's face and hair redrawn shot to shot) and the design plants whose figure changes.
+   NEGATIVES = the tops whose figure stays the same: 9_WNQtFkz3U, hzKoTQZznos, and each of the F52q.., yqHU.., YM9.. tops of
+   filmjudge's design set that the desk's dense re-check confirms (a list constant in stillsproof.py, commented with that).
+   SCORED BUT NOT REQUIRED = -zkLyHzl030 (small object models change) and T2IXHs8UKd0 (same outfit, face sharper in close-ups).
+   PASS = every positive flagged on both passes AND 0 negatives flagged, with at least 3 negatives on the list (fewer: the run
+   refuses to start and says why). Bound in code: cell
    STILLS_PROOF_MOST_INR ("25"), on the line right after SHORT_STILLS_LOOK_ON in core.py; the run starts only on a room that covers
    its whole bound (as the design run does). Writes one stills proof row. Do NOT start the run: the desk starts it after merge.
 Tests (WI_FAKE=1): judge_ready false without a stills proof row, true with one and a passing door_minus_design row; a Short with
-a stills fail cannot pass; a void stills answer waits; the proof's pass rule on faked answers (all 4 positives twice + 0 of 5 negatives; -zkLyHzl030 scored only).
+a stills fail cannot pass; a void stills answer waits; the proof's pass rule on faked answers (all positives twice + 0 negatives, 3 negatives at least; scored films never fail it; an insert named, not failed).
 PR TITLE: "M4 moved to the stills: one figure, one style checked before clips (Duet job 45)".
