@@ -344,6 +344,7 @@ def test_the_cadence_makes_what_fits_spread_over_the_month_and_the_owner_is_told
 def test_a_short_whose_real_plan_the_month_cannot_pay_is_not_made_and_no_picture_is_paid(market, setting, monkeypatch):
     from tests.test_v12_short import _quiet as q2, _bench
     q2(monkeypatch); _bench("What if the Moon left tonight?"); calls = []
+    left = G.episodes_left_this_month; monkeypatch.setattr(G, "episodes_left_this_month", lambda now=None: left(now or DEC + dt.timedelta(hours=5)))      # JOB 46: the gate counts the long slots left on the test's own day (4), never on the real calendar (one Saturday left from 20 Dec turned it green-to-red)
     monkeypatch.setattr(MD, "animate", lambda *a, **k: calls.append("clip")); real = SH.est_inr
     monkeypatch.setattr(SH, "est_inr", lambda fmt, pl=None: real(fmt, pl) + (5000 if pl else 0))          # the plan turns out far dearer than the format's estimate
     r = SH.run(force=True, publish=False, now=DEC + dt.timedelta(hours=5)); assert r == {"ok": False, "skipped": "budget", "why": r["why"], "id": r["id"]} and calls == []
