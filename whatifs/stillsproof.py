@@ -202,7 +202,7 @@ def calibrate(work=None, look=None):
     if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only
         log(f"stills proof: the room is Rs {room:.0f}, under its bound of Rs {most:.0f}: nothing is asked or bought", "WARN", public="stills proof: the room is under the run's bound (the figures are in the run log)")
         return _tell(_stop("money: the room is under the run's bound"))
-    ok, why = G.extras_allowed(most, kind="extra")
+    ok, why = G.extras_allowed(most, kind="precondition")      # JOB 49: production's own precondition while nothing can publish (governor.extras_allowed)
     if not ok:
         log(f"stills proof: the money door said no: {why}", "WARN", public="stills proof: the money door said no; the reason is in the run log")
         return _tell(_stop("the money door said no"))

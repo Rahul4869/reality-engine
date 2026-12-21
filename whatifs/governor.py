@@ -281,6 +281,13 @@ def extras_allowed(est_inr, kind="extra", ref=None):
             ok, why = _production_kept(est_inr - left)                                       # past its own part it spends production's surplus: production is never squeezed
             return (True, "the push's winner part, the month's free room after its plan and the breakout pocket") if ok else (False, why)
         return False, f"the push's winner part has Rs {left:.0f} left and the month's free room after its plan and the breakout pocket Rs {more:.0f}"
+    pre = False
+    if kind == "precondition":                                                                # JOB 49 (desk, 21 Dec): the stills proof is production's own precondition - publicdoor.judge_ready
+        try:                                                                                  # needs its passing row - so while nothing can publish it is not squeezed out by _production_kept;
+            from whatifs import publicdoor as PD                                              # the guard and the growth allowance still hold. Once the judge is ready it is an "extra" again
+            pre = not PD.judge_ready()[0]
+        except Exception as e:
+            log(f"money door: the judge's state was not read, the precondition is asked as an extra: {str(e)[:100]}", "WARN")
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
         if est_inr <= breakout_fund_left_inr() - push_pocket_used_inr(): return True, "breakout fund"      # ruling 7.3: what a push Short drew from the pocket is not drawn again
     if own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
@@ -288,6 +295,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
         return False, f"paused: the month is at {100 * own_spend_inr() / max(1.0, cap_inr()):.0f}% of the cap (guard {S('BUDGET_GUARD_PCT', float):.0f}%)"
     spent = month_spend_of(_prefixes("GROWTH_ITEMS"))
     if spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
+    if pre: return True, "production's own precondition: nothing can publish until it passes"
     return _production_kept(est_inr)
 
 def _production_kept(est_inr):
