@@ -98,6 +98,6 @@ def test_the_line_says_the_design_look_is_not_proven_in_its_own_words(setting):
     setting("STAGE1_FORM_D_ON", "TRUE")
     core.store().append("Feature_Ledger", [{"ts": "2026-12-19T10:30:00Z", "episode_id": "JUDGE-D", "stage": "public_door", "feature": "judge_calibrated", "status": "pass", "promise": "",
                                             "evidence": json.dumps({"form": "D", "version": FJ.version(), "mark": 6.5, "marks": MARKS, "rupees": 412.0, "run": "1"}, sort_keys=True)}])
-    assert DS._judge_line() == NOT_YET.format(why="the design look is not proven yet")
+    assert DS._judge_line() == NOT_YET.format(why="the stills look is not proven yet")          # MOVED BY JOB 45 (M4 moved to the stills): the door wants a stills proof row; it said "the design look is not proven yet"
     from tests.test_s1d_look import design_proven; design_proven("D")
     assert DS._judge_line() == CHECKED.format(date="19 Dec", k=11, n=12)

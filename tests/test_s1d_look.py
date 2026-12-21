@@ -47,6 +47,8 @@ def design_proven(form="D", version=None):
     from whatifs import publicdoor as PD, filmjudge as FJ
     PD._put(f"JUDGE-{form}-design", FJ.DESIGN_FEATURE, "pass", {"form": form, "door_version": PD._judge_version() if version is None else version,
                                                               "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "test"})
+    from whatifs import stillsproof as SPF          # MOVED BY JOB 45 (M4 moved to the stills): the door is the door row and a passing STILLS PROOF row - the design row above is no longer read
+    PD._put(PD.STILLS_EP, PD.STILLS_PROOF, "pass", {"version": SPF.version(), "marks": "test", "rupees": 0, "run": "test"})
 
 def _ascii_one_line(t): return t.isascii() and "\n" not in t and len(t) <= SK.TEXT_MOST
 

@@ -119,6 +119,7 @@ for scenario in SCEN:
             from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
             D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})      # JOB 30 E10: the row names the judge's CURRENT version, as the rehearsal's does - the door counts a pass for that version alone, and the film judge is in this code since main's merge
             from whatifs import filmjudge as FJ_D; D._put("JUDGE-JOBS-design", FJ_D.DESIGN_FEATURE, "pass", {"form": "JOBS", "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_job_imports"})      # JOB 39: the M4 caller patch - the door also needs a passing design row beside it (filmjudge.design_ready)
+            from whatifs import stillsproof as SPF_J; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
         if scenario == "short_due":
             for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", "")): core.set_setting(k, v)
             from whatifs import shorts2 as SH2

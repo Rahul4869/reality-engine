@@ -15,6 +15,7 @@ def _judge_calibrated():
     for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12 (job 30 E10): a Short asks the judge of its OWN form - the judge here is calibrated for every form of the table, as tests/test_m9_public_door.py plants it
         DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version() or "t1b", "mark": 1, "marks": [], "rupees": 0, "run": "t1b"})
         DOOR._put(f"JUDGE-{f}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "t1b"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
+        from whatifs import stillsproof as SPF_J; DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
 
 
 def _scenes_once(monkeypatch, problems):

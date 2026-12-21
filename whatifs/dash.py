@@ -251,7 +251,7 @@ def _judge_line():
     r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
     if str(r.get("status") or "").strip().lower() != "pass" and not ready: return not_yet.format(f"its check on {day} did not pass")      # JOB 39 (the M4 caller patch): a row that failed on M4's design part alone is the door, once its design row passed (publicdoor.judge_ready)
-    if not ready: return not_yet.format(why_r if "design look" in why_r else f"the judge has changed since its check on {day}")      # JOB 39: the design look's own reason (not proven yet, its proof failed, or changed since it), in its own plain words
+    if not ready: return not_yet.format(why_r if ("design look" in why_r or "stills look" in why_r) else f"the judge has changed since its check on {day}")      # JOB 39: the design look's own reason (not proven yet, its proof failed, or changed since it), in its own plain words
     try: ev = json.loads(r.get("evidence") or "{}"); marks = ev.get("marks") or {}
     except (ValueError, AttributeError): ev, marks = {}, {}
     num = lambda k: re.match(r"\s*(\d+)/(\d+)", str(marks.get(k) or "") if isinstance(marks, dict) else "")

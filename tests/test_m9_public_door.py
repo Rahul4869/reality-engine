@@ -18,6 +18,7 @@ def _door_on(monkeypatch):
     for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12: a Short asks the judge of its OWN form - the judge here is calibrated for every form (form D's row the newest)
         DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version(), "mark": 1, "marks": [], "rupees": 0, "run": "t"})   # T12: a calibrated judge, at the judge's current version (its own tests: test_m_judge_ready)
         DOOR._put(f"JUDGE-{f}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "t"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
+        from whatifs import stillsproof as SPF_J; DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
 
 
 def _made(monkeypatch, setting, sid, premise="What if the Moon left tonight?"):
