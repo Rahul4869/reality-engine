@@ -12,7 +12,7 @@ WHAT CHANGED (the least change; FILES as the job lists them)
 - whatifs/filmjudge.py, proving/, shim/: not touched.
 
 COMMITS
-- 3ec7dea extras_allowed kind="precondition"; the stills proof's money ask uses it; tests/test_job49_proof_prod.py.
+- 4da80e6 extras_allowed kind="precondition"; the stills proof's money ask uses it; tests/test_job49_proof_prod.py.
 - this report.
 
 TESTS (tests/test_job49_proof_prod.py, WI_FAKE=1 from the repo root)
