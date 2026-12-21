@@ -5,6 +5,8 @@ from whatifs.core import log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
 VERDICT, SENT, TAKEN, CALIBRATED, WAITED = "film_verdict", "sent", "taken_private", "judge_calibrated", "waited_h"
+STILLS = "stills_look"                   # JOB 45 item 1: a Short's stills answer (the same figure, one style), one row a make (shorts2._stills_record); the newest is read
+STILLS_PROOF, STILLS_EP = "stills_proof", "JUDGE-stills"      # JOB 45 item 3: the stills proof's row (whatifs/stillsproof.py) - one a run, for every form (the look is the same for every Short)
 STATES = ("pass", "fail", "void")        # a film with no verdict row is "void": nothing defaults to pass
 SAMPLE = "SMP"                           # a sample film (samples.SAMPLE_EP): never public, whatever a row says
 REFUSALS = ("HELD_BY_OWNER", "KILLED")   # HIS refusals (and a Short whose status starts "HELD (his word"): refused for ever, a pass included
@@ -47,6 +49,86 @@ def record(film_id, status, evidence=None, digest="", judge_version=""):
     s = str(status or "").strip().lower()
     if s not in STATES: raise ValueError(f"a film verdict is pass, fail or void, not {status!r}")
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
+
+
+def record_stills(film_id, answer, evidence=None):
+    """JOB 45 item 1: the stills look's same-figure / one-style answer of a Short's make: "pass", "fail" or "void" (anything else is refused)."""
+    a = str(answer or "").strip().lower()
+    if a not in STATES: raise ValueError(f"a stills answer is pass, fail or void, not {answer!r}")
+    _put(film_id, STILLS, a, dict(evidence or {}))
+
+
+def stills_answer(film_id):
+    """(answer, evidence) of the newest stills answer of this Short; no row = ("void", {}): nothing defaults to pass."""
+    rs = _rows(film_id, STILLS)
+    if not rs: return "void", {}
+    s = str(rs[-1].get("status") or "").strip().lower()
+    return (s if s in STATES else "void"), _ev(rs[-1])
+
+
+def stills_proven():
+    """(ok, why) - JOB 45 item 3: the NEWEST stills proof row passed, for the stills look's CURRENT version (stillsproof.version(): its question, its set, its rule and the model behind it)."""
+    rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == STILLS_PROOF and str(r.get("episode_id") or "") == STILLS_EP]
+    if not rs: return False, "the stills look is not proven yet"
+    if str(rs[-1].get("status") or "").strip().lower() != "pass": return False, "the stills look's newest proof did not pass"
+    try:
+        from whatifs import stillsproof as SPF
+        cur = SPF.version()
+    except Exception: return False, "the stills look's version could not be read"
+    if str(_ev(rs[-1]).get("version") or "") != cur: return False, "the stills look changed since its proof"
+    return True, f"the stills look is proven ({cur})"
+
+
+def choice_early(ask, n=None):
+    """JOB 45 item 4: THE PUBLISH GATE's pair looks, asked in filmjudge's order (top by top, ours shown first, then the top shown first), stopping the moment
+    the gate's verdict is DECIDED under its own rule - filmjudge.publish_choice, never changed and never copied: every way the looks not yet asked could answer
+    is tried on it. Before each look: when every completion of the looks left gives ONE verdict, that is the verdict and no more is bought; a look whose
+    answer changes the verdict in no completion is not bought (a pair already lost by its first look). ask(i) -> 'ours' | 'pro' | None (void). A void look
+    ends it at once - ('hold', ...), as a void look did before. Returns (word, said, asked): word 'pass' | 'fail' | 'hold'; said 'k/5' (pairs won both orders)
+    or 'n of 10 looks' on a hold; asked = [(i, answer)] of the looks bought."""
+    from whatifs import filmjudge as FJ
+    n = 2 * FJ.PUBLISH_TOPS if n is None else n
+    known, asked = {}, []
+    for i in range(n):
+        w = _choice_words(n, known)
+        if len(w) == 1: break          # decided: no more looks are bought
+        if not _look_matters(n, known, i): continue          # its answer changes nothing: not bought
+        a = ask(i); asked.append((i, a))
+        if a not in ("ours", "pro"): return "hold", f"{len(asked) - 1} of {n} looks", asked
+        known[i] = a
+    w = _choice_words(n, known)
+    if len(w) != 1: raise RuntimeError("the publish gate's verdict is not decided after every look that matters")          # never: a look left undecided would have been asked
+    won = sum(known.get(k) == known.get(k + 1) == "ours" for k in range(0, n - 1, 2))
+    return next(iter(w)), f"{won}/{FJ.PUBLISH_PASS[1]}", asked
+
+
+_CHOICE_SEEN = {}
+
+def _choice_words(n, known):
+    """The set of verdicts publish_choice gives over every completion (each look left 'ours' or 'pro') of the looks known so far; remembered by the state."""
+    import itertools
+    from whatifs import filmjudge as FJ
+    key = (n, FJ.PUBLISH_TOPS, tuple(FJ.PUBLISH_PASS), tuple(sorted(known.items())))
+    if key not in _CHOICE_SEEN:
+        left = [j for j in range(n) if j not in known]; out = set()
+        for combo in itertools.product(("ours", "pro"), repeat=len(left)):
+            seq = {**known, **dict(zip(left, combo))}; out.add(FJ.publish_choice([seq[j] for j in range(n)])[0])
+        _CHOICE_SEEN[key] = frozenset(out)
+    return _CHOICE_SEEN[key]
+
+
+def _look_matters(n, known, i):
+    """True when look i's answer can change the gate's verdict: some completion of the OTHER looks left gives one verdict with i 'ours' and another with i 'pro'."""
+    import itertools
+    from whatifs import filmjudge as FJ
+    key = ("matters", n, FJ.PUBLISH_TOPS, tuple(FJ.PUBLISH_PASS), tuple(sorted(known.items())), i)
+    if key not in _CHOICE_SEEN:
+        left = [j for j in range(n) if j not in known and j != i]; hit = False
+        for combo in itertools.product(("ours", "pro"), repeat=len(left)):
+            base = {**known, **dict(zip(left, combo))}
+            if FJ.publish_choice([{**base, i: "ours"}[j] for j in range(n)])[0] != FJ.publish_choice([{**base, i: "pro"}[j] for j in range(n)])[0]: hit = True; break
+        _CHOICE_SEEN[key] = hit
+    return _CHOICE_SEEN[key]
 
 
 def record_sent(film_id, digest, vid=""):
@@ -244,9 +326,10 @@ LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdic
 
 
 def judge_ready(form=None):
-    """(ok, why): ok when the newest row stage "public_door", feature "judge_calibrated" (written only by the judge's calibration run) says "pass".
-    STAGE 1 D12: the run proves the judge for ONE form, so with a `form` only that form's own rows are read (episode_id "JUDGE-<form>"); without
-    one, the newest row of any form (the kinds whose form the run does not name)."""
+    """(ok, why): ok when the newest row stage "public_door", feature "judge_calibrated" (written only by the judge's calibration run) is of the judge's CURRENT
+    version and passes on everything except design (a pass, or filmjudge.door_minus_design), AND the newest stills proof row passed (stills_proven).
+    STAGE 1 D12: the run proves the judge for ONE form, so with a `form` only that form's own rows are read (episode_id "JUDGE-<form>"); without one, the
+    newest row of any form. JOB 45 item 2 (desk, 20 Dec): M4 moved to the stills - the film-level design row (filmjudge.design_ready) is no longer asked."""
     rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == CALIBRATED
           and (form is None or str(r.get("episode_id") or "") == f"JUDGE-{form}")]
     if not rs:
@@ -256,15 +339,13 @@ def judge_ready(form=None):
     v, cur = str(_ev(r).get("version") or ""), _judge_version()
     try:
         from whatifs import filmjudge as FJ
-        design_only = FJ.door_minus_design(_ev(r))      # M4 FIX: a row that fails on M4's design part ALONE is read as the door of its version; the design look's own row then decides (design_ready, below)
-    except Exception: design_only = False
-    if str(r.get("status") or "").strip().lower() != "pass" and not design_only: return False, "the film judge's newest calibration did not pass"
+        minus = FJ.door_minus_design(_ev(r))      # a row that fails on M4's design part ALONE passes everything the door now reads from it
+    except Exception: minus = False
+    if str(r.get("status") or "").strip().lower() != "pass" and not minus: return False, "the film judge's newest calibration did not pass"
     if cur and v != cur: return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only
-    f = form or (str(r.get("episode_id") or "")[len("JUDGE-"):] or "D")          # JOB 39: asked without a form, the form of the newest row read above (as job 26 typed it), not form D
-    try: ok_d, why_d = FJ.design_ready(store().rows("Feature_Ledger"), f)      # M4 FIX: the door is the door row AND a passing design row (filmjudge.design_ready)
-    except Exception: return False, "the film judge's design look could not be checked"
-    if not ok_d: return False, why_d
-    return True, f"the film judge is calibrated ({v or 'no version named'}) and its design look is proven"
+    ok_s, why_s = stills_proven()
+    if not ok_s: return False, why_s
+    return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
 
 
 def _judge_version():

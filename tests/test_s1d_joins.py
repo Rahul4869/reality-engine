@@ -73,6 +73,7 @@ def _made(sid, film, form="D", script=None, status=None, sha=None):
     fid, _ = PUB.drive_upload(str(film), sid + ".mp4")
     core.store().append("Specials", [{"id": sid, "kind": "short", "format": form, "status": status or PD.NO_VERDICT, "ts": core.iso(T0), "made": core.iso(T0),
                                       "file": "drive:" + fid, "sha": sha or REL.sha(str(film)), "script": words(174) if script is None else script}])
+    PD.record_stills(sid, "pass", {"noes": [], "inserts": []})          # MOVED BY JOB 45 (item 1): a made Short carries its stills answer (the same figure, one style); the door wants it pass
 
 
 def _verdict_ev(sid): return PD._ev(PD._rows(sid, PD.VERDICT)[-1])
@@ -103,17 +104,17 @@ def test_the_sweep_judges_a_made_short_once_from_its_drive_master(monkeypatch, t
     assert PD.verdict("SHJ1")[0] == "void"
     calibrated("D"); out = PD.sweep(T0 + dt.timedelta(hours=2))
     assert out["judged"] == ["SHJ1"] and PD.verdict("SHJ1") == ("pass", REL.sha(film))             # the pass is for THIS cut: the master's own hash
-    assert len(seen) == FJ.LIVE_LOOKS == 2 and len(seen.pairs) == FJ.LIVE_PAIRS == 2 * FJ.PUBLISH_TOPS == 10      # JOB 36 item 3 (b), THE PUBLISH GATE: two looks, then ten pair looks (MOVED BY JOB 35's mend 2: it was two looks alone)
+    assert len(seen) == FJ.LIVE_LOOKS == 2 and len(seen.pairs) == 2 and FJ.LIVE_PAIRS == 2 * FJ.PUBLISH_TOPS == 10      # MOVED BY JOB 45 (item 4): the pair looks stop once the publish gate's verdict is decided - all ours: the first pair won both orders, 2 pair looks (it was 10) # JOB 36 item 3 (b), THE PUBLISH GATE: two looks, then ten pair looks (MOVED BY JOB 35's mend 2: it was two looks alone)
     assert all(ep == "SHJ1" for _s, ep in seen) and all(ep == "SHJ1" for _a, _b, ep in seen.pairs)                # every look's spend is booked on the Short
     small = seen[0][0]; tops = [FJ.address(t["id"]) for t in FJ.load_set()["tops"][:FJ.PUBLISH_TOPS]]
-    assert [(a, b) for a, b, _ep in seen.pairs] == [x for t in tops for x in ((small, t), (t, small))]            # beside the set's first 5 tops, top by top: ours shown first, then the top shown first
+    assert [(a, b) for a, b, _ep in seen.pairs] == [x for t in tops for x in ((small, t), (t, small))][:2]       # MOVED BY JOB 45: the first 2 of that order (it was all 10) # beside the set's first 5 tops, top by top: ours shown first, then the top shown first
     assert small != str(film) and small.endswith(".mp4") and not os.path.exists(small)                             # the model sees the small copy, deleted after the looks
     ev = _verdict_ev("SHJ1")
-    assert ev["judge_version"] == FJ.version() == ev["version"] and ev["rows"] == "pass" and ev["chosen"] == FJ.publish_choice(["ours"] * 10)[1] and ev["scores"] == [8.0, 8.0] and ev["form"] == "D"
+    assert ev["judge_version"] == FJ.version() == ev["version"] and ev["rows"] == "pass" and ev["chosen"] == "1/5" and ev["scores"] == [8.0, 8.0] and ev["form"] == "D"
     assert "mark" not in ev                                                                          # MOVED BY JOB 35's mend 2: it was ev["mark"] == 6.5 - the score is a record now, never what a film is held to
     assert ev["measures"]["median_shot_s"] == 1.6 and FJ.code_gates(ev["measures"]) == []           # the code half read the MASTER (fetched from Drive: no path was handed in)
     assert PD.may_go_public("SHJ1", "R1", film, "short", T0)[0] is True                             # ... and the door now lets this cut out
-    PD.sweep(T0 + dt.timedelta(hours=3)); assert len(seen) == 2 and len(seen.pairs) == 10           # judged ONCE: its verdict stands, no look is paid twice
+    PD.sweep(T0 + dt.timedelta(hours=3)); assert len(seen) == 2 and len(seen.pairs) == 2            # MOVED BY JOB 45: 2 pair looks (it was 10) # judged ONCE: its verdict stands, no look is paid twice
 
 
 def test_a_film_the_code_half_fails_is_failed_for_free(monkeypatch, tmp_path):
@@ -142,12 +143,12 @@ def test_a_pass_needs_every_row_a_settled_yes_and_the_choice_beside_the_tops(mon
         assert PD.sweep(T0 + dt.timedelta(hours=n))["judged"] == [sid] and PD.verdict(sid)[0] == "fail", (n, PD.verdict(sid))
         assert len(seen) == looks and seen.pairs == [] and word in _verdict_ev(sid)["why"], (n, seen, _verdict_ev(sid))
     seen = _looks(monkeypatch, [YES, no("captions_ok"), YES]); _made("SHK7", film)                  # the looks differ and the third sides with the yes: the rows pass
-    assert PD.sweep(T0 + dt.timedelta(hours=7))["judged"] == ["SHK7"] and PD.verdict("SHK7")[0] == "pass" and len(seen) == 3 and len(seen.pairs) == 10
+    assert PD.sweep(T0 + dt.timedelta(hours=7))["judged"] == ["SHK7"] and PD.verdict("SHK7")[0] == "pass" and len(seen) == 3 and len(seen.pairs) == 2      # MOVED BY JOB 45: 2 pair looks decide it (it was 10)
     seen = _looks(monkeypatch, [dict(YES, score=2.0, same_figure=None)]); _made("SHK8", film)        # a low score is a record, never a mark; 'no figure seen' is not 'the figure changes'
     assert PD.sweep(T0 + dt.timedelta(hours=8))["judged"] == ["SHK8"] and PD.verdict("SHK8")[0] == "pass" and _verdict_ev("SHK8")["scores"] == [2.0, 2.0]
     for n, k in enumerate((0, 2, 3, 10)):                                                             # the choice: our film chosen in the first k of the 10 pair looks
-        sid = f"SHC{k}"; picks = ["ours"] * k + ["pro"] * (10 - k); seen = _looks(monkeypatch, [YES], picks); _made(sid, film); want, said = FJ.publish_choice(picks)
-        assert PD.sweep(T0 + dt.timedelta(hours=10 + n))["judged"] == [sid] and PD.verdict(sid)[0] == want and len(seen.pairs) == 10 and _verdict_ev(sid)["chosen"] == said, (k, PD.verdict(sid))
+        sid = f"SHC{k}"; picks = ["ours"] * k + ["pro"] * (10 - k); seen = _looks(monkeypatch, [YES], picks); _made(sid, film); want, said, asked = PD.choice_early(lambda i: picks[i])      # MOVED BY JOB 45 (item 4): the early stop's verdict (always publish_choice's) and its looks; it was publish_choice(picks) on all 10
+        assert PD.sweep(T0 + dt.timedelta(hours=10 + n))["judged"] == [sid] and PD.verdict(sid)[0] == want == FJ.publish_choice(picks)[0] and len(seen.pairs) == len(asked) and _verdict_ev(sid)["chosen"] == said, (k, PD.verdict(sid))
     assert PD.verdict("SHC0")[0] == "fail" and _verdict_ev("SHC0")["why"] == "the choice: beside 5 tops it won both orders in 0/5 pairs" and PD.verdict("SHC10")[0] == "pass"      # the two ends, typed: never chosen fails, always chosen passes
     assert PD.verdict("SHC2")[0] == "pass" and _verdict_ev("SHC2")["chosen"] == "1/5"                 # both orders beside the first top: one pair won is enough (PUBLISH_PASS 1 of 5)
     seen = _looks(monkeypatch, [YES], ["ours", "pro"] * 5); _made("SHC5", film)                     # chosen every time it was shown first and never when the top was: every pair split, no pair won
@@ -166,7 +167,7 @@ def test_a_try_that_ends_void_is_never_a_verdict_and_is_paid_a_bounded_number_of
     _made("SHV4", film); seen = _looks(monkeypatch, [YES, dict(YES, look_ok=False), dict(YES, look_ok=None)])      # the looks differ and the third has no answer on that row
     for h in range(FJ.LIVE_TRIES + 2): assert PD.sweep(T0 + dt.timedelta(hours=20 + h))["judged"] == []
     assert PD.verdict("SHV4")[0] == "void" and len(PD._rows("SHV4", FJ.TRIED)) == FJ.LIVE_TRIES and len(seen) == 3 + 2 * (FJ.LIVE_TRIES - 1) and seen.pairs == []
-    _made("SHV5", film); seen = _looks(monkeypatch, [YES], ["ours", "ours", "ours", None])           # the 4th pair look is void: the buying stops at it
+    _made("SHV5", film); seen = _looks(monkeypatch, [YES], ["ours", "pro", "ours", None])            # the 4th pair look is void: the buying stops at it (MOVED BY JOB 45: the first pair split, so the verdict is still open at the 4th; with "ours" twice the first pair decided it)
     for h in range(FJ.LIVE_TRIES + 2): assert PD.sweep(T0 + dt.timedelta(hours=40 + h))["judged"] == []
     assert PD.verdict("SHV5")[0] == "void" and len(PD._rows("SHV5", FJ.TRIED)) == FJ.LIVE_TRIES and len(seen) == 2 * FJ.LIVE_TRIES and len(seen.pairs) == 4 + (FJ.LIVE_TRIES - 1)
     # a long video is never judged by a judge proven on Shorts; a master that is not THE master is not judged; nor is a Short whose month has no room for the looks
@@ -174,12 +175,12 @@ def test_a_try_that_ends_void_is_never_a_verdict_and_is_paid_a_bounded_number_of
     _made("SHV2", film, sha="0" * 64); seen = _looks(monkeypatch, [YES])
     s, ev = FJ.film_verdict("SHV2", "short"); assert s == "void" and "master" in ev["why"] and seen == []
     _made("SHV3", film); from whatifs import governor as G
-    most = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN) * FJ._worst_inr(60.0) + FJ.LIVE_PAIRS * FJ._worst_inr(60.0 + FJ.SECONDS)
-    assert 242.0 < most < 245.0          # MOVED BY JOB 39 (the M4 caller patch: + the 3 design looks of our film, as many as the money door now holds): about Rs 244 at Rs 117 a dollar, was 200 to 203 (13 looks)         # MOVED BY JOB 35's mend 2: the worst case of 13 looks (3 of our film, 10 of our film beside a top's first 75 s), about Rs 201 at Rs 117 a dollar; it was LIVE_LOOKS * _worst_inr(60.0), about Rs 28
+    most = (FJ.LIVE_LOOKS + FJ.LIVE_THIRD) * FJ._worst_inr(60.0) + FJ.LIVE_PAIRS * FJ._worst_inr(60.0 + FJ.SECONDS)
+    assert 200.0 < most < 203.0          # MOVED BY JOB 45 (item 2): no design look is bought any more - Rs 201.29, was 242 to 245 with the 3 design looks         # MOVED BY JOB 39 (the M4 caller patch: + the 3 design looks of our film, as many as the money door now holds): about Rs 244 at Rs 117 a dollar, was 200 to 203 (13 looks)         # MOVED BY JOB 35's mend 2: the worst case of 13 looks (3 of our film, 10 of our film beside a top's first 75 s), about Rs 201 at Rs 117 a dollar; it was LIVE_LOOKS * _worst_inr(60.0), about Rs 28
     monkeypatch.setattr(G, "production_room_inr", lambda: most - 0.01)
     s, ev = FJ.film_verdict("SHV3", "short"); assert s == "void" and "money" in ev["why"] and seen == [] and seen.pairs == [] and not PD._rows("SHV3", FJ.TRIED)      # no try is counted for a look nobody made
     monkeypatch.setattr(G, "production_room_inr", lambda: most)
-    assert FJ.film_verdict("SHV3", "short")[0] == "pass" and len(seen) == 2 and len(seen.pairs) == 10
+    assert FJ.film_verdict("SHV3", "short")[0] == "pass" and len(seen) == 2 and len(seen.pairs) == 2          # MOVED BY JOB 45 (item 4): 2 pair looks decide it (it was 10)
 
 
 def test_a_looks_cost_is_booked_on_the_film_the_live_judge_names(monkeypatch, tmp_path):

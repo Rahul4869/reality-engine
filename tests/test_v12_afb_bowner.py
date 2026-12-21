@@ -92,6 +92,7 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
     for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
         DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_afb_bowner"})
         DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_v12_afb_bowner"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
+        from whatifs import stillsproof as SPF_J; DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
     monkeypatch.setattr(EP.QC, "full_check", lambda ctx: {"ok": True, "problems": [], "info": "planted: the final QC passes"})   # the QC is not this test's subject
     monkeypatch.setattr(CON, "run", run); monkeypatch.setattr(EP.CK, "save", save)
     try:

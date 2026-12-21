@@ -138,6 +138,7 @@ def test_the_real_production_makes_an_episode_that_is_not_a_trial_and_holds_one_
     for f_j in [x for x in FMT_J.SHORTS if x != "D"] + ["D"]:
         DOOR._put("JUDGE-" + f_j, DOOR.CALIBRATED, "pass", {"form": "stand-in", "version": DOOR._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_v12_formats"})
         DOOR._put(f"JUDGE-{f_j}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f_j, "door_version": DOOR._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_v12_formats"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
+        from whatifs import stillsproof as SPF_J; DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
     slot = lambda h: (now() + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
     after = []                                                                        # the steps AFTER the writers' room: each must be made in the episode's format
     for step in ("package", "plan_shots"):

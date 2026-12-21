@@ -11,11 +11,11 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR)"
         required: false
         default: door
         type: choice
-        options: [door, design]
+        options: [door, design, stills]
 permissions:
   contents: read
 jobs:
@@ -60,9 +60,16 @@ jobs:
           extra: fonts-dejavu-core
       - name: Python packages (the judge's own list)
         run: pip install -q -r tools/judge_requirements.txt
+      - name: Prove the stills look (job 45, mode stills only - one frame per shot of the known films; the films are fetched for their frames and removed with the work folder)
+        if: inputs.mode == 'stills'
+        run: |
+          pip install -q "yt-dlp==2026.12.12"
+          python -m whatifs.stillsproof calibrate
       - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step)
+        if: inputs.mode != 'stills'
         timeout-minutes: 15
         continue-on-error: true
         run: python -m whatifs.topicgate calibrate
       - name: Calibrate the film judge
+        if: inputs.mode != 'stills'
         run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"
