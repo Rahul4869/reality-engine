@@ -4,6 +4,7 @@ ear rewrite asks the money door for its real size."""
 import os
 
 import cv2
+import numpy as np
 import pytest
 
 from tests.test_pr14_short_pictures import film, on
@@ -13,11 +14,11 @@ from whatifs import shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
 
-def _make(tmp_path, monkeypatch, ep, luma, both=False):
+def _make(tmp_path, monkeypatch, ep, luma, both=False, pic=_striped):
     made, bought = [], []; real, anim = MD.still, MD.animate
     def still(prompt, path, ep_, seed=None, w=None, h=None, **k):
         made.append(seed); real(prompt, path, ep_, seed=seed, w=w, h=h, **k)
-        if seed == f"{ep}|0" or (both and seed == f"{ep}|0|light"): cv2.imwrite(path, _striped(h, w, luma))
+        if seed == f"{ep}|0" or (both and seed == f"{ep}|0|light"): cv2.imwrite(path, pic(h, w, luma))
         return path, None
     def animate(*a, **k):
         bought.append(a[3] if len(a) > 3 else k.get("out")); return anim(*a, **k)
@@ -28,7 +29,7 @@ def _make(tmp_path, monkeypatch, ep, luma, both=False):
 
 # ------------------------------------------------------------------ D1: the free grade never makes frame 1 fail
 def test_d1_a_free_grade_that_would_darken_frame_one_under_the_floor_is_set_aside_and_the_short_keeps_its_file(tmp_path, monkeypatch, setting):
-    on(setting); floor = 70; at = floor + SEAT.FIRST_MARGIN + 3                  # passes the margin: no remake, its clips are bought
+    on(setting); floor = 70; at = SH.first_floor({"luma_min": floor}) + 3      # passes the margin over the film judge's floor (STAGE 1B J3): no remake, its clips are bought
     made, bought, pl, mk = _make(tmp_path, monkeypatch, "SHD1A", at); m = mk()
     assert "SHD1A|0|light" not in made and SEAT.light_of(m["path"])["ok"]
     size = os.path.getsize(m["path"]); r = SH.regrade(m, pl["shots"])
@@ -42,12 +43,21 @@ def test_d1_with_the_house_grade_on_the_margin_is_measured_on_the_graded_picture
     assert made[:2] == ["SHD1B|0", "SHD1B|0|light"] and m["first"]["remade"] and m["first"].get("graded"), (made[:3], m["first"])      # ungraded it would pass; graded it falls under: made again first
 
 
-# ------------------------------------------------------------------ D4: a remade frame 1 still under the floor buys nothing
-def test_d4_a_frame_one_still_under_the_floor_after_its_remake_is_held_before_any_clip_is_bought(tmp_path, monkeypatch, setting):
+# ------------------------------------------------------------------ D4: a remade frame 1 still under the floor buys nothing it cannot use
+# STAGE 1B item 6: F11 change 5 lifts a frame 1 still DARK after its remake by code (Rs 0) to the floor, so a dark frame with a spread now buys its
+# clips (the rule moved BY DESIGN, never reverted); a FLAT one - a spread a lift cannot give - is still held before any clip is bought.
+def test_d4_a_frame_one_still_dark_after_its_remake_is_lifted_by_code_and_buys_no_third_picture(tmp_path, monkeypatch, setting):
     on(setting)
-    made, bought, pl, mk = _make(tmp_path, monkeypatch, "SHD4", 40, both=True)
+    made, bought, pl, mk = _make(tmp_path, monkeypatch, "SHD4", 40, both=True); m = mk()
+    assert made[:2] == ["SHD4|0", "SHD4|0|light"] and sum(1 for x in made if str(x).startswith("SHD4|0")) == 2, made      # one remake, no third picture
+    assert m["first"].get("lifted") and m["first"]["ok"] and m["first"]["luma"] >= SH.first_floor(m["first"]) - 0.05 and bought, (m["first"], bought)
+
+
+def test_d4_a_flat_frame_one_still_under_the_floor_after_its_remake_is_held_before_any_clip_is_bought(tmp_path, monkeypatch, setting):
+    on(setting); flat = lambda h, w, luma: np.full((h, w, 3), luma, np.uint8)
+    made, bought, pl, mk = _make(tmp_path, monkeypatch, "SHD4F", 40, both=True, pic=flat)
     with pytest.raises(RuntimeError, match="held before its clips were bought"): mk()
-    assert made[:2] == ["SHD4|0", "SHD4|0|light"] and bought == [], (made, bought)
+    assert made[:2] == ["SHD4F|0", "SHD4F|0|light"] and bought == [], (made, bought)
 
 
 # ------------------------------------------------------------------ D5: a waiting Short the money door refuses steps aside

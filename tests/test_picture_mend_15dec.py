@@ -17,9 +17,10 @@ from whatifs import core, media as MD, models as M, shortab as AB, shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
 FINE = {"shows": True, "clean": True, "why": "fine"}
-DIRTY = {"shows": True, "clean": False, "why": "a hand with six fingers"}
-OFF = {"shows": False, "clean": True, "why": "a beach, not the cave"}
+DIRTY = {"shows": True, "clean": False, "why": "a hand with six fingers", "show": "the hand relaxed and natural, resting on the warm crystal"}
+OFF = {"shows": False, "clean": True, "why": "a beach, not the cave", "show": "the hot cave of giant white crystal beams, steam rising"}
 CLEAN_WORDS = " No text, no letters, no signs. Faces and hands natural and simple, or out of frame."
+SIMPLE_WORDS = " Keep it simple: one figure at most, its hands out of the frame, plain surfaces without lettering."      # STAGE 1B item 3: the last try's words
 
 
 class Stop(Exception):
@@ -37,10 +38,11 @@ def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=Fal
     def idx(path): return int(os.path.basename(str(path))[1:-4])
     def still(prompt, path, ep_, seed=None, w=None, h=None, **k):
         ev.append(("still", idx(path), seed, prompt, k.get("tail"), mark())); real(prompt, path, ep_, seed=seed, w=w, h=h, **k)
-        if seed == f"{ep}|0": cv2.imwrite(path, _striped(h, w, 40 if dark else 70 + SEAT.FIRST_MARGIN + 3))      # frame 1: dark (its light remake) or clear
+        if seed == f"{ep}|0": cv2.imwrite(path, _striped(h, w, 40 if dark else SH.first_floor({"luma_min": 70}) + 3))      # frame 1: dark (its light remake) or clear - over the floor the film judge's gate sets (STAGE 1B J3: 78, was 73)
         return path, None
     def animate(*a, **k): ev.append(("clip", idx(a[1]))); return anim(*a, **k)
     def eye(system, prompt, images, episode=None):
+        if "pictures made for ONE short vertical video" in prompt: return {"answers": {k: "yes" for k in SH.stills_asked()}, "remake": []}      # STAGE 1B J4/J5: the one look over all of them (its own tests: tests/test_stage1b.py) - one set here
         i = next(s["i"] for s in made if f'show: "{" ".join(str(s["picture"]).split())}"' in prompt)
         seen[i] = seen.get(i, 0) + 1; ev.append(("eye", i, mark())); core.cost("vision", "google", 1, 0.001, episode, role="gem_flash")      # what a real look writes
         r = answer(i, seen[i], made) if answer else FINE
@@ -69,7 +71,7 @@ def test_a_a_picture_the_eye_finds_not_clean_is_made_again_with_a_new_seed_and_t
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY if (i == _kling(mk)["i"] and n == 1) else FINE)
     k = _kling(made)["i"]
     st = [ev[n] for n in _of(ev, "still", k)]; clip = _of(ev, "clip", k); eyes = _of(ev, "eye", k)
-    assert [e[2] for e in st] == [f"{ep}|{k}", f"{ep}|{k}|eye1"] and st[1][3] == st[0][3] + CLEAN_WORDS, st      # 2 pictures; the fault's words at the END
+    assert [e[2] for e in st] == [f"{ep}|{k}", f"{ep}|{k}|eye1"] and st[1][3] == st[0][3] + CLEAN_WORDS + f" {DIRTY['show']}.", st      # 2 pictures; the fault's words, then what to show, at the END (STAGE 1B item 3)
     assert len(clip) == 1 and max(_of(ev, "still", k)) < clip[0] and len(eyes) == 2 and eyes[1] < clip[0], ev      # both pictures and both looks BEFORE its clip
     assert _of(ev, "still", k)[1] < eyes[1]                                                                     # the second look sees the re-made picture
     assert sum(1 for e in ev if e[0] == "eye") == len(made) + 1 and sum(1 for e in ev if e[0] == "still") == len(made) + 1, ev
@@ -83,19 +85,42 @@ def test_b_not_shows_adds_the_show_exactly_words_with_the_scenes_own_picture_tex
     assert any(x["i"] == 1 for x in made)
     s = next(x for x in made if x["i"] == k["i"]); pic = " ".join(str(s["picture"]).split()).rstrip(". ")
     st = [ev[n] for n in _of(ev, "still", k["i"])]
-    assert [e[2] for e in st] == [f"{ep}|{k['i']}", f"{ep}|{k['i']}|eye1"] and st[1][3] == st[0][3] + f" Show exactly this, clearly, as the main subject: {pic}.", st
+    assert [e[2] for e in st] == [f"{ep}|{k['i']}", f"{ep}|{k['i']}|eye1"] and st[1][3] == st[0][3] + f" Show exactly this, clearly, as the main subject: {pic}. {OFF['show']}.", st
 
 
 def test_c_never_more_than_two_remakes_then_the_short_stops_before_that_pictures_clip(tmp_path, monkeypatch, setting):
-    """T7 (F13, job 26): still faulty after its 2 re-makes, the picture stops the Short before its clip is bought (before: the clip was bought on it)."""
+    """T7 (F13, job 26): still faulty after its 2 re-makes, the picture stops the Short before its clip is bought (before: the clip was bought on it).
+    STAGE 1B item 3 (F11 change 5): before it stops, ONE last try in simpler words (one figure, no hands, no lettering) - then the hold."""
     ep = "SHPMC"; k = {}; looks = []
     def answer(i, n, mk):
         k["i"] = _kling(mk)["i"]; looks.append(i)
         return {"shows": False, "clean": False, "why": "garbled letters on a sign"} if i == k["i"] else FINE
-    with pytest.raises(SH.PictureHeld) as held: _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
-    assert looks.count(k["i"]) == 3, looks                                                                                     # 2 re-makes at most, 3 looks
-    i = k["i"]; assert f"picture {i + 1} still faulty after 2 re-makes (garbled letters on a sign): held before its clip was bought" == str(held.value)
+    with pytest.raises(SH.PictureHeld) as held: ev, *_ = _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
+    assert looks.count(k["i"]) == 4, looks                                                                                     # 2 re-makes and the last simple one, 4 looks
+    i = k["i"]; assert f"picture {i + 1} still faulty after 2 re-makes and a last simpler one (garbled letters on a sign): held before its clip was bought" == str(held.value)
     assert not os.path.exists(str(tmp_path / "w" / f"c{i}.mp4"))                                                               # its clip is never bought
+
+
+def test_c2_the_last_simple_try_that_passes_the_eye_saves_the_picture(tmp_path, monkeypatch, setting):
+    ep = "SHPMC2"
+    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY if (i == _kling(mk)["i"] and n <= 3) else FINE)
+    k = _kling(made)["i"]; st = [ev[n] for n in _of(ev, "still", k)]
+    assert [e[2] for e in st] == [f"{ep}|{k}", f"{ep}|{k}|eye1", f"{ep}|{k}|eye2", f"{ep}|{k}|eye3"], st                        # 2 re-makes, then the last one
+    assert SIMPLE_WORDS in st[3][3] and SIMPLE_WORDS not in st[1][3] + st[2][3] and st[3][3].endswith(f"{SIMPLE_WORDS} {DIRTY['show']}."), st[3][3]
+    assert len(_of(ev, "clip", k)) == 1 and max(_of(ev, "eye", k)) < _of(ev, "clip", k)[0], ev                                   # it passed: its clip is bought
+
+
+def test_c3_the_eyes_why_never_reaches_a_picture_only_its_show_and_a_show_that_names_the_fault_is_dropped(tmp_path, monkeypatch, setting):
+    """STAGE 1B item 3: the why names the fault ("a hand with six fingers"): pasted into an image prompt it draws the fault again (image makers follow nouns,
+    not negations). A re-made picture carries the fixed words and the eye's positive "show" - never the why; a show that speaks of the fault is dropped."""
+    ep = "SHPMC3"; bad = dict(DIRTY, show="the same hand without the sixth finger")
+    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: (DIRTY if i == _kling(mk)["i"] else bad if i == 0 else FINE) if n == 1 else FINE)
+    k = _kling(made)["i"]; words = [e[3] for e in ev if e[0] == "still"]
+    assert not any("six fingers" in w or "sixth finger" in w for w in words), words
+    assert [e[3] for n, e in enumerate(ev) if e[0] == "still" and e[1] == k][1].endswith(CLEAN_WORDS + f" {DIRTY['show']}."), words      # its show, last
+    assert [e[3] for e in ev if e[0] == "still" and e[1] == 0][-1].endswith(CLEAN_WORDS), words                                          # a fault's show: the fixed words alone
+    assert SH._show("a hand with six fingers, not five") == "" and SH._show("") == "" and SH._show("one calm figure in warm light") == "one calm figure in warm light"
+    assert "show" in SH.PICTURE_EYE and "never the fault" in SH.PICTURE_EYE                                                               # the eye is asked for it
 
 
 @pytest.mark.parametrize("how", ["raises", "unreadable", "none"])
@@ -188,7 +213,7 @@ def test_k_with_time_to_spare_or_no_job_clock_the_pictures_are_looked_at_as_befo
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY if (i == _kling(mk)["i"] and n == 1) else FINE)
     k = _kling(made)["i"]; looks = sum(1 for e in ev if e[0] == "eye")
     assert looks == len(made) + 1 and [e[2] for e in ev if e[0] == "still" and e[1] == k] == [f"{ep}|{k}", f"{ep}|{k}|eye1"], ev
-    assert reads["reads"] == looks, (reads, looks)                                                             # the job's clock read before EACH look
+    assert reads["reads"] == looks + 1, (reads, looks)                                                         # the job's clock read before EACH look - and once more before the one look over all of them (STAGE 1B J4/J5)
     assert not [l for lv, l in lines if lv == "WARN" and "picture eye" in l], lines
     assert ("INFO", f"Short {ep}: {len(made)} pictures looked at as made, 1 made again, 0 still faulty") in lines, lines
 

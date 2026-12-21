@@ -994,6 +994,8 @@ def learn():
     except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
+    try: observatory_on_move(st)                                 # STAGE 1B item 4: the Observatory on and its watch list on his Sheet (once)
+    except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
@@ -1464,6 +1466,21 @@ def stage1_form_d(st):
 UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
 UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
 UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("14", "14.0")), ("SHORT_VOICE_BY_S", ("1.0", "1")))      # UPDATE 1 U3, U13, U16: moved only while left at the old default
+
+
+def observatory_on_move(st):
+    """ONE time (STAGE 1B item 4, job 37; its own done cell OBS_ON_DONE): the Observatory on - OBSERVATORY_ON TRUE - and its watch list - OBS_WATCHLIST,
+    the channels of its default - on his Sheet. A list he typed stays; the cap OBS_CAP_INR is not touched. Waits while the default list is empty (no
+    channel id read yet: on with nothing to watch is no move). The done cell keeps what it found. Never runs twice: a cell changed after it stays.
+    Returns the cells written."""
+    if str(S("OBS_ON_DONE") or "").strip() or not str(DEFAULTS["OBS_WATCHLIST"][0]).strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    if have.get("OBSERVATORY_ON", "").upper() != "TRUE": set_setting("OBSERVATORY_ON", "TRUE"); done.append("OBSERVATORY_ON")
+    if not have.get("OBS_WATCHLIST"): set_setting("OBS_WATCHLIST", DEFAULTS["OBS_WATCHLIST"][0]); done.append("OBS_WATCHLIST")
+    was = ",".join(f"{k}={have[k] if k != 'OBS_WATCHLIST' else str(len([x for x in have[k].split(',') if x.strip()])) + ' channel(s)'}" for k in ("OBSERVATORY_ON", "OBS_WATCHLIST") if k in have)
+    set_setting("OBS_ON_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; found " + was if was else ""))
+    if done: log("STAGE 1B: the Observatory is on - " + ", ".join(done) + " written on the Sheet (its cap OBS_CAP_INR unchanged)")
+    return done
 
 def update1_move(st):
     """ONE time (UPDATE 1, its own done cell UPDATE1_DONE), in the manner of mix_c_move: the small-channel watch's switch and list reach his Sheet as
@@ -2322,6 +2339,8 @@ def setup():
     except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
+    try: observatory_on_move(st)                                 # STAGE 1B item 4: the Observatory on and its watch list on his Sheet (once)
+    except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

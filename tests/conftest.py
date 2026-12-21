@@ -7,6 +7,8 @@ os.environ["WI_FAKE"] = "1"; os.environ["WI_SMALL"] = "1"; os.environ["WI_WORK"]
 for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY"): os.environ.pop(k, None)
 import pytest
 from whatifs import core
+from whatifs import art as _art      # STAGE 1B item 6: art keeps the media.still it finds when first imported; imported here, before any test, it is the real one - first imported inside a test that
+                                     # fakes media.still (episode.py imports art at load time; tests/test_qc_mend_15dec.py), it kept that fake for every later test of the process (5 look tests red in one process)
 
 # v12 V2d: what the older tests were written for - the hero clip model of that time at a flat price for a 5-second clip, and a cadence the month's money does not bind
 OLD_CLIPS = {"CLIP_VALUE_ON": "FALSE", "SPLIT_ON": "FALSE", "FAL_HERO_MODEL": "fal-ai/kling-video/o3/standard/image-to-video", "PRICE_KLING_USD": "0.42"}
@@ -35,7 +37,8 @@ OLD_ROLES_R = {"RESULTS_DIGEST_CHARS": "0", "OCCASION_AHEAD_DAYS": "0", "SHORT_O
 OLD_TURN = {"DRAWN_TURN_ON": "FALSE"}      # v12 F305: the older tests - and B8's one-look tests (test_v12_learn_15, _16) - run without the turned look; its own tests: tests/test_v12_f305.py
 OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
 # v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
-OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE", "LOOK_GUARD_ON": "FALSE"}
+OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE", "LOOK_GUARD_ON": "FALSE",
+           "OBSERVATORY_ON": "FALSE", "OBS_WATCHLIST": "", "OBS_ON_DONE": "test"}      # STAGE 1B item 4: ... and with the Observatory off and its list empty, as they were written (its own tests: tests/test_stage1b.py)
 OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
 # v12 B7: ... and with the repair loop off (a failure holds at once, as before B7). The batch's own tests are tests/test_v12_repair_<n>.py.
 OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}

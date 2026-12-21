@@ -775,7 +775,11 @@ def ass(tl, path, pl, W, H):
     the bar itself go under whatever stands above them. What was measured and the sizes go on pl["type"] (short_type writes them on the record)."""
     from whatifs.shorts2 import _accent
     _rgb, acc = _accent()
-    m = measure(H); sz = sizes(H, m); cap, top, lab, stp, bfs = sz["Cap"], sz["Top"], sz["Label"], sz["Stamp"], sz["Bar"]
+    m = measure(H)
+    k = float((pl.get("mend") or {}).get("type_k") or 1.0)    # STAGE 1B J7: the words measured too small on the made file - the font's measure scaled, every size and floor larger alike
+    sz = sizes(H, m)
+    if k > 1: m = dict(m, ratio=float(m.get("ratio") or RATIO_SAFE) / k); sz = {n: int(math.ceil(v * k)) for n, v in sz.items()}
+    cap, top, lab, stp, bfs = sz["Cap"], sz["Top"], sz["Label"], sz["Stamp"], sz["Bar"]
     margin = float((pl.get("captions") or {}).get("margin") or 0.38); x = W // 2; avail = avail_of(W)
     def ink(y, fs): return y + float(m["top"]) * int(H * fs)       # where the capitals of a style start today (its line's top and its designed size)
     def edge(s): return max(3, int(s) // 9)

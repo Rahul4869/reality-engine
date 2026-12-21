@@ -128,20 +128,21 @@ def _judge(kind, path, premise, title, ep, small=None):
     log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep)
     return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}
 
-def look(path, premise, title, ep, wd, kind="short"):
+def look(path, premise, title, ep, wd, kind="short", waits=RETRY_WAIT_S):
     """K11: ONE call (models.ask_video on the Pro route, which takes a video WITH its sound; the small copy of the MADE file sent inline) is given
     ONLY the finished film - no title, no script, no premise. kind 'long' = the first LONG_STRANGER_S seconds of a finished long video. Returns
     {status, why, line, answer}; status 'unread' = COULD NOT LOOK. Never raises.
     REVIEW1 B2 (ii) (the desk's RULING): a stranger that could not look (the call failed, was cut off, or its answer cannot be read) is never his
     matter by itself: it looks again after each of RETRY_WAIT_S - at most 2 more tries, each only when the money door lets the most it can cost
-    (inr) through - before a Short is kept or a card is served. A copy too large to send is never sent again."""
+    (inr) through - before a Short is kept or a card is served. A copy too large to send is never sent again. STAGE 1B item 2: waits=() = one call
+    (a later tick's look again of a kept Short: the tick is its try)."""
     secs = S("LONG_STRANGER_S", float) if kind == "long" else None; small = os.path.join(wd, "stranger.mp4")
     res = _judge(kind, path, premise, title, ep, small=lambda: small_copy(path, small, secs))
-    for n, w in enumerate(RETRY_WAIT_S, 2):
+    for n, w in enumerate(waits, 2):
         if res["status"] != "unread": break
         ok, why = _door(small, secs)
         if not ok: log(f"{ep}: the stranger could not look, and the money door refused one more look ({why})", "WARN", ep); break
-        log(f"{ep}: the stranger could not look ({res['why']}) - it looks again in {w} s (try {n} of {len(RETRY_WAIT_S) + 1})", "WARN", ep)
+        log(f"{ep}: the stranger could not look ({res['why']}) - it looks again in {w} s (try {n} of {len(waits) + 1})", "WARN", ep)
         if not FAKE: time.sleep(w)
         res = _judge(kind, path, premise, title, ep, small=lambda: small if os.path.isfile(small) else small_copy(path, small, secs))
     return res

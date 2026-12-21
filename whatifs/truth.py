@@ -37,6 +37,7 @@ SCAN_BASELINE = {
     ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
     ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
     ("whatifs/smallwatch.json", "channel_id"): (61, "UPDATE 1 U2: the public YouTube ids of other channels of the niche that the small-channel watch reads, never his own channel nor a secret"),
+    ("whatifs/core.py", "channel_id"): (16, "STAGE 1B item 4: the public YouTube ids of the 16 channels help desk 3 named for the Observatory (OBS_WATCHLIST's default), each read from the channel's own page, never his own channel nor a secret"),
 }
 CLAUDE_MD_MAX_LINES = 200          # Anthropic's own target for a CLAUDE.md file; a longer file is followed less reliably
 I = re.I
