@@ -33,8 +33,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
-           ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there",
-           ("calibrate.yml", "calibrate"): "MOVED BY JOB 45: its one hand-written line installs yt-dlp for mode stills alone, run as a tool (python -m yt_dlp, whatifs/stillsproof.fetch) and never imported by a repo module; the judge's own packages come from tools/judge_requirements.txt"}
+           ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
            "wa_templates": ["wa_templates"]}

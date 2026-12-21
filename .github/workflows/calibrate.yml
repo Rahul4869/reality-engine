@@ -60,11 +60,9 @@ jobs:
           extra: fonts-dejavu-core
       - name: Python packages (the judge's own list)
         run: pip install -q -r tools/judge_requirements.txt
-      - name: Prove the stills look (job 45, mode stills only - one frame per shot of the known films; the films are fetched for their frames and removed with the work folder)
+      - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)
         if: inputs.mode == 'stills'
-        run: |
-          pip install -q "yt-dlp==2026.12.12"
-          python -m whatifs.stillsproof calibrate
+        run: python -m whatifs.stillsproof calibrate
       - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step)
         if: inputs.mode != 'stills'
         timeout-minutes: 15

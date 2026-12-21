@@ -7,7 +7,7 @@ from whatifs import core, publicdoor as PD, filmjudge as FJ, shorts2 as SH
 try: from whatifs import stillsproof as SPF          # new in this job: imported this way so each test on the previous commit fails on its own (red), not the file at collection
 except ImportError: SPF = None
 from tests.test_m4_design_look import RUN2_VERSION, RUN2_MODEL, RUN2_MARKS
-from tests.test_s1d_joins import _made, _looks, _verdict_ev, YES, T0
+from tests.test_s1d_joins import _made, _looks, YES, T0
 from tests.s1j_kit import make_film
 
 MAIN_VERSION = RUN2_VERSION          # filmjudge.version() on main before this job (4402e767), with the model run 2 was proven under: it must not move
@@ -181,7 +181,7 @@ def test_the_rule_is_in_the_stills_look_and_in_the_proofs_question():
 def test_the_proof_set_is_the_desks():
     assert SPF.POSITIVES == ("yFdXrZv39fs",) and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
     assert SPF.SCORED == ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 25.0
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 <= 600.0          # 21 Dec (his ruling): sized at the address price, inside a proving run's Rs 600
     keys = list(core.DEFAULTS); assert keys[keys.index("SHORT_STILLS_LOOK_ON") + 1] == "STILLS_PROOF_MOST_INR"
 
 
@@ -204,29 +204,29 @@ def test_a_look_that_names_an_insert_does_not_flag_and_a_figure_no_does():
     assert SPF.flagged(None, 6) is None and SPF.flagged({"answers": {"figure": "yes"}}, 6) is None
 
 
-def _offline_run(monkeypatch, tmp_path, answers, frames=6, most=None, room=600.0):
+def _offline_run(monkeypatch, tmp_path, answers, most=None, room=600.0):
     from whatifs import governor as G
-    films = {**{v: ("pos", ["x"] * frames) for v in SPF.POSITIVES}, **{f"plant {i}": ("pos", ["x"] * 6) for i in range(3)},
-             **{v: ("neg", ["x"] * frames) for v in SPF.NEGATIVES}, **{v: ("scored", ["x"] * frames) for v in SPF.SCORED}}
+    films = {**{v: ("pos", v) for v in SPF.POSITIVES}, **{f"plant {i}": ("pos", ["x"] * 6) for i in range(3)},
+             **{v: ("neg", v) for v in SPF.NEGATIVES}, **{v: ("scored", v) for v in SPF.SCORED}}          # their films by address (an id), our plants as frames
     monkeypatch.setattr(SPF, "_films", lambda work, clips: dict(films)); monkeypatch.setattr(FJ, "bases", lambda folder=None: [(n, "x") for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)])
     monkeypatch.setattr(FJ, "run_bound", lambda: room); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(FJ, "_spent_inr", lambda: 0.5)
     if most is not None: core.set_setting("STILLS_PROOF_MOST_INR", str(most))
     order = list(films); seen = []
-    def look(paths, ep):
+    def look(src, ep):
         f = order[len(seen) % len(order)]; seen.append(f); return answers(f, films[f][0])
     return SPF.calibrate(work=str(tmp_path / "w"), look=look), seen
 
 
 def test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": [], "inserts": [1] if role == "neg" else []}, most=40)
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": [], "inserts": [1] if role == "neg" else []})
     assert row["status"] == "pass" and row["episode_id"] == PD.STILLS_EP and row["feature"] == PD.STILLS_PROOF and len(seen) == 2 * 11, (row, seen)
     assert json.loads(row["evidence"])["version"] == SPF.version() and PD.stills_proven()[0] is True
 
 
 def test_the_scored_films_never_fail_the_proof(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []}, most=40)
+    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []})
     assert row["status"] == "pass" and "3/3 flagged (not counted)" in json.loads(row["evidence"])["marks"]["scored"]
 
 
@@ -240,7 +240,7 @@ def test_the_run_refuses_to_start_with_fewer_than_three_negatives_and_on_a_short
 
 def test_a_set_that_does_not_fit_its_bound_buys_nothing(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, frames=40)          # 40 shots a top at Rs 25: the set does not fit
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=60)          # priced Rs 36.27 + the worst one more look Rs 30.00: Rs 60 does not hold it
     assert row["status"] == "fail" and "the set is priced" in json.loads(row["evidence"])["why"] and seen == []
 
 
@@ -256,3 +256,36 @@ def test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_d
     steps = {s.get("name", ""): s for s in wf["jobs"]["calibrate"]["steps"]}
     st = next(s for n, s in steps.items() if n.startswith("Prove the stills look")); assert st["if"] == "inputs.mode == 'stills'" and "python -m whatifs.stillsproof calibrate" in st["run"]
     assert steps["Calibrate the film judge"]["if"] == "inputs.mode != 'stills'" and wf["jobs"]["calibrate"]["steps"][-1]["run"] == 'python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"'
+
+
+# ---- 21 DEC (his ruling): NO DOWNLOAD - THEIR FILMS BY THEIR PUBLIC ADDRESS ------------------------------------------------------------------------------
+def test_their_films_are_read_by_address_at_low_resolution_and_nothing_is_downloaded(monkeypatch):
+    from whatifs import models as M
+    sent = []; yes = {k: "yes" for k in SH.stills_asked()}
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s_, j, **k: sent.append((role, system, prompt, mt, k)) or json.dumps({"answers": yes, "inserts": [3]}))
+    from whatifs import governor as G; monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False)
+    r = SPF.address_look("9_WNQtFkz3U"); assert r["answers"] == yes and SPF.flagged(r, SPF.SHOTS_NAMED) is False
+    role, system, prompt, mt, k = sent[0]
+    assert role == "gem_flash" == SPF.ROLE and system == SH.STILLS_SYSTEM and prompt == SPF.address_question() and mt == SPF.ANSWER_ROOM == 4000
+    assert k["video"] == (FJ.address("9_WNQtFkz3U"), FJ.SECONDS, "low") and "images" not in k                                    # the road filmjudge.look takes for an address: fileData + 0 to 75 s, LOW
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "stillsproof.py"), encoding="utf-8").read()
+    assert "yt_dlp" not in src and "subprocess" not in src and "def fetch" not in src
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Gemini 400"))); assert SPF.address_look("9_WNQtFkz3U") is None      # a failed call is void, never another model
+
+
+def test_the_address_question_is_the_stills_question_but_for_its_opening():
+    q, live = SPF.address_question(), SH.stills_prompt(SPF.SHOTS_NAMED)
+    assert q.startswith(SPF.ADDRESS_LEAD) and q[len(SPF.ADDRESS_LEAD):] == live[live.index("Answer every question"):]
+    assert SH.STILLS_RULE in q and all(f"{k} - " in q for k in SH.stills_asked())
+
+
+def test_the_set_is_priced_at_the_address_road_inside_the_bound():
+    srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES + SPF.SCORED}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}
+    plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 22
+    assert 30.0 < plan["priced"] < 40.0 and plan["priced"] + plan["spare"] <= 100.0, plan                                    # about Rs 36 priced + Rs 30 the worst one more look
+    assert SPF.look_inr("x") < 2.0 and SPF.worst_inr("x") < SPF.worst_inr(["x"] * 6)                                         # an address look asks gem_flash alone; our frames may fall back to Pro
+
+
+def test_the_workflow_installs_nothing_for_the_stills_mode():
+    text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "calibrate.yml"), encoding="utf-8").read()
+    assert "yt-dlp" not in text and "yt_dlp" not in text

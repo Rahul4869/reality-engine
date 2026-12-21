@@ -1,6 +1,6 @@
-"""The stills proof (M4 moved to the stills): one frame per shot of the known films, side by side, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
+"""The stills proof (M4 moved to the stills): the known films by their public address and our design plants frame by frame, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, shutil, subprocess, sys, tempfile, time
+import hashlib, json, os, shutil, sys, tempfile, time
 from whatifs.core import S, log, store, iso, scrub, cost_mark
 
 # JOB 45 (desk, 20 Dec): THE RULE is shorts2.STILLS_RULE - the SAME figure drawn the same in every shot where it appears; deliberate inserts (diagrams, thermal or
@@ -14,10 +14,13 @@ PASSES = 2                            # every film looked at twice: the whole fi
 EP = "JUDGE-stills"                   # the cost rows and the row: publicdoor.STILLS_EP
 IMG_TOK = 1120                        # the most input tokens ONE picture is counted at when the set is priced (a high-resolution picture; the first run measures the real price)
 PROMPT_TOK = 1500                     # the question and the system line, counted generously
-OUT_TOK = 600                         # what one answer is priced at (the JSON of answers, the remakes, the inserts)
-OUT_MOST = 4000                       # ... and the most it can be billed: models.ask_vision's own answer room
-FETCH_TIMEOUT_S = 240                 # one film's fetch by its public address
-FRAME_SIDE = 768                      # shorts2.STILLS_LOOK_SIDE: the copy the look is shown (it makes the copy itself)
+OUT_TOK = 2000                        # what one answer is priced at: the JSON (answers, remakes, inserts) and its thinking (Gemini bills thinking as output)
+ANSWER_ROOM = 4000                    # models.ask_vision's answer room (its _gemini call: 4000 + models.THINK_ROOM), asked the same way by the address look
+ROLE = "gem_flash"                    # the role the live stills look asks first (models.ask_vision); the address look asks it alone - a failed call is void, never another model
+ADDRESS_ROAD = "low"                  # 21 Dec (his ruling): their films are read by their PUBLIC ADDRESS, as filmjudge.look reads them - fileData + videoMetadata 0 to SECONDS s at LOW media
+                                      # resolution (about one frame a second); nothing of theirs is downloaded. Whether LOW still separates is unknown until the desk's run.
+ADDRESS_LEAD = ("You are shown ONE short vertical video, its first seconds. Take each of its shots as one picture, in the order a viewer sees them: picture 1 is the "
+                "first shot. The shots were made one at a time, so a shot can fall out of the set. ")      # replaces the stills question's first two sentences (pictures -> shots); every question after them is word for word
 
 
 def rule():
@@ -29,6 +32,15 @@ def question(n):
     """The proof's question for n frames: the stills look's own (shorts2.stills_prompt), THE RULE inside it."""
     from whatifs import shorts2 as SH
     return SH.stills_prompt(n)
+
+
+def address_question():
+    """The question an ADDRESS look asks: ADDRESS_LEAD, then the stills look's own question (shorts2.stills_prompt) from 'Answer every question' on, word for word -
+    its questions, THE RULE, the inserts and the JSON. Only the opening that says what is shown differs (a film's shots, not pictures)."""
+    q = question(SHOTS_NAMED); return ADDRESS_LEAD + q[q.index("Answer every question"):]
+
+
+SHOTS_NAMED = 99                      # the picture numbers an address look may name (a film's shots; only its answers are read by the proof)
 
 
 def _model():
@@ -47,7 +59,7 @@ def version():
     except OSError: raw = b""
     body = json.dumps([SH.STILLS_SYSTEM, SH.STILLS_LOOK, SH.STILLS_OWN, SH.STILLS_RULE, SH.STILLS_POINTS, SH.STILLS_ONE, SH.STILLS_LOOK_SIDE, SH.STILLS_LOOK_MOST,
                        [(k, t) for k, t, _l in LOOK.RUBRIC if k in SH.STILLS_POINTS], _model(), POSITIVES, PLANTS_FLAGGED, NEGATIVES, SCORED, MIN_NEGATIVES, PASSES,
-                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE], sort_keys=True, default=str).encode()
+                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 
@@ -67,15 +79,24 @@ def frames(path, out_dir):
     return out
 
 
-def fetch(vid, seconds, out):
-    """A public film's first `seconds` seconds by its public address, into the run's own work folder - for its frames only: nothing of theirs is kept (the
-    folder is removed when the run ends) and nothing is uploaded. Uses the yt-dlp tool calibrate.yml installs for this mode alone; raises when it cannot."""
-    from whatifs import filmjudge as FJ
-    cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-playlist", "--no-warnings", "-f", "worst[ext=mp4][height>=360]/worst[ext=mp4]/worst",
-           "--download-sections", f"*0-{int(seconds)}", "-o", str(out), FJ.address(vid)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=FETCH_TIMEOUT_S)
-    if r.returncode != 0 or not os.path.isfile(out): raise RuntimeError(f"the film could not be fetched (yt-dlp {r.returncode}): {scrub(r.stderr)[-160:]}")
-    return out
+def address_look(vid, ep=EP):
+    """ONE look at a public film by its ADDRESS (filmjudge.address): its first filmjudge.SECONDS seconds at ADDRESS_ROAD resolution, through models._gemini as
+    filmjudge.look sends an address (fileData + videoMetadata), asked of ROLE with the stills look's own system line, answer room and reading (address_question).
+    Nothing is downloaded. The parsed answer, or None (void) when the call fails or the month's AI cap is reached - never another model."""
+    from whatifs import models as M, filmjudge as FJ, shorts2 as SH
+    from whatifs.governor import monthly_cap_reached
+    if M.FAKE: return {"answers": {k: "yes" for k in SH.stills_asked()}, "remake": [], "inserts": []}          # offline: a steady clean answer (a test that wants another stubs the look)
+    M.forget_call()
+    if monthly_cap_reached(maintenance=False): return None
+    try: return M.parse_json(M._gemini(ROLE, SH.STILLS_SYSTEM, address_question(), ANSWER_ROOM, 0.1, False, True, episode=ep, video=(FJ.address(vid), int(FJ.SECONDS), ADDRESS_ROAD)))
+    except Exception as e:
+        log(f"stills proof: an address look was void: {scrub(str(e))[:200]}", "WARN", public="stills proof: an address look was void (the reason is in the run log)"); return None
+
+
+def look_of(src, ep=EP):
+    """The proof's one look: a public film's ADDRESS (a str) by address_look; OUR frames (a list of picture files) by the live stills look itself (shorts2._stills_eye)."""
+    from whatifs import shorts2 as SH
+    return address_look(src, ep) if isinstance(src, str) else SH._stills_eye(src, ep)
 
 
 # ---- THE RULE IN CODE -------------------------------------------------------------------------------------------------------------------------------
@@ -100,22 +121,38 @@ def proof_verdict(pos, neg):
 
 
 # ---- MONEY -------------------------------------------------------------------------------------------------------------------------------------------
-def look_inr(n):
-    """What ONE look at n frames is priced at when the set is sized: the role the look asks first (gem_flash), n pictures at IMG_TOK and the question in,
-    OUT_TOK out. Estimated: the first run measures it (after filmjudge.LOOKS_BEFORE_PRICE looks the measured price holds the run)."""
-    return ((n * IMG_TOK + PROMPT_TOK) * S("PRICE_GEM_FLASH_IN", float) + OUT_TOK * S("PRICE_GEM_FLASH_OUT", float)) / 1e6 * S("USD_INR", float)
+def _tokens_in(src):
+    """The input tokens of one look: an address = filmjudge.SECONDS seconds at STRANGER_VIDEO_TOK_S a second (LOW); frames = IMG_TOK a picture; and the question."""
+    from whatifs import filmjudge as FJ
+    return (FJ.SECONDS * S("STRANGER_VIDEO_TOK_S", float) if isinstance(src, str) else len(src) * IMG_TOK) + PROMPT_TOK
 
 
-def worst_inr(n):
-    """The most ONE look at n frames can be billed: at the strongest role models.ask_vision may fall back to (the Pro cells), its whole answer room out."""
-    return ((n * IMG_TOK + PROMPT_TOK) * S("PRICE_GEM_PRO_IN", float) + OUT_MOST * S("PRICE_GEM_PRO_OUT", float)) / 1e6 * S("USD_INR", float)
+def _prices(role):
+    from whatifs import models as M
+    try: return [float(x) for x in M._gem_prices(role, M.model(role))[:2]]
+    except Exception: return [S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)] if role == "gem_pro" else [S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)]
 
 
-def size(counts, most):
-    """The set's price: every film (counts = {film: frames}) looked at PASSES times at look_inr, and the worst one more look (the dearest film's worst_inr) kept to
-    spare. {looks, priced, spare} when it fits inside `most`, else None (the run refuses before any look)."""
-    priced = sum(PASSES * look_inr(n) for n in counts.values()); spare = max([worst_inr(n) for n in counts.values()] or [0.0])
-    out = {"looks": PASSES * len(counts), "priced": round(priced, 2), "spare": round(spare, 2)}
+def look_inr(src):
+    """What ONE look is priced at when the set is sized: ROLE's price, _tokens_in in and OUT_TOK out. Estimated: the first run measures it (after
+    filmjudge.LOOKS_BEFORE_PRICE looks the measured price x the looks left holds the run)."""
+    pin, pout = _prices(ROLE)
+    return (_tokens_in(src) * pin + OUT_TOK * pout) / 1e6 * S("USD_INR", float)
+
+
+def worst_inr(src):
+    """The most ONE look can be billed: its whole answer room out (ANSWER_ROOM + models.THINK_ROOM, as models._gemini asks it). An address look asks ROLE alone;
+    a look at our frames is the live stills look (models.ask_vision), which may fall back to gem_pro - priced at the Pro cells."""
+    from whatifs import models as M
+    pin, pout = _prices(ROLE if isinstance(src, str) else "gem_pro")
+    return (_tokens_in(src) * pin + min(M.OUT_CEILING, ANSWER_ROOM + M.THINK_ROOM) * pout) / 1e6 * S("USD_INR", float)
+
+
+def size(srcs, most):
+    """The set's price: every film (srcs = {film: its address or its frames}) looked at PASSES times at look_inr, and the worst one more look (the dearest film's
+    worst_inr) kept to spare. {looks, priced, spare} when it fits inside `most`, else None (the run refuses before any look)."""
+    priced = sum(PASSES * look_inr(x) for x in srcs.values()); spare = max([worst_inr(x) for x in srcs.values()] or [0.0])
+    out = {"looks": PASSES * len(srcs), "priced": round(priced, 2), "spare": round(spare, 2)}
     return out if priced + spare <= most else None
 
 
@@ -150,13 +187,13 @@ def _tell(row, looked=0):
 # ---- THE RUN -----------------------------------------------------------------------------------------------------------------------------------------
 def calibrate(work=None, look=None):
     """THE RUN (calibrate.yml, mode stills; the desk starts it). Free stops first, each a row 'fail' with its why and Rs 0: fewer than MIN_NEGATIVES negatives on the
-    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR; the money door says no; a positive or a
-    negative that cannot be fetched or cut into frames; the priced set and the worst one more look do not fit the bound. Then every film's frames are looked at
-    PASSES times (the whole first pass first) by the stills look itself (shorts2._stills_eye); before every look the money so far + the most one more look can cost
-    is held to the bound, and after filmjudge.LOOKS_BEFORE_PRICE looks the measured price x the looks left too; no look starts after filmjudge.CLOCK_STOP_S.
-    Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end, with every fetched film)."""
-    from whatifs import governor as G, filmjudge as FJ, shorts2 as SH, stranger as ST
-    look = look or SH._stills_eye
+    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR; the money door says no; a plant that cannot
+    be cut into frames; the priced set and the worst one more look do not fit the bound. Then every film is looked at PASSES times (the whole first pass first):
+    their films by their public address (address_look - nothing downloaded), our plants' frames by the live stills look itself (shorts2._stills_eye); before every
+    look the money so far + the most one more look can cost is held to the bound, and after filmjudge.LOOKS_BEFORE_PRICE looks the measured price x the looks left
+    too; no look starts after filmjudge.CLOCK_STOP_S. Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end)."""
+    from whatifs import governor as G, filmjudge as FJ
+    look = look or look_of
     if len(NEGATIVES) < MIN_NEGATIVES: return _tell(_stop(f"the run refuses to start: {len(NEGATIVES)} negatives on the list, the rule needs at least {MIN_NEGATIVES}"))
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
@@ -181,19 +218,11 @@ def calibrate(work=None, look=None):
 
 
 def _films(work, clips):
-    """Every film's frames, made BEFORE any paid look: {film: (role, [frame paths])} - role 'pos', 'neg' or 'scored'. The plants are made on the SMALL copy of each
-    banked clip, as the design run makes them. A positive or a negative that cannot be had raises (the run stops at Rs 0); a scored film that cannot is left out."""
+    """Every film the run looks at, made ready BEFORE any paid look: {film: (role, src)} - role 'pos', 'neg' or 'scored'; src = THEIR film's public address id (read
+    by address_look) or OUR plant's frames (one a shot, filmjudge.design_plant on the SMALL copy of each banked clip, as the design run makes them). A plant that cannot
+    be cut into frames raises (the run stops at Rs 0)."""
     from whatifs import filmjudge as FJ, stranger as ST
-    long_ids = {t.get("id") for t in (FJ.load_set().get("design_tops") or [])}
-    out = {}
-    for role, ids in (("pos", POSITIVES), ("neg", NEGATIVES), ("scored", SCORED)):
-        for vid in ids:
-            try:
-                f = fetch(vid, FJ.LONG_SECONDS if vid in long_ids else FJ.SECONDS, os.path.join(work, f"film_{len(out)}.mp4"))
-                out[vid] = (role, frames(f, os.path.join(work, f"frames_{len(out)}")))
-            except Exception as e:
-                log(f"stills proof: {vid} could not be had: {scrub(str(e))[:160]}", "WARN", public="stills proof: a film could not be had (the reason is in the run log)")
-                if role != "scored": raise RuntimeError(f"a {'positive' if role == 'pos' else 'negative'} film could not be fetched or cut into frames")
+    out = {vid: (role, vid) for role, ids in (("pos", POSITIVES), ("neg", NEGATIVES), ("scored", SCORED)) for vid in ids}
     small = {}
     for name in sorted({n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)}): small[name] = os.path.join(work, f"{name}.mp4"); ST.small_copy(clips[name], small[name])
     for i, (k, a, b) in enumerate(FJ.DESIGN_PLANTS):
@@ -206,23 +235,23 @@ def _paid(work, clips, most, tally, look):
     from whatifs import filmjudge as FJ
     try: films = _films(work, clips)
     except Exception as e: return _stop(str(e)[:160])
-    plan = size({f: len(p) for f, (_r, p) in films.items()}, most)
+    plan = size({f: x for f, (_r, x) in films.items()}, most)
     if plan is None:
-        need = sum(PASSES * look_inr(len(p)) for _r, p in films.values()) + max(worst_inr(len(p)) for _r, p in films.values())
-        log(f"stills proof: the set ({len(films)} films, {sum(len(p) for _r, p in films.values())} frames) is priced Rs {need:.2f} with the last look's worst case, over its bound of Rs {most:.0f}: nothing is bought",
+        need = sum(PASSES * look_inr(x) for _r, x in films.values()) + max(worst_inr(x) for _r, x in films.values())
+        log(f"stills proof: the set ({len(films)} films) is priced Rs {need:.2f} with the last look's worst case, over its bound of Rs {most:.0f}: nothing is bought",
             "WARN", public="stills proof: the set does not fit its bound (the figures are in the run log)")
         return _stop(f"money: the set is priced Rs {need:.0f} with the last look's worst case, over the bound of Rs {most:.0f}")
     spent, calls, dearest, t0 = 0.0, 0, 0.0, FJ._started(); plan_calls = plan["looks"]
     flags = {f: [] for f in films}
     for p in range(PASSES):
-        for f, (role, paths) in films.items():
-            n = len(paths)
-            if spent + max(worst_inr(n), dearest) > most: return _stop(f"money: the most one more look can cost would take the run past Rs {most:.0f} ({calls} looks made)", spent, looks=calls)
+        for f, (role, src) in films.items():
+            n = SHOTS_NAMED if isinstance(src, str) else len(src)
+            if spent + max(worst_inr(src), dearest) > most: return _stop(f"money: the most one more look can cost would take the run past Rs {most:.0f} ({calls} looks made)", spent, looks=calls)
             if time.time() - t0 > FJ.CLOCK_STOP_S: return _stop(f"time: the job's {FJ.CLOCK_STOP_S // 60} minutes are up ({calls} looks made)", spent, looks=calls)
-            r = look(paths, EP); c = FJ._spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally.update(spent=spent, calls=calls)
+            r = look(src, EP); c = FJ._spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally.update(spent=spent, calls=calls)
             fl = flagged(r, n); flags[f].append(fl)
             ins = (r or {}).get("inserts") if isinstance(r, dict) else None
-            log(f"stills proof: kept look {calls} ({role} {f}, pass {p + 1}, {n} frames): {'void' if fl is None else 'flagged' if fl else 'not flagged'}"
+            log(f"stills proof: kept look {calls} ({role} {f}, pass {p + 1}, {'by its address' if isinstance(src, str) else f'{n} frames'}): {'void' if fl is None else 'flagged' if fl else 'not flagged'}"
                 + (f"; inserts named: {ins}" if ins else "") + f"; Rs {c:.2f}", public="stills proof: a look is kept (in the run log)")
             if calls >= FJ.LOOKS_BEFORE_PRICE and spent + (spent / calls) * max(0, plan_calls - calls) > most:
                 return _stop(f"money: the measured price of {calls} looks would take the run past Rs {most:.0f}", spent, looks=calls)

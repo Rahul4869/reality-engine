@@ -26,16 +26,20 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
     every picture where it appears; deliberate inserts (diagrams, thermal or camera views, graphics, a stand-in) are NAMED, never failed.
     stillsproof.question(n) is shorts2.stills_prompt(n), word for word.
   - whatifs/stillsproof.py: POSITIVES yFdXrZv39fs + the 3 design plants of filmjudge.DESIGN_PLANTS; NEGATIVES 9_WNQtFkz3U, hzKoTQZznos,
-    F52q3YmVZMg, YM9hir6xUbQ; SCORED -zkLyHzl030, T2IXHs8UKd0, yqHUi3iHDEA (kept in the log, never in the verdict). One frame per shot (the shots as
-    filmjudge._cuts reads them, each shot's middle frame), through shorts2._stills_eye itself, two passes (the whole first pass first).
+    F52q3YmVZMg, YM9hir6xUbQ; SCORED -zkLyHzl030, T2IXHs8UKd0, yqHUi3iHDEA (kept in the log, never in the verdict). Two passes (the whole first pass first).
+    MOVED 21 Dec (his ruling, before merge): NO DOWNLOAD. Their films are read by their PUBLIC ADDRESS, the road filmjudge.look already takes
+    (models._gemini: fileData fileUri + videoMetadata 0 to 75 s, MEDIA_RESOLUTION_LOW), asked of gem_flash (the role the live look asks first) with
+    the live look's system line, answer room and reading; the question is the stills question word for word from "Answer every question" on
+    (questions, THE RULE, inserts, JSON), with only its opening changed from "the N pictures" to "one video, each shot one picture"
+    (stillsproof.address_question). Our 3 plants are still cut one frame per shot and shown to shorts2._stills_eye itself.
   - PASS = every positive flagged on both passes AND no negative flagged, with at least 3 negatives (fewer: the run refuses to start and says why).
     Flagged = the stills answer would be "fail". My reading, written here for the desk: a void look counts against (a positive is flagged only when
     both passes read and flagged it; a negative is clean only when both passes read it and neither flagged it), as the design run counts voids.
-  - Cell STILLS_PROOF_MOST_INR ("25") on the line right after SHORT_STILLS_LOOK_ON. The run starts only on a room (filmjudge.run_bound) that covers the
+  - Cell STILLS_PROOF_MOST_INR on the line right after SHORT_STILLS_LOOK_ON: "100" (was the desk's "25"; re-sized at the address price, section 4). The run starts only on a room (filmjudge.run_bound) that covers the
     whole bound, asks the money door for it, sizes the set (every film twice at the estimated look price + the worst one more look) and refuses before
     any look when it does not fit; before every look money so far + the worst one more look is held to the bound; after 3 looks the measured price
     too; no look after the judge's 100-minute clock. One row: Feature_Ledger, JUDGE-stills, stage public_door, feature stills_proof.
-  - calibrate.yml: mode "stills" (a new option) runs ONE new step: pip install yt-dlp 2026.12.12, then python -m whatifs.stillsproof calibrate.
+  - calibrate.yml: mode "stills" (a new option) runs ONE new step: python -m whatifs.stillsproof calibrate (nothing installed: the yt-dlp line is gone).
     The film judge's step and the topic gate's step got "if: inputs.mode != 'stills'": without it a stills run would have run the WHOLE door
     (filmjudge._cli runs the door for any mode but design, up to Rs 600) and the topic gate's paid looks. No other change.
 1.4 Item 4 - the pair looks stop once the verdict is decided (publicdoor.choice_early, used by film_verdict)
@@ -73,8 +77,8 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
   After GitHub's first Checks run on 0be599e1 (parts 1, 2, 4, 5 and 6 red, 12 tests; part 3 green), moved too: tools/rehearsal.py (the offline
   stand-in judge that the rehearsal, the demo and the sweep use also writes a stills proof row - 9 of the 12 reds), tests/test_pr14_short_pictures.py
   (it read every ledger row of a Short as a gate check; the stills answer is the door's own row), tests/test_s1j_workflow.py (calibrate.yml had no
-  'if:' at all; now its only conditions are the run's own mode), tests/test_job_imports.py (calibrate's yt-dlp line is named in NOT_RUN: run as a
-  tool, never imported), and my own test of a Short with no stills answer (the shared helper now writes a pass). All 12 green locally.
+  'if:' at all; now its only conditions are the run's own mode), tests/test_job_imports.py (calibrate's yt-dlp line was named in NOT_RUN; with the
+  download gone that line is gone and test_job_imports is back as on main but for its stills proof row), and my own test of a Short with no stills answer (the shared helper now writes a pass). All 12 green locally.
   Plan Guard: GREEN. tools/gen_docs.py: SYSTEM.md regenerated and committed. Full suite: see section 6.
 
 4. WHAT IS LEFT, AND WHY
@@ -84,15 +88,21 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
   - Outside the FILES list, because the change could not be made without them: whatifs/dash.py, one line (the page named any door reason but the
     design look's as "the judge has changed"; it now also says the stills look's reason in its own words), tools/rehearsal.py (one line: its
     stand-in judge), and the 12 older test files above.
-  - THE PROOF'S BOUND WILL MOST LIKELY STOP THE RUN BEFORE ANY LOOK. The tops have 30 to 45 shots each (median shot 1.5 to 1.75 s over 46 to 74 s), so
-    one look at one top's frames is about 40 pictures. Priced at 1,120 tokens a picture (my estimate; the first run measures it), a top's look is
-    Rs 4.33 and the set (5 required tops, 3 scored tops and 3 six-shot plants, twice each) Rs 75.12, plus the worst one more look at the Pro price
-    (Rs 16.45): Rs 91.57 against Rs 25 (Rs 73.23 at 30 shots a top, Rs 100.75 at 45). The run then writes a fail row "money: the set is priced Rs N
-    ... over the bound" and buys nothing. I did not change the desk's Rs 25. Without the 3 scored films it is still Rs 65.62 at 40 shots.
-  - FRAMES OF OTHER CHANNELS' FILMS NEED A DOWNLOAD. Frames cannot come from a public address without the film itself, so the stills mode installs
-    yt-dlp and fetches each film's first 75 s into the run's own temp folder (deleted at the end; nothing stored, nothing uploaded). Two risks for the
-    desk to weigh before starting it: YouTube's terms do not allow downloading, and YouTube often refuses GitHub's machines ("confirm you're not a
-    bot"). If a positive or negative cannot be fetched, the run stops at Rs 0 and says so.
+  - DOES THE PROOF STILL PROVE THE SAME LOOK THE LIVE GATE USES ON OUR STILLS? PLAINLY: NOT FULLY, FOR THEIR FILMS.
+    The same: the questions and THE RULE word for word, the system line, the role (gem_flash), the answer room, the reading of the answer
+    (stills_verdict -> stills_answer: flagged = figure or style answered no; an insert named is never a flag).
+    Not the same: the live gate shows the model each of our pictures as a still (up to 768 px, side by side in one request); the proof shows their films
+    as VIDEO, the first 75 s at LOW resolution (about one frame a second at low detail), and asks the model to treat each shot as a picture. So the
+    tops prove that the model applies the rule to a film's shots, not that it does so on stills laid side by side. Only the 3 design plants (our own
+    clips, cut one frame per shot) go through the live look itself - those prove the live look exactly. LOW detail may also hide a redrawn face
+    (yFdXrZv39fs): whether LOW still separates is unknown until the desk's run. If it does not, the run fails (positives not flagged) at about Rs 36
+    and nothing opens; ADDRESS_ROAD "low" -> default is one constant (it moves version(), so a new proof is needed).
+  - THE SET AT THE ADDRESS PRICE (Rs 117 a dollar, Flash cells USD 0.75 in / 3.75 out a million): an address look = 75 s x 100 tokens + 1,500 question
+    tokens in, 2,000 out (answer and thinking) = Rs 1.67 (worst Rs 9.56: the whole 20,000-token answer room out, Flash alone); a plant look (6 frames at
+    1,120 tokens) = Rs 1.60 (worst Rs 30.00 at the Pro price, as models.ask_vision may fall back to Pro). The set: 8 films by address and 3 plants, twice
+    each = 22 looks, Rs 36.27, plus the worst one more look Rs 30.00 = Rs 66.27. STILLS_PROOF_MOST_INR = Rs 100 covers it and also lets the measured
+    price run to about Rs 4.5 a look (2.7 times the estimate) before the run's own measured-price stop; it is inside a proving run's Rs 600 (item 853).
+    The money-door room check stays: the run starts only when the growth allowance left (filmjudge.run_bound) covers the whole Rs 100.
   - models.ask_vision tries gem_flash, then gem_pro, then gem_flash on errors: the proof hashes the gem_flash model into its version, but a live look
     may be answered by Pro after a Flash error.
   - With SHORT_STILLS_LOOK_ON or SHORT_PICTURE_MEND_ON set FALSE, every new Short's stills answer is void and it waits at the door: switching the look
@@ -110,4 +120,8 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
   all fixed and green locally.
   Checks run 50742973321 on 512555c5: parts 2, 4, 5, 6 green; part 3 one red - tests/test_v12_floor.py: my test used monkeypatch.context, which
   the proof's serial runner does not give; replaced by a plain save-and-restore, green locally (with the floor test). Part 1 had not finished
-  when the fix was pushed; the run on the next commit decides all six.
+  when the fix was pushed.
+  Checks run on bd32eaf: 6 of 6 green, 1151 + 1177 + 1115 + 1128 + 1144 + 1136 = 6,851 passed, 0 failed; ABOUT TO MERGE was posted for bd32eaf.
+  21 Dec, his ruling before merge (no download): tests/test_job45_stills_gate.py now 31 tests (4 new: the address road at LOW with nothing
+  downloaded, the address question is the stills question but for its opening, the set priced inside the bound, no install in calibrate.yml);
+  green locally with test_job_imports' pip-line test, test_s1j_workflow and test_v12_floor's runner rule. The Checks run on the next commit decides.
