@@ -680,6 +680,7 @@ def _flash_cells(now=None):
         except (TypeError, ValueError): pass
     return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
 
+MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
@@ -691,7 +692,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
             "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + (THINK_ROOM if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
-    if video and len(video) > 2 and video[2] == "low": body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"      # v12 V5 (the Observatory): the blind watch asks for low resolution
+    if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
     _t0 = time.time()
     try: r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
     except requests.exceptions.ReadTimeout:                                # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on

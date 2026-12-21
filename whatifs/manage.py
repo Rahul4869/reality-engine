@@ -977,6 +977,8 @@ def learn():
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
+    try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
+    except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1378,6 +1380,26 @@ def usdinr_upgrade(st):
         elif v != float(USDINR_NEW): log(f"JOB 30 E4: the cell USD_INR holds {raw[:20]!r}, neither the old 99 nor the new {USDINR_NEW}: left as it is - a dollar is counted at that figure until it is changed", "WARN")
     set_setting("USDINR_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"JOB 30 E4: a dollar is counted at Rs {USDINR_NEW} from now on (was 99): what his card really pays, India's GST included")
+    return done
+
+STILLSCAP_OLD = 100.0         # JOB 45's STILLS_PROOF_MOST_INR (their films read at LOW)
+STILLSCAP_NEW = "70"          # core.DEFAULTS["STILLS_PROOF_MOST_INR"]: JOB 51's worst case at HIGH detail, the scored films left out (Rs 69.76, rounded up)
+
+def stillscap_upgrade(st):
+    """JOB 51 (his ruling, 21 Dec), ONE time (as usdinr_upgrade moves a cell): his live STILLS_PROOF_MOST_INR moves from 100 to 70 - the stills proof's worst case
+    at HIGH detail - only where it still holds 100. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped; never runs twice. A Sheet
+    without the cell, or already at 70, is stamped without a word. Called by setup, the daily upgrade AND stillsproof.calibrate itself, before it reads its bound."""
+    if str(S("STILLSCAP_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "STILLS_PROOF_MOST_INR" in have:
+        raw = have["STILLS_PROOF_MOST_INR"].strip()
+        try: v = float(raw)
+        except ValueError: v = None
+        if v == STILLSCAP_OLD: set_setting("STILLS_PROOF_MOST_INR", STILLSCAP_NEW); done.append("STILLS_PROOF_MOST_INR")
+        elif v != float(STILLSCAP_NEW): log(f"JOB 51: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 100 nor the new {STILLSCAP_NEW}: left as it is - the stills proof is bound at that figure until it is changed", "WARN")
+    set_setting("STILLSCAP_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"JOB 51: the stills proof is bound at Rs {STILLSCAP_NEW} from now on (was 100): its worst case at high detail")
     return done
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
@@ -2322,6 +2344,8 @@ def setup():
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
+    try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
+    except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
