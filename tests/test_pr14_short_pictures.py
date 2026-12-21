@@ -158,7 +158,7 @@ def test_the_real_production_makes_a_short_of_sights_that_passes_both_new_checks
     from tests.test_v12_short import _quiet, _bench, MOON, T0
     on(setting); setting("MOTION_LADDER_ON", "TRUE"); setting("SHORT_FORMAT_FORCE", "S1"); _quiet(monkeypatch); _bench(MOON)
     r = SH.run(force=True, publish=False, now=T0 + dt.timedelta(minutes=7)); assert r.get("ok"), r
-    led = {x["feature"]: x for x in core.store().rows("Feature_Ledger") if x["episode_id"] == r["id"]}
+    led = {x["feature"]: x for x in core.store().rows("Feature_Ledger") if x["episode_id"] == r["id"] and x.get("stage") != "public_door"}          # MOVED BY JOB 45: the Short's stills answer (stage public_door, the door's own row) is not a check of its gates
     assert led["short_sights"]["status"] == CON.PASS and led["short_first"]["status"] == CON.PASS and led["short_moving"]["status"] == CON.PASS, {k: (v["status"], v["evidence"][:90]) for k, v in led.items()}
     assert all(v["status"] in (CON.PASS, CON.NA) for v in led.values()), {k: (v["status"], v["evidence"][:90]) for k, v in led.items() if v["status"] not in (CON.PASS, CON.NA)}
 

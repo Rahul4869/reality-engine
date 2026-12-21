@@ -70,6 +70,11 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
   (each writes the same stills proof row beside its design row), tests/test_s1d_joins.py (a made Short carries a stills pass; the pair-look counts
   after the early stop; the money door's sum without the design looks), tests/test_s1d_dash.py (the line now names the stills look). Each line says
   MOVED BY JOB 45.
+  After GitHub's first Checks run on 0be599e1 (parts 1, 2, 4, 5 and 6 red, 12 tests; part 3 green), moved too: tools/rehearsal.py (the offline
+  stand-in judge that the rehearsal, the demo and the sweep use also writes a stills proof row - 9 of the 12 reds), tests/test_pr14_short_pictures.py
+  (it read every ledger row of a Short as a gate check; the stills answer is the door's own row), tests/test_s1j_workflow.py (calibrate.yml had no
+  'if:' at all; now its only conditions are the run's own mode), tests/test_job_imports.py (calibrate's yt-dlp line is named in NOT_RUN: run as a
+  tool, never imported), and my own test of a Short with no stills answer (the shared helper now writes a pass). All 12 green locally.
   Plan Guard: GREEN. tools/gen_docs.py: SYSTEM.md regenerated and committed. Full suite: see section 6.
 
 4. WHAT IS LEFT, AND WHY
@@ -77,7 +82,8 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
     Rule 2 of CLAUDE.md says never keep an allowance for a call that no longer runs: a follow-up job should set it to 13 calls (Rs 52.41) or to
     the expected 7.58 (Rs 28.35). Until then the month's plan overstates the gate by Rs 8 to Rs 32 a Short (safe side).
   - Outside the FILES list, because the change could not be made without them: whatifs/dash.py, one line (the page named any door reason but the
-    design look's as "the judge has changed"; it now also says the stills look's reason in its own words), and the 9 older test files above.
+    design look's as "the judge has changed"; it now also says the stills look's reason in its own words), tools/rehearsal.py (one line: its
+    stand-in judge), and the 12 older test files above.
   - THE PROOF'S BOUND WILL MOST LIKELY STOP THE RUN BEFORE ANY LOOK. The tops have 30 to 45 shots each (median shot 1.5 to 1.75 s over 46 to 74 s), so
     one look at one top's frames is about 40 pictures. Priced at 1,120 tokens a picture (my estimate; the first run measures it), a top's look is
     Rs 4.33 and the set (5 required tops, 3 scored tops and 3 six-shot plants, twice each) Rs 75.12, plus the worst one more look at the Pro price
@@ -95,7 +101,10 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
 5. COMMITS
   20c1c0e8 - items 1 to 4, the proof, the workflow mode, the cell, the tests (and the moved older tests, dash.py's line).
   68c918e6 - docs/CURRENT/SYSTEM.md regenerated.
-  this report.
+  0be599e1 - this report.
+  next commit - the fixes for the first Checks run's 12 reds (above).
 
-6. FULL SUITE (local, 6 parts as checks.yml splits it, RE_SHARD=i/6)
-  (filled in below when the parts finish)
+6. FULL SUITE
+  Local: the 6 parts ran too slowly in this workspace (a quarter done after 40 minutes) and were stopped; GitHub's Checks are the full run.
+  Checks run 50733991520 on 0be599e1: part 3 green; parts 1, 2, 4, 5, 6 red with 12 failures between them, all from this job (section 3),
+  all fixed and green locally. The next run on the fix commit decides.

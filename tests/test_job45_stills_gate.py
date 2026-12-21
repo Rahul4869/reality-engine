@@ -77,7 +77,8 @@ def test_a_void_or_missing_stills_answer_waits_and_counts_no_try(monkeypatch, tm
     _ready(monkeypatch); film = make_film(tmp_path / "f.mp4", 60, shot=1.6); _no_design(monkeypatch)
     _made("SJ45V", film); PD.record_stills("SJ45V", "void", {"why": "the look did not answer"}); seen = _looks(monkeypatch, [YES], ["ours"])
     s, ev = FJ.film_verdict("SJ45V", "short"); assert s == "void" and "stills answer is void" in ev["why"] and seen == [] and not PD._rows("SJ45V", FJ.TRIED)
-    _made("SJ45N", film); s, ev = FJ.film_verdict("SJ45N", "short"); assert s == "void" and "no answer on record" in ev["why"]
+    with monkeypatch.context() as m: m.setattr(PD, "record_stills", lambda *a, **k: None); _made("SJ45N", film)          # a Short with no stills answer at all (the helper writes a pass)
+    s, ev = FJ.film_verdict("SJ45N", "short"); assert s == "void" and "no answer on record" in ev["why"]
     for h in range(3): assert PD.sweep(T0 + dt.timedelta(hours=h))["judged"] == []
     assert PD.verdict("SJ45V")[0] == "void" and PD.waited_h("SJ45V") == 2.0                    # it waits as a void look does: its judged hours grow, the door's own end still comes
 
