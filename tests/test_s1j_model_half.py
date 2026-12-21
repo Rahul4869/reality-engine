@@ -27,7 +27,7 @@ def test_both_roads_ask_low_resolution_and_cap_the_answer(tmp_path, monkeypatch)
     assert k["parts"][0]["inlineData"]["mimeType"] == "video/mp4" and k["parts"][1] == {"text": FJ.QUESTION}
     role, mt, k = got["addr"]; assert role == FJ.LOOK_ROLE and mt == 1000 and k["think"] == 8000 and k["video"] == (FJ.address("abcdefghijk"), FJ.SECONDS, "low")
     src = open(M.__file__, encoding="utf-8").read()
-    assert 'if video and len(video) > 2 and video[2] == "low": body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"' in src      # a pin: _gemini turns "low" into LOW
+    assert 'if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]' in src and M.MEDIA_ROADS["low"] == "MEDIA_RESOLUTION_LOW"      # a pin: _gemini turns "low" into LOW (JOB 51: through MEDIA_ROADS, which also holds "high"; tests/test_job51_high_detail.py sends it)
 
 def test_an_unreadable_film_is_void_never_pass(monkeypatch):
     monkeypatch.setattr(FJ, "FAKE", False)
