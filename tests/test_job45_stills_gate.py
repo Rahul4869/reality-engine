@@ -181,7 +181,7 @@ def test_the_rule_is_in_the_stills_look_and_in_the_proofs_question():
 def test_the_proof_set_is_the_desks():
     assert SPF.POSITIVES == ("yFdXrZv39fs",) and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
     assert SPF.SCORED == ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 <= 600.0          # 21 Dec (his ruling): sized at the address price, inside a proving run's Rs 600
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 70.0 <= 88.0          # JOB 51 (his ruling, 21 Dec): the set's worst case at HIGH detail, inside the room of Rs 88 left
     keys = list(core.DEFAULTS); assert keys[keys.index("SHORT_STILLS_LOOK_ON") + 1] == "STILLS_PROOF_MOST_INR"
 
 
@@ -211,7 +211,7 @@ def _offline_run(monkeypatch, tmp_path, answers, most=None, room=600.0):
     monkeypatch.setattr(SPF, "_films", lambda work, clips: dict(films)); monkeypatch.setattr(FJ, "bases", lambda folder=None: [(n, "x") for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)])
     monkeypatch.setattr(FJ, "run_bound", lambda: room); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(FJ, "_spent_inr", lambda: 0.5)
     if most is not None: core.set_setting("STILLS_PROOF_MOST_INR", str(most))
-    order = list(films); seen = []
+    order = [f for f in films if SPF.SCORED_LOOKED or films[f][0] != "scored"]; seen = []          # JOB 51: the run looks at the scored films only when SCORED_LOOKED
     def look(src, ep):
         f = order[len(seen) % len(order)]; seen.append(f); return answers(f, films[f][0])
     return SPF.calibrate(work=str(tmp_path / "w"), look=look), seen
@@ -220,13 +220,14 @@ def _offline_run(monkeypatch, tmp_path, answers, most=None, room=600.0):
 def test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": [], "inserts": [1] if role == "neg" else []})
-    assert row["status"] == "pass" and row["episode_id"] == PD.STILLS_EP and row["feature"] == PD.STILLS_PROOF and len(seen) == 2 * 11, (row, seen)
+    assert row["status"] == "pass" and row["episode_id"] == PD.STILLS_EP and row["feature"] == PD.STILLS_PROOF and len(seen) == 2 * 8, (row, seen)          # JOB 51: the 3 scored films are left out of this run
     assert json.loads(row["evidence"])["version"] == SPF.version() and PD.stills_proven()[0] is True
 
 
 def test_the_scored_films_never_fail_the_proof(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []})
+    monkeypatch.setattr(SPF, "SCORED_LOOKED", True)          # JOB 51: they are left out of this run; when they are looked at again they still never count
+    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []}, most=90)          # all 11 films: Rs 87.86 with the worst one more look
     assert row["status"] == "pass" and "3/3 flagged (not counted)" in json.loads(row["evidence"])["marks"]["scored"]
 
 
@@ -240,7 +241,7 @@ def test_the_run_refuses_to_start_with_fewer_than_three_negatives_and_on_a_short
 
 def test_a_set_that_does_not_fit_its_bound_buys_nothing(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=60)          # priced Rs 36.27 + the worst one more look Rs 30.00: Rs 60 does not hold it
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=60)          # JOB 51: priced Rs 39.76 + the worst one more look Rs 30.00: Rs 60 does not hold it
     assert row["status"] == "fail" and "the set is priced" in json.loads(row["evidence"])["why"] and seen == []
 
 
@@ -278,7 +279,7 @@ def test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_d
 
 
 # ---- 21 DEC (his ruling): NO DOWNLOAD - THEIR FILMS BY THEIR PUBLIC ADDRESS ------------------------------------------------------------------------------
-def test_their_films_are_read_by_address_at_low_resolution_and_nothing_is_downloaded(monkeypatch):
+def test_their_films_are_read_by_address_at_high_resolution_and_nothing_is_downloaded(monkeypatch):
     from whatifs import models as M
     sent = []; yes = {k: "yes" for k in SH.stills_asked()}
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s_, j, **k: sent.append((role, system, prompt, mt, k)) or json.dumps({"answers": yes, "inserts": [3]}))
@@ -286,7 +287,7 @@ def test_their_films_are_read_by_address_at_low_resolution_and_nothing_is_downlo
     r = SPF.address_look("9_WNQtFkz3U"); assert r["answers"] == yes and SPF.flagged(r, SPF.SHOTS_NAMED) is False
     role, system, prompt, mt, k = sent[0]
     assert role == "gem_flash" == SPF.ROLE and system == SH.STILLS_SYSTEM and prompt == SPF.address_question() and mt == SPF.ANSWER_ROOM == 4000
-    assert k["video"] == (FJ.address("9_WNQtFkz3U"), FJ.SECONDS, "low") and "images" not in k                                    # the road filmjudge.look takes for an address: fileData + 0 to 75 s, LOW
+    assert k["video"] == (FJ.address("9_WNQtFkz3U"), FJ.SECONDS, "high") == (FJ.address("9_WNQtFkz3U"), FJ.SECONDS, SPF.ADDRESS_ROAD) and "images" not in k      # fileData + 0 to 75 s; JOB 51: HIGH
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "stillsproof.py"), encoding="utf-8").read()
     assert "yt_dlp" not in src and "subprocess" not in src and "def fetch" not in src
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Gemini 400"))); assert SPF.address_look("9_WNQtFkz3U") is None      # a failed call is void, never another model
@@ -298,11 +299,13 @@ def test_the_address_question_is_the_stills_question_but_for_its_opening():
     assert SH.STILLS_RULE in q and all(f"{k} - " in q for k in SH.stills_asked())
 
 
-def test_the_set_is_priced_at_the_address_road_inside_the_bound():
-    srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES + SPF.SCORED}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}
-    plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 22
-    assert 30.0 < plan["priced"] < 40.0 and plan["priced"] + plan["spare"] <= 100.0, plan                                    # about Rs 36 priced + Rs 30 the worst one more look
-    assert SPF.look_inr("x") < 2.0 and SPF.worst_inr("x") < SPF.worst_inr(["x"] * 6)                                         # an address look asks gem_flash alone; our frames may fall back to Pro
+def test_the_set_is_priced_at_the_address_road_inside_the_bound(monkeypatch):
+    import datetime as _dt
+    monkeypatch.setattr(core, "now_utc", lambda: _dt.datetime(2026, 12, 21, tzinfo=_dt.timezone.utc))          # JOB 51: priced at the cells of 21 Dec (Flash doubles on 1 Jan 2027)
+    srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}          # JOB 51: the scored films are left out of this run
+    plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 16
+    assert 39.0 < plan["priced"] < 40.5 and plan["priced"] + plan["spare"] <= 70.0, plan                                     # about Rs 39.76 priced + Rs 30 the worst one more look
+    assert 2.9 < SPF.look_inr("x") < 3.1 and SPF.worst_inr("x") < SPF.worst_inr(["x"] * 6)                                   # an address look at HIGH asks gem_flash alone; our frames may fall back to Pro
 
 
 def test_the_workflow_installs_nothing_for_the_stills_mode():

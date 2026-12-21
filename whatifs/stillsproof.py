@@ -9,6 +9,7 @@ POSITIVES = ("yFdXrZv39fs",)          # the man's face and hair redrawn shot to 
 PLANTS_FLAGGED = True                 # ... and every design plant of filmjudge.DESIGN_PLANTS (made on our own banked clips: the same thing drawn two ways, or its colours turned)
 NEGATIVES = ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")          # SETTLED 20 Dec by the desk's dense Rs 0 re-check: one figure drawn the same - never flagged
 SCORED = ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA")          # looked at and kept in the run log, never part of the verdict (small object models change; a sharper face in close-ups; no figure)
+SCORED_LOOKED = False                 # JOB 51 (21 Dec, his ruling): the scored films are left OUT of this run so the set fits the room left with margin (they are never counted)
 MIN_NEGATIVES = 3                     # fewer negatives on the list: the run refuses to start and says why
 PASSES = 2                            # every film looked at twice: the whole first pass before any of the second
 EP = "JUDGE-stills"                   # the cost rows and the row: publicdoor.STILLS_EP
@@ -17,8 +18,10 @@ PROMPT_TOK = 1500                     # the question and the system line, counte
 OUT_TOK = 2000                        # what one answer is priced at: the JSON (answers, remakes, inserts) and its thinking (Gemini bills thinking as output)
 ANSWER_ROOM = 4000                    # models.ask_vision's answer room (its _gemini call: 4000 + models.THINK_ROOM), asked the same way by the address look
 ROLE = "gem_flash"                    # the role the live stills look asks first (models.ask_vision); the address look asks it alone - a failed call is void, never another model
-ADDRESS_ROAD = "low"                  # 21 Dec (his ruling): their films are read by their PUBLIC ADDRESS, as filmjudge.look reads them - fileData + videoMetadata 0 to SECONDS s at LOW media
-                                      # resolution (about one frame a second); nothing of theirs is downloaded. Whether LOW still separates is unknown until the desk's run.
+ADDRESS_ROAD = "high"                 # 21 Dec (his ruling): their films are read by their PUBLIC ADDRESS, as filmjudge.look reads them - fileData + videoMetadata 0 to SECONDS s; nothing of
+                                      # theirs is downloaded. JOB 51 (his ruling, 21 Dec): at HIGH media resolution (models.MEDIA_ROADS) - run 50812579335 read them at LOW and did not flag the
+                                      # redrawn face (yFdXrZv39fs) on either pass; Google's default for Gemini 3 video is the same 70 tokens a frame as LOW, so only HIGH (280) shows more.
+ADDRESS_TOK_S = 305                   # JOB 51: the input tokens of one second of a film at HIGH: 280 a frame (one frame a second) and 25 of its sound (Google's media resolution page, read 21 Dec 2026)
 ADDRESS_LEAD = ("You are shown ONE short vertical video, its first seconds. Take each of its shots as one picture, in the order a viewer sees them: picture 1 is the "
                 "first shot. The shots were made one at a time, so a shot can fall out of the set. ")      # replaces the stills question's first two sentences (pictures -> shots); every question after them is word for word
 
@@ -60,7 +63,7 @@ def version():
     except OSError: raw = b""
     body = json.dumps([SH.STILLS_SYSTEM, SH.STILLS_LOOK, SH.STILLS_OWN, SH.STILLS_RULE, SH.STILLS_POINTS, SH.STILLS_ONE, SH.STILLS_LOOK_SIDE, SH.STILLS_LOOK_MOST,
                        [(k, t) for k, t, _l in LOOK.RUBRIC if k in SH.STILLS_POINTS], _model(), POSITIVES, PLANTS_FLAGGED, NEGATIVES, SCORED, MIN_NEGATIVES, PASSES,
-                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS], sort_keys=True, default=str).encode()
+                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS, SCORED_LOOKED], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 
@@ -129,9 +132,9 @@ def proof_verdict(pos, neg):
 
 # ---- MONEY -------------------------------------------------------------------------------------------------------------------------------------------
 def _tokens_in(src):
-    """The input tokens of one look: an address = filmjudge.SECONDS seconds at STRANGER_VIDEO_TOK_S a second (LOW); frames = IMG_TOK a picture; and the question."""
+    """The input tokens of one look: an address = filmjudge.SECONDS seconds at ADDRESS_TOK_S a second (HIGH); frames = IMG_TOK a picture; and the question."""
     from whatifs import filmjudge as FJ
-    return (FJ.SECONDS * S("STRANGER_VIDEO_TOK_S", float) if isinstance(src, str) else len(src) * IMG_TOK) + PROMPT_TOK
+    return (FJ.SECONDS * ADDRESS_TOK_S if isinstance(src, str) else len(src) * IMG_TOK) + PROMPT_TOK
 
 
 def _prices(role):
@@ -205,6 +208,9 @@ def calibrate(work=None, look=None):
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
     if {n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell(_stop("bases: a banked clip a design plant is made on is missing"))
+    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup
+        from whatifs import manage as MG; MG.stillscap_upgrade(store())
+    except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
     most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
     if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only
         log(f"stills proof: the room is Rs {room:.0f}, under its bound of Rs {most:.0f}: nothing is asked or bought", "WARN", public="stills proof: the room is under the run's bound (the figures are in the run log)")
@@ -240,7 +246,7 @@ def _films(work, clips):
 
 def _paid(work, clips, most, tally, look):
     from whatifs import filmjudge as FJ
-    try: films = _films(work, clips)
+    try: films = {f: v for f, v in _films(work, clips).items() if SCORED_LOOKED or v[0] != "scored"}          # JOB 51: the scored films only when SCORED_LOOKED
     except Exception as e: return _stop(str(e)[:160])
     plan = size({f: x for f, (_r, x) in films.items()}, most)
     if plan is None:
@@ -265,7 +271,8 @@ def _paid(work, clips, most, tally, look):
     pos = {f: flags[f] for f, (r, _p) in films.items() if r == "pos"}; neg = {f: flags[f] for f, (r, _p) in films.items() if r == "neg"}
     scored = {f: flags[f] for f, (r, _p) in films.items() if r == "scored"}
     passed, marks = proof_verdict(pos, neg)
-    marks["scored"] = f"{sum(any(x is True for x in v) for v in scored.values())}/{len(scored)} flagged (not counted)"
+    marks["scored"] = (f"{sum(any(x is True for x in v) for v in scored.values())}/{len(scored)} flagged (not counted)" if SCORED_LOOKED
+                       else f"not looked at in this run ({len(SCORED)} left out, never counted)")
     return write_row("pass" if passed else "fail", marks, spent, looks=calls)
 
 
