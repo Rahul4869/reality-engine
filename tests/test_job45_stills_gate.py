@@ -249,6 +249,25 @@ def test_frames_cut_one_picture_per_shot(tmp_path):
     got = SPF.frames(str(film), str(tmp_path / "fr")); assert len(got) == len(FJ._cuts(str(film))) + 1 >= 2 and all(os.path.isfile(p) for p in got)
 
 
+def test_every_design_plant_the_real_builder_makes_gives_one_frame_a_shot(tmp_path):
+    """JOB 50 (run 50795489913 stopped at Rs 0, "one shot is no set"): the hue plant turns colours on ONE clip, so the cut reader finds no cut in it. Our own plants
+    are cut at their known shot edges: the run's own _films, on the banked clips and filmjudge.design_plant, gives every plant DESIGN_SHOTS frames."""
+    films = SPF._films(str(tmp_path), dict(FJ.bases()))
+    plants = {f: src for f, (role, src) in films.items() if f.startswith("plant ")}
+    assert len(plants) == len(FJ.DESIGN_PLANTS) and any("(hue)" in f for f in plants), plants
+    for f, src in plants.items():
+        assert len(src) == FJ.DESIGN_SHOTS and all(os.path.isfile(p) for p in src), (f, src)
+
+
+def test_a_plant_is_cut_at_its_own_shot_edges_and_one_not_built_as_designed_is_refused(tmp_path, monkeypatch):
+    film = make_film(tmp_path / "f.mp4", FJ.DESIGN_SHOTS * FJ.DESIGN_SHOT_S, shot=FJ.DESIGN_SHOT_S)
+    monkeypatch.setattr(FJ, "_cuts", lambda path: [])          # a plant whose cuts no reader finds (the hue plant) is still cut at its known edges
+    got = SPF.frames(str(film), str(tmp_path / "fr"), shots=FJ.DESIGN_SHOTS); assert len(got) == FJ.DESIGN_SHOTS and all(os.path.isfile(p) for p in got)
+    short = make_film(tmp_path / "s.mp4", 2.0, shot=1.0)          # far shorter than DESIGN_SHOTS shots of DESIGN_SHOT_S: not a plant as designed, never cut by guesswork
+    with pytest.raises(RuntimeError, match="not as designed"): SPF.frames(str(short), str(tmp_path / "fs"), shots=FJ.DESIGN_SHOTS)
+    with pytest.raises(RuntimeError, match="one shot is no set"): SPF.frames(str(film), str(tmp_path / "fd"))          # a film we did not build: the cut reader alone
+
+
 def test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door(monkeypatch):
     import yaml
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); wf = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "calibrate.yml"), encoding="utf-8"))
