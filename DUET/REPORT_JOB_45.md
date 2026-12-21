@@ -107,4 +107,7 @@ Model: Opus. Nothing paid, no workflow started, nothing merged. The stills proof
 6. FULL SUITE
   Local: the 6 parts ran too slowly in this workspace (a quarter done after 40 minutes) and were stopped; GitHub's Checks are the full run.
   Checks run 50733991520 on 0be599e1: part 3 green; parts 1, 2, 4, 5, 6 red with 12 failures between them, all from this job (section 3),
-  all fixed and green locally. The next run on the fix commit decides.
+  all fixed and green locally.
+  Checks run 50742973321 on 512555c5: parts 2, 4, 5, 6 green; part 3 one red - tests/test_v12_floor.py: my test used monkeypatch.context, which
+  the proof's serial runner does not give; replaced by a plain save-and-restore, green locally (with the floor test). Part 1 had not finished
+  when the fix was pushed; the run on the next commit decides all six.
