@@ -40,6 +40,7 @@ def address_question():
     q = question(SHOTS_NAMED); return ADDRESS_LEAD + q[q.index("Answer every question"):]
 
 
+PLANT_CUTS = "known shot edges"     # JOB 50: how OUR design plants are cut into frames (frames(shots=...)); their films have no frames (read by address)
 SHOTS_NAMED = 99                      # the picture numbers an address look may name (a film's shots; only its answers are read by the proof)
 
 
@@ -59,16 +60,22 @@ def version():
     except OSError: raw = b""
     body = json.dumps([SH.STILLS_SYSTEM, SH.STILLS_LOOK, SH.STILLS_OWN, SH.STILLS_RULE, SH.STILLS_POINTS, SH.STILLS_ONE, SH.STILLS_LOOK_SIDE, SH.STILLS_LOOK_MOST,
                        [(k, t) for k, t, _l in LOOK.RUBRIC if k in SH.STILLS_POINTS], _model(), POSITIVES, PLANTS_FLAGGED, NEGATIVES, SCORED, MIN_NEGATIVES, PASSES,
-                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS], sort_keys=True, default=str).encode()
+                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 
 # ---- FRAMES ----------------------------------------------------------------------------------------------------------------------------------------
-def frames(path, out_dir):
-    """ONE frame per shot of a film: the shots as filmjudge reads them (its own cut reader, filmjudge._cuts), each shot's middle frame as a picture. [paths]
-    in the order a viewer sees them. Raises when the film cannot be read (the film is then void, never a pass)."""
+def frames(path, out_dir, shots=None):
+    """ONE frame per shot of a film, each shot's middle frame as a picture: [paths] in the order a viewer sees them. A film WE built (a design plant: shots = its
+    DESIGN_SHOTS shots of one length, filmjudge.design_plant) is cut at its KNOWN shot edges - its length / shots - and refused when its length is not the design's
+    (more than half a shot off); any other film is cut where filmjudge's own cut reader (filmjudge._cuts) finds its cuts. Raises when the film cannot be read or
+    gives fewer than two shots (the film is then void, never a pass)."""
     from whatifs import filmjudge as FJ
-    dur = FJ._duration(path); cuts = [c for c in FJ._cuts(path) if 0.05 < c < dur - 0.05]
+    dur = FJ._duration(path)
+    if shots:          # JOB 50 (run 50795489913 stopped at Rs 0): the hue plant turns the colours of ONE clip, so the cut reader found no cut in it
+        if abs(dur - shots * FJ.DESIGN_SHOT_S) > FJ.DESIGN_SHOT_S / 2: raise RuntimeError(f"the plant is {dur:.2f} s, not as designed ({shots} shots of {FJ.DESIGN_SHOT_S} s)")
+        cuts = [dur * k / shots for k in range(1, shots)]
+    else: cuts = [c for c in FJ._cuts(path) if 0.05 < c < dur - 0.05]
     edges = [0.0] + cuts + [dur]; os.makedirs(out_dir, exist_ok=True); out = []
     for k, (a, b) in enumerate(zip(edges, edges[1:])):
         p = os.path.join(out_dir, f"shot{k:03d}.png")
@@ -219,7 +226,7 @@ def calibrate(work=None, look=None):
 
 def _films(work, clips):
     """Every film the run looks at, made ready BEFORE any paid look: {film: (role, src)} - role 'pos', 'neg' or 'scored'; src = THEIR film's public address id (read
-    by address_look) or OUR plant's frames (one a shot, filmjudge.design_plant on the SMALL copy of each banked clip, as the design run makes them). A plant that cannot
+    by address_look) or OUR plant's frames (one a shot, cut at the plant's known shot edges: filmjudge.design_plant on the SMALL copy of each banked clip, as the design run makes them). A plant that cannot
     be cut into frames raises (the run stops at Rs 0)."""
     from whatifs import filmjudge as FJ, stranger as ST
     out = {vid: (role, vid) for role, ids in (("pos", POSITIVES), ("neg", NEGATIVES), ("scored", SCORED)) for vid in ids}
@@ -227,7 +234,7 @@ def _films(work, clips):
     for name in sorted({n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)}): small[name] = os.path.join(work, f"{name}.mp4"); ST.small_copy(clips[name], small[name])
     for i, (k, a, b) in enumerate(FJ.DESIGN_PLANTS):
         p = FJ.design_plant(small[a], small[b], k, os.path.join(work, f"plant{i}_{k}.mp4"))
-        out[f"plant {i} ({k})"] = ("pos", frames(p, os.path.join(work, f"plant_frames_{i}")))
+        out[f"plant {i} ({k})"] = ("pos", frames(p, os.path.join(work, f"plant_frames_{i}"), shots=FJ.DESIGN_SHOTS))          # ours: cut at its known shot edges
     return out
 
 
