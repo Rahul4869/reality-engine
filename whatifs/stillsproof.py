@@ -18,6 +18,8 @@ PROMPT_TOK = 1500                     # the question and the system line, counte
 OUT_TOK = 2000                        # what one answer is priced at: the JSON (answers, remakes, inserts) and its thinking (Gemini bills thinking as output)
 ANSWER_ROOM = 4000                    # models.ask_vision's answer room (its _gemini call: 4000 + models.THINK_ROOM), asked the same way by the address look
 ROLE = "gem_flash"                    # the role the live stills look asks first (models.ask_vision); the address look asks it alone - a failed call is void, never another model
+PLANT_ROLES = (ROLE,)                 # JOB 52 (his ruling, 21 Dec): our plants' frames are looked at by the live stills look (shorts2._stills_eye) asking Flash ALONE - a failed call is
+                                      # void (it counts against the pass), never Pro; so the worst one more look is Rs 10.91 (an address look), not Rs 30 (a Pro fallback)
 ADDRESS_ROAD = "high"                 # 21 Dec (his ruling): their films are read by their PUBLIC ADDRESS, as filmjudge.look reads them - fileData + videoMetadata 0 to SECONDS s; nothing of
                                       # theirs is downloaded. JOB 51 (his ruling, 21 Dec): at HIGH media resolution (models.MEDIA_ROADS) - run 50812579335 read them at LOW and did not flag the
                                       # redrawn face (yFdXrZv39fs) on either pass; Google's default for Gemini 3 video is the same 70 tokens a frame as LOW, so only HIGH (280) shows more.
@@ -63,7 +65,7 @@ def version():
     except OSError: raw = b""
     body = json.dumps([SH.STILLS_SYSTEM, SH.STILLS_LOOK, SH.STILLS_OWN, SH.STILLS_RULE, SH.STILLS_POINTS, SH.STILLS_ONE, SH.STILLS_LOOK_SIDE, SH.STILLS_LOOK_MOST,
                        [(k, t) for k, t, _l in LOOK.RUBRIC if k in SH.STILLS_POINTS], _model(), POSITIVES, PLANTS_FLAGGED, NEGATIVES, SCORED, MIN_NEGATIVES, PASSES,
-                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS, SCORED_LOOKED], sort_keys=True, default=str).encode()
+                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS, SCORED_LOOKED, PLANT_ROLES], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 
@@ -104,15 +106,17 @@ def address_look(vid, ep=EP):
 
 
 def look_of(src, ep=EP):
-    """The proof's one look: a public film's ADDRESS (a str) by address_look; OUR frames (a list of picture files) by the live stills look itself (shorts2._stills_eye)."""
+    """The proof's one look: a public film's ADDRESS (a str) by address_look; OUR frames (a list of picture files) by the live stills look itself (shorts2._stills_eye),
+    asking PLANT_ROLES alone (JOB 52: Flash; a failed call is void, never Pro)."""
     from whatifs import shorts2 as SH
-    return address_look(src, ep) if isinstance(src, str) else SH._stills_eye(src, ep)
+    return address_look(src, ep) if isinstance(src, str) else SH._stills_eye(src, ep, roles=PLANT_ROLES)
 
 
 # ---- THE RULE IN CODE -------------------------------------------------------------------------------------------------------------------------------
 def flagged(r, n):
     """What ONE look's answer `r` over n frames says under the stills look's own reading (shorts2.stills_verdict, then shorts2.stills_answer: the same figure
-    and one style): True = flagged (the gate would fail it), False = not flagged (an insert it named is never a flag), None = void (not read)."""
+    and one style): True = flagged (the gate would fail it), False = not flagged (an insert it named is never a flag; JOB 52: a shot that shows the main figure is
+    never an insert - shorts2.STILLS_RULE), None = void (not read)."""
     from whatifs import shorts2 as SH
     if not isinstance(r, dict): return None
     a = SH.stills_answer(SH.stills_verdict(r, n))["answer"]
@@ -152,9 +156,10 @@ def look_inr(src):
 
 def worst_inr(src):
     """The most ONE look can be billed: its whole answer room out (ANSWER_ROOM + models.THINK_ROOM, as models._gemini asks it). An address look asks ROLE alone;
-    a look at our frames is the live stills look (models.ask_vision), which may fall back to gem_pro - priced at the Pro cells."""
+    a look at our frames asks PLANT_ROLES alone (JOB 52: Flash, never the Pro fallback of the live look) - priced at the dearest of them."""
     from whatifs import models as M
-    pin, pout = _prices(ROLE if isinstance(src, str) else "gem_pro")
+    roles = (ROLE,) if isinstance(src, str) else PLANT_ROLES
+    pin, pout = max((_prices(r) for r in roles), key=lambda p: p[1])
     return (_tokens_in(src) * pin + min(M.OUT_CEILING, ANSWER_ROOM + M.THINK_ROOM) * pout) / 1e6 * S("USD_INR", float)
 
 
@@ -208,8 +213,8 @@ def calibrate(work=None, look=None):
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
     if {n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell(_stop("bases: a banked clip a design plant is made on is missing"))
-    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup
-        from whatifs import manage as MG; MG.stillscap_upgrade(store())
+    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51)
+        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store())
     except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
     most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
     if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only

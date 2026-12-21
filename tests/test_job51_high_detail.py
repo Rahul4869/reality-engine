@@ -30,12 +30,12 @@ def test_their_films_are_read_at_high_and_priced_at_high():
     assert SPF._tokens_in(["x"] * 6) == 6 * SPF.IMG_TOK + SPF.PROMPT_TOK                     # our plants' frames: unchanged
 
 
-def test_the_set_without_the_scored_films_fits_70_and_with_them_it_would_not(monkeypatch):
+def test_the_set_without_the_scored_films_fits_its_bound_and_with_them_it_would_not(monkeypatch):
     monkeypatch.setattr(core, "now_utc", lambda: DEC21)
     counted = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}
-    plan = SPF.size(counted, 70.0); assert plan == {"looks": 16, "priced": 39.76, "spare": 30.0}, plan
-    assert round(plan["priced"] + plan["spare"], 2) == 69.76 <= core.S("STILLS_PROOF_MOST_INR", float) == 70.0 <= 88.0
-    assert SPF.size({**counted, **{v: v for v in SPF.SCORED}}, 70.0) is None                 # the scored films too: Rs 87.86, over the bound
+    plan = SPF.size(counted, 51.0); assert plan == {"looks": 16, "priced": 39.76, "spare": 10.91}, plan          # JOB 52: our plants by Flash alone - the worst one more look is an address look
+    assert round(plan["priced"] + plan["spare"], 2) == 50.67 <= core.S("STILLS_PROOF_MOST_INR", float) == 51.0 <= 53.0
+    assert SPF.size({**counted, **{v: v for v in SPF.SCORED}}, 51.0) is None                 # the scored films too: Rs 68.76, over the bound
 
 
 def test_the_run_looks_at_no_scored_film_and_says_so(monkeypatch, tmp_path):
@@ -74,7 +74,7 @@ def test_the_run_moves_his_bound_before_it_reads_it(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     core.set_setting("STILLS_PROOF_MOST_INR", "100"); core.set_setting("STILLSCAP_FLIPS_DONE", "")
     row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=88.0)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 70.0 and seen and "room is under" not in json.loads(row["evidence"]).get("why", ""), row
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 51.0 and seen and "room is under" not in json.loads(row["evidence"]).get("why", ""), row          # JOB 52: 100 -> 70 -> 51
     monkeypatch.setattr(MG, "stillscap_upgrade", lambda st: [])                              # the move left out: the same Sheet refuses at Rs 0
     core.set_setting("STILLS_PROOF_MOST_INR", "100")
     row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=88.0)

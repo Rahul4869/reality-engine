@@ -181,7 +181,7 @@ def test_the_rule_is_in_the_stills_look_and_in_the_proofs_question():
 def test_the_proof_set_is_the_desks():
     assert SPF.POSITIVES == ("yFdXrZv39fs",) and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
     assert SPF.SCORED == ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 70.0 <= 88.0          # JOB 51 (his ruling, 21 Dec): the set's worst case at HIGH detail, inside the room of Rs 88 left
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 51.0 <= 53.0          # JOB 52 (his ruling, 21 Dec): the set's worst case with our plants by Flash alone, inside the room of about Rs 53 left
     keys = list(core.DEFAULTS); assert keys[keys.index("SHORT_STILLS_LOOK_ON") + 1] == "STILLS_PROOF_MOST_INR"
 
 
@@ -241,7 +241,7 @@ def test_the_run_refuses_to_start_with_fewer_than_three_negatives_and_on_a_short
 
 def test_a_set_that_does_not_fit_its_bound_buys_nothing(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=60)          # JOB 51: priced Rs 39.76 + the worst one more look Rs 30.00: Rs 60 does not hold it
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=50)          # JOB 52: priced Rs 39.76 + the worst one more look Rs 10.91 (our plants by Flash alone): Rs 50 does not hold it
     assert row["status"] == "fail" and "the set is priced" in json.loads(row["evidence"])["why"] and seen == []
 
 
@@ -304,8 +304,8 @@ def test_the_set_is_priced_at_the_address_road_inside_the_bound(monkeypatch):
     monkeypatch.setattr(core, "now_utc", lambda: _dt.datetime(2026, 12, 21, tzinfo=_dt.timezone.utc))          # JOB 51: priced at the cells of 21 Dec (Flash doubles on 1 Jan 2027)
     srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}          # JOB 51: the scored films are left out of this run
     plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 16
-    assert 39.0 < plan["priced"] < 40.5 and plan["priced"] + plan["spare"] <= 70.0, plan                                     # about Rs 39.76 priced + Rs 30 the worst one more look
-    assert 2.9 < SPF.look_inr("x") < 3.1 and SPF.worst_inr("x") < SPF.worst_inr(["x"] * 6)                                   # an address look at HIGH asks gem_flash alone; our frames may fall back to Pro
+    assert 39.0 < plan["priced"] < 40.5 and plan["priced"] + plan["spare"] <= 51.0, plan                                     # about Rs 39.76 priced + Rs 10.91 the worst one more look
+    assert 2.9 < SPF.look_inr("x") < 3.1 and SPF.worst_inr("x") > SPF.worst_inr(["x"] * 6)                                   # JOB 52: an address look at HIGH and our frames both ask gem_flash alone
 
 
 def test_the_workflow_installs_nothing_for_the_stills_mode():
