@@ -1027,6 +1027,8 @@ def learn():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: waprice_upgrade(st)                                     # WhatsApp's two prices at Meta's true rate (1.0 -> 0.14), once
+    except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
@@ -1148,6 +1150,9 @@ def learn():
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # 22 Dec 2026: is his WhatsApp account in rupees? One free read a day, in a pause too (Meta: from 1 January 2027 others may not be delivered)
+        from whatifs import wa as WA1; WA1.currency_watch()
+    except Exception as x: log(f"the WhatsApp account's currency was not looked at: {scrub(x)}", "WARN")
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
     except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")
@@ -1479,6 +1484,26 @@ def usdinr_upgrade(st):
         elif v != float(USDINR_NEW): log(f"JOB 30 E4: the cell USD_INR holds {raw[:20]!r}, neither the old 99 nor the new {USDINR_NEW}: left as it is - a dollar is counted at that figure until it is changed", "WARN")
     set_setting("USDINR_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"JOB 30 E4: a dollar is counted at Rs {USDINR_NEW} from now on (was 99): what his card really pays, India's GST included")
+    return done
+
+WAPRICE_CELLS = ("PRICE_WA_UTILITY_INR", "PRICE_WA_SERVICE_INR")
+WAPRICE_OLD, WAPRICE_NEW = 1.0, "0.14"      # the made-up rupee of the first build; core.DEFAULTS: Meta's Rs 0.115 with India's 18% GST
+
+def waprice_upgrade(st):
+    """22 Dec 2026, ONE time (as usdinr_upgrade moves a cell): his live WhatsApp prices move from the made-up 1.0 to Meta's true rate, only where a cell still holds 1
+    as a number. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped; never runs twice. A cell that is not there, or already at
+    0.14, is passed without a word."""
+    if str(S("WAPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done, his = [], []
+    for k in WAPRICE_CELLS:
+        if k not in have: continue
+        try: v = float(have[k])
+        except ValueError: v = None
+        if v == WAPRICE_OLD: set_setting(k, WAPRICE_NEW); done.append(k)
+        elif v != float(WAPRICE_NEW): his.append(f"{k} {have[k][:20]!r}")
+    set_setting("WAPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if his: log(f"WhatsApp's price: {', '.join(his)} is neither the old 1.0 nor Meta's {WAPRICE_NEW}: left as it is, his messages are counted at that figure", "WARN")
+    if done: log(f"WhatsApp's price: a message is counted at Rs {WAPRICE_NEW} from now on (was 1.0): Meta's rate for India with GST ({', '.join(done)})")
     return done
 
 STILLSCAP_OLD = 100.0         # JOB 45's STILLS_PROOF_MOST_INR (their films read at LOW)
@@ -2499,6 +2524,8 @@ def setup():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: waprice_upgrade(st)                                     # WhatsApp's two prices at Meta's true rate (1.0 -> 0.14), once
+    except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
