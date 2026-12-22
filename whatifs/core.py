@@ -205,6 +205,7 @@ TABS = {
  "Scoreboard":      ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days"],
  "Docket":          ["id", "kind", "ref", "claim", "metric", "direction", "reading", "min_n", "filed", "due", "extended", "verdict", "heard", "n", "value", "base", "why", "moved", "tries"],      # v12 B8: the learning loop's cases - filed before their numbers, heard once on their day
  "Snapshots":       ["ts", "yt_id", "video_key", "kind", "age_min", "views"],      # v12 B8 step 9 (miss 310): breakout.monitor writes a video's TRUE age in minutes and its public views at every tick under 48 h; learning.early reads it
+ "Lifetime":        ["yt_id", "video_key", "kind", "published", "marks", "days", "sources", "covered", "best", "state", "verdict", "read_at", "closed"],      # desk M1 (22 Dec 2026): one row a video - its public views at widening ages, its daily series and sources, its verdict (lifetime.tick writes, lifetime.life reads)
  "Line_Marks":      ["episode_id", "yt_id", "ts", "start", "end", "units", "rate", "x", "mark", "shot", "sound", "text"],      # v12 B8 step 11 (miss 311): learning.teach ties the watching curve to script lines, once a video; _read_marks reads it
  "Traffic":         ["yt_id", "kind", "window", "source", "views", "share", "ts"],      # v12 B8 step 12 (miss 311): every traffic source of a video's 7 d / 28 d window, one row a source (learning.ledger; an unknown source keeps its own name)
  # v12 V4 (Strategy's loop, whatifs/org/strategy.py): one row per decision, judgement, hand or watch - written and moved by strategy.py alone; `briefed` is
@@ -1020,6 +1021,13 @@ DEFAULTS = {
  "BREAKOUT_WINDOW_H": ("48", "v11"), "BREAKOUT_MULT": ("5", "v11: a breakout = at least this multiple of the usual 48-hour views"),
  "BREAKOUT_MIN_VIEWS": ("2000", "v11: the breakout line while there is no history (fewer than BREAKOUT_MIN_HISTORY videos)"),
  "BREAKOUT_MIN_HISTORY": ("3", "v11"),
+ "LIFE_ON": ("TRUE", "desk M1: every public video is measured to day 90 (tab Lifetime), also while paused - it only reads YouTube's free numbers; FALSE = off"),
+ "LIFE_PUSH_VIEWS": ("100", "desk M1: a day with at least this many views is a push from YouTube. Basis: the channel's best day before its first real Shorts was about 70 views (the owner desk, 22 Dec 2026), so 100 is more than it gets by itself"),
+ "LIFE_PUSH_SHARE": ("0.2", "desk M1: with LIFE_MIN_VIDEOS videos measured, a push is at least this share of their usual (median) best day when that is more than LIFE_PUSH_VIEWS. A choice, no published figure: under a fifth of the usual, YouTube hardly showed it"),
+ "LIFE_MIN_VIDEOS": ("10", "desk M1: how many other videos of the same kind must be measured before LIFE_PUSH_SHARE counts. A choice: under ten, one hit moves the middle too much"),
+ "LIFE_JUDGE_DAYS": ("7", "desk M1: a video is not said to have missed its first push before this many of its days are read. Basis: of 232 Shorts with under 100 views on day 1, 155 passed 100 later (overseeros, Nov 2026, a small vendor's count)"),
+ "LIFE_STOP_SHARE": ("0.1", "desk M1: after a push, a day under this share of the video's own best day is a quiet day. A choice, no published figure"),
+ "LIFE_STOP_DAYS": ("3", "desk M1: this many quiet days in a row, to the newest day read, = the push stopped on the first of them. A choice: one or two quiet days can be a weekday"),
  "ROOM_MODE": ("v2", "v11 (K157): v2 = diverse drafts + blind cross-family jury + one checklist revision (no role memos); v1 = the previous room"),
  "ROOM_V2_DRAFTS": ("3", "v11: drafts per episode, each with a different cold-open archetype"),
  "JURY_ORDERINGS": ("2", "v11: each judge ranks in the original and the reversed order (position bias cancels)"),

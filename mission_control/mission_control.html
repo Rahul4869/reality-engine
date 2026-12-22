@@ -1089,7 +1089,7 @@ function partVideos() {
   const slots = (P.slots || []).filter(s => s && s.at && (!n || s.at !== n.slot)).slice(0, 4);
   const thumb = r => `<div class="vthumb ${r.kind === "short" ? "short" : ""}">${r.kind === "short" ? "SHORT" : "VIDEO"}${r.thumb && /^api\/thumb\/[A-Z0-9]+\/[ABC]$/.test(r.thumb) ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-thumb="1">` : ""}</div>`;
   const vtag = w => ({ Strong: "high", Good: "high", Usual: "", Below: "med", Waiting: "" }[w] ?? "");
-  const rows = rec.slice(0, 5).map(r => `<div class="vrow">${thumb(r)}<p>${esc(r.title || "Untitled")}<small class="muted">${r.kind === "short" ? "Short" : "Long video"}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p>
+  const rows = rec.slice(0, 5).map(r => `<div class="vrow">${thumb(r)}<p>${esc(r.title || "Untitled")}<small class="muted">${r.kind === "short" ? "Short" : "Long video"}${r.at ? DOT + esc(ago(r.at)) : ""}</small>${r.life ? `<small class="muted">${esc(r.life)}</small>` : ""}</p>
       <div class="views"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vtag(r.verdict)}">${esc(r.verdict)}</span>` : ""}</div></div>`).join("");
   const cost = v.cost || {};
   return `<div class="blk"><div class="sec-head"><h2>Videos</h2><span>this month</span></div>
