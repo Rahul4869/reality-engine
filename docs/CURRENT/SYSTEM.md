@@ -310,6 +310,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
 | sheets.yml | sheets | - | workflow_dispatch | sheets |
 | special.yml | Special reel | 40 14 * * * | workflow_dispatch | special |
+| still_exam.yml | Exam of the still floor | - | workflow_dispatch | - |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
 | voices.yml | Voice Lab | - | workflow_dispatch | voices |
@@ -573,6 +574,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
+| whatifs/stillexam.py | The still floor's own exam: may a film that stands still be held? Measured on public hits, flops and our trial Short, nothing paid, nothing kept. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
