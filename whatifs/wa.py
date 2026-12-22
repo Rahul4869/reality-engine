@@ -197,7 +197,7 @@ def open_template():
 
 def send_open(label, line, payload, kind="reply", now=None):
     """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
-    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>). His tap is a message of his: it opens the window, and the list comes as a reply."""
+    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>, OPEN|alarms). His tap is a message of his: it opens the window, and the list comes as a reply."""
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): the template's line never holds half an address
     # TOOLS PART B W1: one line (_one_line, never glued); its 700 cut stays R1-55's `whole` - an address whole or not there (test_a_groups_line_...)
     comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.whole(_one_line(line), 700) or "-"}]},
@@ -233,14 +233,16 @@ def _menu_rows():
 
 def push(kind, row=None, now=None, text=""):
     """v12 B-OWNER (item 150): THE ONLY FUNCTION THAT STARTS A MESSAGE TO HIM, and only of three kinds - "morning" (one list: the head `text` and the
-    eight groups), "needs" (one list: a row a decision, the earliest expiry first) and "alarm" (`row`: its text and its buttons). Inside the window
+    eight groups), "needs" (one list: a row a decision, the earliest expiry first) and "alarm" (`row`: its text and its buttons; DESK Q1: a list of rows =
+    one message for them all, an outbox row each). Inside the window
     the message itself; outside it THE ONE TEMPLATE with "Open". Everything else WhatsApp sends is a reply to a message of his. Returns the message
     id or ''. Acts when WhatsApp is set up (or in fake mode); every push that went is a WA_Outbox row of its kind and a Cost_Log row."""
     if kind not in PUSH_KINDS: raise ValueError(f"WhatsApp starts three kinds of message only, never '{kind}'")
     if not (configured() or FAKE): return ""
     now = now or now_utc()
-    wamid = _push_alarm(row, now) if kind == "alarm" else _push_list(kind, now, text)
-    if wamid: _outbox(wamid, (row or {}).get("id"), kind)
+    many = isinstance(row, list)
+    wamid = _push_alarms(row, now) if many else _push_alarm(row, now) if kind == "alarm" else _push_list(kind, now, text)
+    for r in (row if many else [row]) if wamid else []: _outbox(wamid, (r or {}).get("id"), kind)
     return wamid
 
 def _push_alarm(row, now):
@@ -254,6 +256,21 @@ def _push_alarm(row, now):
         return send_buttons(text, pairs, kind="alarm", now=now) if pairs else send_text(text, kind="alarm", now=now)
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): cut whole here, or send_open would get half an address
     return send_open(OPEN_LABELS["alarm"], text, f"OPEN|alarm|{row['id']}", kind="alarm", now=now)      # TOOLS PART B W13: send_open fits it in whole sentences
+
+def _alarm_list(rows):
+    """Alarms as list rows: each opens its own card, with its buttons (WhatsApp takes ten)."""
+    from whatifs import notify as NT
+    return [(f"CARD|{r['id']}", NT.name(r.get("kind")), "") for r in rows[:10]]
+
+def _push_alarms(rows, now):
+    """DESK Q1 (22 Dec 2026; his items 570, 638): several alarms as ONE message - how many, then each by its name and its first sentence. Inside the window a
+    list (a row opens its card); outside it the template, whose "Open" brings the same list. Like `_push_alarm` it reads no quiet hours, no cap and no lever."""
+    from whatifs import notify as NT
+    shown = rows[:10]; room = 600 // len(shown) - 30
+    said = [f"{NT.name(r.get('kind'))}: {(NT.phone_lines(r.get('text'), 1, room)[0] or ['-'])[0]}" for r in shown]
+    text = f"{len(rows)} alarms: " + " ".join(f"{i}. {s}" for i, s in enumerate(said, start=1)) + (f" And {len(rows) - 10} more on the dashboard." if len(rows) > 10 else "")
+    if in_window(now): return send_list(text, "Open", _alarm_list(rows), kind="alarm", now=now)
+    return send_open(OPEN_LABELS["alarm"], text, "OPEN|alarms", kind="alarm", now=now)
 
 def _push_list(kind, now, text):
     """The morning message and the "Needs you" list. Over WA_MONTHLY_CAP_INR they stop on WhatsApp, and one `wa_cap` row says so."""
@@ -450,7 +467,7 @@ def handle_inbound(payload_json):
     st = store(); seen = {r.get("msg_id") for r in st.rows("WA_Chat")}; n = 0
     for s in msg.get("statuses", []) or []:
         for r in st.rows("WA_Outbox"):
-            if r.get("wamid") == s.get("id"): st.update("WA_Outbox", "wamid", s["id"], {"status": str(s.get("status"))[:20]})
+            if r.get("wamid") == s.get("id"): st.update_where("WA_Outbox", {"wamid": s["id"], "action_id": r.get("action_id")}, {"status": str(s.get("status"))[:20]})      # DESK Q1: one message may stand for several alarms - each row reads its fate
     for m in msg.get("messages", []) or []:
         mid = str(m.get("id") or "")
         if not mid or mid in seen: continue
@@ -471,6 +488,10 @@ def handle_inbound(payload_json):
                     rows = _decisions(); out = "(the needs list)"
                     if rows: send_list(f"Needs you: {len(rows)}.", "Open", [_decision(r) for r in rows[:10]])
                     else: send_text("Nothing needs you now."); out = "(nothing needs you)"
+                elif p[1:2] == ["alarms"]:                                # DESK Q1: the one message for several alarms - the ones still open
+                    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM]; out = "(the open alarms)"
+                    if rows: send_list(f"Open alarms: {len(rows)}.", "Open", _alarm_list(rows))
+                    else: send_text("No alarm is open now."); out = "(no alarm is open)"
                 else: send_menu_groups(); out = "(the eight groups)"
                 st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
             if payload.startswith("MENU|"):                              # v10.3: the menu system (list rows and buttons carry MENU|<section>)

@@ -93,13 +93,29 @@ def credit_line_settled(row):
     if len(k) < 3: return ""
     return "" if any(p["from"] == k[1] and p["until"] == k[2] for p in FI.pending()) else "the credit line is settled"
 
+def watchdog_settled(row):
+    """DESK Q1 (22 Dec 2026): "the watchdog has not run" - the pipeline is paused (a paused tick returns before the watchdog), or it ran again."""
+    from whatifs.manage import paused
+    from whatifs.org import memos as MEM
+    if paused(): return "the pipeline is paused and its watchdog rests with it"
+    age = MEM.watchdog_age_h()
+    return "the watchdog ran again" if age is not None and age <= 6 else ""
+
 TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "recharge": balance_settled,
          "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled,
-         "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled}      # T28 of job 26
+         "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled,      # T28 of job 26
+         "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen
 
 def register(kind, fn):
     """A kind's own test: fn(row) -> a plain reason when the card is settled, else ""."""
     TESTS[kind] = fn
+
+def settled(row):
+    """DESK Q1: the reason ONE open row is settled, or "" - also when its kind has no test, the test cannot look, or SETTLE_ON is off (notify.alarm_retry:
+    an alarm is kept back only by a reason that was read). Never raises."""
+    fn = TESTS.get(row.get("kind")) if S("SETTLE_ON", bool) else None
+    try: return fn(row) if fn else ""
+    except Exception as e: log(f"settle: {row.get('id')} could not be checked ({scrub(e)[:100]}) - it is still said", "WARN"); return ""
 
 def run():
     """Ask every open card its kind's test; close the settled ones (ANSWERED, channel "self", the reason). A test that cannot look leaves its card. Returns how many closed."""
