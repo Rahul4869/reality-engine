@@ -32,9 +32,9 @@ def test_the_ten_seconds_are_three_pictures_on_the_first_one_then_three_whole_cl
 
 def test_the_cards_on_the_branch_are_the_ones_the_tool_prints_and_it_prints_nothing_else(tmp_path):
     F = tool(); d = os.path.join(ROOT, "DUET", "form2_samples"); read = lambda n: json.load(open(os.path.join(d, n), encoding="utf-8"))
-    assert read("card_first_T1_T3.json") == F.first_card("form2-first-1", ("T1", "T3")) and read("card_ten_pictures.json") == F.ten_pictures("form2-ten-1")
+    assert read("first_T1_T3.json") == F.first_card("form2-first-1", ("T1", "T3")) and read("ten_pictures.json") == F.ten_pictures("form2-ten-1")
     p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "form2_samples.py"), "first", "form2-first-1", "T1", "T3"], cwd=ROOT, env=dict(os.environ, WI_FAKE="1", WI_WORK=str(tmp_path)), capture_output=True, text=True, timeout=120)
-    assert p.returncode == 0 and json.loads(p.stdout) == read("card_first_T1_T3.json"), p.stderr[-500:]
+    assert p.returncode == 0 and json.loads(p.stdout) == read("first_T1_T3.json"), p.stderr[-500:]
     assert not os.path.exists(os.path.join(ROOT, "samples", "card.json"))                      # no card stands where the workflow reads one: nothing can be started from this branch by mistake
 
 def test_the_other_two_topics_open_as_the_design_wrote_them():
