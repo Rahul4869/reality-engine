@@ -3,7 +3,7 @@ meets (a production job runs the session first), a decision nobody made in a ses
 its decision and a closed memo the decision does not cite all fail, the Council never spends past its cap unasked, and a spent cap never holds a video.
 No clock: times are passed."""
 import datetime as dt, json
-import pytest
+import pytest, time_machine
 from whatifs import core, cli as CLI, contract as CON
 from whatifs.org import memos as MEM, board as BRD, registry as REG, rnd as RND
 try: from whatifs.org import council as COUNCIL
@@ -93,7 +93,9 @@ def test_council_held_is_the_organisations_own_check():
     assert REG.check_owner("council_held") == "C" and "council_held" in RND.ORG_CHECKS and "council_held" not in RND.metrics() and REG.data_issues() == []
 
 
+@time_machine.travel(dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc), tick=False)      # THE CALENDAR (22 Dec 2026): a day of its own - in a month's last CATCH_UP_H hours overdue() already asks the next month, whose cap is not spent
 def test_a_spent_cap_never_holds_a_video():
+    core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D))
     spend(REG.caps()["C"]); t9 = NOW() - 9 * D
     st().append("Sessions", [{"id": "S-OLD", "key": "S-OLD", "dept": "C", "trigger": "session", "status": "ok", "started": core.iso(t9)}])
     r, a = am("technique", "reject", now=t9)
