@@ -329,6 +329,12 @@ OPEN_SCENE_S = 4.5               # P1 (P1_RULING, question 6): an opening scene 
 OPEN_TARGET = 5                  # P1 (P1_RULING 2.3): the different pictures the best Shorts of the niche show in their first nine seconds - a target on the Short's row, never a gate
 OPEN_SHOT_MIN_S = 1.0            # P1: a picture of the opening is never cut shorter than this to reach a count
 
+def shows(shots, s):
+    """The number of the shot whose PICTURE shot `s` shows: a view's scene (`of`), and where a passed neighbour stands in for a picture that never passed
+    (shorts2._picture_road: `stands`), that neighbour. Two shots with one answer are one picture to a viewer."""
+    k = s.get("of") if s.get("src") == "same" else s.get("i")
+    return next((x["stands"] for x in shots if x.get("i") == k and x.get("stands") is not None), k)
+
 def opening(rows, cover, upto, pics):
     """P1: the rows (start, end, beat) of a form-D plan with its opening cut into pictures - a scene that starts before `upto` and is longer than
     OPEN_SCENE_S (or than one clip may cover) becomes two equal rows (more only where two clips cannot cover it); then the longest opening row is

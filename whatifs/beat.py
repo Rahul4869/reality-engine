@@ -37,7 +37,7 @@ def numbers(pl, fmt):
     from whatifs import shortab as AB
     r = AB.pace_report(pl, fmt); shots = [s for s in (pl or {}).get("shots") or [] if isinstance(s, dict)]; by, t = TABLE["first_change"]["by_s"], TABLE["pictures"]["by_s"]
     begun = [s for s in shots if s.get("src") != "loop" and float(s["start"]) < t - 1e-6]
-    return dict(r, changes=sum(1 for s in shots[1:] if float(s["start"]) <= by + 1e-6), begun=len(begun), different=len({s.get("of") if s.get("src") == "same" else s.get("i") for s in begun}),
+    return dict(r, changes=sum(1 for s in shots[1:] if float(s["start"]) <= by + 1e-6), begun=len(begun), different=len({AB.shows(shots, s) for s in begun}),
                 moving=sum(1 for s in begun if s.get("type") == "kling"))
 
 

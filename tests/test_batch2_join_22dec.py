@@ -59,3 +59,54 @@ def test_the_months_money_is_kept_for_one_long_video_not_four(monkeypatch):
     monkeypatch.setattr(DOOR, "LEGACY", False); now = dt.datetime(2027, 1, 1, 12, 0, tzinfo=dt.timezone.utc)      # January 2027: five Saturdays, four long videos at most
     assert DOOR.JUDGED_KINDS == ("short",) and G.long_kept(now) == 1                                # the list as batch 1 ships it, nothing put in its place
     monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long")); assert G.long_kept(now) == 4
+
+
+# ------------------------------------------------------------------ job 54's stand-in picture (a faulty picture shows its passed neighbour, seen closer) meets the opening's count
+def _standin(tmp_path, monkeypatch, setting, ep, pick, **plan):
+    """Job 54's own fake Short, made to its end with ONE picture faulty at every look: pick(the bought shots) = that shot; plan = fields its plan carries beside its own."""
+    from tests import test_job54_short_mends as J54
+    from whatifs import shorts2 as SH
+    real = SH.plan; k = {}
+    def planned(*a, **kw):
+        pl = real(*a, **kw); made = [s for s in pl["shots"] if s.get("src") == "picture" and float(s["start"]) < core.S("SHORT_OPEN_S", float)]
+        return dict(pl, **{n: (v(made) if callable(v) else v) for n, v in plan.items()})
+    monkeypatch.setattr(SH, "plan", planned)
+    def bad(i, n, made): k.setdefault("i", pick(made)["i"]); return i == k["i"]
+    ev, made, pl, m = J54._make(tmp_path, monkeypatch, setting, ep, bad); return ev, made, pl, m, k["i"]
+
+
+def test_a_neighbour_that_stands_in_the_opening_is_counted_as_one_picture(tmp_path, monkeypatch, setting):
+    from tests import test_job54_short_mends as J54
+    from whatifs import beat as BEAT, shorts2 as SH
+    ep = "SHB2ONE"; was = {}
+    def early(made): s = J54._later(made); assert float(s["start"]) < 9, s; return s
+    def opening(made): was["n"] = len(made); return {"clips": len(made), "pictures": len(made), "target": 5, "all": len(made)}
+    ev, made, pl, m, i = _standin(tmp_path, monkeypatch, setting, ep, early, open=opening)
+    assert isinstance(m, dict), m                                                                    # made: its neighbour stands in
+    assert pl["shots"][i]["stands"] == i - 1, pl["shots"][i]                                         # the shot says whose picture it shows
+    plan = dict(pl, shots=[{k: v for k, v in s.items() if k != "stands"} for s in pl["shots"]])      # the plan as it was before its pictures were made
+    a, b = BEAT.numbers(plan, "S1"), BEAT.numbers(pl, "S1")
+    assert b["different"] == a["different"] - 1 and b["begun"] == a["begun"] and b["moving"] == a["moving"], (a, b)      # the beat sheet's row 4: one picture fewer, not one shot fewer
+    assert pl["open"]["pictures"] == was["n"] - 1 == SH._STEPS_SEEN[ep]["open"]["pictures"] and pl["open"]["clips"] == was["n"], (was, pl["open"])      # ... and the opening on the Short's row
+
+
+def test_a_new_picture_of_its_own_ends_the_stand_in(tmp_path, monkeypatch, setting):
+    """The look over all pictures (or a file mend) draws the shot's own picture after all: it is a different picture again."""
+    from whatifs import shorts2 as SH, media as MD
+    shots = [{"i": 0, "src": "picture", "start": 0.0, "end": 2.0}, {"i": 1, "src": "picture", "start": 2.0, "end": 4.0, "stands": 0}]; wd = str(tmp_path); own = {}
+    for i in (0, 1): p = os.path.join(wd, f"f{i}.png"); open(p, "wb").write(b"x"); own[i] = {"img": p, "words": "w", "still": lambda *a, **k: None, "seed": f"E|{i}"}
+    say = [({"ok": False, "noes": ["style"], "named": [(1, "style", "")]}, ""), ({"ok": True, "noes": [], "named": []}, "")]
+    monkeypatch.setattr(SH, "_stills_look", lambda *a, **k: say.pop(0)); monkeypatch.setattr(SH, "_picture_eye", lambda *a, **k: {"ok": True}); monkeypatch.setattr(SH, "stills_answer", lambda v, why="": {"answer": "pass", "noes": []})
+    n, new = SH._stills_mend({"beats": []}, shots, own, wd, "SHB2NEW", 9, 16, {"open": True})
+    assert (n, new) == (1, {1}) and "stands" not in shots[1], shots[1]
+
+
+def test_his_approved_first_picture_never_stands_in_and_is_never_written_anew(tmp_path, monkeypatch, setting):
+    import cv2
+    from tests.test_stage1b import _striped
+    from whatifs import shorts2 as SH
+    sw, sh = SH._still_size(); his = str(tmp_path / "his.png"); cv2.imwrite(his, _striped(sh, sw, SH.first_floor({"luma_min": 70}) + 3)); before = open(his, "rb").read()
+    ev, made, pl, m, i = _standin(tmp_path, monkeypatch, setting, "SHB2HIS", lambda made: next(s for s in made if s["i"]), first_picture=his)
+    assert isinstance(m, SH.PictureHeld) and i > 0, m                                                # the only picture before it is his: none stands in, the Short is held before a clip
+    assert not [e for e in ev if e[0] in ("still", "eye") and e[1] == 0] and not [e for e in ev if e[0] == "clip"], ev      # never bought, never looked at alone, never drawn again
+    assert open(os.path.join(str(tmp_path / "w"), "f0.png"), "rb").read() == before == open(his, "rb").read()

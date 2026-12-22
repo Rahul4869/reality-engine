@@ -1633,7 +1633,7 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
     if nb is not None:
         try:
             _reframe(os.path.join(os.path.dirname(img), f"f{nb}.png"), img, w, h)
-            eye.setdefault("roads", {})[s["i"]] = f"neighbour {nb}"
+            eye.setdefault("roads", {})[s["i"]] = f"neighbour {nb}"; s["stands"] = nb      # BATCH 2: whose picture this shot shows - counted as ONE picture with it (shortab.shows)
             log(f"Short {ep}: picture {s['i'] + 1} shows picture {nb + 1}, which passed the eye, seen closer - its own picture never passed", "INFO", ep)
             return {"ok": True, "bought": bought, "road": "neighbour"}
         except Exception as e: log(f"Short {ep}: picture {nb + 1} could not stand in for picture {s['i'] + 1} ({scrub(e)[:100]})", "WARN", ep)
@@ -1819,7 +1819,7 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
             f = _first_light(o["img"])
             if not f["ok"] or f["luma"] < first_floor(f) or f["contrast"] < f["contrast_min"] + SEAT.FIRST_MARGIN:
                 shutil.copyfile(was, o["img"]); said.append(f"picture {k + 1} (set aside: frame 1 came back too dark or flat - the one that passed is kept)"); continue
-        new.add(i); eye.get("unread", set()).discard(i); said.append(f"picture {k + 1} (used)")
+        new.add(i); eye.get("unread", set()).discard(i); shots[i].pop("stands", None); said.append(f"picture {k + 1} (used)")      # BATCH 2: a picture of its own again
     eye["set"]["remade"] = len(new)
     words = lambda v: ", ".join(STILLS_SAYS.get(k) or LOOK.WORDS.get(k, k) for k in v["noes"])
     log(head + f"failed on {words(v)}; " + ("made again: " + "; ".join(said) if said else "no picture this make may make again was named - kept as made"), "INFO", ep)
@@ -1856,7 +1856,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
         still = MD.still
         if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
-        if again: pp = pp + str(redo[s["i"]] or "")
+        if again: pp = pp + str(redo[s["i"]] or ""); s.pop("stands", None)      # BATCH 2: ... and no longer its neighbour's
         his = str(pl.get("first_picture") or "") if not s["i"] else ""      # the desk, 22 Dec: his approved first picture
         if his: import shutil; shutil.copyfile(his, img)
         else: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
@@ -1889,6 +1889,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             step(ep, "stills", "h")                # STAGE 1B J8
             raise StillsHeld(f"pictures not one set ({' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
                              "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k in a["noes"]) + (", even after some of them were drawn again" if a.get("remade") else ""))
+    if pl.get("open") and (redo is not None or any("stands" in s for s in shots)):      # BATCH 2 (P1 beside job 54): the opening on the Short's row counts the DIFFERENT pictures it shows - a neighbour's picture seen closer is no second one
+        from whatifs import shortab as AB
+        pl["open"] = dict(pl["open"], pictures=len({AB.shows(shots, s) for s in shots if s.get("src") == "picture" and float(s["start"]) < S("SHORT_OPEN_S", float) - 1e-6})); _note_open(ep, pl)
     dead = [s["i"] + 1 for s in shots if pl.get("open") and s["i"] in (eye or {}).get("unread", ()) and s.get("type") == "kling" and s.get("src") == "picture" and float(s["start"]) < S("SHORT_OPEN_S", float)]
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")

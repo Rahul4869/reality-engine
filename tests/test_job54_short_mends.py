@@ -45,7 +45,7 @@ def _look_kept(monkeypatch, setting, sid, said=(), voids=2):
     monkeypatch.setattr(LOOK, "kit", lambda out: ([{"pics": ["r.png"], "name": "his sheet", "keys": []}], ""))
     monkeypatch.setattr(LOOK, "pictures", lambda src, base, n=None: ["a.png", "b.png"])
     monkeypatch.setattr(LOOK, "canary_pics", lambda out, base: [])
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, ""))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
     said = list(said); asked = []
     def session(sid_, sha, pics, kind, refs, canary, episode, fix="", view=""):
         st = said.pop(0) if said else "void"; asked.append(st); row = _row(sid_, episode, st)
@@ -81,7 +81,7 @@ def test_item1_three_later_voids_are_kept_with_no_fourth_ask(monkeypatch, settin
 
 def test_item1_no_money_is_not_asked_and_spends_no_try(monkeypatch, setting):
     sid = "SH209912220904"; asked = _look_kept(monkeypatch, setting, sid, said=["pass"])
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 0 left"))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 0 left"))
     assert SH.relook() == [] and asked == [] and S1B._steps(sid) == {} and S1B._status(sid) == "HELD (short_look)"
 
 
@@ -155,7 +155,7 @@ def _make(tmp_path, monkeypatch, setting, ep, bad, anew=ANEW, door=True, whole=T
     monkeypatch.setattr(MD, "still", still); monkeypatch.setattr(MD, "animate", animate); monkeypatch.setattr(M, "ask_vision", eye); monkeypatch.setattr(M, "ask", writer)
     if not door:
         realdoor = SH._budget_ok
-        monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 0 left") if abs(est - _road_inr()) < 1e-6 else realdoor(est))
+        monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 0 left") if abs(est - _road_inr()) < 1e-6 else realdoor(est, now))
     try: return ev, made, pl, SH.make(sc, v, pl, ep, wd)
     except Exception as e: return ev, made, pl, e
 
