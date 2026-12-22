@@ -212,7 +212,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     import cv2
     from tests.test_clipstart_22dec import _picture
     from tests.test_s1d_look import _png
-    from whatifs import models as M, sellers as SL
+    from whatifs import fakes as FK, models as M, sellers as SL
     setting("SHORT_SIGHTS_ON", "TRUE"); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "FALSE"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png"))
     wd = str(tmp_path / ep); os.makedirs(wd); ev = []; n = {"look": 0, "eye": 0, "pic": 0}; real = SL.buy
     with FMT.short_using("D"): v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
@@ -227,6 +227,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
             assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
             if isinstance(r, Exception): raise r
             return r
+        if len(images) > 1: return json.loads(FK.fake_reply("vision", prompt))      # form D's one look over all its pictures is asked whatever the cell says, and no clip is bought without its answer (HANGS 2)
         if f'show: "{" ".join(SC["beats"][0]["picture"].split())}"' not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
         n["eye"] += 1; return eye(n["eye"])
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(M, "ask_vision", vision)
