@@ -15,8 +15,8 @@ Looks and prices: Rs 0. Tests of better makers: 2 x Rs 120 = Rs 240, inside BAKE
 ## Tests
 Seen red for the right reason first, then green: test_tools_watch.py 23, test_tools_gone.py 31, test_tools_better.py 33, test_tools_prices.py 20 = 107. Planted breaks: 10 of 10 (point 4) and 12 of 12 (point 5) are caught.
 Moved by design: test_v12_drift.py (rows 54, the weekly set), test_pr11_growth.py (the scout's default), test_v12_v4c_7.py (the line better_test).
-Neighbours: the 35 nearest files 726 passed; @@SECOND@@. Plan guard GREEN, gen_docs no diff, rehearsal @@REH@@. The whole suite (572 files) was NOT run here: GitHub does it when a pull request opens.
-Red before my work too: test_repair_hears_shorts.py::test_a_pause_with_an_end_date_holds_a_repair_until_that_date, only when test_v12_repair_9.py ran before it in the same process (same on 0f58106e).
+Neighbours: the 35 nearest files 726 passed; 81 more files that name what I touched 2381 passed, 4 red; 20 more run alone, green. Plan guard GREEN, gen_docs no diff, rehearsal GREEN (exit 0). The whole suite (572 files) was NOT run here: GitHub does it when a pull request opens.
+Red before my work too (same on 0f58106e, CHECKED): test_v12_b10.py::test_every_job_that_uploads_the_crash_record_names_where_it_is (keepalive.yml; mended on desk/mends-22dec); test_v12_floor.py::test_every_test_file_asks_only_for_what_the_proofs_serial_runner_gives (test_judge_here.py, test_k2_losses.py); test_job3_short_formats.py, the two tests that make a whole Short of format A and B (its cuts and a still second in the offline film, on this machine); test_repair_hears_shorts.py::test_a_pause_with_an_end_date_holds_a_repair_until_that_date, only when test_v12_repair_9.py ran before it in the same process.
 A slip of point 3 found and mended: the tick's question to fal reached code that needs ffmpeg (test_judge_here.py).
 
 ## Still OPEN, said plainly
@@ -32,5 +32,6 @@ A real picture or clip of a found maker (would be paid). His live Sheet and keys
 ## What in the papers was wrong
 ElevenLabs is not an account of his: bought through fal by the character, so no plan and no characters left (eleven.py:21). Modal is not in this code. fal answers 401 both for a dead key and for a missing right: told apart by its free price list. safechange stands on models-22dec, not on forever-22dec.
 
-## Files others also touch
-core.py, drift.py, manage.py, steward.py, makers.py, sellers.py, samplekinds.py, looks.py, shorts2.py, brain.py, costguard.py, scout.py, fakes.py, tests/test_v12_drift.py (rows 54), tests/test_pr11_growth.py, docs/CURRENT/*. Branches: safechange, mends, fivemends, judgetops, models, freemotion, learn, outside. Protected files changed (tools/repair.py): core, costguard, drift, manage, samplekinds, sellers; pricebook and bettertools are protected from now on.
+## Files others also touch (git merge-tree today, nothing merged: where the lines collide, forever-22dec's own included)
+safechange: core, drift, fakes, manage, notify, shorts2, steward, tools/repair.py, test_v12_drift.py. mends: cli, governor, looks, samplekinds, sellers, shorts2, steward. fivemends, learn: shorts2. outside: costguard. freemotion: core, costguard, governor, looks, shorts2. judgetops, models: core, manage, shorts2, tools/repair.py. All: the matrix or SYSTEM.md (run tools/gen_docs.py after joining).
+Protected files changed (tools/repair.py): core, costguard, drift, manage, samplekinds, sellers; pricebook and bettertools are protected from now on.
