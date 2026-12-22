@@ -76,3 +76,17 @@ def test_the_test_worlds_small_channels_have_a_hit_now_and_then_and_its_writer_a
     assert read == 67 and 5 <= hit <= 60 and 1 <= big < hit      # a few a fortnight, and only some of them over a million
     says = 'DEMAND SIGNALS (x): [{"video_id": "hitvid00001", "title": "What if a", "multiple": "9"}]'
     p = json.loads(LW.answer("bench", says, {"system": ""}))["premises"]; assert [x.get("source_video_id") for x in p].count("hitvid00001") == 8 and all(not x.get("source_video_id") for x in json.loads(LW.answer("bench", "none", {"system": ""}))["premises"])
+
+
+def test_every_stand_in_of_the_ready_film_takes_what_the_real_step_is_given():
+    """23 Dec 2026: _closer had one argument more than its stand-in; every Short of the test life broke there, and nothing named it."""
+    import inspect, types
+    from tools import livesim_ready as LR
+    from whatifs import contract as CON
+    kit = types.SimpleNamespace(small_clip=lambda: "", picture=lambda k: b""); pairs = []; was = CON.FEATURES
+    try: LR.install(types.SimpleNamespace(kit=kit), None, None, lambda real, new: pairs.append((real, new)))
+    finally: CON.FEATURES = was
+    assert len(pairs) >= 10
+    for real, new in pairs:
+        p = inspect.signature(real).parameters.values(); inspect.signature(new).bind(*[1 for x in p if x.kind in (x.POSITIONAL_ONLY, x.POSITIONAL_OR_KEYWORD)])
+    assert "still_time" in {r.__name__ for r, _ in pairs}
