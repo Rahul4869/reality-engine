@@ -40,7 +40,7 @@ def png(w, h, seed):
     """A real PNG of a lit scene in flat bands with fine spots: cheap, unlike its neighbour, never near black."""
     import numpy as np
     r = np.random.default_rng(seed); y = np.linspace(0, 1, h)[:, None, None]
-    a, b = r.integers(70, 200, 3), r.integers(90, 235, 3)
+    a, b = r.integers(60, 120, 3), r.integers(150, 235, 3)      # light rises over the picture: enough contrast for a phone in every one of them
     im = np.repeat(a * (1 - y) + b * y, w, 1)
     for _ in range(14):
         x0, y0, s = int(r.integers(0, w - 60)), int(r.integers(0, h - 60)), int(r.integers(60, h // 4)); im[y0:y0 + s, x0:x0 + s] = r.integers(30, 250, 3)
@@ -293,7 +293,7 @@ class World:
         if p == "/v1beta/interactions":
             body = json.loads(b); mid = body.get("model"); img = (body.get("response_format") or {}).get("type")
             if self.f("picture404") or not any(x["name"].endswith("/" + str(mid)) for x in self.google_models()): return gerr(404, f"models/{mid} is not found for API version v1beta, or is not supported", "", "NOT_FOUND")
-            key = hashlib.sha256(b).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
+            key = hashlib.sha256(b + str(self.n).encode()).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
             if img == "image":
                 self.pay(t, "google", 0.0503 * double)
                 return js({"id": f"int_{self.n}", "steps": [{"type": "model_output", "content": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(self.kit.picture(key)).decode()}]}],
@@ -333,8 +333,8 @@ class World:
             mid = p.strip("/")
             if self.f("fal_zero"): return js({"detail": "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing."}, 403)
             if self.f("clip404") and "video" in mid or self.f("picture404") and "flux" in mid: return js({"detail": f"Application '{mid.split('/')[-1]}' not found"}, 404)
-            if self.f("voice_new") and "eleven-v4" in mid: return js({"detail": [{"loc": ["body", "stability"], "msg": "Input should be 'creative', 'natural' or 'robust'", "type": "literal_error"}]}, 422)
-            args = json.loads(b); rid = f"r{len(self.jobs)}"; key = hashlib.sha256(b).hexdigest(); kind = "foley" if "mmaudio" in mid or "video-to-audio" in mid else "video" if "video" in mid else "music" if "music" in mid or "sound" in mid else "voice" if "tts" in mid else "image"
+            if self.f("voice_new") and "eleven-v5" in mid: return js({"detail": [{"loc": ["body", "stability"], "msg": "Input should be 'creative', 'natural' or 'robust'", "type": "literal_error"}]}, 422)
+            args = json.loads(b); rid = f"r{len(self.jobs)}"; key = hashlib.sha256(b + rid.encode()).hexdigest(); kind = "foley" if "mmaudio" in mid or "video-to-audio" in mid else "video" if "video" in mid else "music" if "music" in mid or "sound" in mid else "voice" if "tts" in mid else "image"
             sec = float(str(args.get("duration") or 5).rstrip("s") or 5); lat = {"video": 60 + 80 * h01(key), "voice": 5 + 6 * h01(key), "music": 25, "image": 3, "foley": 14}[kind]
             bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 60.0
             usd = 0.0 if bad else {"video": self.clip_usd_s(mid) * sec, "voice": len(str(args.get("text") or "")) / 1000 * 0.08, "music": 0.6 if "music" in mid else 0.02, "image": 0.003, "foley": 0.001 * sec}[kind]

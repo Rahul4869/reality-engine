@@ -169,7 +169,7 @@ class Life:
         from tools import livesim_world as W
         self.name, self.root, self.days, self.money, self.backup, self.seed = name, root, days, money, backup, seed
         self.dir = keep or tempfile.mkdtemp(prefix=f"livesim_{name}_"); self.logs = os.path.join(self.dir, "logs"); os.makedirs(self.logs, exist_ok=True)
-        self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_2")); self.world = W.World(self, self.kit, seed); self.path = os.environ.get("PATH", "")
+        self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_3")); self.world = W.World(self, self.kit, seed); self.path = os.environ.get("PATH", "")
         self.workdir = os.path.join(self.dir, "base", "work"); os.makedirs(self.workdir, exist_ok=True)
         self.heap, self.seq, self.procs, self.busy, self.wait = [], 0, [], {}, {}; self.breaks = collections.OrderedDict(); self.lines = []; self.jobs_run = collections.Counter(); self.red = []; self.end = START + days * 86400
         self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
