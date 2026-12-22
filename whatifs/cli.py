@@ -201,6 +201,10 @@ def main():
         elif cmd == "tick":
             from whatifs.manage import tick
             from whatifs import core as _core, notify as _NT
+            from whatifs import quietday as QD; t0 = _core.now_utc()     # BATTLE A1: nothing due (the last full pass said until when): only what may never wait, one billed minute
+            if QD.light():
+                from whatifs.manage import kill_check
+                tick = lambda: (kill_check(), {"action": "quiet"})[1]
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
@@ -208,6 +212,7 @@ def main():
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
             except Exception: inbox = "?"
+            if a["action"] != "quiet": QD.after(a["action"], t0)
             open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\ninbox={inbox}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
@@ -230,6 +235,9 @@ def main():
         elif cmd == "learn":
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
+            from whatifs import core as _core
+            try: _core.store().hold((), _core.TICK_READ_KEEP_S)         # BATTLE A1: a tab read once is reused for a minute, as in the clock (this run asked Google for the same tabs again every ten seconds, at 50 reads a minute); its own writes still forget their tab
+            except Exception as x: log(f"the learning run's reads are not kept: {x}", "WARN")
             research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council
             ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
             parts_round()                                               # PART O O5n: once a month, every paid part weighed by code alone
@@ -395,6 +403,9 @@ def main():
                 if cmd == "tick" or _dash._kv() is not None: _pf.signin_dead(e)      # a job without the once-a-day key (preprod.yml, brief.yml) leaves it to the tick
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
         flush_log(); raise
+    finally:
+        if cmd != "tick" and "--check" not in sys.argv:      # BATTLE A1: his tap, a Short, a release, the learning run: the clock's next pass is a full one
+            from whatifs import quietday as QD; QD.wake()
     try:
         from whatifs.core import flush_costs; flush_costs()
     except Exception: pass
