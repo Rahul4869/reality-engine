@@ -977,6 +977,8 @@ def learn():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
+    except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
@@ -1321,6 +1323,21 @@ def v12v2c_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("V12V2C_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
+    return done
+
+# THE BEAT SHEET (22 Dec 2026, the desk): the first sentence of a Short says the condition AND its answer - about ten words, over by second 3.6 (none of the six top Shorts
+# watched ended it by 3). Moved once, only where the cell still holds the old default (a value the owner typed is never touched).
+BEAT_FLIPS = (("SHORT_HOOK_BY_S", "3", "3.6"), ("SHORT_HOOK_WORDS_AIM", "8", "10"))
+
+def beat_upgrade(st):
+    """ONE time: a Short's first sentence may end at 3.6 s of the voice (3 before) and its writer is told about ten words (8 before), where the cell still holds the old default."""
+    if str(S("BEAT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in BEAT_FLIPS if have.get(k) in (old, old + ".0")]
+    for k, old, new in BEAT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("BEAT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("THE BEAT SHEET: the first sentence of a Short may now end at 3.6 s of the voice (was 3) and its writer is told about ten words (was 8), as the top Shorts of the niche speak it: " + ", ".join(done))
     return done
 
 CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
@@ -2366,6 +2383,8 @@ def setup():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
+    except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once

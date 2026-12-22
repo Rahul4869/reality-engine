@@ -942,7 +942,9 @@ def voice(sc, ep, wd, sub="voice"):
                 "(its speech from the voice cache, Rs 0)", "INFO", ep)                                                                                  # under its 125): the same take with its own gaps
             vo = take(True)
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
-    return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
+    v = {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
+    from whatifs import beat as BEAT
+    return BEAT.head(v, lo) if S("SHORT_BEAT_ON", bool) else v      # THE BEAT SHEET (22 Dec 2026): the first word by second 0.25 - its silent head cut, Rs 0
 
 def m_voice(v):
     tl = (v or {}).get("timeline") or {}; units = tl.get("units") or []

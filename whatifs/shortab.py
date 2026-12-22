@@ -350,6 +350,8 @@ def paced(shots, fmt, total):
     """STAGE 1 D6: THE VIEWS OF A FORM WITH A PACE OF ITS OWN (its row's `pace`: form D). The scenes are cut into views (views) at a step taken from
     the top of the pace's median band down, a tenth of a second at a time, and the first plan that meets the pace's numbers (pace_report) is the
     plan; none does = the top step's plan, and the short gate says what is missing before any picture is paid (short_shape). Nothing is bought."""
+    from whatifs import beat as BEAT
+    if BEAT.on(fmt): return BEAT.paced(shots, fmt, total)      # THE BEAT SHEET (22 Dec 2026): the plan nearest the top Shorts' pace, not the first inside the judge's band
     lo, hi = FMT.pace(fmt)["median_s"]; first = None
     for k in range(int(round((hi - lo) * 10)) + 1):
         v = views(shots, step=round(hi - 0.1 * k, 2)); first = first or v
