@@ -2011,6 +2011,8 @@ DEFAULTS = {
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "MAKER_NEXT_ON": ("TRUE", "FOREVER 2 (22 Dec 2026): TRUE = a picture or clip maker of the form-D Shorts that its seller no longer has (not found, retired) gives way by itself to the next fitting maker of the same job, through the same money door, at its own price, told once (whatifs/makers.py); asked free of charge before each Short and by the Model Steward every week. FALSE = the Short fails, as before"),
  "MAKERS_GONE": ("", "auto - FOREVER 2: the makers of the Shorts their sellers no longer have, as JSON {model: {on, why, n, told, back}}; emptying it gives every maker its work back"),
+ "VOICE_NEW_TEST_ON": ("TRUE", "FOREVER 3 (22 Dec 2026): TRUE = a newer ElevenLabs version on fal's list speaks only after one test line in the Shorts' own voice passed the voice checks (eleven.prove_new: weekly, under Rs 2, once a version, tried again after 28 days); until then the version in use stays; one that passed still waits for his tap on ONE card while the version in use is there (eleven._newer), and speaks at once when that one is gone. FALSE = no test line: the card alone, or at once when the one in use is gone"),
+ "ELEVEN_PROVEN": ("", "auto - FOREVER 3: the newer voice versions tested, as JSON {model: {ok, on, why}}"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None

@@ -114,7 +114,8 @@ def test_the_topic_of_a_short_that_stood_still_is_made_again_by_the_old_maker(ro
 def fal(fresh_store, monkeypatch):
     from whatifs import scout as SC
     live = {"ids": ["elevenlabs/tts/eleven-v4", "elevenlabs/tts/eleven-v5"]}; monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "active" if i in live["ids"] else "missing" for i in ids}); monkeypatch.setattr(EL, "FAKE", False); monkeypatch.setattr(EL, "_LIVE", {}); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
-    monkeypatch.setattr(SC, "_get", lambda *a, **k: {"models": [{"endpoint_id": i, "metadata": {"status": "active"}} for i in live.get("seen", live["ids"])]}); return live
+    monkeypatch.setattr(SC, "_get", lambda *a, **k: {"models": [{"endpoint_id": i, "metadata": {"status": "active"}} for i in live.get("seen", live["ids"])]})
+    core.set_setting("ELEVEN_PROVEN", json.dumps({"elevenlabs/tts/eleven-v5": {"ok": True, "on": "2026-12-20T00:00:00+00:00", "why": ""}})); return live      # MOVED at the join of 23 Dec 2026: its one test line passed (FOREVER 3: tests/test_forever_voice.py) - these tests ask what comes after it
 def voice(): EL._LIVE.clear(); return EL.model_id("v4")
 
 
@@ -122,6 +123,11 @@ def test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there(fal)
     """No code can hear whether a new voice says "1,400" rightly, and a wrong word in the voice is in every Short: his ear takes it, as Google's voice (drift.mechanical_only)."""
     assert [voice() for _ in range(3)] == [EL.TTS["v4"]] * 3; c, = K.cards(); assert c["kind"] == "model_new" and "eleven-v5" in c["text"] and K.changes() == []
     NT.answer(c["id"], json.loads(c["buttons"])[1][1]); assert voice() == EL.TTS["v4"] and len(K.cards()) == 1                    # he kept the one in use: never asked again about this one
+
+
+def test_a_voice_without_its_test_line_is_no_card_and_never_speaks(fal):
+    """The join of 23 Dec 2026: before its one test line passed he is not asked, and with the one in use gone it does not speak either (the Short waits: eleven.prove_new, before its script)."""
+    core.set_setting("ELEVEN_PROVEN", ""); assert voice() == EL.TTS["v4"] and K.cards() == []; fal["ids"] = ["elevenlabs/tts/eleven-v5"]; assert voice() == EL.TTS["v4"] and K.changes() == []
 
 
 def test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused(fal, monkeypatch):
