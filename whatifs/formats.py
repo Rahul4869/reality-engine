@@ -821,6 +821,13 @@ def variety_issues(sc, fmt, last=()):
         out.append(f"THE FIRST SENTENCE IS A QUESTION: '{first[:80]}'. The title asks the question; the first spoken sentence is a statement that says the condition and how it ends for you, with a full stop")
     return out
 
+ROTA = ("SAME OPENING AGAIN:", "SAME THREE AGAIN:")      # the words of variety_issues that a first line draws for its KIND of opening alone
+
+def rota_free(issues):
+    """The desk's writing ruling, 22 Dec (fault 1b): `issues` without the rota's word on the kind of opening. Read where a line already written is chosen
+    or kept (the hook's rewrite, the challenger's line, the jury's pool): the stronger first line wins over the rota, never the other way round."""
+    return [i for i in issues if not str(i).startswith(ROTA)]
+
 def _first_sentence(line):
     """The first spoken sentence of a line (shortseat.hook)."""
     from whatifs.org import shortseat as SEAT
