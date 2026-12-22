@@ -44,7 +44,7 @@ def test_the_rulings_own_plan_passes_every_row_a_plan_can_answer():
 @pytest.mark.parametrize("row,break_it", [
     ("first_words", lambda p, t: t.update(tl_of(first=0.6))),
     ("first_change", lambda p, t: join(p, 1)),
-    ("pictures", lambda p, t: [s.update(of=0, src="same") for s in p["shots"][1:6]]),
+    ("pictures", lambda p, t: [s.update(of=0, src="same", zoom=1.6 if k % 2 == 0 else 1.0) for k, s in enumerate(p["shots"][1:6])]),
     ("pace", lambda p, t: [join(p, k) for k in (12, 12, 12)]),
     ("words", lambda p, t: t.update(tl_of(words=190))),
     ("last_shot", lambda p, t: (p["shots"][-2].update(end=54.2), p["shots"][-1].update(start=54.2)))])
