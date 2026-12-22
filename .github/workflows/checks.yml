@@ -11,6 +11,12 @@ on:
       clock:
         description: "THE CALENDAR SWEEP (this side branch only): the date the suite and the rehearsal run on, 'YYYY-MM-DD HH:MM' in UTC; empty = today"
         default: ""
+      files:
+        description: "the proof of a mend: only these test files, in part 1, once on each of `days`"
+        default: ""
+      days:
+        description: "'YYYY-MM-DD HH:MM' in UTC, ';' between two"
+        default: ""
       part:
         description: "the sweep's first look: one part alone (1 to 6); the other five end at once, red, untested"
         default: ""
@@ -103,8 +109,18 @@ jobs:
         continue-on-error: ${{ inputs.clock != '' }}          # the sweep, this side branch only: the rehearsal is wanted after a red suite too; the part still ends red (its last step)
         env:
           WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)
+          FILES: ${{ inputs.files }}
+          DAYS: ${{ inputs.days }}
         run: |
           set +e
+          if [ -n "$FILES" ]; then
+            export RE_SHARD=; bad=0; IFS=';' read -ra ds <<< "$DAYS"
+            for d in "${ds[@]}"; do
+              export CLOCK_OFF=$(printf '%+d' $(( $(date -u -d "$d" +%s) - $(date +%s) ))); echo "=== ON $(python -c 'import time; print(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()))')"
+              python -m pytest $FILES -q || bad=1
+            done
+            exit $bad
+          fi
           python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
           python tools/ci_report.py unit "$RUNNER_TEMP/unit.log" "$rc"          # v12 B0b: the cause (or the totals) as an annotation on the run page, readable without a sign-in
           exit "$rc"
@@ -132,7 +148,7 @@ jobs:
           [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
           [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
       - name: Free rehearsal (fake AI, fake images, full pipeline)
-        if: matrix.shard == 1          # PR10: one rehearsal a run (part 1); it still fails the run when red
+        if: matrix.shard == 1 && inputs.files == ''          # PR10: one rehearsal a run (part 1); it still fails the run when red
         env:
           WI_FAKE: "1"
           WI_SMALL: "1"
