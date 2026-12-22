@@ -802,17 +802,32 @@ def drive_upload(path, name, public=False, parent=None):
             drive_delete(fid); raise
     return fid, f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
 
+class DriveGone(RuntimeError):
+    """K2 (S1): Drive answered that the file is not there (404) - no try brings it back; any other failure is Drive's own moment."""
+
+def _drive_moment(e):
+    """K2: may this failure pass by itself? A lost connection, a time-out, 429 and 5xx; any other answer of Drive's is final (one request, as before)."""
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    return isinstance(e, (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)) or code == 429 or (code or 0) >= 500
+
 def drive_download(fid, path):
     if FAKE:
         if _fault("drive", "download_fail", 0) > 0: FAKE_FAULTS["drive"]["download_fail"] -= 1; raise RuntimeError("fake mode: the download failed (forced)")      # v12 B7 step 8: the rehearsal's ONE forced failure
         import shutil; src = os.path.join(_fake_drive(), str(fid))
-        if not os.path.exists(src): raise RuntimeError("fake mode: no such drive file")
+        if not os.path.exists(src): raise DriveGone("fake mode: no such drive file")
         shutil.copyfile(src, path); return path
-    with requests.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=gdrive_headers(), stream=True, timeout=600) as r:
-        r.raise_for_status()
-        with open(path, "wb") as f:
-            for c in r.iter_content(1 << 20): f.write(c)
-    return path
+    part = f"{path}.part"                                             # K2 (S1): the name `path` appears only when the whole file is here - half a copy would be taken for a changed master
+    for n in (1, 2, 3):
+        try:
+            with requests.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=gdrive_headers(), stream=True, timeout=600) as r:
+                if r.status_code == 404: raise DriveGone(f"Drive has no file {fid}")
+                r.raise_for_status()
+                with open(part, "wb") as f:
+                    for c in r.iter_content(1 << 20): f.write(c)
+            os.replace(part, path); return path
+        except Exception as e:
+            if n == 3 or not _drive_moment(e): raise
+            log(f"drive download failed (try {n}/3): {str(e)[:160]}", "WARN"); time.sleep(5 * n)
 
 def drive_delete(fid):
     """Delete one Drive file by id. True = it is gone (deleted now, or already absent: 404 / no fake file); False = Drive refused or did not answer. Never raises (older callers ignore the result)."""
