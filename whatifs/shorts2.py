@@ -1327,6 +1327,11 @@ def _motion_prompt(text, src):
     how = "The camera keeps moving forward from this exact frame, without a cut" if src == "chain" else "The impossible thing is already happening in the first frame; a slow first-person move forward"
     return f"{how}. {text}. {ANIM.AVOID}."
 
+def _clip_shot(shots, s):
+    """BATCH 2: the shot whose words a clip of `s` is asked with - its own, or (job 54) the neighbour's whose picture it shows seen closer."""
+    from whatifs import shortab as AB
+    return shots[AB.shows(shots, s)] if s.get("stands") is not None else s
+
 def _frame_at(clip, t, out):
     """The frame of a clip at second `t` (the picture the next clip starts on, so that the move continues)."""
     import cv2
@@ -1631,11 +1636,12 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
                             episode=ep, fake_key="short_picture_anew", max_tokens=300, temperature=0.9)
             new = _show((out or {}).get("picture") if isinstance(out, dict) else "")
             if not new or new.lower() == pic.rstrip(". ").lower(): raise ValueError("no new picture was written")
-            with cost_mark(PICTURE_MEND): (still or MD.still)(_anew_words(s, new, made_with, still), img, ep, seed=f"{ep}|{s['i']}|anew", w=w, h=h, **({} if s["i"] else _f1l()))
+            buy = getattr(still, "anew", lambda _p: still or MD.still)(new)      # BATCH 2: a form-D picture is bought from ITS buyer with the new words (looks.buyer sends its own shot's words)
+            with cost_mark(PICTURE_MEND): buy(_anew_words(s, new, made_with, still), img, ep, seed=f"{ep}|{s['i']}|anew", w=w, h=h, **({} if s["i"] else _f1l()))
             bought += 1
             with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, new, ep)
             if isinstance(r, dict) and r.get("ok"):
-                eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"
+                eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"; s["picture"] = new      # BATCH 2: the shot says what it shows - its clip and the look over all pictures are asked with these words, never the faulty ones
                 log(f"Short {ep}: picture {s['i'] + 1} written anew as an easier picture of the same words, and it passed the eye", "INFO", ep)
                 return {"ok": True, "bought": bought, "road": "anew"}
             log(f"Short {ep}: picture {s['i'] + 1} written anew did not pass the eye (" + (r["why"] if isinstance(r, dict) else "the eye could not read it") + ")", "WARN", ep)
@@ -1884,6 +1890,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             eye = eye or _picture_door(shots, ep, brk, sw, sh, **({"usd": LK.usd()} if sheet else {}))
             n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
             if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
+            if (eye.get("roads") or {}).get(s["i"]) == "anew": pp, still = (LK.words(s), LK.buyer(s, sheet)) if sheet else (_anew_words(s, s["picture"], "", None), still)      # BATCH 2: written anew - a later look makes it again from its new words
             if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
             if n and not s["i"] and first and first["luma"] < first_floor(first): first = _lift_first(img, first_floor(first), first, ep)      # CLIP START (22 Dec 2026): ... and held to the floor, as the picture before it was - lifted by code, Rs 0
         said = pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else "")
@@ -1922,7 +1929,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                 if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
             if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
-                mo = _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src"))
+                p = _clip_shot(shots, s); mo = _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))
                 if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
                 paid += 1

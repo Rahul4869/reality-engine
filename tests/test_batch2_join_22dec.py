@@ -110,3 +110,60 @@ def test_his_approved_first_picture_never_stands_in_and_is_never_written_anew(tm
     assert isinstance(m, SH.PictureHeld) and i > 0, m                                                # the only picture before it is his: none stands in, the Short is held before a clip
     assert not [e for e in ev if e[0] in ("still", "eye") and e[1] == 0] and not [e for e in ev if e[0] == "clip"], ev      # never bought, never looked at alone, never drawn again
     assert open(os.path.join(str(tmp_path / "w"), "f0.png"), "rb").read() == before == open(his, "rb").read()
+
+def test_a_form_d_picture_written_anew_is_bought_with_its_new_words(tmp_path, monkeypatch, setting):
+    """Job 54's road (a) beside the look's own buyer: the seller is sent the NEW words (never the faulty ones again), with the look, the man's sentence and his sheet
+    where the new picture shows him."""
+    from whatifs import looks as LK, sellers as SL, models as M
+    sent = []; shot = {"i": 3, "picture": "a hand with nine fingers holding a glass", "figure": False}; img = str(tmp_path / "f3.png"); new = "the man standing beside a tall glass of water"
+    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None: sent.append((kind, text, list(refs))) or path)
+    monkeypatch.setattr(M, "ask", lambda *a, **k: {"picture": new}); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, "")); monkeypatch.setattr(SH, "_picture_eye", lambda *a, **k: {"ok": True})
+    still = LK.buyer(shot, "sheet.png"); eye = {"open": True, "pic_inr": 5.0, "look_inr": 0.2}
+    got = SH._picture_road({"beats": []}, shot, img, LK.words(shot), shot["picture"], "The glass sings.", "SHB2ANEW", 720, 1280, eye, still)
+    assert got == {"ok": True, "bought": 1, "road": "anew"} and len(sent) == 1, (got, sent)
+    kind, text, refs = sent[0]
+    assert text.endswith(new) and "nine fingers" not in text and text == LK.words(dict(shot, picture=new)), text
+    assert (kind, refs) == (LK.FIGURE_KIND, ["sheet.png"]), (kind, refs)                              # the new picture shows him: his sheet goes with it
+    assert shot["picture"] == new, shot                                                               # the shot says what it shows from now on: its clip and a later look are asked with these words
+
+
+def test_the_shots_words_end_before_the_light_words_begin(setting):
+    """A full stop between what the shot shows and the words added behind it - never a second one, never past the sellers' limit, and none where nothing is added."""
+    from whatifs import looks as LK, samplekinds as SK
+    light = SH.FIRST_LIGHT.strip(); w = lambda p, tail="": LK.words({"picture": p, "figure": False}, tail)
+    assert w("a glass on a table", light).endswith("a glass on a table. " + light)
+    for p in ("a glass on a table.", "a glass on a table!", 'a door that says "open."'): assert w(p, light).endswith(p + " " + light), w(p, light)
+    assert w("a glass on a table,", light).endswith("a glass on a table. " + light)
+    assert w("a glass on a table").endswith(" a glass on a table") and w("", light).endswith("No people anywhere. " + light)
+    long = w("a row of grey storm shelters and bent road signs " * 30, light); assert len(long) <= SK.TEXT_MOST and long.endswith(". " + light) and ".." not in long, long[-200:]
+
+
+def _clip_words(tmp_path, monkeypatch, setting, ep, bad, **kw):
+    """Job 54's fake Short made to its end; every clip's own words by shot number."""
+    from tests import test_job54_short_mends as J54
+    from whatifs import media as MD
+    told = {}; real = MD.animate
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: told.update({int(os.path.basename(str(a[1]))[1:-4]): a[2]}) or real(*a, **k))
+    ev, made, pl, m = J54._make(tmp_path, monkeypatch, setting, ep, bad, **kw); assert isinstance(m, dict), m
+    return told, pl
+
+
+def test_a_clip_moves_what_its_picture_shows_not_the_picture_that_failed(tmp_path, monkeypatch, setting):
+    """A clip starts on the picture that passed: written anew = the new words; the neighbour seen closer = the neighbour's words. The faulty picture's words never reach it."""
+    from tests import test_job54_short_mends as J54
+    was = {}; real = SH.plan
+    def planned(*a, **k): pl = real(*a, **k); was.update({s["i"]: s.get("picture") for s in pl["shots"]}); return pl
+    monkeypatch.setattr(SH, "plan", planned); looks = 1 + SH.PICTURE_FIX_TRIES + SH.PICTURE_LAST_TRIES
+    told, pl = _clip_words(tmp_path, monkeypatch, setting, "SHB2CLA", lambda i, n, made: i == 0 and n <= looks)
+    assert J54.ANEW in told[0] and was[0] not in told[0] and pl["shots"][0]["picture"] == J54.ANEW, (told[0], was[0])
+
+
+def test_a_neighbours_picture_moves_by_the_neighbours_words(tmp_path, monkeypatch, setting):
+    from tests import test_job54_short_mends as J54
+    told = {}; from whatifs import media as MD
+    real = MD.animate; monkeypatch.setattr(MD, "animate", lambda *a, **k: told.update({int(os.path.basename(str(a[1]))[1:-4]): a[2]}) or real(*a, **k))
+    ev, made, pl, m, i = _standin(tmp_path, monkeypatch, setting, "SHB2CLN", lambda made: J54._later(made)); assert isinstance(m, dict), m
+    own, nb = pl["shots"][i]["picture"], pl["shots"][i - 1]["picture"]; assert pl["shots"][i]["stands"] == i - 1 and own != nb, (own, nb)
+    if pl["shots"][i]["type"] == "kling": assert nb in told[i] and own not in told[i], told[i]
+    else: assert i not in told                                                                        # moved by code: no clip, no words
+    assert SH._clip_shot(pl["shots"], pl["shots"][i]) is pl["shots"][i - 1] and SH._clip_shot(pl["shots"], pl["shots"][i - 1]) is pl["shots"][i - 1]      # whose words a clip of this shot is asked with

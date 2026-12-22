@@ -126,8 +126,10 @@ def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
     sellers' limit, the shot's words giving way to `tail` (a first picture's light words, a mend's words) down to SHOT_LEAST characters."""
     lead = _lead(shot); tail = plain(tail)
-    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 1 if tail else 0)
-    return _cut(lead + " " + _cut(plain(shot.get("picture")), max(SHOT_LEAST, room)) + (" " + tail if tail else ""), SK.TEXT_MOST)
+    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 2 if tail else 0)
+    said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room))
+    if tail and said and not said.rstrip("\"')").endswith((".", "!", "?")): said = said.rstrip(" ,;:-") + "."      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
+    return _cut(" ".join(x for x in (lead, said, tail) if x), SK.TEXT_MOST)
 
 MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026): the mean of the 14 measured sample_pic_google rows of the sample runs SMP50242251003 and SMP50246249182 (his Cost_Log, 18 Dec 2026: Rs 69.69 at Rs 99 a dollar, Rs 4.51 to 5.44 each); the maker's bound stays 0.06
 
@@ -285,6 +287,7 @@ def buyer(shot, sheet_path):
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
         more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
         return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+    still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 
 
