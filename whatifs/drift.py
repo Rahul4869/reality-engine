@@ -356,7 +356,8 @@ def discover(dead=(), get=None):
     from whatifs.models import CLAUDE_FAMILIES
     get = get or _get; cur = _current(); found = {"chosen": {}, "claude": {}, "gemini": {}}
     try:
-        found["claude"] = claude_roles(list_claude(get), CLAUDE_FAMILIES, cur); found["chosen"].update(found["claude"]["roles"]); keep_caps(found["claude"].get("caps"))
+        data = list_claude(get); found["born"] = {m.get("id"): str(m.get("created_at") or "") for m in data}
+        found["claude"] = claude_roles(data, CLAUDE_FAMILIES, cur); found["chosen"].update(found["claude"]["roles"]); keep_caps(found["claude"].get("caps"))
         mark("G1", "ok", f"{len(found['claude']['roles'])} roles read")
     except Exception as e:
         log(f"Anthropic model list failed: {scrub(e)}", "WARN"); mark("G1", "blind", scrub(e)[:160])
@@ -371,10 +372,13 @@ def discover(dead=(), get=None):
             for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
+    for maker, key in (("google", "gemini"), ("anthropic", "claude")):      # desk 22 Dec (models): priced on the maker's own page and offered to the roles; one maker's fault never stops the other's
+        try: _offer(found, cur, maker, key)
+        except Exception as e: log(f"drift: the models of {maker} were not offered to a role: {type(e).__name__}: {scrub(e)[:160]}", "WARN")
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
     return found
 
-NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
+NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that records the first day a model line was listed - never a switch
 
 def _new_line(provider, line, ms):
     """PATCH1 C4 (SG-MED8): ONE Model_Changes row per new model line of a provider's list (claude_roles / gemini_roles `new`): role "new line", to
@@ -383,9 +387,75 @@ def _new_line(provider, line, ms):
     ids = [str(m.get("id") if isinstance(m, dict) else m) for m in (ms or [])][:5]      # a Claude entry is its list object, a Gemini entry is the id
     to = f"{provider}:{line}"
     if any(r.get("role") == NEW_LINE and r.get("to") == to for r in store().rows("Model_Changes")): return False
-    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list, not used: no role of the build runs on it - {', '.join(ids)}"[:300])
-    log(f"drift: a new model line is listed ({to}: {', '.join(ids)}) - written down, not used", "WARN")
+    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list for the first time; a text model is offered to the role its price fits - {', '.join(ids)}"[:300])
+    log(f"drift: a new model line is listed ({to}: {', '.join(ids)}) - written down; a text model is priced and offered to the role its price fits", "WARN")
     return True
+
+# ---------------- desk 22 Dec 2026 (models): a new line of a known maker is a CANDIDATE of the role its PRICE fits. A maker names its family as it likes
+# ("pro" and "flash" are one family's words); what it costs beside the models in use says which work it is for.
+TIER_ORDER = {"google": ("gem_flash", "gem_pro"), "anthropic": ("haiku", "sonnet", "opus", "fable")}      # each maker's text roles, the small one first
+NOT_TEXT = ("robotics", "transcri", "translate", "omni", "decision", "computer", "research", "agent", "music", "video", "code")      # beside GEM_BAD: lines priced like a text model that are none of ours
+
+def price_roles(out, use, order):
+    """Pure, THE RULE: a model is a candidate of a role when its output price lies between the models in use of the role below and of the role above it
+    (the lowest role has no floor, the highest no ceiling). So a price between two roles is offered to both, and one above the strong role to that alone.
+    Output, not input: the makers' tiers and our bill both follow it. use = {role: USD a million out of its model in use, today}."""
+    have = [r for r in order if use.get(r)]; got = []
+    for i, r in enumerate(have):
+        low = min(use[have[i - 1]], use[r]) if i else 0.0; high = max(use[r], use[have[i + 1]]) if i + 1 < len(have) else float("inf")
+        if low <= out <= high: got.append(r)
+    return got
+
+def _first_seen():
+    """{model line: the day it was first listed} - the "new line" rows of tab Model_Changes (_new_line)."""
+    return {str(r.get("to") or "").split(":", 1)[-1]: str(r.get("ts") or "") for r in reversed(store().rows("Model_Changes")) if r.get("role") == NEW_LINE}
+
+def _day_of(line, seen): return seen.get(line) or next((d for k, d in seen.items() if k and line.startswith(k + "-")), "")
+
+def dearer(role, cur, cand):
+    """The candidate costs more than the model in use at the prices of the day (either number, USD a million in or out)."""
+    a, b = _usd_m(role, cur), _usd_m(role, cand); return b[0] > a[0] or b[1] > a[1]
+
+def candidates(role, cur, named, lines, born=None, dead=False):
+    """The ids a role may be offered now, best first. named = the ids of the role's own family (ranked), lines = {id: line} of the new lines whose price
+    fits the role (_offer). Out: rejected, answered 'not found', void twice, left by this role before (it never returns to an older model by itself), or no
+    newer than the model in use (the version or the maker's date of a named id, the first-seen day of a line). A dearer one only while the month's plan
+    carries it. Order: not dearer first, the family's own ids, then the line seen last, the cheaper. During its trial days a role is offered nothing.
+    dead = the model in use is no longer served: any priced id will do, the best first."""
+    st = _tstate().get(role) or {}; t = _when(st.get("since")); rows = [r for r in store().rows("Model_Changes") if r.get("role") == role]
+    if not dead and st.get("state") == "probation" and t and now_utc() - t < dt.timedelta(days=S("TEXT_PROBATION_DAYS", float)): return []
+    left = {str(r.get("from")) for r in rows if r.get("kind") in SWITCH_KINDS and r.get("from")} - {cur}
+    void = [r.get("to") for r in rows if r.get("kind") == "canary" and r.get("from") == cur and verdict_of(r) == "VOID"]
+    no = {cur} | set(st.get("rejected") or ()) | set(st.get("not_found") or ()) | {m for m in void if void.count(m) >= 2}
+    ver = (lambda m: (born or {}).get(m) or "") if born is not None else gem_ver; top = max(ver(m) for m in left | {cur}); seen = _first_seen(); now_day = _day_of(cur, seen)
+    own = [m for m in named if m not in no and (dead or (m not in left and ver(m) > top))]
+    new = sorted((m for m in lines if m not in no and m not in own and (dead or (m not in left and (not now_day or _day_of(lines[m], seen) > now_day or dearer(role, cur, m))))),
+                 key=lambda m: _usd_m(role, m)[1])
+    new.sort(key=lambda m: (_day_of(lines[m], seen), gem_ver(m)), reverse=True); out = own + new
+    if dead: return sorted(out, key=lambda m: (not price_known(m), dearer(role, cur, m)))
+    dear = [m for m in out if price_known(m) and dearer(role, cur, m)]
+    return [m for m in out if m not in dear] + [m for m in dear if plan_holds(role, cur, m)]
+
+def _offer(found, cur, maker, key):
+    """discover's last step: every text id a list shows that a role could run on gets its price from its maker's own page (free), and each text role is offered
+    the best of its candidates (found["chosen"], found[...]["ranked"]); discover_models hands it to propose - price, shadow test, trial days. A line whose
+    price cannot be read is offered to nobody and looked at again at the next look."""
+    got = found.get(key) or {}; order = [r for r in TIER_ORDER[maker] if cur.get(r)]
+    if "roles" not in got or not order: return
+    lines = {}
+    for line, ms in (got.get("new") or {}).items():
+        ids = [m for m in (str(x.get("id") if isinstance(x, dict) else x) for x in ms) if preview_ok(m) and preview_ok(line)]
+        if ids and (maker == "anthropic" or (line.startswith("gem" + "ini-") and not any(w in line for w in NOT_TEXT))): lines[line if line in ids else ids[0]] = line
+    ranked = got.setdefault("ranked", {})
+    for m in dict.fromkeys([cur[r] for r in order] + [i for r in order for i in (ranked.get(r) or [])[:1]] + list(lines)):
+        if not free_price(m, maker) and m in lines: log(f"drift: no price of {m} could be read on its maker's page - it is looked at again at the next look", "WARN")
+    use = {r: _usd_m(r, cur[r])[1] for r in order}
+    for r in order:
+        fit = {m: ln for m, ln in lines.items() if price_known(m) and "out" in _row_of(m) and r in price_roles(_row_of(m)["out"], use, order)}
+        dead = r in (found.get("dead") or {}) or not_found(r, cur[r]); best = candidates(r, cur[r], ranked.get(r) or [], fit, found.get("born") if maker == "anthropic" else None, dead)
+        ranked[r] = best + [m for m in ranked.get(r) or [] if m not in best]
+        if best: found["chosen"][r] = best[0]
+        elif not dead: found["chosen"][r] = cur[r]
 
 def _note_retired(dead):
     """roll_back's rule (step 14): a role whose `prev` the last list showed as retired is never sent back to it (TEXT_MODEL_STATE[role]["prev_retired"])."""
@@ -808,6 +878,69 @@ def _fetch_page(url):
     r = requests.get(url, timeout=25, headers={"User-Agent": "RealityEngine-drift/1.0"}); r.raise_for_status()
     return _lines(r.text)
 
+PRICE_PAGES = {"google": "https://ai.google.dev/gemini-api/docs/pricing", "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing"}      # each maker's own list
+_PAGES = {}               # maker -> (day, the page's text): one read a day
+
+def _page(maker):
+    """The maker's own price page, its lines (free, no key; fake mode reads nothing); "" when it cannot be read - then it is asked again at the next look."""
+    day = now_utc().date()
+    if core.FAKE: return ""
+    if (_PAGES.get(maker) or (None,))[0] != day:
+        try: _PAGES[maker] = (day, _fetch_page(PRICE_PAGES[maker]))
+        except Exception as e: log(f"the price page of {maker} could not be read: {scrub(e)[:120]}", "WARN"); return ""
+    return _PAGES[maker][1]
+
+def _dated(text):
+    """(price now, (the day it changes, price then) or None) of one cell of Google's list: "$0.75 through December 31, 2026. $1.50 starting January 1, 2027."
+    The first amount is the list price (a second one without a date is the price of a longer prompt); an amount an hour (storage) is no price of a token."""
+    now = then = None
+    for a, tail in re.findall(r"\$\s?(\d+(?:\.\d+)?)([^$]*)", text):
+        if "per hour" in tail or "/min" in tail[:8]: continue
+        d = re.search(r"starting\s+([A-Z][a-z]+ \d{1,2}, \d{4})", tail)
+        if d and then is None: then = (dt.datetime.strptime(d.group(1), "%B %d, %Y").date().isoformat(), float(a))
+        elif not d and now is None: now = float(a)
+    return now, then
+
+def _google_price(mid, page):
+    lines = [x for x in str(page or "").split("\n") if not re.fullmatch(r"\s*</?\w+[^>]*>\s*", x)]; q = re.escape(str(mid))
+    at = next((i for i, x in enumerate(lines) if re.search(r"/docs/models/" + q + r"\)|\{#" + q + r"\}", x) or re.fullmatch(r"\W*" + q + r"\W*", x)), None)      # the model's OWN section: its anchor or its own link, never a mention
+    if at is None: return None
+    sec = lines[at:next((i for i in range(at + 1, len(lines)) if lines[i].startswith("## ")), len(lines))]; low = [x.strip().lower() for x in sec]
+    where = lambda *w: next((i for i, x in enumerate(low) if x.startswith(w)), None)
+    a, b = where("input price"), where("output price"); c = where("context caching price")
+    if a is None or b is None or b < a or not any("per 1m tokens" in x for x in low[:a]): return None
+    end = next((i for i in range(b + 1, len(low)) if low[i].startswith(("context caching", "grounding", "used to", "batch", "flex", "priority"))), len(low))
+    (pin, tin), (pout, tout) = _dated("\n".join(sec[a:b])), _dated("\n".join(sec[b:end])); rd, trd = _dated("\n".join(sec[c:c + 5])) if c else (None, None)
+    if not pin or not pout or pin > pout: return None
+    row = {"in": pin, "out": pout, **({"read": round(rd / pin, 4)} if rd else {})}; day = (tin or tout or (None,))[0]
+    if day:
+        i2, o2 = (tin or (0, pin))[1], (tout or (0, pout))[1]; row["then"] = {"from": day, "in": i2, "out": o2, **({"read": round((trd or (0, rd))[1] / i2, 4)} if rd else {})}
+    return row
+
+def _claude_price(mid, page):
+    lines = str(page or "").split("\n"); q = re.compile(re.escape((id_names(mid) or ["\0"])[0]) + r"(?![-.]?\d)")
+    for i, x in enumerate(lines):
+        if not q.match(x.strip().lower()): continue
+        end = next((j for j in range(i + 1, len(lines)) if lines[j].lower().startswith("claude ")), len(lines))
+        n = [float(v) for v in re.findall(r"\$\s?(\d+(?:\.\d+)?)\s*/\s*MTok", "\n".join(lines[i:min(end, i + 12)]))][:5]      # input, output, 5-minute write, 1-hour write, cache read
+        if len(n) == 5 and 0 < n[4] < n[0] < n[2] < n[3] and n[0] < n[1]:
+            return {"in": n[0], "out": n[1], "w5": round(n[2] / n[0], 4), "w1h": round(n[3] / n[0], 4), "read": round(n[4] / n[0], 4)}
+    return None
+
+def page_price(mid, page):
+    """Pure: the row of MODEL_PRICES a maker's own price page gives for one text model id, or None (not listed there, not priced a million tokens, or the page
+    has another shape). Google: the id's own section, the Standard table's paid prices, a dated step as "then" (_mrows). Claude: the five numbers of its line."""
+    return (_claude_price if str(mid).startswith("claude") else _google_price)(mid, page)
+
+def free_price(mid, maker):
+    """True when the id has a known price, read now from its maker's own page if it had none (written into MODEL_PRICES with its address). Never a paid call."""
+    if price_known(mid): return True
+    row = page_price(mid, _page(maker))
+    if not row: return False
+    rows = _mrows(); rows[str(mid)] = {**row, "url": PRICE_PAGES[maker], "at": iso()}; set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
+    log(f"drift: the price of {mid} was read on its maker's own page: ${row['in']:g} in / ${row['out']:g} out a million")
+    return True
+
 def _nums(line, names):
     for n in names: line = line.replace(n, " " * len(n))              # the numbers inside an id are not prices
     return [float(x) for x in _NUM.findall(line.replace(",", ""))]
@@ -867,7 +1000,7 @@ def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
     from whatifs.models import CLAUDE_FAMILIES
     fam = role if role in CLAUDE_FAMILIES else None
     _SEARCHED.discard(str(mid))                                         # PATCH1 R2: set again below only when this call's search answers
-    if price_known(mid): return _row_of(mid, fam)
+    if price_known(mid) or (role in TEXT_ROLES and free_price(mid, "anthropic" if fam else "google")): return _row_of(mid, fam)      # the maker's own page first: free
     if _carded(mid) and not again: return None
     if C.FAKE and (ask is None or fetch is None): return None          # fake mode never searches the web nor reads a page (fakes.FAKE_DRIFT, step 29)
     from whatifs.governor import extras_allowed
@@ -1040,6 +1173,37 @@ def _usd_m(role, mid):
         p = max(rows, key=lambda x: (x["out"], x["in"])); return float(p["in"]), float(p["out"])
     if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
+
+def _line_role(call):
+    """The text role a paid call of the cost model asks ("text:<task>", "watch:<task>", "video:<role>": costguard.lines' `calls`); "" = none."""
+    from whatifs import models as M
+    kind, _, name = str(call).partition(":")
+    if kind not in ("text", "watch", "video") or not name: return ""
+    return name if name in TEXT_ROLES else M.CHAINS[M.route(name)[0]][0][1]
+
+def extra_month_inr(role, cur, cand):
+    """Rupees a month a role's work would cost MORE on `cand` than on `cur` at the prices of the day; 0 = no more. The larger of two readings: what the month's
+    plan holds for the role (costguard.lines: its lines x the Shorts and long videos of a month), and what the model in use really read and wrote in the
+    last 30 days (Cost_Log)."""
+    from whatifs import costguard as CG, formats as FMT, governor as GV
+    (ai, ao), (bi, bo) = _usd_m(role, cur), _usd_m(role, cand)
+    if bi <= ai and bo <= ao: return 0.0
+    up = max(bi / ai if ai else 1.0, bo / ao if ao else 1.0) - 1.0
+    of = lambda L: sum(float(l.get("inr") or 0) for l in L if role in {_line_role(c) for c in (l.get("calls") or {})})
+    plan = of(CG.lines("short", fmt=FMT.short_current() or "D")) * S("SHORTS_PER_MONTH", int) + of(CG.lines("long")) * GV.max_long_videos()
+    since = iso(now_utc() - dt.timedelta(days=30)); core.flush_costs(); used = 0.0
+    for r in store().rows("Cost_Log"):
+        if r.get("model") == cur and str(r.get("ts") or "") >= since:
+            try: used += (float(r.get("in_tok") or 0) * (bi - ai) + float(r.get("out_tok") or 0) * (bo - ao)) / 1e6 * S("USD_INR", float)
+            except (TypeError, ValueError): continue
+    return max(plan * up, used, 0.0)
+
+def plan_holds(role, cur, cand):
+    """A dearer model is offered and taken only while the money the month's whole plan leaves free (governor.split) carries what it costs more; a plan that
+    cannot be read carries nothing."""
+    from whatifs import governor as GV
+    try: return extra_month_inr(role, cur, cand) <= float(GV.split()["free_inr"])
+    except Exception as e: log(f"drift: the month's plan could not be read for {cand} ({scrub(e)[:100]}) - it is not offered", "WARN"); return False
 
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
