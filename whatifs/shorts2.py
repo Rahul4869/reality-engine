@@ -1470,6 +1470,22 @@ class StillsHeld(PictureHeld):
     """DESK B1b (22 Dec): the all-stills look's no on the figure or the style stands when the clips are due - the film judge fails such a Short for certain
     (filmjudge.film_verdict reads the same answer), so it stops as PictureHeld does. `say` = why, in the owner's words."""
     def __init__(self, why, say): super().__init__(why); self.say = say
+
+class FirstHeld(PictureHeld):
+    """FIRST PICTURE (22 Dec 2026, point 4): picture 1 still shows no event after its tries, and the look that says so is proven (firstproof). run() writes it as a Short the short
+    gate held: its place is owed, its topic gets SHORT_HOLD_RETRIES more tries, the reason is on its row, and he gets no message for it."""
+
+def _first_held(pl, ep, redo):
+    """FIRST PICTURE, point 4: raises FirstHeld when the look's own answer on picture 1 is no and all its re-makes are spent (PICTURE_FIX_TRIES, the picture eye's and the all-stills
+    look's counted) - before a clip is bought. Never: without a passed proof of this very look (firstproof.proven), on a picture nobody could look at, with a try unspent (the
+    maker down, no money, no time), in a file mend (its clips are paid), or on his approved picture (never looked at)."""
+    r = (pl.get("beat") or {}).get("first_picture") or {}
+    if redo is not None or r.get("ok") is not False or int(r.get("used") or 0) < PICTURE_FIX_TRIES or not S("SHORT_FIRST_HOLD_ON", bool): return
+    from whatifs import firstproof as FP
+    ok, why = FP.proven()
+    if not ok: log(f"Short {ep}: its first picture still shows no event ({why}: nothing is held for it)", "WARN", ep); return
+    step(ep, "stills", "h")
+    raise FirstHeld(f"first_picture: '{r['seen'][:44].rstrip()}', {r['moment']}, {r['size'] or 'no'} of the height")
 PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
                'Answer two questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
@@ -1908,11 +1924,12 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         if first and not s["i"] and eye and eye["open"] and s["i"] not in eye.get("unread", ()) and BEAT.on(pl.get("format")):      # THE BEAT SHEET (22 Dec 2026), rows 1 and 6: is the danger or wonder itself in plain sight, large and light - made again inside the tries left, never a hold
             old = s.get("picture"); k, first, said = BEAT.first_picture(pl, sc, s, img, said, ep, sw, sh, still, first, n); pics += k
             if s.get("picture") != old: still = still.anew(s["picture"])      # FIRST PICTURE (22 Dec 2026): its words were written anew and stand - a later look makes it again from them, and its clip is asked with them
+            _first_held(pl, ep, redo)      # point 4: still a no after its tries, and the look is proven: held here, no other picture and no clip is bought
         own[s["i"]] = {"img": img, "words": said, "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
     if own and eye and eye["open"] and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once
         n, new = _stills_mend(sc, shots, own, wd, ep, sw, sh, eye); pics += n
         if 0 in new and first: first = dict(_first_light(own[0]["img"]), **({"remade": True} if first.get("remade") else {}))      # frame 1's light read again on the picture its clip is bought from
-        if 0 in new and (pl.get("beat") or {}).get("first_picture"): pl["beat"]["first_picture"] = dict(BEAT.look(own[0]["img"], pl.get("premise") or sc.get("title"), ep) or {}, tries=pl["beat"]["first_picture"]["tries"], new=True)      # THE BEAT SHEET, row 1: the record says what the picture that stands shows
+        if 0 in new and (pl.get("beat") or {}).get("first_picture"): pl["beat"]["first_picture"] = dict(BEAT.look(own[0]["img"], pl.get("premise") or sc.get("title"), ep) or {}, tries=pl["beat"]["first_picture"]["tries"], new=True, used=int(pl["beat"]["first_picture"].get("used") or 0) + 1); _first_held(pl, ep, redo)      # THE BEAT SHEET, row 1: the record says what the picture that stands shows | FIRST PICTURE, point 4
     if own:
         a = _stills_record(ep, eye, redo)          # JOB 45 item 1: the same figure / one style answer (pass / fail / void) on the Short's record - the door reads it (filmjudge.film_verdict)
         if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it (a void answer goes on, as before)
@@ -2578,8 +2595,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
-        if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
-        try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
+        first = isinstance(e, FirstHeld)                           # FIRST PICTURE, point 4: held, not crashed - the topic goes back with the reason, he hears nothing
+        if brk: LAD.order_tried(topic["follow_of"], f"the Short {'was held' if first else 'failed'} ({scrub(e)[:100]})", now)
+        try: _put(dict(rec, status=("HELD (" + scrub(e)[:110] + ")" if first else "FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words
             try:
@@ -2587,6 +2605,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 NT.send("slot_skipped", f"A new Short was stopped before its clips were bought: {e.say}. Nothing is posted and nothing more is spent on it; "
                         + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
             except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
+        if first:
+            log(f"Short {ep} HELD before its clips were bought ({scrub(e)[:160]}): its place is owed and its topic goes back", "WARN", ep)
+            return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": ["first_picture"], "premise": topic["premise"], "why": scrub(e)[:200]}
         log(f"Short failed (nothing posted): {scrub(e)[:200]}", "WARN", ep); return {"ok": False, "why": scrub(e)[:200]}
 
 def _ev(e, n=150, tail=70):
