@@ -2292,7 +2292,9 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     retry asks the same money door as the Short itself (with what it costs plus the pictures still to buy); its paid calls are Cost_Log rows of the
     Short marked OPEN_RETRY. Returns (sc, v, pl, g): the new ones when the road ran again, else the given ones - and the caller holds the Short exactly as
     before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried. A launch slate's sentence that comes back refused (_slate_shorter) is a try used
-    up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short)."""
+    up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short).
+    The desk's ruling, 22 Dec: that sentence stands on the slate, so when it ends late but goes on anyway (_late_goes_on) no rewrite and no new voice is bought for it."""
+    if FMT.slate_mark(sc): g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)
     if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
     no = []                                       # the replies refused for a slate's sentence, each with its why
     for i in range(1, OPEN_RETRY_TRIES + 1):      # LIVE_AUDIT M1 (A5/C2): up to OPEN_RETRY_TRIES rewrites, each on the NEWEST line and its newest measure, then the hold
