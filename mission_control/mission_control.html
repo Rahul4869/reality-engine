@@ -922,6 +922,7 @@ function alarmPart() {
 }
 const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
 function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
+  if (Array.isArray(n.rows)) return `<article class="nd-row" id="case-${esc(n.id)}"><h3>${esc(n.title)}</h3>${n.rows.map(planRow).join("")}</article>`;      // CARDS 7: a busy week's decisions in one row
   const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
   if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
   const links = (n.links || []).filter(u => /^https:\/\//.test(u));

@@ -105,6 +105,7 @@ TABLE = {
     "merge": (DEADLINE, "A change to the pipeline is ready", "Merge now puts it in; Reject drops it", FREE, "{default}"),
     "pick": (DEADLINE, "Pick the cover for {video}", "tap the title and picture you want", FREE, "A goes out"),
     "sheets": (DEADLINE, "Lock a character's portraits", "Lock these keeps them; Redo makes new ones", "Redo makes new pictures from the month's money", "they lock by themselves after 72 hours"),
+    "joined": (APPROVE, "{n} decisions about your films and your money, together", "each one below has its own tap", "what each one says", "each one does what it says itself"),      # CARDS 7: a busy week's decisions in one row
     "balance_empty": (STOPS, "{name} has run out", "recharge it on its own page, then tell the dashboard", "what you add", "new videos wait until it is recharged"),
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }

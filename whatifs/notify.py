@@ -75,6 +75,7 @@ def group(kind):
     return KINDS.get(kind, (CARD, "needs"))[1]
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
+    "joined": "Your films and money",      # CARDS 7
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
@@ -118,7 +119,7 @@ def group_rows(g, now=None, limit=20):
     if g == "needs": rows = waiting()
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        left = {r.get("id") for r in waiting()} if cards_on() and g in ("plan", "posted") else None      # CARDS 4 and 6: a row of the group "Needs you" that does not ask him is read under "Plan and changes", a video's own optional tap under "Posted and next"
+        left = {r.get("id") for r in needs()} if cards_on() and g in ("plan", "posted") else None      # CARDS 4 and 6: a row of the group "Needs you" that does not ask him is read under "Plan and changes", a video's own optional tap under "Posted and next"
         rows = [r for r in store().rows("Owner_Actions")
                 if (left is not None and group(r.get("kind")) == "needs" and klass(r.get("kind")) != ALARM and r.get("status") in ("OPEN", "QUEUED") and r.get("id") not in left and not stale(r, now)
                  and (g == "posted") == (r.get("kind") in OPTIONAL))
@@ -288,7 +289,25 @@ def waiting(now=None):
     if not cards_on(): return needs()
     from whatifs import dash as D
     low = D.low_rows(); said = {r["dedupe_key"] for r in low}
-    return [r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low
+    return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
+
+JOINED = "joined"      # CARDS 7: the id and the kind of the one row a busy week's decisions stand in
+ALONE = ("budget_all",)      # his Rs 20,000 tap is never joined
+
+def asked_in_week(now=None):
+    """CARDS 7: how many messages of the last seven days asked him something, answered or not."""
+    since = (now or now_utc()) - dt.timedelta(days=7)
+    return len([r for r in store().rows("Owner_Actions") if (when(r.get("created")) or since) > since and may_ask(r)])
+
+def joined(rows, now=None):
+    """CARDS 7: the guard - over NEEDS_WEEK_AIM messages that asked him in seven days, the decisions about his films (`his_eye`) and his money (`his_money`)
+    stand in ONE row, `rows` = the rows themselves, each with its own taps; none is dropped. What only he can do, what stands still, an alarm and his Rs 20,000 are never held back or joined. 0 = off."""
+    aim = S("NEEDS_WEEK_AIM", int); both = [r for r in rows if reason(r) in (HIS_EYE, HIS_MONEY) and klass(r.get("kind")) != ALARM and r.get("kind") not in ALONE]
+    if aim <= 0 or len(both) < 2 or asked_in_week(now) <= aim: return rows
+    both.sort(key=lambda r: str(r.get("expires_at") or "9999")); first = next((r for r in both if r.get("expires_at") and not overdue(r)), {})
+    text = f"{len(both)} decisions about your films and your money, together: " + " ".join(f"({i + 1}) {subject(r.get('text'), 90)}" for i, r in enumerate(both))
+    return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": JOINED, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
+                                                  "default_action": "each one does what it says itself", "expires_at": first.get("expires_at") or "", "dedupe_key": JOINED, "rows": both}]
 
 def needs(rows=None):
     """THE one definition of "Needs you" (CARDS 1: `asks_him`, on every screen). With CARDS_RULE_ON FALSE, as before: open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
@@ -1124,7 +1143,7 @@ def digest(now=None, force=False):
     st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
     opens = [r for r in open_rows("week") + open_rows("now") if r.get("kind") not in INFORM_KINDS]      # v12 V4: "Nothing to do" is never shown as waiting
-    if _on(): opens = waiting()                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
+    if _on(): opens = [x for r in waiting() for x in r.get("rows") or [r]]                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
     try:

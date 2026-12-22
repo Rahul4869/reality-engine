@@ -346,6 +346,11 @@ def _own_line(row, lbl):
 def send_card(aid):
     """A reply: one row - its text, what his silence does, and its buttons (more than three: a list whose rows are ACT|<id>|<i>)."""
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
+    if not row and str(aid) == "joined":                                 # CARDS 7: a busy week's decisions stand in one row; it opens as their list
+        from whatifs import notify as NT
+        rows = next((r["rows"] for r in NT.waiting() if r.get("rows")), [])
+        if not rows: send_text("Nothing needs you now."); return "(nothing needs you)"
+        send_list(f"Your films and your money: {len(rows)} decisions." + (f" And {len(rows) - 10} more on the dashboard." if len(rows) > 10 else ""), "Open", [_decision(r) for r in rows[:10]]); return "(the joined list)"
     if not row and str(aid).startswith("bal:"):                          # CARDS 1: a balance that is empty or low is no row of the Sheet
         from whatifs import dash as DS
         row = next((r for r in DS.low_rows() if r["id"] == aid), None)
