@@ -29,7 +29,7 @@ def _make(tmp_path, monkeypatch, ep, luma, both=False, pic=_striped):
 
 # ------------------------------------------------------------------ D1: the free grade never makes frame 1 fail
 def test_d1_a_free_grade_that_would_darken_frame_one_under_the_floor_is_set_aside_and_the_short_keeps_its_file(tmp_path, monkeypatch, setting):
-    on(setting); floor = 70; at = SH.first_floor({"luma_min": floor}) + 3      # passes the margin over the film judge's floor (STAGE 1B J3): no remake, its clips are bought
+    on(setting); floor = 70; at = SH.first_floor({"luma_min": floor})      # exactly the margin over the film judge's floor (STAGE 1B J3; desk clipstart, 22 Dec: the margin is 6, so 3 more would leave the grade nothing to spoil): no remake, its clips are bought
     made, bought, pl, mk = _make(tmp_path, monkeypatch, "SHD1A", at); m = mk()
     assert "SHD1A|0|light" not in made and SEAT.light_of(m["path"])["ok"]
     size = os.path.getsize(m["path"]); r = SH.regrade(m, pl["shots"])
