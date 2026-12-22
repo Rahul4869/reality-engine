@@ -849,7 +849,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     for k, o in enumerate(outs): _pin_slate(o, pin, ep, f"script {k + 1} of {n}")      # JOB 57: the three scripts differ in the rest; the fixed texts are the code's
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
-    clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
+    clean = [g for g in good if not _slate_free(SEAT.script_issues(g, fmt, hist), pin)]; pool = clean or good
     win, _info = R2.jury(["\n".join(FMT.short_lines(g)) for g in pool], FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
@@ -860,7 +860,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
     if not pin: sc = _first_line_contest(sc, fmt, hist, topic, ep)      # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean; JOB 57: never against a slate's fixed first line (nothing paid for a line put back)
-    left = SEAT.script_issues(sc, fmt, hist); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
+    left = _slate_free(SEAT.script_issues(sc, fmt, hist), pin); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
     if left or jn:
         t_ask = time.monotonic()                                       # JOB 24 A2: the writer's own time, measured on its first fix (the clock of a later round)
@@ -870,10 +870,10 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         _ASK_S[ep] = time.monotonic() - t_ask
         fx = _carried(sc, fx)                                         # K4 (MEND list): what the writer was not asked to change is never lost (format B's bar and series)
         _pin_slate(fx, pin, ep, "the writer's fix")                    # JOB 57
-        if not valid(fx, fmt) and (left or not SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
+        if not valid(fx, fmt) and (left or not _slate_free(SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist), pin)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
         if day: sc["day"] = day
         if title: sc["title_form"] = title
-        left = SEAT.script_issues(sc, fmt, hist)
+        left = _slate_free(SEAT.script_issues(sc, fmt, hist), pin)
         rounds = 1                                                     # QC MEND 15 Dec: round 1 is today's call above, its acceptance rule K15b unchanged
         while left and rounds < WRITE_FIX_TRIES:                       # QC MEND 15 Dec: measured problems remain - the same writer again, before the voice is paid
             if not _round_allowed(ep, rounds + 1, brk): break          # JOB 24 A1, A2: each round from the second asks the Short's money door and its clock first
@@ -888,7 +888,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
             _pin_slate(fx, pin, ep, f"the writer's fix round {rounds}")  # JOB 57
             if valid(fx, fmt): continue                               # QC MEND 15 Dec: a rewrite without the shape asked for never replaces the script
             fx = dict(fx, **({"day": day} if day else {}), **({"title_form": title} if title else {}))      # QC MEND 15 Dec: the code's own fields, measured as they will be carried
-            now_left = SEAT.script_issues(fx, fmt, hist)
+            now_left = _slate_free(SEAT.script_issues(fx, fmt, hist), pin)
             if len(now_left) < len(left): sc, left, fixed = fx, now_left, 1      # QC MEND 15 Dec: taken only when it leaves FEWER measured problems - never a worse script
     else: rounds = 0                                                   # QC MEND 15 Dec: a clean winner with no judges' note needs no rewrite
     log(f"Short {ep}: the writer's fix ran {rounds} round(s) of at most {WRITE_FIX_TRIES} before the voice; " + (f"{len(left)} measured problem(s) left: " + " | ".join(x[:120] for x in left[:3])      # QC MEND 15 Dec: one line a Short
@@ -896,6 +896,14 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     _pin_slate(sc, pin, ep, "the script")                             # JOB 57: the script handed on carries the slate's texts, whatever a round did
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc
+
+def _slate_free(issues, pin):
+    """JOB 57: the measured problems a writer's round may be asked to mend - for a slate topic, not those of its fixed texts (the first sentence's length
+    and kind of opening; the count's unit where the slate gives it): the code would put the texts back, and a round paid for them would be lost. The
+    short gate still judges the voiced first sentence (short_open; the opening retry may shorten it)."""
+    if not pin: return issues
+    fixed = ("THE HOOK:", "SAME OPENING AGAIN") + (("SAME COUNT AGAIN",) if pin.get("count_from") and pin.get("count_to") else ())
+    return [i for i in issues if not str(i).startswith(fixed)]
 
 def _pin_slate(sc, pin, ep, where):
     """JOB 57: put a slate topic's fixed texts into script `sc` where the writer's differ (free: no call is made) and log what was put back; the
