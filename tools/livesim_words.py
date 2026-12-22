@@ -23,7 +23,7 @@ def _new_whatifs(seed, n):
 def _slate(prompt):
     from whatifs import shorts2 as SH2
     m = re.search(r"PREMISE: (.*)", prompt or ""); p = m.group(1).strip() if m else ""
-    return next((r for r in SH2.launch_slate() if r.get("premise") == p), {}), p
+    return next((r for r in getattr(SH2, "launch_slate", list)() if r.get("premise") == p), {}), p
 ENDS = """waits where you left it|has the whole night to itself|looks almost friendly by now|does it all over again|was the easy part|belongs to nobody now|will still be there tomorrow|gets the last laugh|never says sorry|keeps your secret|stands there as if nothing happened|is only getting started|
 knows the way back|outlives the whole street|opens one eye|smells of burnt toast|counts you as a friend|hums you to sleep|turns up on the news|has your name on it""".replace("\n", "").split("|")
 HOW = "Tonight|Now|Still|Somewhere|Tomorrow|Meanwhile|Suddenly|Slowly".split("|"); PREP = "under|behind|beside|above|inside|beyond".split("|")
