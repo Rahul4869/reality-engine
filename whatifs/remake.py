@@ -128,6 +128,15 @@ def topic(dropped=(), now=None):
     return None
 
 
+def told(topic_):
+    """Row 4: a topic whose last try was held before its voice (its script broke a hard rule) carries the reason to its next writer."""
+    from whatifs import shorts2 as SH
+    if not S("SHORT_NEXT_BEST_ON", bool) or topic_.get("refused"): return topic_
+    last = next((r for r in reversed(SH._rows()) if _same(r) and _same(r) == _same(topic_)), None)
+    why = str(_steps(last).get("why") or "") if last is not None and SH._held(last) else ""
+    return dict(topic_, refused=why) if why else topic_
+
+
 def refused(topic_):
     """The ids of the refused films a returned topic is told instead of: nobody saw them, so the new one is never held for being like them."""
     from whatifs import shorts2 as SH
