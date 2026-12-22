@@ -1,4 +1,5 @@
 # FELT_BRIEF (23 Dec 2026): Shorts a viewer FEELS. Read BRIEFS/FELT_RULING.md first: it is the design; this page says what to build.
+READ BRIEFS/FELT_INSIDE.md TOO: it is above this page where they differ.
 WHY: the owner watched our first whole film: "absolutely trash ... I FELT NOTHING FROM IT". Fourteen facts read over fourteen posed pictures; for 20 of 55 seconds nobody on the screen. OUR OWN RULES ORDERED THAT (whatifs/formats.py:440-460). Our scores had praised it (hook 9.5, listener 9 of 10), so no score of ours is a proof of anything here.
 BRANCH desk/felt-23dec, from origin/desk/g2online-22dec with origin/desk/cuts-22dec merged in (the repair of cuts, frozen views and lost corrections; keep it whole). Rs 0: no paid call, no workflow run, no pull request. Everything behind the cell FELT_FORM_ON, default FALSE; with it off a Short's requests are the same as today, byte for byte (test).
 
