@@ -81,4 +81,6 @@ def test_the_words_of_the_pipelines_own_stops_are_heard():
     kept = "Shorts are being kept: 3 of the last 3 Shorts were made and kept, not posted. The film judge has not passed it, so it is not posted. The next Short is made after a 72-hour wait. Nothing for you to do."
     assert C.SILENCE.search(kept) and C.SILENCE.search(DOOR.GOOGLE_LINE) and C.SILENCE.search(DOOR.GOOGLE_UNTOLD)
     src = open(os.path.join(ROOT, "whatifs", "shorts2.py"), encoding="utf-8").read(); assert "The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait." in src      # the sender's own words
+    waits = "Shorts wait: the rest of this month's money is kept for one long video until 24 February. It then pays 4 more Shorts with a moving opening."      # governor.opening_tell, in every daily mail of the wait
+    assert C.SILENCE.search(waits)
     assert not C.SILENCE.search("Your new Short is ready, nothing is posted yet: Good posts it")
