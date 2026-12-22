@@ -255,7 +255,7 @@ def test_no_room_no_answer_and_the_ai_cap_each_say_so(lit, monkeypatch):
     file(row("A", "Your blood is boiling"))
     _spent(248); assert _why() == T.NO_MONTH; core.store().replace("Cost_Log", [])
     _spent(9, "SHT-1"); assert _why() == T.NO_SHORT; core.store().replace("Cost_Log", [])
-    with monkeypatch.context() as m: m.setattr(G, "monthly_cap_reached", lambda maintenance=False: True); assert _why() == T.AI_CAP
+    was = G.monthly_cap_reached; monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: True); assert _why() == T.AI_CAP; monkeypatch.setattr(G, "monthly_cap_reached", was)
     assert teach() == []          # a film nobody was asked about is not filed
     monkeypatch.setattr(M, "ask_sheet", lambda *a, **k: (None, 1.0)); assert _why() == T.NO_ANSWER and {x["state"] for x in teach()} == {"no answer"}
     assert _why() == T.NO_ANSWER and {x["state"] for x in teach()} == {"no answer twice"} and len(teach()) == 2
