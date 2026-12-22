@@ -10,7 +10,8 @@ The 20-second sample, 600 frames: **68.8 s on 4 cores, 90.0 s on 2** (bar 120 s)
 - Door: publicdoor.py:404 (may a long film start), episode.py:1323 (code half, BEFORE the upload; a miss is held, he never gets it), contract.py:1946 (his card), :1818 (his two taps), :1969 (his Approve), touches.py:355 (his reason), ladder.py:316 (first film without a promoted Short).
 - "Add Rs" for a long video is gone: makeup.py:339. The film waits and is carried. A tap on an old card moves no money. The Shorts' card is as before.
 ## Cells and defaults
-LONG_LOOK old | FLAT_PLATES_MAX 60 | FLAT_PIECE_SEC_FIRST 2.4 | FLAT_PIECE_SEC 3.3 | FLAT_PLAN_EST_INR 26.2 | FLAT_EYE_EST_INR 4.2. No cap and no price cell was changed.
+LONG_LOOK old | FLAT_PLATES_MAX 60 | FLAT_PIECE_SEC_FIRST 2.4 | FLAT_PIECE_SEC 3.3 | FLAT_PLAN_EST_INR 26.2 | FLAT_EYE_EST_INR 4.2 | LOOK_REFS_FLAT blank. No cap and no price cell was changed.
+Checks that step aside for a drawn film (they say N/A, never pass): the seven about clips, moving seconds, the Short's footage and the camera path (it has none; flat_film measures it instead), and the look bar until drawn reference sheets are filed in LOOK_REFS_FLAT (today's sheets show another look).
 ## What a film costs, by the plan's own sum
 **Rs 665** (665.39) on his Sheet's cells of 18 Dec; the old look on the same cells Rs 1,108 (MEASURED, no paid call). The ruling's room is Rs 653 to 718. What a real film costs: NOT CHECKED.
 ## "What if the Sun went out at noon?", whole and offline, start to his Approve (tests/test_flat2d_e2e.py, MEASURED, 146 s)
@@ -21,14 +22,16 @@ Offline stand-ins write the words, so this proves the road, not that the film is
 ## Six drawn frames: DUET/long_frames/ (made by the code's own fallback, without the Director's list)
 Honest look: 1, 2, 3, 4 and 6 show their line. **5 does not**: "a boat stands still in the ice" is a boat on a sunny beach. Without the Director the code shows the WORD, not the situation, and does not remember that the Sun is out (4 is in daylight). The eye on finished sheets is there to refuse such a picture; that it does so with a real model is NOT CHECKED.
 ## Tests, red first, then green
-Probe 11 | turn map: red, then green with its neighbours (52) | kit 27 + 1 (dark lines) | road 17 (15 were red) | door 23 (16 red; two came after the code) | "Add Rs" 2 red, then 18 with the Shorts' | whole film 1.
-Planted copies: black, frozen, silent, wrong loudness: 4 of 4 caught; also one place only, too slow, a chapter that asks; the clean film passes. Any change of a bar or of the measuring code starts no film until the copies are caught again.
-Whole suite (7,583 tests, run here once over commit ccc5640b): STILL RUNNING when this line was written; so far 1 red (the two new price cells were not read by the one cost model), repaired in the code, green.
+Probe 11 | turn map: red, then green with its neighbours (52) | kit 27 + 1 (dark lines) | road 17 (15 were red) | door 24 (16 red; three came after the code) | "Add Rs" 2 red, then 18 with the Shorts' | whole film 1.
+Planted copies: black, frozen, silent, wrong loudness: 4 of 4 caught; also one place only, too slow, a chapter that asks; the clean film passes. Any change of a bar or of the measuring code starts no film until the copies are caught again (it happened to me on the last day: the door shut itself, the copies were caught again, then it opened).
+Whole suite, each of its 7,584 tests run here at least once (MEASURED, in parts, over ccc5640b, 41c954e5 and 450bf891, not in one go over the last commit): 11 were red. 9 came from my work and are repaired: 3 were pinned counts, 6 real (a price cell the cost table could not see, two of the launch pair, the row's place, a comment naming a guarded cell, and the hourly job reaching ffmpeg code it does not have). 1 was only the folder's name on this machine.
+**1 is still red: test_onepr_g.py, the name mark on a Short. It is red on the untouched base here too**; my branch does not touch shortab.py, which draws the mark. Whether it is green on GitHub's machine: NOT CHECKED.
+Rehearsal of the project, cells as shipped (look off): GREEN. gen_docs: no diff. Plan Guard: GREEN. (CHECKED)
 ## Decisions I took (nobody was asked)
 - Every flat film waits for his Approve, also after the third, until a machine is proven for long films. The ruling speaks of the first three; the look itself was never allowed to post alone.
 - The two lines of ruling 2.3 go to him ONCE, when the look is on and a film may start, not on merge day: with the look off they would not be true.
 - Only the door writes a pass (publicdoor.his_pass), only for the very file the code half passed, only from his own tap (longdoor.approved). The test that guards this was not touched.
-- Old tests moved by design: the one that wanted the "Add Rs" card for a long video; the count of his card kinds (83 to 84).
+- Old tests moved by design: the one that wanted the "Add Rs" card for a long video; the count of his card kinds (83 to 84); the count of checks, in three tests (final 29 to 30, all 103 to 104).
 ## What in the papers was wrong or missing
 - "skia imports on GitHub's machine": only after libegl1 and libgl1 are installed; both workflows (checks, pipeline) now name them (it brings its own fontconfig). The launch pair (Part 1 and Part 2) is not in the papers: a kept Approve of Part 1 counts as his answer, or Part 2 could never be made.
 ## NOT CHECKED
