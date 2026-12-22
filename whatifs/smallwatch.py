@@ -305,6 +305,9 @@ def purge(st=None, now=None):
         except Exception as e: log(f"the 21-day purge of {tab} failed: {scrub(e)[:100]}", "WARN")
     at = _cache().get("_at", "")      # the channel ids of the handles came from the API: looked up again (1 quota unit each) instead of kept
     if S("SMALL_WATCH_IDS") and _old(f"{at}T00:00:00Z", now): set_setting("SMALL_WATCH_IDS", "")
+    brief = _json(S("WA_BRIEF"))      # an owner brief left open: its demand score came from YouTube views
+    if "demand" in brief and _old(brief.get("started"), now):
+        set_setting("WA_BRIEF", json.dumps({k: v for k, v in brief.items() if k not in ("demand", "demand_for")}))
     return n
 
 

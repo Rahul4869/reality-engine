@@ -268,7 +268,8 @@ def brief_rows(b):
     for n in b["notes"]: rows.append(dict(base, kind="note", ref="", item=n, detail="", evidence_type="system", source_url="", observed_at=b["created"]))
     return rows
 
-def to_markdown(b):
+def to_markdown(b, for_drive=False):
+    theirs = lambda x, k: for_drive and str(x.get(k)).startswith("youtube")      # III.E.4: the Drive copy is kept for good, so no API field
     L = [f"# Research brief {b['brief_id']} ({b['date']})", f"**Completeness: {b['completeness'].upper()}** - {len(b['signals'])} observed signals.", ""]
     if b["notes"]: L += ["## Notes and gaps"] + [f"- {n}" for n in b["notes"]] + [""]
     L += ["## Sources"] + [f"- {s['source']}: {s['status']} ({s['count']}) {s['detail']}" for s in b["sources"]] + [""]
@@ -281,9 +282,12 @@ def to_markdown(b):
         if c["claims_removed"]: L.append(f"- Removed unsupported wording: {', '.join(c['claims_removed'])}")
         if c["note"]: L.append(f"- Note: {c['note']}")
         L.append("- Observed evidence:")
-        L += [f"  - [{o['id']}] {o['title']} - {o['signal']} - {o['source']} - seen {o['observed_at'][:10]} - {o['url']}" for o in c["observed"]] or ["  - none"]
+        L += [f"  - [{o['id']}] {o['source']} - {o.get('query', '')}" if theirs(o, "source") else
+              f"  - [{o['id']}] {o['title']} - {o['signal']} - {o['source']} - seen {o['observed_at'][:10]} - {o['url']}" for o in c["observed"]] or ["  - none"]
         L.append("")
-    L += ["## All observed signals"] + [f"- [{s['id']}] ({s['kind']}) {s['title']} - {_metric_text(s)} - {s['url']} - seen {s['observed_at'][:10]}" for s in b["signals"]]
+    L += ["## All observed signals"] + [f"- [{s['id']}] ({s['kind']}) {s.get('query', '')}" if theirs(s, "kind") else
+                                       f"- [{s['id']}] ({s['kind']}) {s['title']} - {_metric_text(s)} - {s['url']} - seen {s['observed_at'][:10]}" for s in b["signals"]]
+    if for_drive: L.append("YouTube titles, addresses, views and dates are not kept in this copy.")
     return "\n".join(L) + "\n"
 
 def save_brief(b, out_dir=None):
@@ -297,7 +301,8 @@ def save_brief(b, out_dir=None):
     if paths and not FAKE and S("REVIEW_TO_DRIVE", bool):      # private copy; the Sheet tab stays the main record
         try:
             from whatifs import publish as PUB
-            PUB.drive_upload(paths[-1], f"research_{b['date']}.md", public=False)
+            p = os.path.join(out_dir, f"research_{b['date']}_drive.md"); open(p, "w", encoding="utf-8").write(to_markdown(b, for_drive=True))
+            PUB.drive_upload(p, f"research_{b['date']}.md", public=False)
         except Exception as e: log(f"research brief Drive copy skipped: {scrub(e)}", "WARN")
     return paths
 
