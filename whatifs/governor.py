@@ -1163,8 +1163,8 @@ def split(now=None):
     short_by = max(0.0, max(0, plan - made) * low + need_long + reserve - room - ah)
     try: br = yields(now).get("bridge")
     except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
-    if short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
-    elif sh: fit = max(made, plan) if sh["pays"] >= sh["owed"] else min(plan, made + sh["pays"])      # TROUBLES 9: the share decides, so the split counts what it counts (opening_tell says the same figure) - before: the split saw none where the share saw four
+    if sh: fit = max(made, plan) if sh["pays"] >= sh["owed"] else min(plan, made + sh["pays"])      # TROUBLES 9: the share decides, so the split counts what it counts (opening_tell says the same figure) - before: the split saw none where the share saw four
+    elif short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
     else: fit = made + min(max(0, plan - made), more)                            # money really SPENT past the whole reserve and past the plan's own gap: as on head (the money stop, his tap)
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,

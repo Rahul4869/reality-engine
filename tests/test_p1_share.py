@@ -262,8 +262,10 @@ def test_the_split_and_the_share_give_one_answer(month):
     month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-09 12:00"); month.made(12); month.room(1690)
     sh, sp = G.share_now(), G.split(); assert sh["door"] and sh["pays"] >= sh["owed"] > 0 and sp["fits"] and sp["fit"] == 16, (sh, sp)
     G.split_tell(); assert month.told("split") == []                                                 # nothing waits: nothing is said
-    for room in (1100, 700, 380, 200, 0, -40):
-        month.room(room); month.fresh(); sh, sp = G.share_now(), G.split(); assert sp["fit"] == sp["made"] + sh["pays"] and sp["fits"] == (sh["pays"] >= sh["owed"]), (room, sh, sp)
+    for day, made, rooms in (("2027-02-09", 0, (1100, 700, 380, 200, 0, -40)), ("2027-02-03", 0, (4400, 3600, 2900, 2200, 1500, 800)), ("2027-02-20", 2, (1900, 1500, 1200, 900, 600, 300))):
+        month.at(day + " 12:00"); month.made(made)
+        for room in rooms:
+            month.room(room); month.fresh(); sh, sp = G.share_now(), G.split(); assert sp["fit"] == sp["made"] + min(sh["pays"], sh["owed"]) and sp["fits"] == (sh["pays"] >= sh["owed"]), (day, room, sh, sp)
 
 
 def test_shorts_spread_far_apart_are_said_with_his_tap_and_without(month):
