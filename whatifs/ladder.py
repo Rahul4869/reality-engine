@@ -313,7 +313,16 @@ def gate(now=None, salvo=False):
         from whatifs.org import salvo as SAL                # v12 V4b (step 3a, item 122): YPP from the first long video - the launch flagship needs no promoted Short
         if SAL.flagship_due(now):
             o = override("launch_flagship", "item 122: YPP from the first long video - the launch flagship needs no promoted Short", now); return True, "the launch flagship (item 122, recorded once)", o
+        if month_first(now):                                # list 2, row 10 (N13, 23 Dec 2026): the month's first long video asks no Short hit - on its own judged topic of the bench; the second to fourth wait for one as before
+            o = override("month_first", f"N13: the first long video of {now:%B %Y} asks no Short hit", now); return True, "the first long video of the month asks no Short hit (recorded once)", o
     return False, why_not(now), None
+
+def month_first(now):
+    """Would the long video that starts now be the month's first (UTC month)? No with one made or in the making this month, with this ground already taken this month, and with cell LONG_FIRST_FREE off."""
+    if not S("LONG_FIRST_FREE", bool): return False
+    mk = now.strftime("%Y-%m")
+    if any(r.get("by") == "month_first" and str(r.get("promoted_at") or "").startswith(mk) for r in rows()): return False
+    return not any(str(e.get("created") or e.get("slot_et") or "").startswith(mk) and str(e.get("status") or "").upper() not in ("KILLED", "FAILED", "SKIPPED") for e in store().rows("Episodes"))
 
 def refuse(slot, why):
     """Tell the owner ONCE per slot that its long video waits for the ladder, with the one button that overrides."""
