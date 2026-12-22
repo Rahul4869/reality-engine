@@ -152,6 +152,130 @@ def test_a_job_that_stops_before_our_code_is_told_when_it_happens_twice(monkeypa
     assert RP.main() == 0 and sent == [] and len(_told()) == said
     monkeypatch.setenv("RUN_ID", "778"); assert RP.main() == 0 and len(_told()) == said               # once a week, not once a run
 
+# ------------------------------------------------------------------ 4b (the read of 22 Dec, R1): his pause stops a paid repair
+def _attempts(): return [r for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith("repair attempt ")]
+
+@pytest.mark.parametrize("engine", ["claude_code", "api"])
+def test_a_crash_while_he_has_it_paused_is_told_once_and_buys_nothing(monkeypatch, tmp_path, setting, engine):
+    from whatifs import models
+    RP, _calls, sent = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": engine}); setting("PAUSED", "TRUE"); asked = []
+    monkeypatch.setattr(models, "ask", lambda *a, **k: asked.append(a) or "")
+    _fail("one"); assert RP.main() == 0 and RP.main() == 0
+    assert sent == [] and asked == [] and _attempts() == []                                           # no build, no model call, no place of the week used
+    assert len(_told()) == 1 and "is paused" in _told()[0]["text"], [r["text"] for r in _told()]
+    if engine == "api": return
+    setting("PAUSED", "FALSE")                                                                        # his Resume: the fault is still open, so its next failure is repaired
+    assert RP.main() == 0 and len(sent) == 1 and "ValueError: one" in sent[0] and len(_attempts()) == 1
+
+def test_a_pause_with_an_end_date_holds_a_repair_until_that_date(monkeypatch, tmp_path, setting):
+    import datetime as dt
+    RP, _calls, sent = _bench(monkeypatch, tmp_path); _fail("one")
+    setting("PAUSED_UNTIL", core.iso(core.now_utc() + dt.timedelta(days=2))); assert RP.main() == 0 and sent == []
+    setting("PAUSED_UNTIL", core.iso(core.now_utc() - dt.timedelta(days=2))); assert RP.main() == 0 and len(sent) == 1
+
+@pytest.mark.parametrize("how", ["the Sheet does not answer", "the job has no Sheet"])
+def test_a_pause_that_cannot_be_read_counts_as_paused(monkeypatch, tmp_path, how):
+    RP, _calls, sent = _bench(monkeypatch, tmp_path); _fail("one"); told = []
+    monkeypatch.setattr(RP, "main_failed", lambda why, key="": told.append(why))
+    if how == "the job has no Sheet": monkeypatch.setattr(core, "FAKE", False)                        # a lost secret: the store is an empty local one, whose pause would read FALSE
+    else:
+        def gone(refresh=False): raise RuntimeError("Sheets busy after retries")
+        monkeypatch.setattr(core, "settings", gone)
+    assert RP.main() == 0 and sent == [] and _attempts() == [] and len(told) == 1 and "could not be read" in told[0], (sent, told)
+
+# ------------------------------------------------------------------ 4c (the read of 22 Dec, R2): the builder never reaches main by itself
+def _build_jobs(): return _wf("claude-build.yml")["jobs"]
+def _denied():
+    import shlex
+    args = next(s for s in _build_jobs()["build"]["steps"] if "claude-code-action" in str(s.get("uses", "")))["with"]["claude_args"]
+    assert "--disallowedTools" in args, args
+    out = []
+    for w in shlex.split(args.split("--disallowedTools", 1)[1]):
+        if w.startswith("--"): break
+        out.append(w)
+    return out
+
+def _refused(command):
+    """Claude Code's reading of a Bash rule (code.claude.com/docs/en/permissions, 22 Dec 2026): a `*` is any text, the rest is as written; a last ` *`
+    that is the rule's only star also takes the bare command. The page's own limit: `git -C . push ...`, `sh -c '...'` and curl are not seen."""
+    import re
+    for rule in _denied():
+        body = re.fullmatch(r"Bash\((.+)\)", rule).group(1)
+        if re.fullmatch(".*".join(re.escape(x) for x in body.split("*")), command) or (body.count("*") == 1 and body.endswith(" *") and command == body[:-2]): return True
+    return False
+
+@pytest.mark.parametrize("command", ["gh pr merge", "gh pr merge 12 --squash", "gh pr merge --auto --squash", "gh api -X PUT repos/o/r/pulls/12/merge", "git push origin main",
+                                     "git push origin HEAD:main", "git push -u origin HEAD:refs/heads/main", "git push --force origin +main", "git push origin claude/repair-1:main --force",
+                                     "git push --all", "git push origin --all", "git push --mirror"])
+def test_the_builder_is_refused_a_merge_and_a_push_to_main(command): assert _refused(command), _denied()
+
+@pytest.mark.parametrize("command", ["git push -u origin HEAD", "git push", "git push origin claude/repair-17", 'gh pr create --title "[repair] the merge card" --body "main reason"', "gh pr view",
+                                     'git commit -m "repair: the push to main"', "git log origin/main..HEAD", "git diff main"])
+def test_the_builder_may_still_do_its_own_work(command): assert not _refused(command), _denied()
+
+BEFORE, OTHER, NOW, BOT, HE = "a" * 40, "b" * 40, "c" * 40, "github-actions[bot]", "his-name"
+def _fence(tmp_path, head, listed, files, main0):
+    """The report job's own step, run by bash as GitHub runs it (`bash -e`), with a gh that answers as GitHub does. `listed` None = GitHub refuses the read."""
+    import shutil, subprocess
+    bash = shutil.which("bash")
+    if not bash: pytest.skip("no bash on this machine")
+    run = next((s["run"] for s in _build_jobs()["report"]["steps"] if s.get("id") == "fence"), None); assert run, "no step looks at main after the builder"
+    (tmp_path / "listed").write_text("".join("\t".join(x) + "\n" for x in listed or []), encoding="utf-8", newline="\n"); (tmp_path / "out").write_text("")
+    fake = (f"gh() {{ case \"$2\" in *activity*) {'return 1' if listed is None else 'cat listed'} ;; *compare*) printf '%s' '{files}' ;; esac; }}\n"
+            f"git() {{ echo {head}; }}\nsleep() {{ :; }}\n")
+    env = dict(os.environ, GH_REPO="o/r", MAIN0=main0, BUILD_T0="1787000000", GITHUB_OUTPUT="out")
+    r = subprocess.run([bash, "-e", "-c", fake + run], cwd=tmp_path, capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return dict(x.split("=", 1) for x in (tmp_path / "out").read_text().split())
+
+@pytest.mark.parametrize("head, listed, files, main0, said", [
+    (BEFORE, [], "", BEFORE, {}),                                                                     # main stands where it stood
+    (NOW, [], "", "", {}),                                                                            # the builder never started
+    (NOW, [(HE, BEFORE, NOW)], "whatifs/core.py", BEFORE, {}),                                        # his own Merge of another change in that hour
+    (NOW, [(BOT, BEFORE, NOW)], ".keepalive", BEFORE, {}),                                            # Keep Alive's own commit (the 1st and the 15th)
+    (NOW, [(BOT, BEFORE, NOW)], "whatifs/core.py", BEFORE, {"why": "moved", "at": NOW}),              # the builder's push, or its own merge
+    (NOW, [(HE, OTHER, NOW), (BOT, BEFORE, OTHER)], "whatifs/core.py", BEFORE, {"why": "moved", "at": OTHER}),      # ... under a later Merge of his
+    (NOW, [(BOT, BEFORE, NOW)], ".keepalive whatifs/core.py", BEFORE, {"why": "moved", "at": NOW}),
+    (NOW, [("unread", BEFORE, NOW)], "whatifs/core.py", BEFORE, {"why": "moved", "at": NOW}),         # GitHub names nobody
+    (NOW, None, "", BEFORE, {"why": "unread", "at": NOW}),                                            # GitHub did not answer: never taken for "all is well"
+    (NOW, [(HE, BEFORE, OTHER)], "", BEFORE, {"why": "unread", "at": NOW})])                          # its list is behind main: the same
+def test_a_change_that_reached_main_during_a_build_without_his_merge_is_found(tmp_path, head, listed, files, main0, said):
+    assert _fence(tmp_path, head, listed, files, main0) == said
+
+def test_the_report_alarms_him_from_the_code_main_had_before_the_builder_and_ends_red():
+    jobs = _build_jobs(); steps = jobs["report"]["steps"]; i = next((i for i, s in enumerate(steps) if s.get("id") == "fence"), None)
+    clock = next(s for s in jobs["build"]["steps"] if s.get("id") == "clock")["run"]
+    assert "ls-remote" in clock and '[ -n "$MAIN0" ]' in clock and jobs["build"]["outputs"]["main0"] == "${{ steps.clock.outputs.main0 }}"      # unread = the job stops before the paid step
+    assert i == 1 and "secrets." not in str(steps[i]) and "python" not in steps[i]["run"] and "pip " not in steps[i]["run"]      # none of main's code runs before main is known to be his
+    back, last = steps[i + 1], steps[-1]; assert len(steps) == i + 3
+    assert back["if"] == "steps.fence.outputs.why != ''" and "actions/checkout" in back["uses"] and back["with"] == {"ref": "${{ needs.build.outputs.main0 }}", "persist-credentials": False}
+    assert last["env"]["MOVED"] == "${{ steps.fence.outputs.why }}" and last["env"]["MOVED_AT"] == "${{ steps.fence.outputs.at }}"
+    first = last["run"].splitlines()[0]
+    assert first.startswith('if [ -n "$MOVED" ]; then ') and 'tools/repair.py --main-moved "$MOVED" "$MOVED_AT"' in first and first.endswith("exit 1; fi"), first      # before the change is offered to him
+
+@pytest.mark.parametrize("why, words", [("moved", "without your Merge"), ("unread", "did not say who")])
+def test_that_alarm_is_an_alarm_with_the_page_of_the_change(monkeypatch, why, words):
+    import tools.repair as RP
+    from whatifs import notify as NT
+    monkeypatch.setenv("GH_REPO", "me/re"); RP.main_moved(why, NOW); RP.main_moved(why, NOW)
+    a = [r for r in core.store().rows("Owner_Actions") if NT.klass(r.get("kind")) == NT.ALARM]
+    assert len(a) == 1 and words in a[0]["text"] and f"github.com/me/re/commit/{NOW}" in a[0]["text"], a
+
+# ------------------------------------------------------------------ 4d: AUTO_MERGE_REPAIRS FALSE = his tap, on every road
+def test_with_the_automatic_merge_off_no_step_merges_a_repair(monkeypatch, tmp_path, setting):
+    import re
+    setting("AUTO_MERGE_REPAIRS", "FALSE")
+    for f in ("claude-build.yml", "repair.yml"):
+        for job in _wf(f)["jobs"].values():
+            for run in [str(s.get("run", "")) for s in job["steps"]]: assert not re.search(r"gh pr merge|/merge\b|git push|merge_pr|gh pr review", run), (f, run)
+    RP, calls, _sent = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "FALSE"}); monkeypatch.setattr(RP, "_suite_green", lambda br: True)      # the API road
+    _fail("boom"); assert RP.main() == 0 and [c for c in calls if c[:3] == ["gh", "pr", "create"]] and not [c for c in calls if "merge" in c], calls
+    merged = []; monkeypatch.setattr(BLD, "merge_pr", lambda n, why="": merged.append(n) or (True, "merged"))      # Claude Code's road: every check green and his silence
+    monkeypatch.setattr(BLD, "pr_state", lambda n: {"mergeable": True, "checks": "green", "merged": False, "state": "open", "cross": False})
+    BLD.build_ready("50", "repair", "claude/repair-1"); card = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "build_ready")
+    BLD.sweep(); BLD._on_default(card)
+    assert merged == [] and "Tap Merge" in card["text"] and "by itself" not in card["text"], card
+
 def test_a_builder_that_ends_without_a_change_tells_him():
     rep = _wf("claude-build.yml")["jobs"]["report"]["steps"][-1]; run = rep["run"]
     part = run.split("no pull request was opened", 1)[1].split("exit 1; fi", 1)[0]

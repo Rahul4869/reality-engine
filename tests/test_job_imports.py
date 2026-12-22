@@ -166,7 +166,7 @@ for scenario in SCEN:
             importlib.import_module("tools.plan_guard"); spec = importlib.util.spec_from_file_location("truth_registry", "whatifs/truth.py")
             spec.loader.exec_module(importlib.util.module_from_spec(spec))
         _record(scenario, go)
-    elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair"))
+    elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair")._paused())      # the read of 22 Dec: + his pause (whatifs.manage)
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import
