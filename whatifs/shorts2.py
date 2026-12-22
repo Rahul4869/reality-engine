@@ -89,6 +89,10 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
 def _cut(r, now=None):
     t = parse_iso(r.get("ts")); return str(r.get("status") or "") == MAKING and (not t or ((now or now_utc()) - t).total_seconds() > MAKING_STALE_MIN * 60)
 
+def _left_made(r, now=None):
+    """HANGS 3 (22 Dec): a Short made whose row still says so when its job's hour is over - cut off before its hand-over ended."""
+    return _made(r) and str(r.get("status") or "") == "MADE" and _cut(dict(r, status=MAKING), now)
+
 def _failed(r): return not _made(r) and (str(r.get("status") or "").startswith("FAILED") or _cut(r))      # its job crashed (or was cut off) before the file was finished
 
 SHORT_JOB_MIN = 60                      # REVIEW1 S2: special.yml's timeout-minutes - the whole job, counted from its first step (SHORT_T0)
@@ -2742,6 +2746,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
         try: from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
         except Exception as x: log(f"Short {ep}: its dashboard picture was not stored ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): dash._kv() sits outside put_thumb's own try
+        if not _not_checked((g, gf)): rec["checks"] = "pass"      # HANGS 3 (22 Dec): the pass goes on record WITH "made" - a job cut off before its hand-over leaves a Short hand_again can take
         _put(rec)                                                  # on record at once (REVIEW1 S2: over its MAKING row): whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
         try: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
@@ -3193,13 +3198,20 @@ def hand_again(now=None):
     specials.ready_sweep) it is handed over ONCE more, on the same road (`_route`: his eye card, his Approve card or Publishing, where the release rule
     is asked at sending). T9 (F38, F15; ruling 7 of v2): a retry that fails too stays retryable (HANDOVER_RETRY) and is tried once a day until
     CARD_OLD_DAYS from its making; then - and a row still carrying the old words HANDOVER_OLD_WORDS - it is KEPT once (HANDOVER_OLD), and he gets
-    ONE grouped line a tick that asks nothing. Never raises. Returns the ids handed over again."""
+    ONE grouped line a tick that asks nothing. Never raises. Returns the ids handed over again. HANGS 3 (22 Dec): so is a Short still "MADE" when its
+    job's hour is over (cut off between "made" and the end of its hand-over): on the same road when its pass is on record, else kept, its place owed."""
     from whatifs import stranger as STRG
     from whatifs import notify as NT
     now = now or now_utc(); st = store(); done = []; kept = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
     retry = HANDOVER_RETRY.split("{")[0]
-    for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry))]:
+    from whatifs import release as REL, ladder as LAD
+    for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry) or _left_made(x, now))]:
         ep = r["id"]; s = str(r.get("status") or "")
+        if s == "MADE" and REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
+        ok_ = str(r.get("checks") or "").strip().lower() == "pass"
+        if s == "MADE" and r.get("follow_of"): LAD.order_done(str(r["follow_of"]), ep, now, kept="" if ok_ else HANDOVER_OLD)      # HANGS 3: it is its order's paid Short, as at the end of run() - never bought a second time
+        if s == "MADE" and not ok_:
+            log(f"Short {ep}: its job was cut off after it was made and its record carries no pass of every check - kept, its place owed", "WARN", ep); kept.append((ep, False)); continue
         if s == HANDOVER_OLD_WORDS or NT.too_old(r, now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
             kept.append((ep, NT.too_old(r, now, keys=("made", "ts"))))       # whose silence posts it, no Publishing - its row kept, marked once (JOB 26 D3: after his line is sent), the film stays in Drive
             continue
