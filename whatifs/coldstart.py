@@ -73,6 +73,10 @@ def state(c=None):
     if not works("opening") or c["run"] < S("COLD_OPENING_AT", int): return "topic"
     return "look" if 0 < S("COLD_LOOK_AT", int) <= c["run"] else "opening"
 
+def bad_run():
+    """List 2, row 9 (ruling 5): has the run of Shorts under the line reached COLD_OPENING_AT (and YouTube did show them)? Then the bet on trial is told to every Short (shorts2._trial_arm)."""
+    c = cold_start(); return bool(c["on"]) and not c["unshown"] and 0 < S("COLD_OPENING_AT", int) <= c["run"]
+
 def count_text(st, run, line, hits):
     """His three sentences for `state`: what the views are, what changes by itself, how it ends or the one hand check."""
     head = f"Your last {run} Shorts each got under {UNSHOWN_VIEWS if st == 'unshown' else int(line)} views in their first 48 hours"

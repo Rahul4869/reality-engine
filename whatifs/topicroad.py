@@ -155,6 +155,29 @@ def slate_ok(row, now=None):
     return True, ""
 
 
+# ---- A THING THE VIEWER HAS TOUCHED THIS WEEK (ruling 7, move 7: the weakest bet - noted by code, asked of nothing, read at TOUCH_N Shorts) ------------
+TOUCH_N = 20
+TOUCH = set("bottle phone pill finger hand foot skin hair nail tooth teeth tongue eye ear nose egg backyard yard garden spinner shower bath bathtub toilet sink tap bed pillow blanket shoe sock shirt jacket jean car bus bike door "
+            "window elevator lift stair mirror fridge oven stove kettle microwave cup glass plate spoon fork knife coffee tea water soda soap key chair table couch sofa desk lamp bulb switch battery charger screen laptop keyboard "
+            "tv remote coin money bag backpack umbrella bread rice salt sugar milk ice cheese pizza apple banana chocolate candy gum toothbrush toothpaste towel pen pencil paper book ball balloon dog cat dust sand rain".split())
+
+def touched(text):
+    """"yes" when the premise names a thing most people touch every week, else "no"."""
+    ws = set(re.findall(r"[a-z]+", str(text or "").lower())); return "yes" if ws & TOUCH or {w[:-1] for w in ws if w.endswith("s")} & TOUCH else "no"
+
+def touch_line(now=None):
+    """The weekly mail's one line once TOUCH_N of our Shorts have their 48-hour views: with such a thing against without. It changes nothing. [] before, and when one side has under five."""
+    import statistics
+    from whatifs import lifetime as LIFE, shorts2 as SH
+    life = {str(r.get("video_key") or ""): r for r in safe_rows(LIFE.TAB)}; mark = {str(b.get("premise") or "").strip().lower(): str(b.get("touched") or "") for b in safe_rows("Premise_Bench")}; got = {"yes": [], "no": []}
+    for r in SH._rows():
+        x = life.get(str(r.get("id"))) or {}; v = LIFE.step(LIFE._js(x.get("marks")), LIFE._js(x.get("days") or "[]"), int(_num(x.get("covered"))), 0)["views"]
+        if v != "": got[mark.get(str(r.get("premise") or "").strip().lower()) or touched(r.get("premise"))].append(_num(v))
+    y, n = got["yes"], got["no"]
+    if len(y) + len(n) < TOUCH_N or min(len(y), len(n)) < 5: return []
+    return [f"A side look, nothing changes by it: {len(y)} of your {len(y) + len(n)} Shorts were about a thing people touch every week. Half of those got over {statistics.median(y):,.0f} views in 48 hours, half of the others over {statistics.median(n):,.0f}."]
+
+
 # ---- THE PROOF -----------------------------------------------------------------------------------------------------------------------------------------
 def titles(ids):
     from whatifs import topicgate as TPG
