@@ -97,11 +97,12 @@ def order_due(now=None):
     if sum(1 for r in rows if SH._followup(r) and str(r.get("ts") or "").startswith(mk)) >= S("PUSH_WINNER_SHORTS_MONTH", int): return None
     if any(SH._followup(r) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
     shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
+    off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # C5: his Stop - on the order's row, or (the first follow-up made already) on a row of its own beside it
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
-        if str(q.get("status") or "") == "DECLINED": continue          # C5: his Stop (breakout._answer) ends every follow-up of that Short, the push's too
-        if str(SH._order_premise(q)).strip().lower() in dropped: continue
+        if q.get("video_key") in off: continue          # C5: it ends every follow-up of that Short, the push's too
+        if SH.given_up(q) or str(SH._order_premise(q)).strip().lower() in dropped: continue
         return dict(q, push=True, format=str(w.get("format") or ""))
     return None
 

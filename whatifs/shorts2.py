@@ -260,8 +260,26 @@ def _order_premise(q):
     src = next((e for e in st.rows("Episodes") if e.get("episode_id") == key), None) or next((s for s in st.rows("Specials") if s.get("id") == key), {})
     return src.get("premise") or src.get("title") or key
 
+def _new_subject(prem, spent):
+    """C5 (the desk's ruling, 22 Dec 2026): the subject of a winning Short's follow-up is one the judges scored BEFORE the hit - the bench's best premise
+    no Short has used, the winner's family first inside the bench's first five, through the topic gate. Never the winner's own premise, a viewer's
+    question, a topic he sent, a sequel code wrote or a row without a judged score. The bench row, or None = today's road (the writer finds the new subject himself)."""
+    if not S("FOLLOWUP_BENCH_ON", bool): return None
+    from whatifs import premise as PRM, topicgate as TPG
+    low = lambda x: str(x or "").strip().lower()
+    rows = [b for b in PRM.bench_rows(mark_stale=False) if low(b.get("premise")) not in spent | {low(prem), ""} and str(b.get("src") or "") not in ("comment", "owner")
+            and str(b.get("source") or "") != "breakout" and str(b.get("combined") if b.get("combined") is not None else "").strip()]
+    fam = next((str(b.get("family") or "") for b in store().rows("Premise_Bench") if low(b.get("premise")) == low(prem)), "")
+    return next(iter(TPG.sieve(sorted(rows[:5], key=lambda b: not fam or b.get("family") != fam) + rows[5:], "short")), None)
+
+def given_up(q):
+    """C5: was this order held more than SHORT_HOLD_RETRIES times? Its subject is another one each time, so the order itself keeps the count
+    (ladder.order_tried) - asked by the ladder's order and by the push's: nothing is paid for a third held try."""
+    from whatifs import ladder as LAD
+    return LAD.held_tries(q) > max(0, S("SHORT_HOLD_RETRIES", int))
+
 def order_due(now=None):
-    """The winner's follow-up that is due now, or None: an open order whose topic was not given up, not tried in the last ORDER_WAIT_H hours, while the
+    """The winner's follow-up that is due now, or None: an open order that was not given up, not tried in the last ORDER_WAIT_H hours, while the
     last 7 days hold fewer than SHORTS_WEEKLY_CAP Shorts of any kind."""
     from whatifs import ladder as LAD
     now = now or now_utc(); made, dropped = _spent_premises()
@@ -270,6 +288,7 @@ def order_due(now=None):
         plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
         if tried and (now - tried).total_seconds() < ORDER_WAIT_H * 3600: continue
         p = str(_order_premise(q)).strip().lower()
+        if given_up(q): continue
         if p in dropped: continue          # held twice: the follow-up is left, nothing is paid a third time
         if sum(1 for r in _rows() if (_held(r) or _kept(r)) and str(r.get("premise", "")).strip().lower() == p) > max(0, S("SHORT_HOLD_RETRIES", int)): continue      # REVIEW1 S1: a try made and KEPT counts as a held one - never a whole new Short every ORDER_WAIT_H hours
         return q
@@ -430,7 +449,8 @@ def _unfit(fmt, b):
     return 1 if fit and fam in FAMILIES and fam not in fit else 0
 
 def pick_topic(order=None, now=None, fmt=None):
-    """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
+    """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it; C5: a winning
+    Short's follow-up tells a judged premise of the bench, `_new_subject`), else the
     best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
     a viewer's question (src "comment") is taken at most VIEWER_SHORT_PER_WEEK times in 7 days and only if it passes the checks again. COMPANY C1:
     `fmt` (drawn first) - a B Short goes on with the open series (`_series`); else the bench premises that fit the format come first (`_unfit`)."""
@@ -440,7 +460,9 @@ def pick_topic(order=None, now=None, fmt=None):
         prem = _order_premise(order); norm = lambda x: " ".join(str(x or "").split()).lower()      # 6-month study G5 (13 Dec): the winner's title frame, and the subjects it already carried
         frame = next((str(s.get("title") or "") for s in st.rows("Specials") if s.get("id") == key), "") or next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")
         used = [str(s.get("title") or "") for s in st.rows("Specials") if norm(s.get("premise")) == norm(prem) and str(s.get("title") or "").strip()]
-        return {"premise": prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:]}
+        new = _new_subject(prem, made | dropped) if any(r.get("id") == key for r in _rows()) else None      # C5: a long video's follow-up stays on its topic, as its card says
+        return {"premise": new["premise"] if new else prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:],
+                **({"new_subject": True, "bench_id": new.get("bench_id")} if new else {})}
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
@@ -753,12 +775,14 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
     from whatifs import shortab as AB
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
+    new = "The PREMISE above IS the new subject: tell that one and no other" if topic.get("new_subject") else ""      # C5: the judges scored it before the hit - the writer never swaps it for one of his own
     if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
         if topic.get("frame") and not day:                             # 6-month study G5 (13 Dec ruling): the winner's TITLE FRAME with a NEW SUBJECT each time (B's Day n stays as it was)
             base += (f"THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR, titled '{topic['frame']}'. Keep its TITLE FRAME - the same sentence shape and the same kind of "
                      "change happening to YOU - with a NEW SUBJECT: a different thing, place or part of you changed the same way, never a subject already used and never the "
-                     "same lines again. The PREMISE above is the winner's, for its frame; your first line states the new subject's own what-if.\n" +
+                     "same lines again. " + (new or "The PREMISE above is the winner's, for its frame") + "; your first line states the new subject's own what-if.\n" +
                      (f"SUBJECTS ALREADY USED IN THIS FRAME (titles): {' | '.join(topic.get('used') or [])}\n" if topic.get("used") else ""))
+        elif new: base += f"THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. {new}, for those viewers - never the winner's lines again.\n"
         else:
             base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
                      "the same premise from a new side, never the same lines again.\n")
@@ -2167,6 +2191,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         try: BR.forecast(ep, "short", hook=arch)
         except Exception as x: log(f"Short {ep}: its forecast was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
         if topic.get("origin") in ("bench", "viewer"):          # K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
+            try:
+                from whatifs import premise as PRM_
+                PRM_.bench_mark_used(ep, topic["premise"])
+            except Exception as x: log(f"Short {ep}: its bench premise was not marked used: {scrub(x)[:120]}", "WARN", ep)
+        if topic.get("new_subject"):                            # C5: so is the bench premise a follow-up told
             try:
                 from whatifs import premise as PRM_
                 PRM_.bench_mark_used(ep, topic["premise"])
