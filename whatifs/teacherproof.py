@@ -150,7 +150,8 @@ def exam(now=None):
             if stop: return _done(EXAM, "stopped", stop + f" ({2 * FILMS - gone} of {2 * FILMS} watches are on file; a new start goes on from there)", rupees=rupees)
             if gone: return _done(EXAM, "void", f"{gone} watch{'es' if gone > 1 else ''} gave no answer: start it again, the others are on file", rupees=rupees)
             ok, alone = graded(got); st, why = exam_verdict(ok); row = _done(EXAM, st, why, trusted=ok, alone=alone, rupees=rupees)
-            if st == "pass": log("the teacher's exam: the line to paste into whatifs/teacher.py: TRUSTED = (" + ", ".join(f'"{q}"' for q in ok) + ("," if len(ok) == 1 else "") + ")"); return row
+            if st == "pass": log("the teacher's exam: the line to paste into whatifs/teacher.py: TRUSTED = (" + ", ".join(f'"{q}"' for q in ok) + ("," if len(ok) == 1 else "") + ")")
+            return row
     finally: shutil.rmtree(work, ignore_errors=True)
 
 
