@@ -10,7 +10,7 @@ def test_calibrate_has_no_schedule():
 def test_calibrate_runs_while_paused():
     """The run never asks the tick or the pause switch: its one gate is the money door (extras_allowed), which has no pause test."""
     j = WF["jobs"]["calibrate"]; text = open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8").read()
-    assert "cli tick" not in text and "PAUSED" not in text and all(l.strip() in ("if: inputs.mode == 'stills'", "if: inputs.mode != 'stills'") for l in text.splitlines() if "if:" in l)          # MOVED BY JOB 45: the only conditions are the run's own mode (stills runs the stills proof alone); it was no 'if:' at all
+    assert "cli tick" not in text and "PAUSED" not in text and all(l.strip() in ("if: inputs.mode == 'stills'", "if: inputs.mode != 'stills'", "if: inputs.mode != 'stills' && inputs.form != 'E'") for l in text.splitlines() if "if:" in l)          # MOVED BY JOB 45: the only conditions are the run's own mode (stills runs the stills proof alone); it was no 'if:' at all
     src = open(os.path.join(ROOT, "whatifs", "filmjudge.py"), encoding="utf-8").read()
     assert "most = run_bound()" in src and "extras_allowed(most" in src and "PAUSE" not in src.upper().replace("PAUSED", "")
     assert j["timeout-minutes"] == 120 and WF["permissions"] == {"contents": "read"}

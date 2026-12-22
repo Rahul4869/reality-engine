@@ -115,3 +115,11 @@ def test_the_free_gates_are_asked_of_the_finished_file_before_a_look_is_paid(mon
     from whatifs import shorts2 as SH
     monkeypatch.setattr(FJ, "measures", lambda p, s="": dict(ONE_TAKE)); assert SH._film_pace("x.mp4", "a", "E", "SHE1") == [] and SH._film_pace("x.mp4", "a", "A", "SHE1") == []
     monkeypatch.setattr(FJ, "measures", lambda p, s="": dict(ONE_TAKE, fade=True, length_s=70.0)); (c, why), = SH._film_pace("x.mp4", "a", "E", "SHE1"); assert c == "film_pace" and "19 to 66" in why and "fade" in why
+
+
+def test_the_proof_of_the_second_form_never_runs_the_topic_gate_s_own_proof_again():
+    """calibrate.yml proves the topic gate beside form D's judge. Run again for form E it would cost its Rs 66 once more, and a chance fail on its newest row would close the door for form D too."""
+    import yaml
+    steps = {s.get("name"): s for s in yaml.safe_load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "calibrate.yml"), encoding="utf-8"))["jobs"]["calibrate"]["steps"]}
+    gate = next(s for n, s in steps.items() if str(n).startswith("Prove the topic gate")); assert gate["if"] == "inputs.mode != 'stills' && inputs.form != 'E'"
+    assert "inputs.form" not in steps["Calibrate the film judge"]["if"]      # the judge's own step runs for every form

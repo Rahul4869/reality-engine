@@ -63,8 +63,8 @@ jobs:
       - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)
         if: inputs.mode == 'stills'
         run: python -m whatifs.stillsproof calibrate
-      - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step)
-        if: inputs.mode != 'stills'
+      - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step; form E's run leaves it out - paid once already, and a chance fail would shut form D's door)
+        if: inputs.mode != 'stills' && inputs.form != 'E'
         timeout-minutes: 15
         continue-on-error: true
         run: python -m whatifs.topicgate calibrate

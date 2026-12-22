@@ -860,7 +860,7 @@ def calibrate(form="D", now=None, work=None):
     if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
     try: clips = bases(form=form) if _own(form) else bases()          # JOB 35 P5: before the door is asked - the plants are made on these and on nothing else
     except ValueError as e: return _tell_ret(_stop(form, f"bases: {e}"))
-    most = run_bound(*_own(form))
+    most = run_bound() if not _own(form) else run_bound(form)
     ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
