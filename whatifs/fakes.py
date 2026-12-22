@@ -366,7 +366,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
            [("condition", "Your house just got a {w}.", "the man leaning back from a {w} in his living room, mouth open", ""),
             ("count", "That morning you only stare at it over your breakfast.", "a {w} glowing on a kitchen table beside a bowl", "Day 1"),
             ("count", "By evening the whole room feels warmer when you walk past it.", "the man edging past the {w} in a warm living room, eyes wide", "Day 2"),
-            ("count", "Your neighbours start knocking, because they can see it through the window.", "the {w} seen through a front window from the road at dusk", "Day 3"),
+            ("count", "Your neighbours start knocking, because they can see it through the window.", "the {w} glowing behind a front window at dusk", "Day 3"),
             ("count", "You try to carry it outside, and it will not move at all.", "the man pushing against the {w} with both hands, teeth clenched", "Day 4"),
             ("count", "The floor under it starts to bend like a wet cardboard box.", "a wooden floor bending under the {w}, close", "Day 5"),
             ("count", "So you call for help, and nobody knows what to bring.", "the man bent over a phone in the doorway, mouth wide open, the {w} behind him", "Day 6"),
@@ -375,7 +375,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("count", "You sleep in the garden, because the bedroom is too bright now.", "the man lying curled up in a garden at night, eyes squeezed shut, the {w} glowing in the bedroom window", "Day 9"),
             ("count", "The roof lifts a little, as if the walls were breathing.", "a roof lifting over the glowing {w}", "Day 10"),
             ("count", "Then it goes quiet, and that is worse than all the noise.", "the man pressed flat against the wall of a silent hallway, wide eyes on the {w}", "Day 11"),
-            ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room, seen from the door", "Day 12"),
+            ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room", "Day 12"),
             ("ending", "And the house you woke up in now belongs to it.", "the man standing outside with hanging arms, looking back at his home and the {w}, mouth open", "Day 13")]),
           ("What If a {W} Hung Over Your Street?", "If this hung over your street", "a {w}", "",
            [("condition", "A {w} hangs over your street.", "the man ducking under a {w} hanging over his road, mouth open", ""),
@@ -405,7 +405,7 @@ def _short_word(premise):
     return (names or plain or ["world"])[0].lower()
 
 _D_SURPRISES = ((7, 11), (5, 9))      # STAGE 1 D3: the scenes of each form-D script that are its two surprises ("the odd part", "then it goes quiet"; "this is odd", "then it stops pulling")
-_D_CAMERA = (", seen from slightly below", ", seen from the side", ", seen from above")      # RFT-1: every picture ends on where the camera stands
+_D_CAMERA = ("from slightly below", "from the side", "from above")      # RFT-1: every scene says where its camera stands ("seen")
 _D_FIRST = {"plain": ("home", "Your house just got a {w}.", "A {w} hangs over your street."), "if_flip": ("day", "If {w}s visit, your house bends.", "If {w}s hover, your street floats."),
             "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
 
@@ -428,7 +428,7 @@ def _fake_short(prompt):
             ks = list(_D_FIRST); o = opening_of(before[0].split(": ", 1)[-1]) if before else ""; st, *first = _D_FIRST[ks[(ks.index(o) + 1) % len(ks)] if o in ks else "plain"]
             bs[0].update(stake=st, line=g(first[len(before) % len(_SCENES_FAKE[fmt])]))
             return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise),
-                               "beats": [dict(b, picture=b["picture"] + _D_CAMERA[i % len(_D_CAMERA)], **({} if "the man" in b["picture"] else {"figure": False}), **({"surprise": sur[i]} if i in sur else {})) for i, b in enumerate(bs)]})
+                               "beats": [dict(b, seen=_D_CAMERA[i % len(_D_CAMERA)], **({} if "the man" in b["picture"] else {"figure": False}), **({"surprise": sur[i]} if i in sur else {})) for i, b in enumerate(bs)]})
         if fmt in ("A", "C") and "The title says the premise as ONE plain statement" in str(prompt): title = "You find " + subj + " and it CHANGES everything"      # THE ONE PR: U7's statement arm, as given
         return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]

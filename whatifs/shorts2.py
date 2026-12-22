@@ -521,7 +521,7 @@ def _owner_topic(made, dropped):
 # (the money door, the look-alike guards, the stills look, the film judge, the topic gate at the voice) treat a slate Short like any other.
 SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
 SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_to")      # the fixed fields a row carries to the writer ("count_*" may be "")
-SLATE_MORE = ("facts", "clothes")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones)
+SLATE_MORE = ("facts", "clothes", "seen")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones); RFT-1: the words of its first picture that say where the camera stands (';' between two), left out of a further picture of that scene
 SLATE_FILE = ("kept_picture", "kept_sha256")      # ... and its first picture as he approved it: a file of SLATE_PICTURES and that file's sha256 (slate_picture)
 SLATE_PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slate")
 SLATE_TRIES = 2              # a row whose Short was held or failed this many times is passed over (one log line), never blocking the rows behind it
@@ -989,7 +989,7 @@ def _slate_free(issues, pin):
     mark). The short gate still judges the voiced first sentence (short_open; the opening retry may shorten it)."""
     return [i for i in issues if not str(i).startswith("THE HOOK:")] if pin else issues
 
-SLATE_MARK = ("slate", "clothes")      # the code's own fields on a slate Short's first beat
+SLATE_MARK = ("slate", "clothes", "seen")      # the code's own fields on a slate Short's first beat
 
 def _pin_slate(sc, pin, ep, where):
     """JOB 57: put a slate topic's fixed texts into script `sc` where the writer's differ (free: no call is made) and log what was put back; the
@@ -1000,6 +1000,7 @@ def _pin_slate(sc, pin, ep, where):
     if not pin or not isinstance(beats, list) or not beats or not all(isinstance(b, dict) for b in beats): return []
     put = []; beats[0]["slate"] = pin.get("slate_id") or "slate"
     if pin.get("clothes"): beats[0]["clothes"] = pin["clothes"]
+    beats[0]["seen"] = str(pin.get("seen") or "")      # RFT-1: never the writer's - the judged picture says where its camera stands, or needs no word of it
     def to(d, k, v, name):
         if v and str(d.get(k) or "").strip() != v: d[k] = v; put.append(name)
     to(sc, "title", pin.get("title"), "title")
@@ -1082,12 +1083,12 @@ def _slate_why(was, line):
     return " and ".join(why)
 
 def _moves_kept(old, out):
-    """CLIP WORDS (22 Dec 2026): a rewrite that leaves out a beat's "move" keeps the one its picture had - by the picture, never by the scene's number:
-    a move belongs to its picture, and a picture written anew without one has none."""
+    """CLIP WORDS (22 Dec 2026): a rewrite that leaves out a beat's "move" (RFT-1: or its "seen") keeps the one its picture had - by the picture, never by the
+    scene's number: a move belongs to its picture, and a picture written anew without one has none."""
     pic = lambda b: " ".join(str(b.get("picture") or "").split()); beats = out.get("beats")
-    had = {pic(b): b["move"] for b in old.get("beats") or [] if isinstance(b, dict) and b.get("move")}
+    had = {pic(b): {k: b[k] for k in ("move", "seen") if b.get(k)} for b in old.get("beats") or [] if isinstance(b, dict) and (b.get("move") or b.get("seen"))}
     if not had or not isinstance(beats, list): return out
-    return dict(out, beats=[dict(b, move=had[pic(b)]) if isinstance(b, dict) and not b.get("move") and pic(b) in had else b for b in beats])
+    return dict(out, beats=[dict(b, **{k: v for k, v in had.get(pic(b), {}).items() if not b.get(k)}) if isinstance(b, dict) else b for b in beats])
 
 def _slate_kept(old, out):
     """The desk, 22 Dec: a slate Short's judged words outlive EVERY rewrite (the free mend, the gate mend and the ear rewrite come after _pin_slate): its

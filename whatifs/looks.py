@@ -12,8 +12,17 @@ CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # c
 VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
 # RFT-1 (22 Dec 2026): THE ONE TABLE of the seconds a syllable takes, by the voice of cell SHORT_VOICE_D - measured on the FIRST sentence (14 syllables by tts_gemini.syllables,
 # a comma in it, as our hooks have) of the eight takes of 18 Dec. One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
-SYLLABLE_S = {"voice_el_v4|Brian": 0.212, "voice_el_v4|Chris": 0.218, "voice_el_v4|Eric": 0.214, "voice_el_v4|George": 0.221, "voice_el_v4|Liam": 0.209, "voice_el_v4|Will": 0.226,
-              "voice_google|Fenrir": 0.201, "voice_google|Puck": 0.224}
+# A new voice is ONE line: the cell's own text ("<voice kind>|<voice name or id>"), its seconds, and the voice's name behind it where the cell holds an id.
+SYLLABLE_S = {
+    "voice_el_v4|Brian": 0.212,
+    "voice_el_v4|Chris": 0.218,
+    "voice_el_v4|Eric": 0.214,
+    "voice_el_v4|George": 0.221,
+    "voice_el_v4|Liam": 0.209,
+    "voice_el_v4|Will": 0.226,
+    "voice_google|Fenrir": 0.201,
+    "voice_google|Puck": 0.224,
+}
 SYLLABLE_S_UNMEASURED = 0.246                    # any other voice: the slowest of all 56 sentences of those takes
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)

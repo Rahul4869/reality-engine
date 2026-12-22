@@ -248,6 +248,21 @@ def scene_picture(sc, b):
     subj = " ".join(str((sc or {}).get("subject") or "").split()); pic = " ".join(str(b.get("picture") or b.get("line") or "").split())
     return pic if not subj or b.get("slate") or _content(subj) & _content(pic) else f"{subj}: {pic}"      # a slate's judged picture is drawn in its own words
 
+def places(b):
+    """Where scene `b`'s camera stands ("seen", beside its "picture" and "move"), as a list: the writer's own words; on a slate's first scene the words that
+    say it INSIDE the judged picture (the row's "seen", a ';' between two). [] = none."""
+    v = b.get("seen"); v = " ".join(v.split()) if isinstance(v, str) else ""
+    return [x for x in (re.sub(r"(?i)^seen\s+", "", p.strip(" .,:-")) for p in (v.split(";") if b.get("slate") else [v])) if x]
+
+def shot_picture(sc, b, nth=0):
+    """RFT-1 (the desk's reading, 22 Dec 2026): what the `nth` picture of scene `b` shows, with ONE camera place: the scene's own behind its first picture, the
+    words of MORE_SHOTS behind a further one (the scene's own are left out of it). No "seen": as before. A slate's judged first picture stays word for word."""
+    pic = scene_picture(sc, b); own = places(b)
+    if b.get("slate") and not nth: return pic
+    for p in own:
+        if " " in p: pic = re.sub(r"(?i)[\s,]*\b(?:seen\s+)?" + re.escape(p) + r"\b", "", pic).strip(" ,;:") or pic
+    return pic + (MORE_SHOTS[min(nth, len(MORE_SHOTS) - 1)] if nth else f", seen {own[0]}" if own else "")
+
 
 def plan(sc, tl, fmt):
     """THE PICTURES OF A SCENES SHORT, by code from the script and the REAL voice timeline (no model, nothing paid): one picture a scene, a scene
@@ -295,9 +310,10 @@ def plan(sc, tl, fmt):
     for i, (a, e, bi) in enumerate(rows):
         if e - a < 0.05: continue
         b = beats[bi]; nth = sum(1 for s in shots if s["beat"] == bi)      # E5: the second shot of a first line - its own picture of the same scene
-        base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b) + (MORE_SHOTS[min(nth, len(MORE_SHOTS) - 1)] if nth else ""),
+        base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": shot_picture(sc, b, nth),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
-                "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
+                "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(dict(b, picture=shot_picture(sc, b, nth)))} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure: read on the words its buyer reads)
+        if not nth and not b.get("slate") and places(b): base["seen"] = f", seen {places(b)[0]}"      # RFT-1: the camera's words behind this picture (explains leaves them out)
         if dress and base["figure"]: base["clothes"] = dress
         doing = LK.move_of(b) if fmt == "D" and nth < 2 else ""      # CLIP WORDS (22 Dec 2026): what moves in this picture, for its clip ("move" on a shot is the still's camera) - the second picture shows the scene closer; one detail of it, or it from far away, may not hold what moves
         if doing and (not b.get("slate") or LK.shows_move(doing, base["picture"])): base["doing"] = doing      # ... and a slate's first picture is fixed: a move of something it does not hold is left out
@@ -397,7 +413,7 @@ def paced(shots, fmt, total):
 def explains(shot):
     """STAGE 1 D6: does this shot EXPLAIN what is said under it, as far as code can RECOGNISE it - its picture names a thing its own line names (a
     content word of both), or it shows the thing alone, no person in the picture (form D's mark `figure` False, looks.shows_figure)."""
-    return shot.get("figure") is False or bool(_content(shot.get("picture")) & _content(shot.get("said")))
+    return shot.get("figure") is False or bool(_content(str(shot.get("picture") or "").removesuffix(str(shot.get("seen") or ""))) & _content(shot.get("said")))
 
 
 def pace_report(pl, fmt):
