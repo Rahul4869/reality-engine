@@ -296,6 +296,7 @@ def buyer(shot, sheet_path):
 
 
 CLIP_BEGUN = "The movement has already begun in the first frame. The camera holds still."      # P1 part C: how every form-D clip is asked - the thing moves, never the camera (the sample clips of 18 Dec 2026 were bought so)
+CLIP_NEVER = "no morphing faces, no extra fingers, no text, no lip movement, no camera cuts"      # form D's own list: its look is realistic, so anim.AVOID's "no realistic human skin, no glossy plastic look" is never said to it
 
 MOVE_MOST = 160                                   # the most characters of a scene's move: one clause
 NOT_A_MOVE = re.compile(r"\b(?:camera\w*|zoom\w*|pan(?:s|ned|ning)?|doll(?:y|ies|ied|ying)|tracking shot|then)\b|[.!?;]\s", re.I)      # words that name the camera, or a second action
@@ -314,9 +315,8 @@ def shows_move(move, picture):
 def clip_words(shot):
     """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - what moves in it (the shot's "doing": shortab.plan) where its scene has a move, its
     movement already begun, the camera still, then what its picture shows (each a sentence of its own) and what must not happen."""
-    from whatifs import anim as ANIM
-    s = shot or {}
-    return " ".join(x for x in (_stop(plain(s.get("doing"))), CLIP_BEGUN, _stop(plain(s.get("picture"))), ANIM.AVOID + ".") if x)
+    s = shot or {}; doing = _stop(plain(s.get("doing")))
+    return " ".join(x for x in (doing[:1].upper() + doing[1:], CLIP_BEGUN, _stop(plain(s.get("picture"))), CLIP_NEVER + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
