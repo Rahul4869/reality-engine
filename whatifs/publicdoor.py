@@ -389,6 +389,9 @@ def may_start(kind, now=None, form=None):
     if ok:
         try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
+        from whatifs import steward as STW
+        ok_g, why_g = STW.google_ready(now)                              # MENDS 4: Google's own monthly cap - pictures and looks need Google; its one card stands already
+        if not ok_g: log(f"{kind}: not started - {why_g}", "WARN"); return False, why_g
         if kind not in JUDGED_KINDS and not LEGACY:                     # C2: no proven judge can pass this kind - nothing is bought for it
             why = f"no proven film judge can pass a film of the kind '{kind}' yet"
             log(f"{kind}: not started - {why}", "WARN")
@@ -504,7 +507,8 @@ def sweep(now=None, paused=False, only=""):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    from whatifs import steward as STW
+    if paused or not judge_ready()[0] or STW.google_waits(now): return out      # MENDS 4: while Google is stopped the judge cannot look - those hours never count
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

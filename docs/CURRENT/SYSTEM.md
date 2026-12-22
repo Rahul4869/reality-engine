@@ -990,6 +990,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
 | a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
 | the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
@@ -997,7 +998,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.117 | 12.64 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 946.75 |
+| one video | | | 959.75 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1017,6 +1018,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
 | a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
 | the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
@@ -1024,35 +1026,37 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.117 | 11.23 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 887.66 |
+| one video | | | 900.66 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 10 s | 4.095 | 40.95 |
+| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 15 | 0.702 | 10.53 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 10 s | 0.117 | 1.17 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 103.97 |
+| one video | | | 95.92 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 10 s | 4.095 | 40.95 |
+| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 19 | 0.702 | 13.34 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.7625 | 1.76 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.96 | 3.96 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 10 s | 0.117 | 1.17 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 107.2 |
+| one video | | | 99.15 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1060,23 +1064,24 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the start picture of each beat | 1 | 0.702 | 0.7 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 81.51 |
+| one video | | | 94.51 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 946.75 | 3787.0 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 100.77 | 1310.01 |
+| long videos | 4 | 959.75 | 3839.0 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 96.93 | 1260.09 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5616.7 |
+| one month | | | 5618.78 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1134,6 +1139,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
+| Google's monthly cap is used up | google_cap | card | money | nothing changes; it is reported in the morning message |
 | A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |

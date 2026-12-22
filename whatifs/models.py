@@ -696,13 +696,19 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
+    from whatifs import steward as STW
+    STW.google_door()                                                      # MENDS 4: not sent while Google's monthly cap (or its balance) is used up
     _t0 = time.time()
     try: r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
     except requests.exceptions.ReadTimeout:                                # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
         est = (len(str(system)) + len(str(prompt or ""))) // 4; pin, _pout, pro = _gem_prices(answered, mid)
         _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est); raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
-    if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
+    if r.status_code != 200:
+        err = RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
+        if STW.account_fault(err) == "money": STW.tell_account("google", err)      # MENDS 4: told here, so a look or a judge that never passes ask() stops Google too
+        raise err
+    STW.google_answers()
     j = r.json(); c = (j.get("candidates") or [{}])[0]; usd = 0.0
     mid = _served(answered, mid, j.get("modelVersion"))                   # v12 DRIFT S5 step 15: Gemini names the model that served in modelVersion
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
@@ -892,6 +898,9 @@ def _refusal(prov, e, r=None):
 
 def _held(prov, r=None):
     now = time.monotonic()
+    if prov == "g":
+        from whatifs import steward as STW
+        if STW.google_waits(): return True                                 # MENDS 4: an earlier JOB heard Google's money stop
     return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):

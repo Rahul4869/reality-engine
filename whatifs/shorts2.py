@@ -67,24 +67,26 @@ def _resumed(row):
 
 DRAFT_MAX = 45000                       # a Sheet cell holds 50,000 characters: a longer draft is not kept (the Short fails as before)
 
-def _voice_wait(rec, sc, topic, choice, brk, e, now):
+def _voice_wait(rec, sc, topic, choice, brk, e, now, google=False):
     """THIRD PR T9 (TV-b, ruling A), item 874: the Shorts' voice could not speak this Short - its row keeps the script (column draft: the writers' JSON,
     the topic, the hook) and its voice tries (voice_tries), status VOICE_WAITING; a later run voices it first (voice_waiting). Returns the run's
-    record, or None when the draft could not be kept (the Short then fails as before)."""
-    ep = rec["id"]; tries = _voice_tries(rec); h = VOICE_WAIT_H[tries - 1]
+    record, or None when the draft could not be kept (the Short then fails as before).
+    google = MENDS 4: Google's money stop came on the way - the same road, and no try of its voice is counted."""
+    ep = rec["id"]; tries = _voice_tries(rec) - (1 if google else 0); h = VOICE_WAIT_H[max(0, tries - 1)]
+    said = "Google's monthly cap or balance is used up" if google else f"its voice could not be had (try {tries})"; again = "made again once Google answers" if google else f"voiced again in {h} h"
     try:
         draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
                             "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
                             "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
                            ensure_ascii=True, default=str)
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
-        _put(dict(rec, status=VOICE_WAITING + f" (voiced again in {h} h)", voice_tries=tries, draft=draft))
+        _put(dict(rec, status=VOICE_WAITING + f" ({again})", voice_tries=tries, draft=draft))
     except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
     if brk:
         from whatifs import ladder as LAD
-        LAD.order_tried(topic["follow_of"], f"its voice could not be had (try {tries}): the Short is voiced again in {h} h", now)
-    log(f"Short {ep}: its voice could not be had (try {tries}: {scrub(e)[:120]}) - its script is kept and it is voiced again in {h} h", "WARN", ep)
-    return {"ok": False, "skipped": "voice", "id": ep, "why": f"its voice could not be had (try {tries}): voiced again in {h} h"}
+        LAD.order_tried(topic["follow_of"], f"{said}: the Short is {again}", now)
+    log(f"Short {ep}: {said} ({scrub(e)[:120]}) - its script is kept and it is {again}", "WARN", ep)
+    return {"ok": False, "skipped": "google" if google else "voice", "id": ep, "why": f"{said}: {again}"}
 
 def _cut(r, now=None):
     t = parse_iso(r.get("ts")); return str(r.get("status") or "") == MAKING and (not t or ((now or now_utc()) - t).total_seconds() > MAKING_STALE_MIN * 60)
@@ -2572,6 +2574,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             if wait and getattr(e, "fallback", None) is None: e.fallback = json.loads(wait["draft"]).get("fallback")      # JOB 26 D2: the passing first version stays with it
             r_ = _voice_wait(rec, getattr(e, "script", None) or sc, topic, choice, brk, e, now)      # T6 (F8): a repair road's failed voice carries its own script
             if r_: return r_
+        elif "sc" in locals() and not rec.get("made"):                # MENDS 4: Google's money stop on the way - the script waits, it is not lost
+            from whatifs import steward as STW_
+            if STW_.google_waits():
+                r_ = _voice_wait(rec, sc, topic, choice, brk, e, now, google=True)
+                if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)

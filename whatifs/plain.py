@@ -38,6 +38,7 @@ TABLE = {
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
     "recharge": (MONEY, "A balance ran out", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "google_cap": (MONEY, "Google's monthly spend cap is used up", "raise it on Google's page, or wait for the 1st", "what you allow Google to charge", "it opens again by itself on the 1st; nothing is lost"),      # MENDS 4
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
@@ -109,7 +110,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "google_cap", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""
