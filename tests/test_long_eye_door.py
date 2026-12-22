@@ -202,3 +202,27 @@ def test_the_door_itself_refuses_that_pass_for_anything_else(setting):
 def test_the_repair_robot_never_changes_this_door_by_itself():
     from tools.repair import PROTECTED
     assert "whatifs/longdoor.py" in PROTECTED
+
+
+def test_the_proof_moves_with_every_bar_and_every_measuring_function(setting, monkeypatch, tmp_path):
+    """Each named bar and function counts, a missing one starts nothing, and reading them loads no module (the hourly job asks the door and has no ffmpeg)."""
+    import ast, re, shutil, sys
+    here = os.path.dirname(os.path.abspath(LD.__file__)); d = tmp_path / "whatifs"; d.mkdir(); mods = [m for m, _n in LD.CODE]
+    for m in mods: shutil.copy(os.path.join(here, m + ".py"), d / f"{m}.py")
+    monkeypatch.setattr(LD, "__file__", str(d / "longdoor.py")); fresh = lambda: (LD.version.cache_clear(), LD.version())[1]
+    try:
+        base = fresh(); assert base == LD.PROVEN; seen = {base}
+        for m, names in LD.CODE:
+            src = (d / f"{m}.py").read_text(encoding="utf-8")
+            for n in names.split():
+                node = next((x for x in ast.parse(src).body if isinstance(x, ast.FunctionDef) and x.name == n), None)
+                if node:                                            # one harmless word more at the function's very end
+                    L = src.split("\n"); i = node.end_lineno - 1; raw = L[i].encode(); L[i] = (raw[:node.end_col_offset] + b"; pass" + raw[node.end_col_offset:]).decode(); new, k = "\n".join(L), 1
+                else: new, k = re.subn(rf"(?m)^((?:[A-Z_]+ = [^;\n]+; )*{n} = )", r"\g<1>0 or ", src, count=1)
+                assert k == 1, (m, n); (d / f"{m}.py").write_text(new, encoding="utf-8"); v = fresh(); assert v not in seen, (m, n); seen.add(v)
+            (d / f"{m}.py").write_text(src, encoding="utf-8")
+        (d / "qc.py").write_text("x = 1\n", encoding="utf-8"); LD.version.cache_clear(); on(setting)
+        ok, why = LD.may_start(); assert ok is False and "could not be read" in why, why
+    finally: LD.version.cache_clear()
+    code = "import sys; from whatifs import longdoor as L; L.version(); print(sorted(m for m in sys.modules if m in ('cv2', 'skia', 'whatifs.qc', 'whatifs.flatfilm', 'whatifs.motion', 'whatifs.render')))"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=os.path.dirname(here), env=dict(os.environ, WI_FAKE="1")).stdout.strip() == "[]"

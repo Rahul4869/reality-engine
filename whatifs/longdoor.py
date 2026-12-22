@@ -1,6 +1,6 @@
 """The door of a long film in the flat 2D look: the code half (black, frozen, silent, loudness, pace, places, chapters), then the owner's own Approve - never his silence. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, inspect, json
+import ast, functools, hashlib, json, os
 from whatifs.core import log, scrub, store, now_utc, parse_iso
 
 CARD = "long_eye"                       # the kind of his card: it has no clock (notify.WAITS), so his silence can do nothing
@@ -8,7 +8,7 @@ HALF = "long_code_half"                 # the code half's row on tab Feature_Led
 BESIDE = "KOHG4Ik5Hdk"                  # the hit he holds a film beside (Hypo Room)
 FILE_CODES = ("no_video", "no_audio", "duration_mismatch", "black", "frozen", "silence", "loudness", "true_peak")      # qc.check_video on the finished file
 ROWS = ("flat_film", "chapters")        # the measured checks of the final gate that belong to it
-PROVEN = "3abdce6f5d6b"                 # the version() under which tests/test_long_eye_door.py caught every planted copy and passed the clean film: write a new one only after that test's copies are caught
+PROVEN = "3d510427e2cb"                 # the version() under which tests/test_long_eye_door.py caught every planted copy and passed the clean film: write a new one only after that test's copies are caught
 SILENCE = "it stays private; no next long video is paid for until you answer"
 TOLD_KEY = "longdoor|told"
 TOLD = (f"The first 3 long videos wait for your Approve, each beside Hypo Room's {BESIDE}; your silence holds one, never posts it, and no next long video is paid while one waits. "
@@ -37,12 +37,22 @@ def code_half(problems, rows):
         if not r or r.get("status") != "PASS": bad.append((f, str((r or {}).get("evidence") or "it was not measured")))
     return not bad, bad
 
+CODE = (("qc", "BLACKDETECT FREEZEDETECT check_video file_problems"), ("motion", "READ_FPS _read"), ("flat2d", "shown asks"), ("contract", "p_flat p_chapters"), ("longdoor", "FILE_CODES ROWS code_half"),
+        ("flatfilm", "FIRST_S CHANGE_MAX_S FROZEN_MAX_S GAP STILL_MAX CUT_MIN PLACES_MIN PLACE_SHARE_MAX MB_MAX MB_SEC report _place"))      # the bars and the code that measures, by name: file, names
+
+@functools.lru_cache(maxsize=1)
 def version():
-    """12 hex digits of everything that makes the code half THIS code half: its bars and the code that measures. A change of any is unproven."""
-    from whatifs import qc as QC, contract as CON, flat2d as FL, flatfilm as FF
-    bars = [FILE_CODES, ROWS, QC.BLACKDETECT, QC.FREEZEDETECT, FF.READ_FPS, FF.FIRST_S, FF.CHANGE_MAX_S, FF.FROZEN_MAX_S, FF.GAP, FF.STILL_MAX, FF.CUT_MIN, FF.PLACES_MIN, FF.PLACE_SHARE_MAX, FF.MB_MAX, FF.MB_SEC]
-    code = [inspect.getsource(f) for f in (QC.check_video, QC.file_problems, FF.report, FF._place, FL.shown, FL.asks, CON.p_flat, CON.p_chapters, code_half)]
-    return hashlib.sha256(json.dumps([bars, code], sort_keys=True).encode()).hexdigest()[:12]
+    """12 hex digits of everything that makes the code half THIS code half: its bars and the code that measures. A change of any is unproven. Their TEXT is read,
+    nothing is loaded: the small hourly job asks this too, and it has no ffmpeg. A name that is not found raises: nothing is proven then (may_start)."""
+    here = os.path.dirname(os.path.abspath(__file__)); out = []
+    for mod, names in CODE:
+        src = open(os.path.join(here, mod + ".py"), encoding="utf-8").read(); want = set(names.split()); got = {}
+        for n in ast.parse(src).body:
+            mine = {n.name} if isinstance(n, ast.FunctionDef) else {t.id for t in n.targets if isinstance(t, ast.Name)} if isinstance(n, ast.Assign) else set()
+            for k in mine & want: got[k] = ast.get_source_segment(src, n)
+        if set(got) != want: raise LookupError(f"{mod}.py: {', '.join(sorted(want - set(got)))} not found")
+        out.append([mod, got])
+    return hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:12]
 
 def record_half(ep, digest):
     """The code half passed on THIS cut: without this row his Approve passes nothing."""
@@ -69,7 +79,8 @@ def unanswered():
 
 def may_start():
     """(ok, why): a long film may be paid for - the look is on (asked before), the code half is proven, no long film waits for his word."""
-    v = version()
+    try: v = version()
+    except Exception as x: return False, f"the code half of the long film's door could not be read ({scrub(x)[:120]})"
     if v != PROVEN: return False, f"the code half of the long film's door is not proven ({v})"
     t = unanswered()
     if t: return False, f"the long video '{t}' waits for your Approve or your Don't publish"
