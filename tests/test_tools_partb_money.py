@@ -33,6 +33,7 @@ def _shipped(setting, monkeypatch, ab=True):
     for k, (v, desc) in core.DEFAULTS.items():
         if str(desc).lower().startswith("auto"): continue
         if str(core.S(k)) != str(v): setting(k, v)
+    setting("SHORT_FACTS_ON", "FALSE")      # LESSONS 2 (22 Dec): the months measured here are without the searched look at a Short's science (two looks, Rs 15.21 a Short); his months WITH it: tests/test_lessons_facts.py
     if ab:
         for k, v in (("SHORT_SHARE_S1", "0"), ("SHORT_SHARE_S2", "0"), ("SHORT_SHARE_S3", "0"), ("SHORT_SHARE_A", "50"), ("SHORT_SHARE_B", "50")): setting(k, v)
     _forget()

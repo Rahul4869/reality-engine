@@ -144,6 +144,7 @@ def fresh_store(tmp_path):
     core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)
     core.set_setting("RND_STANDING_TOPICS", "")      # DUET JOB 42: the older tests run without R&D's standing monthly topics (they pin the agenda and the Board's memos as written); its own tests: tests/test_job42_rnd_topics.py
     core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
+    core.set_setting("SHORT_FACTS_ON", "FALSE")      # LESSONS 2 (22 Dec): the older tests make their Shorts without the searched look at the science (their calls, cost lines and months as written); its own tests: tests/test_lessons_facts.py - the rehearsal and the sweep walk it
     core.set_setting("SHORT_HOOK_WORDS_AIM", "12")      # UPDATE2 E2: the older tests' briefs keep the hook of 12 words they were written to; the aim of 8 has its own tests (tests/test_update2_e2.py)
     yield
     core._settings_cache = None

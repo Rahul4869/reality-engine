@@ -18,6 +18,10 @@ WEAK = {"checked": 2, "issues": [{"claim": "it always turns left", "severity": "
 class Heard(RuntimeError): pass
 
 
+@pytest.fixture(autouse=True)
+def looked(setting): setting("SHORT_FACTS_ON", "TRUE")      # as his Sheet has it (tests/conftest.py switches it off for the older tests)
+
+
 @pytest.fixture
 def road(monkeypatch, tmp_path, setting):
     """shorts2.run up to the voice: `said` = what happened in order; `looks` = the answers of the next searches (the last one again when they run out)."""
@@ -151,11 +155,28 @@ def test_a_short_that_waited_for_its_voice_is_not_looked_up_twice(road, monkeypa
 # ------------------------------------------------------------------ its switch and its money
 def test_the_switch_and_the_money(road, setting):
     assert core.DEFAULTS["SHORT_FACTS_ON"][0] == "TRUE"
-    L = {l["key"]: l for l in CG.lines("short", fmt="D")}; mine = L["short_facts"]["inr"] + L["short_facts_fix"]["inr"]
-    assert L["short_facts"]["calls"] == {"text:research": 2} and L["short_facts_fix"]["calls"] == {"text:short_writer": 1} and 10 < mine < 31, mine
+    L = {l["key"]: l for l in CG.lines("short", fmt="D")}; mine = L["short_facts"]["inr"]
+    assert L["short_facts"]["calls"] == {"text:research": 2} and 5 < mine < 16, mine
     assert SH.est_inr("D") == pytest.approx(sum(l["inr"] for l in L.values()), abs=0.1)                    # inside the one estimate the money door asks about before any paid call
-    setting("SHORT_FACTS_ON", "FALSE"); assert set(L) - {l["key"] for l in CG.lines("short", fmt="D")} == {"short_facts", "short_facts_fix"}
+    setting("SHORT_FACTS_ON", "FALSE"); assert set(L) - {l["key"] for l in CG.lines("short", fmt="D")} == {"short_facts"}
     road.run(); assert "look" not in road.said and road.said[-1] == "voice"
+
+
+def test_the_rewrite_asks_the_months_money_first(road, monkeypatch):
+    """Like every rewrite of a Short (the free mend's door): what it costs AND the road after it. Refused = nothing is written; a wrong line is still never spoken."""
+    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (len(asked) == 1, "Rs 1 left"))[1])      # the Short itself may start, its rewrite may not
+    road.looks[:] = [WRONG, RIGHT]; r = road.run()
+    assert r["failed"] == [SH.FACTS] and road.said[road.said.index("look"):] == ["look"], (r, road.said)
+    assert len(asked) == 2 and asked[1] >= core.S("SHORT_VARIANT_EST_INR", float) + sum(l["inr"] for l in CG.lines("short", fmt="D")) - 0.1, asked
+
+
+def test_januarys_shorts_are_all_still_paid_with_the_look_counted(setting, monkeypatch):
+    """His own Sheet after his one tap (tests/test_s1z_fit.py), the push's January of 23 Shorts at the old and unraised cap: every one is still paid."""
+    from whatifs import governor as G
+    from tests.test_s1z_fit import _his, _tap, _clock, DEC, JAN, FEB
+    _his(setting, monkeypatch); setting("SHORT_FACTS_ON", "TRUE"); _tap(monkeypatch, DEC)
+    for when, owed in ((DEC, 18), (JAN, 23), (FEB, 12)):
+        _clock(monkeypatch, when); sh = G.share_now(when); assert sh["pays"] == sh["owed"] == owed and G.yields(when)["fits"], (when, sh)
 
 
 def test_the_long_videos_check_is_the_same_question(monkeypatch):
