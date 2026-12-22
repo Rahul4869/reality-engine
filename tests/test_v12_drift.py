@@ -236,7 +236,7 @@ def test_a_candidate_without_a_verified_price_never_switches(monkeypatch):
     assert DR.find_price("fake-nova-3", "sonnet", ask=lambda m, ro: 1 / 0, fetch=page)["out"] == 5                 # known: never searched again
     DR.find_price("fake-nova-1", "sonnet", ask=lambda m, ro: {"in": 3, "out": 15, "url": URL}, fetch=page)       # dearer than 1.0 x the current output price
     c = [x for x in _cards("text_model_price") if x["dedupe_key"] == "drift|price|fake-nova-1"]
-    assert len(c) == 1 and "150%" in c[0]["text"] and "Test it anyway" in str(c[0]) and "NOT tested" in c[0]["text"]
+    assert len(c) == 1 and "150%" in c[0]["text"] and "only when it is better" in c[0]["text"] and "Test it anyway" not in str(c[0])      # desk 22 Dec (models): it was tested all the same, nothing read his tap; now it must be better and fit the plan
     monkeypatch.setattr(governor, "extras_allowed", lambda est, kind="extra": (False, "paused")); n = len(_cards("text_model_price"))
     assert DR.find_price("fake-nova-4", "sonnet", ask=ask, fetch=page) is None and asked == ["fake-nova-2"] and len(_cards("text_model_price")) == n
     assert _models_tab() == tab and DR._tstate()["sonnet"]["state"] == "price" and 2 < DR._search_inr() < 5

@@ -413,8 +413,8 @@ def _first_seen():
 def _day_of(line, seen): return seen.get(line) or next((d for k, d in seen.items() if k and line.startswith(k + "-")), "")
 
 def dearer(role, cur, cand):
-    """The candidate costs more than the model in use at the prices of the day (either number, USD a million in or out)."""
-    a, b = _usd_m(role, cur), _usd_m(role, cand); return b[0] > a[0] or b[1] > a[1]
+    """The candidate costs more than TEXT_MAX_PRICE_RATIO x the model in use at the prices of the day (either number, USD a million in or out)."""
+    a, b, k = _usd_m(role, cur), _usd_m(role, cand), S("TEXT_MAX_PRICE_RATIO", float) + 1e-9; return b[0] > a[0] * k or b[1] > a[1] * k
 
 def candidates(role, cur, named, lines, born=None, dead=False):
     """The ids a role may be offered now, best first. named = the ids of the role's own family (ranked), lines = {id: line} of the new lines whose price
@@ -425,8 +425,8 @@ def candidates(role, cur, named, lines, born=None, dead=False):
     st = _tstate().get(role) or {}; t = _when(st.get("since")); rows = [r for r in store().rows("Model_Changes") if r.get("role") == role]
     if not dead and st.get("state") == "probation" and t and now_utc() - t < dt.timedelta(days=S("TEXT_PROBATION_DAYS", float)): return []
     left = {str(r.get("from")) for r in rows if r.get("kind") in SWITCH_KINDS and r.get("from")} - {cur}
-    void = [r.get("to") for r in rows if r.get("kind") == "canary" and r.get("from") == cur and verdict_of(r) == "VOID"]
-    no = {cur} | set(st.get("rejected") or ()) | set(st.get("not_found") or ()) | {m for m in void if void.count(m) >= 2}
+    past = {m: _tests_of(role, cur, m) for m in dict.fromkeys(list(named) + list(lines))}      # what a test already said is never asked, nor paid for, twice
+    no = {cur} | set(st.get("rejected") or ()) | set(st.get("not_found") or ()) | {m for m, t_ in past.items() if sum(canary_verdict(x) == "VOID" for x in t_) >= 2}
     ver = (lambda m: (born or {}).get(m) or "") if born is not None else gem_ver; top = max(ver(m) for m in left | {cur}); seen = _first_seen(); now_day = _day_of(cur, seen)
     own = [m for m in named if m not in no and (dead or (m not in left and ver(m) > top))]
     new = sorted((m for m in lines if m not in no and m not in own and (dead or (m not in left and (not now_day or _day_of(lines[m], seen) > now_day or dearer(role, cur, m))))),
@@ -434,7 +434,7 @@ def candidates(role, cur, named, lines, born=None, dead=False):
     new.sort(key=lambda m: (_day_of(lines[m], seen), gem_ver(m)), reverse=True); out = own + new
     if dead: return sorted(out, key=lambda m: (not price_known(m), dearer(role, cur, m)))
     dear = [m for m in out if price_known(m) and dearer(role, cur, m)]
-    return [m for m in out if m not in dear] + [m for m in dear if plan_holds(role, cur, m)]
+    return [m for m in out if m not in dear] + [m for m in dear if (not past[m] or better(past[m][-1])) and plan_holds(role, cur, m)]      # tested and only as good: it waits for the day it costs no more
 
 def _offer(found, cur, maker, key):
     """discover's last step: every text id a list shows that a role could run on gets its price from its maker's own page (free), and each text role is offered
@@ -544,12 +544,13 @@ def propose(role, old, new, found=None):
     if dead: price_known(cand) or price_missing(role, cand, tier="now")         # step 14: one card per id; models.ask's chain carries on (note_degraded)
     if dead and not price_known(cand): return None
     if dead: return _emergency(role, old, cand)
-    if st.get("cand") == new or new in st.get("rejected", ()): return False
+    if (st.get("cand") == new and st.get("state") != "as_good") or new in st.get("rejected", ()): return False
     allst[role] = {**st, "state": "price", "cand": new, "cur": old, "since": iso()}
     set_setting("TEXT_MODEL_STATE", json.dumps(allst, sort_keys=True))
     caps = ((found or {}).get("claude") or {}).get("caps", {}).get(new)
     log_change(role, old, new, "candidate", f"a newer model is listed for {role}; it is priced and tested before any switch", json.dumps(caps)[:300] if caps else "")
     if hold(role, new, f"a newer model is listed ({new})"): return True      # K2: no promise of a test that will not be made
+    if any(r.get("dedupe_key") == f"drift|cand|{role}|{new}" for r in store().rows("Owner_Actions")): return True      # told once: a model that waited for its price is no news
     NT.send("text_model_new", f"A newer model is listed for {role}: {new} (in use: {old}). Nothing is switched: it is priced and tested in the "
             "shadow first, and you get a card before it ever answers for a video.", default="the model in use stays until the new one passes its test",
             dedupe_key=f"drift|cand|{role}|{new}")
@@ -838,18 +839,13 @@ def price_missing(role, mid, found=None, used=None, tier="week"):
                    buttons=(("Discuss", "DISCUSS"),), default="the current model stays", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
 
 def _price_card(role, mid, row):
-    """The card of a verified price: the two numbers and the address; dearer than TEXT_MAX_PRICE_RATIO x the current output price = the per cent
-    and his button 'Test it anyway' (default: the current model stays). The answer is read by the candidate's walk (step 13)."""
-    cur = (_tstate().get(role) or {}).get("cur") or _current().get(role)
-    now = price_row(role, cur) if cur else None; limit = S("TEXT_MAX_PRICE_RATIO", float)
-    ratio = row["out"] / now["out"] if now and now.get("out") else None
+    """The card of a verified price: the two numbers and the address, and what comes next - a model dearer than the one in use is tested too, and taken only when
+    it is better and the month's plan still holds (decide); one that costs no more when it is at least as good."""
+    cur = (_tstate().get(role) or {}).get("cur") or _current().get(role); was = _usd_m(role, cur) if cur else (0, 0)
     head = f"The price of {mid} ({role}) was read from the provider's own page: ${row['in']:g} in / ${row['out']:g} out per million ({row['url']})."
-    if ratio is not None and ratio > limit:
-        return NT.send("text_model_price", head + f" That is {100 * ratio:.0f}% of the output price of {cur}, above the limit of {100 * limit:.0f}%, so it "
-                       "is NOT tested unless you say so.", buttons=(("Test it anyway", "TEST"),), default="the current model stays", expires_h=168,
-                       dedupe_key=f"drift|price|{mid}")
-    return NT.send("text_model_price", head + f" It will be tested (at most Rs {S('TEXT_CANARY_CAP_INR', float):.0f}) and used only if it passes.",
-                   default="it is tested", dedupe_key=f"drift|price|{mid}")
+    rule = "used only if it is at least as good"
+    if cur and was[1] and dearer(role, cur, mid): rule = f"used only when it is better and the month's plan still holds, because its output costs {100 * row['out'] / was[1]:.0f}% of the price of {cur}"
+    return NT.send("text_model_price", head + f" It will be tested (at most Rs {S('TEXT_CANARY_CAP_INR', float):.0f}) and {rule}.", default="it is tested", dedupe_key=f"drift|price|{mid}")
 
 def _search_inr():
     """The price finder's one search call in rupees, estimated from the Sonnet cells and SEARCH_EST (about Rs 3)."""
@@ -1150,12 +1146,32 @@ def canary_verdict(rows):
     if not planted_ok: return "VOID"
     mrows = [r for r in rows if r.get("kind") == "mech"]; mech = bool(mrows) and all(r.get("ok") is True for r in mrows)
     lk = [r for r in rows if r.get("kind") == "look"]; wins = sum(1 for r in lk if r.get("named") in ("cand", "same"))
-    n = 2 * len([r for r in mrows if not r.get("watch")])        # RULINGS_U2c 4.5 (U2h 4.5: only tasks that HAVE looks): the bar of a role with fewer than six looks comes from its MECHANICAL rows, never from the look rows present
-    need = -(-S("TEXT_CANARY_PASS_LOOKS", int) * n // 6); by = {}
+    n, need = _bar(rows); by = {}
     for r in lk: by.setdefault(r.get("task"), []).append(r.get("named"))
     lost_both = {k: len(v) >= 2 and all(n == "cur" for n in v) for k, v in by.items()}
     ok = mech and wins >= need and not any(lost_both.values())
     return "PASS" if ok and n >= 4 else "FAIL"
+
+def _bar(rows):
+    """(looks, how many of them must be won) of one shadow test: TEXT_CANARY_PASS_LOOKS of six, as a share of the looks its MECHANICAL rows call for."""
+    n = 2 * len([r for r in rows if r.get("kind") == "mech" and not r.get("watch")])        # RULINGS_U2c 4.5 (U2h 4.5: only tasks that HAVE looks): the bar of a role with fewer than six looks comes from its MECHANICAL rows, never from the look rows present
+    return n, -(-S("TEXT_CANARY_PASS_LOOKS", int) * n // 6)
+
+def better(rows):
+    """Desk 22 Dec (models), THE RULE FOR A DEARER MODEL: the test passed AND the margin is reached by the looks that named the CANDIDATE alone ("same" does
+    not count). A model that costs no more needs canary_verdict's PASS only: at least as good."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]; n, need = _bar(rows)
+    return n > 0 and canary_verdict(rows) == "PASS" and sum(1 for r in rows if r.get("kind") == "look" and r.get("named") == "cand") >= need
+
+def _tests_of(role, cur, cand):
+    """The rows of every shadow test of `cand` against `cur` for the role (Model_Changes, kind "canary"), oldest first."""
+    out = []
+    for r in store().rows("Model_Changes"):
+        if (r.get("kind"), r.get("role"), r.get("from"), r.get("to")) != ("canary", role, cur, cand): continue
+        try: d = json.loads(r.get("detail") or "[]")
+        except (TypeError, ValueError): d = []
+        out.append(d if isinstance(d, list) else [])
+    return out
 
 def verdict_of(row):
     """The verdict recomputed from a canary row's detail (review change 6) wherever it is read; an unreadable detail is VOID."""
@@ -1294,7 +1310,18 @@ def reject(role, cand, rows):
 def decide(role, cand, rows):
     """Step 13: the walk after a canary - the verdict recomputed from its rows; the switch only on PASS."""
     if canary_verdict(rows) != "PASS": return reject(role, cand, rows)
+    cur = (_tstate().get(role) or {}).get("cur") or _current().get(role) or ""; why = _too_dear(role, cur, cand, rows)
+    if why:                                                                  # not rejected: the test stands, and it is taken without a second one when it costs no more
+        _put(role, state="as_good"); log_change(role, cur, cand, "dearer", why); return "DEARER"
     switch_text(role, cand, "its shadow test passed"); return "PASS"
+
+def _too_dear(role, cur, cand, rows):
+    """Desk 22 Dec (models): why a candidate that passed is not taken yet, "" = it is taken. At the prices of the day: one that costs more must have been better
+    (`better`) and the month's plan must still hold (plan_holds)."""
+    if not cur or not price_known(cand) or not dearer(role, cur, cand): return ""
+    if not better(rows): return f"{cand} costs more than {cur} and its test says as good, not better: {cur} stays until {cand} costs no more"
+    if not plan_holds(role, cur, cand): return f"{cand} is better but costs more than {cur}, about Rs {extra_month_inr(role, cur, cand):.0f} a month more than the month's plan leaves free: {cur} stays"
+    return ""
 
 def switch_text(role, cand, why):
     """Step 13: tab Models row of the role = cand, `prev` = the old id, state "probation", one Model_Changes row (kind "switch") and ONE
@@ -1459,11 +1486,9 @@ def advance(now=None, ask=None, discover=None):
             _put(role, state="canary"); state = "canary"
         if state == "canary":
             if hold(role, cand, f"a newer model is listed ({cand})"): out[role] = "held"; continue      # K2: no paid test of a move that will not be made
-            if canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue
-            mine = [r for r in store().rows("Model_Changes") if r.get("kind") == "canary" and r.get("role") == role and r.get("to") == cand]
-            try: rows = json.loads(mine[-1].get("detail") or "[]") if mine else []
-            except (TypeError, ValueError): rows = []
-            out[role] = decide(role, cand, rows if isinstance(rows, list) else [])
+            past = _tests_of(role, s.get("cur"), cand); stands = bool(past) and canary_verdict(past[-1]) == "PASS"      # tested against this very model already: the test is not paid for twice
+            if not stands and canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue
+            past = _tests_of(role, s.get("cur"), cand); out[role] = decide(role, cand, past[-1] if past else [])
         elif state == "probation":
             since = _when(s.get("since"))
             if since and now - since < dt.timedelta(days=S("TEXT_PROBATION_DAYS", float)): out[role] = "probation"; continue

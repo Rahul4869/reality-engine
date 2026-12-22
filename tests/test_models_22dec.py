@@ -209,3 +209,55 @@ def test_the_months_plan_carries_a_dearer_model_or_it_is_not_offered(world, monk
     core.store().append("Cost_Log", [{"ts": core.iso(DEC - D), "item": "gemini_pro", "provider": "google", "inr": 5000, "model": PRO, "in_tok": 10_000_000, "out_tok": 1_000_000}])
     assert DR.extra_month_inr("gem_pro", PRO, NEON) == pytest.approx((10 * 1 + 1 * 3) * core.S("USD_INR", float))      # really used: 10 M in, 1 M out
     monkeypatch.setattr(GV, "split", lambda now=None: 1 / 0); assert not DR.plan_holds("gem_pro", PRO, NEON)            # a plan that cannot be read carries nothing
+
+
+# ------------------------------------------------------------------ 2. a dearer model must be better and inside the plan; at the same price or lower as good is enough; the price is the day's
+def _rows_of(role, *named, planted="whole"):
+    """The rows of one shadow test: `named` = whom the looks named, two looks a task (cand / same / cur)."""
+    ts = [t["task"] for t in DR.golden(role) if not t.get("watch")]; assert len(named) == 2 * len(ts)
+    return ([{"kind": "look", "task": ts[i // 2], "named": n} for i, n in enumerate(named)] + [{"kind": "planted", "named": planted}] + [{"kind": "mech", "task": t, "ok": True} for t in ts])
+
+
+def _tested(monkeypatch, rows, ran=None):
+    """The paid test replaced by its result: one Model_Changes row, as DR.canary writes it."""
+    def canary(role, cur, cand, ask=None):
+        if ran is not None: ran.append((role, cand))
+        DR.log_change(role, cur, cand, "canary", "test", json.dumps(rows(role)), limit=40000); return DR.canary_verdict(rows(role))
+    monkeypatch.setattr(DR, "canary", canary)
+
+
+SAME, BETTER = (lambda role: _rows_of(role, *["same"] * 4)), (lambda role: _rows_of(role, *["cand"] * 4))
+
+
+def test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more(world, monkeypatch):
+    """Helium costs twice the Flash in use until 31 Dec 2026 and the same from 1 January 2027. The test is paid for once."""
+    ran = []; _tested(monkeypatch, SAME, ran); world.see([FLASH, PRO, HELIUM]); DR.advance(DEC)
+    assert _models_tab()["gem_flash"] == FLASH and HELIUM not in (_st("gem_flash").get("rejected") or []), _st("gem_flash")      # RED: taken at twice the price for the same work
+    why = [r for r in core.store().rows("Model_Changes") if r["kind"] == "dearer" and r["role"] == "gem_flash"]; assert len(why) == 1 and "costs more" in why[0]["why"]
+    world.see([FLASH, PRO, HELIUM], day=DEC + 7 * D); DR.advance(world.day); assert _models_tab()["gem_flash"] == FLASH
+    world.see([FLASH, PRO, HELIUM], day=JAN); DR.advance(JAN)
+    assert _models_tab()["gem_flash"] == HELIUM and ran.count(("gem_flash", HELIUM)) == 1, (ran, _st("gem_flash"))
+
+
+def test_a_dearer_model_that_is_better_is_taken_while_the_plan_carries_it(world, monkeypatch):
+    _tested(monkeypatch, BETTER); holds = [True]; monkeypatch.setattr(DR, "plan_holds", lambda role, cur, cand: holds[0])
+    world.see([FLASH, PRO, HELIUM]); holds[0] = False; DR.advance(DEC)
+    assert _models_tab()["gem_flash"] == FLASH and _st("gem_flash")["state"] == "as_good"                 # better, but the month's plan no longer carries it
+    holds[0] = True; world.see([FLASH, PRO, HELIUM], day=DEC + 7 * D); DR.advance(world.day); assert _models_tab()["gem_flash"] == HELIUM
+
+
+def test_a_model_that_costs_no_more_is_taken_when_it_is_as_good(world, monkeypatch):
+    _tested(monkeypatch, SAME); world.see([FLASH, PRO, HELIUM]); DR.advance(DEC); assert _models_tab()["gem_pro"] == HELIUM
+
+
+def test_better_is_the_same_margin_counted_for_the_candidate_alone():
+    core.set_setting("TEXT_CANARY_PASS_LOOKS", "5")
+    assert DR.better(_rows_of("opus", *["cand"] * 5, "same")) and not DR.better(_rows_of("opus", *["cand"] * 4, "same", "same"))      # 5 of 6
+    assert DR.better(_rows_of("gem_pro", *["cand"] * 4)) and not DR.better(_rows_of("gem_pro", *["cand"] * 3, "same"))               # 4 of 4
+    assert not DR.better(_rows_of("gem_pro", *["cand"] * 4, planted="cut")) and not DR.better([])
+
+
+def test_the_price_message_says_the_rule_and_offers_no_button_nobody_reads(world):
+    core.set_setting("MODEL_PRICES", json.dumps({HELIUM: {"in": 1.5, "out": 7.5}, FLASH: {"in": 0.75, "out": 3.75}}))      # find_price writes the row, then sends this
+    DR._price_card("gem_flash", HELIUM, {"in": 1.5, "out": 7.5, "url": "https://aistudio.google.com/docs/pricing"})
+    c = _cards("text_model_price"); assert len(c) == 1 and "200%" in c[0]["text"] and "only when it is better" in c[0]["text"] and "Test it anyway" not in str(c[0]), c
