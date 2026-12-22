@@ -1735,6 +1735,10 @@ DEFAULTS = {
               "v12 V4 (the scoreboard): the Partner Program's bars as data (YouTube Help 72851 and 12843009, read 16 Nov 2026) - the first entry whose `until` is empty or not yet past is the bar; a later entry is the rise the brief announces"),
  "SCOREBOARD_ELIGIBLE_PCT": ("100", "v12 V4 (the scoreboard): of the long watch hours YouTube's API reports, the share Studio's Earn page counts as eligible - typed from Studio; no API gives it"),
  # v12 DRAWN (D6): the explaining moments drawn by code (whatifs/drawn.py, whatifs/scenes.py)
+ "LONG_LOOK": ("old", "C7 (22 Dec 2026): the look of a LONG video: old = as before; flat2d = drawn flat 2D pictures with our figure, a bought picture only where the drawing kit has none. Long videos of the formats F1 and F3 only, never a Short [turn off = old]"),
+ "FLAT_PLATES_MAX": ("60", "C7: the most pictures the flat look may buy for one long video (each only ever the back of a drawn picture)"),
+ "FLAT_PIECE_SEC_FIRST": ("2.4", "C7: seconds a picture of the flat look stays in the first minute (Hypo Room: 28 changes in 60 s)"),
+ "FLAT_PIECE_SEC": ("3.3", "C7: seconds a picture of the flat look stays after the first minute"),
  "DRAWN_ON": ("TRUE", "v12 DRAWN (D6): TRUE = in a long video of the drawn arm each number card after the first minute becomes a diagram in the show's colours that draws itself on the narrator's words (a scene is DATA of the house kit; every word, number, pair and arrow is the script's own; a scene that cannot be drawn or read is its picture's moving still; checks drawn_plan and drawn_shown). FALSE = the number cards as before and no writer's call"),
  "DRAWN_FREE_ON": ("TRUE", "v12 B8: the writer may arrange a drawn scene freely - only the texts and numbers of its own verified scene, only with the blind judge's pick; FALSE = template scenes only"),
  "DRAWN_FREE_SHARE_PCT": ("25", "v12 B8: the share of drawn moments on which a free arrangement is tried - an experiment arm (a starting value the owner may move)"),

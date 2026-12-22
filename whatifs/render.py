@@ -19,10 +19,11 @@ def work_size():
 
 GRADE = "eq=contrast=1.06:saturation=1.08:gamma=0.98,vignette=PI/5"          # v12 DRAWN-b (L2): the house grade - ONE source for every long video's encode and the look bar's free fix of a Short
 
-def _enc_args(W, H, extra_vf=""):
+def _enc_args(W, H, extra_vf="", graded=True):
     try: g = max(0, min(6, S("GRAIN_LEVEL", int))); crf = max(16, min(28, S("VIDEO_CRF", int)))
     except Exception: g, crf = 3, 20
     grade = GRADE + (f",noise=alls={g}:allf=t" if g else "")     # v8.3: light grain + CRF 20 (v8.2: grain 4, CRF 17 made ~4 GB masters)
+    if not graded: grade = "null"                                # C7: a drawn flat picture carries its own finish (whatifs/flat2d.py) - vignette and noise would come twice
     vf = f"{extra_vf + ',' if extra_vf else ''}scale={W}:{H}:flags=lanczos,{grade},format=yuv420p"
     return ["-vf", vf, "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast" if not SMALL else "ultrafast",
             "-crf", str(crf), "-pix_fmt", "yuv420p", "-video_track_timescale", "15360", "-an"]
@@ -34,10 +35,10 @@ _OVL = {"obj": None, "start": 0}
 def set_overlay(o): _OVL["obj"] = o; _OVL["start"] = 0
 def set_cursor(frame_index): _OVL["start"] = int(frame_index)
 
-def _pipe(path, frames_iter, nframes, ww, wh, plain=False):
+def _pipe(path, frames_iter, nframes, ww, wh, plain=False, grade=True):
     """plain (PR14, a Short's moving still): encoded at its own size with no grade, no grain and no overlay - a Short has neither (its grade is the SHORT_GRADE_ON arm)."""
     W, H = (ww, wh) if plain else out_size(); ovl, g0 = (None, 0) if plain else (_OVL["obj"], _OVL["start"])
-    enc = (["-vf", "format=yuv420p", "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H))
+    enc = (["-vf", "format=yuv420p", "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H, graded=grade))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + enc + ["-frames:v", str(nframes), path]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n = 0

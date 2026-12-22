@@ -72,8 +72,10 @@ def test_a_module_no_line_installs_is_named_with_the_file_that_asks():
     assert " pyyaml " in line
     assert "yaml" in _missing(_third_party(_tests()), _installed(_checks().replace(line, line.replace(" pyyaml ", " "))))
     # the step that may fail does not count: a module only it brings is still missing
-    only_trial = "import skia\n"
-    assert _missing(_third_party({"tests/test_made_up.py": only_trial}), _installed(_checks())) == {"skia": ["tests/test_made_up.py:1"]}
+    only_trial = "import skia\n"; sure = ' "skia-python>=144,<145"'; assert line.count(sure) == 1          # C7 (22 Dec): the flat look needs it, so the sure line brings it
+    maybe = _checks().replace(line, line.replace(sure, "") + "\n      - name: a step that may fail\n        continue-on-error: true\n        run: pip install -q" + sure)
+    assert _missing(_third_party({"tests/test_made_up.py": only_trial}), _installed(maybe)) == {"skia": ["tests/test_made_up.py:1"]}
+    assert _missing(_third_party({"tests/test_made_up.py": only_trial}), _installed(_checks())) == {}
 
 
 def test_ours_and_the_standard_library_are_not_asked_of_pip():

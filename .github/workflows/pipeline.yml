@@ -151,7 +151,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
         with:
-          extra: espeak-ng fonts-dejavu-core
+          extra: espeak-ng fonts-dejavu-core libegl1 libgl1          # libegl1, libgl1: skia-python (whatifs/flatkit.py, the flat look of a long video) does not import without them (MEASURED on this machine, 22 Dec: run 51043151409)
       - uses: actions/cache@v5          # LONG L6 (G3): the house fonts are kept like the models; a missing one is fetched again (with retries)
         with:
           path: fonts

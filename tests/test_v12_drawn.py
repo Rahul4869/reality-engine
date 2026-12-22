@@ -579,7 +579,10 @@ def test_the_l1_trial_measures_both_backends_and_its_rule_decides(capsys):
     assert T.winner([o, c(err=0.81)])[0] == "own" and T.winner([o, c(ms={"640x360": 15.1})])[0] == "own" and T.winner([o, c(ms={"640x360": 15.0})])[0] == "skia"
     for dp, _, fs in os.walk(os.path.join(ROOT, "whatifs")):
         for f in fs:
-            if f.endswith(".py"): assert "skia" not in open(os.path.join(dp, f), encoding="utf-8").read().lower(), f
+            if not f.endswith(".py"): continue
+            text = open(os.path.join(dp, f), encoding="utf-8").read()                       # C7 (ruling 1.3, 22 Dec): the flat look of a long video is drawn with it - in flatkit.py ONLY
+            assert "import skia" not in text or f == "flatkit.py", f
+            assert "flatkit" not in text or f in ("flatkit.py", "flat2d.py"), f               # ... and flatkit is reached through flat2d.py alone
 
 
 # ------------------------------------------------------------------ P19: the talking cast stays off until DRAWN-b (the finisher's C-P19)
