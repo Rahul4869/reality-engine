@@ -67,9 +67,9 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
 
 def test_three_readings_make_a_verdict_against_his_own_usual():
-    assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word
-    peers = [100, 200, 300, None]
-    assert [DS._verdict(x, peers) for x in (300, 200, 140, 139)] == ["Strong", "Good", "Usual", "Below"]
+    assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(10000, [10000, 20000]) == ""                          # too few read: no word
+    peers = [10000, 20000, 30000, None]      # G3 (22 Dec 2026): long videos with real numbers - under 2,000 views no word is said (tests/test_tiny_numbers.py)
+    assert [DS._verdict(x, peers) for x in (30000, 20000, 14000, 13900)] == ["Strong", "Good", "Usual", "Below"]
 
 def test_a_section_that_fails_says_so_and_the_snapshot_still_builds(monkeypatch, setting):
     _rows(monkeypatch)

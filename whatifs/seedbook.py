@@ -146,12 +146,13 @@ def daily(st=None, now=None):
 
 # ------------------------------------------------------------------ the prior on the bench's order (premise.bench_rows) and the writers' hints
 def own_results(st=None):
-    """Do our own Shorts have results yet? True once BREAKOUT_MIN_HISTORY Shorts on the Ladder have a 48-hour reading (tab Monitor48, v48) - the channel's usual
+    """Do our own Shorts have results yet? True once BREAKOUT_MIN_HISTORY Shorts on the Ladder that YouTube tested (lifetime.judged) have a 48-hour reading (tab Monitor48, v48) - the channel's usual
     that breakout.short_winner measures against. From then on the seed's prior is 0: our own audience overrules it."""
     st = st or store()
-    from whatifs import ladder as LAD
+    from whatifs import ladder as LAD, lifetime as LIFE
     own = {str(x.get("id") or "") for x in st.rows(LAD.TAB)} - {""}
-    n = sum(1 for m in st.rows("Monitor48") if m.get("kind") == "short" and str(m.get("v48") or "").strip() != "" and str(m.get("video_key") or "") in own)
+    n = sum(1 for m in st.rows("Monitor48") if m.get("kind") == "short" and str(m.get("v48") or "").strip() != "" and str(m.get("video_key") or "") in own
+            and LIFE.judged(m["v48"], m.get("published")) in LIFE.COUNTS)
     return n >= max(1, S("BREAKOUT_MIN_HISTORY", int))
 
 def timed(t, now=None):

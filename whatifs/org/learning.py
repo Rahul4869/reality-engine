@@ -570,9 +570,11 @@ def _read_split(case, st, now):
 def _read_pairs(case, st, now):
     """READINGS["pairs"]: each hook Short (tab Ladder: engaged / views) with its long video's ret30; value = the share of pairs on the same side of
     the two medians; base 0.5."""
+    from whatifs import ladder as LAD
     ret = {v["episode_id"]: _value(v, "ret30") for v in _videos(st) if v["episode_id"] and v["kind"] != "short"}
     pairs = []
     for r in st.rows("Ladder"):
+        if not LAD.judged(r): continue                      # TINY NUMBERS: a Short YouTube has not tested says nothing
         try: s = float(r.get("engaged") or 0) / float(r.get("views") or 0)
         except (TypeError, ValueError, ZeroDivisionError): continue
         lv = ret.get(str(r.get("episode_id") or ""))
@@ -673,9 +675,10 @@ def _read_stake(case, st, now):
     """READINGS["stake"] (miss 215): the channel's Shorts (tab Ladder) split by `hooks.stake` on the Short's SPOKEN first line (`hook_line`, stored
     from V2b; R1 119 (d): a Short with no stored line counts on neither side); value = the median "stayed" (engaged / views, as H1's pairs read
     it) WITH a stake, base = without, n = the smaller side. A reading, never a rule: no seat asks for a stake (item 124)."""
-    from whatifs import hooks as HK
+    from whatifs import hooks as HK, ladder as LAD
     a, b = [], []
     for r in st.rows("Ladder"):
+        if not LAD.judged(r): continue                      # TINY NUMBERS
         line = str(r.get("hook_line") or "").strip()
         if not line: continue
         try: s = float(r.get("engaged") or 0) / float(r.get("views") or 0)
@@ -701,9 +704,10 @@ def family_growth(st=None):
         for b in st.rows("Premise_Bench"):
             k = str(b.get("premise") or "").strip().lower()
             if k and str(b.get("family") or "").strip(): fam[k] = str(b["family"]).strip()
+        from whatifs import ladder as LAD
         acc = {}
         for r in st.rows("Ladder"):
-            if str(r.get("evidence") or "") != "measured": continue
+            if str(r.get("evidence") or "") != "measured" or not LAD.judged(r): continue      # TINY NUMBERS
             f = fam.get(str(r.get("premise") or "").strip().lower()); v = _num(r.get("views"), 0.0)
             if not f or v <= 0: continue
             a = acc.setdefault(f, {"n": 0, "views": 0.0, "engaged": 0.0, "subs": 0.0})
@@ -1587,7 +1591,9 @@ def _said(line, n=LINE_CHARS):
 def results(st=None, now=None):
     """ROLES R1: (text, data) of the digest of our newest RESULTS_DIGEST_N public videos, at most RESULTS_DIGEST_CHARS characters. Each video: its kind and
     format, its first line, its engaged-view share, share watched and subscribers per 1,000 views (YouTube's own numbers, never invented); the best and the
-    worst of each kind with two or more measured, with the difference; with no real number yet ONE line says so. Pure: reads tabs, writes nothing."""
+    worst of each kind with two or more measured, with the difference; with no real number yet ONE line says so. Pure: reads tabs, writes nothing. TINY NUMBERS (lifetime.judged): a film
+    public before his first Resume is left out, and one YouTube has not tested yet says that with its views - never a share, never the best or the worst, so no research is asked about it."""
+    from whatifs import lifetime as LIFE
     st = st or store(); now = now or now_utc(); cap = max(0, S("RESULTS_DIGEST_CHARS", int))
     an = {}
     for a in st.rows("Analytics"):
@@ -1595,11 +1601,11 @@ def results(st=None, now=None):
         if y: an[y] = a                                                   # the newest pull of a video is its last row
     vids = _public(st, S("RESULTS_DIGEST_N", int)); data = {"read": iso(now), "videos": [], "best": {}, "worst": {}, "measured": 0}
     for v in vids:
-        m = _measured(an.get(v["yt"]))
-        data["videos"].append({k: v[k] for k in ("key", "yt", "kind", "fmt")} | {"line": _said(v["line"], 200), "m": m})
+        m = _measured(an.get(v["yt"])); how = LIFE.judged((m or {}).get("views"), v["ts"], v["kind"])
+        if how != "old": data["videos"].append({k: v[k] for k in ("key", "yt", "kind", "fmt")} | {"line": _said(v["line"], 200), "m": m, "judged": how})
     got = [x for x in data["videos"] if x["m"]]; data["measured"] = len(got)
     if not got:
-        n = len(vids)
+        n = len(data["videos"])
         text = f"{DIGEST_HEAD}: no real number yet - " + (f"{n} of our videos is public and YouTube has measured none of them." if n == 1 else
                                                           f"{n} of our videos are public and YouTube has measured none of them." if n else "none of our videos is public yet.")
         return text[:cap], data
@@ -1608,11 +1614,12 @@ def results(st=None, now=None):
     def vl(x):
         m = x["m"]; head = f"- {word[x['kind']]} {x['fmt']}".rstrip() + f": \"{_said(x['line'])}\" - "
         if not m: return head + "not measured yet (YouTube has given no number)"
+        if x["judged"] == "untested": return head + f"not tested by YouTube yet ({m['views']:,} view{'' if m['views'] == 1 else 's'})"
         return head + (f"engaged {m['engaged'] * 100:.0f}%, " + (f"watched {m['watched']:.0f}%, " if m["watched"] is not None else "watched not read, ")
                        + (f"{m['subs_k']:.1f} subscribers per 1,000 views" if m["subs_k"] is not None else "subscribers not read"))
     top = []
     for kind in ("short", "long"):
-        ks = [x for x in got if x["kind"] == kind]
+        ks = [x for x in got if x["kind"] == kind and x["judged"] != "untested"]
         if len(ks) < 2: continue
         b = max(ks, key=lambda x: x["m"]["engaged"]); w = min(ks, key=lambda x: x["m"]["engaged"])
         data["best"][kind], data["worst"][kind] = b["key"], w["key"]

@@ -1156,9 +1156,16 @@ def _released_shorts():
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
 
-def _verdict(v, peers):
-    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet."""
+def _verdict(v, peers, kind="long", at=None):
+    """A few words on a video's views; Waiting when not read yet. TINY NUMBERS: a Short against YouTube's own first test (lifetime.judged) and the hit line, never against our other Shorts.
+    A long video, from BREAKOUT_MIN_VIEWS views on, against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below."""
+    from whatifs import lifetime as LIFE
     if v is None: return "Waiting"
+    if S("JUDGED_ON", bool):
+        how = LIFE.judged(v, at, kind)
+        if how == "old": return ""
+        if kind == "short": return "Hit" if v >= S("HIT_VIEWS", float) > 0 else {"untested": "Not tested yet", "tested": "Tested", "passed": "Passed the first test"}[how]
+        if how != "passed": return ""
     read = [p for p in peers if p is not None]
     if len(read) < 3: return ""
     med = statistics.median(read)
@@ -1233,7 +1240,7 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"], x["at"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)

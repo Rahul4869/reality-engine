@@ -74,10 +74,11 @@ def _slots_target(now):
 
 def short_items(st=None):
     """[(arm, posted, measure)]: a Ladder row with evidence "measured" whose `first` holds the engaged views of its first LADDER_READ_DAYS processed
-    days - never `engaged`, the total to date that grows with every weekly reading - in publishing order."""
+    days - never `engaged`, the total to date that grows with every weekly reading - in publishing order. TINY NUMBERS: only a Short YouTube tested (ladder.judged)."""
+    from whatifs import ladder as LAD
     out = []
     for r in (st or store()).rows("Ladder"):
-        if r.get("evidence") != "measured" or not r.get("format"): continue
+        if r.get("evidence") != "measured" or not r.get("format") or not LAD.judged(r): continue
         f = _js(r.get("first"), {}); t = parse_iso(r.get("posted"))
         if "engaged" not in f or t is None: continue
         try: out.append((str(r["format"]), t, float(f["engaged"])))
@@ -91,9 +92,10 @@ def short_arm_items(st=None):
     byte for byte. The scoreboard's first-days metric keeps short_items."""
     w = min(1.0, max(0.0, S("SUBS_EVIDENCE_WEIGHT", float)))
     if w <= 0: return short_items(st)
+    from whatifs import ladder as LAD
     rows = []
     for r in (st or store()).rows("Ladder"):                          # short_items' own reading of the Ladder, with each row's first-days subscribers and views
-        if r.get("evidence") != "measured" or not r.get("format"): continue
+        if r.get("evidence") != "measured" or not r.get("format") or not LAD.judged(r): continue
         f = _js(r.get("first"), {}); t = parse_iso(r.get("posted"))
         if "engaged" not in f or t is None: continue
         try: v = float(f["engaged"])

@@ -103,6 +103,10 @@ def _test_file():
         f = f.f_back
     return ""
 
+# G3 (22 Dec 2026), TINY NUMBERS: these files plant Shorts of tens of views, or rows with no views at all, to walk the ladder's and the CEO's own arithmetic; since lifetime.judged such a Short
+# picks no topic and judges no format. Here the rule is off, in every other file it runs as it ships (its own tests: tests/test_tiny_numbers.py). The list may only shrink.
+TINY_FILES = ('test_roles_r.py', 'test_v12_ladder.py', 'test_v12_learn_9.py', 'test_v12_strategy.py')
+
 @pytest.fixture(autouse=True)
 def _public_door_legacy(monkeypatch):
     from whatifs import publicdoor as DOOR
@@ -142,6 +146,7 @@ def fresh_store(tmp_path):
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
     for _k, _v in list(OLD_ROLES_B.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
     from whatifs import formats as _fm; _fm.use("")
+    if _test_file() in TINY_FILES: core.set_setting("JUDGED_ON", "FALSE")
     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
     core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)

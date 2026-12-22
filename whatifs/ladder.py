@@ -209,11 +209,23 @@ def rank(cands, min_engaged=None):
     if pub: return "public", [(r, f"public views only (the true numbers are not processed yet): {int(_n(r.get('v48')))} at the 48-hour mark") for r in pub]
     return "", []
 
-def candidates(rs=None):
-    """The Shorts that can be promoted now: they have a reading, and their TOPIC has no long video and is not waiting for one."""
-    rs = rows() if rs is None else rs
+def known(r):
+    """The most public views a row is known to have (the 48-hour mark, or its newest reading): a Short YouTube tested late counts from then on."""
+    return max(_n(r.get("v48")), _n(r.get("v24")), _n(r.get("views")))
+
+def judged(r):
+    """TINY NUMBERS: may a rule lean on this row's numbers? lifetime.judged of its views - "old" and "untested": no."""
+    from whatifs import lifetime as LIFE
+    return LIFE.judged(known(r), r.get("posted")) in LIFE.COUNTS
+
+def _open(rs):
+    """The Shorts with a reading whose TOPIC has no long video and is not waiting for one."""
     used = {r.get("topic") for r in rs if r.get("state") in TAKEN}
     return [r for r in rs if r.get("state") == "READ" and r.get("topic") not in used]
+
+def candidates(rs=None):
+    """The Shorts that can be promoted now: they have a reading, YouTube has tested them (judged), and their TOPIC has no long video and is not waiting for one."""
+    return [r for r in _open(rows() if rs is None else rs) if judged(r)]
 
 def waiting(rs=None):
     """The promoted Short that waits for its long video (the oldest), or None."""
@@ -309,6 +321,8 @@ def gate(now=None, salvo=False):
     if r: return True, f"the topic of Short {r['id']} ({str(r.get('score'))[:80]})", r
     o = waiting_override()
     if o: return True, f"override recorded by {o.get('by')} on {str(o.get('promoted_at'))[:10]}", o
+    if _open(rows()):                                       # TINY NUMBERS: Shorts have numbers, and YouTube has tested none of them - their few views pick no topic: the bench's best one is made, as by his "Make it anyway"
+        o = override("untested", "no Short of ours has had YouTube's full first test yet: the best topic of the bench is made", now); return True, "no Short is tested yet - the bench's best topic", o
     if salvo:
         from whatifs.org import salvo as SAL                # v12 V4b (step 3a, item 122): YPP from the first long video - the launch flagship needs no promoted Short
         if SAL.flagship_due(now):

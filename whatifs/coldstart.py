@@ -22,7 +22,9 @@ def cold_start(st=None):
     st = st or store()
     own = {str(r.get("id") or "") for r in st.rows("Specials") if r.get("kind") == "short"} - {""}
     mon = sorted((m for m in st.rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "") and str(m.get("video_key") or "") in own),
-                 key=lambda m: (str(m.get("published") or ""), str(m.get("video_key") or "")))[-COLD_N:]
+                 key=lambda m: (str(m.get("published") or ""), str(m.get("video_key") or "")))
+    from whatifs import lifetime as LIFE
+    mon = [m for m in mon if LIFE.judged(m["v48"], m.get("published")) != "old"][-COLD_N:]      # TINY NUMBERS: the films of before his first Resume start nothing
     try: views = [float(m["v48"]) for m in mon]
     except (TypeError, ValueError): return out
     return dict(out, on=len(views) == COLD_N and all(v < line for v in views), views=views, ids=[str(m.get("video_key")) for m in mon],
@@ -31,9 +33,11 @@ def cold_start(st=None):
 def cold_why(c):
     """13 Dec ruling (the cold start reads WHY first): YouTube Analytics' engaged share and average percentage viewed of the newest Shorts (`c`) -
     engaged under WINNER_ENGAGED_MIN = "opening" (they swipe away at once); engaged fine but most under their format's U8 bar (breakout.apv_min) =
-    "pace" (they leave before the end); both fine, or not readable yet = "topic" (the topic or the reach)."""
-    from whatifs import publish as PUB, breakout as BK, ladder as LAD
+    "pace" (they leave before the end); both fine, or not readable yet = "topic" (the topic or the reach). TINY NUMBERS: under RETENTION_MIN_VIEWS views
+    in all of them together no reason is claimed (lifetime.share_ok)."""
+    from whatifs import publish as PUB, breakout as BK, ladder as LAD, lifetime as LIFE
     got = []
+    if not LIFE.share_ok(sum(c.get("views") or [])): return "topic", None
     for key, (yt, pub) in zip(c.get("ids") or [], c.get("yts") or []):
         eng, apv = PUB.yt_retention(yt, pub) if yt else (None, None)
         if eng is not None and apv is not None: got.append((eng, apv, BK.apv_min((LAD.row(key) or {}).get("format"))))
@@ -45,18 +49,26 @@ def cold_why(c):
 
 def mode():
     """What cold start changes now: "" (off), "opening", "pace" or "topic" - the daily learning run's reading (COLD_WHY). REST W6 (Duet R12): only
-    while cold start is on - a Short past the line ends the reading for every reader at once, not at the next daily run."""
+    while cold start is on - a Short past the line ends the reading for every reader at once, not at the next daily run. H1 (22 Dec 2026): a reading that
+    no form in use can change by (`works`) changes the TOPIC, the one thing left that can."""
     w = str(S("COLD_WHY") or "").strip().lower()
-    return w if w in WHYS and cold_start()["on"] else ""
+    return (w if works(w) else "topic") if w in WHYS and cold_start()["on"] else ""
+
+def works(why):
+    """H1 (22 Dec 2026, paper 6): can this reading change anything in a form that is made now (formats.short_shares)? "opening": a form whose openings do not turn by themselves
+    already (no "vary") and that has another kind or another title form. "pace": a form without a pace of its own (shortab.paced: the cold start is no part of one)."""
+    from whatifs import formats as FMT
+    if why == "opening": return bool(_opening_words())
+    return why != "pace" or any(not (FMT.SHORTS.get(f) or {}).get("pace") for f in FMT.short_shares() or FMT.SHORTS)
 
 def _opening_words():
     """REST W6 (Duet R12): what the OPENING reading really changes in the formats in use (formats.short_shares) - a new kind of opening where the
     format has more than one (formats.short_hooks: C has one), a new title form where its title can change (A and C, both SHORT_TITLE_ARMS; B's
-    series title never changes); "" when neither can."""
+    series title never changes); "" when neither can. H1: a form that opens another way every time anyway ("vary") changes nothing by it."""
     from whatifs import formats as FMT
     used = list(FMT.short_shares()) or list(FMT.SHORTS)
     arms = {a.strip() for a in str(S("SHORT_TITLE_ARMS") or "").split("|")} & set(FMT.TITLE_FORMS)
-    op = [f for f in used if len(FMT.short_hooks(f)) > 1]; ti = [f for f in used if f in FMT.TITLE_STATEMENT and len(arms) > 1]
+    op = [f for f in used if len(FMT.short_hooks(f)) > 1 and not (FMT.SHORTS.get(f) or {}).get("vary")]; ti = [f for f in used if f in FMT.TITLE_STATEMENT and len(arms) > 1]
     if len(op) == len(used) and len(ti) == len(used): return "a new kind of opening and title form each time"
     if len(op) == len(used): return "a new kind of opening each time" + (", and a new title form where the format allows" if ti else "")
     if len(ti) == len(used): return "a new title form each time" + (", and a new kind of opening where the format allows" if op else "")
@@ -73,12 +85,18 @@ def cold_text(line, hits, why="topic", read=True):
     the one hand check."""
     n = int(line)
     ow = _opening_words()                                                                     # REST W6: true for each format in use
-    what = {"opening": (f"Most viewers swipe away at once, so the next Shorts change by themselves: {ow}." if ow else
-                        "Most viewers swipe away at once; the formats in use open one way and keep one title form, so nothing there changes by itself."),
+    if why in WHYS[:2] and not works(why):                                                    # H1: nothing of this reading can change in the form in use, so the topic does - and that is what he reads
+        return cold_text_of(n, ("Most viewers swipe away at once, and each Short already opens as differently as it can" if why == "opening" else
+                                "Most viewers leave before the end, and the pace is already that of the top Shorts") + ": the next topics come from "
+                            + ("what wins on small what-if channels now." if hits else "small what-if channels' hits as they come."))
+    what = {"opening": f"Most viewers swipe away at once, so the next Shorts change by themselves: {ow}.",
             "pace": "Viewers stay at the start but leave before the end, so the next Shorts change by themselves: a new picture every 1.5 seconds and tighter words."}.get(why)
     if not what:
         lead = "Viewers who see them stay, so the topic or reach is what fails" if read else "How long viewers stay is not readable yet, so the topic is changed first"
         what = lead + (": the next Shorts take their topics from what wins on small what-if channels now." if hits else ": the next Shorts take topics from small what-if channels' hits as they come.")
+    return cold_text_of(n, what)
+
+def cold_text_of(n, what):
     return (f"Your last {COLD_N} Shorts each got under {n} views in their first 48 hours: YouTube has shown them to almost nobody yet. " + what +
             f" One check by hand: in YouTube Studio, open Content and see if any of them shows a restriction; this ends by itself when a Short passes {n} views.")
 

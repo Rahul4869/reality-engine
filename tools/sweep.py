@@ -698,7 +698,7 @@ def _strategy_of(core, ep, org=True):
     plan = [("S1", v) for v in (20, 30, 50, 80)] + [("S3", v) for v in (90, 120, 200, 400)] + [("S2", v) for v in (5, 5, 10, 10, 10, 10, 20, 300)]      # THIRD PR T8 (WS7, C-c):
     #   S2 at a median 8.5 times under the others (10 against 85): a gap eight Shorts can tell (strategy.gap_need 7) - the old plant (25 against 85) needs 22
     st.append("Ladder", [{"id": f"SW{ep[-8:]}{i:02d}", "format": f, "posted": core.iso(base + dt.timedelta(hours=i)), "state": "POSTED", "evidence": "measured",
-                          "first": _j.dumps({"days": 3, "engaged": v})} for i, (f, v) in enumerate(plan)])
+                          "views": str(5000 + 20 * v), "first": _j.dumps({"days": 3, "engaged": v})} for i, (f, v) in enumerate(plan)])      # G3: all tested by YouTube - an untested Short judges no format (lifetime.judged)
     p = []
     CLI.strategy_round()                                                                                          # (a)
     js = [r for r in st.rows("Decisions") if r.get("state") == "judged" and r.get("rule") in ("SHORT_ARMS", "ARMS")]

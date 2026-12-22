@@ -169,9 +169,10 @@ def test_a_seed_competes_with_its_rank_as_a_prior_until_our_own_shorts_have_resu
     assert pr == {"SD01": 1.0, "SD02": pytest.approx(0.9667, abs=1e-4), "SD03": pytest.approx(0.9333, abs=1e-4)}, pr
     assert [r["bench_id"] for r in PR.bench_rows()] == ["SD02", "SD03", "SD01", "OWN0"]                     # 9.57, 9.13, 9.0, 8.9
     store().append("Ladder", [{"id": k, "premise": "x", "state": "READ"} for k in ("SH1", "SH2", "SH3")])
-    store().append("Monitor48", [{"yt_id": f"y{k}", "video_key": k, "kind": "short", "v24": "100", "v48": v} for k, v in (("SH1", "120"), ("SH2", "90"), ("SH3", ""))])
+    store().append("Monitor48", [{"yt_id": f"y{k}", "video_key": k, "kind": "short", "v24": "1000", "v48": v} for k, v in (("SH1", "1200"), ("SH2", "900"), ("SH3", ""))])      # G3: results = Shorts YouTube has tested (900 views and more)
     assert SEED.priors(PR.bench_rows()) != {}                                                              # two readings: not yet
-    store().update("Monitor48", "yt_id", "ySH3", {"v48": "300"})
+    store().update("Monitor48", "yt_id", "ySH3", {"v48": "899"}); assert SEED.priors(PR.bench_rows()) != {}      # an untested one is no result
+    store().update("Monitor48", "yt_id", "ySH3", {"v48": "3000"})
     assert SEED.own_results() and SEED.priors(PR.bench_rows()) == {}
     assert [r["bench_id"] for r in PR.bench_rows()] == ["OWN0", "SD02", "SD03", "SD01"]                     # our own results overrule
     setting("SEED_PRIOR_MAX", "0"); store().replace("Monitor48", []); assert SEED.priors(PR.bench_rows()) == {}

@@ -1025,6 +1025,8 @@ DEFAULTS = {
  "BREAKOUT_WINDOW_H": ("48", "v11"), "BREAKOUT_MULT": ("5", "v11: a breakout = at least this multiple of the usual 48-hour views"),
  "BREAKOUT_MIN_VIEWS": ("2000", "v11: the breakout line while there is no history (fewer than BREAKOUT_MIN_HISTORY videos)"),
  "BREAKOUT_MIN_HISTORY": ("3", "v11"),
+ "JUDGED_ON": ("TRUE", "TINY NUMBERS (22 Dec 2026): a rule about our own films asks YouTube's first test before it calls one good or bad (lifetime.judged: under 900 public views at 48 hours = not tested yet, 1,500 = passed); FALSE = every number counts, as before"),
+ "JUDGE_FROM": ("", "auto - TINY NUMBERS: when his first Resume began; a film that was public before it never counts as good or bad. Written once by the pipeline, never moved by a later pause"),
  "LIFE_ON": ("TRUE", "desk M1: every public video is measured to day 90 (tab Lifetime), also while paused - it only reads YouTube's free numbers; FALSE = off"),
  "LIFE_PUSH_VIEWS": ("100", "desk M1: a day with at least this many views is a push from YouTube. Basis: the channel's best day before its first real Shorts was about 70 views (the owner desk, 22 Dec 2026), so 100 is more than it gets by itself"),
  "LIFE_PUSH_SHARE": ("0.2", "desk M1: with LIFE_MIN_VIDEOS videos measured, a push is at least this share of their usual (median) best day when that is more than LIFE_PUSH_VIEWS. A choice, no published figure: under a fifth of the usual, YouTube hardly showed it"),
