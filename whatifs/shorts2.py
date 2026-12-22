@@ -63,7 +63,7 @@ def voice_waiting(now=None, slate=False):
 def _resumed(row):
     """THIRD PR T9 (TV-b): (brk, ep, hist, fmt, topic, choice) of a waiting Short, as its first run had them - its order, format, topic and hook."""
     d = json.loads(row["draft"])
-    return bool(d.get("brk")), str(row["id"]), history(but=_refused_films(d["topic"].get("slate_id"))), str(row.get("format") or d.get("fmt")), dict(d["topic"]), dict(d.get("choice") or {"level": row.get("hook"), "holdout": False})
+    return bool(d.get("brk")), str(row["id"]), history(but=__import__("whatifs.remake", fromlist=["x"]).refused(d["topic"])), str(row.get("format") or d.get("fmt")), dict(d["topic"]), dict(d.get("choice") or {"level": row.get("hook"), "holdout": False})
 
 DRAFT_MAX = 45000                       # a Sheet cell holds 50,000 characters: a longer draft is not kept (the Short fails as before)
 
@@ -565,6 +565,9 @@ def pick_topic(order=None, now=None, fmt=None):
     if slate: return slate
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
+    from whatifs import remake as RMK                                   # the open rows, row 2 (23 Dec 2026): a refused film's topic comes back once, with the judge's reason, before a new topic
+    back = RMK.topic(dropped, now)
+    if back: return back
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
         s = _series(dropped)
         if s: return s
@@ -1032,6 +1035,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     except Exception as e: log(f"short card text not read: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)      # SHORT_FIXES F2: the fault's own words, not its type only
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
     from whatifs import shortab as AB
+    if topic.get("refused") and not pin: base += f"The first film of this topic was refused because: {topic['refused']}. Do not repeat it.\n"      # row 2 (23 Dec 2026): a slate topic reads it in its brief (formats.slate_text)
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
     new = "The PREMISE above IS the new subject: tell that one and no other" if topic.get("new_subject") else ""      # C5: the judges scored it before the hit - the writer never swaps it for one of his own
     if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
@@ -2700,7 +2704,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-        if topic.get("refused"): hist = history(but=_refused_films(topic["slate_id"]))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
+        if topic.get("refused"): from whatifs import remake as RMK; hist = history(but=RMK.refused(topic))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
@@ -3064,8 +3068,13 @@ def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
     try:
         if not S("SHORT_FILE_MEND_ON", bool) or ep in _FILE_MENDED: return None
         knobs, left = _code_fix(gf, pl)                       # STAGE 1B J7: the faults the code mends (Rs 0); the rest must be scenes a re-make can mend
+        from whatifs import remake as RMK; new, still = None, []
+        for f, ev in list(left) if RMK.on() else ():          # the open rows, row 2 (23 Dec 2026): a film refused for its pace, or for a picture that stands still, is cut again from what is paid (Rs 0)
+            if f == "film_pace": new = RMK.cut(pl, ev)
+            elif f == "short_moving": still = RMK.move_stills(pl, ev)
+            if new if f == "film_pace" else still if f == "short_moving" else None: left.remove((f, ev))
         redo = _file_redo(dict(gf, failed=left), sg, pl) if left else {}
-        if (left and not redo) or not (knobs or redo): return None
+        if (left and not redo) or not (knobs or redo or new or still) or (new and (redo or still)): return None      # (a new cut moves the shots' numbers: never beside a mend that names them)
         if not redo and not _clips_kept(pl, wd):
             log(f"Short {ep}: held at its finished file; not mended by code - a paid clip of it is not on disk, and a make would buy it again", "WARN", ep); return None
         from whatifs import governor as G, costguard as CG, stranger as STRG, push as PU
@@ -3079,9 +3088,13 @@ def _file_mend(sc, v, pl, ep, wd, brk, gf, sg, fmt):
         _FILE_MENDED.add(ep)
         held = ", ".join(f for f, _ in gf["failed"])
         if knobs: pl["mend"] = dict(pl.get("mend") or {}, **knobs)      # STAGE 1B J7: on the plan - every later make of this Short keeps them
-        code = f"mended by code ({', '.join(f'{k} {v:g}' for k, v in sorted(knobs.items()))})" if knobs else ""
+        cuts = ["cut again, %d shots for %d" % (len(new), len(pl["shots"]))] if new else ["%d picture(s) moved another way" % len(still)] if still else []
+        code = f"mended by code ({', '.join([f'{k} {v:g}' for k, v in sorted(knobs.items())] + cuts)})" if knobs or cuts else ""
         if redo: log(f"Short {ep}: held at its finished file ({held}) - shot(s) {', '.join(str(i + 1) for i in sorted(redo))} are made again from new pictures; the rest is kept as paid" + (f"; {code}" if code else ""), "INFO", ep)
         else: log(f"Short {ep}: held at its finished file ({held}) - {code}; every paid picture and clip kept, nothing bought but its second look", "INFO", ep)
+        RMK.note(ep, "cut" if new else "file")
+        if new: RMK.lay(pl, new, wd, ep)
+        if still: RMK.turn(pl, still, wd, ep)
         with cost_mark(FILE_MEND): return make(sc, v, pl, ep, wd, brk=brk, redo=redo)
     except Exception as e:
         log(f"Short {ep}: its file mend failed ({scrub(e)[:120]}) - it is held as it was made", "WARN", ep); return None
@@ -3139,7 +3152,7 @@ def _file_hold(rec, gf, publish):
     ep = rec["id"]; failed = [f for f, _ in gf["failed"]]; why = "; ".join(f"{f}: {_ev(e)}" for f, e in gf["failed"])[:500]
     upd = {"status": ("FILE_HELD (" + ", ".join(failed) + ")")[:120]}
     log(f"Short {ep} is made and HELD by the gate of its finished file, not handed to Publishing, no tap put to the owner: {why}", "WARN", ep)
-    if publish:
+    if publish and not (_STEPS_SEEN.get(ep) or {}).get("remake"):      # row 2 (23 Dec 2026): a second no is one line of the weekly mail (remake.week), no card
         try:
             from whatifs import notify as NT, specials as SP
             fid = str(rec.get("file") or "").replace("drive:", ""); found = "; ".join(_ev(e) for _, e in gf["failed"])[:500]
