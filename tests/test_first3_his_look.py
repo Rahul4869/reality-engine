@@ -1,7 +1,7 @@
 """FIRST3 (desk, 22 Dec 2026): THE FIRST THREE SHORTS BY HIS OWN LOOK, only if the stills proof FAILED (cell FIRST3_BY_LOOK, ships FALSE). The film judge's
 own half stands; only the look over the pictures is unproven, and his tap on the film replaces that half alone: judged in full, then HIS Good on THIS film,
 at most 3 films, and nothing else lets one out - not silence, not a switch, not an older card. Offline (WI_FAKE=1), the looks stubbed."""
-import ast, datetime as dt, json, os, shutil, subprocess
+import ast, datetime as dt, json, os, shutil, subprocess, tempfile
 import pytest
 from whatifs import core, publicdoor as PD, filmjudge as FJ, shorts2 as SH, touches as TO, notify as NT, release as REL, publish as PUB, specials as SP, stillsproof as SPF
 from tests import first3_grid as GRID
@@ -14,11 +14,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK, TAP = "stills_unproven", "first3_tap"          # the pass's mark and his tap's row, as the design names them
 
 
-@pytest.fixture(scope="module")
-def film(tmp_path_factory):
-    """A 12-second upright film all three platforms take (30 frames a second)."""
-    d = tmp_path_factory.mktemp("first3"); a = make_film(d / "a.mp4", 12, shot=1.6, size="540x960")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(a), "-r", "30", "-c:a", "copy", str(d / "film.mp4")], check=True); return str(d / "film.mp4")
+_FILM = []
+
+@pytest.fixture
+def film():
+    """A 12-second upright film all three platforms take (30 frames a second), made once for this file (a test file asks for no `tmp_path_factory`: test_v12_floor)."""
+    if not _FILM:
+        d = tempfile.mkdtemp(prefix="first3_"); a = make_film(os.path.join(d, "a.mp4"), 12, shot=1.6, size="540x960")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(a), "-r", "30", "-c:a", "copy", os.path.join(d, "film.mp4")], check=True); _FILM.append(os.path.join(d, "film.mp4"))
+    return _FILM[0]
 
 @pytest.fixture(autouse=True)
 def _world(monkeypatch, setting, clock):          # noqa: F811
