@@ -650,6 +650,17 @@ def hook_for(fmt, hist, ep=None, cold=False):
     if c.get("level") not in opts: c = dict(c, level=opts[0], holdout=False)          # the control hook was taken (or is the trial's own): the first free one
     return c
 
+def _turned(fmt):
+    """LEARN A: the picked form, or the second form when this Short is its turn (coldstart.form_turn). Never while a form is forced or the launch slate has a row
+    for the picked form; a count that cannot be read changes nothing."""
+    try:
+        from whatifs import coldstart as COLD
+        if str(os.environ.get("WI_SHORT_FORMAT") or S("SHORT_FORMAT_FORCE") or "").strip(): return fmt
+        to = COLD.form_turn(fmt)
+        if to == fmt or _slate_topic(fmt): return fmt
+        log(f"Shorts: this Short is made in form {to} - form {fmt} is not tested by YouTube and form {to}'s judge is proven (FORM_ALT)"); return to
+    except Exception as e: log(f"Shorts: whose turn it is was not read ({scrub(e)[:100]}) - form {fmt} is kept", "WARN"); return fmt
+
 def _form_of(title): return "question" if str(title or "").rstrip().endswith("?") else "statement"
 
 def _title_lead():
@@ -2391,6 +2402,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == order.get("video_key")), "")) if brk else ""
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
+        if not brk and not rehearse: fmt = _turned(fmt)                               # LEARN A: a form YouTube does not test shares its place with a second one that is proven
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}

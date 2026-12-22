@@ -1050,6 +1050,8 @@ def learn():
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
+    try: from whatifs import coldstart as COLD; COLD.form_tell()   # LEARN A: ten Shorts of the running form in a row not tested by YouTube - one line to him per ten
+    except Exception as x: log(f"the form under its mark was not told: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
