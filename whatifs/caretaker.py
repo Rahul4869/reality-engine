@@ -173,7 +173,7 @@ def _expiry_answer(row, choice):
 # ------------------------------------------------------------------ Weekly backup
 # Developer Policies III.E.4: other channels' numbers are stored 30 days at most, and a zip is kept BACKUP_KEEP weeks - so what holds them never goes
 # into one. These tabs are left out whole; of two more, _ours_only takes their part out. The Sheet itself is not touched here (smallwatch.purge does that).
-BACKUP_LEFT_OUT = ("Demand_Signals", "Small_Watch", "Obs_Pairs", "Outlier_Lab", "Trend_Brief", "Technique_Library", "Research_Brief")
+BACKUP_LEFT_OUT = ("Demand_Signals", "Small_Watch", "Niche_Shorts", "Obs_Pairs", "Outlier_Lab", "Trend_Brief", "Technique_Library", "Research_Brief")
 
 def _ours_only(tab, row):
     """The row as a zip may hold it, None when none of it may: a bench premise keeps of its demand only the viewer's comment it answers (the video,

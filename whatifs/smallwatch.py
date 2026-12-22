@@ -220,6 +220,9 @@ def grow(finds, now=None):
 
 def run(now=None):
     """The daily read (cli learn -> manage.learn, paused or not). Returns {read, listed, filed, missing}; never raises out of its caller's try."""
+    from whatifs import niche as NI
+    try: NI.purge(now)      # desk tracker: before every switch and every early end - its rows go at day 21 whatever is off
+    except Exception as e: log(f"niche tracker: the old rows did not go ({scrub(e)[:100]})", "WARN")
     if not S("SMALL_WATCH_ON", bool): return {"read": 0, "listed": 0, "filed": 0, "missing": []}
     from whatifs import drift as DR
     now = now or now_utc(); st = store(); ents = entries()
@@ -236,13 +239,14 @@ def run(now=None):
     pairs = [p for k, p in enumerate(pairs) if p[2] not in {q[2] for q in pairs[:k]}]      # one channel read once (a seed handle and a grower's id can name the same channel)
     DR.yt_spend("main", 2 * len(pairs), "small_watch")      # counted before the requests (v12 DRIFT S7 step 21), 2 units a channel
     have = {str(r.get("video_id")) for r in safe_rows(TAB) if r.get("video_id")}
-    rows, read = [], 0
+    rows, read, seen = [], 0, []
     for ring, key, cid in pairs:
         try: vids = _read(cid, now)
         except Exception as e:
             if _growing() and "HTTP 404" in str(e): vids = []      # the channel is gone
             else: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
         read += 1; high = hits(vids, now)[0]
+        if ring == "small": seen.append((key, vids))      # desk tracker: not the growers (picked because they grew) and not the references
         if _growing():
             ended = all(_past(v.get("published"), DEAD_D, now) for v in vids)
             if key in added:
@@ -263,6 +267,8 @@ def run(now=None):
         add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": r["usual"],
                 "multiple": r["multiple"], "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference"]      # a reference is technique only
         if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the outlier rank's
+    try: NI.keep(seen, now)      # desk tracker: every Short's views at seven ages, from this same answer; its fault never costs the watch
+    except Exception as e: log(f"niche tracker: the day was not kept ({scrub(e)[:100]})", "WARN")
     status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
     log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) at {HIT_X:g} times their channel's usual filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
     return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
