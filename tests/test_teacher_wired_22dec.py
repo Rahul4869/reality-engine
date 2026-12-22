@@ -127,3 +127,23 @@ def test_the_outlier_lab_and_the_observatory_stand_down_while_the_teacher_is_on(
     core.store().append("Obs_Pairs", [{"id": "OBP-old", "collected": "2026-01-01T00:00:00Z", "chan": "UCx", "hit_id": "h", "sib_id": "s", "state": "picked"}])
     monkeypatch.setattr(OBS, "collect", lambda *a, **k: pytest.fail("it collected")); monkeypatch.setattr(OBS, "watch", lambda *a, **k: pytest.fail("it watched")); out = OBS.run(Brief())
     r = core.store().rows("Obs_Pairs")[0]; assert (r["hit_id"], r["chan"]) == ("", "") and r["purged"] and out.output["purged"] == 1 and out.output["watched"] == 0 and not out.memos
+
+
+# ------------------------------------------------------------------ T5: the money: one line of a Short in the one cost table, and the two older watchers plan nothing
+def test_a_short_that_is_taught_carries_its_watches_as_one_line_and_the_older_watchers_plan_nothing(setting):
+    from whatifs import costguard as CG, governor as G          # (the same clip seconds in every reading: the month's share of clips is the governor's own sum)
+    kinds = ("short", "long", "ladder", "org", "outlier", "observatory"); setting("OBS_LAB_ENDS_ON", "TRUE"); setting("SMALL_WATCH_ON", "TRUE"); setting("OUTLIER_LAB_ON", "TRUE")
+    def of(k):
+        with G.assume((), None, 10.0): return CG.lines(k, fmt="D") if k == "short" else CG.lines(k)
+    off = {k: of(k) for k in kinds}; assert not [l for L in off.values() for l in L if l["key"] == "teacher"] and CG.total(off["outlier"]) > 0 and CG.total(off["observatory"]) > 0
+    setting("TEACH_ON", "TRUE"); on = {k: of(k) for k in kinds}
+    one = [l for l in on["short"] if l["key"] == "teacher"]; assert len(one) == 1 and (one[0]["n"], one[0]["unit_inr"], one[0]["inr"], one[0]["calls"], one[0]["item"]) == (3, 4.0, 12.0, {"text:teacher": 3}, "gemini_flash")
+    assert [l for l in on["short"] if l["key"] != "teacher"] == off["short"] and all(on[k] == off[k] for k in ("long", "ladder", "org")) and CG.total(on["outlier"]) == CG.total(on["observatory"]) == 0
+    setting("TEACH_SHORT_INR", "8"); assert [l["n"] for l in of("short") if l["key"] == "teacher"] == [2]          # never more than the Short's own stop lets it watch
+    setting("TEACH_SHORT_INR", "3"); assert not [l for l in of("short") if l["key"] == "teacher"]
+
+
+def test_the_money_view_names_what_the_watches_cost(setting):
+    from whatifs import dash as DS
+    core.cost("gemini_flash", "google", 900, 40.0 / core.S("USD_INR", float), "SHM1", role="teacher", basis="measured"); core.flush_costs()
+    assert {l["label"]: l["inr"] for l in DS._money()["lines"]}.get("Research and ideas") == 40

@@ -76,6 +76,13 @@ def spent(ep=None):
     return total
 
 
+def per_short():
+    """The most films one Short's recipe may pay a watch of: the hits and the sibling, inside the Short's own stop (its line in costguard.lines). 0 while the teacher is off."""
+    est = S("TEACH_WATCH_EST_INR", float)
+    if not on(): return 0
+    return max(0, min(S("TEACH_HITS", int) + S("TEACH_SIB", int), int(S("TEACH_SHORT_INR", float) // est) if est > 0 else 0))
+
+
 def room(ep=None):
     """"" when one more watch may start, else the reason of WHY that stops it. A month that cannot be read has no room."""
     from whatifs.governor import monthly_cap_reached

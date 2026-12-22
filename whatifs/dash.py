@@ -318,7 +318,7 @@ def _money():
     mk = now_utc().strftime("%Y-%m"); lines = {}
     groups = [("Writers' room", ("writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "punchup", "editor", "hook", "rewrite", "humanize")),
               ("Pictures", ("image", "still", "flux", "fal_img", "thumb")), ("Kling clips", ("kling", "clip", "hero")), ("Voices", ("tts", "voice")),
-              ("Faces", ("faces",)), ("Shorts Lab", ("shorts_lab", "pilot")), ("Research and ideas", ("research", "outlier", "advisor", "trend")), ("Your chats", ("owner_chat",))]
+              ("Faces", ("faces",)), ("Shorts Lab", ("shorts_lab", "pilot")), ("Research and ideas", ("research", "outlier", "advisor", "trend", "teacher")), ("Your chats", ("owner_chat",))]
     for r in store().rows("Cost_Log"):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()

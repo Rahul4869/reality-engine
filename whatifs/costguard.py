@@ -353,7 +353,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
-        n = round((S("OBS_PAIRS_PER_WEEK", int) * 2 + 1) * 30 / 7)
+        from whatifs import teacher as TCH
+        n = 0 if TCH.on() else round((S("OBS_PAIRS_PER_WEEK", int) * 2 + 1) * 30 / 7)      # TEACHER T5: it only purges while the breakout teacher is on (observatory.run)
         return [_line("obs_watch", "the first minute of each hit and of its sibling, watched at low resolution (one video a week twice)", n,
                       S("OBS_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:obs_watch": n})]
     if kind == "short":
@@ -389,6 +390,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import beat as BEAT
         if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
             _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
+        from whatifs import teacher as TCH
+        n_t = TCH.per_short()                                            # TEACHER T5: the breakouts (and one ordinary Short beside) watched whole before the script is written - 0 while TEACH_ON is FALSE
+        if n_t: _short_L.append(_line("teacher", f"the breakouts near its subject watched whole before it is written: at most {n_t} films (fewer when they are on file); a month never pays more than TEACH_CAP_INR for them", n_t, S("TEACH_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:" + TCH.ROLE: n_t}))
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
