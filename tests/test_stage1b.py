@@ -128,7 +128,7 @@ def test_j7_a_hold_only_for_faults_the_code_mends_is_made_again_from_its_paid_cl
     gf = {"ok": False, "failed": [("short_first", DARK.format(66, 20)), ("short_bed", f"the bed is 3 dB under the voice (from {AB.BED_UNDER[0]:g} to {AB.BED_UNDER[1]:g} dB)")]}
     seen, asked = [], []
     monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "time_left_min", lambda: None)
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1])      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(SH, "make", lambda sc, v, pl_, ep, wd_, brk=False, redo=None: (seen.append((redo, dict(pl_.get("mend") or {}))), {"path": "m.mp4"})[1])
     from whatifs import stranger as STRG
     assert SH._file_mend({}, {}, pl, "SHJ7A", wd, False, gf, None, "A") == {"path": "m.mp4"}
@@ -141,7 +141,7 @@ def test_j7_scenes_to_remake_and_a_bed_miss_are_mended_in_one_make(tmp_path, mon
     pl = {"shots": [{"i": 0, "src": "picture", "scene": 0, "picture": "a", "start": 0, "end": 4}, {"i": 1, "src": "picture", "scene": 1, "picture": "b", "start": 4, "end": 8}], "seconds": 8}
     gf = {"ok": False, "failed": [("short_stranger", "x"), ("short_bed", f"the bed is 30 dB under the voice (from {AB.BED_UNDER[0]:g} to {AB.BED_UNDER[1]:g} dB)")]}
     seen = []
-    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "time_left_min", lambda: None); monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, ""))
+    monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "time_left_min", lambda: None); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(SH, "make", lambda sc, v, pl_, ep, wd_, brk=False, redo=None: (seen.append((redo, set(pl_.get("mend") or {}))), {"path": "m.mp4"})[1])
     assert SH._file_mend({}, {}, pl, "SHJ7C", str(tmp_path), False, gf, {"answer": {"mismatch": [2], "defects": []}}, "A") == {"path": "m.mp4"}
     assert seen == [({1: SH.PICTURE_NOT_SHOWN.format(picture="b")}, {"bed_under"})], seen
@@ -221,7 +221,7 @@ def _stills(tmp_path, monkeypatch, setting, ep, look=None, eye=None, redo=None, 
         ev.append(("look", len(images))); return look(sum(1 for e in ev if e[0] == "look")) if look else {"answers": _yes(), "remake": []}
     monkeypatch.setattr(MD, "still", still); monkeypatch.setattr(MD, "animate", animate); monkeypatch.setattr(M, "ask_vision", vision)
     monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append((a[0] if a else k.get("level", "INFO"), str(m))), real_log(m, *a, **k))[1])
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), door or (True, ""))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), door or (True, ""))[1])      # desk A3: the stand-in takes the run's day
     stop = lambda *a, **k: (_ for _ in ()).throw(_Captions())
     monkeypatch.setattr(SH, "_ass", stop); monkeypatch.setattr(AB, "ass", stop)
     with pytest.raises(_Captions): SH.make(sc, v, pl, ep, wd)
@@ -361,9 +361,9 @@ def test_item2_a_file_held_short_is_never_looked_at_again(monkeypatch, setting):
 
 def test_item2_each_try_goes_through_the_money_door_and_a_shut_door_spends_no_try(monkeypatch, setting):
     sid = "SH209912190905"; calls = _kept_short(monkeypatch, setting, sid); asked = []
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (False, "Rs 0 left"))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (False, "Rs 0 left"))[1])      # desk A3: the stand-in takes the run's day
     assert SH.relook() == [] and calls == [] and _steps(sid) == {} and asked == [STRG.inr(30.0)], asked      # the stranger's one call on its 30 s, asked first
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1])      # desk A3: the stand-in takes the run's day
     assert SH.relook() == [sid] and len(calls) == 1 and len(asked) == 2
 
 def test_item2_every_tick_asks_for_the_looks_again_unless_the_cell_is_false(monkeypatch, setting):
@@ -379,7 +379,7 @@ def test_item2_a_look_bar_that_could_not_look_is_asked_again_through_its_own_ses
     sid = "SH209912190907"; calls = _kept_short(monkeypatch, setting, sid, odd={"short_stranger": (CON.PASS, "A stranger who saw only the film: ok"), "short_variety": (CON.PASS, "ok")}, status="HELD (short_look)")
     core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_look", "status": CON.NA, "evidence": "void by its canary", "promise": ""}])
     seen, asked = [], []
-    monkeypatch.setattr(LOOK, "on", lambda: True); monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(LOOK, "on", lambda: True); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1])      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(LOOK, "run", lambda b, ep, master, out, kind, fixed="", again=False: (seen.append((ep, kind, os.path.isfile(master), again)), Out(output={"status": "pass", "why": "7 of 8 look points"}, memo_actions={}, measures={}))[1])      # JOB 54 item 1: relook asks with again=True (past LOOK_MAX_VOID)
     assert SH.relook() == [sid] and seen == [(sid, "short", True, True)] and calls == [], (seen, calls)          # the look bar alone, on the film from Drive; the stranger had passed
     assert asked == [SH.S("LOOK_EST_INR", float)] and _status(sid) == "AWAITING_APPROVAL", (asked, _status(sid))

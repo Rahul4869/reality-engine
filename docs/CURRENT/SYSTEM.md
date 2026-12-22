@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 194 code modules, 1478 settings, 121 Sheet tabs, 27 GitHub workflows.
+- Size: 195 code modules, 1486 settings, 122 Sheet tabs, 27 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -375,7 +375,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 29 | ts, id, kind, title, format, ask ... |  |
+| Specials | 30 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -421,6 +421,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Scoreboard | 7 | date, subs, hours, shorts_90, src, views_28 ... |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
 | Snapshots | 6 | ts, yt_id, video_key, kind, age_min, views |  |
+| Lifetime | 13 | yt_id, video_key, kind, published, marks, days ... |  |
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
 | Traffic | 7 | yt_id, kind, window, source, views, share ... |  |
 | Decisions | 18 | id, ts, rule, key, old, new ... |  |
@@ -499,6 +500,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/insights.py | Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
+| whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
 | whatifs/looks.py | STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. |
@@ -567,7 +569,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
-| whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address and our design plants frame by frame, through the stills look's own question, twice. |
+| whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
@@ -1109,7 +1111,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
 | An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
 | The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
-| Link the winning Shorts | linkpack | card | needs | nothing changes; it is reported in the morning message |
+| Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
 | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |

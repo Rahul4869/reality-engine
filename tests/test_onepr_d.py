@@ -69,7 +69,7 @@ def test_d5_a_voice_waiting_short_the_money_door_refuses_steps_aside_with_its_re
                                       "made": "", "voice_tries": 1, "title": "Your bath is boiling", "premise": "What if your bath boiled",
                                       "draft": json.dumps({"brk": False, "fmt": "A", "topic": {"premise": "What if your bath boiled"}, "choice": {"level": "shock", "holdout": False}, "sc": {}})}])
     assert SH.voice_waiting()["id"] == "SHW1"
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "the month's money for Shorts is spent"))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "the month's money for Shorts is spent"))      # desk A3: the stand-in takes the run's day
     r = SH.run(force=True, publish=False, now=dt.datetime(2026, 12, 3, 9, 0, tzinfo=dt.timezone.utc))
     row = next(x for x in core.store().rows("Specials") if x["id"] == "SHW1")
     assert r["skipped"] == "budget" and row["status"].startswith("FAILED (set aside: no money") and "spent" in row["status"] and not row.get("made"), (r, row)
