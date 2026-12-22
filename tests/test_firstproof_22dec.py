@@ -81,17 +81,16 @@ def test_the_run_stops_where_the_dearest_next_look_would_pass_its_bound(FP, monk
 # ------------------------------------------------------------------ the version
 def test_its_version_moves_with_the_words_the_choices_the_model_and_the_pictures_and_with_nothing_else(FP, monkeypatch, setting):
     v = FP.version(); assert len(v) == 12
-    for k, x in (("FIRST_LOOK", BEAT.FIRST_LOOK + " "), ("LOOK_SYSTEM", "Look."), ("FIRST_MOMENTS", ("happening", "before")), ("FIRST_SIZES", ("over a half",))):
-        with monkeypatch.context() as m: m.setattr(BEAT, k, x); assert FP.version() != v, k
-    with monkeypatch.context() as m: m.setitem(BEAT.TABLE, "first_picture", dict(BEAT.TABLE["first_picture"], small="over a half")); assert FP.version() != v
-    with monkeypatch.context() as m: m.setattr(M, "model", lambda role: "another-model"); assert FP.version() != v
-    with monkeypatch.context() as m: m.setattr(FP, "SET", FP.SET[1:]); assert FP.version() != v
-    with monkeypatch.context() as m: m.setattr(FP, "NEED", 5); assert FP.version() != v
+    def moved(where, name, x):
+        old = getattr(where, name); monkeypatch.setattr(where, name, x); got = FP.version(); monkeypatch.setattr(where, name, old); assert got != v and FP.version() == v, name
+    for k, x in (("FIRST_LOOK", BEAT.FIRST_LOOK + " "), ("LOOK_SYSTEM", "Look."), ("FIRST_MOMENTS", ("happening", "before")), ("FIRST_SIZES", ("over a half",)),
+                 ("TABLE", dict(BEAT.TABLE, first_picture=dict(BEAT.TABLE["first_picture"], small="over a half")))): moved(BEAT, k, x)
+    moved(M, "model", lambda role: "another-model"); moved(FP, "SET", FP.SET[1:]); moved(FP, "NEED", 5)
     for k in ("SHORT_BEAT_ON", "SHORT_FIRST_WORDS_ON", "FIRST_PROOF_MOST_INR"): setting(k, "0"); assert FP.version() == v, k
 
 def test_a_changed_look_and_a_later_failed_run_are_not_proven(FP, monkeypatch):
     assert FP.proven() == (False, "the first look is not proven yet"); FP.calibrate(look=_reads(FP)); assert FP.proven()[0]
-    with monkeypatch.context() as m: m.setattr(BEAT, "FIRST_LOOK", BEAT.FIRST_LOOK + " "); assert FP.proven()[0] is False
+    was = BEAT.FIRST_LOOK; monkeypatch.setattr(BEAT, "FIRST_LOOK", was + " "); assert FP.proven()[0] is False; monkeypatch.setattr(BEAT, "FIRST_LOOK", was); assert FP.proven()[0]
     FP.calibrate(look=_reads(FP, wrong=("1a", "3a"))); assert FP.proven()[0] is False
 
 def test_what_the_three_other_proofs_were_given_for_has_not_moved():
@@ -136,7 +135,7 @@ def test_a_changed_look_is_proven_again_once_by_the_same_workflow(desk):
 
 def test_a_run_that_stopped_at_rs_0_is_asked_again_after_a_day_and_a_lost_one_after_four_weeks(desk, monkeypatch):
     desk.FP.calibrate(look=_reads(desk.FP)); desk.change(); desk.again(); desk.now += H
-    with monkeypatch.context() as m: m.setattr(G, "extras_allowed", lambda *a, **k: (False, "full")); desk.FP.calibrate(look=_reads(desk.FP))
+    door = G.extras_allowed; monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (False, "full")); desk.FP.calibrate(look=_reads(desk.FP)); monkeypatch.setattr(G, "extras_allowed", door)
     desk.now += 20 * H; assert desk.again() == ""; desk.now += 4 * H; assert desk.again() == "started"
     desk.now += 27 * 24 * H; assert desk.again() == ""; desk.now += 25 * H; assert desk.again() == "started" and len(desk.sent) == 3
 
