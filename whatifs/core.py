@@ -1248,6 +1248,8 @@ DEFAULTS = {
  "STRATEGY_WINDOW_END": ("2027-01-31", "v12 V4 (rule SPLIT): until this day the Shorts are the first road into the Partner Program and no rule takes one away"),
  "CREDIT_TAPER_DAYS": ("7", "v12 V4 (rule CREDIT): the boost steps down to 0 when the Claude credit ends within this many days"),
  "RISK_UPLOADS_N": ("20", "v12 V4 (the watch book, platform_flag): how many of the newest uploads YouTube's own record is read for (one free videos.list)"),
+ "OWN_FILMS_LOOK_ON": ("TRUE", "The open rows, row 11 (23 Dec 2026): TRUE = the daily job reads YouTube's own record of our public films and of the channel (free), paused or not: a film refused, gone, private, blocked or for adults only = one card; a closed channel = nothing paid is started and an alarm that needs no Google. A copyright claim that blocks nothing cannot be read by any free call. FALSE = only the strategy review looks, as before"),
+ "CHANNEL_SHUT_AT": ("", "auto - row 11: written by code when YouTube says that our channel is closed or suspended, 'when|what it said|the last alarm'; while it is set nothing paid is started. It empties by itself at the first daily look that finds the channel again"),
  "RISK_GONE_WAIT_H": ("12", "v12 V4 (platform_flag): a video gone from YouTube that he does not say he deleted closes the uploads after this many hours (silence is the safe thing)"),
  "RISK_SIM_N": ("4", "v12 V4 (repetition): the newest scripts whose likeness to the ten before each is watched"),
  "RISK_SIMILAR_PCT": ("80", "v12 V4 (repetition): fires when the median likeness reaches this percent of SCRIPT_SIMILARITY_MAX (the scripts converge before one is held)"),

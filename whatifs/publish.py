@@ -547,17 +547,17 @@ def yt_engaged(vid, start_date):
         return int(float(rows[0][0]))
     except Exception as e: log(f"engaged views unavailable for {vid}: {e}", "WARN"); return None
 
-def yt_account():
-    """G2 (22 Dec 2026): what YouTube says against our own channel now ("" = it answers, or it could not be asked). ONE free read (channels.list, mine).
+def yt_account(unknown=""):
+    """G2 (22 Dec 2026): what YouTube says against our own channel now ("" = it answers; `unknown` = it could not be asked). ONE free read (channels.list, mine).
     A 401, a 403 that is no used-up quota and an account without a channel are refusals; a lost connection, a 500 and the quota are not."""
     if FAKE: return str(_fault("youtube", "account") or "")
     try:
         r = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "id", "mine": "true"}, timeout=30)
         d = r.json() if r.status_code < 500 else {}
-    except Exception as e: log(f"YouTube was not asked about our channel: {scrub(e)[:120]}", "WARN"); return ""
+    except Exception as e: log(f"YouTube was not asked about our channel: {scrub(e)[:120]}", "WARN"); return unknown
     if r.status_code == 200: return "" if d.get("items") else "the account has no channel"
     err = d.get("error") if isinstance(d.get("error"), dict) else {}; why = str(((err.get("errors") or [{}])[0] or {}).get("reason") or err.get("status") or "")
-    if r.status_code not in (401, 403) or re.search(r"quota|limitexceeded", why, re.I): return ""
+    if r.status_code not in (401, 403) or re.search(r"quota|limitexceeded", why, re.I): return unknown
     return f"{r.status_code} {why}".strip()[:80]
 
 

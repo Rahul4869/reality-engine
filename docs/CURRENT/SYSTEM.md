@@ -1152,6 +1152,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
+| A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
