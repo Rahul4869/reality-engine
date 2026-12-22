@@ -1053,6 +1053,8 @@ def learn():
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+    try: fable_price(st)                                         # desk 22 Dec (models), point 4: Fable's own price (once)
+    except Exception as x: log(f"Fable's price move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
     except Exception as x: log(f"ROLES B2 move skipped: {scrub(x)}", "WARN")
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
@@ -1659,6 +1661,17 @@ def n3_price_rows(st):
         set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
     set_setting("LIVE_AUDIT_N3_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"JOB 2B N3: price rows written from Google's pricing page: {', '.join(done)}")
+    return done
+
+FABLE_PRICES = (("PRICE_FABLE_IN", "10", "8"), ("PRICE_FABLE_OUT", "50", "40"))      # version 5.1's price -> version 5.2's (the maker's page, 22 Dec 2026)
+
+def fable_price(st):
+    """ONE time (desk 22 Dec, models): a cell that still holds version 5.1's price gets version 5.2's; a figure he typed is left alone. Returns the cells written."""
+    if str(S("FABLE_PRICE_DONE") or "").strip(): return []
+    done = [k for k, old, _new in FABLE_PRICES if str(S(k) or "").strip() == old]
+    for k, _old, new in FABLE_PRICES:
+        if k in done: set_setting(k, new)
+    set_setting("FABLE_PRICE_DONE", iso() + " " + (",".join(done) or "none"))
     return done
 
 def drift_upgrade(st):
@@ -2494,6 +2507,8 @@ def setup():
     except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+    try: fable_price(st)                                         # desk 22 Dec (models), point 4: Fable's own price (once)
+    except Exception as x: log(f"Fable's price move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
     except Exception as x: log(f"ROLES B2 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)

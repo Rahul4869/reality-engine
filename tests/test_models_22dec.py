@@ -261,3 +261,73 @@ def test_the_price_message_says_the_rule_and_offers_no_button_nobody_reads(world
     core.set_setting("MODEL_PRICES", json.dumps({HELIUM: {"in": 1.5, "out": 7.5}, FLASH: {"in": 0.75, "out": 3.75}}))      # find_price writes the row, then sends this
     DR._price_card("gem_flash", HELIUM, {"in": 1.5, "out": 7.5, "url": "https://aistudio.google.com/docs/pricing"})
     c = _cards("text_model_price"); assert len(c) == 1 and "200%" in c[0]["text"] and "only when it is better" in c[0]["text"] and "Test it anyway" not in str(c[0]), c
+
+
+# ------------------------------------------------------------------ 4. Claude's newer models, and Fable's own price
+OPUS, SONNET, FABLE = C + "opus-5-6", C + "sonnet-5-6", C + "fable-5-2"
+
+
+def _tapped(monkeypatch, price):
+    """run_mechanical and the looks with a real bill: every paid call goes through core.COST_TAPS as models._claude's does. price(kind, task, room) = its rupees."""
+    calls = []
+    def bill(kind, task, room):
+        r = price(kind, task, room); calls.append((kind, task, r))
+        for f in list(core.COST_TAPS): f(r, "x", kind)
+    def mech(role, mid, tasks=None):
+        out = []
+        for t in tasks if tasks is not None else DR.golden(role):
+            bill("cur" if mid == DR._current()[role] else "cand", t["task"], int(t["max_tokens"])); out.append({"kind": "mech", "task": t["task"], "model": mid, "ok": True, "why": "", "sec": 1.0, "chars": 9, "text": '{"a": "' + "word " * 40 + '"}'})
+        return out
+    monkeypatch.setattr(DR, "run_mechanical", mech)
+    def ask(judge, system, prompt, **k): bill("look", "", 300); a = prompt.split("ANSWER A:\n")[1].split("\n\nANSWER B:")[0]; return {"better": "same" if a.endswith("}") else "B"}
+    return calls, ask
+
+
+def test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look(world):
+    world.see([FLASH, PRO], claude=[_c("opus-5-6", "2026-11-20"), _c("sonnet-5-6", "2026-11-21")])
+    for role, mid, price in (("opus", OPUS, (4, 20)), ("sonnet", SONNET, (2, 10))):
+        assert _st(role)["cand"] == mid and (DR._row_of(mid)["in"], DR._row_of(mid)["out"]) == price and _models_tab()[role] == C + role + "-5-5"
+        ok, why = DR.canary_allowed(role, C + role + "-5-5", mid); assert ok, (role, why)                  # RED for Opus: "above the canary cap" (Rs 256 at its worst against Rs 150), so it was never tested
+
+
+def test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won(world, monkeypatch):
+    world.see([FLASH, PRO], claude=[_c("opus-5-6", "2026-11-20")]); calls, ask = _tapped(monkeypatch, lambda kind, task, room: room * 20 * 117 / 1e6 * 0.6 if kind != "look" else 2.0)
+    DR.advance(DEC, ask=ask); row = [r for r in core.store().rows("Model_Changes") if r["kind"] == "canary"]; assert len(row) == 1, DR._tstate()
+    rows = json.loads(row[0]["detail"]); assert [r["task"] for r in rows if r["kind"] == "mech"] == ["bench", "rewrite"]      # the shortest answers first; two tasks are the least the verdict takes
+    assert len([r for r in rows if r["kind"] == "look"]) == 4 and DR._bar(rows) == (4, 4) and DR.canary_verdict(rows) == "PASS" and _models_tab()["opus"] == OPUS
+    one = [dict(r, named="cur") if i == 0 and r["kind"] == "look" else r for i, r in enumerate(sorted(rows, key=lambda r: r["kind"] != "look"))]; assert DR.canary_verdict(one) == "FAIL"
+    assert sum(r for _k, _t, r in calls) <= 150
+
+
+@pytest.mark.parametrize("dear", (0.99, 3.0))
+def test_a_running_test_never_passes_its_cap(world, monkeypatch, dear):
+    """Every paid call is held to the cap before it is made: the money so far and the most this one can cost."""
+    world.see([FLASH, PRO], claude=[_c("opus-5-6", "2026-11-20")]); calls, ask = _tapped(monkeypatch, lambda kind, task, room: room * 20 * 117 / 1e6 * (dear if len(calls) == 1 or dear < 1 else 1) if kind != "look" else 2.0)
+    taps = list(core.COST_TAPS); DR.advance(DEC, ask=ask); assert calls and sum(r for _k, _t, r in calls) <= 150 and core.COST_TAPS == taps, calls
+    if dear > 1: assert len(calls) == 3 and _models_tab()["opus"] == C + "opus-5-5" and DR.verdict_of([r for r in core.store().rows("Model_Changes") if r["kind"] == "canary"][-1]) == "VOID" and OPUS not in (_st("opus").get("rejected") or [])      # its money ran out: no verdict on the model
+
+
+def test_the_looks_are_held_to_the_cap_too(world, monkeypatch):
+    world.see([FLASH, PRO], claude=[_c("opus-5-6", "2026-11-20")]); calls, ask = _tapped(monkeypatch, lambda kind, task, room: room * 20 * 117 / 1e6 * 0.6 if kind != "look" else 30.0)
+    DR.advance(DEC, ask=ask); assert [k for k, _t, _r in calls].count("look") == 3, calls                  # two of the five were not asked: no planted look, no verdict on the model
+    assert DR.verdict_of([r for r in core.store().rows("Model_Changes") if r["kind"] == "canary"][-1]) == "VOID" and OPUS not in (_st("opus").get("rejected") or []) and _models_tab()["opus"] == C + "opus-5-5"
+
+
+def test_a_test_that_fits_its_cap_is_made_whole_as_before(world):
+    world.see([FLASH, PRO], claude=[_c("sonnet-5-6", "2026-11-21")]); g = DR.golden("sonnet")
+    assert DR.canary_tasks("sonnet", C + "sonnet-5-5", SONNET) == g and DR.canary_cost("sonnet", C + "sonnet-5-5", SONNET) <= 150
+    core.set_setting("TEXT_CANARY_CAP_INR", "5"); assert DR.canary_tasks("sonnet", C + "sonnet-5-5", SONNET) == [] and DR.canary_allowed("sonnet", C + "sonnet-5-5", SONNET) == (False, "above the canary cap")
+
+
+def test_fables_price_is_the_makers_own(world):
+    assert (float(core.DEFAULTS["PRICE_FABLE_IN"][0]), float(core.DEFAULTS["PRICE_FABLE_OUT"][0])) == (8, 40) and "5.2" in core.DEFAULTS["PRICE_FABLE_IN"][1]      # RED: 10 / 50, version 5.1's
+    from whatifs import manage as MG
+    core.set_setting("PRICE_FABLE_IN", "10"); core.set_setting("PRICE_FABLE_OUT", "50"); assert MG.fable_price(core.store()) == ["PRICE_FABLE_IN", "PRICE_FABLE_OUT"]
+    assert (core.S("PRICE_FABLE_IN", float), core.S("PRICE_FABLE_OUT", float)) == (8, 40)
+    core.set_setting("PRICE_FABLE_OUT", "50"); assert MG.fable_price(core.store()) == [] and core.S("PRICE_FABLE_OUT", float) == 50      # one time: a figure he types later is his
+    world.see([FLASH, PRO]); assert DR._usd_m("fable", FABLE) == (8, 40)                                  # and the weekly look reads it on the maker's page
+
+
+def test_a_fable_price_he_typed_himself_is_left_alone(world):
+    from whatifs import manage as MG
+    core.set_setting("PRICE_FABLE_IN", "9"); core.set_setting("PRICE_FABLE_OUT", "50"); assert MG.fable_price(core.store()) == ["PRICE_FABLE_OUT"] and core.S("PRICE_FABLE_IN", float) == 9
