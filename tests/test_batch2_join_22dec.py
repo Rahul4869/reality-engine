@@ -167,3 +167,15 @@ def test_a_neighbours_picture_moves_by_the_neighbours_words(tmp_path, monkeypatc
     if pl["shots"][i]["type"] == "kling": assert nb in told[i] and own not in told[i], told[i]
     else: assert i not in told                                                                        # moved by code: no clip, no words
     assert SH._clip_shot(pl["shots"], pl["shots"][i]) is pl["shots"][i - 1] and SH._clip_shot(pl["shots"], pl["shots"][i - 1]) is pl["shots"][i - 1]      # whose words a clip of this shot is asked with
+
+
+def test_a_scene_the_plan_does_not_hold_is_still_found_on_the_file(monkeypatch):
+    """The check of the finished file (contract short_scenes) lets a scene's SECOND picture pass (P1) - and never a picture of a scene the plan does not hold: that is one scene too many."""
+    from whatifs import shortab as AB
+    shots = [{"i": 0, "beat": 0, "scene": 0, "src": "picture", "start": 0.0}, {"i": 1, "beat": 0, "scene": 0, "src": "picture", "start": 2.0}]      # scene 1 in two pictures, as the moving opening cuts it
+    shots += [{"i": k + 1, "beat": k, "scene": k, "src": "picture", "start": 4.0 * k} for k in range(1, 8)]
+    pl = {"shots": shots, "scenes": [{"start": 4.0 * k} for k in range(8)], "loop_at": 32.0, "seconds": 34.0}
+    monkeypatch.setattr(AB, "cuts_of", lambda *a, **k: [(float(s["start"]), 40.0) for s in shots[1:]])
+    r = AB.scenes_report("x.mp4", pl, "A"); assert r["problems"] == [] and r["found"] == r["planned"] == 8, r                                                # as planned: nothing to say
+    r = AB.scenes_report("x.mp4", dict(pl, scenes=pl["scenes"][:-1]), "A"); assert any("8 scenes found on the file, the plan holds 7" in x for x in r["problems"]), r      # one scene too many
+    r = AB.scenes_report("x.mp4", dict(pl, scenes=pl["scenes"][:3] + pl["scenes"][4:]), "A"); assert any("an unplanned jump at 12 s inside scene 3" in x for x in r["problems"]), r      # ... in the middle too

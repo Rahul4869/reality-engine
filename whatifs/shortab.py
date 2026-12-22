@@ -1226,7 +1226,9 @@ def scenes_report(path, pl, fmt):
     planned scene change (None without one), `floor` = CUT_MIN - how near the pictures come to the floor (reported, never a limit)."""
     sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
     own = [float(s["start"]) for s in sc]
-    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
+    first = {}                                                         # BATCH 2: where each scene of the shot list begins - only a LATER picture of the same scene is its second one; a picture of a scene the plan does not hold is a scene too many
+    for s in (pl or {}).get("shots") or []: first.setdefault(s.get("beat"), float(s["start"]))
+    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
     raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
     cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
