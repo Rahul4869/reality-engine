@@ -455,6 +455,7 @@ SHORT_SCENES_D = ("PICTURES. One picture a SCENE: the one moment its sentence te
                   "same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in, never with a second person beside him. "
                   "Write him as 'the man'. In every picture of him say where he is, what his BODY does and what his FACE shows, both answering that scene's sentence "
                   "(falling, arms flung out, shocked open mouth): afraid or straining in a danger and never calm in it, amazed at a wonder, relieved only once he is safe. "
+                  "End every picture on where the camera stands, in a few words (seen from slightly below). "
                   "His looks - features, hair, build, clothes - come from his own sheet: never describe them. A scene whose picture has NO person in it - the thing "
                   "itself, close and bright, a cutaway or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a "
                   "picture, no courtroom.\n"
@@ -951,9 +952,11 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
+            from whatifs import looks as LK
+            most = LK.picture_most(clothes=(fixed or {}).get("clothes") or "")      # RFT-1: the room of a picture's words, told where they are written
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
-                 .replace('"picture": "what the scene shows"', '"picture": "what the scene shows; with the man in it, what his body does and his face shows", "move": "that action going on: one motion"')
+                 .replace('"picture": "what the scene shows"', f'"picture": "<= {most} characters, about {most // 7} words: what the scene shows; with the man in it, what his body does and his face shows; where the camera stands", "move": "that action going on: one motion"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)

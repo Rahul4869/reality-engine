@@ -737,7 +737,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     took = False
     if win == 1:
         ch = dict(sc); ch["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; ch["beats"][0]["line"] = new
-        was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
+        was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF", "THE PICTURES"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
         if not [i for i in FMT.rota_free(SEAT.script_issues(ch, fmt, hist)) if i not in was]: sc, took = ch, True      # the desk, 22 Dec: a stronger line is never refused for its kind of opening alone
     try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
     except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
@@ -1127,7 +1127,7 @@ def opt_gates(draft):
     mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
     last = [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine]      # THIRD PR T5 (WS5): the last ten of its own format too, as production
     told = FMT.variety_issues(draft, draft["_fmt"], last)                             # the desk's writing ruling, 22 Dec (fault 1c): advice for a writer's round (NO STAKE, SAME ...) is no gate - one name here refuses the whole rule text (learning._opt_duel)
-    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], last) if i not in told]
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], last) if i not in told and not str(i).startswith("THE PICTURES:")]      # RFT-1: nor is a picture's length (cut and logged, never held)
 
 def opt_judge(a, b, ep):
     """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""

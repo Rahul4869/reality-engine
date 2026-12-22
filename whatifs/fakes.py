@@ -405,6 +405,7 @@ def _short_word(premise):
     return (names or plain or ["world"])[0].lower()
 
 _D_SURPRISES = ((7, 11), (5, 9))      # STAGE 1 D3: the scenes of each form-D script that are its two surprises ("the odd part", "then it goes quiet"; "this is odd", "then it stops pulling")
+_D_CAMERA = (", seen from slightly below", ", seen from the side", ", seen from above")      # RFT-1: every picture ends on where the camera stands
 _D_FIRST = {"plain": ("home", "Your house just got a {w}.", "A {w} hangs over your street."), "if_flip": ("day", "If {w}s visit, your house bends.", "If {w}s hover, your street floats."),
             "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
 
@@ -427,7 +428,7 @@ def _fake_short(prompt):
             ks = list(_D_FIRST); o = opening_of(before[0].split(": ", 1)[-1]) if before else ""; st, *first = _D_FIRST[ks[(ks.index(o) + 1) % len(ks)] if o in ks else "plain"]
             bs[0].update(stake=st, line=g(first[len(before) % len(_SCENES_FAKE[fmt])]))
             return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise),
-                               "beats": [dict(b, **({} if "the man" in b["picture"] else {"figure": False}), **({"surprise": sur[i]} if i in sur else {})) for i, b in enumerate(bs)]})
+                               "beats": [dict(b, picture=b["picture"] + _D_CAMERA[i % len(_D_CAMERA)], **({} if "the man" in b["picture"] else {"figure": False}), **({"surprise": sur[i]} if i in sur else {})) for i, b in enumerate(bs)]})
         if fmt in ("A", "C") and "The title says the premise as ONE plain statement" in str(prompt): title = "You find " + subj + " and it CHANGES everything"      # THE ONE PR: U7's statement arm, as given
         return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
