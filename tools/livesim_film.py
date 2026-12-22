@@ -58,6 +58,14 @@ def hint(method, url, body):
     return out
 
 
+def fits(real, new):
+    """A stand-in must take every value its real function takes: when a branch gave shorts2._closer one more, ten weeks were lived without one film, exit 0 (G3, 22 Dec 2026)."""
+    import inspect
+    ps = inspect.signature(real).parameters.values(); P = inspect.Parameter; pos = [p.name for p in ps if p.kind in (P.POSITIONAL_ONLY, P.POSITIONAL_OR_KEYWORD)]; kw = {p.name: None for p in ps if p.kind == P.KEYWORD_ONLY}
+    try: inspect.signature(new).bind(*pos, **kw)
+    except TypeError as e: raise TypeError(f"the life's stand-in for {real.__module__}.{real.__name__}({', '.join(pos)}) does not take what the real one takes: {e}") from None
+
+
 def install(life, job, clock):
     """Put the notes beside models' doors and the judge's, and the ready film in place of the heavy work. Every other line of the pipeline stays as it is."""
     from whatifs import models as M, filmjudge as FJ
@@ -73,6 +81,7 @@ def install(life, job, clock):
         f.__wrapped__ = real; return f
     mods = [m for n, m in list(sys.modules.items()) if n.split(".")[0] == "whatifs" and m is not None]
     def put(real, new):          # the same function under every name a module took it by
+        fits(real, new)
         for m in mods:
             for k, v in list(vars(m).items()):
                 if v is real: setattr(m, k, new)

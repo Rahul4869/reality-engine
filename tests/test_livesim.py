@@ -65,6 +65,16 @@ def test_a_ref_is_lived_on_its_own_code(tmp_path):
     assert r.stdout.strip() == "the ref True True", r.stdout + r.stderr[-1500:]
 
 
+def test_every_stand_in_takes_what_its_real_function_takes():
+    """G3 (22 Dec 2026): the cuts branch gave shorts2._closer a fifth value; the life's stand-in took four, so every film failed and seventy days ended with exit 0 and 0 made."""
+    code = ("import sys, types; sys.path.insert(0, '.'); from tools import livesim_film as F\n"
+            "try: F.fits(lambda src, out, at, zoom, sec=0.3: 0, lambda src, out, at, zoom: 0)\n"
+            "except TypeError as e: print('NAMED', 'does not take what the real one takes' in str(e))\n"
+            "F.install(types.SimpleNamespace(special={}, kit=None), None, None); print('ALL FIT')\n")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=dict(os.environ, WI_FAKE="1"), capture_output=True, text=True, timeout=120)
+    assert r.stdout.split("\n")[:2] == ["NAMED True", "ALL FIT"], r.stdout + r.stderr[-1500:]
+
+
 def test_the_longest_gap_is_read_from_every_upload():
     """22 Dec 2026: the table's first figure was kept from four days on and read at midnight only (a life with 4.4 days said 0): now every wait counts, to the hour, the last one to the life's end too."""
     from tools import livesim_checks as C

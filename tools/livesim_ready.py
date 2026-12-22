@@ -40,7 +40,7 @@ def install(life, job, clock, put):
         if r is None: return real_c(path, until, **({"strength": True} if strength else {}))
         return [(c, 0.5) if strength else c for c in r[1] if c < until]
     put(SH._assemble, assemble); put(FJ.measures, measures); put(AB.cuts_of, cuts_of)
-    put(SH._sight_still, lambda img, out, s, ep: small(img, out)); put(SH._closer, lambda src, out, at, zoom: small(src, out)); put(SH._reverse, lambda src, out, sec: small(src, out))
+    put(SH._sight_still, lambda img, out, s, ep: small(img, out)); put(SH._closer, lambda src, out, at, zoom, sec=0.3: small(src, out)); put(SH._reverse, lambda src, out, sec: small(src, out))
     put(SH._frame_at, lambda clip, t, out: open(out, "wb").write(life.kit.picture(hashlib.md5(f"{clip}{t}".encode()).hexdigest())) and None); put(SH._loop_diff, lambda path: 0.009); put(SH.regrade, lambda made, shots: {})
     put(ST.small_copy, lambda path, out, seconds=None: shutil.copyfile(path, out))
     CON.FEATURES = [(a, b, (lambda ctx: (CON.PASS, "the ready film of the life (not measured)")) if b == "short_file" and a in PASSED else c, *d) for a, b, c, *d in CON.FEATURES]
