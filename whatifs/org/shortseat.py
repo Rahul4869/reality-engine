@@ -129,8 +129,25 @@ def _wps():
 def hook_words(by=None, wps=None):
     """T2 (job 26): THE one hook number - the words a hook may have to end inside SHORT_HOOK_BY_S at the guide's pace, never above the aim or the gate's limit."""
     by = S("SHORT_HOOK_BY_S", float) if by is None else by; wps = _wps() if wps is None else wps
-    lead = LEAD_S if S("SHORT_BEAT_ON", bool) else HEAD_S
-    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - lead) * wps)))
+    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - _lead()) * wps)))
+
+def _lead(): return LEAD_S if S("SHORT_BEAT_ON", bool) else HEAD_S
+
+HOOK_SPARE_S = 0.15          # RFT-1: left free in the sum below - 40 of the 48 other sentences of the eight measured takes end no later than it says with this
+def hook_seconds(text):
+    """RFT-1 (22 Dec 2026): when a first sentence ends on form D's voice, worked out before that voice is bought: the lead, its syllables at the voice's pace
+    (looks.SYLLABLE_S) and HOOK_SPARE_S. For the writer's rounds; the made voice is still measured by open_report, against the same limit."""
+    from whatifs import looks as LK, tts_gemini as TG
+    return round(_lead() + TG._weight(text) * LK.syllable_s() + HOOK_SPARE_S, 2)
+
+def hook_syllables():
+    """The most syllables of a first sentence that hook_seconds lets end inside SHORT_HOOK_BY_S - the number form D's writer is told."""
+    from whatifs import looks as LK
+    return max(1, int((S("SHORT_HOOK_BY_S", float) + 0.005 - _lead() - HOOK_SPARE_S) / LK.syllable_s()))
+
+def hook_ask(fmt):
+    """The line a writer of ONE new first sentence is given (shorthook.rewrite, shorts2._first_line_contest), whose answer script_issues counts too; "" = a form without form D's voice."""
+    return f"\nTHE NEW SENTENCE HAS at most {hook_syllables()} syllables." if (FMT.SHORTS.get(str(fmt)) or {}).get("figure") else ""
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""
@@ -247,6 +264,9 @@ def script_issues(sc, fmt, last=()):
     out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
     hp = list(o["problems"]); hw = hook_words()
     if o["hook"] and o["hook_words"] > hw: hp.append(f"the hook has {o['hook_words']} words, too many to be said inside {o['hook_by_s']:g} s (at most {hw})")
+    if o["hook"] and (FMT.SHORTS.get(str(fmt)) or {}).get("figure") and hook_seconds(o["hook"]) > o["hook_by_s"]:         # RFT-1: form D, whose voice is its own cell's
+        from whatifs import tts_gemini as TG
+        hp.append(f"the hook has {TG._weight(o['hook'])} syllables, about {hook_seconds(o['hook']):.1f} s on this voice (limit {o['hook_by_s']:g} s: at most {hook_syllables()} syllables)")
     if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {hw} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "

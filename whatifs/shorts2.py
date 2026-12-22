@@ -729,7 +729,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
     try:
         out = M.ask(M.challenger_role(), 'You write ONE new first sentence for the Short below: a different angle that makes a scrolling viewer stop. Do not change the idea. Return JSON only: {"line": "<one sentence>"}',
-                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
+                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines) + SEAT.hook_ask(fmt), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
         new = str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
         if not new or new == lines[0]: return sc
         win, info = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")

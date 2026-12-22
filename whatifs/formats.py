@@ -460,8 +460,8 @@ SHORT_SCENES_D = ("PICTURES. One picture a SCENE: the one moment its sentence te
                   "itself, close and bright, a cutaway or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a "
                   "picture, no courtroom.\n"
                   "MOVE. Each picture is the first frame of a moving clip; the camera holds still. Give every scene a \"move\": the action of ITS picture going on - who or "
-                  "what in it does what, one clause of at most 12 words, ONE physical motion seen within half a second (his legs kick under the parachute: the updraft "
-                  "jerks the man upward) - never a camera move, never a second action, never one the picture has not begun.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D). RFT-1 (22 Dec 2026): his body and face are ordered - five first pictures of a calm man were bought because no word named them
+                  "what in it does what, one clause of at most 12 words, ONE physical motion seen within half a second (picture: the man flung upward under his "
+                  "parachute; move: the updraft jerks the man higher) - never a camera move, never a second action, never one the picture has not begun.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D). RFT-1 (22 Dec 2026): his body and face are ordered - five first pictures of a calm man were bought because no word named them
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -953,6 +953,8 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
             from whatifs import looks as LK
+            from whatifs.org.shortseat import hook_syllables
+            house = house.replace(f"(about {hw} words at the guide's pace)", f"(at most {hook_syllables()} syllables at the guide's pace: short words)")      # RFT-1: seconds are syllables; the words' limit stands before it
             most = LK.picture_most(clothes=(fixed or {}).get("clothes") or "")      # RFT-1: the room of a picture's words, told where they are written
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')

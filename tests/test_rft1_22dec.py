@@ -110,3 +110,71 @@ def test_what_is_cut_is_said_in_the_log_with_the_lost_words(monkeypatch):
     small = {"picture": "the man falling, arms flung out, mouth open, his tent and his bag and his lamp falling beside him, seen from slightly below", "figure": True}
     twice = SH.PICTURE_NOT_SHOWN.format(picture=small["picture"]); assert buy(small, twice) == [] and small["picture"] in sent[0]      # said twice, its first saying cut: nothing is lost
     got = buy(small, twice, light); assert len(got) == 1 and "over the subject" in got[0] and "slightly below" not in got[0], got      # ... and with the light words behind it, their end is
+
+
+# ------------------------------------------------------------------ 3. the seconds of the first sentence, before a voice is bought
+CLOUD = "If you parachute into a thundercloud, you can fall up."
+
+@pytest.fixture
+def live(setting):
+    """The live hook cells (the suite's own setup keeps an older aim)."""
+    for k in ("SHORT_HOOK_WORDS_AIM", "SHORT_HOOK_WORDS_MAX", "SHORT_HOOK_BY_S", "SHORT_BEAT_ON", "SHORT_VOICE_D"): setting(k, core.DEFAULTS[k][0])
+    setting("SHORT_WPS", "3.0"); setting("COLD_WHY", ""); return setting
+
+def _first(sc, line): return dict(sc, beats=[dict(b, line=line) if k == 0 else b for k, b in enumerate(sc["beats"])])
+
+def _hook(sc, fmt="D"): return [x for x in SEAT.script_issues(sc, fmt) if x.startswith("THE HOOK:")]
+
+
+def test_a_first_sentence_of_ten_words_but_too_many_syllables_goes_back_before_the_voice(live):
+    """Its ten words pass the word count; its fifteen syllables end at about 3.6 s on George's voice - found on 22 Dec after the voice was paid."""
+    sc = _script(); assert len(CLOUD.split()) == 10 == SEAT.hook_words() and not _hook(sc)
+    got = _hook(_first(sc, CLOUD)); assert len(got) == 1 and "15 syllables" in got[0] and "at most 14 syllables" in got[0], got
+    assert not _hook(_first(sc, "If you jump into a thundercloud, you can fall up."))                       # the slate's own answer to it
+    assert SHH.free_text(_first(sc, CLOUD), "D", "SHRFT3", []) == [] and SEAT.open_report(_first(sc, CLOUD))["problems"] == []      # a word to the writer: never a hold, the real voice still decides
+    a = json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: A\n")); assert "syllables" not in " ".join(_hook(_first(a, CLOUD), "A"))      # another form speaks with another voice
+
+
+def test_all_five_rows_of_the_slate_end_in_time_at_georges_pace(live):
+    assert LK.voice_pick() == ("voice_el_v4", "George"); rows = SH.launch_slate(); assert len(rows) == 5
+    for r in rows: assert SEAT.hook_seconds(r["first_sentence"]) <= core.S("SHORT_HOOK_BY_S", float), (r["id"], SEAT.hook_seconds(r["first_sentence"]))
+    assert SEAT.hook_seconds(CLOUD) > core.S("SHORT_HOOK_BY_S", float)
+
+
+def test_a_slates_judged_sentence_is_never_sent_back_for_its_syllables(live):
+    issues = SEAT.script_issues(_first(_script(), CLOUD), "D"); assert any(x.startswith("THE HOOK:") for x in issues)
+    assert not any(x.startswith("THE HOOK:") for x in SH._slate_free(issues, {"id": "T1"}))
+
+
+def test_the_pace_follows_the_voice_of_the_cell_and_a_voice_nobody_measured_gets_the_careful_one(live):
+    def most(v): live("SHORT_VOICE_D", v); return SEAT.hook_syllables()
+    assert most("voice_el_v4|George") == 14
+    new = most("voice_el_v4|Nobody"); assert new == most("voice_el_turbo|George") == most("") == 13        # another voice, another model, an empty cell: the slowest sentence of any take
+    assert all(LK.SYLLABLE_S[k] <= LK.SYLLABLE_S_UNMEASURED for k in LK.SYLLABLE_S)
+    for v in LK.SYLLABLE_S: assert v.split("|")[0] in LK.VOICE_KINDS and most(v) >= 13, v
+
+
+def test_the_writer_is_told_the_syllables_the_seat_asks_for(live):
+    d = FMT.short_brief("D", "if_flip"); assert f"at most {SEAT.hook_syllables()} syllables" in d and "words at the guide's pace" not in d
+    live("SHORT_VOICE_D", "voice_el_v4|Nobody"); assert "at most 13 syllables" in FMT.short_brief("D", "if_flip")
+    for f in OTHERS: assert "syllables" not in FMT.short_brief(f) and "words at the guide's pace)" in FMT.short_brief(f), f
+
+
+def test_the_two_other_writers_of_a_first_sentence_are_told_the_syllables_too(live, monkeypatch):
+    """The hook lab's rewrite and the challenger's line are refused by the same count: each is told it, or its paid try is lost."""
+    from whatifs import models as M
+    said = []; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: said.append(system + prompt) or {"line": ""}); monkeypatch.setattr(M, "challenger", lambda *a, **k: True)
+    for fmt, told in (("D", True), ("A", False)):
+        sc = _script() if fmt == "D" else json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: A\n")); said.clear()
+        SHH.rewrite(sc, "SHRFT3", fmt, 5.0); SH._first_line_contest(sc, fmt, [], {"premise": "x"}, "SHRFT3")
+        assert len(said) == 2 and all(("at most 14 syllables" in x) is told for x in said), (fmt, said)
+
+
+def test_the_two_sums_of_the_clock_agree_at_the_edge(live):
+    for v in list(LK.SYLLABLE_S) + ["voice_el_v4|Nobody"]:
+        live("SHORT_VOICE_D", v); n = SEAT.hook_syllables(); by = core.S("SHORT_HOOK_BY_S", float)
+        assert SEAT.hook_seconds("man " * n) <= by < SEAT.hook_seconds("man " * (n + 1)), v
+
+
+def test_a_number_in_digits_is_counted_as_it_is_spoken():
+    assert SEAT.hook_seconds("In 1,000 days you are gone.") > SEAT.hook_seconds("In ten days you are gone.")
