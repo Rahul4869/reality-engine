@@ -89,12 +89,12 @@ def _low_master(ch):
 DEAD = ("KILLED", "DROPPED", "FAILED")      # FACE2 F9: the statuses of a film that never goes out
 
 def _docket():
-    from whatifs import packaging as PK, notify as NT
+    from whatifs import notify as NT
     st = store(); cards = []; two = _two()
     from whatifs.notify import INFORM_KINDS
     for r in (NT.needs(st.rows("Owner_Actions")) if two else st.rows("Owner_Actions")):      # v12 B-OWNER: with the switch on the docket IS "Needs you" (PART 1), of any tier
         if two:
-            if r.get("kind") in ("title_pick", "sheets_review"): continue      # PART 2: the dashboard builds these two cards itself, from Packaging_Tests and Character_Sheets (below)
+            if r.get("kind") in ("title_pick", "sheets_review") and not NT.cards_on(): continue      # PART 2: the dashboard builds these two cards itself, from Packaging_Tests and Character_Sheets (below)
         elif r.get("status") not in ("OPEN", "QUEUED") or r.get("tier") == "fyi" or r.get("kind") in INFORM_KINDS: continue      # v12 V4: what was done for him is not waiting
         btns = json.loads(r.get("buttons") or "[]")
         kind = r.get("kind"); verbs = {}
@@ -112,6 +112,12 @@ def _docket():
                       "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
                       **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
+    return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
+
+def _own_cards(st, two):
+    """The two cards the dashboard builds itself: a film's cover pick, from Packaging_Tests, and a character's portraits, from Character_Sheets."""
+    from whatifs import packaging as PK, notify as NT
+    cards = []
     # title/thumbnail picks still open (before the 2-hour freeze)
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
@@ -416,6 +422,7 @@ def asks_him(r):
     """JOB 23 (the entry rule of "Needs you"): an open row, not settled (not past its lapse), of a kind that is his to decide (never the pipeline's own
     decisions or the desk's memos), that carries a tap that changes something or the one link he must act on."""
     from whatifs import notify as NT, plain as PL
+    if NT.cards_on(): return NT.asks_him(r)                                  # CARDS 1: one rule on every screen
     k = r.get("kind")
     if r.get("status") not in ("OPEN", "QUEUED") or NT.stale(r) or NT.klass(k) == NT.INFORM or k in ("title_pick", "sheets_review"): return False
     if NT.tap_gone(r): return False
@@ -426,6 +433,28 @@ def _need_row(r):
     kind = "merge" if r.get("kind") == "build_ready" else r.get("kind")
     w = PL.words(r)
     return {"id": r["id"], "kind": kind, **w, "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
+
+def recharge_key(r):
+    """The key a provider's balance goes by on both screens: "bal:<its id on the page>", of a "recharge" row or of a balance row."""
+    p = str(r.get("dedupe_key") or "").split("|", 1)[-1]
+    return "bal:" + {"anthropic": "claude"}.get(p, p)
+
+def low_rows():
+    """CARDS 1: each balance that is EMPTY or LOW as a row of "Needs you", shaped as a row of Owner_Actions, so WhatsApp, the 18:00 list and the morning
+    message count what the dashboard shows. It is no row of the Sheet: it is there while the balance is low and leaves with it. Never raises."""
+    from whatifs import plain as PL
+    rows = _section(_balance_rows); out = []
+    for b in rows if isinstance(rows, list) else []:
+        if b.get("state") not in ("EMPTY", "LOW"): continue
+        day = parse_iso(f"{str(b.get('until') or '')[:10]}T00:00:00Z"); said = f"{day.day} {day:%b}" if day else ""      # his words for a day, never its code form
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=said, until_line=_until_line({"until": said}))
+        out.append({"id": "bal:" + b["id"], "created": "", "tier": "week", "kind": "balance_" + b["state"].lower(), "episode_id": "", "text": f"{w['title']}. {w['tap'][:1].upper() + w['tap'][1:]}. {b.get('url') or ''}".strip(),
+                    "buttons": "[]", "default_action": w["leave"], "expires_at": "", "status": "OPEN", "dedupe_key": "bal:" + b["id"], "until": b.get("until") or "", "links": [b["url"]] if b.get("url") else []})
+    return out
+
+def _until_line(b):
+    """What an empty or low balance does if it is left, in his words."""
+    return f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait"
 
 def _needs_list(two):
     """JOB 23 (PART 1): the ONE "Needs you" list - every row `asks_him` lets in, the dashboard's own cover and portrait cards, and a balance that is
@@ -446,7 +475,7 @@ def _needs_list(two):
         if c["kind"] == "sheets": w["title"] = c["title"]
         out.append({"id": c["id"], "kind": c["kind"], **w, "due": c.get("default_at") or "", "created": "", "verbs": c.get("verbs") or {}, "links": [], "card": c})
     for b in bal:
-        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait")
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=_until_line(b))
         out.append({"id": "bal:" + b["id"], "kind": "balance", **w, "due": b.get("until") or "", "created": "", "verbs": {}, "links": [b["url"]] if b.get("url") else [], "fund": b["id"], "state": b["state"]})
     return sorted(out, key=lambda x: (x["rank"], x["due"] or "9999", x["created"]))
 
