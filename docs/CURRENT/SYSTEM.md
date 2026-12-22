@@ -417,7 +417,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Look_Fingerprints | 4 | ts, episode_id, kind, sig |  |
 | Duties | 9 | date, what, where, cells, done, told ... |  |
 | Owner_Verdicts | 17 | ref, kind, title, url, topic, asked ... |  |
-| Scoreboard | 7 | date, subs, hours, shorts_90, src, views_28 ... |  |
+| Scoreboard | 8 | date, subs, hours, shorts_90, src, views_28 ... |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
 | Snapshots | 6 | ts, yt_id, video_key, kind, age_min, views |  |
 | Lifetime | 13 | yt_id, video_key, kind, published, marks, days ... |  |
@@ -833,15 +833,15 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 |---|---|---|---|---|---|---|
 | WA_ON | D0 | bool | - | - | always: it is your own channel to the pipeline | the next complete run |
 | DASH_ON | D0 | bool | - | - | always: it is your own dashboard | the next complete run |
-| STANDARD_MAX_LONG_PER_MONTH | D1 | int | 4 to 8 | 1 | - | the next complete run |
+| STANDARD_MAX_LONG_PER_MONTH | D1 | int | 1 to 8 | 1 | - | the next complete run |
 | PUBLISH_DAYS | D1 | days | - | - | always: it changes the plan you set | the next complete run |
 | VIDEOS_PER_MONTH_EST | D1 | int | 1 to 8 | 1 | always: it changes the plan you set | the next complete run |
 | FORMAT_SHARE_F1 | D1 | int | 0 to 100 | 20 | - | the next complete run |
 | FORMAT_SHARE_F2 | D1 | int | 0 to 100 | 20 | - | the next complete run |
 | FORMAT_SHARE_F3 | D1 | int | 0 to 100 | 20 | - | the next complete run |
 | THINK_BOOST_VARIANTS | D1 | int | 0 to 4 | 2 | - | the next complete run |
-| SHORTS_PER_WEEK | D1 | int | 2 to 4 | 1 | - | the next complete run |
-| SHORTS_PER_MONTH | D1 | int | 8 to 16 | 2 | - | the next complete run |
+| SHORTS_PER_WEEK | D1 | int | 2 to 7 | 1 | - | the next complete run |
+| SHORTS_PER_MONTH | D1 | int | 8 to 27 | 2 | - | the next complete run |
 | MOVING_SHARE_LONG | D1 | int | 20 to 80 | 10 | - | moving_share |
 | DEEP_TRIAL_ON | D1 | bool | - | - | on: it turns one of the month's long videos into a 20-minute trial | the next complete run |
 | CASEFILES_ON | D1 | bool | - | - | on: it publishes a long video no gate has judged | the next complete run |

@@ -1134,6 +1134,12 @@ def learn():
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # YEARS K2: which kind brings 3 times or more per rupee of what counts now (the split of the month reads it: strategy.py)
+        from whatifs import years as YR; YR.lead_keep()
+    except Exception as x: log(f"the lead between Shorts and long videos was not read: {scrub(x)}", "WARN")
+    try:                                                        # YEARS: his one monthly line, kept for his page (no message, no question)
+        from whatifs import years as YR; YR.line_keep()
+    except Exception as x: log(f"the monthly line was not written: {scrub(x)}", "WARN")
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
     except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")

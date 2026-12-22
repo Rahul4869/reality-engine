@@ -50,6 +50,16 @@ def income_days(now=None):
         except (TypeError, ValueError, IndexError): continue
     return sorted(out)
 
+def kinds_90(now=None):
+    """What each kind brought in 90 days: {"short"|"long": {"subs" (gained), "hours", "views" (counted)}}, by the two requests `progress` makes. None = refused."""
+    now = now or now_utc(); d = lambda n: (now - dt.timedelta(days=n)).strftime("%Y-%m-%d"); out = {k: {"subs": 0, "hours": 0.0, "views": 0} for k in ("short", "long")}
+    a, b = _query(d(90), d(0), "estimatedMinutesWatched,subscribersGained,subscribersLost"), _query(d(90), d(0), "engagedViews")
+    if a is None or b is None: return None
+    kind = lambda r: out["short" if str(r[0]).lower() == "shorts" else "long"]
+    for r in a.get("rows") or []: kind(r)["hours"] += float(r[1]) / 60; kind(r)["subs"] += int(float(r[2]))
+    for r in b.get("rows") or []: kind(r)["views"] += int(float(r[1]))
+    return out
+
 def views_28(now=None):
     """The channel's views a day over its last 28 PROCESSED days: ONE request of YouTube Analytics' channel report "User activity ... for
     specific time periods" (dimension day, metric views) - one unit of the Analytics API's own quota ("Each API request that you make counts as

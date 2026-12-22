@@ -1168,7 +1168,7 @@ def _goal():
         {"id": "shorts", "label": "Or: Shorts views, 90 days", "v": last["shorts"], "of": int(bar.get("shorts") or 0), "change_7d": _change_7d(rows, "shorts_90"), "unit": "", "src": "Scoreboard"}]
     return {"name": "YouTube Partner Programme", "deadline": until, "days_left": days, "after": after, "bars": bars,
             "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""), "odds": PROGRAMME_ODDS,
-            "income": income}
+            "income": income, "years": YR.line_read()}
 
 def _life(vid):
     """Desk M1: the plain words on a video's life so far (lifetime.life); "" = not measured yet, or the tab could not be read - the list never falls with it."""

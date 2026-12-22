@@ -21,7 +21,7 @@ def _j(keys, lo, hi, owner="", why="", checks=(), pair=False): return {"kind": "
 # rolled back; a lever without checks is judged by the next complete run of its department. Which department owns a lever: registry.DEPTS.
 LEVERS = {
     "WA_ON": _b("always", "it is your own channel to the pipeline"), "DASH_ON": _b("always", "it is your own dashboard"),
-    "STANDARD_MAX_LONG_PER_MONTH": _n("int", 4, 8, 1),      # v12 V4: Strategy decides inside 4 to 8 and the money (the redesign's 4.4)
+    "STANDARD_MAX_LONG_PER_MONTH": _n("int", 1, 8, 1),      # v12 V4: Strategy decides inside 4 to 8 and the money (the redesign's 4.4); YEARS K2: under 4 only while Shorts lead (rule SLOTS), never under 1
     "PUBLISH_DAYS": {"kind": "days", "owner": "always", "why": PLAN, "checks": ()},
     "VIDEOS_PER_MONTH_EST": _n("int", 1, 8, 1, "always", PLAN),
     "RESEARCH_ON": _b("off", OWNER, ("research",)), "IDEA_MIN_MULTIPLE": _n("float", 2, 20, 2, "down", GATE, ("idea_evidence",)),
@@ -67,7 +67,7 @@ LEVERS = {
     "SOUND_DESIGN_ON": _b("off", GATE, ("music_bed",)), "TTS_ENGINE": _e(("gemini", "kokoro"), (), "", ("designed_voices",)),
     "CONTRACT_OFF": {"kind": "csv", "owner": "always", "why": "it switches a promised check off", "checks": ()},
     "BREAKOUT_HARD_BAR": _n("int", 50, 95, 5, "down", GATE, ("breakout_bar",)), "CRITIQUE_MIN": _n("float", 4, 9, 1, "down", GATE, ("self_review",)),
-    "SHORTS_PER_WEEK": _n("int", 2, 4, 1), "SHORTS_PER_MONTH": _n("int", 8, 16, 2),      # v12 V4: Strategy's (D1) - the fit gate and the cadence's own split bound the money                       # v12 V2c-b: the cadence in weeks (the Shorts Studio)
+    "SHORTS_PER_WEEK": _n("int", 2, 7, 1), "SHORTS_PER_MONTH": _n("int", 8, 27, 2),      # YEARS K2: 7 and 27 (they were 4 and 16; the cell SHORTS_MONTH_TOP holds the top) | v12 V4: Strategy's (D1) - the fit gate and the cadence's own split bound the money                       # v12 V2c-b: the cadence in weeks (the Shorts Studio)
     "SHORTS_BREAKOUT_X": _n("float", 2, 10, 1, "down", COST), "FOLLOWUP_WITHIN_H": _n("int", 24, 96, 24),                          # the double-down line and its clock
     "LADDER_WINDOW_DAYS": _n("int", 14, 60, 7, "", "", ("topic_ladder",)), "LADDER_MIN_ENGAGED": _n("int", 0, 500, 50, "", "", ("topic_ladder",)),   # v12 V2c-b: the promote rule (Growth and Learning)
     "OPENING_FIT": _e(("auto", "fill", "whole"), (), "", ("opening_shown",)), "OPENING_ENLARGE_MAX": _n("float", 1, 3, 0.5, "up", GATE, ("opening_shown",)),   # v12 V2c-b2b: the opening window (Visual Production); wider = softer

@@ -1019,6 +1019,7 @@ function goalPart() {
       ${bars.map(meter).join("")}${fallback}
       ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}${g.odds ? `<p class="small muted" style="margin-top:12px">${esc(g.odds)}</p>` : ""}${measuresPart()}
       <p class="small" style="margin-top:16px">${income}</p>
+      ${g.years ? `<p class="small muted" style="margin-top:12px">${esc(g.years)}</p>` : ""}
     </div></div>`;
 }
 function measuresPart() {      /* PART O O4: his two measures, one line each (absent with MEASURES_ON FALSE) */

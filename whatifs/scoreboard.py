@@ -43,6 +43,12 @@ def read(now=None):
     except Exception as e: log(f"scoreboard: the channel's views were not read: {scrub(e)[:120]}", "WARN"); views = None
     return {"subs": _subs(), "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
 
+def _phase(now=None):
+    """YEARS K2: the day's goal in one word - BARS until income is read two months running, then EARNING (years.phase); "" when it cannot be read."""
+    from whatifs import years as YR
+    try: return YR.phase(now)
+    except Exception as e: log(f"scoreboard: the phase was not read: {scrub(e)[:120]}", "WARN"); return ""
+
 def keep(now=None):
     """One row for the UTC date (a second call on that date changes nothing). Called every day by the daily learning job (manage.learn)."""
     if not on(): return None
@@ -52,7 +58,7 @@ def keep(now=None):
     if r is None: return None      # v12 B8 (MISS 204): no row - the line keeps yesterday's number
     v = r.get("views")
     row = {"date": day, "subs": "" if r["subs"] is None else r["subs"], "hours": r["hours"], "shorts_90": r["shorts_90"], "src": SRC,
-           "views_28": "" if not v else v["total"], "views_days": "" if not v else json.dumps(v["days"], separators=(",", ":"))}
+           "views_28": "" if not v else v["total"], "views_days": "" if not v else json.dumps(v["days"], separators=(",", ":")), "phase": _phase(now)}
     st.append("Scoreboard", [row]); return row
 
 def _bars():

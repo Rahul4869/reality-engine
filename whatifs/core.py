@@ -202,7 +202,7 @@ TABS = {
  "Owner_Verdicts":  ["ref", "kind", "title", "url", "topic", "asked", "verdict", "text", "maker_line", "seen", "via", "floor", "agree", "action_id", "line_seen", "line_used", "told"],
  # v12 V4 (the scoreboard, whatifs/scoreboard.py): one row per UTC date - the Partner Program's own numbers as read that day (subscribers, the long
  # watch hours counted at SCOREBOARD_ELIGIBLE_PCT, the Shorts views of 90 days); written by scoreboard.keep alone, never updated or removed
- "Scoreboard":      ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days"],
+ "Scoreboard":      ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days", "phase"],      # YEARS K2: + phase (BARS or EARNING: years.phase) AT THE END;
  "Docket":          ["id", "kind", "ref", "claim", "metric", "direction", "reading", "min_n", "filed", "due", "extended", "verdict", "heard", "n", "value", "base", "why", "moved", "tries"],      # v12 B8: the learning loop's cases - filed before their numbers, heard once on their day
  "Snapshots":       ["ts", "yt_id", "video_key", "kind", "age_min", "views"],      # v12 B8 step 9 (miss 310): breakout.monitor writes a video's TRUE age in minutes and its public views at every tick under 48 h; learning.early reads it
  "Lifetime":        ["yt_id", "video_key", "kind", "published", "marks", "days", "sources", "covered", "best", "state", "verdict", "read_at", "closed"],      # desk M1 (22 Dec 2026): one row a video - its public views at widening ages, its daily series and sources, its verdict (lifetime.tick writes, lifetime.life reads)
@@ -858,6 +858,13 @@ DEFAULTS = {
  # v9.4a (K124): budget modes, protected core, earmark, growth allowance
  "BUDGET_MODE": ("standard", "v9.4a: standard | runway (owner's tap: email link 'MODE RUNWAY' / dashboard) | growth (set by itself when revenue exists, GROWTH_AUTO_ON)"),
  "GROWTH_AUTO_ON": ("TRUE", "v9.4a: Growth mode switches on by itself in a month after revenue was logged"),
+ "NICHE_LINES_ON": ("TRUE", "YEARS (22 Dec 2026): the two lines of a Short's 48-hour step (900 tested, 1,500 passed) follow the pile-up where the niche's own Shorts stop, when 20 or more of them stand in it (tab Niche_Shorts, the niche tracker) [FALSE = the typed lines]"),
+ "SHORTS_MONTH_TOP": ("27", "YEARS K2 (22 Dec 2026): the most Shorts a month rule SPLIT may plan, 2 more at a step while the money pays them with their motion in full (it was 16, typed); a week follows, at most one Short a day. While the push runs 16 holds: its month's count is the push's own"),
+ "LEAD_MIN_X": ("3", "YEARS K2: a kind (Shorts or long videos) leads when it brings this many times more per rupee than the other, over 90 days of the channel's own numbers: subscribers, or progress on the nearer road into the Partner Programme; income once it is read two months running. A smaller gap is chance at our counts"),
+ "LEAD_MIN_SHORTS": ("8", "YEARS K2: measured Shorts of the last 90 days needed before the two kinds are compared"),
+ "LEAD_MIN_LONG": ("3", "YEARS K2: long videos measured to the end in the last 90 days needed before the two kinds are compared"),
+ "YEARS_LINE": ("", "auto: YEARS (22 Dec 2026) - the one monthly line under your goal on the dashboard, written anew each day by the learning job (years.line_keep): where the channel stands, what it earned and spent, what this month makes and why; it asks nothing"),
+ "LEAD_READ": ("", "auto - the day's reading of which kind leads, and why (years.lead_keep); older than a week it leads nothing"),
  "INCOME_READ_ON": ("TRUE", "YEARS K1 (22 Dec 2026): from the 5th of a month the channel's income of the month before is read from YouTube Analytics (its own estimate, in rupees, by Shorts and long videos) onto tab Revenue_Log; it changes no plan and no money [FALSE = only what you type]"),
  "GROWTH_BY_INCOME_ON": ("FALSE", "YEARS F1 (22 Dec 2026): FALSE = income never switches Growth on, in no money state: one row of Rs 40 planned 13 long videos on money made for 4 [TRUE = the v9.4a rule: GROWTH_AUTO_ON acts in the month after a revenue row]"),
  "BUDGET_MODE_TAPPED": ("FALSE", "REST W2 (the desk's ruling, 13 Dec 2026): TRUE after his tap on Runway or Standard - GROWTH_AUTO_ON never moves a mode he tapped; his tap on Growth sets it FALSE (the mode follows the revenue again)"),

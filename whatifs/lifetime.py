@@ -14,6 +14,8 @@ READS_TICK = 6                                    # videos read in one tick (two
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
 LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
 STEP_TESTED, STEP_PASSED = 900, 1500              # JOB 56: a Short's public views at 48 hours - under 900 it did not get YouTube's full first test, from 1,500 it passed it
+NICHE_TAB, NICHE_ENDS, NICHE_MIN = "Niche_Shorts", ("v20", "v14", "v10"), 20      # YEARS (the desk's missing point 2): the niche tracker's rows - a Short's views at day 10, 14 or 20 are where it stopped; under 20 in the pile nothing is learned
+_LINES = {}                                       # {day: (tested, passed)}: read once a day in a process
 STEP_WORDS = {1: "did not get the full first test", 2: "tested, not passed", 3: "passed"}
 
 def _js(v):
@@ -76,9 +78,28 @@ def verdict(days, covered, line, public=None):
     if not days and (public is None or public >= line): return "early", "Too early to say: YouTube gives no daily numbers for it yet"
     return "none", f"Never got a first push in its first {covered} days " + (f"(best day {best:,} views)" if days else f"({public:,} views in all)")
 
+def lines():
+    """(tested, passed): the views at which YouTube's first test leaves a Short standing, and those from which it has passed it. STEP_TESTED and STEP_PASSED, unless the
+    niche's own Shorts say otherwise (cell NICHE_LINES_ON): the pile-up of their last counts from day 10 on - the stretch as wide as 900 to 1,500 that holds the most of
+    them, NICHE_MIN or more, half as many again as the stretch under it and the one over it. A pile whose foot is under half or over double the typed line is taken for a
+    fault of the reading. Without the tracker's tab, without a pile, or with a read that fails: the typed ones."""
+    typed = (STEP_TESTED, STEP_PASSED)
+    if NICHE_TAB not in core.TABS or not S("NICHE_LINES_ON", bool): return typed
+    day = f"{now_utc():%Y-%m-%d}"
+    if day in _LINES: return _LINES[day]
+    try: ends = sorted(v for v in (next((_n(r.get(k)) for k in NICHE_ENDS if str(r.get(k) or "").strip()), 0.0) for r in store().rows(NICHE_TAB) if r.get("kind") == "short") if v > 0)
+    except Exception as e: log(f"lifetime: the niche's own lines were not read, the typed ones stand: {scrub(e)[:100]}", "WARN"); return typed
+    w = STEP_PASSED / STEP_TESTED; best = (0, typed)
+    def held(a, b): return sum(1 for v in ends if a <= v < b)
+    for foot in ends:
+        if not STEP_TESTED / 2 <= foot <= STEP_TESTED * 2: continue
+        n = held(foot, foot * w)
+        if n >= NICHE_MIN and n > best[0] and n >= 1.5 * max(held(foot / w, foot), held(foot * w, foot * w * w)): a = int(foot // 50) * 50; best = (n, (a, round(a * w / 50) * 50))
+    _LINES.clear(); _LINES[day] = best[1]; return best[1]
+
 def step(marks, days, covered, age, kind="short"):
     """JOB 56: {step, views, from, words} of a Short read at 48 hours - 1 under STEP_TESTED, 2 from STEP_TESTED to under STEP_PASSED, 3 at STEP_PASSED or
-    more. `marks` = the row's own {"2": [age, views], ...}; `days` = [[day, views, ...]] (a day left out had none); `covered` = days processed; `age` = days
+    more (YEARS: the two lines as `lines` reads them). `marks` = the row's own {"2": [age, views], ...}; `days` = [[day, views, ...]] (a day left out had none); `covered` = days processed; `age` = days
     old. From the day-2 mark; when that mark was lost (the video is 3 days old or a later mark exists, and none was taken) from its daily views of days 0
     and 1, said in its words; empty until the mark is ripe, and never guessed (a lost mark whose first two days are not both read stays empty)."""
     out = {"step": "", "views": "", "from": "", "words": ""}
@@ -87,7 +108,7 @@ def step(marks, days, covered, age, kind="short"):
     if m and m[1] is not None: v, frm = int(m[1]), "mark"
     elif (age >= 3 or any(int(k) > 2 for k in (marks or {}))) and covered >= 2: v, frm = int(sum(d[1] for d in days or [] if 0 <= int(d[0]) <= 1)), "daily"
     else: return out
-    n = 1 if v < STEP_TESTED else 2 if v < STEP_PASSED else 3
+    tested, passed = lines(); n = 1 if v < tested else 2 if v < passed else 3
     said = f"48 hours: step {n} of 3, {STEP_WORDS[n]} ({v:,} views" + ("; its 48-hour mark was missed, so this is from its daily views of days 0 and 1" if frm == "daily" else "") + ")"
     return {"step": n, "views": v, "from": frm, "words": said}
 

@@ -60,10 +60,37 @@ METRIC_WORDS = {"shorts_engaged_90d": "the Shorts views that count in 90 days", 
 BOARD_WORDS = {"shorts": "the Shorts views that count", "hours": "the long watch hours", "subs": "subscribers"}
 
 # ------------------------------------------------------------------ the rules (a rule is a row; a later batch adds a row)
+LEAD_STEP_D = 30            # YEARS K2: the kind that leads takes at most one step in so many days (2 Shorts, or 1 long video)
+SHORTS_LEAST, LONG_LEAST = 8, 1      # and never takes the other kind under these
+
+def _shorts_top(now):
+    """YEARS K2: the most Shorts a month a rule may plan - the cell SHORTS_MONTH_TOP; 16, as before it, while his push runs (its month's count is the push's own)."""
+    from whatifs import push as PU
+    return min(16, S("SHORTS_MONTH_TOP", int)) if PU.on(now) else S("SHORTS_MONTH_TOP", int)
+
+def _lead(now):
+    """YEARS K2: (the kind that leads, "short" | "long" | "", the day's reason, may it take its step now?) from the day's reading (years.lead_keep)."""
+    from whatifs import years as YR
+    r = YR.lead_read(now); lim = now - dt.timedelta(days=LEAD_STEP_D)
+    return r.get("kind") or "", str(r.get("why") or ""), not any(_js(x.get("numbers"), {}).get("lead") and x["state"] not in TAKEN_BACK and (parse_iso(x.get("ts")) or now) > lim for x in _rows())
+
+def _room_for_two(L, m, now):
+    """YEARS K2: would a WHOLE month of m + 2 Shorts beside L long videos be paid without taking a moving clip from any of them (governor.month_whole)?"""
+    from whatifs import governor as G
+    a, b = G.month_whole(L, m, now), G.month_whole(L, m + 2, now)
+    return b["fits"] and (b["clips"] is None or b["clips"] >= a["clips"])
+
 def _slots_target(now):
     """RULE SLOTS (issue 2): the most long videos the calendar and the money hold - the largest n with 4 <= n <= min(8, the month's slots) whose month
-    fits with the Shorts cell as it stands, else 4."""
+    fits with the Shorts cell as it stands, else 4. YEARS K2: while Shorts lead and stand under their top for want of money, one long video is given back at
+    a step (never under 1, never while their door is shut: then their money is the Shorts' already) and none is added."""
     from whatifs import governor as G
+    kind, lw, free = _lead(now)
+    if kind == "short" and not G._long_shut():
+        L, m = int(float(_cell("STANDARD_MAX_LONG_PER_MONTH") or 4)), S("SHORTS_PER_MONTH", int)
+        if m + 2 <= _shorts_top(now):
+            give = free and L - 1 >= LONG_LEAST and not _room_for_two(L, m, now); t = L - 1 if give else L
+            return {"STANDARD_MAX_LONG_PER_MONTH": {"target": t, "why": f"{lw}, and the money does not pay two more of them beside {L} long videos", "numbers": {"shorts": m, **({"lead": "short"} if give else {})}, "evidence": "ok", "count": ""}}
     sh = S("SHORTS_PER_MONTH", int); top = min(8, G.slots(now)); fits = {}
     for n in range(4, top + 1): fits[n] = G.month_fit(n, sh, now=now)
     ok = [n for n, f in fits.items() if f["fits"]]; t = max(ok) if ok else 4
@@ -244,27 +271,40 @@ def risk_row(now=None, st=None):
     st.append(TAB, [row]); return row
 
 def _split_target(now):
-    """RULE SPLIT: RAISE the month by one step (to 16) while the risk line is not 'worse' AND the raised plan still pays the motion the lever asks
-    (MOTION FIRST); LOWER by one step (not under 8) only after STRATEGY_WINDOW_END on two 'worse' readings 28 days apart whose windows began after the
-    last SPLIT decision was applied. The week follows the month; the cell that binds moves first."""
+    """RULE SPLIT: RAISE the month by one step (to _shorts_top) while the risk line is not 'worse' AND the raised plan still pays the motion the lever asks
+    (MOTION FIRST: a Short is priced with the clips it has now); LOWER by one step (not under 8) only after STRATEGY_WINDOW_END on two 'worse' readings 28 days
+    apart whose windows began after the last SPLIT decision was applied. The week follows the month; the cell that binds moves first. YEARS K2: it is raised
+    only when a whole month of the new count costs no Short a clip (_room_for_two); and two steps back more: (1) long videos lead and one of theirs waits for money:
+    2 Shorts are given back (_lead) and none is added; (2) above the old 16 a whole month leaves each Short under push.JAN_MORE_CLIPS clips after its opening's
+    (the desk's own line for a higher count): 2 are given back."""
     from whatifs import governor as G
     rows = _rows(); m, w = int(float(_cell("SHORTS_PER_MONTH") or 12)), int(float(_cell("SHORTS_PER_WEEK") or 3))
     days = calendar.monthrange(now.year, now.month)[1]; L = G.max_long_videos(); risk = sorted([r for r in rows if r.get("rule") == "RISK"], key=lambda r: r["ts"])
     tgt, why = m, f"the month stays at {m} Shorts"
     last_risk = risk[-1]["new"] if risk else "unknown"
     mf = G.moving_floor(); f2 = G.month_fit(L, m + 2, now=now); motion = f2["long_left"] * S("BUDGET_SAFETY_MARGIN", float) * mf["inr_s"] * (mf["living_target_s"] - mf["living_s"])
-    if m + 2 <= 16 and last_risk != "worse" and f2["fits"] and f2["free_inr"] >= motion:
+    kind, lw, free = _lead(now); lead = ""; here = G.month_whole(L, m, now)
+    def costs(b): return not b["fits"] or (b["clips"] is not None and b["clips"] < here["clips"])
+    waits = kind == "long" and not G._long_shut() and (not here["fits"] or (L < min(8, G.slots(now)) and costs(G.month_whole(L + 1, m, now))))
+    from whatifs import push as PU
+    clips = here["clips"] if m > 16 and not PU.on(now) else None; need = max(1, S("SHORT_OPEN_FLOOR", int)) + PU.JAN_MORE_CLIPS
+    if waits:
+        if free and m - 2 >= SHORTS_LEAST: tgt, why, lead = m - 2, f"{lw}, and a long video waits for the month's money", "long"
+        else: why = f"the month stays at {m} Shorts: {lw}, and a long video waits for the month's money"
+    elif clips is not None and clips < need:
+        tgt, why = m - 2, f"at {m} the month's money gives each Short {clips} moving clips, and {need} are wanted"
+    elif m + 2 <= _shorts_top(now) and last_risk != "worse" and f2["fits"] and f2["free_inr"] >= motion and _room_for_two(L, m, now):
         tgt, why = m + 2, (f"the money pays {m + 2} Shorts after the long videos' moving seconds in full (Rs {f2['free_inr']:.0f} free, Rs {motion:.0f} for motion first)"
-                           + ("; at four a week the Shorts come on four days running, then three quiet days" if min(4, max(2, math.ceil((m + 2) / 4))) == 4 else ""))
+                           + ("; at four a week the Shorts come on four days running, then three quiet days" if min(7, max(2, math.ceil((m + 2) / 4))) == 4 else ""))
     elif now.strftime("%Y-%m-%d") > str(S("STRATEGY_WINDOW_END") or "") and m - 2 >= 8:
         applied = [r for r in rows if r.get("rule") == "SPLIT" and r["state"] in ("applied", "verified")]
         since = max((parse_iso(r["ts"]) for r in applied), default=None)
         worse = [r for r in risk if r["new"] == "worse" and (since is None or parse_iso(r["ts"]) - dt.timedelta(days=S("RISK_WINDOW_DAYS", int)) >= since)]
         if len(worse) >= 2 and parse_iso(worse[-1]["ts"]) - parse_iso(worse[0]["ts"]) >= dt.timedelta(days=28):
             tgt, why = m - 2, f"two 'worse' readings 28 days apart: {worse[-1]['why']}"
-    wt = min(4, max(2, math.ceil(tgt / 4)))
+    wt = min(7, max(2, math.ceil(tgt / 4)))                                # YEARS K2: it was 4; 7 = one a day (the cadence spaces them a day apart)
     wait = "SHORTS_PER_WEEK" if (w * days // 7 < tgt and wt != w) else ""      # the cell that binds moves first: the month WAITS for the week (V4's finish C12)
-    nums = {"risk": last_risk, "free_inr": f2["free_inr"], "motion_inr": round(motion, 0)}
+    nums = {"risk": last_risk, "free_inr": f2["free_inr"], "motion_inr": round(motion, 0), **({"lead": lead} if lead else {})}
     return {"SHORTS_PER_MONTH": {"target": str(tgt), "why": why, "numbers": nums, "evidence": "ok", "count": "", "wait": wait},
             "SHORTS_PER_WEEK": {"target": str(wt), "why": why, "numbers": nums, "evidence": "ok", "count": ""}}
 

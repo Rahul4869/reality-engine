@@ -190,7 +190,8 @@ def rank(cands, min_engaged=None):
     its multiple of the channel's median. (2) 'measured': the lowest sum of ranks over engaged views, share watched, subscribers per engaged view and
     shares per engaged view (the two rates by their Wilson lower bound). THIN EVIDENCE - a Short under LADDER_MIN_ENGAGED engaged views, or under
     THIN_OF_BEST of the pool's best - comes after every other Short and says so: the Wilson bound shrinks a rate from few viewers, it cannot make
-    2 of 20 lose to 30 of 2,000 by itself. (3) 'public': public views at the 48-hour mark. Engaged views divided by views is never ranked on: a
+    2 of 20 lose to 30 of 2,000 by itself. YEARS K2: inside 'measured' a Short that passed YouTube's first test (its views at 48 hours at or over lifetime.lines, 1,500
+    typed) comes before every Short that did not: that count is what tells a wanted subject. (3) 'public': public views at the 48-hour mark. Engaged views divided by views is never ranked on: a
     replay of a looping Short is a view and never an engaged view."""
     lo = S("LADDER_MIN_ENGAGED", int) if min_engaged is None else min_engaged
     win = sorted((r for r in cands if _n(r.get("multiple")) > 0), key=lambda r: -_n(r.get("multiple")))
@@ -203,7 +204,10 @@ def rank(cands, min_engaged=None):
                 out.append((r, f"{int(_n(r.get('engaged')))} engaged views, {_n(r.get('watched')):.0f}% watched, "      # TOOLS PART B W6: its numbers in words, never "rank sum 5 over 4 measures among 2"
                                f"{int(_n(r.get('subs')))} subscribers, {int(_n(r.get('shares')))} shares in {int(_n(r.get('days')))} days"
                                + (f"; THIN EVIDENCE (under {lo:.0f} engaged views)" if thin else "")))
-        return "measured", out
+        from whatifs import lifetime as LIFE
+        line = LIFE.lines()[1]; passed = [_n(r.get("v48")) >= line for r, _w in out]
+        out = [(r, w + (f"; {int(_n(r.get('v48'))):,} views at 48 hours: over the {line:,} of a passed first test" if p else "")) for (r, w), p in zip(out, passed)]
+        return "measured", [x for x, p in zip(out, passed) if p] + [x for x, p in zip(out, passed) if not p]
     pub = sorted((r for r in cands if r.get("evidence") == "public"), key=lambda r: -_n(r.get("v48")))
     if pub: return "public", [(r, f"public views only (the true numbers are not processed yet): {int(_n(r.get('v48')))} at the 48-hour mark") for r in pub]
     return "", []

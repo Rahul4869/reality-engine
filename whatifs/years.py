@@ -1,7 +1,7 @@
 """The years: what the channel reads and decides by itself once a month - its own income, the phase it is in, the kind that leads, his one line. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt
-from whatifs.core import S, log, store, now_utc, scrub
+import datetime as dt, json, math
+from whatifs.core import S, log, store, now_utc, parse_iso, set_setting
 from whatifs import governor as G
 
 # ---------------------------------------------------------------- the income (K1): YouTube's own estimate, one row a kind and month; it moves no mode, no count and no money
@@ -84,3 +84,129 @@ def newest_income():
     """The newest month with money on it: {"month", "inr", "est"} (est = our row, YouTube's estimate); None = nothing was ever earned."""
     ms = sorted({r["month"] for r in _rows() if r["month"] and G.money_num(r.get("inr_received")) > 0})
     return {"month": ms[-1], "inr": total(ms[-1]), "est": any(_ours(r) and G.money_num(r.get("inr_received")) > 0 for r in _rows(ms[-1]))} if ms else None
+
+# ---------------------------------------------------------------- the phase and the kind that leads (K2): one reading a day, from the channel's own numbers only
+READ_KEEP_D = 7                    # an older reading leads nothing: a week without an answer is no evidence
+LEAD_DAYS = 90                     # what a kind brought and what it cost, over the same days
+LEAD_MIN_SUBS = 10                 # fewer new subscribers than this from the better kind: a gap of three times is chance (10 against 3 at the same money: about 1 in 20)
+UNIT_WORDS = {"subs": "new subscribers", "road": "progress on the nearer of watch hours and Shorts views", "income": "income"}
+
+def phase(now=None):
+    """BARS until income is read two months running, then EARNING; when the income stops it is the bars again. The month before is asked for from the 5th: until its row is there the two months before it count."""
+    now = now or now_utc(); a, b, c = ((total(back(now, n)) or 0) > 0 for n in (1, 2, 3))
+    return "EARNING" if (a and b) or (b and c and earned(back(now)) is None) else "BARS"
+
+def _spent(ids, since, until=None):
+    """The rupees of Cost_Log booked on these films between two times (what a kind cost)."""
+    out = 0.0
+    for r in store().rows("Cost_Log"):
+        t = parse_iso(r.get("ts"))
+        if r.get("basis") != "summary" and str(r.get("episode_id") or "") in ids and t and since <= t and (until is None or t < until): out += G.money_num(r.get("inr"))
+    return out
+
+def furthest(now=None):
+    """(the bar that is furthest away: "subs" or "road", its gate, days) at the newest Scoreboard reading - subscribers, or the nearer of watch hours and Shorts views -
+    of the first tier until it is met, then of the full gate. ("", None, None) with no reading or both met. A bar not reached at this pace is the furthest; of two
+    such the one with the smaller share done."""
+    from whatifs import scoreboard as SB
+    rows = SB._rows()
+    if not rows or SB._num(rows[-1].get("subs"), int) is None: return "", None, None
+    r = rows[-1]; bar = next((b for b in (SB.first_bar(now), SB.bars(now)) if b and not SB.met(r, b)), None)
+    if bar is None: return "", None, None
+    def days(key, cast, need):
+        v, p = SB._num(r.get(key), cast) or 0, SB._pace(rows, key, cast)
+        return (0 if v >= need else math.inf if not p or p <= 0 else math.ceil((need - v) / p)), v / max(1, need)
+    subs = days("subs", int, int(bar["subs"])); road = min(days("hours", float, int(bar["hours"])), days("shorts_90", int, int(bar["shorts"])), key=lambda x: (x[0], -x[1]))
+    u = "subs" if (subs[0], -subs[1]) >= (road[0], -road[1]) else "road"; d = subs[0] if u == "subs" else road[0]
+    return u, bar, (None if d == math.inf else d)
+
+def lead_keep(now=None):
+    """Once a day (the learning job): which kind brings LEAD_MIN_X times or more per rupee of what counts now - BARS: the furthest bar, each kind by its own share of it;
+    EARNING: income. Kept in the cell LEAD_READ; the split of the month (strategy.py) reads it. Too few ripe films, or a gap under the line: nobody leads. None = YouTube
+    refused: the last reading stands for READ_KEEP_D days."""
+    from whatifs import ypp as YPP
+    from whatifs.org import strategy as STR
+    now = now or now_utc(); ph = phase(now); since = now - dt.timedelta(days=LEAD_DAYS); st = store()
+    ids = {"short": {str(r.get("id")) for r in st.rows("Specials") if r.get("kind") == "short"}, "long": {str(e.get("episode_id")) for e in st.rows("Episodes")}}
+    ripe = {"short": sum(1 for _a, t, _v in STR.short_items(st) if t >= since), "long": sum(1 for _a, _t, _v, at in STR.long_items(st) if at and at >= since)}
+    out = {"day": f"{now:%Y-%m-%d}", "phase": ph, "unit": "", "kind": "", "x": None, "why": "", "days": None}
+    if ph == "EARNING":
+        unit = "income"; ms = [m for m in (back(now, n) for n in (1, 2, 3, 4)) if earned(m)][:3]
+        got = {k: sum((earned(m) or {}).get(k, 0.0) for m in ms) for k in ("short", "long")}
+        spent = {k: sum(_spent(ids[k], T0, T1) for T0, T1 in ((_first(m), _first(back(_first(m), -1))) for m in ms)) for k in got}
+    else:
+        unit, bar, out["days"] = furthest(now); spent = {k: _spent(ids[k], since) for k in ids}; got = {}
+        if unit:
+            k90 = YPP.kinds_90(now)
+            if k90 is None: return None
+            got = ({k: float(v["subs"]) for k, v in k90.items()} if unit == "subs" else
+                   {"short": k90["short"]["views"] / max(1, int(bar["shorts"])), "long": k90["long"]["hours"] / max(1.0, int(bar["hours"]) * LEAD_DAYS / 365)})
+    out["unit"] = unit; few = [f"{ripe[k]} {k}" for k, need in (("short", S("LEAD_MIN_SHORTS", int)), ("long", S("LEAD_MIN_LONG", int))) if ripe[k] < need]
+    if not unit: out["why"] = "no bar is open and no income is read yet"
+    elif few: out["why"] = f"too few measured films to compare ({' and '.join(few)} in {LEAD_DAYS} days)"
+    elif min(spent.values()) <= 0: out["why"] = "what a kind cost is not known"
+    else:
+        per = {k: got[k] / spent[k] for k in got}; hi = max(per, key=per.get); lo = "long" if hi == "short" else "short"
+        x = math.inf if per[lo] <= 0 < per[hi] else (per[hi] / per[lo] if per[lo] > 0 else 1.0); thin = unit == "subs" and got[hi] < LEAD_MIN_SUBS
+        out["x"] = round(min(x, 99.0), 1); word = {"short": "Shorts bring", "long": "long videos bring"}[hi]
+        if x >= S("LEAD_MIN_X", float) and not thin: out["kind"] = hi; out["why"] = f"{word} {'more than 99' if x > 99 else format(out['x'], 'g')} times the {UNIT_WORDS[unit]} per rupee over {LEAD_DAYS} days"
+        else: out["why"] = "neither kind brings " + format(S("LEAD_MIN_X", float), "g") + f" times the {UNIT_WORDS[unit]} per rupee" + (" on enough of them" if thin else "")
+    set_setting("LEAD_READ", json.dumps(out)); return out
+
+def _first(month): return dt.datetime(int(month[:4]), int(month[5:7]), 1, tzinfo=dt.timezone.utc)
+
+def lead_read(now=None):
+    """The kept reading ({} without one, or when it is older than READ_KEEP_D days)."""
+    now = now or now_utc()
+    try: r = json.loads(S("LEAD_READ") or "{}"); age = (now.date() - dt.date.fromisoformat(str(r["day"]))).days
+    except (ValueError, TypeError, KeyError): return {}
+    return r if isinstance(r, dict) and 0 <= age <= READ_KEEP_D else {}
+
+def lead(now=None): return lead_read(now).get("kind") or ""
+
+# ---------------------------------------------------------------- his one line (section 9 of the design): words of what is read above; no message, no card, no question
+def _spent_in(month): return sum(G.money_num(r.get("inr")) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts") or "").startswith(month))
+
+def _covered():
+    """The first month that covered all of his money for everything (allin.TOTAL), else the first that covered the pipeline's part of it (allin.ALL_IN) - told once it has happened."""
+    from whatifs import allin as AI
+    ms = sorted({r["month"] for r in _rows() if r["month"]})
+    for need, words in ((AI.TOTAL, "all of the Rs {:,}"), (int(AI.ALL_IN), "the pipeline's Rs {:,}")):
+        m = next((m for m in ms if (total(m) or 0) >= need), None)
+        if m: return f"{name(m)} was the first month that covered {words.format(need)}."
+    return ""
+
+def _from_shorts():
+    """The share of the long videos' views that came from the Shorts feed, over their newest readings ("" = not read). No rule hangs on it."""
+    st = store(); ids = {str(e.get("episode_id")) for e in st.rows("Episodes")}; got = {}
+    for r in st.rows("Analytics"):
+        if str(r.get("episode_id")) in ids and str(r.get("from_shorts") if r.get("from_shorts") is not None else "").strip(): got[str(r["episode_id"])] = (G.money_num(r["from_shorts"]), G.money_num(r.get("views")))
+    v = sum(x[1] for x in got.values()); return f"{100 * sum(x[0] for x in got.values()) / v:.0f}% of the long videos' views came from the Shorts feed." if v > 0 else ""
+
+def subjects():
+    """How many different subjects the Shorts made so far have used."""
+    from whatifs import shorts2 as SH
+    return len({" ".join(str(r.get("premise") or "").lower().split()) for r in store().rows("Specials") if r.get("kind") == "short" and SH._made(r)} - {""})
+
+def line(now=None):
+    """The month in one paragraph: the phase, the furthest bar, the month before's income and spend, what this month makes and why, what the income watch saw."""
+    from whatifs import push as PU, formats as FMT
+    now = now or now_utc(); r = lead_read(now); m1 = back(now); e = earned(m1); out = []
+    out.append(f"{now:%B %Y}: " + ("earning." if phase(now) == "EARNING" else "working toward the Partner Programme."))
+    if r.get("phase") == "BARS" and r.get("unit"):
+        bar = {"subs": "subscribers", "road": "watch hours or Shorts views"}[r["unit"]]
+        out.append(f"The furthest bar is {bar}: " + ("not in reach at this pace." if r.get("days") is None else f"about {int(r['days']):,} days at this pace."))
+    out.append(f"In {name(m1)} " + (f"Rs {sum(e.values()):,.0f} was earned" + (" " + MARK if any(_ours(x) for x in _rows(m1)) else "") if e else "nothing was read as earned") + f" and Rs {_spent_in(m1):,.0f} was spent.")
+    n = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(0, S("SHORTS_PER_MONTH", int)))[1]; L = G.max_long_videos()
+    long_ = "no long video (none may start until its judge is proven)" if G._long_shut() else f"{L} long video{'' if L == 1 else 's'}"
+    out.append(f"This month plans {n} Shorts and {long_}" + (f": {r['why']}." if r.get("why") else "."))
+    out.append(f"Story orders alive: {len(FMT.short_shares())}. Subjects used so far: {subjects():,}.")
+    return " ".join(x for x in out + [_from_shorts(), _covered()] + watch(now) if x)
+
+def line_keep(now=None):
+    """Daily (the learning job): the line into the cell YEARS_LINE; his page shows it under his goal (dash._goal)."""
+    now = now or now_utc(); t = line(now); set_setting("YEARS_LINE", json.dumps({"day": f"{now:%Y-%m-%d}", "text": t})); return t
+
+def line_read():
+    try: return str(json.loads(S("YEARS_LINE") or "{}").get("text") or "")
+    except (ValueError, TypeError, AttributeError): return ""

@@ -903,6 +903,25 @@ def motion_share(now=None, count=None):
     return {"clips": k, "owed": owed, "made": made, "kept": kept, "room_inr": room, "ahead_inr": ahead, "free_inr": free, "floor_inr": floor, "clips_inr": price(k), "door": open_,
             "pays": min(owed, max(0, int((room + ahead - (0.0 if _long_shut() else long_)) // floor))) if floor > 0 else owed}
 
+def month_whole(n_long, n_short, now=None):
+    """YEARS K2: what a WHOLE month of these counts pays, as it stands on its first day - month_fit and motion_share read what is left TODAY, and a month's last days
+    (the shut long videos' money let go, few Shorts still owed) pay two more Shorts that the next month would take out of every Short's clips. The room = what
+    production may still spend + what this month's films have cost his money. {"fits", "clips" (the most moving clips each form-D Short gets; None: the share does not
+    decide), "free_inr"}. Every price is read inside `assume`, as motion_share reads them."""
+    from whatifs import costguard as CG, looks as LK
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); st = store(); ids = {str(r.get("id")) for r in st.rows("Specials")} | {str(e.get("episode_id")) for e in st.rows("Episodes")}
+    films = sum(money_num(r.get("inr")) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk) and str(r.get("episode_id") or "") in ids)
+    kept = min(int(n_long), max(0, S("LONG_KEPT_SHUT", int))) if _long_shut() else min(int(n_long), slots(now)); n = max(1, int(n_short)); on_ = motion_on()
+    def price(k):
+        with assume((), None, float(k * LK.clip_s())): return CG.total(CG.lines("short", fmt="D"))
+    with assume((), None):
+        free = production_room_inr() + min(films, max(0.0, own_spend_inr(now))) - kept * full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float))
+        k = None
+        if on_:
+            lo = max(1, S("SHORT_OPEN_FLOOR", int)); hi = max(lo, S("SHORT_CLIPS_MOST", int)); k = next((c for c in range(hi, lo, -1) if price(c) * n <= free + 1e-6), lo)
+        one = price(k) if on_ else short_inr()
+    return {"fits": n * one <= free + 1e-6, "clips": k, "free_inr": round(free - n * one, 0)}
+
 def share_now(now=None):
     """P1 (P1_RULING break 1): the share, FIXED ONCE A SHORT - one reading a month and made count in this process (a Short's own pictures lower the
     room between its plan and its buy), read again when a Short is made or a cell of SHARE_CELLS changes. None: the share does not decide.

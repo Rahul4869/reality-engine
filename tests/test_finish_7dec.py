@@ -173,7 +173,7 @@ def test_the_daily_reading_keeps_the_channels_views_of_28_days(monkeypatch, sett
     row = _keep_day(monkeypatch, setting, _views_reply(dt.date(2026, 12, 4))); days = json.loads(row["views_days"])
     assert row["views_28"] == 28 * 100 + sum(range(28)) and len(days) == 28, row                 # the last 28 PROCESSED days (Analytics is 2-3 days late)
     assert days[-1] == ["2026-12-04", 100] and days[0] == ["2026-11-07", 127] and row["subs"] == 120, days
-    assert core.TABS["Scoreboard"] == ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days"]      # two columns at the END (append-only)
+    assert core.TABS["Scoreboard"] == ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days", "phase"]      # two columns at the END (append-only)
 
 def test_a_refused_views_read_keeps_the_days_row_and_never_writes_zero(monkeypatch, setting):
     import datetime as dt
