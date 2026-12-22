@@ -176,7 +176,7 @@ def test_a_shot_showing_the_figure_is_never_bought_plain(monkeypatch, tmp_path, 
 
 def test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots(monkeypatch, setting):
     assert core.DEFAULTS["SHORT_PLAIN_KIND"][0] == "pic_google" and LK.PLAIN_KINDS == ("pic_google", "pic_plain") and LK.FIGURE_KIND == "pic_google"
-    c = LK.card(); sent = []
+    c = LK.card(); sent = []; setting("SHORT_PLAIN_BY_MONTH", "{}")      # the cell alone: in a month with its own entry (January 2027) the shipped value gives way to it (looks.plain_kind)
     monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None: sent.append((kind, text, list(refs))) or path)
     free = {"picture": "a silver car on the shoulder of a highway, its driver's door open", "figure": False}; shown = {"picture": "the man beside a silver car"}
     for cell in ("pic_google", "pic_plain"):
