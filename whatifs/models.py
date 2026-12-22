@@ -170,6 +170,7 @@ ROUTES = {
     "bench": ("opus", "creative"), "premise_judge": ("opus", "judge"), "owners_cut": ("opus", "judge"),
     "sequel": ("opus", "creative"),                       # v12 V4b (step 3b): the launch flagship's sequel record (salvo.seal)
     "psyche": ("board_c", "judge"),                       # v12 V4b (step 7, memo 3.7): the psyche tags - a label that can hold a video is never a cheap model's (strong, one family; hard rule 9)
+    "psyche_g": ("board_g", "judge"),                     # G2 (22 Dec 2026): the same tags when Claude's ACCOUNT refuses (psyche._ask) - the Board's own strong Google chain, no cheap fall-back
     "challenger_base": ("fable", "creative"),             # v12 V4b step 8b-M1: the same route as "challenger", paid from the base (the lane closed)
     "challenger": ("fable", "creative"),                  # v12 V4b (step 8b, memo 3.0): the challenger's three cards (hook lines, titles, a Short's first line) - CHAINS["fable"] falls to Opus by itself
     "doctor": ("fable", "creative"),                      # v12 V4c step 4: the script doctor (doctor.py) - always a credit-only call (id CRD-doctor-..)
