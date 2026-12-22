@@ -400,3 +400,27 @@ def test_and_the_check_hears_a_kind_that_was_quietened(on, monkeypatch):
 def test_the_loud_kinds_stand_alone_in_a_busy_week(on):
     on("NEEDS_WEEK_AIM", "5"); ids = [_card(k, GO, hours=None, text=f"{NT.name(k)} https://studio.youtube.com/") for k in LOUD]; more = [_card("budget", GO), _card("contract_hold", GO, hours=None)]
     top = [r["id"] for r in NT.waiting()]; assert set(ids) <= set(top) and "joined" in top and not set(more) & set(top)
+
+# ------------------------------------------------------------------ 8. his old rows
+def _old_rows():
+    old = NOW - dt.timedelta(days=9)
+    own = [_card(k, [("Discuss", "DISCUSS x"), ("OK", "OK")], hours=None, created=old, tier="week") for k in ("platform_change", "clip_family_new", "model_switch", "advisor", "watch_blind", "scout_price")]
+    keep = {"his": _card("budget", GO, hours=None, created=old), "alarm": _card("risk_lock", GO, hours=None, created=old), "ready": _card("special_ready", [("Good", "SPECIAL GOOD S1"), ("Don't publish", "SPECIAL STOP S1")], ep="S1", created=old),
+            "merge": _card("build_ready", [("Merge", "MERGE #7")], text="Change #7. It merges by itself 24 h after every check is green.", created=old), "idea": _card("idea", [("Build it", "BUILD 1")], hours=None, created=old),
+            "undo": _card("strategy", [("Undo", "STRATEGY UNDO 1")], hours=None, created=old), "now": _card("platform_change", [("Discuss", "DISCUSS x")], hours=None, created=NOW - dt.timedelta(minutes=2))}
+    return own, keep
+
+def test_his_old_rows_close_once_as_handled_by_the_pipeline_and_silently(on, sent):
+    own, keep = _old_rows(); n = len(_rows())
+    on("PAUSED", "TRUE"); assert NT.close_old() == 0 and all(_row(i)["status"] == "OPEN" for i in own)      # in the pause nothing is touched: his Resume starts it
+    on("PAUSED", "FALSE"); NT.tick()
+    assert [(_row(i)["status"], _row(i)["answer"]) for i in own] == [("ANSWERED", "handled by the pipeline")] * len(own) and len(_rows()) == n      # closed, nothing deleted, no new row
+    assert {k: _row(i)["status"] for k, i in keep.items() if k not in ("ready", "merge")} == {"his": "OPEN", "alarm": "OPEN", "idea": "OPEN", "undo": "OPEN", "now": "OPEN"}      # what is his, his ideas, an Undo and today's rows stay
+    assert _row(keep["ready"])["answer"] != "handled by the pipeline" and _row(keep["merge"])["answer"] != "handled by the pipeline"      # a silence that does something keeps its own rule
+    assert not any("handled" in str(x) for x in sent["mails"] + sent["texts"] + sent["lists"]) and [r["id"] for r in NT.self_closed(NOW) if r["id"] in own] == []      # no message, no line in the digest
+    assert any(i in json.dumps(D._settled_list(True, [], now=core.now_utc())) for i in own)         # the history page has them
+    later = _card("platform_change", [("Discuss", "DISCUSS x")], hours=None, created=NOW - dt.timedelta(days=9)); NT.tick()
+    assert _row(later)["status"] == "OPEN"                                                          # once, never again
+
+def test_with_the_rule_off_no_old_row_is_closed(on):
+    own, _keep = _old_rows(); on("CARDS_RULE_ON", "FALSE"); assert NT.close_old() == 0 and all(_row(i)["status"] == "OPEN" for i in own)
