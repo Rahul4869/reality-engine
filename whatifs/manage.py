@@ -655,6 +655,26 @@ class _NotStarted(Exception):
     """T12 of job 26: a dispatch the film judge's readiness stopped - logged by the dispatch's own except, nothing started."""
 
 
+HELD_SETTLE_H = 6.0        # items 766, 768: a held long video is closed by itself this many hours after its slot (a clean stop's own rule, LONG L5)
+
+def _settle_held(eps):
+    """Items 766, 768 (his taps are optional; the pipeline settles its own matters): a long video held by its own checks (HOLD_QC), or one the film
+    judge FAILED (held off YouTube's clock), whose slot passed HELD_SETTLE_H ago is closed as not passed - DROPPED: never uploaded or made public,
+    nothing paid, its files kept; its place is a lost one of its month (makeup._lost), made again when the month's own doors allow it. Told once.
+    A film with no verdict is left to the judge's sweep, a film of the launch pair to the pair's own clock."""
+    from whatifs import publicdoor as DOOR
+    pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")} - {""}
+    for e in eps:
+        ep = str(e.get("episode_id") or ""); t = parse_iso(e.get("slot_et")); s = e.get("status")
+        if s not in ("HOLD_QC", DOOR.NO_VERDICT) or not ep or ep in pair or not t or now_utc() <= t + dt.timedelta(hours=HELD_SETTLE_H): continue
+        if s == DOOR.NO_VERDICT and DOOR.verdict(ep)[0] != "fail": continue
+        why = "its own checks" if s == "HOLD_QC" else "the film judge"
+        store().update("Episodes", "episode_id", ep, {"status": "DROPPED", "notes": f"{e.get('notes') or ''} | closed by itself: {why} did not pass it; not posted".strip(" |"), "updated": iso()}); e["status"] = "DROPPED"
+        log(f"{ep}: closed by itself - {why} did not pass it before its slot; not posted, its place is owed", "WARN", ep)
+        try: NT.send("slot_skipped", f"{e.get('title') or ep} is not posted: {why} did not pass it. Its place is made again as soon as the month allows it. Nothing to do.",
+                     episode=ep, dedupe_key=f"held_settled|{ep}")
+        except Exception as x: log(f"the line about {ep} was not sent: {scrub(x)[:100]}", "WARN", ep)
+
 def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
@@ -673,12 +693,13 @@ def _produce_slot(eps):
         t_ = parse_iso(e.get("slot_et"))                        # (adopted by the next slot, or the launch pair's own) - never RESUMING for ever
         if e.get("status") == "RESUMING" and t_ and now_utc() > t_ + dt.timedelta(hours=6):
             store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "updated": iso()}); e["status"] = "FAILED"
+    _settle_held(eps)
     if [e for e in busy if e not in stale]: return "busy"
     held = [e for e in eps if e.get("status") == "HOLD_QC"]
-    if held and len(held) < max(1, S("HOLD_BLOCK_AFTER", int)):
-        log(f"{len(held)} video(s) held by final QC - the next slot still goes ahead (production stops at {S('HOLD_BLOCK_AFTER', int)} held)", "WARN")
+    if held and S("HOLD_BLOCK_AFTER", int) != 1:             # items 766, 768: his silence never stops the next video; only a 1 he sets himself does
+        log(f"{len(held)} video(s) held by their own checks - the next slot goes ahead", "WARN")
         held = []
-    if held:       # several holds in a row may mean something systemic: no new paid work until the owner clicks the fix link or types KILL. One reminder per day.
+    if held:       # his strict rule (HOLD_BLOCK_AFTER 1): no new paid work until he clicks the fix link or drops it, or its slot passes. One reminder per day.
         last = parse_iso(S("HOLD_MAIL_AT"))
         if not last or now_utc() - last > dt.timedelta(days=1):
             from whatifs.episode import _fix_link
@@ -702,7 +723,7 @@ def _produce_slot(eps):
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
     except Exception as x: ok_m, why_m = None, f"machine time could not be counted ({scrub(x)[:100]})"      # T5c (job 26, F64): a check that cannot count is no open gate
     if ok_m is False: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
-    taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
+    taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED", DOOR.NO_VERDICT)}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
     if SAL.on():                                                # v12 V4b (step 4, R15 review 2b): a video that awaits its review, his hold or its privacy fix owns its slot (episode._TAKEN's waiting statuses)

@@ -222,7 +222,7 @@ def test_a_slot_that_already_has_an_episode_is_not_produced_twice():
     r = EP.produce("2099-01-01T10:00:00Z"); assert r["skipped"] == "slot_taken" and len(core.store().rows("Episodes")) == 1
     core.store().update("Episodes", "episode_id", "EPA", {"status": "FAILED"}); assert EP._slot_taken(core.store(), "2099-01-01T10:00:00Z") is None
 
-def test_one_held_video_no_longer_stops_the_next_slot_but_two_do(setting, monkeypatch):
+def test_one_held_video_no_longer_stops_the_next_slot_and_neither_do_two(setting, monkeypatch):
     from whatifs import manage as MG
     hold = lambda i: {"episode_id": f"EPH{i}", "slot_et": f"2099-01-0{i}T10:00:00Z", "status": "HOLD_QC"}
     soon = core.now_utc() + dt.timedelta(hours=5)
@@ -231,7 +231,7 @@ def test_one_held_video_no_longer_stops_the_next_slot_but_two_do(setting, monkey
     core.store().append("Episodes", [hold(1)])
     assert MG._produce_slot(core.store().rows("Episodes")) == soon.strftime("%Y-%m-%dT%H:%M:%SZ")      # one held video: the next slot still goes ahead
     core.store().append("Episodes", [hold(2)])
-    assert MG._produce_slot(core.store().rows("Episodes")) is None                                    # two held at once: production waits for the owner
+    assert MG._produce_slot(core.store().rows("Episodes")) == soon.strftime("%Y-%m-%dT%H:%M:%SZ")      # MOVED (desk P2, 22 Dec; his items 766, 768): two held never wait for him either
     setting("HOLD_BLOCK_AFTER", "1"); core.store().update("Episodes", "episode_id", "EPH2", {"status": "KILLED"})
     assert MG._produce_slot(core.store().rows("Episodes")) is None                                    # the old strict rule is one setting away
 

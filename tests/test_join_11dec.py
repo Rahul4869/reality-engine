@@ -83,6 +83,7 @@ def test_e_the_final_check_hold_mails_offer_drop_it_on_the_card_and_never_ask_hi
     core.store().append("Episodes", [{"episode_id": ep, "status": "PLANNING", "title": "The Moon Falls"}])
     try: EP._hold(core.store(), ep, out, {"problems": [{"code": "black_frames", "detail": "planted"}]}, [], False)
     finally: shutil.rmtree(out, ignore_errors=True)
+    setting("HOLD_BLOCK_AFTER", "1")                                              # desk P2 (22 Dec): the reminder is the strict rule's only
     held = [{"episode_id": f"EPJOINE{i}", "status": "HOLD_QC", "updated": core.iso()} for i in range(2, 2 + max(1, core.S("HOLD_BLOCK_AFTER", int)))]
     setting("HOLD_MAIL_AT", ""); assert MG._produce_slot(held) is None
     assert len(mails) == 2 and not [m for m in mails if "KILL" in m or "kill cell" in m] and all("Drop it" in m for m in mails), mails
