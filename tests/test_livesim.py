@@ -1,4 +1,4 @@
-"""tools/livesim.py: its checks see a break, a ref is lived on its own code; and (only with LIVESIM_SHORT=1: it takes over two minutes) ten days of the real jobs with two troubles."""
+"""tools/livesim.py: its checks see a break, a ref is lived on its own code; and (only with LIVESIM_SHORT=1 and on GitHub's Checks: it takes over two minutes) ten days of the real jobs with two troubles."""
 import os
 import pickle
 import re
@@ -11,15 +11,20 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-@pytest.fixture(scope="module")
-def life(tmp_path_factory):
-    if os.environ.get("LIVESIM_SHORT") != "1": pytest.skip("the ten-day life takes over two minutes (130 to 160 s measured on 22 Dec 2026): LIVESIM_SHORT=1 runs it")
+_LIFE = {}          # lived once a process: the proof's serial runner knows no fixture scope and no tmp_path_factory (tests/test_v12_floor.py)
+
+
+@pytest.fixture
+def life(tmp_path):
+    if _LIFE: return _LIFE
+    if "1" not in (os.environ.get("LIVESIM_SHORT"), os.environ.get("WI_NO_SKIPS")): pytest.skip("the ten-day life takes over two minutes (130 to 160 s measured on 22 Dec 2026): LIVESIM_SHORT=1 runs it, and GitHub's Checks always do (tests/skip_policy.py: a skipped test fails them)")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
-    d = tmp_path_factory.mktemp("life"); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+    d = tmp_path; env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
     r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
-    return dict(w, table=(d / "life.md").read_text(encoding="ascii"))
+    _LIFE.update(w, table=(d / "life.md").read_text(encoding="ascii"))
+    return _LIFE
 
 
 def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
