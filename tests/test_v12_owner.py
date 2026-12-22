@@ -169,6 +169,7 @@ def _r15(mp, setting):
     setting("UPLOAD_LOCK", "on"); setting("API_AUDIT_STATUS", "sent"); MG.audit_nudge([{"episode_id": "EPROW15", "yt_id": "vidROW15"}])
 def _r16(mp, setting):
     from whatifs import manage as MG
+    setting("HOLD_BLOCK_AFTER", "1")                                              # desk P2 (22 Dec): the reminder is the strict rule's only
     held = [{"episode_id": f"EPROW16{i}", "status": "HOLD_QC", "updated": core.iso()} for i in range(max(1, core.S("HOLD_BLOCK_AFTER", int)))]
     assert MG._produce_slot(held) is None
 def _r17(mp, setting):

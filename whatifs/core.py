@@ -599,7 +599,7 @@ DEFAULTS = {
  # v8.3: render size, safety nets, fact check, like/subscribe/share asks
  "VIDEO_CRF": ("20", "x264 quality of the segments (lower = bigger files). 20 keeps a 10-minute 1440p master near 1 GB; 17 made it 4+ GB"),
  "GRAIN_LEVEL": ("3", "film-grain strength 0-6 (0 = none). Grain is moving noise: it costs file size, so keep it light"),
- "HOLD_BLOCK_AFTER": ("2", "new episodes wait only when this many videos are held at once (1 = any hold stops production, as in v8.2). One held video no longer stops the next slot"),
+ "HOLD_BLOCK_AFTER": ("2", "1 = any held long video stops new ones until you decide (as in v8.2). Any other number: held videos never stop the next one and close by themselves after their slot (not posted, the place made again)"),
  "QC_VISION_REQUIRED": ("TRUE", "TRUE = if the independent Gemini picture check cannot run, the video is held instead of passing unchecked"),
  "VOICE_FALLBACK_OK": ("FALSE", "FALSE = if a character voice cannot load, the episode stops before any picture money is spent (never a third voice)"),
  "FACT_CHECK_ON": ("TRUE", "TRUE = a search-grounded check of the script's factual claims before any picture money is spent (about Rs 3 per video)"),
