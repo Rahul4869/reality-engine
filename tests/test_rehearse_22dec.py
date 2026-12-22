@@ -44,7 +44,7 @@ def ready(monkeypatch, tmp_path, setting):
     """Form D can be made, its judge and the stills look are proven, uploads are open - and he is paused. The topic is picked by the real pick."""
     pick = SH.pick_topic; _d_run(monkeypatch, tmp_path, setting); monkeypatch.setattr(SH, "pick_topic", pick)
     setting("UPLOAD_LOCK", "off"); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE")
-    for k in ("TWO_SCREENS_ON", "SHORT_EYE_ON"): setting(k, "TRUE")
+    for k in ("TWO_SCREENS_ON", "SHORT_EYE_ON", "SCENE_FELT_OK"): setting(k, "TRUE")      # ... and he felt the ten-second scene (the lock below)
 
 
 @pytest.fixture
@@ -133,6 +133,27 @@ def test_not_paused_or_another_kind_is_refused_in_plain_words_and_nothing_is_pai
     monkeypatch.setattr(MG, "paused", lambda: (_ for _ in ()).throw(RuntimeError("the Sheet did not answer")))      # the pause was not READ: no trial
     with pytest.raises(RuntimeError): _cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse")
     assert _paid() == []
+
+
+def test_no_trial_is_bought_before_he_felt_the_ten_second_scene(topic, monkeypatch, capsys, setting):
+    """HIS RULE (item 1081: the first trial was made and paid, and he felt nothing): a joined ten-second scene he feels comes before the next whole paid film. The cell
+    ships FALSE, only he sets it; the command and the maker both refuse, in one plain sentence, before anything paid - the judge's looks after the maker too."""
+    from whatifs import judgejob as JJ
+    from whatifs.org import strategy as STR
+    looks = []; monkeypatch.setattr(JJ, "here", lambda *a, **k: looks.append(a) or {})
+    assert core.DEFAULTS["SCENE_FELT_OK"][0] == "FALSE" and "SCENE_FELT_OK" in STR.OWNER_ONLY
+    for v in ("FALSE", "", "maybe"):
+        setting("SCENE_FELT_OK", v); said = _cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse")
+        assert said.startswith("refused: ") and "ten-second scene" in said and "SCENE_FELT_OK" in said and "nothing was paid" in said, said
+        r = SH.run(force=True, rehearse=True); assert r["skipped"] == "scene_not_felt" and "ten-second scene" in r["why"], r
+    assert topic == [] and looks == [] and not _shorts() and not _paid()
+    setting("PAUSED", "FALSE"); SH.run(force=True); assert len(topic) == 1      # an ordinary Short after his Resume never meets this lock
+
+def test_the_daily_job_puts_the_cell_on_his_sheet_once_and_never_touches_it_again(setting):
+    st = core.store(); rows = lambda: [r for r in st.rows("Settings") if r.get("key") == "SCENE_FELT_OK"]
+    if not st.rows("Settings"): st.append("Settings", [{"key": "PAUSED", "value": "TRUE", "note": ""}])
+    assert not rows(); MG._top_up(st); assert [r["value"] for r in rows()] == ["FALSE"]
+    st.update("Settings", "key", "SCENE_FELT_OK", {"value": "TRUE"}); MG._top_up(st); assert [r["value"] for r in rows()] == ["TRUE"]
 
 
 def test_only_the_trial_passes_the_pause_that_stops_a_short_half_way(monkeypatch, ready, setting):

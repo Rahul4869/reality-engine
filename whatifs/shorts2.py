@@ -1462,19 +1462,56 @@ def _sight_motion(text, view=None):
     if view == "unseen": return f"The thing in this picture is alive from the first frame; the camera travels through it, showing what eyes cannot see. {text}. {ANIM.AVOID}."
     return f"The thing in this picture is alive from the first frame; the camera is the viewer's own eyes and moves as they would here - stepping in, looking up, turning toward it. {text}. {ANIM.AVOID}."
 
+HEAD_AT, HEAD_TOP = 0.36, 0.2      # CUTS (22 Dec 2026): where the man's face stands in a closer view, as a share of its height from the top (over the captions), and the highest it may stand in a full one
+def _face(im):
+    from whatifs import render as RN
+    return RN.face(im)
+
+def _aim(im, share, closer):
+    """The middle of a view that shows `share` of the picture's width and height, as shares of it: a closer view on the man's face (HEAD_AT), a full one moved up only as far as
+    his head needs (HEAD_TOP); no face found = the middle. Before, a closer view at the middle cut his head off (SEEN on the offline film of 22 Dec 2026)."""
+    f = _face(im) if im is not None else None
+    if f is None: return 0.5, 0.5
+    x, y = (f[0], f[1] + (0.5 - HEAD_AT) * share) if closer else (0.5, min(0.5, f[1] + (0.5 - HEAD_TOP) * share)); return tuple(min(max(v, share / 2), 1.0 - share / 2) for v in (x, y))
+
 def _sight_still(img, out, s, ep):
     """PR14: a sight between paid clips - its made picture moved by the long video's own camera library at the Short's upright size (nothing paid)."""
-    from whatifs import render as RN, path as PTH, specials as SP
-    sec = float(s["end"]) - float(s["start"])
-    return RN.parallax_segment(img, out, max(2, int(round(sec * FPS)) + 1), f"{ep}|{s['i']}", energy="high", move=s.get("move"), pool=PTH.MOVES, size=SP._vsize(),
-                               detail=bool(s.get("detail")))      # UPDATE 1 U17: a later view of a scene's still is punched in
-
-def _closer(src, out, at, zoom):
-    """UPDATE 1 U17: a clip's later view - the same clip from its second `at` on (kept inside the clip), cropped `zoom` closer at its centre; nothing paid."""
     import cv2
-    cap = cv2.VideoCapture(src); dur = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or FPS); cap.release()
-    at = max(0.0, min(float(at), dur - 0.3))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2", "-an",
+    from whatifs import render as RN, path as PTH, specials as SP, looks as LK
+    sec = float(s["end"]) - float(s["start"]); near = bool(s.get("detail")); im = cv2.imread(img); face = _face(im) is not None if im is not None else False
+    return RN.parallax_segment(img, out, max(2, int(round(sec * FPS)) + 1), f"{ep}|{s['i']}", energy="high", move=s.get("move"), pool=PTH.MOVES, size=SP._vsize(),
+                               detail=near, rigid=bool(face or ("figure" in s and LK.shows_figure(s))), **({"focus": _aim(im, 1 / (1.6 if near else 1.3), near)} if face else {}))      # UPDATE 1 U17: a later view of a scene's still is punched in | CUTS (22 Dec 2026): on his face (render's pads: 1.6 closer, 1.3 full); no face: the nearest thing, as before | rigid: a picture of the man is never moved by depth, his face was doubled
+
+CLOSER_STEPS = (1.8, 2.0)            # CUTS (22 Dec 2026): how much closer a clip's later view goes when the judge's ruler does not see the cut at its planned zoom (a dark picture)
+CLOSER_MARGIN = 0.02                 # ... over the ruler's own bar (filmjudge.SCENE_T): the joined file is graded and coded once more
+
+def _joint(a, at, b):
+    """CUTS: the film judge's own ruler (ffmpeg's scene score) on ONE cut - clip `a`'s picture at its second `at`, then clip `b`'s first. None = not read. Rs 0."""
+    vf = "trim=end_frame=1,setpts=PTS-STARTPTS,scale=540:960,setsar=1,format=yuv420p"
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", a, "-i", b, "-filter_complex",
+                            f"[0:v]{vf}[x];[1:v]{vf}[y];[x][y]concat=n=2:v=1,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-[o]", "-map", "[o]", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=60)
+        got = [float(x) for x in re.findall(r"scene_score=([0-9.]+)", r.stdout)]; return got[1] if len(got) == 2 else None
+    except Exception: return None
+
+def _later_view(clips, clip, shots, s):
+    """UPDATE 1 U17 + CUTS (22 Dec 2026): a clip's later view, made so that it is a cut on the file: at its planned zoom, and closer while the judge's ruler does not see it."""
+    from whatifs import filmjudge as FJ
+    k0, prev = int(s["of"]), shots[s["i"] - 1]; z = float(s.get("zoom") or 1.0); sec = (float(s["end"]) - float(s["start"])) / slow_of(s)
+    at = (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s); end = (float(prev["end"]) - float(prev["start"])) / slow_of(prev) - 1.0 / FPS
+    for zoom in (z,) + (CLOSER_STEPS if z > 1.0 else ()):
+        _closer(clips[k0], clip, at, zoom, sec); seen = _joint(clips[-1], end, clip)
+        if seen is None or seen >= FJ.SCENE_T + CLOSER_MARGIN: break
+    return clip
+
+def _closer(src, out, at, zoom, sec=0.3):
+    """UPDATE 1 U17: a clip's later view - the same clip from its second `at` on, cropped `zoom` closer on the man's face, else at its middle (_aim); nothing paid. It starts early enough for its
+    `sec` seconds to be inside the clip (CUTS, 22 Dec 2026: before, a view past the clip's end was its last 0.3 s, then one picture held)."""
+    import cv2
+    cap = cv2.VideoCapture(src); dur = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or FPS)
+    at = max(0.0, min(float(at), dur - max(0.3, float(sec) + 1.0 / FPS))); cap.set(cv2.CAP_PROP_POS_MSEC, at * 1000.0); im = cap.read()[1] if zoom > 1.0 else None; cap.release(); x, y = _aim(im, 1.0 / zoom, True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2:iw*{x:.4f}-ow/2:ih*{y:.4f}-oh/2", "-an",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
     return out
 
@@ -1677,6 +1714,12 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
     return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": "", "brk": bool(brk), "pic_inr": ((MD.still_usd(w, h) if usd is None else usd) * u), "look_inr": look}      # JOB 54 item 3: what the other road of a faulty picture is priced at, and its door
 
+def _mend_words(still, words, show):
+    """CUTS (22 Dec 2026): (the words a picture is made again with, what its buyer is told beside them) - the judge's "show" (what to draw instead). Form D's buyer puts it FIRST
+    (looks.buyer: its order has a limit, and the show stood last - 5 of the trial Short's 6 re-makes were ordered without it); any other maker reads it at the end, as before."""
+    if not show: return words, {}
+    return (words, {"first": f"{show}."}) if getattr(still, "takes_first", False) else (words + f" {show}.", {})
+
 def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
     spot with a new seed (<ep>|<i>|eye<k>) and the fault's words at the END of the words it was made with (frame 1 keeps its light words and its F1L
@@ -1685,7 +1728,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     PICTURE CLOCK 15 Dec: before EACH look the job's clock is read - under PICTURE_EYE_LEFT_MIN minutes left, or a look not answered in PICTURE_LOOK_S,
     the eye is closed for the rest of the Short (eye["open"] False, one WARN): the picture is kept as it is (the last made) and the make goes on.
     STAGE 1 D5: still = the buyer of this shot's picture (form D: looks.buyer - a re-made picture is bought as its first was); None = media.still.
-    STAGE 1B item 3: a re-made picture's words end on the eye's "show" (what to draw instead, positive words; its why stays in the log), and a picture
+    STAGE 1B item 3: a re-made picture's words carry the eye's "show" (what to draw instead, positive words; its why stays in the log: _mend_words), and a picture
     still faulty after its PICTURE_FIX_TRIES re-makes gets ONE last try in simpler words (PICTURE_SIMPLE) before it is held (PictureHeld)."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
@@ -1717,9 +1760,9 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
             raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes and a last simpler one ({r['why']}): held before its clip was bought")      # T7 (F13) | STAGE 1B item 3
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         last = k >= PICTURE_FIX_TRIES                                                                  # STAGE 1B item 3 (F11 change 5): the last try, in simpler words
-        words = made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else "") + (PICTURE_SIMPLE if last else "") + (f" {r['show']}." if r.get("show") else "")      # STAGE 1B item 3: the eye's "show" LAST - never its why
+        words, put = _mend_words(still, made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else "") + (PICTURE_SIMPLE if last else ""), r.get("show"))      # STAGE 1B item 3: the eye's "show" - never its why
         try:
-            with cost_mark(PICTURE_MEND): (still or MD.still)(words, img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
+            with cost_mark(PICTURE_MEND): (still or MD.still)(words, img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **put, **({} if s["i"] else _f1l()))
         except Exception as e:
             log(f"Short {ep}: picture {s['i'] + 1} could not be made again ({scrub(e)[:100]}) - the make goes on with the picture it has", "WARN", ep); return n
         n += 1; eye["remade"] += not k
@@ -2005,7 +2048,8 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
         if left is not None and left < PICTURE_EYE_LEFT_MIN: said.append(f"picture {k + 1} (not made again: {left:.0f} minutes of the job are left)"); break
         was = o["img"] + ".was"; shutil.copyfile(o["img"], was)
         try:
-            with cost_mark(PICTURE_MEND): o["still"](o["words"] + STILLS_WORDS.get(key, "") + (f" {show}." if show else ""), o["img"], ep, seed=o["seed"] + "|look", w=w, h=h, **({} if i else _f1l()))
+            text, put = _mend_words(o["still"], o["words"] + STILLS_WORDS.get(key, ""), show)
+            with cost_mark(PICTURE_MEND): o["still"](text, o["img"], ep, seed=o["seed"] + "|look", w=w, h=h, **put, **({} if i else _f1l()))
         except Exception as e:
             shutil.copyfile(was, o["img"]); said.append(f"picture {k + 1} (could not be made again: {scrub(e)[:80]})"); continue
         n += 1
@@ -2042,7 +2086,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought. MEND 2: so does a
     look that gave no answer, asked once more - the film judge would never pass the Short (with SHORT_STILLS_LOOK_ON FALSE nobody asks: as before - but on form D, whose one look
     is asked whatever the two cells say: HANGS 2)."""
-    from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT
+    from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT, shortab as AB
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
@@ -2111,14 +2155,15 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         elif s.get("src") == "same":                                # UPDATE 1 U17: a later view of its scene - the same picture or clip in a new framing, nothing paid
             k0 = int(s["of"])
             if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
-            else: _closer(clips[k0], clip, (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s), float(s.get("zoom") or 1.2))
+            else: _later_view(clips, clip, shots, s)
         elif s["i"] in kept: pass                                   # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             if s["i"] not in own and not (pl.get("first_picture") and not s["i"]):      # his approved first picture is there already: no clip before it to go on from
                 _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
                 if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
-            if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
+            if s.get("type") != "still" and s["i"] in (eye or {}).get("unread", ()): AB.as_still(shots, s)      # CUTS (22 Dec 2026): its later views with it
+            if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
                 p = _clip_shot(shots, s); mo = LK.clip_words(p) if sheet else _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))      # CLIP WORDS (22 Dec 2026): form D - the thing moves, the camera holds still
                 if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
@@ -2172,9 +2217,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
 
 def _trial_clips(ep, pl, shots, kept=()):
     """THE TRIAL SHORT (his item 1057): are all its clips and the looks at its finished film inside Rs 594? What is not is taken from the END of the film:
-    those shots are moved by code as stills (as T7's are), said in the log with their number. The opening's clips are never given up: when they do not
+    those shots and their later views are moved by code as stills (as T7's are), said in the log with their number. The opening's clips are never given up: when they do not
     fit, the Short is held here, before a clip is paid."""
-    from whatifs import costguard as CG, governor as G
+    from whatifs import costguard as CG, governor as G, shortab as AB
     all_ = [s for s in shots if s.get("type") == "kling" and s.get("src") not in ("loop", "same")]; buys = [s for s in all_ if s["i"] not in (kept or ())]
     if not buys: return
     by = {x["key"]: float(x["inr"]) for x in CG.lines("short", fmt=pl["format"], shots=shots, seconds=pl.get("seconds"))}
@@ -2182,7 +2227,7 @@ def _trial_clips(ep, pl, shots, kept=()):
     if not out: return
     if float(out[0]["start"]) < S("SHORT_OPEN_S", float) - 1e-6:
         raise PictureHeld(f"the trial's Rs {G.TRIAL_MOST_INR:.0f} do not hold the clips of its opening and the looks at its finished film: held before its clips were bought, none paid")
-    for s in out: s["type"] = "still"
+    for s in out: AB.as_still(shots, s)
     log(f"Short {ep}: {len(out)} of its {len(buys)} clips do not fit the trial's Rs {G.TRIAL_MOST_INR:.0f} beside the looks at the finished film: its last shots are moved by code", "WARN", ep)
 
 def _first_light(img):
@@ -2574,6 +2619,10 @@ def _judged_form(fmt):
     if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
     return to or fmt
 
+def trial_lock():
+    """Why no paid trial Short may start now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
+    return "" if S("SCENE_FELT_OK", bool) else "the trial Short waits until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
@@ -2584,6 +2633,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
+    if rehearse and trial_lock(): return {"ok": False, "skipped": "scene_not_felt", "why": trial_lock()}
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too

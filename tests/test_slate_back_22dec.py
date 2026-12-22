@@ -82,9 +82,10 @@ def test_a_fault_or_a_stop_burns_no_try_of_a_launch_row(slate, monkeypatch, how)
     short("SH2", status="HELD (short_open)", made=False, h=2); assert pick()["slate_id"] == "row1" and not alarms()      # and beside them one real no: one more try is left
     short("SH3", status="HELD (short_open)", made=False, h=3); assert pick()["slate_id"] == "row2" and "refused by a judge 2 times" in alarms()[0]
 
-def test_a_trial_the_gate_held_is_one_no_and_the_row_has_one_more(world, slate, monkeypatch):
+def test_a_trial_the_gate_held_is_one_no_and_the_row_has_one_more(world, slate, monkeypatch, setting):
     """The trial Short of a pause takes the same row by the same rule: held once = tried once more, a second hold = the next row; it is never a second trial beside a waiting one."""
     from whatifs.org import runner as ORG
+    setting("SCENE_FELT_OK", "TRUE")      # the join with cuts-22dec: he felt the ten-second scene, else no trial starts at all (tests/test_rehearse_22dec.py)
     def work(dept, trigger, ep, fn, **k): raise Started(ep)
     monkeypatch.setattr(ORG, "work", work); world.now = NOW
     def go():

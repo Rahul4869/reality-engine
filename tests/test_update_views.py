@@ -26,7 +26,7 @@ def test_every_scene_is_cut_into_views_of_about_1_8_s_and_nothing_more_is_bought
     for s in body:
         if s.get("src") == "same":
             assert s["of"] < s["i"] and after["shots"][s["of"]].get("part") is None and after["shots"][s["of"]]["src"] != "same"
-            assert (s.get("move") in SEAT.STILL_MOVES) if s["type"] == "still" else 1.2 <= s["zoom"] <= AB.VIEW_ZOOM_MAX
+            assert (s.get("move") in SEAT.STILL_MOVES) if s["type"] == "still" else s["zoom"] == (AB.VIEW_ZOOM if s["part"] % 2 else 1.0)
 
 
 def test_off_is_one_picture_a_scene_as_before(setting):
@@ -35,7 +35,7 @@ def test_off_is_one_picture_a_scene_as_before(setting):
     assert AB.views(shots) is shots
     setting("SHORT_VIEW_S", "1.8"); out = AB.views(shots)
     assert [(s["start"], s["end"], s.get("src")) for s in out] == [(0.0, 1.33, "picture"), (1.33, 2.67, "same"), (2.67, 4.0, "same"), (4.0, 5.33, "picture"), (5.33, 6.67, "same"), (6.67, 8.0, "same")]
-    assert out[0]["scene_s"] == 4.0 and out[1]["zoom"] == 1.2 and out[2]["zoom"] == 1.4 and out[4]["move"] == "push_parallax" and out[4]["detail"] and not out[5]["detail"]
+    assert out[0]["scene_s"] == 4.0 and out[1]["zoom"] == AB.VIEW_ZOOM and out[2]["zoom"] == 1.0 and out[4]["move"] == "push_parallax" and out[4]["detail"] and not out[5]["detail"]
 
 
 def test_a_made_short_with_views_passes_its_scene_count_and_shows_more_cuts(tmp_path, setting):

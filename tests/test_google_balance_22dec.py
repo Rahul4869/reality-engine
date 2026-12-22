@@ -90,7 +90,7 @@ def test_a_seen_card_is_not_sent_again_at_every_tick(world, setting):
 
 
 def test_a_waiting_voice_and_a_push_order_ask_the_same_door(world, setting, monkeypatch):
-    setting("GEMINI_FUNDED_USD", "0")
+    setting("GEMINI_FUNDED_USD", "0"); setting("SCENE_FELT_OK", "TRUE")      # the join with cuts-22dec: he felt the ten-second scene, else no trial starts at all
     got, new = start(world, force=True); assert got["skipped"] == "google_balance" and new == 0
     got, new = start(world, rehearse=True); assert got["skipped"] == "google_balance" and new == 0
 

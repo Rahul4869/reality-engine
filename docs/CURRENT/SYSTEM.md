@@ -202,6 +202,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on) |
 | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
 | PAUSED | FALSE | TRUE stops everything |
+| SCENE_FELT_OK | FALSE | YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no paid trial Short is started. Ordinary Shorts after your Resume do not look at it |
 
 **Writers' room and show**
 

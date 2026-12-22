@@ -120,6 +120,7 @@ def run(now=None, st=None):
     if not S("AUDITOR_ON", bool): return None
     st = st or store(); now = now or now_utc(); tries, done = _state(now)
     if done or tries >= S("AUDIT_TRIES_MONTH", int): return None
+    if M.learn_paused("the month's audit"): return None                       # before a try is counted
     if _too_soon(now): return None                                            # v12 V4c step 14: AUDIT_EVERY_M (Finance's cadence lever)
     close(now, st)
     if not G.opus_allowed():                                                  # NO VOID IS BOUGHT KNOWINGLY: no call, none counted

@@ -67,8 +67,9 @@ def refresh_lunar_dates(now=None):
     except Exception: cur = {}
     keys = [k for k, (_n, rule, _b) in OCCASIONS.items() if rule == "lunar"]
     if all(str(y) in (cur.get(k) or {}) for k in keys): return False
-    from whatifs.models import ask
+    from whatifs.models import ask, learn_paused
     from whatifs.models import EnvelopeFull
+    if learn_paused("the search for next year's festival dates"): return False
     try: out = ask("occasions_check", "Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
               json.dumps({"year": y, "festivals": {k: OCCASIONS[k][0] for k in keys}}), want_json=True, max_tokens=600, search=True, fake_key="occasions_check")
     except EnvelopeFull as e:
