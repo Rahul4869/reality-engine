@@ -487,13 +487,17 @@ def log_change(role, frm, to, kind, why, detail="", limit=300):
 
 # ---------------- K2 (desk, 22 Dec 2026): a model a PAID PROOF stands on. The film judge is proven on gem_pro's model and the stills look on gem_flash's: their
 # versions hash the model's id, so any move of it closes the door to every new Short and video until a new proof is run and paid for.
-PROOFS = {"gem_pro": ("film_judge", "the film judge", "door"), "gem_flash": ("stills_look", "the look at a Short's pictures", "stills")}      # role -> the proof, its plain name, the mode of calibrate.yml that makes it
+PROOFS = {"gem_pro": ("film_judge", "the film judge", "door"), "gem_flash": ("stills_look", "the look at a Short's pictures", "stills"),
+          "board_g": ("topic_gate", "the topic gate", "topic")}      # desk 22 Dec (A2): the topic gate's own role - it is asked by gem_pro's model; it stops nothing and holds no model in place (advice only while it is not proven), reproof proves it again. role -> the proof, its plain name, the mode of calibrate.yml that makes it
 
 def proofs_on(role):
     """K2: the paid proofs that stand on the role's PRESENT model: [{"proof", "version"}]; [] = none, and the role moves as ever."""
     if role not in PROOFS: return []
     from whatifs import publicdoor as DOOR, filmjudge as FJ, stillsproof as SPF
     if role == "gem_flash": return [{"proof": "stills_look", "version": SPF.version()}] if DOOR.stills_proven()[0] else []
+    if role == "board_g":
+        from whatifs import topicgate as TG
+        return [{"proof": "topic_gate", "version": TG.version()}] if TG.in_force() else []
     ver, last = DOOR._judge_version(), {}
     for r in store().rows("Feature_Ledger"):
         if r.get("stage") == DOOR.STAGE and r.get("feature") == DOOR.CALIBRATED: last[str(r.get("episode_id") or "")] = r      # the newest row of each form
@@ -503,7 +507,7 @@ def proofs_on(role):
 
 def _proof_inr(role):
     from whatifs import filmjudge as FJ
-    return FJ.CALIB_MOST_INR if role == "gem_pro" else S("STILLS_PROOF_MOST_INR", float)
+    return FJ.CALIB_MOST_INR if role in ("gem_pro", "board_g") else S("STILLS_PROOF_MOST_INR", float)      # the topic gate asks the door for the proving runs' one bound (JOB 34 Z7)
 
 def hold(role, to, why, newer=False):
     """K2: True = a paid proof stands on the role's present model, so an AUTOMATIC move of it is not made (his own 'Go back' is never held). One

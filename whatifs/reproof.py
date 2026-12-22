@@ -5,6 +5,7 @@
 #          rows stand under a name of their own (CAND) that no door reads; a pass moves the model and the proof together (carry, drift.switch_text), a fail changes nothing.
 #   gone:  the maker stopped serving the proven model (drift._fell marks the role: "reproof"). The successor's proof is started once; failed, the next candidate's, once;
 #          then one card. A model that comes into use later by the ordinary road gets its own proof, at most one in AGAIN_DAYS.
+#   topic: the topic gate (asked by the film judge's model) was proven once and is not in force now: its own step alone (mode "topic"), once for each model in use (_topic).
 # The record is tab Model_Changes (kind proof_start / proof_paused) and the runs' own rows on Feature_Ledger; no money bound is set here (fits, money_says read them).
 import contextlib, datetime as dt, json, os
 from whatifs.core import S, log, now_utc, parse_iso, scrub, store
@@ -31,13 +32,14 @@ def begin(kind):
     if not mid: return True
     if not BLD._MODEL_ID.match(mid) or not DR.price_known(mid):
         log("a judge's proof was not run: the name given is no model with a known price", "WARN"); return False
-    if MG.paused() and _open_start(role, mid):
-        if kind != "topic_gate": DR.log_change(role, M.model(role), mid, "proof_paused", "the pipeline was paused after this proof was started: nothing was looked at; it is started again after the pause")
+    alone = kind == "topic_gate" and os.environ.get("JUDGE_MODE") == "topic"; who = "board_g" if alone else role      # desk 22 Dec (A2): the topic gate's own run (_topic); else it is a step of the film judge's
+    if MG.paused() and _open_start(who, mid):
+        if alone or kind != "topic_gate": DR.log_change(who, M.model(role), mid, "proof_paused", "the pipeline was paused after this proof was started: nothing was looked at; it is started again after the pause")
         log("a judge's proof was not run: the pipeline is paused", "WARN"); return False
     if mid == M.model(role): return True
     if kind == "topic_gate":
         from whatifs import topicgate as TG
-        if not TG.proven(): return False
+        if not TG.in_force(): return False
     M.PROVING[role] = mid; return True
 
 
@@ -70,10 +72,10 @@ def _good(role, r):
 
 
 def _topic_ok(row):
-    """The topic gate is asked by the same model: where it is in force, the run that proves a new film judge must pass it too."""
+    """The topic gate is asked by the same model: where it is in force, the run that proves a NEWER film judge beside the one in use must pass it too. For the model in use it is no
+    question (desk, 22 Dec, A2): a topic gate that did not pass on it gives its word only, it never keeps a proven film judge out."""
     from whatifs import publicdoor as DOOR, topicgate as TG
-    if not TG.proven(): return True
-    if not str(row.get("feature") or "").endswith(CAND): return TG.ready()[0]
+    if not str(row.get("feature") or "").endswith(CAND) or not TG.in_force(): return True
     run = DOOR._ev(row).get("run"); mine = [r for r in TG._rows(TG.CALIBRATED + CAND) if DOOR._ev(r).get("run") == run and str(r.get("ts") or "") <= str(row.get("ts") or "")]
     return bool(mine) and str(mine[-1].get("status") or "").lower() == "pass"
 
@@ -126,6 +128,9 @@ def fits(role, mid, room):
     """Does the whole proof, at this model's price, fit `room`? The run's own sizing (filmjudge.size_set, stillsproof.size). None = it could not be read."""
     from whatifs import filmjudge as FJ, stillsproof as SPF
     try:
+        if role == "board_g":
+            from whatifs import topicgate as TG
+            return (2 * len(TG.PAIRS) + len(TG.REJECTED)) * TG.EST_INR <= room
         with _as(role, mid):
             if role == "gem_flash":
                 srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": [""] * FJ.DESIGN_SHOTS for i in range(len(FJ.DESIGN_PLANTS))}, **{n: [""] * 6 for n, _r, _s in SPF.OWN_SETS}}
@@ -181,7 +186,21 @@ def tick(now=None):
         s = DR._tstate().get(role) or {}
         word = _gone(role, s, now) if s.get("reproof") else _newer(role, s, now) if s.get("state") == "proof" else ""
         if word: return word
-    return ""
+    return _topic(now)
+
+
+def _topic(now):
+    """Desk, 22 Dec (A2): the topic gate was proven once and is not in force now - its word is advice meanwhile and nothing stops. One run of its own step (mode "topic") for the model
+    in use: a model it did not pass on is not asked again, one no run judged (the money, a lost job) after ASK_AGAIN_H or AGAIN_DAYS. Never before the film judge is ready:
+    its own run proves both. He is told what the run found (topicgate._tell), not that it started."""
+    from whatifs import drift as DR, publicdoor as DOOR, topicgate as TG
+    if not TG.proven() or TG.in_force() or not DOOR.judge_ready()[0]: return ""
+    cur = TG.asked_model(); mine = [r for r in TG.rows_of(cur) if str(DOOR._ev(r).get("version") or "") == TG.version() and DOOR._ev(r).get("model")]; last = mine[-1] if mine else {}
+    if not cur or last.get("status") == "fail": return ""
+    st = [s["ts"] for s in _starts("board_g") if s["ts"]]
+    if st and now - st[-1] < (dt.timedelta(hours=ASK_AGAIN_H) if last and (parse_iso(last.get("ts") or "") or st[-1]) >= st[-1] else dt.timedelta(days=AGAIN_DAYS)): return ""
+    if not DR.free_price(cur, "google"): return ""                                         # begin() lets no model without a known price look: such a run would find nothing
+    return _start("board_g", "", cur, "topic", now)
 
 
 def _newer(role, s, now):

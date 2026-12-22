@@ -345,8 +345,6 @@ LONG_KEY = f"{VOID_KEY}|long"
 LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
              "This does not stop the Shorts.")
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
-TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
-                   "What is not made is owed afterwards within the month's number.")
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
 
 
@@ -467,17 +465,9 @@ def may_start(kind, now=None, form=None):
             return False, why_n
         try: NT.close_key(f"{VOID_KEY}|tops", "enough top Shorts are public again")
         except Exception: pass
-        if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
-            from whatifs import topicgate as TPG
-            if TPG.proven():
-                ok_t, why_t = TPG.ready()
-                if not ok_t:
-                    log(f"{kind}: not started - {why_t}", "WARN")
-                    try: NT.send("judge_void", TOPIC_VOID_LINE.format(why=why_t), dedupe_key=f"{VOID_KEY}|topic")
-                    except Exception as x: log(f"the line that nothing is made was not sent: {scrub(x)[:120]}", "WARN")
-                    return False, why_t
-                try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate is ready")
-                except Exception: pass
+        if kind in TOPIC_KINDS:                                         # desk 22 Dec (A2): the topic gate stops no start - proven and not ready now, its word is advice (topicgate.in_force); a card of before that says otherwise is closed
+            try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate stops nothing any more")
+            except Exception: pass
         words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
         if words:
             log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN")

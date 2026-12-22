@@ -34,6 +34,7 @@ EST_INR = 2.0              # the papers' own estimate for both runs of one candi
 CLOCK_STOP_S = 8 * 60      # the proving run starts no call this long after it began: the film judge's run follows it in the same job
 COST_MARK = "advisor:topic_gate"       # the proving run's cost rows carry a GROWTH_ITEMS prefix, as the film judge's do
 ADVICE = "advice"          # JOB 34 Z7: the gate's only word while it is not proven - it is no pass, no fail and no void, and no caller holds or passes on it
+NO_MONEY, NO_TITLES = "the money door said no", "the titles could not be read"      # a run that ends so has looked at nothing: status void, never a fail
 UNPROVEN = "step 0 found nothing against it; the gate is not proven yet, so the model was not asked and nothing is passed"
 LEAVE_OUT = ("compilation", "casefiles")
 
@@ -192,16 +193,40 @@ def version():
     return hashlib.sha256(body).hexdigest()[:12]
 
 def proven():
-    """True once a proving run has passed, whatever came after: from then on the door asks ready() (D5: only once proven)."""
+    """True once a proving run has passed, whatever came after (in_force() says whether it holds now)."""
     return any(str(r.get("status") or "").strip().lower() == "pass" for r in _rows(CALIBRATED))
 
+def asked_model():
+    """The model that really answers for JUDGE_ROLE: the first of its chain (models.CHAINS), the film judge's own. Desk, 22 Dec (A2): the version cannot name it - JUDGE_ROLE has no
+    row of its own on tab Models, so _model() is "" - and it stays so (naming it now would move the version its last proof was made under): each row names it instead."""
+    from whatifs import models as M
+    try: return str(M.model(JUDGE_ROLE) or M.model(M.CHAINS[JUDGE_ROLE][0][1]) or "")
+    except Exception: return ""
+
+def rows_of(mid):
+    """The proving runs' rows for this model, in the order written: those that name it - a candidate's too, once it is the model in use (reproof) - and those from before a row
+    named its model."""
+    from whatifs import reproof as RP
+    return [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and str(_ev(r).get("model") or "") in ("", mid)
+            and (r.get("feature") == CALIBRATED or (r.get("feature") == CALIBRATED + RP.CAND and _ev(r).get("model")))]
+
+def judged(r):
+    """Did this run judge the gate? The money door's no and an hour without titles are none (status void; before 22 Dec 2026 both were written as a fail)."""
+    return str(r.get("status") or "").strip().lower() in ("pass", "fail") and str(_ev(r).get("why") or "") not in (NO_MONEY, NO_TITLES)
+
 def ready():
-    """(ok, why): ok when the newest row stage "topic_gate", feature "calibrated" says "pass" for the judge's current version."""
-    rs = _rows(CALIBRATED)
+    """(ok, why): ok when the newest proving run of the model in use passed, for the judge's current version."""
+    mid = asked_model(); rs = [r for r in rows_of(mid) if judged(r)] or [r for r in _rows(CALIBRATED) if judged(r)]
     if not rs: return False, "the topic gate is not calibrated yet"
     if str(rs[-1].get("status") or "").strip().lower() != "pass": return False, "the topic gate's newest calibration did not pass"
     if str(_ev(rs[-1]).get("version") or "") != version(): return False, "the topic gate changed since its last calibration"
+    if str(_ev(rs[-1]).get("model") or mid) != mid: return False, "the topic gate was proven on another model than the one in use"
     return True, "the topic gate is calibrated"
+
+def in_force():
+    """THE question every caller asks (desk, 22 Dec 2026, A2): does the gate hold and pass topics now? Only while it is ready(). Never proven, or proven once and not ready now (its model
+    moved, its pairs are gone, a run did not pass): its word is ADVICE alone, and nothing it says or cannot say stops anything; reproof.tick starts its proof again."""
+    return ready()[0]
 
 
 # ---- STEP 1 AND STEP 2: THE MODEL -------------------------------------------------------------------------------------------------------------------
@@ -271,7 +296,7 @@ def _run_ok(r): return r is not None and r[0] >= PASS_MARK and r[0] > r[1]
 
 def judge(topic, first_line="", kind="short", title="", family="", episode=None):
     """("pass"|"fail"|"void", why) for a topic (first_line "" = the topic alone) or for the first line about to be voiced. Step 0 always, free. The model
-    half only once the gate is proven (D5); a card judged before, for this version, is never paid twice. Every verdict is a row: Feature_Ledger, stage
+    half only while the gate is in force (D5; in_force); a card judged before, for this version, is never paid twice. Every verdict is a row: Feature_Ledger, stage
     "topic_gate", id "P:" + the premise's sha1 - with the whole judged card of OURS and its fingerprint.
     JOB 34 Z7: UNTIL THE GATE IS PROVEN the answer is (ADVICE, its word) - it holds nothing and passes nothing; what step 0 would hold is written
     once for a card (and once more for another Short) as a row with status "advice", and nothing is written when step 0 has nothing to say."""
@@ -283,7 +308,7 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
     def again(r):          # the same card as before: its verdict stands, and it is the newest row once more (for the bank and for the voice step)
         if r is not mine[-1] or (episode and str(_ev(r).get("episode") or "") != str(episode)): _put(p, r["status"], dict(_ev(r), **base, again=True))
         return r["status"], str(_ev(r).get("why") or "")
-    if not proven():          # JOB 34 Z7 (the desk, 19 Dec 2026): ADVISORY UNTIL PROVEN - it only writes its word
+    if not in_force():          # JOB 34 Z7 (the desk, 19 Dec 2026): ADVISORY UNTIL PROVEN - it only writes its word; desk 22 Dec: and again while a proof that stood does not
         if not why0: return ADVICE, UNPROVEN
         said = next((r for r in reversed(mine) if r.get("status") == ADVICE and _ev(r).get("fp") == fp and _ev(r).get("version") == v), None)
         if said is None or (episode and str(_ev(said).get("episode") or "") != str(episode)):
@@ -294,8 +319,6 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
         if last is not None and last.get("status") == "fail" and _ev(last).get("step") == 0: return again(last)
         _put(p, "fail", dict(base, why=why0, step=0))
         log(f"topic gate: {p} fails step 0 ({why0}) - logged, replaced, never made", "WARN", episode); return "fail", why0
-    ok, why = ready()
-    if not ok: return "void", why
     if last is not None and _ev(last).get("step") != 0: return again(last)
     c = card(title, first_line if first_line.strip() else topic, family); runs = []
     for run in range(RUNS):
@@ -325,16 +348,16 @@ def _newest(premise):
     return None
 
 def bank(kind="short"):
-    """The bench premises the gate passed and no Short has used: READY rows whose NEWEST topic_gate row is "pass". Reads only; empty until proven."""
+    """The bench premises the gate passed and no Short has used: READY rows whose NEWEST topic_gate row is "pass". Reads only; empty while it is not in force."""
     from whatifs import premise as PRM
-    if not proven(): return []
+    if not in_force(): return []
     return [b for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip() and _newest(b["premise"]) == "pass"]
 
 def sieve(rows, kind="short"):
     """The bench rows a pick may take, in their order, one at a time. Until the gate is proven: EVERY row, in the bench's own order (JOB 34 Z7: it
     holds nothing; what step 0 would say of a row the pick reaches is written as its word). Once proven: only a premise the gate
     passed - one never judged is judged now, the topic alone; a fail is logged and the next is taken; after PICK_MOST paid judgements the pick ends."""
-    paid = 0; live = proven()
+    paid = 0; live = in_force()
     for b in rows:
         prem = str(b.get("premise") or "")
         st = _newest(prem) if live else None
@@ -348,7 +371,7 @@ def sieve(rows, kind="short"):
 def voice_guard(first_line, episode):
     """AT THE VOICE STEP: once the gate is proven, the first 20 words about to be voiced must be the ones judged and passed for THIS Short (its newest
     row) - else Mismatch, and nothing is bought. Before it is proven nothing was judged by the model: no guard."""
-    if not proven(): return None
+    if not in_force(): return None
     rs = [r for r in _rows(VERDICT) if str(_ev(r).get("episode") or "") == str(episode)]
     if not rs or rs[-1].get("status") != "pass" or _ev(rs[-1]).get("fp") != fingerprint(first_line):
         raise Mismatch(f"the line to be voiced for {episode} is not the line the topic gate judged and passed: no voice is bought")
@@ -370,7 +393,7 @@ def titles(ids):
 
 def _write(status, marks, pairs, rupees, why=""):
     from whatifs import models as M
-    ev = {"version": version(), "model": _model(), "marks": marks, "pairs": pairs, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
+    ev = {"version": version(), "model": asked_model(), "marks": marks, "pairs": pairs, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
           "proven": "titles", "not_proven": "first sentences: others' first words are never sent or stored", "pass_mark": PASS_MARK}
     if why: ev["why"] = str(why)[:200]
     row = {"ts": iso(), "episode_id": CALIB_ID, "stage": STAGE, "feature": CALIBRATED + M.proving(), "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
@@ -384,8 +407,8 @@ def _tell(row, was_proven):
     if row["status"] == "pass":
         text = (f"The topic gate was checked and passed: it put the hit above its flop in {m.get('pairs')} title pairs (the code rules alone: {m.get('code_pairs')}). "
                 "From now on every topic and every first line is judged before its voice is paid.")
-    elif was_proven: text = f"The topic gate was checked and did not pass: {ev.get('why')}. No Short or long video is made until it does."
-    else: text = f"The topic gate was checked and did not pass: {ev.get('why')}. It is not in force: until it passes it holds no topic and passes none, it only notes what it would say."
+    elif row["status"] == "void": text = f"The topic gate was not checked: {ev.get('why')}. Nothing changes."
+    else: text = f"The topic gate was checked and did not pass: {ev.get('why')}. It is not in force{' any more' if was_proven else ''}: until it passes it holds no topic and passes none, it only notes what it would say."
     try:
         from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev.get('rupees', 0):.0f}.", episode=CALIB_ID, dedupe_key=f"advisor|{CALIB_ID}|{ev.get('run') or row['ts']}")
     except Exception as e: log(f"topic gate: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="topic gate: the owner's line was not sent (the reason is in the run log)")
@@ -397,17 +420,17 @@ def calibrate(now=None, fetch=None):
     each rejected line twice (two whole passes), the money so far and one more call held to that bound and the clock to CLOCK_STOP_S before every
     call; scores the marks typed above (BAR) and writes ONE row. Titles never leave this function: the row holds ids and numbers."""
     from whatifs import governor as G, filmjudge as FJ
-    was = proven(); t0 = time.time(); stop = lambda why, rupees=0.0, marks=None, pairs=None: _tell(_write("fail", marks or {}, pairs or {}, rupees, why), was)
+    was = proven(); t0 = time.time(); stop = lambda why, rupees=0.0, marks=None, pairs=None, status="fail": _tell(_write(status, marks or {}, pairs or {}, rupees, why), was)
     most = FJ.run_bound()
     ok, why = G.extras_allowed(most, kind="extra") if most > 0 else (False, "the growth room has nothing left for a proving run")
     if not ok:
         log(f"topic gate: the money door said no: {why}", "WARN", public="topic gate: the money door said no (the reason is in the run log)")
-        return stop("the money door said no")
+        return stop(NO_MONEY, status="void")          # desk 22 Dec (A2): nothing was looked at - no fail, and a proof that stands goes on standing
     ids = [i for p in PAIRS for i in p]
     try: T = {k: v for k, v in dict((fetch or titles)(ids)).items() if str(v or "").strip()}
     except Exception as e:
         log(f"topic gate: the titles could not be read: {scrub(str(e))[:200]}", "WARN", public="topic gate: the titles could not be read (the reason is in the run log)")
-        return stop("the titles could not be read")
+        return stop(NO_TITLES, status="void")
     have = [(h, f) for h, f in PAIRS if h in T and f in T]
     if len(have) < BAR["pairs"]: return stop(f"only {len(have)} of {len(PAIRS)} pairs have both titles to read")
     cards = [(i, card(T[i], "", "")) for h, f in have for i in (h, f)] + [(f"R{k + 1}", card("", r, "")) for k, r in enumerate(REJECTED)]
