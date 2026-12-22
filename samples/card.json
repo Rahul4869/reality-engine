@@ -1,0 +1,19 @@
+{
+ "card_id": "voice-film-23dec",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.darian.film.take1",
+   "kind": "voice_el_v4",
+   "text": "If you jump into a thundercloud, you can fall up. Your stomach stays behind. The cloud's dark belly swallows you. The daylight dies. You can't see your hand. Rain so thick you hold your breath, or drown. Six degrees colder each kilometre. Your shirt freezes to your skin. Your fingers quit. Hail doesn't fall here. It flies up. Lightning isn't below you. You're inside it. The wind folds your parachute, drops you, and throws you back. Higher than Everest. No air. In a minute your brain goes dark.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  },
+  {
+   "key": "voice.el.darian.film.take2",
+   "kind": "voice_el_v4",
+   "text": "A paraglider hung like this. She lived. Then the storm lets go. And you fall. Frostbitten. Beaten. Alive. That's why pilots stay twenty miles away.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  }
+ ]
+}
