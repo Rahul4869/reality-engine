@@ -9,7 +9,7 @@ BLOCK (MEASURED from the banked ledgers and run logs): the sample maker's Rs 500
 | 2 nobody, one place | looks.py:91 `ready`, :137 `anchor`, :142 `_refs`, :315 `one_place`, :347 `clip_words` | shorts2.py:1932 in `make`, :2475 in `run` | SHORT_VOICE_D, SHORT_CLIP_KIND (form D's own cells; no voice is named) |
 | 3 clips, counter, question | shortab.py:350 `event_plan`, :391 `counter_steps`, :413 `event_report`, :992 `event_words` | shortab.py:436 `plan`, :1046 `ass`; shortseat.py:256 | none; the counter is drawn every 0.2 s |
 | 4 its own judge | filmjudge.py:112 `JUDGES`, :116 `table`; publicdoor.py:349, :373, :381; data/judge_set_E.json | `publicdoor.may_start`, `film_verdict`, shorts2.py:2668 | stop Rs 320, in the table |
-| 5 money and guards | costguard.py:169, :213, :396; shorts2.py:463-497, :2464, :2467 | `est_inr` before the money door; `run`, `pick_topic` | none |
+| 5 money and guards | costguard.py:169, :213, :396; org/strategy.py:185; shorts2.py:463-497, :2464, :2467 | `est_inr` before the money door; `run`, `pick_topic`; the daily brief | none; org/strategy.py:185 leaves E out of the brief's count, as no rule may move its share |
 | 6 samples, frame sheet | tools/form2_samples.py, tools/form2_topics.json, DUET/form2_samples/, DUET/form2_frames/ | none: a hand tool that buys nothing | none |
 Reference picture: picture 1 is bought alone (`f0.png`); EVERY later picture gets it as its reference; if picture 1 is made again, picture 2 is its reference. A clip takes only its own start picture (this clip kind takes 0 references), so its words carry the same place, the same light and what went on in the clip before.
 Guards: E never takes a slate row or a winner's follow-up; with no judged premise of its families (space, nature, scale) the Short is form D's.
@@ -22,13 +22,14 @@ Guards: E never takes a slate row or a winner's follow-up; with no judged premis
 ORDER: his yes -> `python tools/form2_samples.py first|pictures|clips` writes samples/card.json on a side branch -> Sample run -> `film` joins the ten seconds free -> his look -> bank 3 clips (judge_bases_E/README.txt) -> proof -> FORM_ALT = "E".
 ## Join with desk/learn-22dec (2bca7c01), tried in a scratch copy: D, E, D, E ran, and E never while its judge was unproven (MEASURED)
 1. core.py: learn :1897-1899 (FORM_FAIL_N, FORM_ALT, FORM_TOLD), word for word. 2. lifetime.py: learn :94 `row_step`. 3. coldstart.py :104-170 whole. 4. manage.py: learn :1065 `COLD.form_tell()`.
-5. shorts2.py: learn :653-662 `_turned`, and its call :2412 AFTER my :2464 (`if brk and FMT.event`) and BEFORE `if rehearse:`; my :2467 stays after `pick_topic`. If hitjoin comes too, its `_judged_form` goes after `_turned`.
+5. shorts2.py: learn :653-664 `_turned`; its two lines :2411 `picked = fmt` and :2412 (the call) AFTER my :2464 (`if brk and FMT.event`) and BEFORE `if rehearse:`; my :2467 stays after `pick_topic`; its :2433 reads `picked` (its one trial never sits on a turned Short; one my :2467 gave back to form D counts as form D's). If hitjoin comes too, its `_judged_form` goes after `_turned`.
 6. Conflicts mine adds: shorthook.py:111 (keep mine, with `fmt=fmt`), costguard.py:213 (keep mine). With rft1b: looks.py docstring of `buyer`. With safechange: drift.py, filmjudge.py, publicdoor.py, calibrate.yml:67 (keep both conditions).
 7. NOT BUILT: after the turn the month's plan still prices every Short as form D's (governor `short_inr` reads shares only), Rs 43 too little for each E. The money door asks E's own price each time, so no cap is passed.
 Do not type FORM_ALT before the row JUDGE-E stands.
 ## Tests, red then green (named files, WI_FAKE=1)
-form 22 (12 and 9 red, +1), words 2 (guards form D, green by design), make 13 (11, +1), plan 12 (10, +1), whole 2 (2), judge 16 (15, +1), money 8 (5 red; 3 guard what stood), samples 8 (8).
-WIDE RUN: 281 related files, STILL RUNNING as this line is written; its result replaces this line.
+form 22 (12 and 9 red, +1), words 2 (guards form D, green by design), make 13 (11, +1), plan 12 (10, +1), whole 2 (2), judge 16 (15, +1), money 9 (6 red; 3 guard what stood), samples 8 (8).
+EVERY TEST FILE RAN HERE, in four runs on frozen copies as the code settled (MEASURED): 568 files, 7707 passed, 1 skipped, 3 red, none from this branch: test_job3_short_formats `..format_b_counts_its_fifteen_scenes..` and test_onepr_g `test_s1_the_name_mark..` are red on untouched bf92bdd8 here too; test_integration `test_prompts_mention_no_model_names` trips on my scratch folder's name and passes in the repo.
+Three slips of mine it found, mended: the judge's money line had lost the text a test pins; form D's pinned words held the channel's name; the daily brief counted "E 0 of 8 Shorts".
 REHEARSAL: GREEN. SWEEP with form E forced: 5 ids, 0 bad (the sixth was cut by my time limit; `--mode short`).
 VERSIONS before = after: film judge 6c6385c10ac3, stills look 08c469298573, topic gate fd6dc0647683 (E's own: 4d4f1904a91a, moves when its clips are banked). Plan Guard GREEN (one push went out red for two file names; mended in the next).
 ## What in the papers was wrong, and smaller changes I took
@@ -37,5 +38,5 @@ VERSIONS before = after: film judge 6c6385c10ac3, stills look 08c469298573, topi
 - E's proof is weaker than D's and its row says so: no shot gates, M2 and M4 printed only. All 8 position looks must be readable.
 ## NOT CHECKED
 - Whether 9 clips on one reference read as ONE place (sample b decides); the topics' facts at a source; how a real writer obeys the order; the live stills look on pictures with nobody in them (it was proven on form D's).
-- The film's own font: its download was refused here (403), not retried. The frame sheet is in a wider stand-in. The live Sheet, December's room, the whole test suite (it runs on a pull request).
-Files others also touch: core, formats, shorts2, shortab, shorthook, looks, costguard, filmjudge, publicdoor, drift, contract, ENFORCEMENT_MATRIX, SYSTEM, .gitignore, calibrate.yml.
+- The film's own font: its download was refused here (403), not retried. The frame sheet is in a wider stand-in. The live Sheet, December's room, GitHub's own test run (no pull request was opened), other branches' tests beside mine but learn's.
+Files others also touch: core, formats, shorts2, shortab, shorthook, looks, costguard, filmjudge, publicdoor, drift, contract, strategy, ENFORCEMENT_MATRIX, SYSTEM, .gitignore, calibrate.yml.
