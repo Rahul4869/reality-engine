@@ -319,6 +319,11 @@ VOID_LINE = ("No Short or video is made or paid for meanwhile: the film judge ca
              "What is not made is owed afterwards within the month's number.")
 VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot pass a Short of the kind now made yet ({why}). "
                   "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
+JUDGED_KINDS = ("short",)                  # C2 (desk, 22 Dec): THE kinds filmjudge.film_verdict can pass; no other kind is started (may_start), for its film could never go public. The
+#                                          long-video judge, when it is built, opens "long" by this one change (tests/test_c2_long_stop.py ties the list to film_verdict)
+LONG_KEY = f"{VOID_KEY}|long"
+LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
+             "This does not stop the Shorts.")
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
 TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
                    "What is not made is owed afterwards within the month's number.")
@@ -360,12 +365,24 @@ def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
-    first question's yes never closes it and its words stay true of a Short."""
+    first question's yes never closes it and its words stay true of a Short.
+    C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
+    wait (one line for ever, open or closed), and that line closes when "long" is in the list."""
     from whatifs import notify as NT
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
         try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
+        if kind not in JUDGED_KINDS and not LEGACY:                     # C2: no proven judge can pass this kind - nothing is bought for it
+            why = f"no proven film judge can pass a film of the kind '{kind}' yet"
+            log(f"{kind}: not started - {why}", "WARN")
+            try:
+                if "long" not in JUDGED_KINDS and not any(r.get("dedupe_key") == LONG_KEY for r in store().rows("Owner_Actions")): NT.send("judge_void", LONG_LINE, dedupe_key=LONG_KEY)
+            except Exception as x: log(f"the line that long videos wait was not sent: {scrub(x)[:120]}", "WARN")
+            return False, why
+        if kind == "long":
+            try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
+            except Exception: pass
         if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
             if TPG.proven():
