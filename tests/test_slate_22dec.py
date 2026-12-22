@@ -114,10 +114,11 @@ def _pinned(row, before=""):
     s = json.loads(FK.fake_reply("short_script", f"PREMISE: {row['premise']}\nSHORT FORMAT: D\n" + (f"EARLIER SHORTS (format: opener): {before}\n" if before else "")))
     SH._pin_slate(s, SH.slate_fixed(_topic(row)), "SHT", "x"); return s
 
+# the order of LAUNCH_SLATE_22DEC.md as ruled: rows 1, 2, 4, 3, 5 - two openings on the body (space, ten times taller) never stand side by side
 FIVE = (("What If You Parachuted Into a Thundercloud?", "If you parachute into a thundercloud, you can fall up."),
         ("What If You Started to Drown in Space?", "In space, one leak in your suit can drown you."),
-        ("What If You Were Ten Times Taller?", "If you were ten times taller, one step would break your leg."),
         ("What If Your Elevator Stopped Between Floors?", "If your elevator stops between floors, don't climb out."),
+        ("What If You Were Ten Times Taller?", "If you were ten times taller, one step would break your leg."),
         ("What If You Sank Into a Corn Silo?", "Moving corn can bury you alive in twenty seconds."))
 
 def test_the_five_judged_rows_ship_in_their_order_and_pass_every_check(setting):
@@ -127,8 +128,9 @@ def test_the_five_judged_rows_ship_in_their_order_and_pass_every_check(setting):
     from whatifs import topicgate as TPG
     for r in rows: assert TPG.step0(r["title"], r["first_sentence"], r["premise"])[0] == "" and FMT.d_title_issues(r["title"]) == [], r["id"]
     assert rows[1]["first_picture"].startswith("The man (dark hair), waist up in a white space suit with ONE orange band on the sleeve, NOT his T-shirt and shorts")
-    assert rows[3]["first_picture"].startswith("The man in his orange T-shirt with one white band and navy shorts, one knee on the ledge")      # the words of help desk 3
-    assert [(r["count_from"], r["count_to"]) for r in rows[1:]] == [("0 minutes", "28 minutes"), ("1.8 metres", "18 metres"), ("0 hours", "41 hours"), ("0 seconds", "20 seconds")]
+    assert [r["id"] for r in rows] == ["1-thundercloud", "2-space-leak", "4-elevator", "3-ten-times-taller", "5-corn-silo"]
+    assert rows[2]["first_picture"].startswith("The man in his orange T-shirt with one white band and navy shorts, one knee on the ledge")      # the words of help desk 3
+    assert [(r["count_from"], r["count_to"]) for r in rows[1:]] == [("0 minutes", "28 minutes"), ("0 hours", "41 hours"), ("1.8 metres", "18 metres"), ("0 seconds", "20 seconds")]
 
 
 def test_five_picks_in_a_row_take_the_five_rows_in_order_each_once():
@@ -193,8 +195,8 @@ def test_a_slate_short_after_two_of_the_same_kind_draws_no_same_opening_count_or
 def test_the_shipped_rows_never_repeat_their_neighbours_opening_or_count():
     rows = _shipped(); kinds = [FMT.opening_of(r["first_sentence"]) for r in rows]
     counts = [FMT.count_kind({"beats": [{"role": "count", "label": r["count_to"]}]}) for r in rows]
-    assert kinds == ["if_flip", "plain", "if_flip", "if_command", "plain"] and all(a != b for a, b in zip(kinds, kinds[1:]))
-    assert counts[1:] == ["minutes", "steps", "days", "minutes"] and all(a != b for a, b in zip(counts, counts[1:]) if a or b), counts
+    assert kinds == ["if_flip", "plain", "if_command", "if_flip", "plain"] and all(a != b for a, b in zip(kinds, kinds[1:]))
+    assert counts[1:] == ["minutes", "days", "steps", "minutes"] and all(a != b for a, b in zip(counts, counts[1:]) if a or b), counts
 
 
 def test_the_run_gives_the_slates_own_kind_of_opening(monkeypatch):
@@ -246,17 +248,17 @@ def test_a_later_rewrite_keeps_the_judged_title_picture_and_sentence_and_may_onl
 
 
 def test_only_a_shorter_line_that_still_says_the_same_may_replace_a_judged_sentence(monkeypatch):
-    rows = _shipped(); ok = {0: "Parachute into a thundercloud and you fall up.", 1: "In space, one suit leak can drown you.", 2: "Ten times taller, one step breaks your leg.", 3: "If elevators stop between floors, don't climb out."}
+    rows = _shipped(); ok = {0: "Parachute into a thundercloud and you fall up.", 1: "In space, one suit leak can drown you.", 2: "If elevators stop between floors, don't climb out.", 3: "Ten times taller, one step breaks your leg."}
     for i, line in ok.items(): assert SH._slate_shorter(rows[i]["first_sentence"], line), line
-    for i, line in ((0, "Parachute into a thundercloud and you fall."), (2, "One step would break your leg."), (3, "If your elevator stops between floors, climb out."), (4, "Corn can bury you alive in twenty seconds."), (4, "Look up tonight. It is gone."), (4, "")):
+    for i, line in ((0, "Parachute into a thundercloud and you fall."), (3, "One step would break your leg."), (2, "If your elevator stops between floors, climb out."), (4, "Corn can bury you alive in twenty seconds."), (4, "Look up tonight. It is gone."), (4, "")):
         assert not SH._slate_shorter(rows[i]["first_sentence"], line), line                       # the turn, the size, the warning, "moving corn": never dropped
     from whatifs import models as M
-    asked = []; line = [ok[2]]; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"line": line[0]})
+    asked = []; line = [ok[3]]; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"line": line[0]})
     monkeypatch.setattr(SH, "_budget_ok", lambda *a, **k: (True, "")); road = []
     monkeypatch.setattr(SH, "_road_again", lambda sc, *a, **k: road.append(sc) or ({"timeline": {"units": []}}, {}, {"ok": True, "failed": []}))
-    v = {"timeline": {"units": [{"text": rows[2]["first_sentence"], "start": 0.3, "end": 4.2}]}, "seconds": 40.0}
+    v = {"timeline": {"units": [{"text": rows[3]["first_sentence"], "start": 0.3, "end": 4.2}]}, "seconds": 40.0}
     go = lambda s: SH._open_retry_once(s, v, {}, {"ok": False, "failed": [("short_open", "x")]}, "SHSHORT", "D", "if_flip", [], "", {}, None, 1)
-    s = _pinned(rows[2]); assert go(s) and road[-1]["beats"][0]["line"] == ok[2] and road[-1]["beats"][0]["slate"] and "every word that carries the meaning" in asked[-1]
+    s = _pinned(rows[3]); assert go(s) and road[-1]["beats"][0]["line"] == ok[3] and road[-1]["beats"][0]["slate"] and "every word that carries the meaning" in asked[-1]
     line[0] = "Look up tonight. It is gone."; assert go(s) is None and len(road) == 1               # another sentence: not voiced, the Short is held as the gate said (and its row tried again)
     s["beats"][0].pop("slate"); assert go(s) and len(road) == 2 and "every word that carries the meaning" not in asked[-1]      # any other Short: as before
 
@@ -268,7 +270,7 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
     from tests.test_s1d_look import calibrated, _png
     _live(setting, "SHORT_HOOK_WORDS_AIM", "SHORT_HOOK_WORDS_MAX"); setting("SHORT_HOOK_BY_S", "3.6"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D")
     monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(FMT, "short_pick", lambda *a, **k: "D"); rows = _shipped(); seen, rounds = [], []
-    word = dict(zip([r["id"] for r in rows], ("thundercloud", "suit", "leg", "elevator", "corn")))
+    word = dict(zip([r["id"] for r in rows], ("thundercloud", "suit", "elevator", "leg", "corn")))
     def told(o, row):                                                                            # the offline writer never reads its brief: here it does what the brief says
         if isinstance(o, dict) and o.get("beats"):
             o["beats"][-1]["line"] = f"And the {word[row['id']]} is still there when you look back."; n = len(o["beats"]) - 1
@@ -280,7 +282,7 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
     def ask(role, system, prompt, **k):
         if k.get("fake_key") == "short_fix": rounds.append(prompt)
         return told(one(role, system, prompt, **k), rows[now[0]])
-    short = {2: "Ten times taller, one step breaks your leg.", 3: "If elevators stop between floors, don't climb out."}
+    short = {2: "If elevators stop between floors, don't climb out.", 3: "Ten times taller, one step breaks your leg."}
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: {"line": short[now[0]]} if k.get("fake_key") == "short_open_line" else ask(role, system, prompt, **k))
     def make(sc, v, pl, *a, **k): seen.append((sc, pl)); raise RuntimeError("the pictures are reached")
     monkeypatch.setattr(SH, "make", make); monkeypatch.setattr(SH, "_make_again", lambda *a, **k: None)

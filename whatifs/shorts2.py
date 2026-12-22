@@ -1112,18 +1112,18 @@ def voice(sc, ep, wd, sub="voice"):
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
-    def take(free, name=""):
-        return narrate(FMT.short_text(sc), d, os.path.join(wd, sub + name), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d},
-                       unit_hook=SV.hook(sc), take=True, model=TG.pro_model(), eleven_once=ep in _FIRST_VOICE, gap_free=free)      # THIRD PR T9 (TV-b); K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
     from whatifs import beat as BEAT
     said = {}
+    def take(free, sub=sub):
+        return narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d},
+                       unit_hook=SV.hook(sc), take=True, model=TG.pro_model(), eleven_once=ep in _FIRST_VOICE, gap_free=free)      # THIRD PR T9 (TV-b); K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
     with force:
         vo = take(False); f = SV.fmt_of(sc); lo = FMT.short_len(f)[0] if f in FMT.SHORTS else 0.0
         if float(vo.duration) < lo and S("SHORT_GAP_MAX_S", float) > 0:      # THE ONE PR q2: the gap cap never takes a Short under its format's floor (it took the rehearsal's C Short from
             log(f"Short {ep}: {float(vo.duration):.1f} s with its gaps held to {S('SHORT_GAP_MAX_S', float):g} s is under format {f}'s {lo:g} s - spoken again with its own gaps "      # 131 s to 122 s,
                 "(its speech from the voice cache, Rs 0)", "INFO", ep)                                                                                  # under its 125): the same take with its own gaps
             vo = take(True)
-        elif BEAT.on(f) and S("SHORT_GAP_MAX_S", float) > 0: vo, said = BEAT.retake(vo, lambda: take(True, "_own"), FMT.short_len(f), ep)      # THE BEAT SHEET (22 Dec 2026): too many words a second - once more with its own gaps, Rs 0
+        elif BEAT.on(f) and S("SHORT_GAP_MAX_S", float) > 0: vo, said = BEAT.retake(vo, lambda: take(True, sub + "_own"), FMT.short_len(f), ep)      # THE BEAT SHEET (22 Dec 2026): too many words a second - once more with its own gaps, Rs 0
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     v = {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration), **({"beat": said} if said else {})}
     return BEAT.head(v, lo) if S("SHORT_BEAT_ON", bool) else v      # THE BEAT SHEET (22 Dec 2026): the first word by second 0.25 - its silent head cut, Rs 0
@@ -2227,6 +2227,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
     if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
+    try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
+    except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted

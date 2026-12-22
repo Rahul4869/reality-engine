@@ -21,16 +21,6 @@
   "clothes": "a white space suit with ONE orange band on the sleeve and a big clear helmet"
  },
  {
-  "id": "3-ten-times-taller",
-  "premise": "What if you were ten times taller?",
-  "title": "What If You Were Ten Times Taller?",
-  "first_picture": "A six-storey man in mid-stride over small houses, one leg folding",
-  "first_sentence": "If you were ten times taller, one step would break your leg.",
-  "count_from": "1.8 metres",
-  "count_to": "18 metres",
-  "facts": "Ten times taller is 1,000 times the weight on only 100 times the bone, and a thigh bone breaks near ten times the body's weight: both from one essay of 1928. That one step breaks the leg is our own sum from it, and so is 75 kilograms becoming 75 tonnes: never say it was proven or measured. The tallest man ever measured, 2.72 metres, wore leg braces; never his name, never how he died. By 4 seconds he crashes along the street. The count is his height in metres. The end: he crawls into the sea and the water carries him, one reason whales can be so big. No wound, no blood, no crowd."
- },
- {
   "id": "4-elevator",
   "premise": "What if your elevator stopped between floors?",
   "title": "What If Your Elevator Stopped Between Floors?",
@@ -39,6 +29,16 @@
   "count_from": "0 hours",
   "count_to": "41 hours",
   "facts": "The official advice: do not climb out, not even with the doors open between floors, because the lift may start again without warning; it will not fall and the air will not run out; stay in, press the alarm, wait. By 3 seconds it drops a hand's width and he throws himself back. One man was stuck for 41 hours (no name). The count is hours stuck. The end: he sits down, presses the alarm, waits, and walks out. Never show or tell a climb that works. Cut to the shaft, opened to the side, so it is not one box all the way."
+ },
+ {
+  "id": "3-ten-times-taller",
+  "premise": "What if you were ten times taller?",
+  "title": "What If You Were Ten Times Taller?",
+  "first_picture": "A six-storey man in mid-stride over small houses, one leg folding",
+  "first_sentence": "If you were ten times taller, one step would break your leg.",
+  "count_from": "1.8 metres",
+  "count_to": "18 metres",
+  "facts": "Ten times taller is 1,000 times the weight on only 100 times the bone, and a thigh bone breaks near ten times the body's weight: both from one essay of 1928. That one step breaks the leg is our own sum from it, and so is 75 kilograms becoming 75 tonnes: never say it was proven or measured. The tallest man ever measured, 2.72 metres, wore leg braces; never his name, never how he died. By 4 seconds he crashes along the street. The count is his height in metres. The end: he crawls into the sea and the water carries him, one reason whales can be so big. No wound, no blood, no crowd."
  },
  {
   "id": "5-corn-silo",
