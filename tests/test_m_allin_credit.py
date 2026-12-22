@@ -17,7 +17,7 @@ CREDIT = ("CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR")
 
 @pytest.fixture
 def cred(his, monkeypatch):
-    monkeypatch.setattr(AI, "now_utc", lambda: his["now"])                                    # the tap reads the lane on its own clock
+    for mod in (AI, FI, core): monkeypatch.setattr(mod, "now_utc", lambda: his["now"])         # the tap, the lane's own reader and the month's count on ONE planted clock (without FI and core: red from 1 Jan by the date alone)
     core.set_setting("CLAUDE_CREDIT_LINES", LINES_JSON); return his
 
 
