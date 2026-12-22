@@ -272,10 +272,13 @@ def _texts(*cols): return lambda r: {c: no_theirs(r.get(c)) for c in cols}
 def _demand_score(r): return {"demand": ""}
 
 
+def _asked(r): return {"author": "", "text": "", "comment_id": id_mark(r.get("comment_id"))}      # LEARN C: a viewer's name and words; the video is ours
+
+
 PURGE = (("Demand_Signals", "ts", _demand_row), (TAB, "ts", _watch_row), ("Technique_Library", "ts", _technique), ("Outlier_Lab", "ts", _outlier),
          ("Trend_Brief", "week", _trend), ("Research_Brief", "observed_at", _brief), ("Premise_Bench", "added", _bench), ("Research_Agenda", "ts", _agenda),
          ("Candidates", "ts", _texts("how", "sources")), ("Memos", "created", _texts("subject", "body", "evidence")), ("Playbook", "added", _texts("source")),
-         ("Owner_Briefs", "ts", _demand_score))
+         ("Owner_Briefs", "ts", _demand_score), ("Viewer_Questions", "ts", _asked))
 
 
 def cut(tab, row):

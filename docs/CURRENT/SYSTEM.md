@@ -580,7 +580,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
-| whatifs/viewers.py | 'Viewer v. Physics': weekly, viewers' what-if questions from comments are stored and handed to the scout as premise data. |
+| whatifs/viewers.py | 'Viewer v. Physics': viewers' what-if questions from the comments of the long videos and the Shorts are stored and handed on as premise data. |
 | whatifs/visual_lab.py | Visual Lab: weekly ranking of picture treatments by how viewers held during them, proposed at the same cost. |
 | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
 | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |

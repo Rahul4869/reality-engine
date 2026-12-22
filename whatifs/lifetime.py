@@ -91,6 +91,11 @@ def step(marks, days, covered, age, kind="short"):
     said = f"48 hours: step {n} of 3, {STEP_WORDS[n]} ({v:,} views" + ("; its 48-hour mark was missed, so this is from its daily views of days 0 and 1" if frm == "daily" else "") + ")"
     return {"step": n, "views": v, "from": frm, "words": said}
 
+def row_step(r, now=None):
+    """LEARN: `step` of a row of tab Lifetime as it stands: 1, 2 or 3, "" while its 48 hours are not read."""
+    t = parse_iso((r or {}).get("published"))
+    return step(_js(r.get("marks")), _js(r.get("days") or "[]"), int(_n(r.get("covered"))), ((now or now_utc()) - t).total_seconds() / 86400)["step"] if t else ""
+
 def _fold(rows):
     """[[day, number, ...]] with the days from FOLD_FROM on added up by week (each week under its first day)."""
     out = {}

@@ -106,12 +106,12 @@ def roi_summary(days=31):
 PII = re.compile(r"[\w.+-]+@[\w-]+\.\w+|\+?\d[\d\s().-]{7,}\d|https?://|www\.|@\w+|\b(my (address|number|phone)|whatsapp|telegram)\b", re.I)
 
 def mine_candidates(rows=None, known=()):
-    """Clean 'what if' texts from Comment_Queue (untrusted): PII / spam / profanity dropped, length 20-160, deduplicated against each other and known
-    premises, capped by COMMENT_MINING_DAILY_CAP. Pure code, no paid call."""
+    """Clean 'what if' texts from Comment_Queue and the unused rows of Viewer_Questions (LEARN C: the Shorts' comments are only there), untrusted: PII / spam /
+    profanity dropped, length 20-160, deduplicated against each other and known premises, capped by COMMENT_MINING_DAILY_CAP. Pure code, no paid call."""
     from whatifs.community import BAD, triage
     from whatifs.premise import similar
     out = []
-    for r in (rows if rows is not None else _rows("Comment_Queue")):
+    for r in (rows if rows is not None else _rows("Comment_Queue") + [q for q in _rows("Viewer_Questions") if not q.get("used")]):
         t = str(r.get("text") or "")
         m = re.search(r"what if[^?!.\n]{8,150}[?!.]?", t, re.I)
         if not m or r.get("mined") or (r.get("sift") or "") not in ("", "off the subject") or triage(t) == "spam_risk": continue                      # the WHOLE comment must be clean (injection attempts dropped); RULINGS_U3f 3: "off the subject" alone is no fault of a new premise
@@ -154,6 +154,7 @@ def mine_comments():
                          "src": "comment", "demand_json": json.dumps({"comment_id": c["comment_id"]})})
         for c in cands:
             _store().update_where("Comment_Queue", {"comment_id": c["comment_id"]}, {"mined": day})
+            _store().update_where("Viewer_Questions", {"comment_id": c["comment_id"]}, {"used": day})
         if rows: _store().append("Premise_Bench", rows); n = len(rows)
         log(f"comment mining: {n} of {len(cands)} viewer suggestion(s) kept as bench candidates")
     return n

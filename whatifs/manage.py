@@ -1112,6 +1112,8 @@ def learn():
             an9 = next((a for a in st.rows("Analytics") if a.get("episode_id") == e9["episode_id"]), None)
             if an9: CM.experiment_results(e9["episode_id"], e9["yt_id"], t9, an9)
         from whatifs import insights as INS                     # v9.1: viewers' 'what if' suggestions -> bench candidates; AI drafts (flagged, capped)
+        try: from whatifs import viewers as VWRD; VWRD.collect(passed=True)      # LEARN C: a Short that passed 1,500 views at 48 hours: its viewers' what-ifs are read daily, before the miner
+        except Exception as x9: log(f"viewers' questions under the Shorts not read: {scrub(x9)[:120]}", "WARN")
         INS.mine_comments(); INS.ai_drafts()
         CM.weekly_digest()
     except Exception as x: log(f"community step skipped: {scrub(x)}", "WARN")

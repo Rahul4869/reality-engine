@@ -113,7 +113,7 @@ def form_rows(form, st=None):
     for r in sorted(st.rows(LIFE.TAB), key=lambda r: str(r.get("published") or "")):
         t = parse_iso(r.get("published"))
         if str(r.get("video_key") or "") not in own or not t or fresh and t <= fresh: continue
-        s = LIFE.step(LIFE._js(r.get("marks")), LIFE._js(r.get("days") or "[]"), int(LIFE._n(r.get("covered"))), (now - t).total_seconds() / 86400)["step"]
+        s = LIFE.row_step(r, now)
         if s: out.append({"id": str(r["video_key"]), "tested": s >= 2, "stay": BR.stay_share(ana.get(str(r.get("yt_id") or "")))})
     return out
 
