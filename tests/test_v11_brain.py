@@ -16,12 +16,12 @@ def _seed(hooks_rates, n_each=6, views=1000, fmt="short"):
             st.append("Analytics", [{"episode_id": key, "yt_id": y, "pulled": core.iso(), "views": views, "engaged_views": eng, "avg_view_pct": 70}])
 
 def test_a_real_winner_is_proven_and_a_real_loser_retired(setting):
-    _seed({"verdict_first": 0.72, "countdown": 0.55, "you_pov": 0.62})
+    _seed({"verdict_first": 0.72, "countdown": 0.55, "you_pov": 0.62}, n_each=7)      # LEARN B: a Short counts for at most 300 views, so 2,000 counted views are 7 Shorts (was 6 of 1,000)
     res = BR.update_library(NOW, "short")
     assert res["short:hook:verdict_first"] == "proven" and res["short:hook:countdown"] == "retired"
     lib = {r["technique_id"]: r for r in core.store().rows("Technique_Evidence")}
     w = lib["short:hook:verdict_first"]
-    assert float(w["p_beats_baseline"]) >= 0.9 and int(w["n_videos"]) == 6 and w["expires_at"] and "verdict" in w["mechanism"]
+    assert float(w["p_beats_baseline"]) >= 0.9 and int(w["n_videos"]) == 7 and w["expires_at"] and "verdict" in w["mechanism"]
 
 def test_noise_is_not_called_a_winner(setting):
     _seed({"verdict_first": 0.6, "countdown": 0.6}, n_each=2, views=150)   # tiny, equal data
@@ -29,7 +29,7 @@ def test_noise_is_not_called_a_winner(setting):
     assert "proven" not in res.values() and "retired" not in res.values()
 
 def test_thompson_prefers_the_winner_skips_retired_and_keeps_a_holdout(setting):
-    _seed({"verdict_first": 0.72, "countdown": 0.5, "you_pov": 0.62}); BR.update_library(NOW, "short")
+    _seed({"verdict_first": 0.72, "countdown": 0.5, "you_pov": 0.62}, n_each=7); assert BR.update_library(NOW, "short")["short:hook:countdown"] == "retired"      # LEARN B: 7 Shorts (a Short counts for at most 300 views)
     picks = [BR.choose("hook", "short", seed=s) for s in range(400)]
     lv = [p["level"] for p in picks if not p["holdout"]]; hold = sum(p["holdout"] for p in picks)
     assert "countdown" not in lv and lv.count("verdict_first") > len(lv) * 0.5

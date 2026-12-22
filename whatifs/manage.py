@@ -1021,6 +1021,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: learn_retire_upgrade(st)                               # LEARN B: a kind of opening is no longer retired on noise (0.3 -> 0.05), once
+    except Exception as x: log(f"the retirement line's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1432,6 +1434,15 @@ def job56_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
+
+def learn_retire_upgrade(st):
+    """LEARN B (22 Dec 2026), ONE time, the way job56_upgrade moves a default: his live BRAIN_RETIRE_P 0.3 -> 0.05 (0.3 is reached by luck: a kind of opening was
+    dropped after five Shorts with hardly a view), only where the cell still holds 0.3. Stamped (LEARN_RETIRE_DONE); never runs twice."""
+    if str(S("LEARN_RETIRE_DONE") or "").strip(): return []
+    done = [r["key"] for r in st.rows("Settings") if r.get("key") == "BRAIN_RETIRE_P" and str(r.get("value", "")).strip() == "0.3"]
+    if done: set_setting("BRAIN_RETIRE_P", "0.05"); log("LEARN B: a kind of opening is retired at a chance of 0.05 from now on (was 0.3)")
+    set_setting("LEARN_RETIRE_DONE", iso() + " " + (",".join(done) or "none"))
     return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
@@ -2470,6 +2481,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: learn_retire_upgrade(st)                               # LEARN B: a kind of opening is no longer retired on noise (0.3 -> 0.05), once
+    except Exception as x: log(f"the retirement line's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

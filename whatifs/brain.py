@@ -88,11 +88,20 @@ def _p_beats(a1, b1, a0, b0, n=4000, seed=7):
     rng = np.random.default_rng(seed)
     return float(np.mean(rng.beta(a1, b1, n) > rng.beta(a0, b0, n)))
 
+def _pooled(rows, key, fmt):
+    """LEARN B: (hits, views) of these videos together. A Short counts for at most BRAIN_VIEWS_CAP of its views, its hits scaled with them, so one Short with
+    20,000 views never decides its kind alone (0 = every view; a long video always counts whole)."""
+    cap = S("BRAIN_VIEWS_CAP", float) if fmt == "short" else 0.0
+    w = [min(1.0, cap / r["views"]) if cap > 0 else 1.0 for r in rows]
+    return sum(min(r[key], r["views"]) * x for r, x in zip(rows, w)), sum(r["views"] * x for r, x in zip(rows, w))
+
 def update_library(now=None, fmt="short"):
-    """Recompute every feature level's evidence; promote / demote / retire by the rules. Returns {technique_id: status}."""
+    """Recompute every feature level's evidence; promote / demote / retire by the rules. Returns {technique_id: status}.
+    LEARN B (22 Dec 2026): retired needs the floor of counted views that proven needs, and is never for good - a retired level sits out BRAIN_RULE_DAYS, then is
+    'testing' for as long again (expires_at holds the end of either), so it is drawn and gets new numbers before it is judged again."""
     now = now or now_utc(); rows = _obs(fmt); st = store()
     if not rows: return {}
-    S_ = sum(min(r["engaged"], r["views"]) for r in rows); N_ = sum(r["views"] for r in rows)
+    S_, N_ = _pooled(rows, "engaged", fmt)
     k = S("BRAIN_PRIOR_STRENGTH", float)
     base_rate = S_ / N_ if N_ else 0.5
     a0, b0 = 1 + S_, 1 + (N_ - S_)
@@ -104,25 +113,27 @@ def update_library(now=None, fmt="short"):
         for lvl, rs in levels.items():
             if lvl in ("unknown", ""): continue
             tid = f"{fmt}:{fam}:{lvl}"
-            s = sum(min(r["engaged"], r["views"]) for r in rs); n = sum(r["views"] for r in rs)
+            s, n = _pooled(rs, "engaged", fmt)
             a1, b1 = 1 + k * base_rate + s, 1 + k * (1 - base_rate) + (n - s)       # empirical-Bayes prior centred on the channel rate
             p = _p_beats(a1, b1, a0, b0)
             eff = (a1 / (a1 + b1)) - base_rate
             old = lib.get(tid, {})
-            status = old.get("status") or "testing"
+            status = was = old.get("status") or "testing"; until = parse_iso(old.get("expires_at"))
+            if was == "retired" and (not until or until <= now): status = "testing"      # its days out are over (no day on the row = retired before LEARN B gave it one)
+            second = status == "testing" and bool(was == "retired" or until and until > now)      # its second look: judged again only when that is over
             if p >= S("BRAIN_PROVEN_P", float) and len(rs) >= S("BRAIN_MIN_VIDEOS", int) and n >= S("BRAIN_MIN_TRIALS", int): status = "proven"
             elif p >= S("BRAIN_PROMISING_P", float): status = "promising" if status != "proven" else "proven"
-            elif p <= S("BRAIN_RETIRE_P", float) and len(rs) >= S("BRAIN_MIN_VIDEOS", int): status = "retired"
-            elif status == "proven" and p < S("BRAIN_DEMOTE_P", float): status = "testing"
+            elif p <= S("BRAIN_RETIRE_P", float) and len(rs) >= S("BRAIN_MIN_VIDEOS", int) and n >= S("BRAIN_MIN_TRIALS", int) and not second: status = "retired"
+            elif status in ("proven", "promising") and p < S("BRAIN_DEMOTE_P", float): status = "testing"
             last_ok = old.get("last_validated") if status not in ("proven", "promising") else iso(now)
-            exp = old.get("expires_at") or ""
-            if status in ("proven", "promising"): exp = (now + dt.timedelta(days=S("BRAIN_RULE_DAYS", int))).strftime("%Y-%m-%dT%H:%M:%SZ")
-            elif exp and parse_iso(exp) and parse_iso(exp) < now and old.get("status") in ("proven", "promising"): status = "retired"
+            if status == "testing" and was == "proven" and until and until < now: status = "retired"
+            if status in ("proven", "promising") or status != was and "retired" in (status, was): exp = iso(now + dt.timedelta(days=S("BRAIN_RULE_DAYS", int)))
+            else: exp = (old.get("expires_at") or "") if status == "retired" or second else ""
             row = {"technique_id": tid, "format": fmt, "family": fam, "level": lvl, "alpha": round(a1, 2), "beta": round(b1, 2), "trials": int(n),
                    "successes": int(s), "n_videos": len(rs), "p_beats_baseline": round(p, 3), "effect_pp": round(100 * eff, 2), "baseline_rate": round(base_rate, 4),
                    "status": status, "last_validated": last_ok or "", "expires_at": exp, "updated": iso(now),
                    "mechanism": HOOK_ARCHETYPES.get(lvl, old.get("mechanism", "")) if fam == "hook" else old.get("mechanism", ""),
-                   "kill_condition": f"P(beats baseline) <= {S('BRAIN_RETIRE_P', float)} over >= {S('BRAIN_MIN_VIDEOS', int)} videos, or no re-confirmation in {S('BRAIN_RULE_DAYS', int)} days",
+                   "kill_condition": f"P(beats baseline) <= {S('BRAIN_RETIRE_P', float)} over >= {S('BRAIN_MIN_VIDEOS', int)} videos and {S('BRAIN_MIN_TRIALS', int)} counted views, or no re-confirmation in {S('BRAIN_RULE_DAYS', int)} days",
                    "source_type": old.get("source_type") or "own_data"}
             if tid in lib: st.update("Technique_Evidence", "technique_id", tid, row)
             else: st.append("Technique_Evidence", [row])
@@ -138,13 +149,13 @@ def _subs_lift(family, fmt, levels, seed=None):
     videos or no subscriber yet. Its own random stream: the engaged-view draws are never moved by it."""
     mn = S("BRAIN_MIN_VIDEOS", int); rows = [r for r in _obs(fmt) if r.get("subs") is not None]
     if len(rows) < mn: return {}
-    s_all = sum(min(r["subs"], r["views"]) for r in rows); n_all = sum(r["views"] for r in rows)
+    s_all, n_all = _pooled(rows, "subs", fmt)
     if s_all <= 0 or n_all <= 0: return {}
     base = s_all / n_all; k = S("BRAIN_PRIOR_STRENGTH", float); rng = np.random.default_rng(None if seed is None else int(seed) + 7919); out = {}
     for lvl in levels:
         rs = [r for r in rows if str(r.get(family) or "") == lvl]
         if len(rs) < mn: continue
-        s = sum(min(r["subs"], r["views"]) for r in rs); n = sum(r["views"] for r in rs)
+        s, n = _pooled(rs, "subs", fmt)
         out[lvl] = float(rng.beta(1 + k * base + s, 1 + k * (1 - base) + (n - s))) / base
     return out
 
