@@ -294,11 +294,12 @@ def buyer(shot, sheet_path):
 def clip(img, text, path, episode, sheet_path, seed=None):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
     `img`, with the figure's sheet where the kind takes references; then its shape is measured against its picture (clips.shape_ok): a clip that
-    came back in another shape is no clip of this Short (it raises, as a refused clip does)."""
+    came back in another shape is no clip of this Short (it raises, as a refused clip does; MENDS 22 Dec 9: with the clip eye on, that eye finds it - one
+    more take, then its picture moves - and the Short is not lost for it)."""
     from whatifs import clips as CL, sellers as SL
     kind = clip_kind()
     if kind not in CLIP_KINDS: raise ValueError(f"SHORT_CLIP_KIND is {kind!r}: no clip is bought on a guess")
     SL.buy(kind, _cut(plain(text), SK.TEXT_MOST), episode, path, start=img, refs=[sheet_path] if int(SK.KINDS[kind].get("max_refs") or 0) > 0 else (), seed=seed)
     ok, said = CL.shape_ok(path, img)
-    if not ok: raise RuntimeError(f"{kind}: the clip came back in another shape than its start picture ({said}) - the Short is not made of it")
+    if not ok and not S("SHORT_CLIP_LOOK_ON", bool): raise RuntimeError(f"{kind}: the clip came back in another shape than its start picture ({said}) - the Short is not made of it")
     return path

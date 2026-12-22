@@ -67,21 +67,25 @@ def terms(now, per_w, per_m):
 JAN, JAN_FROM = "2027-01", "2026-12"                                   # the month decided, and the month whose Shorts decide it
 JAN_AT = dt.datetime(2026, 12, 31, 18, 30, tzinfo=dt.timezone.utc)      # 1 Jan 00:00 IST: the first tick on or after it decides (item 630: no Claude session waits for it)
 JAN_LOW, JAN_HIGH, JAN_MIN_SHORTS = 23, 27, 4                           # his order (item 873): 23 at least; 27 only when earned, over at least 4 measured Shorts
-JAN_LINE = (("stills", "pictures", 0.67), ("clips", "clips", 0.75))     # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'clips': a look at each bought clip; the finished file's gate, step 'file', looks at no clip - until something writes 'clips' it is "too few measured" and January stays at JAN_LOW)
+JAN_LINE = (("stills", "pictures", 0.67), ("clips", "clips", 0.75))     # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'clips': the first answer on each bought clip, clipeye.settle; the finished file's gate, step 'file', looks at no clip)
 JAN_MORE_CLIPS = 2                                                     # P1 (22 Dec): 27 also needs the opening's clips and at least two after them in every Short
 _DECIDING = []                                                         # not empty while jan_decide prices January (jan_count then answers JAN_LOW)
 JAN_STAGE, JAN_FEATURE, JAN_EP = "push", "jan_count", "PUSH-2027-01"    # its ONE row on Feature_Ledger, the evidence in it
 
 def first_tries(month):
     """{step: (first tries, Shorts measured)} for the steps of JAN_LINE, over `month`'s Shorts - counted as the dashboard's pass line counts
-    (dash._pass_line): each Short's own steps on Specials (column steps, shorts2.step: '1' first try, 'm' after a mend, 'h' held or lost)."""
-    out = {k: [0, 0] for k, _n, _l in JAN_LINE}
+    (dash._pass_line): each Short's own steps on Specials (column steps, shorts2.step: '1' first try, 'm' after a mend, 'h' held or lost).
+    MENDS 22 Dec 9: the step clips counts CLIPS (shorts2._note_clips: {n looked at, first right at once}) - one bad clip in twelve is no failed Short; its
+    first tries are the Shorts measured times the share of all their clips that were right at once."""
+    out, right, asked = {k: [0, 0] for k, _n, _l in JAN_LINE}, {}, {}
     for r in store().rows("Specials"):
         if r.get("kind") != "short" or not str(r.get("ts") or "").startswith(month): continue
         try: st = json.loads(r.get("steps") or "{}")
         except ValueError: st = {}
         for k, c in (st.items() if isinstance(st, dict) else ()):
             if k in out and c in ("1", "m", "h"): out[k][0] += c == "1"; out[k][1] += 1
+            elif k in out and isinstance(c, dict) and c.get("n"): right[k] = right.get(k, 0) + int(c["first"]); asked[k] = asked.get(k, 0) + int(c["n"]); out[k][1] += 1
+    for k in asked: out[k][0] = round(out[k][1] * right[k] / asked[k], 2)
     return {k: tuple(v) for k, v in out.items()}
 
 def jan_decision(feature=JAN_FEATURE):

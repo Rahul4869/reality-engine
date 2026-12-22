@@ -265,7 +265,7 @@ def _week_line(now=None):
     from whatifs import digests as DG
     return DG.week_line(now)
 
-PASS_STEPS = (("text", "script checks"), ("gate", "short gate"), ("stills", "pictures"), ("file", "finished file"), ("judge", "film judge"))      # STAGE 1B J8: shorts2.STEP_NAMES in his words
+PASS_STEPS = (("text", "script checks"), ("gate", "short gate"), ("stills", "pictures"), ("clips", "moving clips"), ("file", "finished file"), ("judge", "film judge"))      # STAGE 1B J8: shorts2.STEP_NAMES in his words
 
 def _pass_line(now=None):
     """STAGE 1B J8 (F12 part 4; DUET/F12_JUDGE_SIDE_19DEC.md gap 8): the month's pass rate per step of the Shorts, so every mend can be shown to work -
@@ -281,6 +281,7 @@ def _pass_line(now=None):
             except ValueError: st = {}
             for k, c in (st.items() if isinstance(st, dict) else ()):
                 if k in tally and k != "judge" and c in ("1", "m", "h"): tally[k]["1mh".index(c)] += 1
+                elif k == "clips" and isinstance(c, dict): tally[k] = [a + int(c.get(x) or 0) for a, x in zip(tally[k], ("first", "mended", "still"))]      # MENDS 22 Dec 9: counted clip by clip
         ids, seen = {str(r.get("id")) for r in rows}, {}
         if ids:
             from whatifs import publicdoor as PD
@@ -289,7 +290,7 @@ def _pass_line(now=None):
                 if (r.get("stage"), r.get("feature")) == (PD.STAGE, PD.VERDICT) and str(r.get("episode_id")) in ids and s in ("pass", "fail"): seen.setdefault(str(r["episode_id"]), []).append(s)
         for v in seen.values(): tally["judge"][(0 if "fail" not in v else 1) if v[-1] == "pass" else 2] += 1
     except Exception as e: log(f"dashboard: the Shorts' pass rates could not be read ({type(e).__name__})", "WARN"); return ""
-    parts = [f"{name} {a} of {a + b + c} first time" + (f", {b} after a mend" if b else "") + (f", {c} held" if c else "") for k, name in PASS_STEPS for a, b, c in [tally[k]] if a + b + c]
+    parts = [f"{name} {a} of {a + b + c} first time" + (f", {b} after a mend" if b else "") + (f", {c} " + ("shown as a moving picture" if k == "clips" else "held") if c else "") for k, name in PASS_STEPS for a, b, c in [tally[k]] if a + b + c]
     return ("Shorts passed this month: " + "; ".join(parts) + ".") if parts else ""
 
 def _whole_line():

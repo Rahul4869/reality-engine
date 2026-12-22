@@ -173,7 +173,7 @@ JAN_DAYS = [1 + (i * 30) // 22 for i in range(23)]
 def test_a_walked_january_never_passes_the_room(month):
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
     assert len(ks) == 23 and not why, (ks, why)
-    assert all(3 <= k <= 12 for k in ks) and min(ks) >= 4, ks
+    assert all(3 <= k <= 12 for k in ks), ks      # MOVED BY MENDS 22 Dec 9 (each clip's look and its second takes are in the price, 7 of 10 right at once until our own are measured): the first Shorts get 3, were 4 at least
     assert ks == sorted(ks) and ks[19] - ks[0] <= 3, ks                                             # early_shorts_do_not_eat_late_ones: no Short gets fewer than one before it; the shut long video's money goes to the last three
     assert G.production_room_inr() >= 0, G.production_room_inr()
 
@@ -197,7 +197,7 @@ def test_a_month_with_nothing_kept_says_its_last_shorts_are_left_over(month):
 
 def test_the_freed_money_is_the_clips_never_a_builds(month):
     month.setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); month.at("2027-01-01 08:00"); sh = G.motion_share()
-    assert 0 <= G.build_free_inr() <= sh["free_inr"] - sh["owed"] * sh["clips_inr"] + 1 < 23 * 21.1, (G.build_free_inr(), sh)      # what is left once every owed Short has its share: under one clip a Short
+    assert 0 <= G.build_free_inr() <= sh["free_inr"] - sh["owed"] * sh["clips_inr"] + 1 < 23 * 2 * 23, (G.build_free_inr(), sh)      # what is left once every owed Short has its share: under one clip a Short (MOVED BY MENDS 22 Dec 9: one more clip can bring one more second take with it, so under two)
 
 
 def test_no_short_of_the_plan_card_while_openings_are_paid(month):

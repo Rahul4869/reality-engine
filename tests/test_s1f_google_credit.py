@@ -38,7 +38,7 @@ def test_a_the_cell_is_0_until_his_claim_and_then_nothing_is_counted(jan):
 
 def test_the_google_lines_are_the_wholly_google_billed_ones():
     sd = {l["key"]: l for l in CG.lines("short", fmt="D")}; lg = {l["key"]: l for l in CG.lines("long")}
-    want_s = sum(sd[k]["inr"] for k in ("pictures", "stranger", "stranger_ear", "short_hook_score", "film_judge") if k in sd)
+    want_s = sum(sd[k]["inr"] for k in ("pictures", "stranger", "stranger_ear", "short_hook_score", "film_judge", "clip_look") if k in sd)      # MENDS 22 Dec 9: the look at each bought clip runs on Google too
     want_l = sum(lg[k]["inr"] for k in ("start_frames", "stranger", "stranger_ear", "drawn_judge", "drawn_turn") if k in lg)
     assert FIN.google_line_inr(list(sd.values())) == pytest.approx(want_s, abs=0.01) and want_s > 0
     assert FIN.google_line_inr(list(lg.values())) == pytest.approx(want_l, abs=0.01) and want_l > 0

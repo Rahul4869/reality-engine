@@ -118,6 +118,11 @@ def _note_open(ep, pl):
     record to read our own numbers from, never a gate."""
     if (pl or {}).get("open"): _STEPS_SEEN.setdefault(str(ep), {})["open"] = dict(pl["open"])
 
+def _note_clips(ep, t):
+    """MENDS 22 Dec 9: what the first answers on a Short's bought clips were - looked at, right at once, right at the second take, moved by code instead - on its row
+    (column steps, key "clips"): push.first_tries reads the rate from it, dash._pass_line says it."""
+    if t and t["n"]: _STEPS_SEEN.setdefault(str(ep), {})["clips"] = {k: t[k] for k in ("n", "first", "mended", "still")}
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -1924,12 +1929,15 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    from whatifs import clipeye as CE
+    watch = CE.start(shots, kept, (eye or {}).get("unread", ())) if sheet and CE.on() else None      # MENDS 22 Dec 9: each bought clip of a form-D Short is checked and looked at before the next one is bought
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
         elif s.get("src") == "same":                                # UPDATE 1 U17: a later view of its scene - the same picture or clip in a new framing, nothing paid
-            k0 = int(s["of"])
-            if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
+            k0 = int(s["of"]); s.pop("fell", None)
+            if shots[k0].get("fell"): s["fell"] = True                # MENDS 22 Dec 9: its scene's clip was not used - this view moves by code too
+            if s.get("type") == "still" or s.get("fell"): _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
             else: _closer(clips[k0], clip, (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s), float(s.get("zoom") or 1.2))
         elif s["i"] in kept: pass                                   # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
@@ -1944,7 +1952,16 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
                 paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
+                if watch:                                       # MENDS 22 Dec 9: a no = one more take, then its picture moves - a bad clip never loses the Short
+                    s.pop("fell", None)
+                    stands, more = CE.settle(watch, s, img, clip, sec / slow_of(s), ep, brk, lambda out, words, tail: LK.clip(img, words + mo, out, ep, sheet, seed=f"{ep}|{s['i']}|clip{tail}"))
+                    paid += more; paid_s += more * int(s.get("buy") or SEAT.CLIP_S)
+                    if not stands:
+                        s["fell"] = True; back = [float(x["end"]) - float(x["start"]) for x in shots if x.get("src") == "loop"] if not s["i"] else []
+                        _sight_still(img, clip, dict(s, end=float(s["start"]) + max([float(s["end"]) - float(s["start"])] + back)), ep)      # as long as its shot, and as the loop that plays it backwards
+                    if redo is None: _note_clips(ep, watch)
         clips.append(clip)
+    if watch and watch["n"]: log(f"Short {ep}: {watch['n']} bought clips checked, {watch['first']} right at once, {watch['mended']} at the second take, {watch['still']} moved by code instead", "INFO", ep)
     if redo is None: step(ep, "stills", "m" if ((eye or {}).get("remade") or ((eye or {}).get("set") or {}).get("remade") or (first or {}).get("remade") or (first or {}).get("lifted")) else "1")      # STAGE 1B J8
     if eye and (eye["open"] or eye["closed"]): log(f"Short {ep}: {eye['looked']} pictures looked at as made, {eye['remade']} made again, {eye['faulty']} still faulty"
                                                   + (f"; then the eye was closed ({eye['closed']}) and the rest kept as made" if eye["closed"] else ""), "INFO", ep)      # PICTURE MEND 15 Dec | PICTURE CLOCK 15 Dec: also when the eye was closed mid-way

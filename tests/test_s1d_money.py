@@ -5,7 +5,7 @@ lines; a mistyped cell never breaks an estimate (it is counted at the dearest ki
 import pytest
 from tests.test_format_c import tl_of
 from tests.test_s1d_look import SC, _make
-from whatifs import core, costguard as CG, formats as FMT, governor as G, looks as LK, manage as MG, samplekinds as SK, sellers as SL, shorts2 as SH
+from whatifs import clipeye as CE, core, costguard as CG, formats as FMT, governor as G, looks as LK, manage as MG, samplekinds as SK, sellers as SL, shorts2 as SH
 
 
 def _plan():
@@ -31,7 +31,8 @@ def test_the_month_plan_prices_a_d_short_as_made(monkeypatch, tmp_path, setting)
     pl = {"shots": shots, "seconds": shots[-1]["end"]}; L = CG.lines("short", fmt="D", shots=shots, seconds=pl["seconds"])
     r = CG.reconcile("SHD2M", L, "short D"); n = len(_clips(pl))
     assert r["unlisted"] == [] and r["over"] == [], r
-    assert r["paid"]["hero_clip"] == r["lines"]["hero_clip"] == n * SL.SECONDS[kind] and r["paid"]["image"] <= r["lines"]["image"], r      # the clips to the second; the pictures inside their count
+    # MOVED BY MENDS 22 Dec 9: the estimate also holds the second takes a Short may buy (clipeye.again_most); this one needed none
+    assert r["paid"]["hero_clip"] == n * SL.SECONDS[kind] and r["lines"]["hero_clip"] == (n + CE.again_most(n)) * SL.SECONDS[kind] and r["paid"]["image"] <= r["lines"]["image"], r      # the clips to the second; the pictures inside their count
     assert SH.est_inr("D") >= SH.est_inr("D", pl)                                                   # the estimate before the plan only errs upward
 
 
@@ -46,7 +47,7 @@ def test_est_inr_of_d_counts_the_picked_kinds(setting):
         assert n0 == max(1, int(G.short_clip_s_max() // SL.SECONDS[kind])) and h0["inr"] == pytest.approx(n0 * k["bound"] * u, abs=0.01), (kind, h0)
         est[kind] = SH.est_inr("D", pl)
     a, b = "clip_h3max_768_3s", "clip_heygen_768_5s"
-    assert est[a] - est[b] == pytest.approx(n * (SK.KINDS[a]["bound"] - SK.KINDS[b]["bound"]) * u, abs=0.11), est      # the cell is in the estimate, rupee for rupee
+    assert est[a] - est[b] == pytest.approx((n + CE.again_most(n)) * (SK.KINDS[a]["bound"] - SK.KINDS[b]["bound"]) * u, abs=0.11), est      # the cell is in the estimate, rupee for rupee (MOVED BY MENDS 22 Dec 9: its second takes too)
     # a mistyped cell never breaks an estimate: it is counted at the dearest kind (the Short itself is not started: looks.ready)
     dear = max(SK.KINDS[x]["bound"] for x in LK.CLIP_KINDS); setting("SHORT_CLIP_KIND", "clip_typo")
     h = _lines(pl)["hero_clips"]; assert h["inr"] == pytest.approx(n * dear * u, abs=0.01) and "SHORT_CLIP_KIND" in LK.ready()

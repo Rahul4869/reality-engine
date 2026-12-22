@@ -58,10 +58,12 @@ def test_a_reference_kind_gets_the_sheet(monkeypatch, tmp_path, setting):
 
 def test_a_refused_clip_fails_the_short_and_it_is_owed(monkeypatch, tmp_path, setting):
     setting("SHORT_PICTURE_MEND_ON", "FALSE")
-    # the clip comes back in another shape than its start picture: the Short is not made of it
+    # the clip comes back in another shape than its start picture: the Short is not made of it (MOVED BY MENDS 22 Dec 9: with the clip eye off; with it
+    # on the clip gets one more take, then its picture moves: tests/test_mends_22dec_clips.py)
+    setting("SHORT_CLIP_LOOK_ON", "FALSE")
     monkeypatch.setattr(CL, "shape_ok", lambda clip, picture: (False, "the clip is 1280 x 720, its start picture 720 x 1280"))
     _b, _s, _sheet, err = _make(tmp_path, monkeypatch, setting, "SHD7S"); assert isinstance(err, RuntimeError) and "1280 x 720" in str(err) and "shape" in str(err), err
-    monkeypatch.undo()
+    monkeypatch.undo(); setting("SHORT_CLIP_LOOK_ON", "TRUE")
     # the seller refuses the clip: the whole run fails, nothing is booked for the clip, and the Short is not counted as made
     _d_run(monkeypatch, tmp_path, setting); real = SL.buy; asked = []
     def refuse(kind, *a, **k):

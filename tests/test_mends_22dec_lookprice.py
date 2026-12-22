@@ -41,3 +41,16 @@ def test_offline_the_stand_in_kit_is_looked_at_and_priced(monkeypatch):
     for k in ("LOOK_BAR_ON", "VIEWER_SEAT_ON"): core.set_setting(k, "TRUE")
     core.set_setting("LOOK_REFS", ""); assert _look("short", fmt="D") == [core.S("LOOK_EST_INR", float)]
     core.set_setting("LOOK_BAR_ON", "FALSE"); assert _look("short", fmt="D") == [] and LOOK.can_look() is False
+
+
+def test_the_documented_command_writes_the_page_the_suite_expects_with_or_without_the_offline_switch(tmp_path):
+    """CLAUDE.md and the builds' workflow run `python tools/gen_docs.py` bare; the suite compares under WI_FAKE. The look's line made the two differ."""
+    import os, subprocess, sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); page = os.path.join(root, "docs", "CURRENT", "SYSTEM.md")
+    with open(page, "rb") as f: was = f.read()
+    env = {k: v for k, v in os.environ.items() if k != "WI_FAKE"}; env["WI_WORK"] = str(tmp_path)
+    try:
+        r = subprocess.run([sys.executable, "tools/gen_docs.py"], cwd=root, env=env, capture_output=True, text=True, timeout=300); assert r.returncode == 0, r.stderr[-400:]
+        with open(page, "rb") as f: assert f.read() == was
+    finally:
+        with open(page, "wb") as f: f.write(was)

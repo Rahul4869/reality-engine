@@ -330,7 +330,7 @@ def short_pieces(shots, clips, pl, units, wd, ep):
     a later view of a clip's scene lays that clip's sound from its own place in the scene (_from), nothing bought again. [] = none."""
     if not on(): return []
     from whatifs import shorts2 as SH
-    paid = [(s, c) for s, c in zip(shots or [], clips or []) if s.get("src") != "loop" and s.get("type") != "still" and c and os.path.isfile(c)]
+    paid = [(s, c) for s, c in zip(shots or [], clips or []) if s.get("src") != "loop" and s.get("type") != "still" and not s.get("fell") and c and os.path.isfile(c)]
     own = {int(s["i"]): c for s, c in paid if s.get("src") != "same"}      # SOUND S3: ONE paid sound a clip - a later view (src "same", UPDATE 1 U17) is a new file of the same clip, never a new request
     got = sounds([(c, s.get("picture") or s.get("said") or "") for s, c in paid if s.get("src") != "same"], ep)
     if paid and not any(got.values()): _missed(ep)

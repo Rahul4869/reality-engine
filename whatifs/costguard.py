@@ -119,10 +119,12 @@ HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) 
 
 FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a Short's first picture (beat.look) - the picture and the question in; three words out WITH the model's thinking. ESTIMATED, none is measured yet
 
+CLIP_LOOK_TOK = (3500, 2000)       # MENDS 22 Dec 9: one look at a bought clip (clipeye.look) - its picture, six moments of it and the questions in; four short answers out WITH the model's thinking. ESTIMATED (P1_MOTION: Rs 1.5 planned), none is measured yet
+
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
+    if kind in ("judge", "look", "clip"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = {"judge": HOOK_JUDGE_TOK, "clip": CLIP_LOOK_TOK}.get(kind, FIRST_LOOK_TOK)      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
@@ -389,6 +391,12 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import beat as BEAT
         if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
             _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
+        from whatifs import clipeye as CE
+        if (fmt or FMT.short_current()) == "D" and n_clips and CE.on():      # MENDS 22 Dec 9 (P1_RULING D: "its retake is priced"): the look at each bought clip, and the second takes the Short may buy at most (clipeye.again_most: the same number)
+            from whatifs import looks as LK
+            again, secs = CE.again_most(n_clips), LK.clip_s()
+            _short_L += [_line("clip_look", "each bought clip looked at once before it is laid into the film (a clip code already refused is not)", n_clips + again, hook_call_inr("clip"), "ai_writing", "", None, {"vision": n_clips}),
+                         _line("clip_retake", f"at most {again} clip(s) bought once more after a no ({CE.rate():.0%} are right at once)", again * secs, LK.clip_usd() / secs * u, "visuals", "s", "hero_clip", None)]
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,

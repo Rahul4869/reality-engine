@@ -409,4 +409,5 @@ def main():
     return 0
 
 if __name__ == "__main__":
+    os.environ["WI_FAKE"] = "1"                                         # MENDS 22 Dec: the page is always drawn offline (nothing of whatifs is imported yet), so the bare command writes what the suite compares
     sys.exit(main())
