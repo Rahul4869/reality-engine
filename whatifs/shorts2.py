@@ -442,7 +442,7 @@ def _budget_ok(est, now=None):
     from whatifs import governor as G
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
-    left = G.long_kept(now, left)                            # P1: while no long video may start, one long video's money is kept, not each slot's
+    left = G.long_kept(now, left)                            # P1 | TROUBLES 9: money is kept only for the long videos that can really start
     return (room >= left * G.full_episode_inr(), f"Rs {room:.0f} left after this, Rs {left * G.full_episode_inr():.0f} kept for {left} long slot(s)")
 
 # ------------------------------------------------------------------ what came before, and what comes next

@@ -222,6 +222,7 @@ def test_w9_the_kept_shorts_card_says_why_in_plain_words(monkeypatch, setting):
 # ------------------------------------------------------------------ W10: his line's card is compact and leaves once its use has passed
 def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monkeypatch, setting):
     from whatifs.org import verdicts as V
+    from whatifs import governor as G; monkeypatch.setattr(G, "_long_shut", lambda: False)      # TROUBLES 15: asked only while a long video can be made
     monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     setting("OWNER_VERDICT_ON", "TRUE"); setting("MAKER_LINE_ON", "TRUE"); setting("OWNER_VERDICT_SINCE", (core.now_utc() - dt.timedelta(days=3)).strftime(Z))
     for sid, topic in (("SHW10", "pillows"), ("SHW11", "spoons")):

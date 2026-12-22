@@ -151,6 +151,8 @@ def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_l
             assert btn == [] and not NT.asks(c[0]) and "Post it" not in c[0]["text"], c[0]      # was: Post it on every card
             if "not every gate ran" in status:      # JOINB (W9, 29d0e96 + 366c138, W's words by design): a round that could not run is said as such; no "Nothing for you to do"
                 assert "one round of its checks could not run" in c[0]["text"] and "Nothing for you to do." not in c[0]["text"], c[0]
+            elif any(s == "N/A" for _st, _f, s in ledger):      # TROUBLES 6: nobody could look, so no fault of the film is named and it is looked at again
+                assert "nobody could look" in c[0]["text"] and "looked at again by itself" in c[0]["text"] and "not a matter of taste" not in c[0]["text"], c[0]
             else: assert "not a matter of taste" in c[0]["text"] and "Nothing for you to do." in c[0]["text"], c[0]
         assert SH.judged_only(rows[-1]) is post, sid
         if not post:
