@@ -178,6 +178,18 @@ def test_the_stop_after_three_in_a_row_only_waits_it_never_ends_such_a_row(slate
     ok, why = SH.cadence(NOW - dt.timedelta(hours=30)); assert not ok and "in a row were held or crashed" in why, why
     assert SH.cadence(NOW)[0]                                                                                 # nine in a row, and the tenth may start
 
+def test_in_no_order_of_ends_is_one_row_started_more_than_five_times(slate, monkeypatch):
+    """The worst case of one row, walked through every order of its possible ends: at most two noes and four broken jobs, five starts in all; two when only judges say no."""
+    ENDS = {"film judge": ("FILE_HELD (film_verdict)", True), "file gate": ("FILE_HELD (short_first)", True), "pictures": (STILLS, False), "short gate": ("HELD (short_open)", False), "broke off": ("FAILED (KeyError)", False)}
+    had = []; monkeypatch.setattr(SH, "_rows", lambda: [{"id": f"SH{i}", "ts": core.iso(NOW), "slate": "row1", "status": ENDS[e][0], "made": "x" if ENDS[e][1] else ""} for i, e in enumerate(had)])
+    monkeypatch.setattr(DOOR, "verdict", lambda sid: ("fail" if had[int(sid[2:])] == "film judge" else "void", "")); monkeypatch.setattr(SH, "_slate_alarm", lambda *a, **k: None); monkeypatch.setattr(SH, "log", lambda *a, **k: None)
+    monkeypatch.setattr(SH, "slate_issues", lambda row: []); walks = []
+    def go():
+        if SH._slate_topic("D")["slate_id"] != "row1": walks.append(tuple(had)); return
+        for e in ENDS: had.append(e); go(); had.pop()
+    go(); assert max(map(len, walks)) == 5 and all(w.count("broke off") <= SH.SLATE_CRASHES and len(w) - w.count("broke off") <= SH.SLATE_TRIES for w in walks), max(walks, key=len)
+    assert {len(w) for w in walks if "broke off" not in w} == {SH.SLATE_TRIES}
+
 # ------------------------------------------------------------------ the film nobody saw never holds the second one as a repeat
 def test_the_refused_film_is_out_of_what_the_second_one_must_not_be_like(slate):
     short("SH0", "", premise="another"); refused("SH1", h=1, script="The same words of this very topic said here.\nAnd its end is the same.")
