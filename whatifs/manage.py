@@ -407,7 +407,7 @@ def _exam_tab():
     return (EX.TAB,)
 
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
-             "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
+             "Breakout_Queue", "Monitor48", "Lifetime", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
              "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
              "Packaging_Tests", "Sound_Library", "Feature_Ledger")      # JOB 26 T12 follow-up: Feature_Ledger, read by the door's judge_ready and sweep in every tick; JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
 #                                                         JOINB (the desk's word, 12 Dec): Sound_Library, read alone in every tick by governor's yield memo key (0bdf990 h7)
@@ -461,6 +461,9 @@ def tick():
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
+        try:                                                           # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, so in a pause too; last, so his messages never wait for it
+            from whatifs import lifetime as LIFE; LIFE.tick()
+        except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
         log(f"paused - nothing to do ({n} scheduled video(s) held)"); return {"action": "paused"}
     try:                                                        # v12 V4b step 6a (memo 1003): the launch pair FIRST in every tick, before resume_held - a held pair video with an open plan is never handed a time when a pause ends
         from whatifs.org import salvo as SAL_
@@ -610,6 +613,9 @@ def tick():
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
+    try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
+        from whatifs import lifetime as LIFE; LIFE.tick()
+    except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
