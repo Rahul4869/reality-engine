@@ -201,7 +201,8 @@ def _demand_text():
 def _cold_fresh():
     """UPDATE 1 U5: the video ids of the small channels' hits of the last 14 days while cold start is on (coldstart.cold_start), else an empty set."""
     try:
-        from whatifs import coldstart as RSK
+        from whatifs import coldstart as RSK, topicroad as ROAD
+        if ROAD.on(): return ROAD.wanted()                        # list 2, row 4 (23 Dec 2026): while the topic judge is not proven a Short's topic must stand near a live hit - the refill is owed and asked for these
         return {str(r.get("video_id")) for r in RSK.cold_hits()} if RSK.cold_start()["on"] and RSK.mode() == "topic" else set()
     except Exception as e: log(f"cold start not read for the bench: {scrub(e)[:120]}", "WARN"); return set()
 
@@ -327,7 +328,8 @@ def refill_bench(force=False, episode=None):
     made = _bench_make(want, episode)
     if cold: set_setting("COLD_REFILL_AT", iso())                 # UPDATE 1 U5: asked once a week at most, whatever the judges kept
     if not made: return 0
-    cands, keep = made; keep = keep[:want]
+    cands, keep = made; near = _cold_fresh() if S("TOPIC_ROAD_ON", bool) else set()
+    keep = sorted(keep, key=lambda c: str((c.get("demand") or {}).get("video_id") or "") not in near)[:want]      # list 2, row 4: of those above the bar, the ones that answer a live hit are kept first
     if not cands: return 0
     rows = [_bench_row(c, "bench-" + now_utc().strftime("%Y-%m")) for c in keep]
     if rows: safe_append("Premise_Bench", rows)

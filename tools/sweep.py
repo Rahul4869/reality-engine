@@ -39,8 +39,9 @@ def climb(core, ep):
     from whatifs import shorts2 as SH, brain as BR, ladder as LAD
     if not LAD.on(): return False
     h = int(__import__("hashlib").sha1(ep.encode()).hexdigest(), 16)
-    core.store().append("Premise_Bench", [{"bench_id": f"SW{i}", "premise": SHORT_PREMISES[(h + i * 5) % len(SHORT_PREMISES)], "headline": "", "family": "", "ptype": "collective",
-                                           "status": "READY", "claude_score": 9.6 - i / 10, "gemini_score": 9.4 - i / 10, "combined": 9.5 - i / 10, "added": core.iso()} for i in range(3)])
+    from tools.rehearsal import near_a_hit
+    core.store().append("Premise_Bench", near_a_hit([{"bench_id": f"SW{i}", "premise": SHORT_PREMISES[(h + i * 5) % len(SHORT_PREMISES)], "headline": "", "family": "", "ptype": "collective",
+                                           "status": "READY", "claude_score": 9.6 - i / 10, "gemini_score": 9.4 - i / 10, "combined": 9.5 - i / 10, "added": core.iso()} for i in range(3)], core.now_utc() - dt.timedelta(days=7)))
     core.set_setting("SHORTS_REVIEW_FIRST_N", "0")
     t = core.now_utc() - dt.timedelta(days=7); r = SH.run(force=True, publish=True, now=t, episode_id="SH" + ep[2:])
     if not r.get("ok"): raise AssertionError("the Short of this id was not made: " + json.dumps({k: v for k, v in r.items() if k != "script"}, default=str)[:240])
@@ -450,7 +451,8 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             from tools.rehearsal import stand_in_judge; stand_in_judge()             # JOB 26 T12 follow-up: no paid start without a calibrated film judge - the sweep's child is its own process, so it holds the offline stand-in as the rehearsal and the demo do
             if not org: core.set_setting("ORG_ON", "FALSE")
             h = int(__import__("hashlib").sha1(ep.encode()).hexdigest(), 16); prem = [SHORT_PREMISES[(h + i * 7) % len(SHORT_PREMISES)] for i in range(2)]
-            core.store().append("Premise_Bench", [{"bench_id": f"SW{i}", "premise": p, "status": "READY", "combined": 99 - i} for i, p in enumerate(prem)])
+            from tools.rehearsal import near_a_hit
+            core.store().append("Premise_Bench", near_a_hit([{"bench_id": f"SW{i}", "premise": p, "status": "READY", "combined": 99 - i} for i, p in enumerate(prem)]))
             # v12 V2c-b2: the Shorts of the sweep are RELEASED. The first is made while nobody has proven that uploads are open (an empty Sheet whose upload
             # check could not run): it must be MADE on its record, handed to Publishing and wait. Then the check passes, the file on this machine is gone
             # (another job, another day) and the tick's pass must send the copy kept in Drive. The Short under test goes out at the first try.

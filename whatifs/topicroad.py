@@ -65,6 +65,11 @@ def near(row, hits):
     return None
 
 
+def wanted(now=None):
+    """The ids of the live hits a topic must stand near to now, for the bench's weekly refill (premise._cold_fresh): a bench full of far topics would stop every Short. Empty: road off, or a proven judge."""
+    return set() if not on() or holds() else {h["id"] for h in live(now, big=first_five(now))}
+
+
 # ---- THE FAMILIES AND THE COUNT ------------------------------------------------------------------------------------------------------------------------
 def _made(now):
     from whatifs import shorts2 as SH

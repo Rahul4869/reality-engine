@@ -343,6 +343,23 @@ def hit_made(q, rows=None):
     its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
 
+def follow_on(q, now, rows):
+    """List 2, row 8 (ruling 4, 23 Dec 2026): may this hit's follow-ups go on after its PUSH_WINNER_DAYS days? In PLANNED Shorts only, at most to day FOLLOW_ON_DAYS, while the last three
+    follow-ups with a 48-hour number have a median of FOLLOW_ON_X times the channel's ordinary median (the hit and its own follow-ups left out) and one of them passed WINNER_FLOOR_VIEWS.
+    Asked again at every new 48-hour number since the last extra day: the first no ends it for good, whatever comes after."""
+    import statistics
+    from whatifs import lifetime as LIFE
+    key, t0, most = str(q.get("video_key") or ""), parse_iso(q.get("ts")), S("FOLLOW_ON_DAYS", float); end = t0 + dt.timedelta(days=S("PUSH_WINNER_DAYS", float)) if t0 else None
+    if not t0 or not end <= now < t0 + dt.timedelta(days=most) or hit_made(q, rows) >= most: return False
+    v48 = {str(m.get("video_key") or ""): m for m in store().rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "")}
+    mine = [r for r in rows if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= str(q.get("ts")))]
+    usual = [float(v48[str(r["id"])]["v48"]) for r in rows if str(r.get("id")) in v48 and str(r.get("id")) != key and r not in mine and LIFE.judged(v48[str(r["id"])]["v48"], v48[str(r["id"])].get("published")) != "old"]
+    if not usual: return False
+    line = S("FOLLOW_ON_X", float) * statistics.median(usual)
+    seen = sorted((parse_iso(m.get("published")) + dt.timedelta(hours=48), float(m["v48"])) for r in mine if (m := v48.get(str(r.get("id")))) and parse_iso(m.get("published")))
+    asks = [k for k in range(len(seen) + 1) if k == len(seen) or seen[k][0] > end]      # what was known when the extra days ended, and after every number since
+    return all(k >= 3 and statistics.median([v for _t, v in seen[k - 3:k]]) >= line and max(v for _t, v in seen[k - 3:k]) >= S("WINNER_FLOOR_VIEWS", float) for k in asks)
+
 def open_hit(now=None):
     """The hit join: the newest hit whose days still run - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
     push follows the same row), no Stop of his on it, not held twice, fewer than PUSH_WINNER_DAYS follow-ups. Its order's row, or None."""
@@ -353,8 +370,9 @@ def open_hit(now=None):
     for q in reversed(qs):
         t = parse_iso(q.get("ts"))
         if q.get("video_key") in off or str(q.get("video_key") or "") not in ours or not str(q.get("plan") or "1 ").startswith("1 "): continue
-        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400: continue
-        if given_up(q) or str(_order_premise(q)).strip().lower() in dropped or hit_made(q, rows) >= days: continue
+        if given_up(q) or str(_order_premise(q)).strip().lower() in dropped: continue
+        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400 or hit_made(q, rows) >= days:
+            if not t or not follow_on(q, now, rows): continue
         return q
     return None
 
