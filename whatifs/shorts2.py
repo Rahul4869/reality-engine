@@ -909,7 +909,8 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs import seedbook as SEED; base += SEED.hints(topic)     # SEED (12 Dec): a seed's first-line ideas and first picture - hints, never fixed text ('' for any other topic)
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
-    outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
+    kinds = [] if pin else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
+    outs = ask_many([dict(role="short_writer", system=system, prompt=base + (FMT.variant_line(kinds[k % len(kinds)], hook) if kinds else "") + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
@@ -930,7 +931,10 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     sc = dict(pool[win]); fixed = 0
     if not pin: sc = _first_line_contest(sc, fmt, hist, topic, ep)      # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean; JOB 57: never against a slate's fixed first line (nothing paid for a line put back)
     first_of = lambda s: (FMT.short_lines(s) or [""])[0]
-    chosen = first_of(sc) != first_of(pool[win]) or len({FMT.opening_of(first_of(g)) for g in pool}) > 1      # the desk, 22 Dec: its opening won against another one - the rota asks no round to undo that choice
+    kind = FMT.opening_of(first_of(sc))
+    chosen = (first_of(sc) != first_of(pool[win]) or len({FMT.opening_of(first_of(g)) for g in pool}) > 1      # the desk, 22 Dec: its opening won against another one, or is the one
+              or bool(kinds) and kind == kinds[outs.index(pool[win]) % len(kinds)])                             # the code asked it for - the rota asks no round to undo that choice
+    if chosen and kinds: base += FMT.variant_line(kind, hook)           # ... and every rewrite is told to keep it, not the drawn one
     seen = lambda s: (FMT.rota_free if chosen else list)(_slate_free(SEAT.script_issues(s, fmt, hist), pin))
     left = seen(sc); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
@@ -1093,7 +1097,9 @@ def opt_gates(draft):
     if bad: return bad
     p = str(draft.get("_premise") or "").strip().lower()
     mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
-    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine])]      # THIRD PR T5 (WS5): the last ten of its own format too, as production
+    last = [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine]      # THIRD PR T5 (WS5): the last ten of its own format too, as production
+    told = FMT.variety_issues(draft, draft["_fmt"], last)                             # the desk's writing ruling, 22 Dec (fault 1c): advice for a writer's round (NO STAKE, SAME ...) is no gate - one name here refuses the whole rule text (learning._opt_duel)
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], last) if i not in told]
 
 def opt_judge(a, b, ep):
     """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""
@@ -2401,10 +2407,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (job 26, F77): the free checks BEFORE the first paid call - a fail pays nothing but its mend
             if stop: return stop
             sc = SHH.before_spend(sc, fmt, ep, hist, rec, wait)      # UPDATE2 H2: the first line scored (and under the bar rewritten) before any voice, still or clip is bought
-            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))
             sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch) or SHH.topic_held(sc, ep, topic), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4
             _text_step(ep, held_, fm_)                               # STAGE 1B J8
-            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))
             stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
             if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
@@ -2424,7 +2430,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
-            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
             _note_open(ep, pl)                               # P1: the opening as planned, on the Short's row
             from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
@@ -2510,10 +2516,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         try: footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         except Exception as x: footage = None; log(f"Short {ep}: its footage was not kept ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): bookkeeping never loses a paid Short; LAD.enter notes "footage not kept"
         try:
-            BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
+            BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=rec["hook"], sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
                    arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))      # K15c (the Short audit's S9): the psyche tags reach the brain's record; ROLES R3: through _drives_kw (SHORT_DRIVES_ON, ships TRUE = K15c's row; FALSE = no drives)          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
         except Exception as x: log(f"Short {ep}: its brain tag was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
-        try: BR.forecast(ep, "short", hook=arch)
+        try: BR.forecast(ep, "short", hook=rec["hook"])
         except Exception as x: log(f"Short {ep}: its forecast was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
         if topic.get("origin") in ("bench", "viewer", "slate"):      # JOB 57: a slate premise that also waits on the bench is used too; K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
             try:
@@ -2533,7 +2539,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
         if brk:                                                 # LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
             LAD.order_done(topic["follow_of"], ep, now, kept=str(rec.get("status")) if _kept(rec) else "")
-        log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
+        log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {rec['hook']}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
         return dict(rec, ok=True, path=out)
     except Exception as e:

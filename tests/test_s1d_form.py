@@ -72,7 +72,7 @@ def test_d_has_a_brief_of_its_own_and_its_pictures_show_the_figure():
     for k in ("A", "B", "C"):
         b = FMT.short_brief(k); assert FMT.SHORT_SCENES in b and "'the man'" not in b and '"figure"' not in b, k
     assert FMT.short_scale("D") == 20 / 16 and FMT.short_tokens("D") == 1875 and FMT.short_scale("A") == 1.0          # the writing allowance follows the row's most scenes
-    assert FMT.short_hooks("D") == ("if_flip", "if_command", "when", "number", "this_here") and "D" not in FMT.SHORT_OPENING_OF and "D" not in FMT.TITLE_STATEMENT    # DESK B3+ (pin moved BY DESIGN, was one): five opening kinds; one title form
+    assert FMT.short_hooks("D") == ("if_flip", "if_command", "when", "number") and "D" not in FMT.SHORT_OPENING_OF and "D" not in FMT.TITLE_STATEMENT    # DESK B3+ (pin moved BY DESIGN, was one), the writing ruling of 22 Dec (again, was five): four opening kinds; one title form
 
 
 def test_a_d_short_is_never_offered_a_question_as_its_title():

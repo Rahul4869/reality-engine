@@ -343,7 +343,7 @@ SHORTS = {
     # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
     "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
           "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8,
-          "hooks": ("if_flip", "if_command", "when", "number", "this_here"), "vary": True,      # DESK B3+: five kinds of opening, and no Short like the ones just before it (TURNS below). D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
+          "hooks": ("if_flip", "if_command", "when", "number"), "vary": True,      # DESK B3+: its own kinds of opening (four since the writing ruling of 22 Dec), and no Short like the ones just before it (TURNS below). D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
           "pace": {"explain": 0.25},      # D6: a form with a pace of its own. Its numbers are the film judge's own table, read when asked (pace() below: filmjudge.GATES - no copy is kept here); the row holds only the share of shots that explain, which that table does not
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
@@ -363,8 +363,9 @@ def pace(fmt):
 # second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
 # against 0 of 30 other Shorts; B - 'you/your' (or POV) in the words on screen in the first second, 10 of 30 against 4 of 30, in caption groups of 1-3
 # words, 11 of 30 against 8 of 30. Not in brain.HOOK_ARCHETYPES (the long video's cold opens read that list): the Shorts' own kinds, with SHORT_OPENINGS_2_ON.
-# DESK B3+ (22 Dec 2026): form D's five, the shapes of the 19 English first sentences of top Shorts in NOTES/STEP1_WHAT_WINS/BAR_FIRST_SECOND_18DEC.md
-# (If 8, spoken What if 4, When 2, a number 2, This 2, another 1; the spoken What if is in none of the top 10, so it is no kind of ours).
+# DESK B3+ (22 Dec 2026): form D's own, the shapes of the 19 English first sentences of top Shorts in NOTES/STEP1_WHAT_WINS/BAR_FIRST_SECOND_18DEC.md
+# (If 8, spoken What if 4, When 2, a number 2, This 2, another 1; the spoken What if is in none of the top 10, so it is no kind of ours; the desk's writing ruling took
+# "This" out: its two hits had half a million views each, and with four kinds left the two with If take half the turns).
 _KIND_FIRST = ". This kind decides the first words; 'you' or 'your' may come later in the sentence"
 SHORT_OPENINGS = {
     "eyes_move": ("the first sentence is your own move into your own place: 'you' or 'your' among its first three words and a verb of moving (you open, you "
@@ -375,7 +376,6 @@ SHORT_OPENINGS = {
     "if_command": "begin with If: the thing happens, then the one thing you must do or never do" + _KIND_FIRST,
     "when": "begin with When: the moment it happens, and what you feel or miss" + _KIND_FIRST,
     "number": "begin with a time or a measure of this story, not one an earlier Short opened with (At minus 89, For one second), then what it does to you" + _KIND_FIRST,
-    "this_here": "begin with This: point at the thing in the picture and say what it does to you" + _KIND_FIRST,
 }
 SHORT_OPENING_OF = {"A": "eyes_move", "B": "pov_words"}
 PLATFORM_MAX_S = 178.0       # PART B C (YouTube Help "Understand three-minute YouTube Shorts", read 12 Dec 2026): a vertical video of up to 3 minutes is a Short - ours never over 178 s
@@ -708,7 +708,7 @@ def _unused(x, seen):
 # opening, one stake (the viewer's life) and one count, so five in a row felt like one. A form whose row says "vary" takes another opening, stake and
 # count each time. The code only NAMES a repeat, for the writer's existing fix rounds (short_kept_issues); nothing below may ever hold a Short, or be read
 # by short_kept_report (the gate). That turning the OPENING wins views is NOT proven; the stake and the ending rest on the policy's own words.
-TURNS = {"opening": 2,       # a kind of opening rests for this many Shorts: of five kinds three stay free, room to pick one that is true (a judgment)
+TURNS = {"opening": 2,       # a kind of opening rests for this many Shorts: of four kinds two stay free to be drawn (a judgment)
          "stake": 2,         # the same for a stake, for the same reason
          "count": 1,         # a unit of the count rests for one Short: a story truly has two or three units, not five (a judgment)
          "back": 10,         # opening + stake + count together, and the last line, against this many Shorts: the window short_kept_report compares scripts in
@@ -727,8 +727,8 @@ _OPENS = (("what_if", r"what if\b"), ("if_command", r"if\b.*" + _COMMAND), ("if_
 _DEATH = re.compile(r"\byou\b[^.,;!?]*\b(?:die|dead|killed|survive)\b|\bkills? you\b", re.I)      # the viewer's own end - a house that does not survive is the home's stake
 
 def opening_of(line):
-    """The kind of opening a Short really has, read from its first sentence by code (never the writer's word for it): one of form D's five kinds, "what_if"
-    (spoken), "plain" for any other, "" for none."""
+    """The kind of opening a Short really has, read from its first sentence by code (never the writer's word for it): one of form D's kinds, "this_here"
+    (its fifth until 22 Dec), "what_if" (spoken), "plain" for any other, "" for none."""
     from whatifs.org import shortseat as SEAT
     t = re.sub(r"^\W+", "", SEAT.hook({"beats": [{"line": line}]}).lower().replace("\u2019", "'"))
     return next((k for k, rx in _OPENS if re.match(rx, t)), "plain") if t else ""
@@ -768,10 +768,28 @@ def past_turns(last=None):
 
 def free_openings(fmt, last=(), past=None):
     """The kinds of opening the next Short of a "vary" form may take: none that the last TURNS["opening"] Shorts really opened with, the one unused longest
-    first (so the five take equal turns, whichever way shorts2.hook_for draws); [] for any other form."""
+    first (so the kinds take equal turns, whichever way shorts2.hook_for draws); [] for any other form."""
     if not (SHORTS.get(fmt) or {}).get("vary"): return []
     seen = [p["opening"] for p in (past_turns(last) if past is None else past)]
     return sorted((h for h in short_hooks(fmt) if h not in seen[:TURNS["opening"]]), key=lambda h: -_unused(h, seen))
+
+def variant_kinds(fmt, hook, last=()):
+    """The desk's writing ruling, 22 Dec (section 4, point 3): THREE SCRIPTS, THREE OPENINGS - the kinds a Short's scripts are asked for, in turn: the
+    drawn one, then the form's others, the one unused longest first. A kind that rests may be among them: the blind jury picks the best opening, not
+    the rota. [] for a form without "vary"."""
+    if not (SHORTS.get(fmt) or {}).get("vary"): return []
+    seen = [p["opening"] for p in past_turns(last)]
+    return [hook] + sorted((h for h in short_hooks(fmt) if h != hook), key=lambda h: -_unused(h, seen))
+
+def variant_line(kind, hook):
+    """The words that give ONE script the opening `kind` in place of its brief's HOOK ARCHETYPE `hook` (the brief itself stays one for all, so it is
+    still cached); '' for the drawn kind, and for one no writer is asked for ("plain")."""
+    return "" if kind == hook or kind not in SHORT_OPENINGS else f"YOUR OPENING (this script's own; it takes the place of the brief's HOOK ARCHETYPE): {kind} - {SHORT_OPENINGS[kind]}.\n"
+
+def said_opening(sc, fmt, drawn=""):
+    """Section 4, point 2: the kind of opening a Short's row and the learning core are told - the one its first sentence really has (a form with "vary":
+    three kinds are asked for, and a later rewrite may change it), else the one `drawn`."""
+    return opening_of((short_lines(sc) or [""])[0]) if (SHORTS.get(fmt) or {}).get("vary") else drawn
 
 def _free_stakes(past): return "; ".join(f"{k} ({w})" for k, w in STAKES.items() if k not in [p["stake"] for p in past[:TURNS["stake"]]])
 
@@ -829,13 +847,22 @@ def rota_free(issues):
     or kept (the hook's rewrite, the challenger's line, the jury's pool): the stronger first line wins over the rota, never the other way round."""
     return [i for i in issues if not str(i).startswith(ROTA)]
 
+def hook_lint(sc):
+    """Section 4, point 4 of the ruling: the TWO rules its first beat is held to, as advice ([] = both kept): one sentence, and it speaks to the viewer."""
+    line = (short_lines(sc) or [""])[0]; out = []
+    if not line: return out
+    if len(_first_sentence(line).split()) < len(line.split()): out.append(f"SCENE 1 IS MORE THAN ONE SENTENCE: '{line[:80]}'. Say it in one; the rest belongs to scene 2")
+    if not re.search(r"\byou(?:rs?|rself)?\b", line, re.I): out.append(f"SCENE 1 SPEAKS TO NOBODY: '{line[:80]}' has no 'you' or 'your'. Say what it is to the viewer")
+    return out
+
 LATE = 0.75                  # section 6 of the same ruling: where the last quarter of a Short's scenes begins
 
 def free_advice(sc, fmt):
     """The desk's writing ruling, 22 Dec (section 6): what the next rewrite may do better, for a "vary" form - words that RIDE on a round something else is
     paying for (shorts2.write). Never a measured problem: script_issues does not know it, so it starts no round, costs no line its place and holds nothing."""
     if not (SHORTS.get(fmt) or {}).get("vary"): return []
-    beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; n = len(beats); out = []
+    out = [] if slate_mark(sc) else hook_lint(sc)                    # a slate's first sentence is judged and fixed: never talked about
+    beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; n = len(beats)
     k = next((i for i, b in enumerate(beats, 1) if str(b.get("surprise") or "").strip() == "2"), 0)
     if k and (k - 1) / n < LATE:
         out.append(f"THE SECOND SURPRISE COMES EARLY: it is scene {k} of {n}. Tell the bigger surprise in the last quarter (scene {math.ceil(LATE * n) + 1} or later, before the ending), so that something is still to come")
