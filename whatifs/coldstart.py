@@ -12,7 +12,7 @@ COLD_HIT_DAYS = 14          # the small channels' hits a cold-start topic may an
 WHYS = ("opening", "pace", "topic")      # 13 Dec ruling: what fails, read before anything changes (COLD_WHY)
 PACE_VIEW_S = 1.5           # PACE: a new view at most this often (U17's SHORT_VIEW_S when lower)
 PACE_WPS_ADD = 0.2          # PACE: this many words a second more (U12's SHORT_WPS), never past PACE_WPS_MAX
-PACE_WPS_MAX = 3.2
+PACE_WPS_MAX = 3.1         # JOB 56: top Shorts speak 2.7 to 3.15 words a second (was 3.2)
 
 def cold_start(st=None):
     """{"on", "line", "views", "ids"}: on = each of the newest COLD_N Shorts the pipeline made (Specials, kind short) that have a 48-hour reading

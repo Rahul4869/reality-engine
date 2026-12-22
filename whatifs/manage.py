@@ -990,6 +990,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
+    except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1372,6 +1374,21 @@ def ladderprice_upgrade(st):
     set_setting("LADDERPRICE_FLIPS_DONE", iso() + " " + (",".join(done[:1]) or "none"))
     if done: log(f"JOB 30 E5: the living rung of {CLIPPRICE_ID} is priced at fal's true price (USD {LADDER_LIVING_NEW:g} a 5 s clip, was {LADDER_LIVING_OLD:g})")
     return done[:1]
+
+JOB56_FLIPS = (("COLD_VIEWS_48H", "100", "900"), ("WINNER_FLOOR_VIEWS", "1000", "1500"))      # (cell, old default, new default)
+
+def job56_upgrade(st):
+    """JOB 56 (22 Dec 2026), ONE time, the way v12v2c_upgrade moves a default: his live COLD_VIEWS_48H 100 -> 900 (under it a Short did not get YouTube's full
+    first test) and WINNER_FLOOR_VIEWS 1000 -> 1500 (no paid follow-up on a Short that did not pass it), each only where the cell still holds the old default.
+    A figure he typed is left as it is. Stamped (JOB56_FLIPS_DONE); never runs twice."""
+    if str(S("JOB56_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in JOB56_FLIPS if have.get(k) == old]
+    for k, old, new in JOB56_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
 USDINR_NEW = "117"           # core.DEFAULTS["USD_INR"]: Rs 99 times 1.18, India's GST on a foreign online service (the desk, 18 Dec 2026)
@@ -2379,6 +2396,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
+    except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

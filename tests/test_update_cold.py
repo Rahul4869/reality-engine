@@ -94,7 +94,7 @@ def test_the_cold_start_reads_why_before_it_changes_anything(setting, monkeypatc
     monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.7, 50.0)); R.cold_tell(NOW)
     assert core.S("COLD_WHY") == "pace" and R.mode() == "pace" and SH._cold() == "pace"
     rows = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "cold_start"]; assert "leave before the end" in rows[0]["text"], rows
-    setting("SHORT_WPS", "3.0"); setting("SHORT_VIEW_S", "1.8"); assert SEAT._wps() == 3.2                  # PACE: tighter words ...
+    setting("SHORT_WPS", "3.0"); setting("SHORT_VIEW_S", "1.8"); assert SEAT._wps() == 3.1                  # PACE: tighter words ... (JOB 56: capped at 3.1, was 3.2)
     out = AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}]); assert len(out) == 2 and out[0]["end"] == 1.0      # ... and a view every 1.5 s
     setting("COLD_WHY", "opening"); assert SEAT._wps() == 3.0 and len(AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}])) == 1
     core.store().append("Specials", [{"id": "SH9", "kind": "short", "format": "A", "made": core.iso(NOW)}])
