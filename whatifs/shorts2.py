@@ -458,6 +458,8 @@ def pick_topic(order=None, now=None, fmt=None):
         frame = next((str(s.get("title") or "") for s in st.rows("Specials") if s.get("id") == key), "") or next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")
         used = [str(s.get("title") or "") for s in st.rows("Specials") if norm(s.get("premise")) == norm(prem) and str(s.get("title") or "").strip()]
         return {"premise": prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:]}
+    slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
+    if slate: return slate
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
@@ -498,6 +500,70 @@ def _owner_topic(made, dropped):
     if not own: return None
     n = str(own[0].get("source") or "").split("|")[-1]
     return {"premise": own[0]["premise"], "origin": "bench", "bench_id": own[0].get("bench_id"), "owner_input": int(n) if n.isdigit() else n}
+
+# JOB 57 (22 Dec 2026): THE LAUNCH SLATE - the first Shorts after the restart are ideas judged beforehand, each with its own title, first picture and
+# first sentence (and, where given, where its count starts and ends), not the next premise of the bench. The file is text only; a used row never comes
+# back (its id is on the Short's row, Specials "slate"), a row whose Short was held or failed SLATE_TRIES times is passed over, and the other guards
+# (the money door, the look-alike guards, the stills look, the film judge, the topic gate at the voice) treat a slate Short like any other.
+SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
+SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_to")      # the fixed fields a row carries to the writer ("count_*" may be "")
+SLATE_TRIES = 2              # a row whose Short was held or failed this many times is passed over (one log line), never blocking the rows behind it
+
+def launch_slate(path=None):
+    """JOB 57: the slate's rows, in order ([] = none). A missing or broken file is an empty slate and one WARN line; never raises."""
+    try:
+        with open(path or SLATE_PATH, encoding="utf-8") as f: rows = json.load(f)
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows): raise ValueError("it is not a list of rows")
+        return rows
+    except Exception as e:
+        log(f"Shorts: the launch slate was not read ({scrub(e)[:100]}) - no slate row is picked, the topic is chosen as before", "WARN"); return []
+
+def slate_issues(row):
+    """JOB 57: what keeps a slate row from being a Short's first picture and first sentence ([] = nothing): the fields, plain text, the code's own
+    opening rules (shortseat.open_report: one sentence of at most SHORT_HOOK_WORDS_MAX words, no greeting), the topic gate's free step 0 (its words cap,
+    English, its stay-away list) and form D's title (a plain statement of at most 60 characters, never a question)."""
+    from whatifs import topicgate as TPG
+    if not isinstance(row, dict): return ["the row is not an object"]
+    p = [f"no {k}" for k in ("id", "premise", "title", "first_picture", "first_sentence") if not str(row.get(k) or "").strip()]
+    p += [f"{k} is not text" for k in ("id", "premise") + SLATE_TEXT if row.get(k) is not None and not isinstance(row.get(k), str)]
+    if p: return p
+    p += [f"{k} is not plain ASCII text" for k in ("id", "premise") + SLATE_TEXT if any(ord(c) > 0x7e or c in "\r\n\t" for c in str(row.get(k) or ""))]
+    first, title = row["first_sentence"].strip(), row["title"].strip()
+    op = SEAT.open_report({"beats": [{"line": first}]})
+    p += op["problems"]
+    if op["hook"].strip() != first: p.append(f"the first sentence is more than one sentence: the hook heard is '{op['hook'][:60]}'")
+    why, _score = TPG.step0(title, first, row["premise"])
+    if why: p.append(f"the topic gate's step 0: {why}")
+    if len(title) > 60: p.append(f"the title has {len(title)} characters (form D: at most 60)")
+    if "?" in title: p.append("the title is a question (form D's title is a plain statement)")
+    if bool(str(row.get("count_from") or "").strip()) != bool(str(row.get("count_to") or "").strip()): p.append("the count names only one end (give count_from and count_to, or neither)")
+    return p
+
+def slate_fixed(topic):
+    """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic)."""
+    t = topic if isinstance(topic, dict) else {}
+    return {k: str(t.get(k) or "").strip() for k in SLATE_TEXT} if t.get("origin") == "slate" else {}
+
+def _slate_topic(fmt):
+    """JOB 57: the topic of the first slate row no made Short carries (Specials "slate"), tried at most SLATE_TRIES times; None while the slate is empty
+    or done, and for a form whose brief does not take the fixed lines (formats.SLATE_FORMS): the slate waits for the next form-D Short."""
+    rows = launch_slate()
+    if not rows: return None
+    tries = {}
+    for r in _rows():
+        k = str(r.get("slate") or "").strip()
+        if k: tries.setdefault(k, []).append(r)
+    for row in rows:
+        sid = str(row.get("id") or "").strip(); had = tries.get(sid, [])
+        if any(_made(r) for r in had): continue                                         # used: never again, also after a restart (it is on the Sheet)
+        bad = slate_issues(row)
+        if bad: log(f"Shorts: launch slate row {sid or '?'} is passed over ({'; '.join(bad)[:160]})", "WARN"); continue
+        if len(had) >= SLATE_TRIES:
+            log(f"Shorts: launch slate row {sid} is passed over - its Short was held or failed {len(had)} times ({', '.join(str(r.get('id')) for r in had)})", "WARN"); continue
+        if fmt not in FMT.SLATE_FORMS:
+            log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
+        return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT}}
+    return None
 
 def owner_day(k=0, now=None):
     """PART O O1: the India day the k-th next Short of the cadence is about to be made (his read-back's "the Short of about <day>"): the last made Short
@@ -762,7 +828,8 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs.models import ask_many, ask
     from whatifs import room2 as R2
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
-    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
+    pin = slate_fixed(topic)                                            # JOB 57: a slate topic's title, first sentence, first picture and count - told, and put back below
+    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome, fixed=pin)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
@@ -797,6 +864,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
         if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
+    for k, o in enumerate(outs): _pin_slate(o, pin, ep, f"script {k + 1} of {n}")      # JOB 57: the three scripts differ in the rest; the fixed texts are the code's
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
@@ -809,7 +877,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
             LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])), extra=_lost_lines(outs, pool[win]))
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
-    sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean
+    if not pin: sc = _first_line_contest(sc, fmt, hist, topic, ep)      # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean; JOB 57: never against a slate's fixed first line (nothing paid for a line put back)
     left = SEAT.script_issues(sc, fmt, hist); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
     if left or jn:
@@ -819,6 +887,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
                  + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))
         _ASK_S[ep] = time.monotonic() - t_ask
         fx = _carried(sc, fx)                                         # K4 (MEND list): what the writer was not asked to change is never lost (format B's bar and series)
+        _pin_slate(fx, pin, ep, "the writer's fix")                    # JOB 57
         if not valid(fx, fmt) and (left or not SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
         if day: sc["day"] = day
         if title: sc["title_form"] = title
@@ -834,6 +903,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
                 log(f"Short {ep}: round {rounds} of the writer's fix failed ({scrub(e)[:120]}) - the script as it stands goes on", "WARN", ep); break
             _ASK_S[ep] = max(_ASK_S.get(ep, 0.0), time.monotonic() - t_ask)
             fx = _carried(sc, fx)                                     # QC MEND 15 Dec: K4 as round 1
+            _pin_slate(fx, pin, ep, f"the writer's fix round {rounds}")  # JOB 57
             if valid(fx, fmt): continue                               # QC MEND 15 Dec: a rewrite without the shape asked for never replaces the script
             fx = dict(fx, **({"day": day} if day else {}), **({"title_form": title} if title else {}))      # QC MEND 15 Dec: the code's own fields, measured as they will be carried
             now_left = SEAT.script_issues(fx, fmt, hist)
@@ -841,8 +911,25 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     else: rounds = 0                                                   # QC MEND 15 Dec: a clean winner with no judges' note needs no rewrite
     log(f"Short {ep}: the writer's fix ran {rounds} round(s) of at most {WRITE_FIX_TRIES} before the voice; " + (f"{len(left)} measured problem(s) left: " + " | ".join(x[:120] for x in left[:3])      # QC MEND 15 Dec: one line a Short
         if left else "nothing measured is left"), "WARN" if left else "INFO", ep)
+    _pin_slate(sc, pin, ep, "the script")                             # JOB 57: the script handed on carries the slate's texts, whatever a round did
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc
+
+def _pin_slate(sc, pin, ep, where):
+    """JOB 57: put a slate topic's fixed texts into script `sc` where the writer's differ (free: no call is made) and log what was put back; the
+    title, scene 1's sentence and picture, the first counted scene's label (count_from) and the last scene's (count_to). Returns the fields changed."""
+    beats = (sc or {}).get("beats") if isinstance(sc, dict) else None
+    if not pin or not isinstance(beats, list) or not beats or not all(isinstance(b, dict) for b in beats): return []
+    put = []
+    def to(d, k, v, name):
+        if v and str(d.get(k) or "").strip() != v: d[k] = v; put.append(name)
+    to(sc, "title", pin.get("title"), "title")
+    to(beats[0], "line", pin.get("first_sentence"), "first sentence"); to(beats[0], "picture", pin.get("first_picture"), "first picture")
+    if len(beats) > 1 and pin.get("count_from") and pin.get("count_to"):
+        first = next((b for b in beats[1:] if str(b.get("role") or "") == "count"), beats[1])
+        to(first, "label", pin["count_from"], "count start"); to(beats[-1], "label", pin["count_to"], "count end")
+    if put: log(f"Short {ep}: the launch slate's {', '.join(put)} put back into {where} (the writer's differed)", "INFO", ep)
+    return put
 
 WRITE_FIX_TRIES = 3          # QC MEND 15 Dec: the writer's rewrite of a Short's measured problems, up to 3 rounds before the voice is paid (round 1 = the K15b fix)
 
@@ -2086,7 +2173,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
-           "premise": topic["premise"], "hook": arch, "script": "", "sec": ""}
+           "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {})}      # JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=int(float(wait.get("voice_tries") or 1)) + 1)      # the second try
     (_FIRST_VOICE.discard if wait else _FIRST_VOICE.add)(ep)         # THIRD PR T9 (TV-b): its first run - a failure of the new voice keeps it for one more try
@@ -2213,7 +2300,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         except Exception as x: log(f"Short {ep}: its brain tag was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
         try: BR.forecast(ep, "short", hook=arch)
         except Exception as x: log(f"Short {ep}: its forecast was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53)
-        if topic.get("origin") in ("bench", "viewer"):          # K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
+        if topic.get("origin") in ("bench", "viewer", "slate"):      # JOB 57: a slate premise that also waits on the bench is used too; K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
             try:
                 from whatifs import premise as PRM_
                 PRM_.bench_mark_used(ep, topic["premise"])
