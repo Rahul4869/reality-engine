@@ -97,7 +97,7 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
-        self.ids = {}; self.born = self.aired = 0; self.young = {}
+        self.ids = {}; self.born = self.aired = 0; self.young = {}; self.hot = {}
 
     # --- names of models: built, never typed (Plan Guard); the newest of each family, and the older one it follows
     def anthropic_models(self):
@@ -509,6 +509,13 @@ class World:
         v = self.videos[k]
         if not v.get("public_at"): v["public_at"] = t; v["total"] = self.life.total(self, v, t)
         self.public_log.append((t, k))
+    def newest(self, pl, n, t):
+        """A channel's newest uploads [(id, time)], one every second day: each at 0.4 to 1.8 times the channel's own usual, and one in forty a hit of 4 to 30 times it. The rate is this test's own guess."""
+        usual = 10 ** (3.8 + 1.6 * h01("usual", pl)); out = []; day = int(t // 86400); day -= (day + int(9 * h01(pl))) % 2
+        for k in range(1, min(n, 20) + 1):
+            d = day - 2 * k + 1; v = hashlib.md5(f"{pl}{d}".encode()).hexdigest()[:11]; at = d * 86400 + int(80000 * h01("at", v)); out.append((v, at)); self.young.setdefault(v, at)
+            self.hot.setdefault(v, int(usual * (4 + 26 * h01("top", v) if h01("hot", v) < 1 / 40 else 0.4 + 1.4 * h01("low", v))))
+        return out
     def found(self, q, t):
         """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it."""
         n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []; since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
@@ -521,7 +528,7 @@ class World:
         """A video of somebody else: steady numbers by its id."""
         if vid in self.f("gone", ()): return None
         a = h01("o", vid); at = self.young.get(vid) or t - 86400 * (20 + 300 * a); return {"id": vid, "snippet": {"title": f"What if {vid[:5]} happened?", "description": "", "channelId": "UCother" + vid[:4], "channelTitle": "other", "publishedAt": dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tags": [], "categoryId": "28"},
-                "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
+                "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(self.hot.get(vid) or int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
                 "contentDetails": {"duration": "PT%dS" % (30 + 29 * a), "definition": "hd"}, "processingDetails": {"processingStatus": "succeeded"}}
     def item(self, k, t):
         v = self.videos.get(k)
@@ -574,8 +581,8 @@ class World:
             if q.get("playlistId") == "UUours":                              # our own uploads, newest first, each with its own title and time (invented titles once hid a film from the run that looked for it)
                 own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items()][::-1]
                 return js({"items": [{"id": k, "snippet": {"title": n, "publishedAt": d, "resourceId": {"videoId": k}}, "contentDetails": {"videoId": k, "videoPublishedAt": d}} for k, n, d in own[:int(q.get("maxResults") or 5)]], "pageInfo": {"totalResults": len(own)}})
-            ids = [hashlib.md5(f"{q.get('playlistId')}{i}{int(t // 604800)}".encode()).hexdigest()[:11] for i in range(12)]
-            return js({"items": [{"id": i, "snippet": {"title": f"What if {i[:4]}?", "publishedAt": dt.datetime.fromtimestamp(t - 86400 * (n + 1), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "resourceId": {"videoId": i}}, "contentDetails": {"videoId": i, "videoPublishedAt": dt.datetime.fromtimestamp(t - 86400 * (n + 1), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}} for n, i in enumerate(ids[:int(q.get("maxResults") or 5)])], "pageInfo": {"totalResults": len(ids)}})
+            ids = self.newest(str(q.get("playlistId")), int(q.get("maxResults") or 5), t); day = lambda at: dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return js({"items": [{"id": i, "snippet": {"title": f"What if {i[:5]} happened?", "publishedAt": day(at), "resourceId": {"videoId": i}}, "contentDetails": {"videoId": i, "videoPublishedAt": day(at)}} for i, at in ids], "pageInfo": {"totalResults": len(ids)}})
         if p.endswith("/playlists"):
             if m == "POST": n = json.loads(b)["snippet"]["title"]; self.playlists[n] = f"PL{len(self.playlists)}"; return js({"id": self.playlists[n]})
             return js({"items": [{"id": i, "snippet": {"title": n}, "contentDetails": {"itemCount": 1}} for n, i in self.playlists.items()]})
