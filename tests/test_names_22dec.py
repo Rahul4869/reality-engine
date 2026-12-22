@@ -86,6 +86,12 @@ def test_one_at_a_time_and_never_a_second_test(desk3):
     assert desk3.drawn == [NANO, PAPAYA] and len(_cards("model_new")) == 2 and _models_tab()["gem_image"] == IMG
 
 
+def test_two_unknown_ones_are_each_tested_once_the_cheaper_first(desk3):
+    for _ in range(6):
+        desk3.see(desk3.all + [PAPAYA, ARGON_IMG], day=desk3.day + 7 * D); core.store().update_where("Owner_Actions", {"kind": "model_new", "status": "OPEN"}, {"status": "EXPIRED"})
+    assert desk3.drawn == [PAPAYA, ARGON_IMG] and len(_cards("model_new")) == 2                       # never in turns for ever, a paid picture each week
+
+
 def test_when_the_one_in_use_is_gone_the_unknown_one_is_tested_and_then_taken(desk3, monkeypatch):
     desk3.see([PRO, FLASH, TTS, PAPAYA], dead=("gem_image",)); assert desk3.drawn == [PAPAYA] and _models_tab()["gem_image"] == PAPAYA      # RED: the role stayed on a dead model
     core.store().update("Models", "role", "gem_image", {"model": IMG}); core.set_setting("TEXT_MODEL_STATE", "{}")
