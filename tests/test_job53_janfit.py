@@ -24,13 +24,13 @@ def push(setting, monkeypatch):
     return clock
 
 
-def _shorts(stills, files, n_more=0):
-    """December's Shorts on Specials, each with its own steps (shorts2.step): stills / files are strings of codes '1', 'm', 'h' (one a Short)."""
+def _shorts(stills, clips, n_more=0, step="clips"):
+    """December's Shorts on Specials, each with its own steps (shorts2.step): stills / clips are strings of codes '1', 'm', 'h' (one a Short)."""
     rows = []
-    for i in range(max(len(stills), len(files)) + n_more):
+    for i in range(max(len(stills), len(clips)) + n_more):
         st = {}
         if i < len(stills): st["stills"] = stills[i]
-        if i < len(files): st["file"] = files[i]
+        if i < len(clips): st[step] = clips[i]
         rows.append({"id": f"SH2026121{i:03d}", "kind": "short", "ts": f"2026-12-{10 + i % 18:02d}T10:00:00Z", "steps": json.dumps(st)})
     core.store().append("Specials", rows)
 
@@ -62,8 +62,17 @@ def test_good_rates_over_enough_shorts_earn_27_with_its_evidence_and_one_line(pu
     assert PU.terms(JAN, 3, 12)[1] == 27
     (row,) = _rows(); ev = json.loads(row["evidence"])
     assert ev["count"] == 27 and ev["pictures"]["rate"] == 0.7 and ev["clips"]["rate"] == 0.8 and ev["pictures"]["measured"] == ev["clips"]["measured"] == 10, ev
-    assert (ev["pictures"]["step"], ev["clips"]["step"], ev["pictures"]["line"], ev["clips"]["line"]) == ("stills", "file", 0.67, 0.75), ev
+    assert (ev["pictures"]["step"], ev["clips"]["step"], ev["pictures"]["line"], ev["clips"]["line"]) == ("stills", "clips", 0.67, 0.75), ev
     (t,) = _told(); assert t["text"].startswith("January: 27 Shorts, not 23, because ") and "70%" in t["text"] and "80%" in t["text"] and "\n" not in t["text"], t
+
+
+def test_while_no_step_clips_is_written_january_stays_at_23(push):
+    """P1 (22 Dec 2026): the finished file's gate looks at no clip, so its rate never stands for the clips' - until a look at each bought clip writes
+    the step 'clips', ten perfect files earn nothing: too few measured, 23. RED while JAN_LINE read the step 'file'."""
+    _shorts("1111111111", "1111111111", step="file")
+    assert PU.terms(JAN, 3, 12)[1] == 23
+    (row,) = _rows(); ev = json.loads(row["evidence"]); assert (ev["clips"]["step"], ev["clips"]["measured"], ev["count"]) == ("clips", 0, 23), ev
+    assert "too few" in _told()[0]["text"] and "clips 0" in _told()[0]["text"], _told()
 
 
 def test_exactly_four_measured_shorts_at_the_line_are_enough(push):
