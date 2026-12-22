@@ -64,7 +64,7 @@ def test_the_winners_daily_short_on_its_format_at_most_one_a_day_and_a_month_s_c
     assert PU.order_due(NOW) is None                                                                 # one a day
     assert PU.order_due(T("2026-12-13 06:00"))["video_key"] == "SHW"
     assert PU.order_due(T("2026-12-18 13:00")) is None                                               # PUSH_WINNER_DAYS after the winner: over
-    n = core.S("PUSH_WINNER_SHORTS_MONTH", int)
+    n = max(core.S("PUSH_WINNER_SHORTS_MONTH", int), core.S("PUSH_WINNER_DAYS", int))               # item 640: never under one winner's seven days
     st.append("Specials", [{"ts": iso(T(f"2026-12-0{d} 01:00")), "id": f"PSH20261200{d}", "kind": "short", "status": "POSTED", "made": "x"} for d in range(1, n)])
     assert PU.order_due(T("2026-12-13 06:00")) is None                                               # the month's count of winner Shorts reached
     assert PU.kind("PSH1") == "push" and PU.kind("BRK1") == "breakout" and SH._followup({"id": "PSH1"})
