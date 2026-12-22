@@ -189,6 +189,7 @@ def preflight_red():
 MAX_PAGES = 20             # a model list is read page by page to its end, at most this many pages
 GEM_BAD = ("vision", "tts", "image", "embedding", "live", "audio", "lite", "thinking", "learnlm", "gemma",   # not a text tier; previews: preview_ok
            "tools")       # a tools-only endpoint of a tier (Google's "-customtools": tuned to prefer custom tools, its quality "may fluctuate" without them) is never a role nor a walk's id
+AV_KNOWN = tuple(b for b in GEM_BAD if b not in ("vision", "tts", "image", "audio")) + ("pro", "flash", "native")      # a dropped id with none of these: only the word of its kind dropped it
 _GEMV = re.compile("gem" + r"ini-(\d+(?:\.\d+)*)")
 
 def on():
@@ -298,7 +299,7 @@ def gemini_roles(models, allowed=(), current=None):
     preview_only[role] = the newest preview (one card: discover). SHORT_FIXES F1: ranked[role] = the ids of the tier a role may run on, newest first
     (the preview policy as for the pick) - the ids revive walks after a 'not found'."""
     from whatifs.tts_gemini import pick_tts
-    current = current or {}; roles, new, only, ranked, tiers = {}, {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
+    current = current or {}; roles, new, only, ranked, tiers, av = {}, {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}, {}
     def _only(role, pick, ids):
         p = next((i for i in ids if not preview_ok(i)), None)
         ver = img_key if role == "gem_image" else gem_ver                                     # PR11 G2: a family picture model is newer than every flash image id
@@ -307,7 +308,9 @@ def gemini_roles(models, allowed=(), current=None):
         if "generateContent" not in m.get("supportedGenerationMethods", []): continue
         mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
         if is_image(mid): tiers["gem_image"].append((base, mid)); continue
-        if any(b in base or b in mid for b in GEM_BAD): continue
+        if any(b in base or b in mid for b in GEM_BAD):
+            if not any(b in base or b in mid for b in AV_KNOWN): av.setdefault(base, []).append(mid)      # desk 22 Dec (C3): a picture or voice model of a family nobody knows (_offer_av)
+            continue
         role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else tier_alias(base)      # PR11 G3b: GEM_TIER_ALIASES (empty = None, as before)
         if role: tiers[role].append((base, mid))
         else: new.setdefault(base, []).append(mid)
@@ -322,7 +325,8 @@ def gemini_roles(models, allowed=(), current=None):
     pick = pick_tts(names, allow_preview="gem_tts" in allowed)
     if pick: roles["gem_tts"] = pick
     _only("gem_tts", pick, sorted((n for n in names if "tts" in n and "lite" not in n), key=gem_ver, reverse=True))
-    return {"roles": roles, "new": new, "preview_only": only, "ranked": ranked}
+    av = {b: ms for b, ms in av.items() if roles.get("gem_tts") not in ms}
+    return {"roles": roles, "new": new, "preview_only": only, "ranked": ranked, **({"av": av} if av else {})}
 
 def _current():
     try: return {r["role"]: r["model"] for r in store().rows("Models") if r.get("model")}
@@ -370,12 +374,14 @@ def discover(dead=(), get=None):
     for role, mid in (found["gemini"].get("preview_only") or {}).items(): _preview_card(role, mid, cur.get(role))
     try:                                                              # PATCH1 C4 (SG-MED8): a new model line on a provider's list is written down once; nothing is switched, nobody is asked
         for provider, key in (("anthropic", "claude"), ("google", "gemini")):
-            for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
+            for line, ms in sorted({**((found.get(key) or {}).get("new") or {}), **((found.get(key) or {}).get("av") or {})}.items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in tuple(dead) + tuple(found.get("unlisted") or ()) if r}}
     for maker, key in (("google", "gemini"), ("anthropic", "claude")):      # desk 22 Dec (models): priced on the maker's own page and offered to the roles; one maker's fault never stops the other's
         try: _offer(found, cur, maker, key)
         except Exception as e: log(f"drift: the models of {maker} were not offered to a role: {type(e).__name__}: {scrub(e)[:160]}", "WARN")
+    try: _offer_av(found, cur)
+    except Exception as e: log(f"drift: the picture and voice models of an unknown family were not offered: {type(e).__name__}: {scrub(e)[:160]}", "WARN")
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
     return found
 
@@ -388,7 +394,7 @@ def _new_line(provider, line, ms):
     ids = [str(m.get("id") if isinstance(m, dict) else m) for m in (ms or [])][:5]      # a Claude entry is its list object, a Gemini entry is the id
     to = f"{provider}:{line}"
     if any(r.get("role") == NEW_LINE and r.get("to") == to for r in store().rows("Model_Changes")): return False
-    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list for the first time; a text model is offered to the role its price fits - {', '.join(ids)}"[:300])
+    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list for the first time; a text model is offered to the role its price fits, a picture or voice model gets one card - {', '.join(ids)}"[:300])
     log(f"drift: a new model line is listed ({to}: {', '.join(ids)}) - written down; a text model is priced and offered to the role its price fits", "WARN")
     return True
 
@@ -446,7 +452,9 @@ def _offer(found, cur, maker, key):
     lines = {}
     for line, ms in (got.get("new") or {}).items():
         ids = [m for m in (str(x.get("id") if isinstance(x, dict) else x) for x in ms) if preview_ok(m) and preview_ok(line)]
-        if ids and (maker == "anthropic" or (line.startswith("gem" + "ini-") and not any(w in line for w in NOT_TEXT))): lines[line if line in ids else ids[0]] = line
+        if ids and (maker == "anthropic" or (line.startswith("gem" + "ini-") and not any(w in line for w in NOT_TEXT))):
+            m = line if line in ids else ids[0]
+            if maker == "anthropic" or kind_of(m, _page(maker)) in ("text", None): lines[m] = line      # desk 22 Dec (C3): a picture or voice model is priced like a text model beside it
     ranked = got.setdefault("ranked", {})
     for m in dict.fromkeys([cur[r] for r in order] + [i for r in order for i in (ranked.get(r) or [])[:1]] + list(lines)):
         if not free_price(m, maker) and m in lines: log(f"drift: no price of {m} could be read on its maker's page - it is looked at again at the next look", "WARN")
@@ -457,6 +465,26 @@ def _offer(found, cur, maker, key):
         ranked[r] = best + [m for m in ranked.get(r) or [] if m not in best]
         if best: found["chosen"][r] = best[0]
         elif not dead: found["chosen"][r] = cur[r]
+
+AV_KINDS = {"gem_image": "picture", "gem_tts": "voice"}      # role -> what its model answers with (kind_of)
+
+def _offer_av(found, cur):
+    """Desk, 22 Dec 2026 (C3): a picture or voice model of a family nobody knows is offered to the role of its KIND, as its maker's own page says beside its price (free), the cheapest
+    first, by the road every newer one takes (propose -> mechanical_only): its test, then ONE card, and nothing changes without his tap; a model in use that is gone is
+    followed only by one that passed. One at a time: the family's own newer model goes first, none while a card of the role is open (his tap names the role alone), none twice."""
+    got = found.get("gemini") or {}
+    if "roles" not in got: return
+    st = store(); changes = st.rows("Model_Changes"); mids = [m for ms in {**(got.get("new") or {}), **(got.get("av") or {})}.values() for m in ms if preview_ok(m)]
+    for role, kind in AV_KINDS.items():
+        now_, own, s = cur.get(role), found["chosen"].get(role), _tstate().get(role) or {}
+        if not now_: continue
+        must = role in (found.get("dead") or {}) or bool(s.get("rediscover")) or _ending(role, now_); no = set(s.get("rejected") or ()) | {now_}
+        tried = {str(r.get("to")) for r in changes if r.get("role") == role and r.get("kind") == "candidate"}
+        if own and own not in no and (must or own not in tried): continue
+        if own and own in tried and not must: found["chosen"][role] = now_               # offered before: an unknown one tested since does not bring it back for a second test
+        if not must and any(r.get("status") == "OPEN" and str(r.get("dedupe_key") or "").startswith(f"drift|avnew|{role}|") for r in st.rows("Owner_Actions")): continue
+        fit = [m for m in mids if m not in no and (must or m not in tried) and kind_of(m, _page("google")) == kind and free_price(m, "google")]
+        if fit: found["chosen"][role] = min(fit, key=lambda m: (_row_of(m).get("usd") or _row_of(m).get("out") or 0, m))
 
 def _note_retired(dead):
     """roll_back's rule (step 14): a role whose `prev` the last list showed as retired is never sent back to it (TEXT_MODEL_STATE[role]["prev_retired"])."""
@@ -747,23 +775,27 @@ def mechanical_only(role, old, new, found=None, say=None, draw=None):
     log_change(role, old, new, "candidate", f"{new} passed its mechanical test" if ok else f"{new} failed its mechanical test - {bad}", json.dumps(rows), limit=4000)
     if not rows: return None
     if not ok: return reject(role, new, rows)
-    if not price_known(new): price_missing(role, new, tier="now" if must else "week")
+    if not free_price(new, "google"): price_missing(role, new, tier="now" if must else "week")
     if must and not price_known(new): return None
     what = "voice" if role == "gem_tts" else "picture"
     if must:
         why = "is no longer listed or answers 'not found'" if dead else ("was answered by another model" if st.get("rediscover") else "ends within 14 days")
         switch_text(role, new, f"{old} {why}; {new} passed its mechanical {what} test"); _put(role, rediscover=False); return "switched"
-    NT.send("model_new", f"A newer {what} model is listed for {role}: {new} (in use: {old}). It passed its mechanical test. Nothing changes without "
+    NT.send("model_new", f"A newer {what} model is listed for {role}: {new} (in use: {old}). It passed its mechanical test.{_av_price(new)} Nothing changes without "
             "your tap: 'Use the new one' switches it on probation, 'Keep' keeps the current one.", buttons=(("Use the new one", f"USENEW {role}"), ("Keep", f"KEEPNEW {role}")),
             default="the current voice / picture model stays", expires_h=168, dedupe_key=f"drift|avnew|{role}|{new}")      # T-DR-8b: the fix of PATCH_DRIFT-5 (no expiry)
     return True
+
+def _av_price(mid):
+    r = _row_of(mid) or {}
+    return f" Its maker's price: ${r['usd']:g} a picture." if r.get("usd") else f" Its maker's price: ${r['out']:g} per million audio tokens (25 are a second of speech)." if r.get("out") else ""
 
 def answer_new(row, choice):
     """His tap on a step-16 model_new card (steward._answer, the kind's one handler, hands "USENEW <role>" / "KEEPNEW <role>" here): 'Use the new
     one' switches the role's tested candidate by switch_text (its own "Go back" card) when its price is known; 'Keep' changes nothing."""
     c = str(choice).split(); role = c[1].lower() if len(c) > 1 else ""; cand = (_tstate().get(role) or {}).get("cand")
     if c[0].upper() != "USENEW" or role not in ("gem_tts", "gem_image") or not cand: return "the current voice / picture model stays"
-    if not price_known(cand): price_missing(role, cand, tier="now"); return f"the price of {cand} is not known: the current model stays"
+    if not free_price(cand, "google"): price_missing(role, cand, tier="now"); return f"the price of {cand} is not known: the current model stays"
     switch_text(role, cand, "the owner's tap on 'Use the new one'"); return "switched"
 
 
@@ -909,7 +941,8 @@ def _dated(text):
         elif not d and now is None: now = float(a)
     return now, then
 
-def _google_price(mid, page):
+def _google_cells(mid, page):
+    """(what goes in, what comes out, the cache's lines) of a model's own section on Google's list, its Standard table; None = not there, or not priced a million tokens."""
     lines = [x for x in str(page or "").split("\n") if not re.fullmatch(r"\s*</?\w+[^>]*>\s*", x)]; q = re.escape(str(mid))
     at = next((i for i, x in enumerate(lines) if re.search(r"/docs/models/" + q + r"\)|\{#" + q + r"\}", x) or re.fullmatch(r"\W*" + q + r"\W*", x)), None)      # the model's OWN section: its anchor or its own link, never a mention
     if at is None: return None
@@ -918,7 +951,26 @@ def _google_price(mid, page):
     a, b = where("input price"), where("output price"); c = where("context caching price")
     if a is None or b is None or b < a or not any("per 1m tokens" in x for x in low[:a]): return None
     end = next((i for i in range(b + 1, len(low)) if low[i].startswith(("context caching", "grounding", "used to", "batch", "flex", "priority"))), len(low))
-    (pin, tin), (pout, tout) = _dated("\n".join(sec[a:b])), _dated("\n".join(sec[b:end])); rd, trd = _dated("\n".join(sec[c:c + 5])) if c else (None, None)
+    return "\n".join(sec[a:b]), "\n".join(sec[b:end]), "\n".join(sec[c:c + 5]) if c else ""
+
+def kind_of(mid, page):
+    """Pure (desk, 22 Dec 2026, C3): what a Google model ANSWERS with, by the words its maker sets beside its output price: "text", "picture", "voice" (text in, only sound out) or
+    "other" (film, live talk, a translator, a transcript); None = the page does not name it. No name list: a maker names its families as it likes."""
+    got = _google_cells(mid, page)
+    if not got: return None
+    tag = lambda t: " ".join(re.findall(r"\(([^)]*)\)", t.lower().split("\n", 1)[-1])); pin, out = tag(got[0]), tag(got[1]); low = got[1].lower()
+    if "video" in out: return "other"
+    if "image" in out or re.search(r"per (\S+ )?image", low): return "picture"
+    if "audio" in out: return "voice" if "text" not in out and "audio" not in pin and "/min" not in low else "other"
+    return "other" if "/min" in low else "text"
+
+def _google_price(mid, page):
+    got = _google_cells(mid, page); kind = kind_of(mid, page)
+    if not got or kind == "other": return None
+    if kind == "picture":                                                     # {"usd"} a picture of the size we buy (1K)
+        m = re.search(r"\$\s?(\d+(?:\.\d+)?)\s+per (?:1K(?:/\S+)?(?: resolution)? )?image", got[1], re.I); return {"usd": float(m.group(1))} if m else None
+    (pin, tin), (pout, tout) = _dated(got[0]), _dated(got[1]); rd, trd = _dated(got[2]) if got[2] else (None, None)
+    if kind == "voice": return {"out": pout, **({"then": {"from": tout[0], "out": tout[1]}} if tout else {})} if pout else None
     if not pin or not pout or pin > pout: return None
     row = {"in": pin, "out": pout, **({"read": round(rd / pin, 4)} if rd else {})}; day = (tin or tout or (None,))[0]
     if day:
@@ -946,7 +998,7 @@ def free_price(mid, maker):
     row = page_price(mid, _page(maker))
     if not row: return False
     rows = _mrows(); rows[str(mid)] = {**row, "url": PRICE_PAGES[maker], "at": iso()}; set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
-    log(f"drift: the price of {mid} was read on its maker's own page: ${row['in']:g} in / ${row['out']:g} out a million")
+    log(f"drift: the price of {mid} was read on its maker's own page: " + (f"${row['usd']:g} a picture" if "usd" in row else f"${row['in']:g} in / ${row['out']:g} out a million" if "in" in row else f"${row['out']:g} out a million"))
     return True
 
 def _nums(line, names):
