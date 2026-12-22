@@ -44,6 +44,7 @@ RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
 TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?%'-:;&$/+#()"     # JOIN5: the letters whose widths _table measures (a lower-case letter counts as its capital)
 PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
+COUNT_GAP = 0.03                 # C5 (22 Dec 2026): the clear space, a share of the height, between the top line and a count's first label under it (less where the band without words is near)
 TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
 TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it SETTLES to one compact line kept to the last frame (SHORT_TITLE_KEPT_ON) - its ink from this share of the height ...
 TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's face and colours (its words: kept_line) ...
@@ -808,7 +809,7 @@ def header(s, W, H, m, room, ms=0):
 
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
-    from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
+    from the second scene on (C5: a count's first label from frame one, under the top line - SHORT_COUNT_FIRST_ON), the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
     `captions.words` words at a time, one line. Returns `path`.
     JOIN5: every style's size comes from the MEASURED font (measure, sizes): capitals at least SHORT_TYPE_AIM_PCT of the frame; a line too wide is set
     smaller only down to least_size, then wrapped (the top line in pages of TOP_LINES lines; a label or the stamp onto two lines; B's label over its bar
@@ -839,6 +840,8 @@ def ass(tl, path, pl, W, H):
         k = int(100 * peak)
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
         return "{\\fscx%d\\fscy%d\\t(0,%d,\\fscx100\\fscy100)}" % (k, k, ms) if k > 100 else ""
+    counted = S("SHORT_COUNT_FIRST_ON", bool) and (FMT.SHORTS.get(str(pl.get("format") or "")) or {}).get("label") == "count"
+    first = next((k for k, x in enumerate(scenes) if _clean(x.get("label"))), None) if counted else None      # C5: the scene whose label opens the count - it stands from frame one
     for k, sc_ in enumerate(scenes):
         if k and _clean(sc_.get("label")).upper() == _clean(scenes[k - 1].get("label")).upper(): continue      # PART B C: a stage's label stays up once, it pops when it changes
         j = k
@@ -847,6 +850,13 @@ def ass(tl, path, pl, W, H):
         lb = _clean(sc_.get("label")).upper()
         if lb and e - a > 0.1:                                 # REVIEW1 S10: fitted at its pop (125%); JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(lb, lab, avail, W, H, m, 1.0, 1 if pl.get("bar") else 2); pp = pop(lines, s, 1.25, 180)      # one line over B's bar (its clock of the day), two at most
+            if k == first:                                     # C5: under the top line while that is up (never into the band without words: no room = as before), then at its own place
+                y1 = low + edge(s) + COUNT_GAP * H; foot = _block(lines, s, y1, H, m)[1]; y1 -= max(0.0, foot - H * TYPE_TOP[1])
+                under = _block(lines, s, y1, H, m)[0]
+                if not pr: a = 0.0
+                elif y1 >= low + edge(s) + PITCH_GAP * H and e > top_s:
+                    a = top_s
+                    for y, ln in under: ev.append(f"Dialogue: 2,{_ts(0.0)},{_ts(top_s)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{ln}")
             blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if j == len(scenes) - 1 else last
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
     vd = _clean(pl.get("verdict")).upper(); stamp = {}
