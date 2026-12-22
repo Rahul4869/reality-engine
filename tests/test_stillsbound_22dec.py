@@ -51,7 +51,8 @@ def test_at_the_price_of_january_the_proof_runs_whole_and_still_stops_at_its_bou
     last = [s for s in srcs.values()][-1]; k = next(k / 100 for k in range(100, 134) if 74.57 * k / 100 - SPF.look_inr(last) * k / 100 + SPF.worst_inr(last) > 100.0)      # dear enough that ONE more look could pass Rs 100, and no more
     row, seen = _run(monkeypatch, tmp_path, {}, now=JAN, cost=lambda s: k * SPF.look_inr(s)); ev = json.loads(row["evidence"])
     assert row["status"] == "fail" and len(seen) < 18 and "the most one more look can cost would take the run past Rs 100" in ev["why"] and ev["rupees"] <= 100.0, (k, row, len(seen))
-    row, seen = _run(monkeypatch, tmp_path, {}, now=JAN, room=99.0); assert row["status"] == "fail" and seen == [] and "under the run's bound" in json.loads(row["evidence"])["why"], row      # the month's room must hold all of it
+    row, seen = _run(monkeypatch, tmp_path, {}, now=JAN, room=96.0); assert row["status"] == "fail" and seen == [] and "under the run's bound" in json.loads(row["evidence"])["why"], row      # the month's room must hold the whole set (Rs 96.40) ...
+    row, seen = _run(monkeypatch, tmp_path, {}, now=JAN, room=99.0, cost=lambda s: 1.25 * SPF.look_inr(s)); assert seen and json.loads(row["evidence"])["rupees"] <= 99.0, row      # ... and with less than the limit it is held to the room (G3: the models branch's rule)
 
 
 def test_the_bound_is_no_word_of_the_proof():

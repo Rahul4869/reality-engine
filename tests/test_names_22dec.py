@@ -57,7 +57,7 @@ def test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test(des
 
 
 def test_a_voice_model_of_an_unknown_family_gets_one_card_and_george_stays(desk3):
-    george = {k: core.S(k) for k in ("ELEVEN_VOICE_DIRECTOR", "SHORT_VOICE_D")}; assert all("George" in v for v in george.values())
+    george = {k: core.S(k) for k in ("ELEVEN_VOICE_DIRECTOR", "SHORT_VOICE_D")}; assert all(v.strip() for v in george.values()) and "Darian" in george["SHORT_VOICE_D"]      # G3 (22 Dec 2026): George left both cells on main (Darian, Eldrin); what holds is that no card changes the voices in use
     for _ in range(3): desk3.see(desk3.all + [ARGON], day=desk3.day + 7 * D)
     c = _cards("model_new"); assert len(c) == 1 and ARGON in c[0]["text"] and "voice" in c[0]["text"] and desk3.said.count(ARGON) == 1 and _models_tab()["gem_tts"] == TTS, c
     assert not [r for r in _new("gem_flash") + _new("gem_pro") if r.get("to") == ARGON]
