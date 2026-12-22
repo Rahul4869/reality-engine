@@ -807,22 +807,23 @@ class EnvelopeFull(RuntimeError):
     """v12 V4b step 9 (memo 3.9): the organisation's own money for this month is used - raised for a role of costguard.UNCAPPED only."""
 
 class LearnPaused(RuntimeError):
-    """The daily learning job asked for a paid call while the channel is PAUSED: refused before it was made (22 Dec 2026)."""
+    """A job of PAUSE_JOBS asked for a paid call while the channel is PAUSED: refused before it was made (22 Dec 2026)."""
 
 _LEARN_SAID = set()
+PAUSE_JOBS = ("learn", "trends", "brief")      # the jobs that start by their own clock and ask paid questions (the others stop at cli.main or make none: test_paused_learn_22dec)
 
 def learn_paused(what=""):
-    """Is this the daily learning job (JOB "learn") while the channel is PAUSED? Then nothing paid is asked: a step that would pay asks this first, leaves its day / week /
+    """Is this a job of PAUSE_JOBS (the daily learning job, the Trend Scout, the monthly brief) while the channel is PAUSED? Then nothing paid is asked: a step that would pay asks this first, leaves its day / week /
     month unstamped and says `what` waits - so it runs by itself after his Resume - and every AI door below refuses the rest. (22 Dec 2026: Rs 5 to 77 a day were paid
     in the pause.) The free readings never ask it; no other job is held by it."""
-    if JOB.get("name") != "learn": return False
+    if JOB.get("name") not in PAUSE_JOBS: return False
     from whatifs.manage import paused
     if not paused(): return False
     if what and what not in _LEARN_SAID: _LEARN_SAID.add(what); log(f"{what} waits: the channel is paused and nothing is paid; it runs after the Resume")
     return True
 
 def _learn_door():
-    if learn_paused(): raise LearnPaused("the channel is paused: the daily learning job makes no paid call")
+    if learn_paused(): raise LearnPaused(f"the channel is paused: the job {JOB.get('name')} makes no paid call")
 
 LAST_BATCH = {"task": "", "due": False, "why": ""}      # the newest overhead call's answer of batch_due: a test reads it (in fake mode no stand-in can record a batch)
 

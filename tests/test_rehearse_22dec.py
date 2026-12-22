@@ -161,7 +161,9 @@ def test_no_short_of_any_kind_is_paid_before_he_felt_the_scene_and_he_reads_one_
     assert refused(SH.run(force=True)) and refused(SH.run(force=True, skip_wait=True)) and refused(SH.run(episode_id="SHX1", force=True))
     monkeypatch.setattr(SH, "due", lambda *a, **k: True)
     for name, at in (("order_due", SH), ("order_due", PU), ("voice_waiting", SH)):
-        with monkeypatch.context() as m: m.setattr(at, name, lambda *a, **k: {"video_key": "V", "id": "V"}); assert refused(SH.run()), name
+        m = pytest.MonkeyPatch(); m.setattr(at, name, lambda *a, **k: {"video_key": "V", "id": "V"})
+        try: assert refused(SH.run()), name
+        finally: m.undo()
     r = SP.run("special", force=True); assert r["ok"] is False and "ten-second scene" in r["why"], r
     assert topic == [] and not _shorts() and not _paid()
     rows = _felt_rows(); assert len(rows) == 1 and "No Short is made or paid for" in rows[0]["text"] and "SCENE_FELT_OK" in rows[0]["text"], rows
