@@ -87,19 +87,20 @@ def _by_month(key):
 
 def order_due(now=None):
     """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
-    days, no follow-up Short of any winner tried in the last 24 hours, fewer than PUSH_WINNER_SHORTS_MONTH push Shorts this month, and its topic
-    not given up (held twice). An order dict like ladder's, with push=True and the winner's format. The money is asked in the run (kind 'push')."""
+    days, no follow-up Short of any winner tried in the last 24 hours, fewer than PUSH_WINNER_SHORTS_MONTH follow-up Shorts this month - the ladder's
+    own one counts too (C5: one order has one owner, five in all) - its topic not given up (held twice), and no Stop of his on that Short. An order dict like ladder's, with push=True and the winner's format. The money is asked in the run (kind 'push')."""
     now = now or now_utc()
     if not on(now): return None
     from whatifs import shorts2 as SH, ladder as LAD
     rows = SH._rows(); mk = _month(now)
     def t(r): return parse_iso(r.get("ts"))
-    if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= S("PUSH_WINNER_SHORTS_MONTH", int): return None
+    if sum(1 for r in rows if SH._followup(r) and str(r.get("ts") or "").startswith(mk)) >= S("PUSH_WINNER_SHORTS_MONTH", int): return None
     if any(SH._followup(r) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
     shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
+        if str(q.get("status") or "") == "DECLINED": continue          # C5: his Stop (breakout._answer) ends every follow-up of that Short, the push's too
         if str(SH._order_premise(q)).strip().lower() in dropped: continue
         return dict(q, push=True, format=str(w.get("format") or ""))
     return None
