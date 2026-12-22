@@ -1,4 +1,5 @@
 # G3_BRIEF (23 Dec 2026): join group 3, then group 4. One integrator, online. Rs 0.
+NEWER ORDERS STAND IN BRIEFS/G3_NEXT.md (22 Dec 22:50Z): read it before you go on, and again before each report.
 WHY: the pieces that keep the channel winning by itself are built and NOT LIVE. The owner: "NOTHING will matter if they are NOT IMPLEMENTED". Joining them without losing one is the job; more than half of the pairs clash, nearly all in whatifs/shorts2.py and whatifs/manage.py.
 READ: 00_ONLINE_RULES.md; TINY_NUMBERS.md, ALGORITHM_ROWS.md, NEXT_QUESTIONS.md (all in BRIEFS/); of each branch its own DUET/REPORT_*.md.
 
