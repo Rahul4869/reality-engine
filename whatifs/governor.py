@@ -40,10 +40,11 @@ def last_month_revenue():
 
 def budget_mode():
     """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'.
-    REST W2 (the desk's ruling, 13 Dec 2026): a mode he tapped (BUDGET_MODE_TAPPED) is kept until he taps another - growth never moves it by itself."""
+    REST W2 (the desk's ruling, 13 Dec 2026): a mode he tapped (BUDGET_MODE_TAPPED) is kept until he taps another - growth never moves it by itself.
+    YEARS F1 (22 Dec 2026): income switches nothing on (cell GROWTH_BY_INCOME_ON, FALSE): Rs 40 of it planned 13 long videos; what a month makes is the plan's and the lead rule's."""
     m = str(S("BUDGET_MODE") or "standard").strip().lower()
     if m == "runway": return "runway"
-    if m == "growth" or (S("GROWTH_AUTO_ON", bool) and not S("BUDGET_MODE_TAPPED", bool) and last_month_revenue() > 0): return "growth"
+    if m == "growth" or (S("GROWTH_BY_INCOME_ON", bool) and S("GROWTH_AUTO_ON", bool) and not S("BUDGET_MODE_TAPPED", bool) and last_month_revenue() > 0): return "growth"
     return "standard"
 
 def month_override_inr(mk=None):

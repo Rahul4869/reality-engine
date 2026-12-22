@@ -858,6 +858,7 @@ DEFAULTS = {
  # v9.4a (K124): budget modes, protected core, earmark, growth allowance
  "BUDGET_MODE": ("standard", "v9.4a: standard | runway (owner's tap: email link 'MODE RUNWAY' / dashboard) | growth (set by itself when revenue exists, GROWTH_AUTO_ON)"),
  "GROWTH_AUTO_ON": ("TRUE", "v9.4a: Growth mode switches on by itself in a month after revenue was logged"),
+ "GROWTH_BY_INCOME_ON": ("FALSE", "YEARS F1 (22 Dec 2026): FALSE = income never switches Growth on, in no money state: one row of Rs 40 planned 13 long videos on money made for 4 [TRUE = the v9.4a rule: GROWTH_AUTO_ON acts in the month after a revenue row]"),
  "BUDGET_MODE_TAPPED": ("FALSE", "REST W2 (the desk's ruling, 13 Dec 2026): TRUE after his tap on Runway or Standard - GROWTH_AUTO_ON never moves a mode he tapped; his tap on Growth sets it FALSE (the mode follows the revenue again)"),
  "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added on top of the cap"),
  "RUNWAY_CAP_INR": ("2400", "v9.4a: the cap in Runway mode"),

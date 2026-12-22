@@ -349,7 +349,8 @@ def _modes():
     sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
     return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
             {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+            *([{"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+              if S("GROWTH_BY_INCOME_ON", bool) else [])]                     # YEARS F1: income switches nothing on, so no mode is offered that says it does
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -788,6 +789,7 @@ def route(verb):
         m = MODE_IDS[parts[1].lower()]
         if m == "growth":                                                    # REST W2: his tap on Growth hands the mode back to the revenue (no tap of his kept)
             set_setting("BUDGET_MODE", "standard"); set_setting("BUDGET_MODE_TAPPED", "FALSE")
+            if not S("GROWTH_BY_INCOME_ON", bool): return True, "Income never changes what a month makes; the mode is Standard"      # YEARS F1
             return True, "Growth switches on by itself when revenue arrives; until then the mode is Standard"
         return True, str(PV.decide(f"MODE {m.upper()}"))
     if head in ("MERGE", "REJECT") and len(parts) == 2 and parts[1].isdigit():

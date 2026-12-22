@@ -16,7 +16,7 @@ def test_the_plan_line_reads_the_cadence_in_force(setting, monkeypatch):
     assert "(five Shorts a week, each a topic of its own)" in _line()                 # his push to 31 Jan: its own rate
 
 def test_the_modes_read_their_cells_and_say_what_a_tap_does(setting):
-    setting("RUNWAY_MAX_LONG_PER_MONTH", "4"); setting("STANDARD_MAX_LONG_PER_MONTH", "4"); setting("SHORTS_PER_MONTH", "12")
+    setting("RUNWAY_MAX_LONG_PER_MONTH", "4"); setting("STANDARD_MAX_LONG_PER_MONTH", "4"); setting("SHORTS_PER_MONTH", "12"); setting("GROWTH_BY_INCOME_ON", "TRUE")      # YEARS F1 (a pin moved by design)
     m = {x["id"]: x["text"] for x in DS._money()["modes"]}
     assert m["lean"].startswith("At most 4 long videos and 12 Shorts a month") and m["standard"].startswith("At most 4 long videos and 12 Shorts a month")
     assert all("with no tap the mode you are in stays" in m[k] for k in ("lean", "standard")) and "A tap here lets it switch by itself again" in m["growth"]      # REST W2 (a pin moved by design)

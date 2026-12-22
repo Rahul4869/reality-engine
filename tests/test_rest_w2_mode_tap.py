@@ -8,7 +8,8 @@ def _revenue():
     core.store().append("Revenue_Log", [{"month": last, "inr_received": "10000"}])
 
 
-def test_a_tap_on_standard_holds_when_revenue_arrives(monkeypatch):
+def test_a_tap_on_standard_holds_when_revenue_arrives(monkeypatch, setting):
+    setting("GROWTH_BY_INCOME_ON", "TRUE")      # YEARS F1 (a pin moved by design): the older rule stands behind this cell
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     _revenue()
     assert core.S("GROWTH_AUTO_ON", bool) and G.budget_mode() == "growth"                     # no tap: growth by itself, as before
@@ -17,7 +18,8 @@ def test_a_tap_on_standard_holds_when_revenue_arrives(monkeypatch):
     assert PV.decide("MODE STANDARD") == "standard" and G.budget_mode() == "standard"
 
 
-def test_a_tap_on_growth_hands_the_mode_back_to_the_revenue(monkeypatch):
+def test_a_tap_on_growth_hands_the_mode_back_to_the_revenue(monkeypatch, setting):
+    setting("GROWTH_BY_INCOME_ON", "TRUE")      # YEARS F1 (a pin moved by design)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     PV.decide("MODE STANDARD"); _revenue(); assert G.budget_mode() == "standard"
     ok, note = DS.route("MODE|growth")

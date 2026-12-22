@@ -88,6 +88,7 @@ def test_cap_is_4700_with_the_earmark_kept_out_of_production(setting):
     assert G.earmark_left_inr() == pytest.approx(50)                                   # spending the earmark does not cut production twice
 
 def test_runway_by_tap_and_growth_by_revenue(setting, monkeypatch):
+    setting("GROWTH_BY_INCOME_ON", "TRUE")      # YEARS F1 (a pin moved by design): income switches Growth on only behind this cell (default FALSE: tests/test_years_k1.py)
     mails = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: mails.append(a))
     assert PV.decide("MODE RUNWAY") == "runway" and G.budget_mode() == "runway" and mails
     assert G.cap_inr() == 2400 and G.publish_days() == "Sat" and G.max_long_videos() == 4 and G.earmark_left_inr() == 0
