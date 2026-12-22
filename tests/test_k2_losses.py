@@ -145,6 +145,42 @@ def test_a_short_of_last_month_takes_no_place_of_this_months_count(monkeypatch, 
     assert DOOR.month_full("short", "SHK214", jan) == ""                    # RED: "the month's shorts are all out" - January's own Short, paid, was refused at the door
 
 
+# ------------------------------------------------------------------ 3. the film judge's no
+def _judged(monkeypatch, word):
+    monkeypatch.setattr(DOOR, "_judge", lambda: (lambda fid, kind, path: (word, {"digest": _row(fid)["sha"], "version": "j1"})))
+
+
+def test_the_judges_no_closes_the_card_at_once_and_the_place_is_owed(monkeypatch, short):
+    sid = "SHK221"; short(sid)
+    card = _acts(dedupe_key=f"special|{sid}")[0]; assert card["status"] in ("OPEN", "QUEUED"); mk = _row(sid)["ts"][:7]; assert MU.short_made(mk) == 1
+    _judged(monkeypatch, "fail"); DOOR.sweep(NOW + H)
+    assert _row(sid)["status"] == "FILE_HELD (film_verdict)" and MU.short_made(mk) == 0 and MU.short_lost(mk) == 1      # RED: AWAITING_APPROVAL, counted as made
+    card = _acts(dedupe_key=f"special|{sid}")[0]; assert card["status"] == "ANSWERED"
+    said = NT.answer(card["id"], f"SPECIAL GOOD {sid}")                      # his Good comes late
+    assert "the film judge did not pass it" in said and "a new Short is made in its place" in said and "approved" not in said, said
+    assert _row(sid)["status"] == "FILE_HELD (film_verdict)"
+
+
+def test_the_judges_no_in_the_next_month_carries_the_place(monkeypatch, short):
+    sid = "SHK222"; core.set_setting("MAKEUP_ON", "TRUE"); _at(monkeypatch, NOW + 14 * D); short(sid, now=NOW + 14 * D)
+    t = NOW + 16 * D; _at(monkeypatch, t); MU.turn(t); c0 = MU.carried(t.strftime("%Y-%m"))[0]
+    _judged(monkeypatch, "fail"); DOOR.sweep(t); assert MU.carried(t.strftime("%Y-%m"))[0] == c0 + 1      # it had counted as made when its month turned
+
+
+def test_a_pass_changes_nothing_on_the_card(monkeypatch, short):
+    sid = "SHK223"; short(sid)
+    _judged(monkeypatch, "pass"); DOOR.sweep(NOW + H)
+    assert _row(sid)["status"] == "AWAITING_APPROVAL" and _acts(dedupe_key=f"special|{sid}")[0]["status"] in ("OPEN", "QUEUED")
+
+
+def test_his_good_before_or_after_the_verdict_gets_a_true_answer(monkeypatch, short):
+    from whatifs import launch as LA
+    short("SHK224"); assert LA.upload_check() == "passed"
+    said = SP.approve("SHK224"); assert "waits" in said and "film judge" in said and "upload did not go through" not in said, said
+    short("SHK225"); DOOR.record("SHK225", "fail", {}, _row("SHK225")["sha"], "j1")
+    said = SP.approve("SHK225"); assert "not posted" in said and "the film judge did not pass it" in said and "approved" not in said, said
+
+
 # ------------------------------------------------------------------ 4. the 72-hour stop
 def _runs_on(setting):
     for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")
