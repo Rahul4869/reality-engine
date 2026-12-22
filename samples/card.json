@@ -1,0 +1,37 @@
+{
+ "card_id": "lasting-voices-22dec",
+ "step": "r1s1",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.george",
+   "kind": "voice_el_v4",
+   "text": "If you parachute into a thundercloud, you can fall up. The wind in there races upward at fifty miles an hour. Your parachute sinks at only fifteen. So the cloud swallows you, and you keep rising.",
+   "voice": "JBFqnCBsd6RMkjVDRZzb"
+  },
+  {
+   "key": "voice.el.eldrin",
+   "kind": "voice_el_v4",
+   "text": "If you parachute into a thundercloud, you can fall up. The wind in there races upward at fifty miles an hour. Your parachute sinks at only fifteen. So the cloud swallows you, and you keep rising.",
+   "voice": "6WwXjDDEMyNmFG95zycZ"
+  },
+  {
+   "key": "voice.el.sawyer",
+   "kind": "voice_el_v4",
+   "text": "If you parachute into a thundercloud, you can fall up. The wind in there races upward at fifty miles an hour. Your parachute sinks at only fifteen. So the cloud swallows you, and you keep rising.",
+   "voice": "8dEUmyPMdDdK91vboYih"
+  },
+  {
+   "key": "voice.el.darian",
+   "kind": "voice_el_v4",
+   "text": "If you parachute into a thundercloud, you can fall up. The wind in there races upward at fifty miles an hour. Your parachute sinks at only fifteen. So the cloud swallows you, and you keep rising.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  },
+  {
+   "key": "voice.el.finley",
+   "kind": "voice_el_v4",
+   "text": "If you parachute into a thundercloud, you can fall up. The wind in there races upward at fifty miles an hour. Your parachute sinks at only fifteen. So the cloud swallows you, and you keep rising.",
+   "voice": "fnYMz3F5gMEDGMWcH1ex"
+  }
+ ]
+}
