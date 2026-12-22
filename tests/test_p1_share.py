@@ -149,6 +149,15 @@ def test_an_open_door_keeps_only_the_long_videos_the_money_can_still_start(month
     month.room(one - 1); assert G.month_fit(4, 0)["long_left"] == 4, "a plan for other counts is asked what they cost, never what is left"
 
 
+def test_an_extra_never_gets_the_money_a_long_video_cannot_use(month):
+    """TROUBLES 9: that money is the Shorts'. The stop for extras (governor._production_kept) stays as strict as it was: long videos shut out, or a month too short for one."""
+    month.at("2027-01-12 12:00"); month.setting("SHORTS_GUARD_ON", "FALSE"); full = 1108.0      # the price month.room gives a long video
+    for kinds, n in ((("short",), 1), (("short", "long"), 3)):
+        month.mp.setattr(PD, "JUDGED_KINDS", kinds); month.room(full * n + 40); ok, why = G._production_kept(50)
+        assert not ok and f"needed for {n} video(s)" in why, (kinds, why)
+    month.mp.setattr(PD, "JUDGED_KINDS", ("short",)); month.room(full + 60); assert G._production_kept(50) == (True, "ok")
+
+
 def test_long_money_released_in_the_last_5_days(month):
     month.setting("LONG_SHUT_MONTH", "2027-01"); month.mp.setattr(PD, "JUDGED_KINDS", ("short", "long"))
     month.at("2027-01-26 12:00"); assert G.long_kept() == 1
