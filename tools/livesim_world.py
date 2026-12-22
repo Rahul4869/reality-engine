@@ -154,6 +154,7 @@ class World:
                    "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/yt-analytics-monetary.readonly https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file", "token_type": "Bearer"})
 
     # --- Google Sheets
+    landed = ""                                                 # the last video an upload made (the life's own troubles strike right behind it)
     free = False                                                # the observer's own reads count against nobody
     def _quota(self, kind, t):
         if self.free: return None
@@ -319,7 +320,8 @@ class World:
         """The film judge's answer: a film is good or not, by its id (5 in 6 good), or as the day's trouble says. A look is never unread but on a rubbish day."""
         k = hint.get("judge")
         if not k: return ""
-        film = str(hint.get("film") or ""); good = film == "" or (h01("film", film, self.seed) >= 1 / 6.0 and not self.f("judge_no"))
+        film = str(hint.get("film") or ""); no = self.f("judge_no"); bad = isinstance(no, dict) and film != "" and (film in no["films"] or len(no["films"]) < no["n"]); bad and no["films"].add(film)
+        good = film == "" or (h01("film", film, self.seed) >= 1 / 6.0 and not bad)
         self.looks[film] = self.looks.get(film, 0) + 1
         if k == "pair":
             ours = hint.get("ours"); other = "second" if ours == "first" else "first"; return json.dumps({"better": ours if good else other, "why": "the simulated viewer"})
@@ -334,7 +336,7 @@ class World:
             if self.f("voice_new") and "eleven-v4" in mid: return js({"detail": [{"loc": ["body", "stability"], "msg": "Input should be 'creative', 'natural' or 'robust'", "type": "literal_error"}]}, 422)
             args = json.loads(b); rid = f"r{len(self.jobs)}"; key = hashlib.sha256(b).hexdigest(); kind = "foley" if "mmaudio" in mid or "video-to-audio" in mid else "video" if "video" in mid else "music" if "music" in mid or "sound" in mid else "voice" if "tts" in mid else "image"
             sec = float(str(args.get("duration") or 5).rstrip("s") or 5); lat = {"video": 60 + 80 * h01(key), "voice": 5 + 6 * h01(key), "music": 25, "image": 3, "foley": 14}[kind]
-            bad = kind in ("video", "image") and h01("fail", key, self.seed) < 1 / 60.0
+            bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 60.0
             usd = 0.0 if bad else {"video": self.clip_usd_s(mid) * sec, "voice": len(str(args.get("text") or "")) / 1000 * 0.08, "music": 0.6 if "music" in mid else 0.02, "image": 0.003, "foley": 0.001 * sec}[kind]
             self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", usd)
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
@@ -425,9 +427,14 @@ class World:
         if "message_templates" in p: return js({"data": [{"name": n, "status": "APPROVED", "language": "en", "category": "UTILITY"} for n in ("re_action", "re_open_v1", "re_alert", "re_daily")]})
         if p.endswith("/me") or p.endswith("/debug_token"): return js({"id": "1", "name": "x", "data": {"is_valid": True, "expires_at": 0, "scopes": []}})
         if m == "POST" and ("/media" in p or "/video_reels" in p or "ig-api-upload" in p or "video-upload" in p):
-            i = f"9{self.n}"; self.files[i] = dict(self.files.get(p.rsplit("/", 1)[-1], {}), body=body, at=t); return js({"id": i, "video_id": i, "success": True, "uri": f"https://rupload.facebook.com/ig-api-upload/v1/{i}", "upload_url": f"https://rupload.facebook.com/video-upload/v1/{i}"}, 200, 3)
-        if m == "GET": return js({"id": p.rsplit("/", 1)[-1], "status_code": "FINISHED", "status": {"video_status": "ready", "uploading_phase": {"status": "complete"}, "processing_phase": {"status": "complete"}, "publishing_phase": {"status": "complete", "publish_status": "published"}}, "permalink": "https://x.invalid/p", "media_type": "VIDEO", "media_product_type": "REELS",
-                                  "caption": "", "description": "", "permalink_url": "/r/1", "published": True, "data": [], "instagram_business_account": {"id": "2"}, "access_" + "token": "x", "quality_rating": "GREEN", "like_count": 0, "comments_count": 0})
+            old = str(body.get("creation_id") or body.get("video_id") or p.rsplit("/", 1)[-1]); i = old if body.get("video_id") else f"9{self.n}"
+            self.files[i] = dict(self.files.get(old, {}), **{k: v for k, v in body.items() if k not in ("file_url", "video_url")}, at=t)      # the container's words travel to the published Reel, as Meta keeps them
+            return js({"id": i, "video_id": i, "success": True, "uri": f"https://rupload.facebook.com/ig-api-upload/v1/{i}", "upload_url": f"https://rupload.facebook.com/video-upload/v1/{i}"}, 200, 3)
+        if m == "GET":
+            f = self.files.get(p.rsplit("/", 1)[-1], {}); ai = str(f.get("is_ai_generated", "")).lower() == "true"
+            return js({"id": p.rsplit("/", 1)[-1], "status_code": "FINISHED", "status": {"video_status": "ready", "uploading_phase": {"status": "complete"}, "processing_phase": {"status": "complete"}, "publishing_phase": {"status": "complete", "publish_status": "published"}}, "permalink": "https://x.invalid/p",
+                       "media_product_type": "REELS", "caption": f.get("caption", ""), "description": f.get("description", ""), "is_ai_generated": ai, **({"thumbnail_url": "https://x.invalid/t.jpg"} if f.get("cover_url") or "thumb_offset" in f else {}), "length": 50, "permalink_url": "/r/1", "published": True, "data": [],
+                       "instagram_business_account": {"id": "2"}, "access_" + "token": "x", "quality_rating": "GREEN", "like_count": 0, "comments_count": 0})
         return js({"success": True, "id": f"9{self.n}"})
     def cloudflare(self, t, job, m, p, q, h, b, hint):
         k = p.split("/values/", 1)[1] if "/values/" in p else ""
@@ -517,7 +524,7 @@ class World:
                 if self.f("cut"): self.faults.pop("cut"); S_["got"] = (e - a) // 2; raise Wire("ConnectionError", "the upload was cut")
                 S_["got"] = e + 1
                 if e + 1 < n: return 308, {"Range": f"bytes=0-{e}"}, b"", wait
-                k = f"OUR{len(self.videos) + 1:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "sec": hint.get("sec") or 50, "sent": S_["at"]}
+                k = f"OUR{len(self.videos) + 1:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
                 if st.get("privacyStatus") == "public": self.went_public(k, t)
                 return js({"id": k, "status": st, "snippet": B["snippet"]}, 200, wait)
             s = f"s{len(self.uploads) + 1}"; self.uploads[s] = {"body": json.loads(b), "got": 0, "at": t}; return 200, {"Location": f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&session={s}"}, b"", 0.8

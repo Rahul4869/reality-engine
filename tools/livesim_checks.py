@@ -3,7 +3,7 @@ import calendar, collections, json, re
 
 SHORT_BAD = ("HELD", "FILE_HELD", "FAILED")
 MONEY_ASK = re.compile(r"\b(recharge|top[- ]?up|add (?:money|credit|funds)|raise (?:the|your) (?:cap|limit|budget)|more money|increase (?:the|your) (?:cap|limit|budget)|buy (?:more|credit))", re.I)
-SILENCE = re.compile(r"(no (?:new )?(?:short|video|film)|nothing (?:was |is |has been )?(?:posted|published|made|went out)|not (?:posted|made|published)|stopped|cannot|could not|waits|is held|was held|did not)", re.I)
+SILENCE = re.compile(r"no new short is started|nothing (?:has )?(?:went|gone|been) (?:out|public|posted)|no (?:short|film|video) (?:went|has gone|has been|was) (?:out|public|posted)|shorts? (?:are|is) stopped|making is stopped|the pipeline is paused|sign-in (?:is|was) refused|the film judge is not", re.I)      # a word to him that nothing goes out (not "nothing is posted yet" on a new Short's card)
 def num(x):
     try: return float(x or 0)
     except (TypeError, ValueError): return 0.0
@@ -25,6 +25,9 @@ def to_him(life, a, b):
     """(time, road, text) of every message that reached him between two times."""
     w = life.world
     return sorted([(t, "mail", f"{s}: {re.sub(r'<[^>]+>', ' ', x)}") for t, s, x in w.mails if a <= t < b] + [(t, "whatsapp", x) for t, _k, x in w.wa if a <= t < b])
+
+def last_held(sp):
+    r = [x for x in sp if str(x.get("status") or "").startswith(SHORT_BAD)]; return str(r[-1]["status"])[:90] if r else "no Short was held or failed"
 
 def shape(text): return re.sub(r"\s+", " ", re.sub(r"\d+", "#", re.sub(r"SH\d{12}|A\d{16,}|https?://\S+", "", text))).strip()[:160].lower()
 
@@ -53,7 +56,7 @@ def day(life, d, pr):
     last = max([t for t, _f in S_.get("public", [])] + [L.RESUME]); gap = (t1 - last) / 86400
     if gap >= 4:
         al = [x for t, _r, x in to_him(life, last, t1) if SILENCE.search(x)]
-        if not al: life.brk("silence", f"no Short public for 4 days and no word to him why")
+        if not al: life.brk("silence", "no Short public for 4 days and no message to him says that nothing goes out", why=last_held(sp))
         elif gap >= 4 and not S_.get(("gap", last)): S_[("gap", last)] = 1; S_.setdefault("gaps", []).append((D, round(gap, 1), al[-1][:300]))
         S_["longest"] = max(S_.get("longest", 0), gap)
     # 5. the messages: twice about one matter, asking for money
@@ -73,3 +76,15 @@ def day(life, d, pr):
     if D[8:] == f"{calendar.monthrange(int(mk[:4]), int(mk[5:]))[1]:02d}" and num(pr.get("planned")) > M["public"]: life.brk("plan", f"{mk}: {M['public']} public of {pr.get('planned')} planned (made {M['made']}, held {M['held']}, failed {M['failed']}; Rs {month:.0f} of Rs {cap:.0f} spent)")
     life.lines.append({"day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
                        "why": "; ".join(dict.fromkeys(str(r["status"])[:60] for r in held))[:90]})
+
+def table(life):
+    """The life in at most 80 lines: the months first, then a line a day (a row whose name begins with ! has a break that began that day)."""
+    from tools import livesim as L
+    new = collections.Counter(b["day"] for b in life.breaks.values() if not b["own"]); T_ = collections.defaultdict(list)
+    for at, name, how in life.seen.get("troubles", ()): T_[at[:10]].append(f"{name} ({how})")
+    out = [f"# LIVESIM life {life.name}: {life.special['said']}; money {life.money} his Rs 20,000 tap; {life.days} days from 26 Dec 2026; code {life.code}",
+           f"Runs: {sum(life.jobs_run.values()) - life.jobs_run['observer/observer']}. Longest time without a public Short: {life.seen.get('longest', 0):.0f} days. Films the judge saw: {len([k for k in life.world.looks if k])}. A day's 'why' is the pipeline's own status word."]
+    for mk, m in life.seen.get("months", {}).items(): out.append(f"- {mk}: planned {m.get('planned')}, made {m['made']}, held {m['held']}, failed {m['failed']}, public {m['public']}; Rs {m.get('spent')} booked (Rs {m.get('billed')} billed by the services) of a cap of Rs {m.get('cap'):.0f}")
+    out += ["| day | made | held | public | Rs | Rs in the month | messages | red jobs | new breaks | why held / the trouble |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for x in life.lines: out.append(f"| {'!' if new[x['day']] else ''}{x['day']} | {x['made']} | {x['held']} | {x['public']} | {x['rs']} | {x['month']} | {x['msg']} | {x['red']} | {new[x['day']]} | {'; '.join([x['why']] * bool(x['why']) + T_[x['day']])} |")
+    return "\n".join(out).encode("ascii", "replace").decode() + "\n"
