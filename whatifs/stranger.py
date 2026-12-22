@@ -111,20 +111,26 @@ def small_copy(path, out, seconds=None):
                    check=True, timeout=300, capture_output=True)
     return out
 
+NOBODY = "nobody could look"      # TROUBLES 6: the first words of an 'unread' result when no model answered at all: nothing was seen, nothing is said about the film
+BACKUP = "gem_flash"              # the ladder's next look (models.VISION_ROLES, CHAINS["critic"]), asked only while the Pro model is gone and has no newer one
+
 def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
-    return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+    return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", backup=BACKUP, fake=fake_answer(premise, title, pic) if FAKE else None,
                        max_tokens=ANSWER, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):
-    ans = None
+    ans, gone = None, ""
     try:
         if small and not FAKE: path = small()
         ans = _ask(kind, path, premise, title, ep)
-    except Exception as e: log(f"the stranger could not {'hear' if kind in ('ear', 'ear_long') else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
-    st, why, line = verdict(ans, premise, title, kind)
+    except Exception as e:
+        from whatifs.models import NobodyLooked
+        gone = f"{NOBODY}: no model that takes a film answered ({scrub(e)[:120]})" if isinstance(e, NobodyLooked) else ""
+        log(f"the stranger could not {'hear' if kind in ('ear', 'ear_long') else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
+    st, why, line = verdict(ans, premise, title, kind); why = gone or why
     log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep,
         public=f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st} (what it said is in the run log)")      # G2: its answer tells a film that is not out yet
     return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}

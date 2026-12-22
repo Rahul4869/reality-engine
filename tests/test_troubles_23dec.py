@@ -203,3 +203,53 @@ def test_a_makers_life_is_one_free_read_of_its_own_page(monkeypatch):
     monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "missing" for i in ids}); assert STW.maker_alive("clip_heygen_768_5s") is False
     def off(ids): raise RuntimeError("no connection")
     monkeypatch.setattr(SC, "fal_status", off); assert STW.maker_alive("clip_heygen_768_5s") is None
+
+
+# ------------------------------------------------------------------ trouble 6: the stranger's model is withdrawn
+ANSWER = {"about": "What if you sank into a corn silo", "understood_at_s": 2, "voice": {"clear": "yes"}, "watch": 7, "mismatch": [], "defects": []}
+
+@pytest.fixture
+def eyes(monkeypatch, tmp_path):
+    """The stranger with real roads (never the offline answer): `say(role) -> an exception or an answer`, and what was asked, in order."""
+    from whatifs import models as M, stranger as ST
+    film = tmp_path / "f.mp4"; film.write_bytes(b"x"); asked, ids = [], {"gem_pro": "g-pro-1", "gem_flash": "g-flash-1"}
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(ST, "FAKE", False); monkeypatch.setattr(ST.time, "sleep", lambda s: None); monkeypatch.setattr(ST, "_door", lambda *a: (True, ""))
+    monkeypatch.setattr(ST, "small_copy", lambda p, out, seconds=None: str(film)); monkeypatch.setattr(M, "model", lambda r: ids.get(r)); monkeypatch.setattr(M, "_refresh_models", lambda r=None: ids.update(new) or None)
+    new, says = {}, {}
+    def gem(role, *a, **k):
+        asked.append(ids[role]); s = says.get(ids[role])
+        if isinstance(s, Exception): raise s
+        import json; return json.dumps(s or ANSWER)
+    monkeypatch.setattr(M, "_gemini", gem)
+    return dict(film=str(film), asked=asked, new=new, says=says, ST=ST, M=M, look=lambda: ST.look(str(film), "What if you sank into a corn silo?", "Corn silo", "SH1", str(tmp_path)))
+
+G404 = RuntimeError("Gemini 404: models/g-pro-1 is not found for API version v1beta")
+
+def test_a_withdrawn_model_is_followed_by_the_newer_one_of_its_role_then_by_the_ladders_next(eyes):
+    eyes["says"]["g-pro-1"] = G404; eyes["new"]["gem_pro"] = "g-pro-2"
+    assert eyes["look"]()["status"] == "pass" and eyes["asked"] == ["g-pro-1", "g-pro-2"]
+    eyes["asked"].clear(); eyes["says"]["g-pro-2"] = RuntimeError("Gemini 404: models/g-pro-2 is not found"); eyes["new"].clear()
+    assert eyes["look"]()["status"] == "pass" and eyes["asked"] == ["g-pro-2", "g-flash-1"], "no newer one: the ladder's next look, as the picture checks have it"
+
+def test_a_busy_minute_and_an_answer_nobody_can_read_never_go_to_the_smaller_model(eyes):
+    eyes["says"]["g-pro-1"] = RuntimeError("Gemini 503: overloaded")
+    assert eyes["look"]()["status"] == "unread" and set(eyes["asked"]) == {"g-pro-1"}
+    eyes["asked"].clear(); eyes["says"]["g-pro-1"] = {"about": ""}
+    r = eyes["look"](); assert r["status"] == "unread" and set(eyes["asked"]) == {"g-pro-1"} and not r["why"].startswith(eyes["ST"].NOBODY)
+
+def test_with_no_model_at_all_he_reads_that_nobody_could_look(eyes, world):
+    from whatifs import contract as CON, specials as SP
+    eyes["says"].update({"g-pro-1": G404, "g-flash-1": RuntimeError("Gemini 404: models/g-flash-1 is not found")})
+    r = eyes["look"](); assert r["status"] == "unread" and r["why"].startswith(eyes["ST"].NOBODY), r
+    store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": "SH1", "stage": "short_file", "feature": "short_stranger", "status": CON.NA, "evidence": CON._stranger({"stranger": r})[1]}])
+    SP.keep_short(None, "SH1", "not every check ran and passed (short_stranger)", fid="abc")
+    (c,) = rows("special_held"); assert "nobody could look at it" in c["text"] and "again by itself" in c["text"] and "did not pass" not in c["text"] and "understood" not in c["text"], c["text"]
+
+def test_the_card_about_kept_shorts_says_it_too_and_never_calls_it_a_fault_of_the_film(world, setting):
+    from whatifs import shorts2 as SH, contract as CON
+    store().append("Specials", [{"ts": core.iso(), "id": "SH1", "kind": "short", "title": "x", "made": core.iso(), "status": "HELD (short_stranger)", "file": "drive:abc"}])
+    store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": "SH1", "stage": "short_file", "feature": "short_stranger", "status": CON.NA, "evidence": "COULD NOT LOOK"}])
+    SH._breaker(store().rows("Specials")); (c,) = rows("shorts_kept")
+    assert "nobody could look at it" in c["text"] and "did not pass" not in c["text"] and "fault the pipeline found" not in c["text"], c["text"]
+    store().update("Feature_Ledger", "episode_id", "SH1", {"status": "FAIL", "evidence": "A stranger ... never understood"}); store().update("Owner_Actions", "id", c["id"], {"status": "ANSWERED", "dedupe_key": "old"})
+    SH._breaker(store().rows("Specials")); assert "did not pass" in rows("shorts_kept")[-1]["text"], "a stranger who looked and did not understand it is said as before"

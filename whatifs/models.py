@@ -1096,11 +1096,32 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
+class NobodyLooked(RuntimeError):
+    """TROUBLES 6: no model answered a video look at all (withdrawn, refused, down): nothing was seen, so nothing may be said about the film."""
+
+def _video_roads(role, backup, call):
+    """TROUBLES 6: `call(role)`; a model that is GONE (404 / 410) is asked once more under its role's newer id (as `ask` does), then the ladder's next role (`backup`).
+    Anything else (busy, down, refused) is the same model's matter: the caller asks again later."""
+    err = None
+    for r in (role, backup):
+        for _again in range(2):
+            was = model(r)
+            try: return call(r)
+            except ValueError: raise
+            except Exception as e:
+                err = e
+                if not re.search(r"\b4(?:04|10)\b|not[_ ]found", str(e), re.I): raise NobodyLooked(str(e)[:200])
+            _refresh_models(r)
+            if not model(r) or model(r) == was: break
+        log(f"video look: {r} is gone and has no newer model" + (f" - {backup} looks instead" if r != backup else ""), "WARN")
+    raise NobodyLooked(str(err)[:200])
+
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, backup=None):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
-    the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
+    the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode.
+    TROUBLES 6: `backup` = the role's ladder (`_video_roads`); with it a look nobody answered raises NobodyLooked, never a None that reads as an unread answer."""
     if FAKE:
         if fake is not None: return fake
         from whatifs.fakes import fake_reply
@@ -1113,9 +1134,11 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
                 log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
             ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
-            return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
-                                      video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+            look = lambda r: parse_json(_gemini(r, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
+                                                video=(None, 0, "low")))
+            return _video_roads(role, backup, look) if backup else look(role)      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
         return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
+    except NobodyLooked: raise
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

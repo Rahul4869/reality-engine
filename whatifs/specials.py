@@ -447,16 +447,19 @@ def voice_line(voice):
     if "(stand-by)" not in v: return ""
     return "Google's stand-by voice spoke it: the new voice could not speak this time." if v.startswith("gemini") else "A stand-by voice spoke it: the new voice could not speak this time."
 
-def held_words(why):
-    """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
+def held_words(why, unseen=()):
+    """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check. TROUBLES 6: `unseen` = the looks that
+    could not run (release.looked_not): nobody saw the film, so it is never said that it did not pass them."""
     import re
     w = str(why or "").strip()
     if w.startswith("not every gate of the Short ran: "): return w.split(": ", 1)[1] + ", so it is not a checked video"      # JOINB J1: the gate that could not run, by name
     m = re.search(r"\(([^()]*)\)\s*$", w)
     if m and "gate" in m.group(1): return "one round of its checks could not run, so it is not a checked video"      # TOOLS PART B W9 (the desk's yes): kept_status's "(not every gate ran)" is no check's name
     if m and m.group(1).strip():
-        names = [n.strip() for n in m.group(1).split(",") if n.strip()]
-        return "it did not pass these checks: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
+        names = [n.strip() for n in m.group(1).split(",") if n.strip()]; blind = [n for n in names if n in unseen]; names = [n for n in names if n not in blind]
+        late = "nobody could look at it yet (the model that looks did not answer); it is looked at again by itself" if blind else ""
+        if not names: return late
+        return (late + ", and " if late else "") + "it did not pass these checks: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
     if "gate" in w or not w or "no check" in w: return "not all of its checks ran"
     return w[:1].lower() + w[1:]
 
@@ -466,6 +469,12 @@ def kept_status(why):
     import re
     w = str(why or "").strip(); m = re.search(r"\(([^()]*)\)\s*$", w)
     return ("HELD (" + (m.group(1).strip() if m and m.group(1).strip() else "not every gate ran" if "gate" in w else "not checked") + ")")[:120]
+
+def _unseen(sid):
+    """TROUBLES 6: the looks of this Short that could not run, as the ledger says it now."""
+    from whatifs import release as REL
+    last = {r.get("feature"): r.get("status") for r in store().rows("Feature_Ledger") if r.get("episode_id") == sid and r.get("stage") == "short_file"}
+    return [f for f in REL.looked_not(sid) if last.get(f) == "N/A"]      # a FAIL is a look that ran
 
 def keep_short(path, episode, why, fid=None, seen=""):
     """K1 (MEND list, review 1 and 2; item 619): a Short whose checks did not ALL run and pass is KEPT - whatever SHORTS_REVIEW_FIRST_N and TWO_SCREENS_ON
@@ -477,7 +486,7 @@ def keep_short(path, episode, why, fid=None, seen=""):
         except Exception as e: fid = ""; log(f"Short {episode}: its film was not kept in Drive ({scrub(e)[:100]}) - it is kept all the same, told without its link", "WARN", episode)      # REVIEW1 S4: never UPLOAD_WAITING for this
     why = str(why or "").strip() or "it has no check on record"
     log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
-    NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}." + (f" {seen}" if seen else "") + " Nothing for you to do."      # K11: the stranger's line, when it looked
+    NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why, _unseen(episode))}." + (f" {seen}" if seen else "") + " Nothing for you to do."      # K11: the stranger's line, when it looked
             + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
     return {"status": kept_status(why), **({"file": f"drive:{fid}"} if fid else {})}
 

@@ -266,13 +266,14 @@ def _breaker(rows):
     if not kept: return None
     try:
         from whatifs import notify as NT, specials as SP
-        last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", ""); post = judged_only(last)
-        return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted. The last one was kept because {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
+        last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", ""); post = judged_only(last); blind = SP._unseen(sid)
+        return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted. The last one was kept because {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1], blind)}. "
                        + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
                           f"Every Short needs that round of checks, so the pipeline keeps the next ones too until it can run again; the next Short is tried after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait."      # TOOLS PART B W9 (the desk's rule): never "Nothing for you to do" where it may not clear by itself
                           if "gate" in str(last.get("status") or "") else
                           f"The film judge has not passed it, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do."      # T11 of job 26: a door fail names the film judge
                           if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
+                          f"The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait." if blind else      # TROUBLES 6: nobody looked - no fault of the film was found
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
@@ -3246,6 +3247,8 @@ def relook(now=None):
             ctx = {"ep": ep, "short_file": {"path": path}}
             if "short_stranger" in todo:
                 ctx["stranger"] = STRG.look(path, str(r.get("premise") or r.get("title") or ""), str(r.get("title") or ""), ep, wd, waits=())      # one call: this tick is its try
+                if str(ctx["stranger"].get("why") or "").startswith(STRG.NOBODY):      # TROUBLES 6: no model answered: nothing was paid, no try is spent - the Short waits
+                    steps["relook"]["tries"] = tries; st.update("Specials", "id", ep, {"steps": json.dumps(steps, separators=(",", ":"), sort_keys=True)})
                 st.update("Specials", "id", ep, {"stranger": STRG.record(r.get("stranger"), "eye", ctx["stranger"])})
             if "short_look" in todo:
                 from whatifs.org import runner as ORG, look as LOOK
