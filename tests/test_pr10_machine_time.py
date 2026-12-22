@@ -508,6 +508,32 @@ def test_r6_a_run_github_lists_late_is_still_counted(monkeypatch, setting):
     used += [round(sum(MT.count(t(f"2026-12-11T{h}Z"))["usd"].values()), 4) for h in ("00:50:00", "01:20:00")]
     assert used == [0.0, 0.18, 0.18] and _never_down(used), used                                   # (c): 30 min = 0.18, once
 
+def _month(runs, jobs, days, a_day, first=7):
+    """`a_day` finished runs of one minute on each day from `first` December on, as GitHub lists them."""
+    for d in range(first, first + days):
+        day = f"2026-12-{d:02d}"; runs.setdefault(day, [])
+        for k in range(a_day):
+            i = 47000000000 + d * 1000 + k; runs[day].append(_run6(i, f"{day}T{k % 5:02d}:10:00Z")); jobs[str(i)] = [_job6(f"{day}T{k % 5:02d}:11:00Z", f"{day}T{k % 5:02d}:12:00Z")]
+
+def test_r6_a_run_stuck_for_days_no_longer_holds_the_count_open(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); now = core.parse_iso("2026-12-22T05:30:00Z"); monkeypatch.setattr(MT, "CAP", 9999)
+    runs["2026-12-07"] = [dict(_run6(900, "2026-12-07T19:21:00Z", "queued"))]; jobs["900"] = [dict(_job6("2026-12-07T19:21:00Z", None), status="queued")]
+    _month(runs, jobs, 16, 90); st = MT.count(now); cell = core.S("MACHINE_TIME_STATE")
+    assert (st["day"], st["behind"], st["live"]) == ("2026-12-22", False, 0.0), (st["day"], st["behind"], st["live"])
+    assert set(st["done"].values()) == {"2026-12-21", "2026-12-22"} and len(st["done"]) == 180 and len(cell) < 10000, len(cell)
+    used = sum(st["usd"].values()); assert used == pytest.approx(16 * 90 * 0.006) and sum(MT.count(now)["usd"].values()) == pytest.approx(used)      # every finished run once, none again at the next pass
+
+def test_r6_a_stuck_runs_finished_jobs_are_counted_once(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); t = core.parse_iso
+    runs["2026-12-10"] = [_run6(901, "2026-12-10T08:00:00Z", "in_progress")]
+    jobs["901"] = [_job6("2026-12-10T08:01:00Z", "2026-12-10T08:51:00Z"), dict(_job6("2026-12-10T08:51:00Z", None), status="queued")]              # 50 min = 0.30, then a job that never got a machine
+    assert MT.count(t("2026-12-14T09:00:00Z"))["usd"]["prod"] == pytest.approx(0.30) == MT.count(t("2026-12-14T10:00:00Z"))["usd"]["prod"]
+
+def test_r6_a_run_two_days_old_and_still_running_holds_the_day_open_as_before(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); now = core.parse_iso("2026-12-22T05:30:00Z")
+    runs["2026-12-20"] = [_run6(902, "2026-12-20T05:40:00Z", "in_progress")]; jobs["902"] = [_job6("2026-12-22T05:00:00Z", None)]
+    st = MT.count(now); assert st["day"] == "2026-12-20" and "902:1" not in st["done"] and st["live"] == pytest.approx(MT._need(st)["produce"]) and st["live"] > 0, st      # the expected long video, as today
+
 def _masked(wf):
     """Each step of a workflow whose look's exit code is lost: a $( ... | ... ) inside an echo, or a pipe in $( ) with no `set -o pipefail` before it."""
     out = []
