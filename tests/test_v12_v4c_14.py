@@ -44,6 +44,15 @@ def test_the_reserve_has_two_pockets_and_one_cap():
     core.set_setting("BREAKOUT_FUND_CAP_INR", "1000"); core.set_setting("TREASURY_ON", "FALSE"); G.rollover_month(NOW)
     assert G.breakout_fund_inr() == 1000 and G.quality_fund_inr() == 0
 
+def test_the_months_pockets_are_told_in_public_without_a_figure(capsys):
+    """Log audit of 23 Dec 2026: no figure of his in a public log - last month's cap and what was spent stood there, with the treasury and without it."""
+    last_month(reserve_cap="5000")
+    for treasury in ("TRUE", "FALSE"):
+        for k in ("BREAKOUT_FUND_MONTH", "QUALITY_FUND_MONTH"): core.set_setting(k, "")
+        core.set_setting("TREASURY_ON", treasury); capsys.readouterr(); G.rollover_month(NOW)
+        said = [l for l in capsys.readouterr().out.splitlines() if ": breakout fund" in l or ": reserve" in l]; assert len(said) == 1 and "Rs" not in said[0], said
+    core.flush_log(); assert "last month cap Rs" in " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))
+
 def test_savings_are_never_counted_twice():
     last_month(reserve_cap="5000"); G.rollover_month(NOW)
     assert round(G.quality_fund_inr() + G.breakout_fund_inr(), 2) == 1800

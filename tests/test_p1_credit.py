@@ -86,3 +86,9 @@ def test_jan_raise_not_on_a_proof_after_the_15th_and_not_without_one(month):
 def test_jan_raise_his_own_cells_win(month):
     _january(month, 12); month.setting("PUSH_MONTH_SHORTS", '{"2027-01": 25}'); month.fresh(); assert PU.jan_raise(month.now) is None
     month.setting("PUSH_MONTH_SHORTS", ""); month.setting("PUSH_SHORTS_PER_WEEK", "4"); month.fresh(); assert PU.jan_raise(month.now) is None
+
+
+def test_his_credit_tap_prints_no_figure(month, capsys):
+    _claim(month); out = capsys.readouterr().out
+    assert "his Google credit tap" in out and "4680" not in out and "4,680" not in out, out
+    core.flush_log(); assert "GOOGLE_CREDIT_MONTH_INR 4680" in " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))

@@ -109,3 +109,12 @@ def test_the_dashboard_line_names_the_read(sheet):
     assert "GitHub's machines at most Rs 250," in D._money()["all_in_line"] and "The code is public, so its standard machines cost nothing now." in part()["note"], part()
     _vis("private"); AI.follow()
     assert "GitHub's machines at most Rs 2,790," in D._money()["all_in_line"] and "public" not in part()["note"], part()
+
+
+def test_the_cells_that_follow_the_read_are_named_in_public_without_their_figures(sheet, capsys):
+    from whatifs import allin as AI1
+    _vis("private"); _tap(); capsys.readouterr(); _vis("public"); assert AI1.follow(); out = capsys.readouterr().out
+    assert "BUDGET_CEILING_INR" in out and "13250" not in out and "20,000" not in out and "250" not in out, out
+    core.set_setting("BUDGET_CEILING_INR", "9000"); _vis("private"); assert AI1.follow() == (); out = capsys.readouterr().out
+    assert "the visibility read moves nothing" in out and "9000" not in out and "13250" not in out, out
+    core.flush_log(); assert "13250" in " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))

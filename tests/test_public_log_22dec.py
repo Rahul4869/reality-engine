@@ -16,14 +16,15 @@ def _said(out): return [w for w in SCRIPT + [TITLE, PREMISE, "forty rooms of str
 def _run_log(): core.flush_log(); return " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))
 
 
-def test_a_shorts_job_prints_no_word_of_a_short_that_is_not_out(monkeypatch, capsys):
-    """The result line of `cli special --kind short`: what became of it, never what it says. RED: title, premise, script, line map and the stranger's answer were in it."""
+@pytest.mark.parametrize("trial", [[], ["--rehearse"]], ids=["the cadence", "the trial Short"])
+def test_a_shorts_job_prints_no_word_of_a_short_that_is_not_out(monkeypatch, capsys, setting, trial):
+    """The result line of `cli special --kind short`, the trial's too (run 51131872007 printed a whole one): what became of it, never what it says. RED: title, premise, script, line map and the stranger's answer were in it."""
     from whatifs import judgejob as JJ, shorts2 as SH
     rec = {"id": "SHG41", "kind": "short", "format": "D", "ok": True, "made": "2026-12-22T10:00:00Z", "status": "AWAITING_APPROVAL", "title": TITLE, "premise": PREMISE, "script": "\n".join(SCRIPT),
            "line_map": json.dumps([[0.2, 2.1, 0, "clip", False, SCRIPT[0][:40]]]), "stranger": json.dumps({"ear": {"line": f'A stranger who heard only the voice: "{PREMISE}"'}}), "checks": "pass", "sec": 28.1}
-    monkeypatch.setattr(SH, "run", lambda **k: dict(rec)); monkeypatch.setattr(JJ, "here", lambda *a: {})
-    monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short"]); cli.main(); out = capsys.readouterr().out
-    assert _said(out) == [], out
+    monkeypatch.setattr(SH, "run", lambda **k: dict(rec)); monkeypatch.setattr(JJ, "here", lambda *a: {}); setting("PAUSED", "TRUE" if trial else "FALSE")      # the trial is made in a pause alone
+    monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short"] + trial); cli.main(); out = capsys.readouterr().out
+    assert _said(out) == [] and "SHG41" in out, out
     got = json.loads(out.strip().splitlines()[-1]); assert {k: got[k] for k in ("id", "ok", "format", "status", "checks", "sec")} == {k: rec[k] for k in ("id", "ok", "format", "status", "checks", "sec")}
 
 
@@ -95,3 +96,13 @@ def test_the_look_kit_job_prints_no_drive_id(monkeypatch, tmp_path, capsys):
     got = LK.make_kit([(str(p), "ref-one", [LK.RUBRIC[0][0]])]); out = capsys.readouterr().out
     assert FID not in out and "look kit filed: ref-one" in out and got[0]["sha"] in out, out
     assert json.loads(core.S("LOOK_REFS"))[0]["file"] == FID and FID in _run_log()
+
+
+def test_the_words_cut_from_a_pictures_order_are_for_his_sheet_only(monkeypatch, capsys):
+    """Log audit of 23 Dec 2026 (run 51131872007, line 541): a picture's words are the film's own, whoever wrote them - the script's writer or a look that had it drawn anew."""
+    from whatifs import looks as LK, sellers as SL
+    monkeypatch.setattr(LK, "_fit", lambda *a, **k: ("short", ["the stove slides over the edge of the pane"])); monkeypatch.setattr(SL, "buy", lambda *a, **k: "p.png")
+    monkeypatch.setattr(LK, "shows_figure", lambda s: False); monkeypatch.setattr(LK, "plain_kind", lambda: LK.PLAIN_KINDS[0]); monkeypatch.setattr(LK, "words", lambda s: "a pane")
+    LK.buyer({"picture": "a pane"}, "sheet.png")("a pane", "p.png", "SHG46"); out = capsys.readouterr().out
+    assert "the stove slides" not in out and "SHG46" in out and "over the seller's" in out, out
+    assert "the stove slides over the edge" in _run_log()

@@ -129,12 +129,12 @@ def rollover_month(now=None):
         quality = min(carry, own_saved); breakout = carry - quality
         set_setting("QUALITY_FUND_INR", f"{quality:.2f}"); set_setting("QUALITY_FUND_MONTH", mk)
         set_setting("BREAKOUT_FUND_INR", f"{breakout:.2f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
-        log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
+        log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})", public=f"month {mk}: reserve set (quality and breakout pockets)")
         return breakout
     fund = min(S("BREAKOUT_FUND_CAP_INR", float), max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
     fund = _floor_first(fund)                                         # ruling 6.2: the month's own plan first
     set_setting("BREAKOUT_FUND_INR", f"{fund:.0f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
-    log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
+    log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})", public=f"month {mk}: breakout fund set")
     return fund
 
 def record_month_close():

@@ -330,7 +330,7 @@ def _google_claimed(row, choice):
         from whatifs import governor as G
         G._YMEMO.clear(); G.yield_tell()
     except Exception as e: log(f"the money line was not read again after his Google credit tap: {scrub(e)[:100]}", "WARN")
-    log(f"his Google credit tap: GOOGLE_CREDIT_MONTH_INR {inr}")
+    log(f"his Google credit tap: GOOGLE_CREDIT_MONTH_INR {inr}", public="his Google credit tap: GOOGLE_CREDIT_MONTH_INR is set")
     return f"Noted: Rs {inr:,} a month of Google's own lines (USD {GOOGLE_USD}). It counts once Google's bill shows it - you are asked in {GOOGLE_PROOF_AFTER_D} days."
 
 def _google_refused(row, choice, offered):
