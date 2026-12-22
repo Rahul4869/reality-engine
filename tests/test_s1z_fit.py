@@ -67,7 +67,8 @@ def test_before_his_tap_the_month_is_planned_inside_the_old_cells_and_nothing_is
 def test_before_his_tap_his_one_line_says_the_gap_at_117_and_that_his_rs_20000_waits(setting, monkeypatch):
     """His Sheet as the desk saw it on 18 Dec, stage 1's Short (form D), his Rs 20,000 card open and not tapped. December's old cap Rs 7,775 is
     Rs 3,504 short of the plan at Rs 117 (MOVED BY F5: the picture at its measured Rs 5.89, was Rs 3,284 at the bound; MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): was Rs 2,998); the line offers no other tap - it names the one that waits. The month's money alarm does the same."""
-    _his(setting, monkeypatch); _clock(monkeypatch, DEC); monkeypatch.setattr(AI, "now_utc", lambda: DEC)
+    _his(setting, monkeypatch); setting("SHORT_MOTION_ON", "FALSE")      # P1 (22 Dec): the bridge and its line stand with the switch off; with form D alone the share fits the clips and says its own line (tests/test_p1_share.py)
+    _clock(monkeypatch, DEC); monkeypatch.setattr(AI, "now_utc", lambda: DEC)
     assert AI.card(DEC) and AI.waits() and not AI.done()
     assert G.cap_inr() == 7775 and G.month_need_inr() == 11280          # MOVED BY JOB 53 item 1 (JOB 45 took the 3 design looks out of film_verdict: the film judge's line Rs 60.45 -> Rs 52.41 a Short again): was 11,380; MOVED BY JOB 39 (the M4 caller patch: + 3 design looks, the film judge's line Rs 52.41 -> Rs 60.45 a Short): was 11,280; MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24): was 10,780
     y = G.yields(DEC); b = y["bridge"]
@@ -109,7 +110,8 @@ def test_after_his_tap_stage_1s_plan_month_by_month_as_measured(setting, monkeyp
     (Rs 15,203) and February (the cells, Rs 10,710) pay the whole plan. January at the cells does NOT: while the push runs the plan counts 23
     Shorts (MOVED BY JOB 53 item 2: 27 only once December's first tries earn it; none is measured here) and needs Rs 15,890 (was 27 and Rs 17,440); even at the floor of motion Rs 2,939 stay uncovered (MOVED BY JOB 53: was Rs 4,367 at 27 Shorts, 16 looks; MOVED BY F5 from 16,940 and 3,655; MOVED BY JOB 35's mend 4 (JOB 36 item 3 d: the publish gate's 13 looks, Rs 52.41 a Short, were 2 looks at Rs 10.24) from 16,300 and 3,011) (at 8,340 it was Rs 6,025). Nothing he hears yields there
     either, and no video leaves the plan: his line says the rupees. The tap also wrote the Claude credit's floor and cover (the lane is open)."""
-    _his(setting, monkeypatch); _tap(monkeypatch, DEC)
+    _his(setting, monkeypatch); setting("SHORT_MOTION_ON", "FALSE")      # P1 (22 Dec): the bridge and its line stand with the switch off; with form D alone the share fits the clips and says its own line (tests/test_p1_share.py)
+    _tap(monkeypatch, DEC)
     assert core.S("MONTH_CAP_OVERRIDES") == "2026-12=15203" and core.S("CREDIT_FLOOR_INR") == "990" and core.S("CREDIT_COVER_MONTH_MAX_INR") == "22410"
     floor = float(CL.buy(0.1)[1])
     _clock(monkeypatch, DEC); y = G.yields(DEC)

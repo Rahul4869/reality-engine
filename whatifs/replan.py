@@ -8,7 +8,7 @@ def free_inr(now=None):
     now = now or now_utc()
     import calendar
     last_week = now.day > calendar.monthrange(now.year, now.month)[1] - 7
-    left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
+    left = G.long_kept(now)
     floor = S("REPLAN_LASTWEEK_FLOOR_INR" if last_week else "REPLAN_FLOOR_INR", float)
     return G.production_room_inr() - left * G.full_episode_inr() - floor
 
