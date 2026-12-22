@@ -63,12 +63,12 @@ def test_the_voice_need_counts_form_d_only_by_the_share_the_plan_makes(setting):
 
 
 def test_d_has_a_brief_of_its_own_and_its_pictures_show_the_figure():
-    """The writer of a form-D Short is told its own form: a statement for a title, the count's scenes, and pictures that SHOW the viewer as one man
+    """The writer of a form-D Short is told its own form: a what-if question for a title (JOB 56; was a statement), the count's scenes, and pictures that SHOW the viewer as one man
     (never the first-person rule of A, B and C, which forbids a face); the other forms' briefs are as they were."""
     d = FMT.short_brief("D")
-    assert 'FORMAT D "THE COUNTED WHAT-IF"' in d and "no question mark" in d and "12 to 20 SCENES" in d and "(1) condition" in d and "(2) count" in d and "(3) ending" in d
+    assert 'FORMAT D "THE COUNTED WHAT-IF"' in d and "ONE plain question, 'What if ...?'" in d and "12 to 20 SCENES" in d and "(1) condition" in d and "(2) count" in d and "(3) ending" in d
     assert "'the man'" in d and '"figure\\": false' not in d and '"figure": false' in d and "No faces of people" not in d and "through the viewer's" not in d
-    assert '"title": "<= 60 characters, the plain statement, no question mark"' in d and '"verdict"' not in d.split("JSON only:")[1]
+    assert '"title": "<= 60 characters, the plain question"' in d and '"verdict"' not in d.split("JSON only:")[1]      # JOB 56 (22 Dec 2026): form D's title is the plain what-if question (was: a statement, no question mark)
     for k in ("A", "B", "C"):
         b = FMT.short_brief(k); assert FMT.SHORT_SCENES in b and "'the man'" not in b and '"figure"' not in b, k
     assert FMT.short_scale("D") == 20 / 16 and FMT.short_tokens("D") == 1875 and FMT.short_scale("A") == 1.0          # the writing allowance follows the row's most scenes
