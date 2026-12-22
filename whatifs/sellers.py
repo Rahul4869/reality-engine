@@ -80,10 +80,13 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     unsettled (it may be billed, no file came): the kind's bound, marked unsettled, and Unsettled is raised; failed (nothing billed): no row, and
     it raises. start and each of refs = a picture file (or its (bytes, mime)). Offline (WI_FAKE): a stand-in, the row at Rs 0, no call."""
     if kind not in SK.KINDS: raise ValueError(f"{kind!r} is not a kind of the sellers' table")
-    k = SK.KINDS[kind]
     if FAKE:
-        _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
-    ok, why = door(kind)
+        k = SK.KINDS[kind]; _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
+    return paid(kind, text, ep, path, start, refs, voice, seed)
+
+def paid(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    """buy's paid half: the door, the one call, its row, the file. steward.fal_ready asks it by itself: the tick's machine draws no stand-in (no ffmpeg there)."""
+    k = SK.KINDS[kind]; ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     r = _ask(kind, text=text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     if k["provider"] == "fal" and r["state"] in ("failed", "paid"):      # TOOLS 3: fal's money at zero is one card and stops the next Short before its script; a paid answer ends that

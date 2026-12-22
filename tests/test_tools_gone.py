@@ -43,7 +43,7 @@ def test_an_empty_fal_account_is_one_card_and_the_next_short_is_not_started(monk
 
 def test_after_the_hold_a_free_look_decides_and_nothing_waits_for_his_tap(monkeypatch, setting):
     now = core.now_utc(); setting("FAL_STOP_AT", core.iso(now - dt.timedelta(minutes=61))); setting("FAL_FUNDED_USD", "10")
-    monkeypatch.setattr(STW, "FAKE", False); left = {"v": ("money", 0.1)}; monkeypatch.setattr(TW, "fal_left", lambda ask=None: left["v"]); monkeypatch.setattr(SL, "buy", _never)
+    monkeypatch.setattr(STW, "FAKE", False); left = {"v": ("money", 0.1)}; monkeypatch.setattr(TW, "fal_left", lambda ask=None: left["v"]); monkeypatch.setattr(SL, "paid", _never)
     assert STW.fal_ready(now)[0] is False and core.S("FAL_STOP_AT"), "still empty: it waits on"
     left["v"] = ("dead", 0); ok, why = STW.fal_ready(now); assert ok is False and "key" in why
     left["v"] = ("unread", 0); assert STW.fal_ready(now)[0] is False
@@ -52,9 +52,9 @@ def test_after_the_hold_a_free_look_decides_and_nothing_waits_for_his_tap(monkey
 def test_a_key_that_hides_the_balance_asks_with_one_picture_of_the_cheapest_maker(monkeypatch, setting):
     now = core.now_utc(); setting("FAL_STOP_AT", core.iso(now - dt.timedelta(minutes=61))); monkeypatch.setattr(STW, "FAKE", False); monkeypatch.setattr(TW, "fal_left", lambda ask=None: ("hidden", 0)); asked = []
     def refuse(kind, *a, **k): asked.append(kind); setting("FAL_STOP_AT", core.iso(now)); raise RuntimeError("fal refused the job (403): its balance is too low - nothing billed")
-    monkeypatch.setattr(SL, "buy", refuse); assert STW.fal_ready(now)[0] is False and asked == ["pic_plain"]
+    monkeypatch.setattr(SL, "paid", refuse); assert STW.fal_ready(now)[0] is False and asked == ["pic_plain"]
     assert STW.fal_ready(now)[0] is False and asked == ["pic_plain"], "inside the hold nobody is asked"
-    setting("FAL_STOP_AT", core.iso(now - dt.timedelta(minutes=61))); monkeypatch.setattr(SL, "buy", lambda kind, *a, **k: asked.append(kind)); assert STW.fal_ready(now) == (True, "") and not core.S("FAL_STOP_AT")
+    setting("FAL_STOP_AT", core.iso(now - dt.timedelta(minutes=61))); monkeypatch.setattr(SL, "paid", lambda kind, *a, **k: asked.append(kind)); assert STW.fal_ready(now) == (True, "") and not core.S("FAL_STOP_AT")
     assert SK.KINDS["pic_plain"]["bound"] * core.S("USD_INR", float) < 1, "under a rupee"
 
 def test_our_own_count_at_zero_stops_a_short_before_its_script_and_says_how_to_go_on(monkeypatch, tmp_path, setting):
