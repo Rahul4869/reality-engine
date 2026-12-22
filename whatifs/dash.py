@@ -1246,6 +1246,7 @@ def _videos():
     for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"], x["at"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
+    from whatifs import checkup as CU
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)
     made = sum(1 for e in store().rows("Episodes") if str(e.get("slot_et") or "").startswith(now.strftime("%Y-%m")) and str(e.get("status") or "").upper() in MADE_STATUSES)
     making = max(0, G.long_videos_this_month(now) - made)                         # REVIEW1 A7: the money door's count less the made ones - one month, one count, told in two parts
@@ -1254,6 +1255,7 @@ def _videos():
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
             "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
             "passes": _pass_line(now),   # STAGE 1B J8: the month's pass rate per step
+            "checkup": CU.line(),        # OUTSIDE 3: how the last monthly check ended
             "figure": _sheet_line()}     # JOB 30 E6: the figure's sheet, while it is not set - and why
 
 def github_state(r):

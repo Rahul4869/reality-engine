@@ -205,6 +205,7 @@ ROUTES = {
     "look_claude": ("board_c", "judge"),                                                      # v12 DRAWN-b: the look bar's one strong judge (D13) - the Board's own Claude chain
     "premortem": ("opus", "judge"),      # v12 V4c step 12 (item 151 (4)): the monthly pre-mortem - one call given facts only
     "auditor": ("opus", "judge"),      # v12 V4c step 13 (item 151 (5)): the monthly independent audit - the CEO's `strategy` is on the sonnet chain; a sonnet answer is VOID (org/audit.py)
+    "advisor_checkup": ("board_c", "chore"),      # OUTSIDE 3: the monthly check's one look (checkup.run) - strong, one family; low effort keeps one look under Rs 25 (checkup.price_inr)
     "features": ("sonnet", "edit"),      # v12 V4c step 16 (item 154): the week's one classification of what changed on a platform page (facts_watch.classify)
     "council_draft_gemini": ("board_g", "creative"), "council_draft_claude": ("board_c", "creative"),      # v12 B6b: the Council's two drafters - the Board's own chains (strong, one family each, no cheap fall-back)
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains

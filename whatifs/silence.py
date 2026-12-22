@@ -22,9 +22,9 @@ def _day(t):
     return NT.his_time(t).split(",")[0]
 
 
-def last_public(now=None):
-    """When a film of ours last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
-    opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
+def publics(now=None):
+    """When each film of ours went public (OUTSIDE 3: the monthly check reads them all). A long video by its public status; a Short kept private by the gate
+    counts from the hour the gate opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
     from whatifs import dash as DS, ladder as LAD
     now = now or now_utc(); hd = {str(r.get("vid")): r for r in safe_rows("HD_Wait")}; at = []
     try: posted = LAD.posted_at()
@@ -36,8 +36,12 @@ def last_public(now=None):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
         if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"): at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
-    seen = [t for t in (parse_iso(str(x or "")) for x in at) if t and t <= now]
-    return max(seen) if seen else None
+    return [t for t in (parse_iso(str(x or "")) for x in at) if t and t <= now]
+
+
+def last_public(now=None):
+    """When a film of ours last went public, or None."""
+    return max(publics(now), default=None)
 
 
 def open_slot(now=None):

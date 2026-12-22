@@ -4,7 +4,7 @@ on:
     # desk I1 (22 Dec 2026): + the Shorts' job, the early writers' room and his Fix (each uploads error-<run id>), and Keep Alive (red twice in a row, GitHub would switch
     # every schedule off after 60 quiet days: he is told). Not here: Repair Bot and Claude build (a loop; each tells him itself), Checks and Calibrate (red is a verdict),
     # the taps' jobs (their input is kept and done again by Pipeline's owner_inbox, heard there), and what a person starts by hand and watches.
-    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive]
+    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive, Monthly Check]
     types: [completed]
 permissions:
   contents: write

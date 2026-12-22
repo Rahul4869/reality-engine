@@ -1,0 +1,70 @@
+name: Monthly Check
+# OUTSIDE 3 (22 Dec 2026): the monthly doctor. On the 2nd the simulated life runs first (free, no key: tools/livesim.py), then last month's log is read and at
+# most three faults that came back become one card each with "Build fix". Tried again until the 6th; once the month is read the later days do nothing.
+on:
+  schedule:
+    - cron: "37 7 2 * *"
+    - cron: "37 7 3-6 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  life:
+    if: github.event.schedule != '37 7 3-6 * *'          # once a month (or by hand)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    env:
+      WI_FAKE: "1"          # offline: this job holds no key at all (tests/test_outside_doctor.py)
+    outputs:
+      life: ${{ steps.sim.outputs.life }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        if: hashFiles('tools/livesim.py') != ''
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=packages.lock          # what the offline rehearsal runs under (checks.yml)
+      - id: sim
+        run: python -m whatifs.cli livesim
+  look:
+    needs: life
+    if: ${{ !cancelled() }}          # the month is read also without a simulated life
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    concurrency:
+      group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
+      cancel-in-progress: false
+    timeout-minutes: 30
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock          # as research.yml: the dashboard snapshot a card publishes (tests/test_job_imports.py)
+      - run: python -m whatifs.cli checkup
+        env:
+          CHECKUP_LIFE: ${{ needs.life.outputs.life }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}          # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}

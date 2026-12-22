@@ -101,6 +101,7 @@ TABLE = {
     "clip_family_new": (DEADLINE, "A new clip model family", "{labels}", FREE, "{default}"),
     "push": (DEADLINE, "Push for more Shorts", "Start makes more Shorts this month; Keep present plan changes nothing", "the push's own money, shown on the card", "{default}"),
     "old_private": (DEADLINE, "An old video is kept private", "{labels}", FREE, "{default}"),
+    "monthly_fault": (DEADLINE, "A fault of the pipeline came back", "Build fix starts the repair, and you tap Merge when it is ready; Leave it changes nothing", "a little of the month's build money; Leave it costs nothing", "{default}"),      # OUTSIDE 3
     "cold_start": (DEADLINE, "Shorts are not shown yet", "{labels}", FREE, "{default}"),
     # the dashboard's own cards (dash.py builds them, not a sender)
     "merge": (DEADLINE, "A change to the pipeline is ready", "Merge now puts it in; Reject drops it", FREE, "{default}"),

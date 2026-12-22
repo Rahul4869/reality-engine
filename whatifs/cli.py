@@ -225,6 +225,14 @@ def main():
             from whatifs import research as RS92
             from whatifs.org import runner as ORG
             ORG.work("D2", "brief", "", lambda b: RS92.main(), measure=RS92.m_brief)
+        elif cmd == "livesim":                                           # OUTSIDE 3: the free job of the monthly check - the simulated life, without a key; its report goes to the next job in one line
+            from whatifs.checkup import simulate
+            out = simulate(); print(json.dumps(out)); open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a", encoding="utf-8").write(f"life={json.dumps(out)}\n")
+        elif cmd == "checkup":                                           # OUTSIDE 3: the monthly check itself (workflow Monthly Check)
+            from whatifs.checkup import run as _check
+            try: life = json.loads(os.environ.get("CHECKUP_LIFE") or "null")
+            except ValueError: life = None
+            print(json.dumps(_check(life=life if isinstance(life, dict) else None)))
         elif cmd == "cutmap":
             if len(sys.argv) < 3: raise SystemExit("usage: python -m whatifs.cli cutmap <episode folder>")
             from whatifs.cutmap import main as cm; cm(sys.argv[2])

@@ -209,7 +209,7 @@ def test_t6_the_workflows():
     files = sorted(f for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml"))
     machines = {(f, n): j.get("runs-on") for f in files for n, j in _wf(f)["jobs"].items()}
     assert machines.pop(("newest.yml", "try")) == "ubuntu-latest"          # the monthly trial alone meets the newest image
-    assert len(files) == 28 and set(machines.values()) <= {HERE["image"], "ubuntu-slim"}, machines      # 28 = + newest.yml (SAFECHANGE 4, a pin moved BY DESIGN); the two rates of MACHINE_RATES cover every job; 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
+    assert len(files) == 29 and set(machines.values()) <= {HERE["image"], "ubuntu-slim"}, machines      # 29 = + checkup.yml (OUTSIDE 3, the monthly check, a pin moved BY DESIGN; both joined on 23 Dec 2026); 28 = + newest.yml (SAFECHANGE 4, a pin moved BY DESIGN); the two rates of MACHINE_RATES cover every job; 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
 
 
 # ------------------------------------------------------------------ T7: a tree tested once
