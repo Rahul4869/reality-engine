@@ -2,7 +2,7 @@
 import datetime as dt
 import json, os
 import pytest
-from whatifs import beat as BEAT, core, formats as FMT, manage as MG, shorts2 as SH
+from whatifs import beat as BEAT, core, fakes as FK, formats as FMT, manage as MG, shorts2 as SH
 from tests.test_first_pictures import approved, _made, _sha      # noqa: F401  (approved: a fixture)
 from tests.test_beat_22dec import SC
 
@@ -23,7 +23,7 @@ def test_one_shorts_voice_is_made_in_fake_mode_both_takes_of_it(tmp_path, monkey
 def test_the_beat_sheet_never_touches_an_approved_first_picture(tmp_path, monkeypatch, setting, approved):
     pic, write = approved; setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_BEAT_ON", "TRUE"); asked = []
     monkeypatch.setattr(BEAT, "look", lambda *a, **k: asked.append(a) or {"ok": False, "seen": "a street", "moment": "before", "size": "under a quarter"})
-    eye = lambda *a, **k: {"shows": True, "clean": True, "why": ""}
+    eye = lambda system, prompt, images, episode=None: json.loads(FK.fake_reply("vision", prompt)) if len(images) > 1 else {"shows": True, "clean": True, "why": ""}      # MOVED BY MEND 2: the look over all the pictures gets its own answer; without one no clip is bought any more
     bought, _, _, err = _made(tmp_path, monkeypatch, setting, write(), "SHJOINP", first=SH.slate_picture("1-thundercloud"), eye=eye); assert err is None, err
     assert asked == [] and 0 not in [b["i"] for b in bought]
     from tests import test_s1d_look as LT
