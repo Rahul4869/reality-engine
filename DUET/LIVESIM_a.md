@@ -1,5 +1,5 @@
 # LIVESIM life a: quiet: 200 to 900 views a Short; money after his Rs 20,000 tap; 70 days from 26 Dec 2026; code fbaf0f56
-Runs: 665. Longest time without a public Short: 6 days. Films the judge saw: 58. A day's 'why' is the pipeline's own status word.
+Runs: 665. Longest time without a public Short: 6.6 days. Films the judge saw: 58. A day's 'why' is the pipeline's own status word.
 - 2026-12: planned 18, made 5, held 3, failed 1, public 2; Rs 2472 booked (Rs 2556 billed by the services) of a cap of Rs 13250
 - 2027-01: planned 39, made 33, held 5, failed 0, public 27; Rs 11345 booked (Rs 11267 billed by the services) of a cap of Rs 13250
 - 2027-02: planned 28, made 26, held 4, failed 1, public 19; Rs 11607 booked (Rs 11512 billed by the services) of a cap of Rs 13250

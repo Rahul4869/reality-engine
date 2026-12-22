@@ -63,3 +63,12 @@ def test_a_ref_is_lived_on_its_own_code(tmp_path):
             "print(core.MARK, L.HERE in W.__file__, L.HERE in D.__file__)\n")
     r = subprocess.run([sys.executable, "-c", code, str(ref)], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert r.stdout.strip() == "the ref True True", r.stdout + r.stderr[-1500:]
+
+
+def test_the_longest_gap_is_read_from_every_upload():
+    """22 Dec 2026: the table's first figure was kept from four days on and read at midnight only (a life with 4.4 days said 0): now every wait counts, to the hour, the last one to the life's end too."""
+    from tools import livesim_checks as C
+    d = 86400.0
+    assert C.longest([5 * d, 1.5 * d, 2 * d], d, 6 * d) == 3.0      # in any order; 2 -> 5
+    assert C.longest([2 * d], d, 9 * d) == 7.0                      # the silence at the end
+    assert C.longest([], d, 4 * d) == 3.0

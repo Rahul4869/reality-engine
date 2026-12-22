@@ -58,7 +58,6 @@ def day(life, d, pr):
         al = [x for t, _r, x in to_him(life, max(last, t1 - 4 * 86400), t1) if SILENCE.search(x)]      # an alarm of a week ago says nothing of today
         if not al: life.brk("silence", "no Short public for 4 days and no message to him says that nothing goes out", why=last_held(sp))
         elif gap >= 4 and not S_.get(("gap", last)): S_[("gap", last)] = 1; S_.setdefault("gaps", []).append((D, round(gap, 1), al[-1][:300]))
-        S_["longest"] = max(S_.get("longest", 0), gap)
     # 5. the messages: twice about one matter, asking for money
     for t, road, x in said:
         q = shape(x); S_.setdefault("said", collections.OrderedDict()).setdefault(q, []).append((L.clock_of(t), road, x))
@@ -77,13 +76,19 @@ def day(life, d, pr):
     life.lines.append({"day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
                        "why": "; ".join(dict.fromkeys(str(r["status"])[:60] for r in held))[:90]})
 
+def longest(public, start, end):
+    """The longest wait for a public Short in days: from his Resume to the first, between two, and from the last to the life's end."""
+    x = [start] + sorted(t for t in public if t > start) + [end]
+    return max(b - a for a, b in zip(x, x[1:])) / 86400
+
+
 def table(life):
     """The life in at most 80 lines: the months first, then a line a day (a row whose name begins with ! has a break that began that day)."""
     from tools import livesim as L
     new = collections.Counter(b["day"] for b in life.breaks.values() if not b["own"]); T_ = collections.defaultdict(list)
     for at, name, how in life.seen.get("troubles", ()): T_[at[:10]].append(f"{name} ({how})")
     out = [f"# LIVESIM life {life.name}: {life.special['said']}; money {life.money} his Rs 20,000 tap; {life.days} days from 26 Dec 2026; code {life.code}",
-           f"Runs: {sum(life.jobs_run.values()) - life.jobs_run['observer/observer']}. Longest time without a public Short: {life.seen.get('longest', 0):.0f} days. Films the judge saw: {len([k for k in life.world.looks if k])}. A day's 'why' is the pipeline's own status word."]
+           f"Runs: {sum(life.jobs_run.values()) - life.jobs_run['observer/observer']}. Longest time without a public Short: {longest([t for t, _f in life.seen.get('public', [])], L.RESUME, life.end):.1f} days. Films the judge saw: {len([k for k in life.world.looks if k])}. A day's 'why' is the pipeline's own status word."]
     for mk, m in life.seen.get("months", {}).items(): out.append(f"- {mk}: planned {m.get('planned')}, made {m['made']}, held {m['held']}, failed {m['failed']}, public {m['public']}; Rs {m.get('spent')} booked (Rs {m.get('billed')} billed by the services) of a cap of Rs {m.get('cap'):.0f}")
     out += ["| day | made | held | public | Rs | Rs in the month | messages | red jobs | new breaks | why held / the trouble |", "|---|---|---|---|---|---|---|---|---|---|"]
     for x in life.lines: out.append(f"| {'!' if new[x['day']] else ''}{x['day']} | {x['made']} | {x['held']} | {x['public']} | {x['rs']} | {x['month']} | {x['msg']} | {x['red']} | {new[x['day']]} | {'; '.join([x['why']] * bool(x['why']) + T_[x['day']])} |")
