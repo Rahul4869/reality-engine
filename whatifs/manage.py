@@ -530,6 +530,9 @@ def tick():
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
         except Exception as x: log(f"seed judging skipped: {scrub(x)}", "WARN")
+        try:                                                    # desk 22 Dec (A1): once a week, before anything is started: which of the film judge's top Shorts are still public (free)
+            from whatifs import judgetops as JTOP; JTOP.weekly()
+        except Exception as x: log(f"the judge's top Shorts were not looked at: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
