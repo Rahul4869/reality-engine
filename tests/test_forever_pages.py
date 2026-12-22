@@ -32,6 +32,8 @@ def test_a_change_that_touches_him_is_one_plain_card(monkeypatch, touches, says)
 def test_several_changes_of_a_week_are_one_card(monkeypatch):
     changed([U1, U2, U3], [item(0, what="Ads pay less for short clips.", touches="money"), item(1, what="AI voices need a label.", touches="ai"), item(2, what="A new font.")], monkeypatch)
     c, = _cards(); assert "Ads pay less" in c["text"] and "AI voices need a label" in c["text"] and "new font" not in c["text"]
+    from whatifs import notify as NT
+    p = NT.phone(c); assert "Ads pay less" in p and "What you can do: Open Claude" in p, p      # the phone shows the first lines only: what it is and what he can do stand there
 
 
 @pytest.mark.parametrize("what", ["The YouTube Partner Program asks for more views.", "Monetization of reused content ends.", "Synthetic or altered content must be labelled."])
