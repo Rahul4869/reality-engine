@@ -40,7 +40,9 @@ def _sights(pl):
         if s.get("src") == "picture": out.append((s["start"], float(s.get("scene_s") or (s["end"] - s["start"])), s["type"] == "kling", s["picture"]))
     return out
 
-def _sha(pl): return hashlib.sha256(json.dumps(pl, sort_keys=True).encode()).hexdigest()[:16]
+def _sha(pl):
+    pl = dict(pl, shots=[dict(s, zoom=round(min(1.6, 1.0 + 0.2 * s["part"]), 2)) if "zoom" in s else s for s in pl["shots"]])      # CUTS (22 Dec 2026): a later view's framing alone was changed (shortab.VIEW_ZOOM) - with the old one put back every plan is the same, byte for byte
+    return hashlib.sha256(json.dumps(pl, sort_keys=True).encode()).hexdigest()[:16]
 
 LONG_FIRST = [8.0, 4.0, 3.5] + [3.6] * 10
 AS_BEFORE = {"sc": "4c40fa857d07940a", "even": "5aba6d884630bd8b", "long": "b6c415631ff85de5"}      # MEASURED on main 9236fe80 with this file's own scripts, before a line of the plan was changed

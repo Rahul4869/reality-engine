@@ -1,6 +1,6 @@
 """v9.4a: pre-production at half price (WP2). No keys, no network."""
 import datetime as dt
-import pytest
+import pytest, time_machine
 from whatifs import core, models as M, preprod as PP, preview as PV, publish as PUB
 
 def _slot(hours): return core.now_utc() + dt.timedelta(hours=hours)
@@ -104,6 +104,7 @@ def test_standard_makes_at_most_4_long_videos(setting):                  # v12: 
     ok, why = G.can_start_episode()
     assert not ok and "at most 4" in why
 
+@time_machine.travel(dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc), tick=False)      # THE CALENDAR (22 Dec 2026): a day of its own - in a month's last five days no long video's money is kept (governor.long_kept), so an extra is not stopped for it
 def test_extras_pause_before_production_is_squeezed(setting):
     ok, _ = G.extras_allowed(50); assert ok
     setting("GROWTH_ALLOWANCE_INR", "40"); ok, why = G.extras_allowed(50); assert not ok and "allowance" in why
