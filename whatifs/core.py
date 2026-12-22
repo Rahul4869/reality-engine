@@ -330,9 +330,16 @@ class SheetStore:
         have = {s["properties"]["title"] for s in meta.get("sheets", [])}
         add = [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in TABS if t not in have]      # v8.9.1: wide enough (the default grid is A-Z = 26 columns)
         if add: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": add})
+        # BATTLE A1: row 1 of every tab in ONE read and the widths from the read above (two reads a tab were 245 reads: five minutes of a paid machine at every learning run)
+        wide = {s["properties"]["title"]: int((s["properties"].get("gridProperties") or {}).get("columnCount") or 26) for s in meta.get("sheets", [])}
+        one = lambda t: self._req("GET", self.API + self.id + f"/values/{t}!1:1").get("values", [])
+        try: vrs = (self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'!1:1" for t in TABS], "majorDimension": "ROWS"}) or {}).get("valueRanges") or []
+        except Exception as x: log("setup", f"row 1 of every tab in one read failed ({str(x)[:80]}): the tabs are read one by one", "WARN"); vrs = []
+        row1 = {t: (vr or {}).get("values", []) for t, vr in zip(TABS, vrs)} if len(vrs) == len(TABS) else {}      # one answer too few: no tab may be read as its neighbour
         for t in TABS:
-            v = self._req("GET", self.API + self.id + f"/values/{t}!1:1").get("values", [])
-            self.widen(t, len(v[0]) + len([c for c in TABS[t] if c not in v[0]]) if v else len(TABS[t]))      # v8.9.1: older tabs grow before a wider header is written
+            v = row1.get(t) or one(t)      # an empty row 1 is asked once more by itself before a header is written over it
+            need = len(v[0]) + len([c for c in TABS[t] if c not in v[0]]) if v else len(TABS[t])
+            if wide.get(t, grid_columns(len(TABS[t]))) < grid_columns(need): self.widen(t, need)      # v8.9.1: older tabs grow before a wider header is written
             if not v:
                 self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [TABS[t]]})
             else:
