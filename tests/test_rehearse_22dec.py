@@ -16,6 +16,7 @@ from tests.test_s1d_joins import YES, _looks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = lambda n: dt.timedelta(hours=n)
+PAUSE_WORDS = "The pipeline is paused: nothing is posted before your Resume, also after your Good."
 FIRST = json.load(open(os.path.join(ROOT, "whatifs", "data", "launch_slate.json"), encoding="utf-8"))[0]
 
 
@@ -80,7 +81,7 @@ def test_paused_with_rehearse_it_is_made_judged_and_on_his_card_and_nothing_is_u
     r, = _shorts(); sid = r["id"]
     assert out["id"] == sid and r["slate"] == FIRST["id"] and r["title"] == FIRST["title"] and r["made"] and r["format"] == "D", (out, r["status"])
     assert r["status"] == "AWAITING_APPROVAL" and r["checks"] == "pass" and PD.verdict(sid) == ("pass", r["sha"]) and len(looks) == 2, r
-    card, = _cards(sid); assert card["kind"] == "special_ready" and card["status"] in ("OPEN", "QUEUED") and "Watch: https://" in card["text"], card
+    card, = _cards(sid); assert card["kind"] == "special_ready" and card["status"] in ("OPEN", "QUEUED") and "Watch: https://" in card["text"] and PAUSE_WORDS in card["text"], card
     assert sent == [] and REL.records(sid) == [] and not r.get("yt_id")
     core.store().update("Owner_Actions", "id", card["id"], {"expires_at": core.iso(core.now_utc() - H(1))})      # his silence is over, still paused
     for _ in range(3): assert MG.tick() == {"action": "paused"}
@@ -90,6 +91,14 @@ def test_paused_with_rehearse_it_is_made_judged_and_on_his_card_and_nothing_is_u
     r, = _shorts(); assert sent == [] and not r.get("yt_id") and r["status"] == "UPLOAD_WAITING (the pipeline is paused)", (sent, r)
     setting("PAUSED", "FALSE"); MG.tick(); r, = _shorts()
     assert "yt_upload" in sent and r["yt_id"] and r["status"] == "POSTED", (sent, r)
+
+
+def test_a_card_sent_in_a_pause_says_that_nothing_is_posted_before_his_resume(setting):
+    """Its other words (Good posts it, it goes public at this hour, his silence posts it) are untrue as long as he is paused: said first, on that card only."""
+    from whatifs import touches as TO
+    for sid, on in (("SHRHC", "TRUE"), ("SHRHD", "FALSE")):
+        setting("PAUSED", on); TO.eye_card(sid, "t", 24, " Watch: https://x", fmt="D"); text = _cards(sid)[0]["text"]
+        assert (PAUSE_WORDS in text) == (on == "TRUE") and (on == "FALSE" or text.index(PAUSE_WORDS) < text.index("It goes public")), text
 
 
 def test_with_his_eye_off_a_judged_short_goes_to_publishing_and_waits_there_for_his_resume(monkeypatch, ready, sent, setting, tmp_path):
