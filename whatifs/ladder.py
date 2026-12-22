@@ -1,6 +1,6 @@
 """The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, math, os, zipfile
+import datetime as dt, json, math, os, re, zipfile
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
 
 TAB = "Ladder"
@@ -59,14 +59,15 @@ def keep(ep, wd, sc, pl, tl):
         log(f"the footage of Short {ep} was not kept ({scrub(e)[:120]}): its long video would have to open with new pictures", "WARN", ep); return ""
 
 def enter(rec, topic=None, footage="", hook_line=""):
-    """A Short that was made takes its step on the ladder (once per Short). A follow-up belongs to the topic of the Short it follows. v12 V2b (issue 129):
+    """A Short that was made takes its step on the ladder (once per Short). A follow-up belongs to the topic of the Short it follows - C5: not one
+    that told a judged premise of its own (`new_subject`): its numbers speak for that premise. v12 V2b (issue 129):
     `hook_line` = the Short's SPOKEN first line (`opening.hook_of`), kept on the row - `hook` holds the name of its hook archetype."""
     st = store(); sid = str((rec or {}).get("id") or "")
     if not sid or any(r.get("id") == sid for r in st.rows(TAB)): return False
     parent = row(str((topic or {}).get("follow_of") or "")); yt = str(rec.get("yt_id") or "")
     note = (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept")
     if (topic or {}).get("origin") == "viewer": note += ("; " if note else "") + f"viewer question {topic.get('comment_id') or ''}"      # v12 PK3: the anchor a later reply needs and the source of shorts2._viewer_week
-    st.append(TAB, [{"id": sid, "topic": (parent or {}).get("topic") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
+    st.append(TAB, [{"id": sid, "topic": ((parent or {}).get("topic") if not (topic or {}).get("new_subject") else "") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
                      "format": rec.get("format", ""), "hook": rec.get("hook", ""), "yt_id": yt, "posted": (rec.get("ts") or iso()) if yt else "", "state": "POSTED" if yt else "MADE",
                      "footage": footage, "by": "D14", "note": note,
                      "hook_line": str(hook_line or "")}])
@@ -445,9 +446,16 @@ def open_orders(rs=None):
     closed = {q.get("video_key") for q in rs if q.get("status") in ("DONE", "DECLINED", "LAPSED")}
     return [q for q in rs if q.get("status") in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1") and q.get("video_key") not in closed]
 
+def held_tries(q):
+    """C5: how many tries of this order a check held (`order_tried` counts them in the plan's words)."""
+    m = re.search(r"; held (\d+)x", str((q or {}).get("plan") or "")); return int(m.group(1)) if m else 0
+
 def order_tried(key, why, now=None):
-    """A try to make the follow-up did not end in a Short: the order keeps when and why (the next try waits, the overdue memo names the reason)."""
-    try: store().update(QUEUE, "video_key", key, {"plan": f"1 follow-up Short; last try {iso(now or now_utc())}: {str(why)[:160]}"})
+    """A try to make the follow-up did not end in a Short: the order keeps when and why (the next try waits, the overdue memo names the reason), and
+    how many of its tries a check held (C5: `why` starts with "held")."""
+    try:
+        n = held_tries(next((q for q in store().rows(QUEUE) if q.get("video_key") == key), None)) + str(why).startswith("held")
+        store().update(QUEUE, "video_key", key, {"plan": "1 follow-up Short" + (f"; held {n}x" if n else "") + f"; last try {iso(now or now_utc())}: {str(why)[:160]}"})
     except Exception as e: log(f"order note not written: {scrub(e)[:80]}", "WARN")
 
 def order_done(key, short_id, now=None, kept=""):

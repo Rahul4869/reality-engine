@@ -255,6 +255,7 @@ def test_without_history_the_line_decides_and_a_cut_down_reel_is_never_followed_
 
 def test_the_follow_up_is_made_first_told_what_the_winner_said_and_closes_its_order(monkeypatch, setting):
     _quiet(monkeypatch); _bench("What if gravity doubled?"); st = core.store()
+    setting("FOLLOWUP_BENCH_ON", "FALSE")                                                          # C5 (22 Dec, BY DESIGN): the road before it; a judged subject from the bench is tests/test_hit_22dec.py's
     _short("SHW", "What if the Sun went out?", 1, now=NOW, script="The Sun just went out.\nYour street is black at noon.")
     LAD.order_followup("SHW", "yt_SHW", 9000, 1000, 24, NOW)
     import whatifs.models as M
