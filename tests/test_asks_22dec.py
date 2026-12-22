@@ -186,3 +186,40 @@ def test_a_job_nobody_does_keeps_its_card(on):
     build = _card("build_wait", [("Set 7,000", "BUDGETSET 7000 r"), ("Wait for the 1st", "WAIT1ST r")]); first = _card("build_wait", [("Build on the 1st", "WAIT1ST r"), ("Drop it", "DROP r")])
     memo = _card("org_stuck", [("Yes, do it", "KEEP M1"), ("Drop it", "DROP M1")], text='Your instruction has not been carried out in time: "x". Do you still want it?')
     assert _flat(WA._decisions()) == sorted([new, move, build, memo]) and unread and first
+
+# ------------------------------------------------------------------ 4. where "own" shows: one line in the weekly message, the history page, never a push or a mail of its own
+def test_a_row_the_pipeline_decides_itself_is_never_a_push_and_never_a_mail(on, sent):
+    a = NT.send("model_switch", "The picture model was switched by itself.", [("OK", "OK")], tier="now", urgent=True, default="the new one stays", dedupe_key="switch|a")
+    b = NT.mail("scheduled", "Your video is scheduled", "<p>It goes out on Friday.</p>")
+    c = NT.send("special_ready", "Your new Short is ready.", [("Good", "SPECIAL GOOD S1"), ("Don't publish", "SPECIAL STOP S1")], tier="now", urgent=True, default="posted after 6 hours", expires_h=6)
+    assert sent["mails"] == [] and sent["texts"] == [] and all(_row(x)["status"] == "OPEN" for x in (a, b, c))      # written down all the same
+    listed = json.dumps(D._groups(True)) + json.dumps(D._info_list(True, []))
+    assert all(x in listed for x in (a, b, c))                                                                       # and on the dashboard
+    NT.send("contract_hold", "A check held your film.", [("Post it", "APPROVE x")], tier="now", urgent=True, default="it stays private", dedupe_key="hold|x")
+    NT.mail("topup", "Top-up reminder", "<p>fal runs out in about 3 days.</p>", dedupe_key="topup|x")
+    assert [s for s, _h in sent["mails"]] == ["URGENT: A check held your film.", "Top-up reminder"]                  # what is his reaches him as before
+
+def test_no_alarm_is_ever_an_own_kind():
+    assert [k for k in NT.KINDS if NT.klass(k) == NT.ALARM and NT.REASONS[k] == "own"] == []
+
+def test_the_weekly_message_says_in_one_line_what_was_done_by_itself(on, sent):
+    old = NOW - dt.timedelta(days=9)
+    for i, (k, t) in enumerate((("model_switch", "The picture model was switched to a newer one."), ("model_switch", "The clip model was switched to a newer one."), ("budget_guard", "Extras are paused for this month."),
+                                ("split", "This month's money pays 9 Shorts, not 12."), ("text_model_switch", "The writer moved to a newer model."), ("scout_price", "Price update: a clip costs $0.30."), ("special_held", "A Short was kept back: its picture check failed."),
+                                ("advisor", "This month so far: spend Rs 900."), ("watch_blind", "An outside check could not look."), ("platform_change", "A platform page changed."))):
+        _card(k, SEEN, text=t, key=f"w|{i}", created=NOW - dt.timedelta(days=1, minutes=i))
+    _card("model_upgrade", SEEN, text="An older upgrade.", created=old)
+    _card("build_ready", [("Merge", "MERGE #7")], text="Change #7 (tweak) is built. It merges by itself 24 h after every check is green.", status="DEFAULTED", created=NOW - dt.timedelta(days=2))
+    core.store().update("Owner_Actions", "kind", "build_ready", {"answer": "merged #7 by itself after 24 h green", "answered_at": _iso(NOW - dt.timedelta(days=1))})
+    lines = NT.done_by_itself(NOW)
+    assert 1 <= len(lines) <= 5 and any("clip model" in x or "picture model" in x for x in lines) and any("#7" in x for x in lines)
+    assert not any(w in " ".join(lines) for w in ("spend Rs 900", "could not look", "platform page", "older upgrade"))      # only what changed his films, money or safety
+    top = DG.head("weekly", NOW)
+    assert top.count("Done by itself this week:") == 1 and len(top.splitlines()) <= 8
+    assert "Done by itself this week" not in DG.head("daily", NOW)                                                # once a week, never daily
+    DG._send_new("weekly", NOW)
+    assert sum(x in sent["mails"][-1][1] for x in [l.replace("<", "&lt;") for l in lines]) == len(lines)           # the mail of the weekly message holds every line whole
+
+def test_a_week_in_which_nothing_changed_has_no_line(on):
+    _card("advisor", SEEN, text="This month so far: spend Rs 900.")
+    assert NT.done_by_itself(NOW) == [] and "Done by itself" not in DG.head("weekly", NOW)

@@ -118,8 +118,10 @@ def group_rows(g, now=None, limit=20):
     if g == "needs": rows = waiting()
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        left = {r.get("id") for r in waiting()} if cards_on() and g == "plan" else None      # CARDS 4: a row of the group "Needs you" that does not ask him is read under "Plan and changes"
         rows = [r for r in store().rows("Owner_Actions")
-                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
+                if (left is not None and group(r.get("kind")) == "needs" and klass(r.get("kind")) != ALARM and r.get("status") in ("OPEN", "QUEUED") and r.get("id") not in left and not stale(r, now))
+                or (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
                 or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
                 or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
     return sorted(rows, key=lambda r: str(r.get("created") or ""), reverse=True)[:limit]
@@ -200,6 +202,24 @@ def reason(row):
     """CARDS 2: why this row may ask him - its kind's reason, or the row's own where one kind is sent for two matters; "" = a kind nobody described."""
     k = row.get("kind"); said = " | ".join(str(row.get(c) or "") for c in ("dedupe_key", "text", "buttons"))
     return next((why for rx, why, _w in ROW_REASONS.get(k, ()) if re.search(rx, said, re.I | re.S)), REASONS.get(k, ""))
+
+def own(row):
+    """CARDS 4: is this a row the pipeline decides itself (with the one rule on)?"""
+    return cards_on() and reason(row) == OWN
+
+WEEKLY_TOLD = ("model_switch", "text_model_switch", "text_model_back", "model_rerouted", "model_upgrade", "voice_gone", "special_held", "decided_post", "build_ready", "budget_guard", "split", "scout_price", "machine_time")
+#              CARDS 4: the own kinds that changed his films, his money or their safety, the most telling first; every other own row is only on the dashboard
+
+def done_by_itself(now=None, most=5):
+    """CARDS 4: "Done by itself this week" - at most `most` lines, one a kind of WEEKLY_TOLD: the newest row's first words, and how many more there were. Only what was really done: a change of the code counts once it is merged."""
+    now = now or now_utc(); since = now - dt.timedelta(days=7); got = {}
+    for r in sorted(store().rows("Owner_Actions"), key=lambda r: str(r.get("created") or ""), reverse=True):
+        k = r.get("kind"); t = when(r.get("answered_at") if k == "build_ready" else r.get("created"))
+        if k not in WEEKLY_TOLD or not t or not since < t <= now or reason(r) != OWN: continue
+        if k == "build_ready" and not str(r.get("answer") or "").startswith("merged"): continue
+        got.setdefault(k, []).append(r)
+    said = lambda k, rs: (f"A small change of the pipeline went in after its checks: {rs[0]['answer']}" if k == "build_ready" else subject(rs[0].get("text"), 110)).rstrip(" .") + (f" (and {len(rs) - 1} more)" if len(rs) > 1 else "") + "."
+    return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
 
 def cards_on():
     """CARDS (22 Dec 2026): the one rule for what may ask him (cell CARDS_RULE_ON); FALSE = each screen's own rule, as before."""
@@ -509,7 +529,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
            "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in buttons]), "default_action": default or "", "expires_at": exp,
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
     st.append("Owner_Actions", [row])
-    if tier == "now": _deliver_now(row)
+    if tier == "now" and not own(row): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own
     if env("CF_KV_TOKEN") and needs([row]):                         # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it
         _ASKED.append(aid)
         if not DEFER[0]: show()
@@ -620,6 +640,8 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     alarm's own "URGENT" mail is still tried); with screens=False a raise returns False. With the switch off the call is today's, raising as today."""
     from whatifs import publish as PUB                     # looked up on the module at call time: the older tests replace PUB.email
     if not _on(): return PUB.email(subject, html, kind=level)
+    if own({"kind": kind, "text": text or html, "buttons": json.dumps([list(b) for b in buttons]), "dedupe_key": dedupe_key}):      # CARDS 4: no mail of its own; its row is on the dashboard
+        return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key) if screens else False
     went = False                                           # FINISHED BY FABLE (CA3-14, R1-105): "mailed" = the mail WENT - PUB.email answering False (Gmail >= 400, no OPERATOR_EMAIL) is not mailed
     try: sent = PUB.email(subject, html, kind=level); went = bool(sent)
     except Exception:                                      # R22 (10): the copy failed; the row is sent all the same
