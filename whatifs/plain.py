@@ -39,6 +39,7 @@ TABLE = {
     # money that will stop videos
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
+    "sheet_full": (DEADLINE, "Your Google Sheet is nearly full", "copy the Sheet, then delete the oldest rows of its fullest tab", FREE, "you are reminded next month"),
     "film_changed": (STOPS, "YouTube changed one of your films", "look at it in Studio", FREE, "the other films go on"),
     "fact_wrong": (APPROVE, "A public Short says something wrong", "Take it down makes it private; Leave it keeps it public", FREE, "it stays public"),
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
