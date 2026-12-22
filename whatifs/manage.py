@@ -453,6 +453,9 @@ def tick():
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+            try:                                                    # the open rows, row 16 (23 Dec 2026): a merged repair that broke main is taken back (OFF: cell REPAIR_TAKE_BACK)
+                from whatifs import takeback as TKB; TKB.look()
+            except Exception as x: log(f"the last repair was not looked at: {scrub(x)}", "WARN")
             try:                                                       # T28 of job 26: a card whose matter is settled closes in a pause too (its kind's own test; no default runs)
                 from whatifs import settle as SETTLE; SETTLE.run()
             except Exception as x: log(f"settled cards skipped: {scrub(x)}", "WARN")
@@ -521,6 +524,9 @@ def tick():
         try:                                                    # K12 (MEND list): every open Merge card asks GitHub once - merged or closed there closes it (unread: it stays)
             from whatifs import builds as BDS; BDS.sweep()
         except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # the open rows, row 16 (23 Dec 2026): a merged repair that broke main is taken back (OFF: cell REPAIR_TAKE_BACK)
+            from whatifs import takeback as TKB; TKB.look()
+        except Exception as x: log(f"the last repair was not looked at: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (the desk's ruling): a bench refill owed while paused runs here, once, before the first pick
             owed = str(S("PREMISE_REFILL_OWED") or "").strip().upper()
             if owed in ("TRUE", "FORCE"):

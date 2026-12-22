@@ -1,0 +1,77 @@
+"""A merged repair of the Repair Bot that turns the tests of main red is taken back by a pull request of the same bot, and he reads one line. See docs/CURRENT/SYSTEM.md."""
+# The open rows, row 16 (23 Dec 2026). OFF beside AUTO_MERGE_REPAIRS (cell REPAIR_TAKE_BACK). Asked at every tick (each half hour): the first tick that sees main red makes the pull request, a later one
+# merges it once its own checks are green. Rs 0: GitHub's data calls and its free machines. It takes back repairs only - never a change of his - and never guesses over a later change of the same file.
+from __future__ import annotations
+import datetime as dt, re
+from whatifs.core import FAKE, S, env, log, now_utc, parse_iso, scrub, set_setting
+
+LOOK_BACK_H = 24      # a repair merged longer ago than this is not looked at: what turned red since has another cause
+
+def _api(method, path, body=None):
+    """GitHub's answer; an answer of 300 or more raises, so it is never taken for "nothing there"."""
+    if FAKE: raise RuntimeError("offline")
+    import requests
+    from whatifs import builds as BLD
+    r = requests.request(method, f"{BLD.API}/repos/{env('GH_REPO')}/{path}", headers=BLD._h(), json=body, timeout=30)
+    if r.status_code >= 300: raise RuntimeError(f"{path.split('?')[0]}: GitHub said {r.status_code}")
+    return r.json()
+
+def _tests(sha):
+    """'red', 'green' or '' (not run, or still running) - of the suite's own jobs alone: a commit of main also carries every tick's run, and a red tick is no broken code."""
+    from whatifs import builds as BLD
+    runs = [r for r in _api("GET", f"commits/{sha}/check-runs?per_page=100").get("check_runs") or [] if str(r.get("name") or "").startswith(BLD.SUITE_JOB)]
+    if any(r.get("conclusion") == "failure" for r in runs): return "red"
+    return "green" if runs and all(r.get("status") == "completed" and r.get("conclusion") in ("success", "skipped") for r in runs) else ""
+
+def _files(sha):
+    t = _api("GET", f"git/trees/{sha}?recursive=1")
+    if t.get("truncated"): raise RuntimeError("GitHub did not list every file")
+    return {e["path"]: (e["mode"], e["sha"]) for e in t["tree"] if e["type"] == "blob"}
+
+def _tell(n, words):
+    from whatifs import notify as NT
+    NT.send("repair_waiting", words, tier="week", default="nothing for you to do", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
+
+def _find(now):
+    """(number, title, commit, the commit before it, main's head) of the newest repair of the last day whose tests are red while the commit before it was green, or None."""
+    from tools.repair import BOT_TITLE
+    log_ = _api("GET", "commits?sha=main&per_page=30")
+    for c in log_:
+        top = str(c["commit"]["message"]).split("\n", 1)[0]; n = re.search(r"\(#(\d+)\)$", top); at = parse_iso(c["commit"]["committer"]["date"])
+        if not at or now - at > dt.timedelta(hours=LOOK_BACK_H): return None
+        if not n or not BOT_TITLE.match(top): continue
+        before = c["parents"][0]["sha"]
+        return (n.group(1), top, c["sha"], before, log_[0]["sha"]) if _tests(c["sha"]) == "red" and _tests(before) == "green" else None
+    return None
+
+def _make(n, top, sha, before, head):
+    """The pull request that puts every file of the repair back as it was; '' when a later change touched one of them."""
+    from whatifs import builds as BLD
+    was, bad = _files(before), _files(sha); here = bad if head == sha else _files(head); mine = sorted(p for p in {*was, *bad} if was.get(p) != bad.get(p))
+    if any(here.get(p) != bad.get(p) for p in mine): return ""
+    entries = [{"path": p, "mode": (was.get(p) or bad[p])[0], "type": "blob", "sha": was[p][1] if p in was else None} for p in mine]
+    title = f"Take back #{n}: {top[:80]}"; br = f"claude/take-back-{n}"
+    tree = _api("POST", "git/trees", {"base_tree": _api("GET", f"git/commits/{head}")["tree"]["sha"], "tree": entries})["sha"]
+    new = _api("POST", "git/commits", {"message": title, "tree": tree, "parents": [head]})["sha"]; _api("POST", "git/refs", {"ref": "refs/heads/" + br, "sha": new})
+    pr = _api("POST", "pulls", {"title": title, "head": br, "base": "main", "body": f"The repair #{n} turned the tests of main red. Every file it touched is as it was before. Rs 0. To undo: revert this pull request."})["number"]
+    if not env("GH_MERGE_TOKEN"): BLD.dispatch("checks.yml", {}, ref=br)      # GitHub starts Checks by itself only for a pull request made with a person's key
+    return str(pr)
+
+def look(now=None):
+    """Asked at every tick, in a pause too. REPAIR_TAKEN_BACK keeps "repair | pull request | waits or done". Never raises."""
+    if not S("REPAIR_TAKE_BACK", bool): return ""
+    from whatifs import builds as BLD
+    try:
+        n, pr, st = (S("REPAIR_TAKEN_BACK").split("|") + ["", "", ""])[:3]
+        if st == "waits":
+            ok, why = BLD.merge_pr(pr, "a repair that broke the tests is taken back")
+            if ok: words = f"The repair #{n} broke the pipeline's own tests, so it was taken back by change #{pr}: every file is as it was before it."
+            elif "pending" in why: return "waits"
+            else: words = f"The repair #{n} broke the pipeline's own tests, and the change #{pr} that takes it back could not go in ({BLD._plain(why)}): give both numbers to a coding assistant."
+            set_setting("REPAIR_TAKEN_BACK", f"{n}|{pr}|done"); _tell(n, words); return "done"
+        f = _find(now or now_utc())
+        if not f or f[0] == n: return ""
+        pr = _make(*f); set_setting("REPAIR_TAKEN_BACK", f"{f[0]}|{pr}|{'waits' if pr else 'done'}")
+        if not pr: _tell(f[0], f"The repair #{f[0]} broke the pipeline's own tests, and a later change touched the same file, so it has to be taken back by hand: give this number to a coding assistant.")
+        log(f"the repair #{f[0]} turned main's tests red: " + (f"change #{pr} takes it back" if pr else "a later change touched its files")); return "made" if pr else "done"
+    except Exception as e: log(f"the last repair was not looked at: {scrub(e)[:140]}", "WARN"); return ""
