@@ -15,10 +15,10 @@ CHECKED = read or run here | MEASURED = a figure from a run | INFERRED | NOT CHE
 - First 9 seconds at 1280x720: USD 20.6 for January at 1,170 s. Under the brief's 22, over the stop of 18, so it ships off (cell FREE_MOTION_SHARP_S 0).
 
 ## Tests
-- My own: tests/test_freemotion.py, 41 tests. RED first (32 failed on empty stubs; each later one red on its own), then green. 17 rules broken one at a time: each turned a test red (MEASURED).
-- The 124 closest files (clip makers, clip checks, costguard, governor): 3,090 passed, 9 failed. 6 were mine (the repository's guards on workflows and imports) and are mended; 3 fail on the base branch too: test_integration `prompts_mention_no_model_names`, test_s1d_look `every_figure_shot_carries_the_sheet` and `est_inr_of_d_counts_the_plain_kind_cell` (CHECKED on 64a14129).
-- 190 more files that name costguard, governor or a workflow: STILL RUNNING when this line was written, 2 failures seen, not yet read.
-- `tools/sweep.py --mode short`, 3 Shorts, switch off: 3 ok. plan_guard GREEN, gen_docs clean. version() before = after: filmjudge 6c6385c10ac3, stillsproof 6531934f93dd, topicgate fd6dc0647683.
+- My own: tests/test_freemotion.py, 41 tests, 41 passed on the final code. RED first (32 failed on empty stubs; each later one red on its own). 17 rules broken one at a time: each turned a test red (MEASURED).
+- All 524 test files were run once (CHECKED), in three parts: 3,090 + 3,166 + 1,726 passed, 15 failed. 9 were mine (the repository's guards on workflows, imports and model lists) and are mended. The first 124 files ran on a slightly older commit of this branch; the closest were run again on the last one: 344 passed.
+- 5 fail on the base branch too, not mine, not touched (CHECKED on 64a14129): test_s1d_look `every_figure_shot_carries_the_sheet` and `est_inr_of_d_counts_the_plain_kind_cell`; test_job3_short_formats, the made Shorts of formats a and b; test_onepr_g `s1_the_name_mark_shows...`. The 15th fails only by the name of my scratch folder; it passes in the repository's own.
+- tools/sweep.py --mode short, 3 Shorts, switch off: 3 ok. Rehearsal GREEN. plan_guard GREEN, gen_docs clean. version() before = after: filmjudge 6c6385c10ac3, stillsproof 6531934f93dd, topicgate fd6dc0647683.
 
 ## NOT done, NOT proven
 - Nothing has run on Modal from this code. NOT CHECKED: clips coming home as a stream (the test used files), GitHub's machine, the 5-minute wait, how long Modal keeps a run's pictures itself, what Modal answers when its credit is empty.
@@ -30,7 +30,7 @@ CHECKED = read or run here | MEASURED = a figure from a run | INFERRED | NOT CHE
 January at 1,170 s is USD 18.5, over the stop of 18: the last Shorts are then bought. The file:lines had moved. No stills were on the base branch: I took three from desk/ownstills3-22dec, the same files.
 
 ## Files others touch too
-shorts2.py, core.py, dash.py, looks.py (beat, clipstart, secondlook2, slate, words, threemends), special.yml (repairshorts2). Dry-run merges: my lines add no collision of their own. Run tools/gen_docs.py after a merge.
+shorts2.py, core.py, dash.py, looks.py (beat, clipstart, secondlook2, slate, words, threemends), special.yml (repairshorts2). Dry-run merges: my lines add no collision of their own. Run tools/gen_docs.py after a merge. The count of workflows is pinned at 28 in test_safety.py and test_pr10_machine_time.py: another branch that adds one moves it too.
 
 ## What he has to do, in this order
 1. modal.com -> Settings -> API Tokens -> New Token. It shows two values once.
