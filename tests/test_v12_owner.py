@@ -1417,7 +1417,7 @@ def test_the_sparse_clock_loses_nothing(monkeypatch, setting):
     monkeypatch.setitem(PUB8.FAKE_FAULTS, "youtube", {"sd": True})                                              # nothing ever reads HD
     step, sched, real = [-1], [], PUB8.yt_schedule
     monkeypatch.setattr(PUB8, "yt_schedule", lambda vid, at: sched.append((vid, at, step[0])) or real(vid, at))
-    cards = [NT.send("bakeoff", f"Decision {i}", [("Pick A", f"PICK S{i}")], default="A is used", expires_h=h, dedupe_key=f"sparse|{i}")
+    cards = [NT.send("budget", f"Decision {i}", [("Pick A", f"PICK S{i}")], default="A is used", expires_h=h, dedupe_key=f"sparse|{i}")
              for i, h in enumerate((12, 20, 29, 47.5, 72))]      # closing day 1 12:00 and 20:00, day 2 05:00 and 23:30, day 4 00:00 (India time)
     ticks = [ist(d, h, m) for d in (16, 17, 18) for h, m in ((2, 10), (9, 40), (16, 50), (23, 20))]
     out, seen, svid, vid, review, short_at_cap = [], {}, "", "", "", None
