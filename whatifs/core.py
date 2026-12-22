@@ -1977,6 +1977,10 @@ DEFAULTS = {
  "CARD_CALIB_DAYS": ("90", "v12 F-309 step 4: the days a replay case runs before it is heard (a starting value)"),
  "CARD_CALIB_ERROR": ("", "auto - the last card pass's error, empty after a good pass"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
+ "SILENCE_DAYS": ("4", "FOREVER 1 (22 Dec 2026): days the pipeline may run with nothing going public before ONE urgent card tells him so with the reason, again weekly while it lasts (whatifs/silence.py). Counted from his Resume or the last public video, never in a pause, never while the plan has no slot; a plan slower than two days a Short waits its own distance + 2 days. 0 = off"),
+ "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
+ "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
+ "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

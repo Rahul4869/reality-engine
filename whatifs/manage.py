@@ -434,6 +434,9 @@ def tick():
         except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
         n = hold_scheduled("paused")
+        try:                                                           # FOREVER 1 (22 Dec 2026): a pause ends the count of quiet days and closes its card
+            from whatifs import silence as SIL; SIL.tick(paused=True)
+        except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
                 from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
@@ -470,6 +473,9 @@ def tick():
         SAL_.pair(now_utc())
     except Exception as x: log(f"the launch pair's step skipped: {scrub(x)}", "WARN")
     resume_held()
+    try:                                                        # FOREVER 1 (22 Dec 2026): running and nothing public for SILENCE_DAYS days = one urgent card with the reason
+        from whatifs import silence as SIL; SIL.tick()
+    except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())
