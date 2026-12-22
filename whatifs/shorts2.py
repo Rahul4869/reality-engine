@@ -2452,6 +2452,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
+    try: from whatifs import manage as MG; MG.voice_upgrade(store())              # LASTING VOICES: the voice cells move here too, for the same reason
+    except Exception as e: log(f"the voices' move skipped: {scrub(e)[:120]}", "WARN")
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
