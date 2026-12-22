@@ -10,6 +10,13 @@ T0 = dt.datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 REFUSED = ("HELD_BY_OWNER", "KILLED", "HELD (his word: Don't publish)")
 
 
+@pytest.fixture(autouse=True)
+def _every_kind_judged(monkeypatch):
+    """C2 (22 Dec): these tests are about judge_ready's part of the question (ready or not), so here every kind has its judge; the kinds no judge can pass
+    are refused in tests/test_c2_long_stop.py."""
+    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long", "compilation", "casefiles"))
+
+
 class Paid(BaseException):
     """Raised by the first step after the question (never swallowed by an `except Exception`): reaching it = the start went on."""
 

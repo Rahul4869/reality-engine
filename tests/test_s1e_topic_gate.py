@@ -339,6 +339,7 @@ def test_before_it_is_proven_the_voice_step_is_as_it_was(monkeypatch):
 def test_the_door_asks_the_topic_gate_only_once_it_is_proven(monkeypatch):
     from whatifs import publicdoor as PD, notify as NT
     monkeypatch.setattr(PD, "judge_ready", lambda form=None: (True, "the film judge is calibrated"))
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long", "compilation", "produce"))          # C2 (22 Dec): the topic gate's part of the question - every kind asked here has its judge (tests/test_c2_long_stop.py: the kinds that have none)
     sent = []; monkeypatch.setattr(NT, "send", lambda kind, text, **k: sent.append((kind, text, k.get("dedupe_key"))))
     assert PD.may_start("short")[0]                                                                # never checked: not asked (D5)
     _calib("fail"); assert PD.may_start("short")[0] and not sent                                   # checked and not proven: still not asked
