@@ -26,14 +26,17 @@ ticket, not the cause. RULE FOR ALL EIGHT: named thing in frame 0.0, daylight, u
 | 7 | What If the Sea Stopped Holding You Up? | If you dive deep enough, you stop floating and start falling. | A man in a skydiver's pose falling through bright turquoise water past a marked rope | depth, metres | 4 s: he kicks up and does not rise | sixequalsthree, "If You Can't Swim and Fall Into Deep Water", 3.2M (rPViU0TCdZI) |
 | 8 | What If You Jumped Off a Comet? | One jump on this comet, and you never come down. | A sunlit white suit just above a jagged comet, its shadow below | minutes since the jump | 5 s: the comet is a pebble behind him | MolliKroni3D, "What If You Lived On A Planet The Size Of A House", 2.9M (60HZwUhDuh8) |
 
-## 3. The first five, in this order: 1, 2, 3, 4, 5
-1. THUNDERCLOUD: the biggest shape, the clearest without sound, and he lives. 2. DROWN IN SPACE: the strongest line. 3. TEN TIMES TALLER: a wish that goes wrong, the one people send as a
-joke. 4. ELEVATOR: a fear everybody knows, with the true official advice (stay in, press the alarm, wait). 5. CORN SILO: a real 20-second count that can hold a viewer to the end.
-Five places, five fears, five pictures; four different ways to begin. If the water on the face fails in a still, the elevator moves up and 6 comes in.
+## 3. The first five, in this order: 1, 2, 4, 3, 5
+1. THUNDERCLOUD: the biggest shape, the clearest without sound, and he lives. 2. DROWN IN SPACE: the strongest line. 4. ELEVATOR: a fear everybody knows, with the true
+official advice (stay in, press the alarm, wait). 3. TEN TIMES TALLER: a wish that goes wrong, the one people send as a joke. 5. CORN SILO: a real 20-second count that can hold a viewer to the end.
+Five places, five fears, five pictures; four different ways to begin. If the water on the face fails in a still: 1, 4, 5, 3, 6 (no opening repeats).
+WHY 4 BEFORE 3 (my change, the judge had 3 first): the new variety rule on main lets no kind of opening come back within two Shorts (formats.py:709, 767); 1 and 3 both open "If ...".
+I ran the five sentences through its patterns: judge's order = one repeat, this order = none. Keep the stakes apart too, e.g. sight, life, day, body, life.
 
 ## 4. Before any of it is paid for
 - PICTURE TEST FIRST: frame 0.0 of the five as single stills beside the hits' first frames, his eye first. Hardest: water on a face (2), the folding leg (3).
-- TITLES ARE QUESTIONS HERE. Form D's brief today forbids a question mark (formats.py:431-432, 722, CHECKED), so build 3 of ALGORITHM_GAPS_22DEC.md or these fixed titles must win.
+- TITLES ARE QUESTIONS HERE. Form D's brief today forbids a question mark (formats.py:441, 852, CHECKED), so build 3 of ALGORITHM_GAPS_22DEC.md or these fixed titles must win. The first sentences must be
+  handed over as FIXED too: the pipeline draws a kind of opening for each Short (shorts2.py:499-509) and the writer may rewrite them to fit it.
 - SAME SUBJECT DID POORLY ELSEWHERE: hurricane 67,000; other lift Shorts 61,000 or less; growing 74,000 and 30,000; water on an astronaut's face 22,000. The subject alone never carries it.
 - SCIENCE STILL OPEN: the giant's leg rests on a 1928 essay plus our own sum; the thundercloud on one pilot's own account; hurricane calm of 30 minutes and the ring's look: not confirmed; the
   comet's escape speed is 0.5-1 m/s by source, and no figure exists for a jump in a suit. Corn: 20 seconds is for moving grain only; say so. The full facts and addresses go to the writer.

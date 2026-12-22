@@ -15,3 +15,6 @@ ADDED (FIRST_PICTURES.md, read it whole, 41 lines):
 START EARLIER: when 48 is in main and 52 is not yet, cut from main and copy 52's commits first; when 52 is merged they fall away.
  8. ROW 2's SUIT (help desk 3 reworded rows 2 and 4): the white suit with one orange band replaces the fixed clothes in EVERY scene of that Short. The stills look compares the Short's own pictures with each other, so one suit in all of them should pass as it is (INFERRED): check at file:line whether the look is also given the man's sheet or his fixed clothes in words. NEVER change the STILLS_* words or anything stillsproof.version() hashes: that voids the paid proof. If the look cannot take the suit without such a change, stop there, say so, and leave row 2 out of the file.
 START NOW IS ALLOWED: 48 is in main (f19b8f87).
+
+9. ORDER CHANGED (help desk 3, 22 Dec 04:3x UTC; replaces "order 1-5" and "rows 1, 2, 3, 4, 5" everywhere above and in your task text): the file and the picks go in the order 1, 2, 4, 3, 5 of the slate's table
+   (elevator before ten times taller), so that no two neighbours open with "If ..." (the variety rule of pull request 48). Row 1 stays first and stays the trial Short. The first sentences go in as FIXED, like the titles.
