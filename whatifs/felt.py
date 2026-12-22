@@ -70,7 +70,7 @@ def cams():
 
 # ------------------------------------------------------------------ the writer's order (FELT_BRIEF point 7: tried on six topics by writers who saw nothing else; DUET/felt/)
 ORDER = """\
-You write ONE vertical Short of 45 to 60 seconds for the channel Reality on Trial. It explains nothing for its own sake. It is ONE thing being done to ONE body - the viewer's - and it gets worse until it nearly ends him. A tired stranger watches with his thumb over the screen. He stays only while he feels it in his own body and fears what comes next.
+You write ONE vertical Short of 45 to 60 seconds for the channel [CHANNEL]. It explains nothing for its own sake. It is ONE thing being done to ONE body - the viewer's - and it gets worse until it nearly ends him. A tired stranger watches with his thumb over the screen. He stays only while he feels it in his own body and fears what comes next.
 
 STEP 1. THE EVENT. Whatever the what-if is - a fall, a place, a size, a loss, a whole world changed - it becomes ONE accident happening to one man, in ONE place, on ONE clock that only runs forward. If the what-if is a state ("you are ...", "there is no ..."), film the minutes in which it is done to him, while it grows. The premise is granted; everything after it is true physics and true medicine. Decide, one sentence each:
 - force: the ONE thing that gets at his body (weight, cold, pressure, suction, heat, lost air, speed). The whole film is this one force growing. A second danger may come only because the first one brought it.
@@ -111,9 +111,10 @@ RUBRIC = ("Rank these films for a vertical Short, best first, as a tired viewer 
 
 def brief(avoid=()):
     """The system prompt of a felt Short's writer: ORDER, the phrases an AI is known by, and the openers of the last Shorts."""
+    from whatifs import core
     from whatifs.data import AI_TELLS
     away = [a for a in avoid if a]
-    return ORDER.replace("[CAMS]", str(max(CAMS_OF[0], cams()))) + "\nNever use these phrases: " + ", ".join(AI_TELLS) + "." + ("\nThe last Shorts began with these words; begin and build differently: " + "; ".join(f"'{a}'" for a in away) + "." if away else "")
+    return ORDER.replace("[CHANNEL]", core.channel_name()).replace("[CAMS]", str(max(CAMS_OF[0], cams()))) + "\nNever use these phrases: " + ", ".join(AI_TELLS) + "." + ("\nThe last Shorts began with these words; begin and build differently: " + "; ".join(f"'{a}'" for a in away) + "." if away else "")
 
 # ------------------------------------------------------------------ the answer as the road of a Short reads it
 def faults(sc):

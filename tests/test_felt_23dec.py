@@ -427,3 +427,9 @@ def test_the_shake_leaves_the_films_first_cut_alone(plan):
     """MEASURED 23 Dec 2026 on a whole joined film: with the blow on it the first cut read 0.29 and was no cut for the film judge (0.30), without it 0.32 - and one unread first cut holds the whole Short."""
     _sc, pl = plan; pl["felt"]["rungs"][0]["fx"] = "shake"; first = [s for s in pl["shots"] if s["beat"] == 0]
     e = [bool(FELT.effect(s, pl, 1080, 1920)) for s in first]; assert e[0] and not e[1] and all(e[2:]) and len(e) > 2, e
+
+
+def test_the_order_takes_the_channels_name_from_its_cell(monkeypatch, felt_on):
+    """The code holds no channel's name (tests/test_v12_b10.py found one in the order on 22 Dec 2026)."""
+    assert "[CHANNEL]" in FELT.ORDER and "Reality" not in FELT.ORDER and "[CHANNEL]" not in FELT.brief() and f"for the channel {core.channel_name()}." in FELT.brief()
+    monkeypatch.setattr(core, "channel_name", lambda: "Another Name"); assert "for the channel Another Name." in FELT.brief()
