@@ -34,6 +34,7 @@ EST_INR = 2.0              # the papers' own estimate for both runs of one candi
 CLOCK_STOP_S = 8 * 60      # the proving run starts no call this long after it began: the film judge's run follows it in the same job
 COST_MARK = "advisor:topic_gate"       # the proving run's cost rows carry a GROWTH_ITEMS prefix, as the film judge's do
 ADVICE = "advice"          # JOB 34 Z7: the gate's only word while it is not proven - it is no pass, no fail and no void, and no caller holds or passes on it
+AWAY = "our stay-away list: "      # step 0's word for a stay-away word: free, and it holds a topic at the pick, the gate proven or not (MENDS 5, ruling K1.4)
 UNPROVEN = "step 0 found nothing against it; the gate is not proven yet, so the model was not asked and nothing is passed"
 LEAVE_OUT = ("compilation", "casefiles")
 
@@ -164,7 +165,7 @@ def step0(title, first_line="", premise=""):
     if any(ch.isalpha() and ord(ch) > 0x24f for ch in title + first_line): return "the card is not in English", score
     text = " ".join((title + " . " + first_line + " . " + premise).lower().replace("\u2019", "'").split())
     for name, rx in STAY_AWAY:
-        if re.search(rx, text): return f"our stay-away list: {name}", score
+        if re.search(rx, text): return AWAY + name, score
     return "", score
 
 
@@ -274,7 +275,8 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
     half only once the gate is proven (D5); a card judged before, for this version, is never paid twice. Every verdict is a row: Feature_Ledger, stage
     "topic_gate", id "P:" + the premise's sha1 - with the whole judged card of OURS and its fingerprint.
     JOB 34 Z7: UNTIL THE GATE IS PROVEN the answer is (ADVICE, its word) - it holds nothing and passes nothing; what step 0 would hold is written
-    once for a card (and once more for another Short) as a row with status "advice", and nothing is written when step 0 has nothing to say."""
+    once for a card (and once more for another Short) as a row with status "advice", and nothing is written when step 0 has nothing to say.
+    MENDS 5 (22 Dec 2026): a topic alone (the pick) with one of our stay-away words is a "fail" before the proof too - it costs nothing."""
     topic, first_line = str(topic or ""), str(first_line or ""); p = pid(topic); fp = fingerprint(first_line) if first_line.strip() else ""
     why0, code = step0(title, first_line, topic); v = version()
     base = dict({"fp": fp, "kind": kind, "code": code, "version": v}, **({"episode": str(episode)} if episode else {}))
@@ -283,7 +285,7 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
     def again(r):          # the same card as before: its verdict stands, and it is the newest row once more (for the bank and for the voice step)
         if r is not mine[-1] or (episode and str(_ev(r).get("episode") or "") != str(episode)): _put(p, r["status"], dict(_ev(r), **base, again=True))
         return r["status"], str(_ev(r).get("why") or "")
-    if not proven():          # JOB 34 Z7 (the desk, 19 Dec 2026): ADVISORY UNTIL PROVEN - it only writes its word
+    if not proven() and not (why0.startswith(AWAY) and not first_line.strip()):          # JOB 34 Z7 (the desk, 19 Dec 2026): ADVISORY UNTIL PROVEN - it only writes its word; MENDS 5 (ruling K1.4): a TOPIC with a stay-away word is refused all the same, below
         if not why0: return ADVICE, UNPROVEN
         said = next((r for r in reversed(mine) if r.get("status") == ADVICE and _ev(r).get("fp") == fp and _ev(r).get("version") == v), None)
         if said is None or (episode and str(_ev(said).get("episode") or "") != str(episode)):
@@ -331,10 +333,11 @@ def bank(kind="short"):
     return [b for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip() and _newest(b["premise"]) == "pass"]
 
 def sieve(rows, kind="short"):
-    """The bench rows a pick may take, in their order, one at a time. Until the gate is proven: EVERY row, in the bench's own order (JOB 34 Z7: it
-    holds nothing; what step 0 would say of a row the pick reaches is written as its word). Once proven: only a premise the gate
+    """The bench rows a pick may take, in their order, one at a time. Until the gate is proven: every row without a stay-away word, in the bench's own order
+    (JOB 34 Z7: it holds nothing else; what step 0 would say of a row the pick reaches is written as its word) - and when the pick took none of them, the best
+    refused row goes, with one line: never an empty bench (MENDS 5, ruling K1.4). Once proven: only a premise the gate
     passed - one never judged is judged now, the topic alone; a fail is logged and the next is taken; after PICK_MOST paid judgements the pick ends."""
-    paid = 0; live = proven()
+    paid = 0; live = proven(); away = None
     for b in rows:
         prem = str(b.get("premise") or "")
         st = _newest(prem) if live else None
@@ -344,6 +347,9 @@ def sieve(rows, kind="short"):
             st = judge(prem, "", kind, title=str(b.get("headline") or ""), family=str(b.get("family") or ""))[0]
             if live and any(_ev(r).get("scores") is not None and not _ev(r).get("again") for r in _rows(VERDICT, pid(prem))[n0:]): paid += 1
         if st == "pass" or (not live and st == ADVICE): yield b
+        elif not live and away is None: away = b
+    if away is not None:
+        log(f"topic gate: every topic on the bench that could be taken holds a stay-away word - the best one goes ({pid(str(away.get('premise') or ''))}); the weekly research fills the bench", "WARN"); yield away
 
 def voice_guard(first_line, episode):
     """AT THE VOICE STEP: once the gate is proven, the first 20 words about to be voiced must be the ones judged and passed for THIS Short (its newest

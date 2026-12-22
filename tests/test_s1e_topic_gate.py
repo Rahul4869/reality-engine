@@ -274,8 +274,8 @@ def test_the_pick_takes_only_what_the_gate_passed_once_it_is_proven(monkeypatch,
     from whatifs import shorts2 as SH
     _bench("your roblox house floods", "the ocean leaves", "the moon falls")
     monkeypatch.setattr(TG, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("an unproven judge is never paid")))
-    assert SH.pick_topic()["premise"] == "your roblox house floods"                                # JOB 34 Z7: never proven - the gate holds nothing, the bench's own order picks
-    assert [r["status"] for r in _words()] == [TG.ADVICE] and SH.pick_topic()["premise"] == "your roblox house floods" and len(_words()) == 1      # its word, once
+    assert SH.pick_topic()["premise"] == "the ocean leaves"                                        # never proven: the model half holds nothing, but a stay-away word does (MOVED BY MENDS 22 Dec 5, ruling K1.4; before: "your roblox house floods")
+    assert [r["status"] for r in _words()] == ["fail"] and SH.pick_topic()["premise"] == "the ocean leaves" and len(_words()) == 1      # its word, once
     _calib("pass"); calls = _model(monkeypatch, score=lambda c: 3 if "moon" in c["first20"] else 7)
     t = SH.pick_topic()
     assert t["premise"] == "the ocean leaves" and len(calls) == TG.RUNS                            # the stay-away topic fell at step 0 (free); the next was judged, topic only
