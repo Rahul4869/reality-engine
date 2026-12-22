@@ -138,5 +138,62 @@ def test_the_head_is_never_cut_into_the_voice_nor_a_short_under_its_floor(tmp_pa
     def v(first, start, total, name):
         p = str(tmp_path / name); sf.write(p, np.zeros(int(total * 24000)), 24000); t = tl_of(first=first, total=total); t["units"][0]["start"] = start; return {"wav": p, "timeline": t, "seconds": total}
     a = BEAT.head(v(0.9, 0.35, 55.0, "a.wav"), 45.0); assert a["beat"]["head_cut_s"] == 0.35 and a["timeline"]["units"][0]["start"] == 0.0      # the line's own sound begins at 0.35 (a breath, a word heard late): never cut
-    b = BEAT.head(v(0.4, 0.35, 45.1, "b.wav"), 45.0); assert "head_cut_s" not in b["beat"] and b["seconds"] == 45.1 and "45" in b["beat"]["why"]      # it would take the Short under its format's floor: a hold it did not have
+    b = BEAT.head(v(0.4, 0.35, 45.1, "b.wav"), 45.0); assert "head_cut_s" not in b["beat"] and b["seconds"] == 45.1 and "45" in b["beat"]["head"]      # it would take the Short under its format's floor: a hold it did not have
     c = BEAT.head(v(0.25, 0.2, 55.0, "c.wav"), 45.0); assert "beat" not in c                                                       # it speaks in time already
+
+
+# ------------------------------------------------------------------ row 7: the first spoken words are on screen from the first frame
+def _ass(tl, pl, tmp_path, name):
+    p = AB.ass(tl, str(tmp_path / name), pl, 1080, 1920); return p, [l for l in open(p, encoding="utf-8").read().splitlines() if l.startswith("Dialogue:") and ",Cap," in l]
+
+def test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves(tmp_path, setting):
+    from tests.test_s1d_captions import _script, _timeline
+    sc = _script(14); tl = _timeline(sc, lead=0.25); pl = AB.plan(sc, tl, "D")
+    setting("SHORT_BEAT_ON", "FALSE"); p0, off = _ass(tl, pl, tmp_path, "off.ass"); setting("SHORT_BEAT_ON", "TRUE"); p1, on = _ass(tl, pl, tmp_path, "on.ass")
+    assert off[0].split(",")[1] == "0:00:00.25" and on[0].split(",")[1] == "0:00:00.00" and on[0].split(",")[2] == off[0].split(",")[2] and on[1:] == off[1:]
+    assert (BEAT.caption_row(p1)["state"], BEAT.caption_row(p0)["state"]) == ("pass", "miss") and "0.25" in BEAT.caption_row(p0)["miss"][0]
+    assert BEAT.caption_row(str(tmp_path / "none.ass"))["state"] == "not measured"
+    # the word being spoken still lights up when it is spoken (the group's clock starts earlier, its words do not)
+    lit = lambda l: [int(x) for x in __import__("re").findall(r"\\t\((\d+),", l)]
+    if lit(off[0]): assert lit(on[0])[0] == lit(off[0])[0] + 250
+    # a form without a pace of its own keeps its captions as they were
+    sc = _script(8); tl = _timeline(sc, lead=0.25); pl = AB.plan(sc, tl, "A"); assert _ass(tl, pl, tmp_path, "a.ass")[1][0].split(",")[1] == "0:00:00.25"
+
+
+# ------------------------------------------------------------------ row 8: one free retake at the voice step
+def _narrated(monkeypatch, tmp_path, secs):
+    """narrate as a stub: takes of secs[False] seconds (gaps held short) and secs[True] seconds (its own gaps), each of the script's own words. Returns the calls."""
+    import numpy as np, soundfile as sf, types
+    calls = []
+    def narrate(text, blend, out, **kw):
+        free = bool(kw.get("gap_free")); calls.append(free); d = secs[free]; os.makedirs(os.path.dirname(out), exist_ok=True); sf.write(out + ".wav", np.zeros(int(d * 24000)), 24000)
+        json.dump(tl_of(words=160, first=0.25, total=d), open(out + "_timeline.json", "w")); return types.SimpleNamespace(wav_path=out + ".wav", timeline_path=out + "_timeline.json", duration=d)
+    monkeypatch.setattr("whatifs.voice.narrate", narrate); return calls
+
+@pytest.mark.parametrize("short,own,calls,kept,why", [
+    (55.0, 60.0, [False], 55.0, ""),                    # 2.91 words a second: in the band, one take as before
+    (50.0, 54.0, [False, True], 54.0, "retake"),        # 3.2: too fast - spoken again with its own gaps (the speech from the voice cache, Rs 0): 2.96
+    (50.0, 70.0, [False, True], 50.0, "no better"),     # the other take is further off (2.29): the first one stands
+    (48.0, 76.0, [False, True], 48.0, "no better"),     # it would leave the format's 45 to 75 s: a hold it did not have
+    (62.0, 66.0, [False], 62.0, "slow")])               # 2.58: too slow - a longer take cannot help, and nothing free makes it faster: on record
+def test_one_free_retake_where_the_words_run_outside_the_band(monkeypatch, tmp_path, setting, short, own, calls, kept, why):
+    setting("SHORT_GAP_MAX_S", core.DEFAULTS["SHORT_GAP_MAX_S"][0])
+    got = _narrated(monkeypatch, tmp_path, {False: short, True: own}); v = _spoken(SC, "SHB8", tmp_path)
+    import soundfile as sf
+    assert got == calls and v["seconds"] == kept == round(sf.info(v["wav"]).duration, 2), (got, v["seconds"], v.get("beat")); said = json.dumps(v.get("beat") or {})
+    assert (why in said) if why else "beat" not in v, said
+
+def test_no_retake_with_the_cell_off(monkeypatch, tmp_path, setting):
+    setting("SHORT_GAP_MAX_S", core.DEFAULTS["SHORT_GAP_MAX_S"][0]); setting("SHORT_BEAT_ON", "FALSE"); got = _narrated(monkeypatch, tmp_path, {False: 50.0, True: 54.0}); assert _spoken(SC, "SHB8O", tmp_path)["seconds"] == 50.0 and got == [False]
+
+
+# ------------------------------------------------------------------ row 9: the last shot is long enough to be seen (code moves the loop's start, nothing is bought)
+@pytest.mark.parametrize("last,off,on_", [("The lamp stays awake.", 1.15, 1.2), ("The lamp never sleeps again in your street.", 1.5, 1.5), ("It stays.", 0.49, 0.49)])
+def test_a_loop_too_short_to_be_seen_starts_a_little_earlier(setting, last, off, on_):
+    from tests.test_s1d_captions import _script, _timeline
+    sc = _script(14); sc["beats"][-1]["line"] = last; tl = _timeline(sc, lead=0.25)
+    def end(): pl = AB.plan(sc, tl, "D"); a, b = pl["shots"][-2:]; assert a["end"] == b["start"] == pl["loop_at"] == pl["scenes"][-1]["end"] and b["src"] == "loop"; return round(pl["seconds"] - pl["loop_at"], 2), pl
+    setting("SHORT_BEAT_ON", "FALSE"); assert end()[0] == off
+    setting("SHORT_BEAT_ON", "TRUE"); s, pl = end(); assert s == on_                                                              # 1.2 where the last scene keeps LAST_SCENE_S; a last scene too short for both stays as it was, on record
+    assert {r["row"]: r["state"] for r in BEAT.plan_rows(pl, None, "D")}["last_shot"] == ("pass" if on_ >= 1.2 else "miss")
+    if on_ == 1.2: setting("SHORT_LOOP_S", "0.8"); assert end()[0] == 0.8                                                          # a loop he set shorter himself stays his

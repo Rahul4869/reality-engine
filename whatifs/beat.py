@@ -15,6 +15,7 @@ TABLE = {
     "words": {"n": 8, "kind": "AIM", "wps": (2.8, 3.1), "retake": (2.7, 3.15)},
     "last_shot": {"n": 9, "kind": "MEND", "last_s": (1.2, 3.8)},                                                                        # AIM inside it: the last frame is the first (the loop)
 }
+LAST_SCENE_S = 0.8               # loop_start: the least the last scene keeps before the loop
 STEP_TOP, STEP_LOW, STEP_OVER, STEP = 1.75, 1.3, 2.2, 0.05      # paced: the lengths a scene's views are tried at - from the top of the row's band down, then the longer ones
 
 
@@ -65,6 +66,13 @@ def plan_rows(pl, tl, fmt):
     return out
 
 
+def loop_start(scene, loop_at, total):
+    """Row 9 on the plan: where the loop starts - earlier than planned (`loop_at`) where it would be shorter than the row's least and the last scene (from second `scene`)
+    keeps LAST_SCENE_S; a loop he set shorter himself (SHORT_LOOP_S) stays his, and a last scene too short for both stays as planned."""
+    least = TABLE["last_shot"]["last_s"][0]; at = round(total - least, 2)
+    return at if total - loop_at < least - 1e-6 <= S("SHORT_LOOP_S", float) and at - scene >= LAST_SCENE_S - 1e-6 else loop_at
+
+
 def first_word(tl):
     """Second of the voice's first word on the real timeline (None: no times)."""
     try: u = ((tl or {}).get("units") or [])[0]; return float(((u.get("words") or [{}])[0]).get("s", u["start"]))
@@ -107,20 +115,46 @@ def paced(shots, fmt, total):
     return best[1]
 
 
+# ------------------------------------------------------------------ row 8 at the voice step: the retake that exists (the take with its own gaps, its speech from the voice cache, Rs 0)
+def retake(vo, again, band_s, ep):
+    """ONE more take where the words a second are over the row's `retake` band: `again()` = the same speech with its own longer gaps. It stands only when it is nearer
+    the row's band and inside the format's seconds (band_s: never a Short the gate would hold for its length); under the band nothing free makes a take faster, and
+    that is on record. Returns (the take that stands, what the record says: {} = inside the band)."""
+    import json
+    def read(x):
+        with open(x.timeline_path, encoding="utf-8") as f: return wps(json.load(f))
+    (lo, hi), (a, b) = TABLE["words"]["retake"], TABLE["words"]["wps"]; w = read(vo)
+    if w is None or lo <= w <= hi: return vo, {}
+    if w < lo: return vo, {"voice": f"{w:g} words a second is slow (under {lo:g}): nothing free makes a take faster"}
+    v2 = again(); w2 = read(v2); off = lambda x: max(0.0, a - x, x - b)
+    ok = w2 is not None and band_s[0] <= float(v2.duration) <= band_s[1] and off(w2) < off(w)
+    log(f"Short {ep}: {w:g} words a second is over {hi:g} - spoken again with its own gaps (Rs 0): {w2 or 0:g} in {float(v2.duration):.1f} s, " + ("kept" if ok else "no better, the first take stands"), "INFO", ep)
+    return (v2, {"voice": f"retake with its own gaps: {w:g} to {w2:g} words a second"}) if ok else (vo, {"voice": f"{w:g} words a second; the retake with its own gaps was no better ({w2 or 0:g} in {float(v2.duration):.1f} s)"})
+
+
 # ------------------------------------------------------------------ row 2 at the voice step (shorts2.voice asks here): the silence before the first word, cut by code
 def head(v, floor_s):
     """THE VOICE'S SILENT HEAD, shorter (Rs 0): the voice job leaves 0.35 s of silence before its first line; it is cut so that the first word is heard at
     shortseat.LEAD_S, and every time of the timeline moves with it. Only silence goes: never past the start of the first line's own sound, and never when it would take
-    the Short under its format's floor (a hold it did not have). Returns v ({wav, timeline, seconds}), with v["beat"] when there was something to do."""
+    the Short under its format's floor (a hold it did not have). Returns v ({wav, timeline, seconds}), what was done or why not added to v["beat"]."""
     from whatifs.org import shortseat as SEAT
     tl = v["timeline"]; at = first_word(tl)
     if at is None: return v
     cut = round(min(at - SEAT.LEAD_S, float(tl["units"][0]["start"])), 3)
     if cut < 0.01: return v
-    if float(v["seconds"]) - cut < floor_s: return dict(v, beat={"why": f"the voice starts at {at:g} s and its silent head was kept: without it the Short is under the {floor_s:g} s of its format"})
+    if float(v["seconds"]) - cut < floor_s: return dict(v, beat={**(v.get("beat") or {}), "head": f"the voice starts at {at:g} s and its silent head was kept: without it the Short is under the {floor_s:g} s of its format"})
     import soundfile as sf
     a, sr = sf.read(v["wav"], dtype="int16"); sf.write(v["wav"], a[int(round(cut * sr)):], sr, subtype="PCM_16")
     def t(x): return round(float(x) - cut, 3)
     units = [dict(u, start=t(u["start"]), end=t(u["end"]), words=[dict(w, s=max(0.0, t(w["s"])), e=max(0.0, t(w["e"]))) for w in u.get("words") or []]) for u in tl["units"]]
     d = round(float(v["seconds"]) - cut, 3)
-    return dict(v, timeline=dict(tl, units=units, duration=d), seconds=d, beat={"head_cut_s": cut})
+    return dict(v, timeline=dict(tl, units=units, duration=d), seconds=d, beat={**(v.get("beat") or {}), "head_cut_s": cut})
+
+
+# ------------------------------------------------------------------ row 7 on the caption file
+def caption_row(path):
+    """Row 7: when the first caption of the burned-in caption file (shortab.ass) comes on screen."""
+    try:
+        with open(path, encoding="utf-8") as f: at = min(sum(float(x) * k for x, k in zip(l.split(",")[1].split(":"), (3600, 60, 1))) for l in f if l.startswith("Dialogue:") and ",Cap," in l)
+    except (OSError, ValueError, IndexError): return _row("first_caption", "no caption was read on the caption file", measured=False)
+    want = TABLE["first_caption"]["at_s"]; return _row("first_caption", f"first caption at {at:.2f} s", [] if at <= want + 0.005 else [f"the first caption comes at {at:.2f} s (on the first frame)"])

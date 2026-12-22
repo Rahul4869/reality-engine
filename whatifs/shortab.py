@@ -271,6 +271,8 @@ def plan(sc, tl, fmt):
     kind_s = LK.clip_s() if fmt == "D" else 0.0      # STAGE 1 D6: a form-D clip is its KIND's own seconds (cell SHORT_CLIP_KIND), never the clip market's
     back = kind_s or (float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S)
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
+    from whatifs import beat as BEAT
+    if BEAT.on(fmt): loop_at = BEAT.loop_start(edges[-1], loop_at, total)      # THE BEAT SHEET (22 Dec 2026): a last shot too short to be seen starts a little earlier
     rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at, i) for i in range(len(edges))]      # (start, end, its beat)
     if kind_s and rows and rows[0][1] - rows[0][0] > kind_s * SEAT.STRETCH_MAX + 1e-6:      # JOB 30 E5: A CLIP IS NEVER SLOWED PAST STRETCH_MAX - a first line longer than its clip may cover takes a SECOND shot instead (the clip at its own speed, then a new picture of the same scene)
         a0, e0, _ = rows[0]; cut = round(a0 + kind_s, 2); rows[:1] = [(a0, cut, 0), (cut, e0, 0)]
@@ -837,7 +839,10 @@ def ass(tl, path, pl, W, H):
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
     fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
+    from whatifs import beat as BEAT
+    early = BEAT.on(pl.get("format"))                              # THE BEAT SHEET (22 Dec 2026): the first spoken words stand on the very first frame
     for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
+        if early: a, early = 0.0, False
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
