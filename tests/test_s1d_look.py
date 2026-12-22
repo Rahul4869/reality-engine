@@ -148,8 +148,9 @@ def test_a_shot_showing_the_figure_is_never_bought_plain(monkeypatch, tmp_path, 
     for words in ("the man on the road", "a road and his shadow", "you at the kerb", "two people far away", "a small figure on the hill", "A WOMAN at a window"):
         assert LK.shows_figure({"picture": words, "figure": False}), words                          # marked figure-free, but its words name a person: a figure shot
     setting("SHORT_PLAIN_KIND", "pic_plain"); setting("SHORT_PICTURE_MEND_ON", "TRUE")
-    looked = {}
+    looked = {}; from whatifs.fakes import fake_reply
     def eye(system, prompt, images, episode=None):                                                  # the picture check refuses the second scene's and the fifth scene's first picture
+        if "pictures made for ONE short vertical video" in prompt: return json.loads(fake_reply("vision", prompt))      # MOVED BY MEND 2: this stand-in raised on the look over all of them; without its answer no clip is bought any more
         k = next(i for i, b in enumerate(SC["beats"]) if " ".join(b["picture"].split()) in prompt); looked[k] = looked.get(k, 0) + 1
         return {"shows": True, "clean": not (k in (1, 4) and looked[k] == 1), "why": "misspelt lettering on a sign"}
     bought, shots, sheet, err = _make(tmp_path, monkeypatch, setting, "SHD5C", eye=eye); assert err is None, err

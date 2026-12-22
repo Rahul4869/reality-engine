@@ -272,26 +272,29 @@ def test_j4_a_remade_still_the_picture_eye_fails_is_set_aside_and_the_one_that_p
     assert ("INFO", f"Short {ep}: its {len(_own(pl))} pictures looked at together before any clip - failed on one style; made again: picture 3 (set aside: the picture eye did not pass it - the one that passed is kept)") in lines, [l for l in lines if "together" in l[1]]
 
 @pytest.mark.parametrize("bad", ["none", "unreadable", "raises", "no picture named"])
-def test_j4_a_look_that_cannot_be_read_or_names_no_picture_never_stops_the_short(tmp_path, monkeypatch, setting, bad):
-    ep = "SHJ4D"
+def test_j4_a_look_that_names_no_picture_stops_nothing_and_one_without_an_answer_is_asked_once_more(tmp_path, monkeypatch, setting, bad):
+    """MOVED BY MEND 2 (the read of pull request 56): a look without an answer bought every clip of a Short the film judge never passes; now it is asked once
+    more and, still without one, the Short stops before its clips. An answer that names no picture stops nothing, as before."""
+    ep = "SHJ4D"; void = bad != "no picture named"
     def look(n):
         if bad == "raises": raise RuntimeError("timed out")
         return {"none": None, "unreadable": {"answers": {"figure": "perhaps"}}, "no picture named": {"answers": _yes(light="no", depth="no", alive="no"), "remake": [{"n": 99, "key": "light", "show": SHOW}]}}[bad]      # MOVED BY DESK B1b: the look bar's points (it was the figure: that no now stops the Short)
-    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look)
-    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}" for i in _own(pl)] and [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev      # nothing made again, every clip bought
-    assert [e[0] for e in ev].count("look") == 1, ev                                                                                             # asked once, never again
+    ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look, ends=SH.StillsHeld if void else None)
+    assert [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{i}" for i in _own(pl)] and [e[1] for e in ev if e[0] == "clip"] == ([] if void else _kling(pl)), ev      # nothing made again; every clip bought, or none
+    assert [e[0] for e in ev].count("look") == (2 if void else 1), ev                                                                            # an answer is never asked for again; none: once more, never a third time
 
 @pytest.mark.parametrize("why", ["on", "cell", "door"])
 def test_j4_the_look_stands_behind_its_cell_and_the_picture_money_door(tmp_path, monkeypatch, setting, why):
     ep = "SHJ4E"
-    ev, pl, lines, asked = _stills(tmp_path, monkeypatch, setting, ep, cell="FALSE" if why == "cell" else "TRUE", door=(False, "Rs 0 left") if why == "door" else None)
+    ev, pl, lines, asked = _stills(tmp_path, monkeypatch, setting, ep, cell="FALSE" if why == "cell" else "TRUE", door=(False, "Rs 0 left") if why == "door" else None, ends=SH.StillsHeld if why == "door" else None)
     n = len(_own(pl)); u = SH.S("USD_INR", float); sw, sh = SH._still_size()
     look = (SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u; pic = MD.still_usd(sw, sh) * u
     eyes = n * ((1 + SH.PICTURE_FIX_TRIES + SH.PICTURE_LAST_TRIES) * look + (SH.PICTURE_FIX_TRIES + SH.PICTURE_LAST_TRIES) * pic)      # STAGE 1B item 3: + the last simple try
     whole = SH.STILLS_LOOKS * (n * SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + SH.STILLS_LOOK_MOST * (pic + look)
-    assert [e[0] for e in ev].count("look") == (why == "on"), ev                                   # the cell FALSE or the door shut: no look, make() as before
+    assert [e[0] for e in ev].count("look") == (why == "on"), ev                                   # the cell FALSE or the door shut: no look
+    if why == "door": one = asked.pop(); assert abs(one - (n * SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u) < 1e-6, one      # MOVED BY MEND 2: a shut door is asked for that ONE look too; refused = the Short stops before its clips
     assert len(asked) == 1 and abs(asked[0] - (eyes + (0 if why == "cell" else whole))) < 1e-6, (asked, eyes, whole)      # the door is asked ONCE, for the worst case with the look and its re-makes | MOVED BY DESK B1b: + the second look after them (STILLS_LOOKS = 2)
-    assert [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev
+    assert [e[1] for e in ev if e[0] == "clip"] == ([] if why == "door" else _kling(pl)), ev
 
 def test_j4_a_file_mend_shows_the_look_every_picture_and_makes_again_only_a_picture_of_its_own(tmp_path, monkeypatch, setting):
     ep = "SHJ4F"; k = {}

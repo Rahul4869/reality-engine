@@ -1510,22 +1510,43 @@ def _stills_look(shown, wd, ep, head):
     from whatifs.core import cost_mark
     left = time_left_min()
     if left is not None and left < PICTURE_EYE_LEFT_MIN:
-        log(f"Short {ep}: {left:.0f} minutes of the job are left (a look needs {PICTURE_EYE_LEFT_MIN}) - its pictures are not looked at together; the make goes on", "WARN", ep)
+        log(f"Short {ep}: {left:.0f} minutes of the job are left (a look needs {PICTURE_EYE_LEFT_MIN}) - its pictures are not looked at together", "WARN", ep)
         return None, "the job's clock: the pictures were not looked at together"
     with cost_mark(PICTURE_MEND): r = _stills_eye([os.path.join(wd, f"f{i}.png") for i in shown], ep)
     if r == PICTURE_SLOW:
-        log(f"Short {ep}: the look over all its pictures did not answer in {PICTURE_LOOK_S} s - they are kept as made; the make goes on", "WARN", ep)
+        log(f"Short {ep}: the look over all its pictures did not answer in {PICTURE_LOOK_S} s - they are kept as made", "WARN", ep)
         return None, f"the look did not answer in {PICTURE_LOOK_S} s"
     v = stills_verdict(r, len(shown))
     if v is None: log(head + "the answer could not be read: they are kept as made", "WARN", ep)
     return v, ""
+
+STILLS_VOID_SAYS = (("the job's clock", "too little of the job's time was left to check all its pictures together"),
+                    ("the month's money", "the month's money did not allow the check of all its pictures together"))      # MEND 2: why a Short with no answer stopped, as he reads it (any other why: the look was asked again and gave none)
+
+def _stills_once_more(shown, wd, ep, head, eye):
+    """MEND 2 (desk, 22 Dec; the read of pull request 56): the look over all the pictures gave NO answer (slow, unreadable, failed), or the eye was closed
+    before it could be asked. The film judge never passes a Short without that answer (filmjudge.film_verdict: void, and judgejob.open_films skips it), so
+    its clips would be paid and the film lost for certain: the SAME look is asked ONCE more now, through a money door of its own (one look). Returns
+    _stills_look's pair; (None, why) = still no answer: make() stops there as on a no. Asked at most once after each look, never again later (`relook`
+    asks the FINISHED film's looks, a Short stopped here has none)."""
+    from whatifs import governor as G, push as PU
+    left = time_left_min()
+    if left is not None and left < PICTURE_EYE_LEFT_MIN: return None, "the job's clock: the pictures were not looked at together"      # no look fits the job any more (PICTURE CLOCK 15 Dec): the money door is not asked
+    est = (len(shown) * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)      # one look over all of them, as _picture_door prices it
+    ok, no = G.extras_allowed(est, kind=PU.kind(ep)) if eye.get("brk") else _budget_ok(est)
+    if not ok:
+        log(f"Short {ep}: the look over all its pictures is not asked: the month's money refused Rs {est:.2f} ({no})", "WARN", ep)
+        return None, "the month's money refused the look over all the pictures"
+    log(head + "asked once more: a Short without this answer is never passed", "INFO", ep)
+    return _stills_look(shown, wd, ep, head)
 
 def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
     """STAGE 1B J4/J5: between the stills pass and the clips pass of make() - ONE look over every picture still of the Short together (_stills_eye),
     judged by code (stills_verdict). Below the bar, only the pictures it names are made again, once each, at a picture's price (seed <the picture's
     own>|look; at the END of its words what to draw: the point's fixed words, then the judge's "show" - never a fault's own words). A re-made picture
     takes its place only when the picture eye passes it (frame 1: and its light is over the floor); else the picture that passed is put back. A look
-    that could not look (unreadable, slow, out of time) stops nothing: the pictures are kept as made, the answer is void.
+    that could not look (unreadable, slow) is asked once more (MEND 2: _stills_once_more); still none: the answer is void and make() stops on it. An eye
+    closed before this look (its money door, the clock, a slow look), or that read no picture at all: the look alone is asked, nothing is made again.
     DESK B1b (22 Dec): once a new picture took its place, the set is looked at ONCE more, at the same bar, and THAT is the Short's stills answer (`first` =
     what the first look said no to) - never the first look's word on pictures that are gone. An unchanged set is never asked again. make() stops on a no.
     own = {shot index: {img, words, still, seed}} of the pictures THIS make made (a file mend: the kept shots' clips are paid - shown, never made
@@ -1536,9 +1557,11 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
     from whatifs.org import look as LOOK
     shown = [s["i"] for s in shots if s.get("src") not in ("loop", "same") and (s["i"] in own or s.get("src") == "picture" or not s["i"]) and os.path.isfile(os.path.join(wd, f"f{s['i']}.png"))]
     if len(shown) < 2: eye["stills"] = dict(stills_answer({"noes": [], "inserts": []}), why="one picture: no set to differ"); return 0, set()      # one picture is no set (JOB 45: one figure, one style by itself)
-    if not set(own) - set(eye.get("unread", ())): eye["stills"] = stills_answer(None, "no picture of this make was read by the picture eye"); return 0, set()      # pictures nobody read get no clip (T7): nothing to guard
     head = f"Short {ep}: its {len(shown)} pictures looked at together before any clip - "
+    if not eye["open"] or not set(own) - set(eye.get("unread", ())):      # MEND 2: pictures nobody read get no clip (T7), but the film judge asks for this answer all the same
+        v, why = _stills_once_more(shown, wd, ep, head, eye); eye["stills"] = stills_answer(v, why); return 0, set()
     v, why = _stills_look(shown, wd, ep, head)
+    if v is None: v, why = _stills_once_more(shown, wd, ep, head, eye)
     eye["stills"] = stills_answer(v, why)      # JOB 45 item 1: the same figure / one style, as answered
     if v is None: return 0, set()
     eye["set"] = {"ok": v["ok"], "noes": v["noes"]}
@@ -1568,6 +1591,7 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
     if new:                                                                            # DESK B1b: the pictures changed - the answer on record is the one given on them
         head = f"Short {ep}: its {len(shown)} pictures looked at together once more, {len(new)} of them new - "; first = eye["stills"]["noes"]
         v, why = _stills_look(shown, wd, ep, head)
+        if v is None: v, why = _stills_once_more(shown, wd, ep, head, eye)      # MEND 2: the same rule for the second look
         eye["stills"] = dict(stills_answer(v, why), first=first, remade=sorted(new))
         if v is not None: log(head + ("they pass as one set" if v["ok"] else f"still a no on {words(v)}"), "INFO", ep)
     return n, new
@@ -1582,7 +1606,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     the captions are made again by code. None = the whole Short as before.
     STAGE 1B J4/J5: two passes - first EVERY picture the Short buys (frame 1's light, the picture eye), then ONE look over all of them together
     (_stills_mend, cell SHORT_STILLS_LOOK_ON), and only then the clips: no clip is bought before its Short's pictures were judged.
-    DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought."""
+    DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought. MEND 2: so does a
+    look that gave no answer, asked once more - the film judge would never pass the Short (with SHORT_STILLS_LOOK_ON FALSE nobody asks: as before)."""
     from whatifs import specials as SP, media as MD, looks as LK
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
@@ -1612,12 +1637,17 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
             if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
         own[s["i"]] = {"img": img, "words": pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
-    if own and eye and eye["open"] and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once
+    if own and eye and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once | MEND 2: a closed eye too (_stills_once_more: its own door)
+        eye.setdefault("brk", bool(brk))
         n, new = _stills_mend(sc, shots, own, wd, ep, sw, sh, eye); pics += n
         if 0 in new and first: first = dict(_first_light(own[0]["img"]), **({"remade": True} if first.get("remade") else {}))      # frame 1's light read again on the picture its clip is bought from
     if own:
         a = _stills_record(ep, eye, redo)          # JOB 45 item 1: the same figure / one style answer (pass / fail / void) on the Short's record - the door reads it (filmjudge.film_verdict)
-        if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it (a void answer goes on, as before)
+        if a["answer"] == "void" and eye and S("SHORT_STILLS_LOOK_ON", bool):      # MEND 2: no answer, asked once more - the film judge would wait on it until the Short is lost: stopped here as on a no, its place owed
+            step(ep, "stills", "h")
+            raise StillsHeld(f"pictures not looked at together ({a['why']}): held before its clips were bought",
+                             next((said for k, said in STILLS_VOID_SAYS if a["why"].startswith(k)), "the check of all its pictures together gave no answer, even when it was asked once more"))
+        if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it
             step(ep, "stills", "h")                # STAGE 1B J8
             raise StillsHeld(f"pictures not one set ({' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
                              "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k in a["noes"]) + (", even after some of them were drawn again" if a.get("remade") else ""))

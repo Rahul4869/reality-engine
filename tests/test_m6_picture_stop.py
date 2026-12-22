@@ -76,7 +76,8 @@ def test_a_picture_never_read_becomes_a_still_moved_by_code(tmp_path, monkeypatc
 @pytest.mark.parametrize("why", ["time", "slow"])
 def test_an_eye_closed_for_time_or_slowness_turns_the_rest_to_stills(tmp_path, monkeypatch, setting, why):
     """DH: once the eye is closed (too little of the job's time, or a look too slow), every later picture is not read: each is a still moved by
-    code, no clip is bought on it; the Short is made, not lost."""
+    code, no clip is bought on it; the Short is made, not lost. MOVED BY MEND 2: when the job's time has run out for the one look over all the pictures
+    too, the film judge can never pass the Short - it stops there, nothing bought and nothing moved by code, its place owed."""
     import threading, time
     ep = "SHM6E" + why[0].upper(); stills = _stills(monkeypatch); slow = []
     if why == "time": _clock(monkeypatch, 24)
@@ -84,6 +85,9 @@ def test_an_eye_closed_for_time_or_slowness_turns_the_rest_to_stills(tmp_path, m
     def answer(i, n, mk):
         if why == "slow" and i == 0 and n == 1: slow.append(threading.current_thread()); time.sleep(1.5)
         return FINE
+    if why == "time":
+        ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=answer, ends=SH.StillsHeld)
+        assert not [e for e in ev if e[0] in ("eye", "clip")] and stills == [], (ev, stills); return
     try: ev, made, lines, m = _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
     finally:
         for t in slow:
