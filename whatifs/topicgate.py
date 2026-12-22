@@ -375,12 +375,13 @@ def _write(status, marks, pairs, rupees, why=""):
     row = {"ts": iso(), "episode_id": CALIB_ID, "stage": STAGE, "feature": CALIBRATED, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
 
-def _tell(row, was_proven):
+def _tell(row, was_proven, held=None):
     """His one line, true at that moment: what the check found and what it changes now."""
     ev = _ev(row); m = ev.get("marks") or {}
     if row["status"] == "pass":
         text = (f"The topic gate was checked and passed: it put the hit above its flop in {m.get('pairs')} title pairs (the code rules alone: {m.get('code_pairs')}). "
                 "From now on every topic and every first line is judged before its voice is paid.")
+        if held is not None and held["status"] != "pass": text = text.replace("every topic and every first line is", "every first line is") + f" It did not pass on ten new pairs ({_ev(held).get('pairs')}), so a topic is still chosen beside a live hit of others."
     elif was_proven: text = f"The topic gate was checked and did not pass: {ev.get('why')}. No Short or long video is made until it does."
     else: text = f"The topic gate was checked and did not pass: {ev.get('why')}. It is not in force: until it passes it holds no topic and passes none, it only notes what it would say."
     try:
@@ -433,7 +434,11 @@ def calibrate(now=None, fetch=None):
            or ("" if above > code else f"it ranks no more pairs right than the code score alone ({above} against {code})")
            or ("" if agree >= BAR["agree"] * len(cards) else f"its two runs agree on {marks['agree']} cards, under 9 in 10"))
     log(f"topic gate: the proving run {'passed' if not why else 'did not pass'}: {json.dumps(marks, sort_keys=True)}", "INFO" if not why else "WARN")
-    return _tell(_write("fail" if why else "pass", marks, pairs, spent, why), was)
+    row = _write("fail" if why else "pass", marks, pairs, spent, why); held = None
+    if not why and S("TOPIC_ROAD_ON", bool) and S("TOPIC_HELDOUT_MIN", int) > 0:          # list 2, row 4 (23 Dec 2026): ten pairs it was never fitted on, a mark and a row of their own; this row and version() stay
+        from whatifs import topicroad as ROAD
+        held = ROAD.heldout(most - spent)[0]
+    return _tell(row, was, held)
 
 
 if __name__ == "__main__":      # python -m whatifs.topicgate calibrate
