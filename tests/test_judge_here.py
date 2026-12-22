@@ -14,9 +14,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = lambda n: dt.timedelta(hours=n)
 
 
+_FILM = []          # made once a process: a test file asks for no `tmp_path_factory` (test_v12_floor holds every file to what the proof's serial runner gives)
+
 @pytest.fixture(scope="module")
-def film(tmp_path_factory):
-    return make_film(tmp_path_factory.mktemp("film") / "good.mp4", 60, shot=1.6)
+def film():
+    if not _FILM:
+        import pathlib
+        from tests.conftest import _TMP
+        d = pathlib.Path(_TMP) / "judge_here"; d.mkdir(parents=True, exist_ok=True); _FILM.append(make_film(d / "good.mp4", 60, shot=1.6))
+    return _FILM[0]
 
 
 def _no_ffmpeg(monkeypatch, tmp_path):
@@ -176,10 +182,12 @@ def test_with_the_hd_gate_on_the_tick_opens_the_private_short_from_the_stored_ve
     assert vid and PUB.yt_read(vid)["privacy"] == "private" and HG.row(vid)["state"] == HG.WAITING and PD.sent_digest("SHJHD") == cut
     real = HG.go_public
     def bare(*a, **k):                                                                              # the opening itself: the film is not there, nobody looks, nothing is measured
-        with monkeypatch.context() as m:
+        m = pytest.MonkeyPatch()
+        try:
             for mod, name in ((REL, "master"), (REL, "sha"), (FJ, "film_verdict"), (FJ, "measures")):
                 m.setattr(mod, name, lambda *_a, _n=name, **_k: pytest.fail(f"the opening of a private Short asked for {_n}"))
             return real(*a, **k)
+        finally: m.undo()
     monkeypatch.setattr(HG, "go_public", bare)
     monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {})                                             # now it does
     PD.record("SHJHD", "fail", {}, cut); MG.tick(); assert PUB.yt_read(vid)["privacy"] == "private" and HG.row(vid)["state"] == HG.WAITING
