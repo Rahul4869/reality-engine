@@ -3173,6 +3173,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
         wait = S("SHORT_EYE_WAIT_H", float) if (reviewed >= S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye())) else None      # JOB 54 item 2: under his eye the first ones wait SHORT_EYE_WAIT_H like the rest (was 72 h); his Approve card (eye off) as before
         if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
+        st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
     elif REL.on():
