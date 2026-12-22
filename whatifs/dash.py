@@ -1198,20 +1198,26 @@ def github_state(r):
     longer keeps it EMPTY (the once-a-month rule for the messages themselves stays in machine_time)."""
     try: waiting = bool(json.loads(S("MACHINE_HELD_BUILDS") or "[]"))
     except Exception: waiting = False
-    if r["left"] <= 0 or waiting: return "EMPTY"
-    return "LOW" if r["left"] < float(r.get("reserve") or 0.0) else "OK"
+    if waiting: return "EMPTY"
+    wall = r.get("wall"); return balance_word(r["left"], (wall - _ist_today()).days if wall else None, r["left"] < float(r.get("reserve") or 0.0))
+
+def balance_word(v, days, low=False):
+    """MONEY SCREEN C2 (help desk 3, 22 Dec): THE ONE RULE for a balance's word - his page, the top-up mail and WhatsApp's money lines read it here.
+    Nothing left: EMPTY; under the service's own low line, or "enough until" today, past or within REFILL_WARN_DAYS: LOW; else OK. None = not told."""
+    if v is None: return "UNTRACKED"
+    return "EMPTY" if v <= 0 else "LOW" if low or (days is not None and int(days) <= S("REFILL_WARN_DAYS", int)) else "OK"
+
+def google_word(left, days): return balance_word(left, days, left is not None and left < S("GEMINI_LOW_USD", float))
 
 def _balance_rows():
     from whatifs import governor as G, manage as MG
-    fx = S("USD_INR", float) or 117.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
+    fx = S("USD_INR", float) or 117.0; auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
     def row(k, v, days, state, src, note=""):
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
                 "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note}
-    def state(v, low):
-        if v is None: return "UNTRACKED"
-        return "EMPTY" if v <= 0 else "LOW" if low else "OK"
+    ours = lambda k: f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
     out = []
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
         from whatifs.org import finance as FIN
@@ -1221,11 +1227,12 @@ def _balance_rows():
                            "Tap I have recharged and " + FUND_WORDS.format(whose=f"{RECHARGE[k][0]}'s") + ".")); continue
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
-        st = "OK" if auto and bal > 0 else state(bal, days <= warn)
+        if auto and bal > 0: days = None                      # the provider tops it up itself: no day it runs out, so never LOW
+        st = balance_word(bal, days)
         out.append(row(k, bal, days, st, (f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else ""))
-                       if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet"))      # REVIEW1 A2: never a shipped default beside the line
-    left = G.gemini_left_usd()
-    out.insert(1, row("google", left, MG._pace_days("google", left), state(left, left is not None and left < S("GEMINI_LOW_USD", float)), "the recharges recorded for Google, minus its spending in Cost_Log"))
+                       if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet", ours(k)))      # REVIEW1 A2: never a shipped default beside the line
+    left = G.gemini_left_usd(); days = MG._pace_days("google", left)
+    out.insert(1, row("google", left, days, google_word(left, days), "the recharges recorded for Google, minus its spending in Cost_Log", "" if left is None else ours("google")))
     try:
         from whatifs import machine_time as MT
         r = MT.shown()                                                                  # MONEY SCREEN: GitHub's own bill where it was read, else the count
@@ -1250,14 +1257,16 @@ def _keys():
 def _balances():
     rows = _section(_balance_rows); rows = rows if isinstance(rows, list) else []
     due = sorted([b for b in rows if b["state"] in ("LOW", "EMPTY")], key=lambda b: (b["state"] != "EMPTY", b["until"] or "9999"))
-    rem = None
+    rem = None; tail = lambda b: "has run out, recharge it now" if b["state"] == "EMPTY" else f"recharge by {_dword(b['until'])}" if b["until"] else "runs low, recharge it"
     if due:
         b = due[0]
         rem = {"id": b["id"], "state": b["state"], "by": b["until"],
                "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
     ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
     from whatifs import costguard as CG
-    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem, "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
+    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+            "reminders": [{"id": b["id"], "state": b["state"], "by": b["until"], "text": f"{b['name']} ({b['what']}): {tail(b)}"} for b in due],      # MONEY SCREEN C3: every one that runs low, the soonest first
+            "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
             "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
             "keys": _section(_keys)}
 
