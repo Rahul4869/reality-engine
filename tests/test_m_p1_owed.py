@@ -163,5 +163,5 @@ def test_the_split_never_cuts_the_count(his_plan, monkeypatch):
 def test_room_for_one_reads_the_months_count(his_plan, monkeypatch):
     """The month's count while the push runs is 18, not SHORTS_PER_MONTH's 12: a 13th Short has room."""
     _december_of(12)
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, ""))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))      # desk A3: the stand-in takes the run's day
     assert SH.room_for_one(T("2026-12-20 12:00")) is True
