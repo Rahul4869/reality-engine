@@ -200,6 +200,9 @@ ROUTES = {
     "features": ("sonnet", "edit"),      # v12 V4c step 16 (item 154): the week's one classification of what changed on a platform page (facts_watch.classify)
     "council_draft_gemini": ("board_g", "creative"), "council_draft_claude": ("board_c", "creative"),      # v12 B6b: the Council's two drafters - the Board's own chains (strong, one family each, no cheap fall-back)
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
+    "win_duel": ("board_c", "chore"), "win_fault": ("board_c", "judge"),      # BATTLE B1-B3: which of two cards had the views (the strong chain of one family at low effort: many small questions - its exam decides whether it may choose at all); the one named fault of a card
+    "win_words": ("haiku", "chore"),      # BATTLE B1: what a public thumbnail shows, in one sentence (mechanical, no taste)
+    "win_topics": ("opus", "creative"), "win_openings": ("opus", "creative"), "win_follow": ("opus", "creative"), "win_facts": ("sonnet", "edit"),      # BATTLE B2-B4: the credit's writers, and the facts of a topic with their sources (web search)
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
 }
 SAVER_MEDIUM = ("scout", "showrunner", "bible", "premise_judge", "memo", "objections", "director", "director_read", "hooks", "packager", "immersion")
@@ -842,7 +845,11 @@ def _wide_door(episode, batch=False):
     lanes are on, a credit line is open and he has confirmed his true zero; and it is always direct (a batch is refused). True = a credit-only call."""
     from whatifs.org import finance as FIN
     if not str(episode or "").startswith(FIN.WIDE_PREFIX): return False
-    why = FIN.wide_why()
+    from whatifs import win as WIN
+    if WIN.mine(episode):                                                      # BATTLE B0: this work has its own door and stops (a run started by hand); asked before every call
+        try: WIN.check(episode)
+        except WIN.Shut as e: raise LaneClosed(f"the credit's work is stopped: {e}") from e
+    why = "" if WIN.mine(episode) else FIN.wide_why()
     if why: raise LaneClosed("the credit's wide lanes are closed: " + why)
     if batch: raise LaneClosed("a credit-only call is always direct: ask, never ask_batch")
     return True
@@ -851,7 +858,8 @@ def chain_for(role, episode=None):
     """v12 V4c (step 2): the models `ask` walks for a role - its chain as today, and for a credit-only call (id starts CRD) only its Claude models."""
     from whatifs.org import finance as FIN
     chain = list(CHAINS[route(role)[0]]); wide = str(episode or "").startswith(FIN.WIDE_PREFIX)
-    return [m for m in chain if m[0] == "c"] if wide else chain
+    from whatifs import win as WIN
+    return [m for m in chain if m[0] == "c"] if wide and not WIN.google(episode) else chain      # BATTLE B0: a run with a Google stop of its own above 0 may ask Google's judges
 
 def starts_on_claude(chain):
     """v12 V4c (step 3, K4): True when the chain (a key of CHAINS, or a list of (provider, model)) starts on a Claude model - the only chains an exam may examine."""
@@ -963,11 +971,14 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 time.sleep(3 + 5 * attempt)
             except Exception as e:
                 last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
-                from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
+                from whatifs import steward as STW, win as WIN
+                if WIN.mine(episode): WIN.heard(e); _wide_door(episode)         # BATTLE B0: the credit's work ends at once and cleanly at the provider's limit; no card
+                else: STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
                 if _refusal(prov, e, r): break                         # JOB 19 (12, F6): not asked again, no wait
                 time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
+    if wide: _wide_door(episode)                                                     # BATTLE B0: the run was stopped by what the provider said - its own reason goes on
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")
 
@@ -1087,6 +1098,40 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     for role in roles:
         try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode))
         except Exception as e: log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
+    return None
+
+_BY_BYTES = [False]          # BATTLE B1: the address of a public picture was refused once - from then on its bytes are sent (held in memory for the call, never written)
+
+def ask_pictures(role, system, prompt, urls, max_tokens=200, episode=None):
+    """BATTLE B1: ONE question to the Claude models of `role` about public pictures given by their ADDRESS ([(label, url)], shown before the prompt in that order). Parsed JSON, or
+    None when no model gave an answer that can be read. The doors are ask's: LaneClosed when this work's door is shut; nothing above the month's cap."""
+    wide = _wide_door(episode); task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task); _CALL.last = {}
+    if FAKE:
+        from whatifs.fakes import fake_reply
+        simulate_claude(CHAINS[chain_key][0][1], system, prompt, max_tokens, False, effort_for(task, ecls), episode)
+        return parse_json(fake_reply(role, prompt))
+    from whatifs.governor import monthly_cap_reached
+    if monthly_cap_reached(maintenance=False): raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
+    def pic(u):
+        if not _BY_BYTES[0]: return {"type": "image", "source": {"type": "url", "url": u}}
+        import base64
+        r = requests.get(u, timeout=30); r.raise_for_status()
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(r.content).decode()}}
+    for prov, r in [m for m in chain_for(role, episode) if m[0] == "c"]:
+        for attempt in range(3):
+            if _held(prov, r): break
+            try:
+                blocks = [b for lab, u in urls for b in ({"type": "text", "text": f"{lab}:"}, pic(u))] + [{"type": "text", "text": prompt}]
+                return parse_json(_claude(r, system, prompt, max_tokens, None, False, episode, effort_for(task, ecls), task=task, content=blocks))
+            except (Declined, Truncated, ValueError) as e: log(f"{task} via {r}: {type(e).__name__} - the next model", "WARN", episode); break
+            except Exception as e:
+                log(f"{task} via {r} failed: {e}", "WARN", episode)
+                if not _BY_BYTES[0] and re.search(r"\b400\b", str(e)) and re.search(r"url|image|robots|download", str(e), re.I): _BY_BYTES[0] = True; continue
+                if wide:
+                    from whatifs import win as WIN
+                    WIN.heard(e); _wide_door(episode)
+                if _refusal(prov, e, r): break
+                time.sleep(3 + 5 * attempt)
     return None
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"

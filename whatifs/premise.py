@@ -162,12 +162,17 @@ def _age_days(ts):
     t = parse_iso(str(ts or ""))
     return (now_utc() - t).days if t else 0
 
+def _keeps_days(r):
+    """BATTLE B2: how long a bench premise stays usable: one that win.py wrote as hanging on no date and no trend PREMISE_BENCH_UNDATED_DAYS, every other as before."""
+    from whatifs import win as WIN
+    return max(S("PREMISE_BENCH_MAX_AGE_DAYS", int), S("PREMISE_BENCH_UNDATED_DAYS", int) if WIN.prep(r).get("undated") else 0)
+
 def bench_rows(mark_stale=True):
     """READY bench rows, best first. Rows older than PREMISE_BENCH_MAX_AGE_DAYS are marked STALE (never used)."""
     st = store(); out = []
     for r in safe_rows("Premise_Bench"):
         if str(r.get("status")) != "READY": continue
-        if _age_days(r.get("added")) > S("PREMISE_BENCH_MAX_AGE_DAYS", int) and r.get("src") != "owner":      # PART O O1: his own topic waits for its Short, never stale
+        if _age_days(r.get("added")) > _keeps_days(r) and r.get("src") != "owner":      # PART O O1: his own topic waits for its Short, never stale
             if mark_stale:
                 try: st.update("Premise_Bench", "bench_id", r["bench_id"], {"status": "STALE"})
                 except Exception: pass
@@ -179,7 +184,8 @@ def bench_rows(mark_stale=True):
     try:                                                                   # SEED (12 Dec): a seed's rank is a prior on its judged score until our own Shorts have results
         from whatifs import seedbook as SEED; pr = SEED.priors(out)
     except Exception as e: log(f"seed prior not read: {scrub(e)[:120]}", "WARN"); pr = {}
-    return sorted(out, key=lambda r: -(num(r.get("combined")) + pr.get(r.get("bench_id"), 0.0)))
+    from whatifs import win as WIN                                         # BATTLE B2: the places won in the duels come first, in their order
+    return sorted(out, key=lambda r: (WIN.rank(r) or 10 ** 6, -(num(r.get("combined")) + pr.get(r.get("bench_id"), 0.0))))
 
 def _demand_by_id():
     return {str(r.get("video_id")): r for r in safe_rows("Demand_Signals") if r.get("video_id")}

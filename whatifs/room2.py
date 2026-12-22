@@ -37,6 +37,7 @@ def jury(items, rubric, context, episode, stage, judges=JURY, orders=None):
     n = len(items)
     if n <= 1: return 0, {"scores": [1.0] * n, "judges": []}
     orders = orders or max(1, S("JURY_ORDERINGS", int))
+    from whatifs import win as WIN; judges = WIN.judges(judges, episode)      # BATTLE B4: a credit-only script has no Google judge (its own Google stop is 0): the same Claude model is not asked three times
     score = [0.0] * n; notes = {}; rows = []; per = []
     for role, name in judges:
         for o in range(orders):

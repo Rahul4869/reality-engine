@@ -302,7 +302,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
 | preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
 | repair.yml | Repair Bot | - | workflow_run | - |
-| research.yml | Research Brief | - | workflow_dispatch | research |
+| research.yml | Research Brief | - | workflow_dispatch | research, win |
 | restore.yml | Restore code | - | workflow_dispatch, push | - |
 | sample.yml | Sample | - | workflow_dispatch | - |
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
@@ -378,7 +378,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
-| Premise_Bench | 17 | bench_id, added, status, premise, headline, family ... |  |
+| Premise_Bench | 18 | bench_id, added, status, premise, headline, family ... |  |
 | Demand_Signals | 9 | ts, video_id, title, channel, views, channel_median ... |  |
 | Packaging_Tests | 15 | episode_id, yt_id, variant, title, thumb_text, thumb_file ... |  |
 | Comment_Queue | 11 | ts, episode_id, comment_id, author, kind, text ... |  |
@@ -439,6 +439,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Cards | 11 | card, version, ts, by, expert_move, raw_material ... |  |
 | Replays | 9 | ts, card, case, a, b, a_value ... |  |
 | Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
+| Win_Rows | 9 | ts, id, part, state, rank, premise ... |  |
 
 ## 9. Modules
 | module | purpose |
@@ -588,6 +589,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/win.py | The work the free Claude credit does before it ends: the door with its own stops, the rows it keeps, and what the live run takes from them by itself. |
+| whatifs/winparts.py | What the free Claude credit makes in its runs: the picker's exam, topics, openings, scripts and follow-ups - each goes on where the last run stopped. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
 | whatifs/org/__init__.py | The Organisation: the departments and work stages every org module shares (Knowledge Palace now; memos, runner and registry build on these). |
 | whatifs/org/appetite.py | The appetite engine (B3, items 141 and 148 to 150): every hour of a long video's first 48 it is read - views, likes, comments and the authors who ask for more - one row a video and hour. |
@@ -776,7 +779,7 @@ By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, pol
 | D11 | Finance | daily | watch (whatifs/cli.py) | brief | - | BUDGET_GUARD_PCT, BREAKOUT_FUND_CAP_INR, AUTO_FIX_PAID_INR, MONTH_RESERVE_INR, AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, BUILD_CAPS |
 | D12 | Operations | tick | operate (whatifs/org/execute.py) | brief | - | PREFLIGHT_ON |
 | D13 | Audience | episode | seat (whatifs/episode.py), probe (whatifs/episode.py), short_seat (whatifs/shorts2.py), floor (whatifs/episode.py), verdict (whatifs/org/verdicts.py), short_look (whatifs/shorts2.py), look (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | NUMBERS_PER_MIN_MAX, GRAPHICS_MAX_LONG, GRAPHICS_FREE_SEC, BREATH_EVERY_S, PLAIN_HARD_PER_MIN_MAX, PLAIN_OPENING_HARD_MAX, PLAIN_HARD_PER_SENTENCE_MAX, SHORT_HOOK_WORDS_MAX, SHORT_HOOK_BY_S, SHORT_NUMBERS_MAX, SHORT_EXPERT_MAX, SHORT_PROMISE_WORDS_MAX, SHORT_TELLS_MAX, INSIDE_MIN_PCT_F1, INSIDE_MIN_PCT_F2, INSIDE_MIN_PCT_F3, LECTURE_MAX_F1, LECTURE_MAX_F2, LECTURE_MAX_F3, ENDING_FREE_S, VIEW_FLOOR_WATCH_S, VIEW_FLOOR_EYE_WAIT_H, VIEW_FLOOR_REFS_MAX, VIEW_FLOOR_DOWNS_MAX, LOOK_BAR_PCT |
-| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_SHARE_A, SHORT_SHARE_B, SHORT_SHARE_C, SHORT_SHARE_D, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
+| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py), draft (whatifs/winparts.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_SHARE_A, SHORT_SHARE_B, SHORT_SHARE_C, SHORT_SHARE_D, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
 | C | The Council | weekly | session (whatifs/cli.py) | brief | 150 | ORG_SLA_HOURS, PROMISE_MIN_PCT |
 | L | The Librarian | weekly | librarian (whatifs/cli.py) | brief | 40 | PALACE_PLAYBOOK_TOKENS, PALACE_PLAYBOOK_TOKENS_BY_DEPT, PALACE_LIMITS_SHARE, PALACE_REVIEW_DAYS, PALACE_KIND_CAPS |
 | A | The Independent Auditor | monthly | audit (whatifs/manage.py) | brief | - | - |

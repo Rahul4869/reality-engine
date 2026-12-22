@@ -1,5 +1,5 @@
 """Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. See docs/CURRENT/SYSTEM.md."""
-import json, re, random
+import hashlib, json, re, random
 from whatifs.core import SMALL, channel_name
 
 def features():
@@ -607,8 +607,62 @@ def _fake_council(prompt):
     return json.dumps({"answers": ans})
 
 
+# ---- BATTLE part B (whatifs/win.py, winparts.py): the public data of 48 channels and the answers of its questions, drawn by code
+WIN_KNOWS = [0.6]            # the share of hits whose card shows why it was one: the offline judge names those, the others by a coin (0.6 = right in about 80 of 100; 0 = it knows nothing)
+_sha = lambda x: int(hashlib.sha1(str(x).encode()).hexdigest(), 16)
+
+def win_yt(path, params, now=None):
+    """The offline YouTube of the picker's exam: 24 Shorts a channel, every third a hit (nine times the ordinary one, near in age), one of them a long video and one too young."""
+    import datetime as dt
+    from whatifs.core import now_utc
+    if path == "playlistItems": return {"items": [{"contentDetails": {"videoId": f"{params['playlistId'][2:]}v{k:02d}"}} for k in range(24)]}
+    out = []
+    for v in str(params.get("id") or "").split(","):
+        m = re.fullmatch(r"(?:UC)?(win\d{3})v(\d\d)", v)
+        if not m: continue
+        k = int(m.group(2)); hit = k % 3 == 0; strong = hit and _sha(v) % 100 < 100 * WIN_KNOWS[0]
+        out.append({"id": v, "snippet": {"publishedAt": ((now or now_utc()) - dt.timedelta(days=5 if k == 23 else 20 + 4 * k)).strftime("%Y-%m-%dT%H:%M:%SZ"), "title": (f"What if your bed woke up? ({v[-6:]})" if strong else f"A day at the lake ({v[-6:]})"), "description": "https://example.com\na plain first line"},
+                    "statistics": {"viewCount": str((90000 if hit else 9000) + 10 * k)}, "contentDetails": {"duration": "PT9M" if k == 22 else "PT35S"}})
+    return {"items": out}
+
+_WIN_THINGS = ("mirror pillow kettle shoes blanket window staircase fridge elevator keyboard toaster curtain umbrella backpack doorbell carpet candle bathtub pencil wallet ceiling garden mailbox bicycle bracelet notebook scarf spoon lamp jacket "
+               "sandwich balloon ladder guitar camera helmet pocket sofa puddle driveway").split()
+_WIN_PLACES = ("oven sink shower attic garage office classroom library bakery airport subway bridge harbor beach forest meadow mountain desert island river canyon glacier volcano cavern tunnel stadium theater museum castle temple "
+               "market pharmacy hospital fountain playground orchard vineyard lighthouse windmill rooftop").split()
+_WIN_DOES = ("floated melted doubled whispered froze glowed vanished shrank stretched cracked").split()
+def _fake_win_topics(prompt):
+    from whatifs.winparts import ANGLES
+    m = re.search(r"angle: (.*?) \(round (\d+)", str(prompt)); b = 30 * (ANGLES.index(m.group(1)) + len(ANGLES) * (int(m.group(2)) - 1)) if m else 0; out = []
+    for n in range(b, b + 30):                                                # any two of the first 400 share one thing at most, so the likeness rule lets them stand
+        i, j = n % 40, (n // 40) % 10; a, d, c = _WIN_THINGS[i], _WIN_DOES[j], _WIN_PLACES[(i + 4 * j + 1) % 40]
+        out.append({"premise": f"What if your {a} {d} beside the {c}?", "headline": f"What If Your {a.title()} {d.title()}?", "family": "F08_rules", "ptype": "collective", "pov_picture": f"your {a} in your own room", "dated": "January cold" if n % 10 == 0 else ""})
+    return json.dumps({"premises": out})
+
+def _fake_win_openings(prompt):
+    pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else ""); out = []
+    lines = [x.format(w=w) for k in _D_FIRST.values() for x in k[1:]] + ["Good morning, this is a Short about your house."]      # the last one greets: code refuses it
+    for i in range(20):
+        first = f"A man in his {('kitchen', 'hallway', 'bedroom', 'garden', 'car')[i % 5]} looks up at a giant {w}, seen from slightly below"
+        out.append({"title": f"What If Your House Got a {w.title()}{('', ' Tonight', ' at Noon', ' Today')[i % 4]}?", "first_sentence": lines[i % len(lines)], "first_picture": first,
+                    "pictures": [first, f"The {w} from far above the whole street", "His two hands flat on a shaking kitchen table", "A neighbour's dog staring at the sky", "The front door bent like paper"]})
+    return json.dumps({"openings": out})
+
+def _fake_win(key, prompt):
+    p = str(prompt)
+    if key == "win_duel":
+        a, b = (re.search(rf"^{x}: (.*)$", p, re.M) for x in "AB"); s = lambda m: ("What if your bed" in m.group(1), _sha(m.group(1)))
+        return json.dumps({"pick": "A" if s(a) > s(b) else "B"})
+    if key == "win_words": return json.dumps({"shows": "a man looks at a large thing in his own room"})
+    if key == "win_fault": return json.dumps({"faults": {i: "ordinary" for i in re.findall(r"^(\w+): title", p, re.M) if _sha(i) % 9 == 0}})
+    if key == "win_topics": return _fake_win_topics(p)
+    if key == "win_openings": return _fake_win_openings(p)
+    if key == "win_facts": return json.dumps({"facts": [{"fact": "A person of 70 kilograms pushes the floor with about 690 newtons.", "source": FAKE_SOURCES[0][0]}, {"fact": "A fact nobody can find.", "source": "https://made-up-study.invalid/x"}], "wrong": ""})
+    ws = [w for w in _WIN_THINGS if w not in p.lower()]; k = _sha(p) % len(ws)      # win_follow: six new subjects
+    return json.dumps({"follow": [{"premise": f"What if your {ws[(k + 5 * i) % len(ws)]} {_WIN_DOES[(k + i) % 10]} at midnight?", "title": f"What If Your {ws[(k + 5 * i) % len(ws)].title()} {_WIN_DOES[(k + i) % 10].title()}?"} for i in range(6)]})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if str(key).startswith("win_"): return _fake_win(key, prompt)
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})

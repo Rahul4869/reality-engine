@@ -272,7 +272,12 @@ def _texts(*cols): return lambda r: {c: no_theirs(r.get(c)) for c in cols}
 def _demand_score(r): return {"demand": ""}
 
 
-PURGE = (("Demand_Signals", "ts", _demand_row), (TAB, "ts", _watch_row), ("Technique_Library", "ts", _technique), ("Outlier_Lab", "ts", _outlier),
+def _win_row(r):
+    """BATTLE B1: the pairs of the picker's exam hold ids and public counts of other channels, and what their public pictures show."""
+    return {"id": "", "body": "{}"} if r.get("part") in ("pair", "shown") else {}
+
+
+PURGE = (("Win_Rows", "ts", _win_row), ("Demand_Signals", "ts", _demand_row), (TAB, "ts", _watch_row), ("Technique_Library", "ts", _technique), ("Outlier_Lab", "ts", _outlier),
          ("Trend_Brief", "week", _trend), ("Research_Brief", "observed_at", _brief), ("Premise_Bench", "added", _bench), ("Research_Agenda", "ts", _agenda),
          ("Candidates", "ts", _texts("how", "sources")), ("Memos", "created", _texts("subject", "body", "evidence")), ("Playbook", "added", _texts("source")),
          ("Owner_Briefs", "ts", _demand_score))

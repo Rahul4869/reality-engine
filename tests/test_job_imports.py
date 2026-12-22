@@ -26,7 +26,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
              ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
-             ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
+             ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("research.yml", "win"): ["win_openings", "win_scripts"],      # BATTLE B: the credit's work asks and says why it does not start
+             ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
@@ -39,7 +40,7 @@ NOT_RUN = {("checks.yml", "touched_first"): "it runs unit tests under this line:
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"], "learn": ["learn"]}
+           "wa_templates": ["wa_templates"], "learn": ["learn"], "win_openings": ["win", "openings", "--usd", "5"], "win_scripts": ["win", "scripts", "--usd", "5"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -219,6 +220,11 @@ for scenario in SCEN:
             results[-1]["action"] = {"gate": lambda: str(os.path.exists(os.path.join(d, "out", "gate.json"))), "send": lambda: str(len(os.listdir(os.path.join(os.environ["WI_WORK"], "_drive")))),
                                      "book": lambda: str(len([r for r in st.rows("Cost_Log") if r.get("episode_id") == "SMP1001"]))}[JOB]()
     else:
+        if scenario == "win_openings":                            # BATTLE B: the line open, the stops set, one topic waiting - an opening and its scripts are really written under this pip line
+            import datetime as dt
+            d = lambda n: (core.now_utc() + dt.timedelta(days=n)).strftime("%Y-%m-%d")
+            for k, v in {"STRATEGY_ON": "TRUE", "CREDIT_WIDE_ON": "TRUE", "CREDIT_TRUE_ZERO_OK": "TRUE", "CLAUDE_CREDIT_LINES": json.dumps([{"usd": 196, "from": d(-2), "until": d(9)}]), "WIN_USD_MOST": "165", "PAUSED": "FALSE"}.items(): core.set_setting(k, v)
+            st.append("Premise_Bench", [{"bench_id": "B1", "added": core.iso(), "status": "READY", "premise": "What if your mirror ate the sofa?", "combined": "9", "prep": json.dumps({"rank": 1})}])
         if scenario == "previewdecide": st.append("Script_Previews", [{"draft_id": "DRAFT20261206", "status": "DRAFT"}])      # his tap on an open draft
         if scenario == "prready":                           # a pull request run, as Checks passes it (the mail itself is fake)
             os.environ.update(GH_REPO="o/r", PR_NUMBER="41", PR_TITLE="A test change", PR_URL="https://github.com/o/r/pull/41")

@@ -403,6 +403,8 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
     tier = tier if tier in TIERS else "week"
+    from whatifs import win as WIN
+    if WIN.running(): log(f"the credit's work sends him nothing ({kind}): {scrub(str(text))[:300]}"); return ""      # BATTLE B0
     if kind != "org_stuck" and kind in quiet_kinds():             # ROLES B2 (item 636): an organisation notice that needs no act of his is the desk's log line, never a message (cell ORG_QUIET_KINDS)
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
@@ -529,7 +531,8 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     what no screen may show (a script, an unreleased premise: rows 32 and 38 of PART 2's table). Returns the row id, or the mail's own result.
     R22 (10): THE ROW DOES NOT HANG ON ITS COPY - with the switch on an e-mail that raises is logged and the row is sent all the same (mailed=False, so an
     alarm's own "URGENT" mail is still tried); with screens=False a raise returns False. With the switch off the call is today's, raising as today."""
-    from whatifs import publish as PUB                     # looked up on the module at call time: the older tests replace PUB.email
+    from whatifs import publish as PUB, win as WIN         # looked up on the module at call time: the older tests replace PUB.email
+    if WIN.running(): log(f"the credit's work sends him nothing ({kind}): {scrub(str(subject))[:200]}"); return ""      # BATTLE B0
     if not _on(): return PUB.email(subject, html, kind=level)
     went = False                                           # FINISHED BY FABLE (CA3-14, R1-105): "mailed" = the mail WENT - PUB.email answering False (Gmail >= 400, no OPERATOR_EMAIL) is not mailed
     try: sent = PUB.email(subject, html, kind=level); went = bool(sent)

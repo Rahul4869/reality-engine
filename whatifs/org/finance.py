@@ -126,7 +126,7 @@ def line_state(now=None):
         total = max(1, (d1 - d0).days); elapsed = min(total, max(0, (today - d0).days)); days_left = max(0, (d1 - today).days)
         amount = l["amount_inr"]; left = amount - s; target = amount * elapsed / total * S("CREDIT_TARGET_PCT", float) / 100.0
         day_est = s / elapsed if elapsed else 0.0; band = amount * S("CREDIT_CURVE_BAND_PCT", float) / 100.0
-        wl = {"doctor": 0.0, "gold": 0.0, "exam": 0.0, "explore": 0.0}
+        wl = {"doctor": 0.0, "gold": 0.0, "exam": 0.0, "explore": 0.0, "win": 0.0}      # BATTLE B0: + the work of win.py
         for r in wide_rows(now, l):                                                  # v12 V4c step 5 (THE REPORT): the wide rows by the lane name inside the id
             ln = str(r.get("episode_id") or "").split("-")[1:2]
             if ln and ln[0] in wl: wl[ln[0]] += _f(r.get("inr"))
@@ -619,11 +619,11 @@ def _paused(now=None):
     pu = parse_iso(S("PAUSED_UNTIL"))
     return bool(pu and pu > (now or now_utc()))
 
-def wide_why(now=None):
-    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
+def wide_why(now=None, pause_ok=False):
+    """"" when the wide lanes are open (`pause_ok`: only win.py's runs, started by hand with the desk's word for it, pass his pause), else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
     now = now or now_utc()
     if not on(): return "the CEO is off"
-    if _paused(now): return "the pipeline is paused"
+    if not pause_ok and _paused(now): return "the pipeline is paused"
     if not S("CREDIT_WIDE_ON", bool): return "CREDIT_WIDE_ON is FALSE"
     if not _open_lines(now): return "no credit line is open"
     if not S("CREDIT_TRUE_ZERO_OK", bool): return "your true zero is not confirmed (CREDIT_TRUE_ZERO_OK)"

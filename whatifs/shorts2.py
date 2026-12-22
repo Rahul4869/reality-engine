@@ -303,7 +303,9 @@ def _new_subject(prem, spent):
     no Short has used, the winner's family first inside the bench's first five, through the topic gate. Never the winner's own premise, a viewer's
     question, a topic he sent, a sequel code wrote or a row without a judged score. The bench row, or None = today's road (the writer finds the new subject himself)."""
     if not S("FOLLOWUP_BENCH_ON", bool): return None
-    from whatifs import premise as PRM, topicgate as TPG
+    from whatifs import premise as PRM, topicgate as TPG, win as WIN
+    made = WIN.follow(prem, spent)                                      # BATTLE B4: the follow-up written ahead for a hit of this premise, with its script
+    if made: return made
     low = lambda x: str(x or "").strip().lower()
     rows = [b for b in PRM.bench_rows(mark_stale=False) if low(b.get("premise")) not in spent | {low(prem), ""} and str(b.get("src") or "") not in ("comment", "owner")
             and str(b.get("source") or "") != "breakout" and str(b.get("combined") if b.get("combined") is not None else "").strip()]
@@ -484,6 +486,11 @@ def _viewer_ok(row):
     return True, cid
 
 def _lean_order(bench):
+    from whatifs import win as WIN
+    if any(WIN.rank(b) for b in bench): return bench                    # BATTLE B2: a bench with places won in the duels is taken in their order
+    return _lean_order_(bench)
+
+def _lean_order_(bench):
     """v12 PK4: the bench rows the judges scored within FAMILY_LEAN_BAND of the best are re-ordered, the leaning premise families first (stable); a row
     outside the band, or with a score nobody can read, keeps its place. No lean (or any failure) = the bench order alone."""
     try:
@@ -686,8 +693,8 @@ def slate_fixed(topic):
     """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic); the desk, 22 Dec: with its facts, its clothes and its row's id
     (the mark _pin_slate puts on the first beat)."""
     t = topic if isinstance(topic, dict) else {}
-    if t.get("origin") != "slate": return {}
-    return {k: str(t.get(k) or "").strip() for k in SLATE_TEXT} | {k: str(t[k]).strip() for k in SLATE_MORE + ("slate_id", "refused") if str(t.get(k) or "").strip()}
+    if t.get("origin") != "slate" and not t.get("prep"): return {}      # BATTLE B3: a prepared opening is fixed as a slate's is (win.dress)
+    return {k: str(t.get(k) or "").strip() for k in SLATE_TEXT} | {k: str(t[k]).strip() for k in SLATE_MORE + ("slate_id", "refused") if str(t.get(k) or "").strip()} | ({"slate_id": str(t["prep"])} if t.get("prep") else {})
 
 def _film_no(r):
     """Did the FILM JUDGE refuse this made Short - its newest verdict a fail, its place owed (FILE_HELD, publicdoor._not_passed)? Never one HE stopped
@@ -840,7 +847,8 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     PR14 step 3: a views or payoff reason the writer's script already had does not count against the challenger's line (the one remake repairs it)."""
     from whatifs import models as M, room2 as R2
     from whatifs.org import salvo as SAL
-    if not M.challenger("short", ep): return sc
+    from whatifs import win as WIN
+    if WIN.mine(ep) or not M.challenger("short", ep): return sc          # BATTLE B4: a script made ahead is no contest of the makers' (its Short may never be made)
     lines = FMT.short_lines(sc); beats = (sc or {}).get("beats") or []
     if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
     try:
@@ -996,7 +1004,7 @@ def outcome_for(fmt, topic=None):
     win = str((topic or {}).get("follow_of") or "") if (topic or {}).get("origin") == "breakout" else ""
     return FMT.pick_outcome(recent, next((str(r.get("outcome") or "") for r in rows if win and r.get("id") == win), ""))
 
-def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
+def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome="", ready=None):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
     blind jury (strong judges of two model families see every candidate); the winner gets a fix with every measured problem named - QC MEND 15 Dec: up to
     WRITE_FIX_TRIES rounds while measured problems remain, a later round taken only when valid and leaving FEWER of them."""
@@ -1031,10 +1039,12 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
     base += _small_offer()                                              # UPDATE 1 U2 (b): the small channels' hits of this week, an offer taken only when it fits
+    from whatifs import win as WIN; base += WIN.told(topic)             # BATTLE B3: the five first pictures and the facts made ready for this topic ("" = none)
+    if ready: _BRIEF[ep] = (system, base); _pin_slate(ready, pin, ep, "the prepared script"); return ready      # BATTLE B4: the script made ready (win.script) - no writer is paid; its mends ask him with this brief
     base += _rules_and_brief(topic)                                     # UPDATE 1 U10: the playbook's rules and the research brief's line that fit a Short
     from whatifs import seedbook as SEED; base += SEED.hints(topic)     # SEED (12 Dec): a seed's first-line ideas and first picture - hints, never fixed text ('' for any other topic)
     from whatifs.org import finance as FIN
-    n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
+    n = WIN.variants(max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS"), ep)          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     kinds = [] if pin else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + (FMT.variant_line(kinds[k % len(kinds)], hook) if kinds else "") + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
@@ -1043,6 +1053,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
         if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
     for k, o in enumerate(outs): _pin_slate(o, pin, ep, f"script {k + 1} of {n}")      # JOB 57: the three scripts differ in the rest; the fixed texts are the code's
+    if WIN.mine(ep): WIN.tally(outs, fmt, hist, pin, ep)                # BATTLE B4: which rule refuses a script of the real models at the first try
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not FMT.rota_free(_slate_free(SEAT.script_issues(g, fmt, hist), pin))]; pool = clean or good      # the desk, 22 Dec: a repeated kind of opening alone never keeps a script from the jury
@@ -1050,7 +1061,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
         from whatifs.models import ROUTES as RT14
-        if LRN14.on():
+        if LRN14.on() and not WIN.mine(ep):
             mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
             LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])), extra=_lost_lines(outs, pool[win]))
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
@@ -1138,6 +1149,8 @@ def _round_allowed(ep, nxt, brk):
     """JOB 24 A1, A2: may the writer's round `nxt` (2 or 3) be paid? It asks the Short's own money door with one writer call (SHORT_VARIANT_EST_INR;
     a breakout or push Short the winner's part) and the job's clock: the round's measured time must still leave MAKE_MIN minutes for the make. False
     (logged once) = the rounds stop and the script as it stands goes on - nothing else changes. Never raises."""
+    from whatifs import win as WIN
+    if WIN.mine(ep): return False                                        # BATTLE B4: the credit's scripts get their one fix
     try:
         from whatifs import governor as G, push as PU
         est = S("SHORT_VARIANT_EST_INR", float)
@@ -2617,10 +2630,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
+        from whatifs import win as WIN; topic = WIN.dress(topic, fmt)                 # BATTLE B6: with the opening and the facts made ready for it (none = as it is)
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         if topic.get("refused"): hist = history(but=_refused_films(topic["slate_id"]))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"
-        kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
+        kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") or topic.get("prep") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
         from whatifs import looks as LK
@@ -2648,8 +2662,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
+            ready = None if wait else WIN.script(topic, fmt, hist, ep)      # BATTLE B4: the script made ahead for this topic, when one waits and passes today's rules
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
-                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk, outcome=rec.get("outcome") or ""), measure=m_write, topic=fmt))
+                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk, outcome=rec.get("outcome") or "", ready=ready), measure=m_write, topic=fmt, adopt=WIN.proof(ready)))
             from whatifs import shorthook as SHH
             fm_ = []                                                 # JOB 34 fault 4: the free mend's tries of this Short in this run
             sc, held_ = _free_mend(sc, SHH.free_text(sc, fmt, ep, hist, arch), ep, fmt, arch, hist, topic, brk, fm_)      # JOB 34 fault 4: a text fault is mended here, before any voice

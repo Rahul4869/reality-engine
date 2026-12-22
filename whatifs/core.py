@@ -131,7 +131,8 @@ TABS = {
                      "count", "last_at", "last_text"],      # v9.4a (WP4): every owner message, button, default and answer; v12 B-OWNER: an alarm is an incident - its repeats are counted on its row (count, last_at, last_text), never a second alarm
  # v8.11 (created by Setup and by the daily learning job on older Sheets)
  "Premise_Bench":   ["bench_id", "added", "status", "premise", "headline", "family", "ptype", "claude_score", "gemini_score", "combined", "criteria_json",
-                     "source", "episode_id", "used_at", "note", "src", "demand_json"],      # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
+                     "source", "episode_id", "used_at", "note", "src", "demand_json", "prep"],      # BATTLE B2: + prep (win.py: the place won in the duels, undated, the facts with their sources)
+          # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
  # v9 (stage 1): "Reality on Trial"
  "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: outlier videos (demand evidence)
  "Packaging_Tests": ["episode_id", "yt_id", "variant", "title", "thumb_text", "thumb_file", "status", "window_start", "window_end", "views_start", "views_end",
@@ -242,6 +243,7 @@ TABS = {
  "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
  # tools PART V3 (whatifs/eleven.py): a Short's music beds and moment sounds bought from ElevenLabs on fal, kept on Drive and re-used (kind music / rise / hit, mood = the Short format, bucket = the length bought)
  "Sound_Library":   ["ts", "kind", "mood", "bucket", "file", "seconds", "usd", "model", "prompt"],
+ "Win_Rows":        ["ts", "id", "part", "state", "rank", "premise", "body", "run", "used_by"],      # BATTLE B (whatifs/win.py): what the free Claude credit made before it ends - the exam, topics, openings, scripts, follow-ups, repair drills; private, and where a stopped run goes on
 }
 
 class LocalStore:
@@ -1320,6 +1322,12 @@ DEFAULTS = {
  "MACHINE_EST_USD": ("base_day=0.19,clock_day=0.078,live_day=0.042,learn_day=0.062,looks_day=0.010,taps_day=0.032,prod_month=4.2,produce=1.44,short=0.10,build=0.30,checks=1.40", "PR10: estimates used only until the count has measured each. BATTLE A4 (22 Dec 2026), USD: clock_day = a quiet day's 39 one-core minutes; live_day = what a day with a Short adds; learn_day, looks_day (the daily look, the weekly trends), taps_day (measured 6 to 18 Dec) = a mean day; base_day = clock, learning, looks and taps together; a Short 11 to 21 minutes measured, 16 here; a repair's build 50 minutes (none was ever run: not measured) and its tests once; machine_time.plan adds a month from them"),
  "MACHINE_HOLD_LEFT_USD": ("2", "BATTLE A5: while the code is private and no more than this many USD of the 12 GitHub includes a month is left (at 10 of the 12), the learning run (two days in a row at most), the weekly trends (one week), the weekly research and the repairs of faults that stop nothing wait; a Short never does. 0 = nothing waits for this"),
  "MACHINE_HELD_RUNS": ("", "auto - BATTLE A5: how many runs in a row of each held job waited (JSON)"),
+ "WIN_USD_MOST": ("0", "BATTLE B: the most the credit's work before 10 January (exam of the picker, topics, openings, scripts, repair drills: whatifs/win.py) may cost in USD in all; 0 = off. Never more than 165, whatever stands here; only the free Claude credit pays"),
+ "WIN_RUN_USD_MOST": ("0", "BATTLE B: the most ONE run of that work may cost in USD when its start names no figure; 0 = a start without a figure is refused"),
+ "WIN_GOOGLE_INR_MOST": ("0", "BATTLE B: the most ONE run of that work may pay Google in rupees (a second model family's judges); 0 = Google is never asked and the run says what was not judged"),
+ "WIN_LEASE": ("", "auto - BATTLE B: the run of that work that is under way (a second start is refused while it lives)"),
+ "WIN_TAKE_ON": ("TRUE", "BATTLE B: TRUE = a Short takes the topic, opening, script or follow-up that was made ready for it (each passes today's rules once more); with none ready it is made as before. FALSE = never taken"),
+ "PREMISE_BENCH_UNDATED_DAYS": ("180", "BATTLE B: a bench premise that hangs on no date and no trend stays usable this many days (PREMISE_BENCH_MAX_AGE_DAYS stands for every other)"),
  "BATTLE_MOVE_DONE": ("", "auto - BATTLE A4: the day MACHINE_EST_USD moved to the figures measured on 22 Dec 2026 (once; a figure of his own stays)"),
  "MACHINE_WARN_PCTS": ("50,75,90", "PR10: one message when the month's machine time passes each of these percentages of MACHINE_LIMIT_USD"),
  "MACHINE_WARN_SENT": ("", "auto - which machine-time messages were sent this month"),
@@ -2104,10 +2112,12 @@ def machine_fault(text):
 
 def _plain(t): return re.sub(r"\s{4,}", "   ", re.sub(r"[\r\n\t]+", " ", re.sub(r"<[^>]+>", "", str(t or "")))).strip()      # v12 B-OWNER: an html text as one plain line (tags gone) - the ONE definition: WhatsApp's messages and the rows notify.mail writes (moved from wa.py)
 
+LOG_PRIVATE = [False]      # BATTLE B7: True while a run of win.py is open
 def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
+    if public is None and LOG_PRIVATE[0]: public = "(its words are in the private Run_Log)"      # BATTLE B7: win.py's runs - only what is marked public is printed
     shown = scrub(public) if public is not None else msg
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)

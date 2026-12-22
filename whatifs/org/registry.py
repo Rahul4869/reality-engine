@@ -73,7 +73,7 @@ PROMPT = {
                "must": ("writer", "rewrite")} for t in ("write", "draft")},
     "D5": {"package": {"tasks": ("packager",), "key": "packager", "propose": ("packager",), "must": ()}},
     "D6": {"plan": {"tasks": ("director",), "key": "director", "propose": ("director",), "must": ()}},
-    "D14": {"write": {"tasks": ("short_writer",), "key": "short_writer", "propose": (), "must": ()}},      # v12 V2c: the Short's writers get the Shorts Studio's playbook in their prompt
+    "D14": {t: {"tasks": ("short_writer",), "key": "short_writer", "propose": (), "must": ()} for t in ("write", "draft")},      # v12 V2c: the Short's writers get the Shorts Studio's playbook in their prompt
 }
 CREATIVE_RUNS = (("D4", "write"), ("D5", "package"), ("D6", "plan"))      # judged by palace_injected / palace_cited (D4 write = the episode's script)
 
@@ -96,7 +96,7 @@ ENTRY = {
     "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look"), ("whatifs/org/repairs.py", "repair")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
     "A":   (("whatifs/manage.py", "audit"),),                                        # v12 V4c step 13: the independent auditor's monthly run, in the daily learning job
     "L":   (("whatifs/cli.py", "librarian"),),                                      # v12 B8: the Librarian's weekly run, in the daily learning job
-    "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make"), ("whatifs/cli.py", "special"), ("whatifs/cli.py", "casefiles")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
+    "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make"), ("whatifs/cli.py", "special"), ("whatifs/cli.py", "casefiles"), ("whatifs/winparts.py", "draft")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
     "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
 }
 # Departments with no run of their own yet -> the build batch that wires them. The list is empty: a department without a run is a red build (tests/test_v12_org.py).
