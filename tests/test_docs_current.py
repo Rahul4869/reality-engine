@@ -224,3 +224,28 @@ def test_the_cap_truth_and_the_override_note_name_todays_cap():
     cap = f"Rs {int(float(core.DEFAULTS['BUDGET_CEILING_INR'][0])):,}"
     rule = next(r for r in TRU.RETIRED if r["id"] == "old_month_cap")
     assert rule["truth"].startswith(f"the cap is {cap} a month") and cap in core.DEFAULTS["MONTH_CAP_OVERRIDES"][1], (cap, rule["truth"], core.DEFAULTS["MONTH_CAP_OVERRIDES"][1])
+
+
+def _made_on(monkeypatch, day):
+    """The paper as the generator makes it with the machine's clock on `day` (core.now_utc is the one clock every module reads)."""
+    import datetime as dt, types
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None): return cls.fromisoformat(day + "T06:00:00+00:00").astimezone(tz)
+    monkeypatch.setattr(core, "dt", types.SimpleNamespace(**dict(vars(dt), datetime=Clock))); assert f"{core.now_utc():%Y-%m-%d}" == day
+    return GEN.render()
+
+
+def test_the_paper_is_the_same_whatever_day_it_is_made(monkeypatch):
+    """The desk, 22 Dec 2026: the narration's price doubles on 1 January 2027 and the paper printed the price of the day, so from that day on every Checks
+    run - the repair bot's own pull requests too - would have been red until somebody made the paper again."""
+    days = ("2026-12-22", "2026-12-31", "2027-01-01", "2027-01-05", "2027-03-01", "2028-01-01", "2028-02-29"); made = {d: _made_on(monkeypatch, d) for d in days}
+    assert len(set(made.values())) == 1, next(f"{d}: {a!r} is {b!r}" for d in days for a, b in zip(made[days[0]].splitlines(), made[d].splitlines()) if a != b)
+    assert f"{core.now_utc():%Y-%m-%d}" == days[-1] and f"{GEN.PAPER_CLOCK:%Y-%m-%d}" in made[days[0]]      # the clock is given back, and the paper says which day it is worked out for
+
+
+def test_no_price_step_known_to_the_code_lies_after_the_papers_clock(monkeypatch):
+    """A new dated price is found the day it is WRITTEN (PAPER_CLOCK moves past it with that change), never by the calendar."""
+    import datetime as dt
+    now = GEN.render(); monkeypatch.setattr(GEN, "PAPER_CLOCK", dt.datetime(2036, 6, 15, 6, 0, tzinfo=dt.timezone.utc))
+    a, b = now.splitlines(), GEN.render().splitlines(); assert [y for x, y in zip(a, b) if x != y and "2036" not in y] == [] and len(a) == len(b)
