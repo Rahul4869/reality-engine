@@ -113,14 +113,14 @@ def _same(r): return " ".join(str(r.get("premise") or "").split()).lower()
 
 def topic(dropped=(), now=None):
     """The topic of the newest film a judge refused that was told only once, with the judge's reason; None for none. Never a launch topic (its own rule: shorts2._slate_topic),
-    a winner's follow-up (its order), a film HE stopped, one its file's gate kept after a remake, or one older than BACK_DAYS."""
+    a winner's follow-up (its order), a film HE stopped, one kept by a check of its file that is not the judge's (its sound, its words), or one older than BACK_DAYS."""
     from whatifs import shorts2 as SH
     if not on(): return None
     now = now or now_utc(); rows = SH._rows()
     for r in reversed(rows):
         t, p = parse_iso(r.get("made")), _same(r)
-        if not p or not t or now - t > dt.timedelta(days=BACK_DAYS) or p in dropped or r.get("slate") or r.get("follow_of") or not SH._row_no(r): continue
-        if SH._file_no(r) and _steps(r).get("remake"): continue
+        if not p or not t or now - t > dt.timedelta(days=BACK_DAYS) or p in dropped or r.get("slate") or r.get("follow_of"): continue
+        if not SH._film_no(r) and not (SH._file_no(r) and "film_pace" in str(r.get("status")) and not _steps(r).get("remake")): continue
         rest = [x for x in rows if x is not r and _same(x) == p]
         if any(not SH._failed(x) for x in rest) or sum(1 for x in rest if str(x.get("ts")) > str(r.get("ts"))) >= CRASHES: continue
         log(f"Shorts: the topic of {r['id']} comes back once: its film was refused", "INFO", r["id"])

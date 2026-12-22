@@ -111,6 +111,10 @@ def test_no_other_film_comes_back(setting):
     """A launch topic has its own rule, a winner's follow-up its own order, his own no is his; an old film stays old."""
     _bench("What if a bridge fell?"); _refused("SHA", "What if A?", slate="S1"); _refused("SHB", "What if B?", follow_of="SHX"); _refused("SHC", "What if C?", status="HELD (his word)")
     _refused("SHD", "What if D?", ts=NOW - dt.timedelta(days=40)); assert SH.pick_topic(None, NOW, "D")["premise"] == "What if a bridge fell?"
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SHF", "kind": "short", "format": "D", "premise": "What if F?", "made": core.iso(NOW), "status": "FILE_HELD (short_sound)"}])
+    assert SH.pick_topic(None, NOW, "D")["premise"] == "What if a bridge fell?"                              # its file's own fault, not the judge's no
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SHG", "kind": "short", "format": "D", "premise": "What if G?", "made": core.iso(NOW), "status": "FILE_HELD (film_pace)"}])
+    assert SH.pick_topic(None, NOW, "D")["premise"] == "What if G?"                                          # ... the judge's own gate, and no cut mended it
     setting("SHORT_REMAKE_ON", "FALSE"); _refused("SHE", "What if E?"); assert SH.pick_topic(None, NOW, "D")["premise"] == "What if a bridge fell?"
 
 
