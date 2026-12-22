@@ -10,7 +10,8 @@ Branch `desk/g2online-22dec`, cut from `desk/hitjoin-c-22dec` (0fbf9608). Paths 
 ## STEP 1 CARDS - joined, 11 commits
 - Live callers: the one list `notify.waiting` at dash.py:488, digests.py:20 :120 :211, wa.py:227 :351; `asks_him` dash.py:425, notify.py:317; his optional taps dash.py:762; the evening list digests.py:232. Cell CARDS_RULE_ON TRUE, NEEDS_WEEK_AIM 5. CHECKED.
 - Inventory: 57 functions and 4 cells of the branch stand word for word; one more (plain.TABLE) holds both sides. The base: 142 functions and 13 cells the same, one changed on purpose (shorts2.run). Nothing lost. CHECKED.
-- The lump that switched the rule off for every older test is GONE (tests/conftest.py). Read one by one: most now plant a kind that still asks, or read the optional list; 8 tests in 6 files pin a road of before and switch the rule off themselves, reason beside it. 109 kinds sent, none without a reason. CHECKED.
+- The lump that switched the rule off for every older test is GONE (tests/conftest.py). Read one by one: most now plant a kind that still asks, or read the optional list; 13 single tests in 8 files pin a road of before and switch the rule off themselves, reason beside it. 109 kinds sent, none without a reason. CHECKED.
+- A clash found late and mended (both meanings kept): with the rule on, a new Short's own taps (Good, Don't publish) reached his dashboard only at the next tick; now in the run that made it, as before (notify.py:597). Red, then green.
 - The branch's report is `DUET/REPORT_ASKS.md` here: its old file name turned the Plan Guard red.
 
 ## STEP 2 THE PAGE - 149,848 to 134,416 bytes, 15,584 free. MEASURED
