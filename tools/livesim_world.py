@@ -7,11 +7,11 @@ from urllib.parse import urlsplit, parse_qs, unquote
 J = "-".join
 KINDNESS = [      # (service, what the fake does, what the real one does, CHECKED where / NOT CHECKED)
     ("Google Sheets", "60 reads and 60 writes a minute over all jobs, then 429; trailing blanks cut; 400 past the grid; whole-row writes lose a race", "the same", "CHECKED in core.py:295-330 (its own record); 0.4 s an answer is a guess"),
-    ("YouTube upload", "resumable session, HD after 25 min, views counted 48 h late in Analytics", "the same; the time to HD varies", "CHECKED in publish.py, PLATFORM_FACTS; the 25 min NOT CHECKED"),
+    ("YouTube upload", "resumable session, processed after 40 to 400 s, HD after 25 min, views counted 48 h late in Analytics", "the same; the time to HD varies", "CHECKED in publish.py, PLATFORM_FACTS; both times NOT CHECKED"),
     ("YouTube views", "a fixed total a Short by the life, half of it in 2 days", "nobody knows; the lives set it", "the brief"),
     ("Film judge (Google)", "a yes to 5 of 6 films, 13 s and Rs 2 a look", "its real yes-rate on our films is not known", "price CHECKED in filmjudge.LOOK_USD; rate NOT CHECKED"),
     ("Text models", "well-formed answers of whatifs/fakes.py, cache rules applied, 400 tokens out + thinking by effort", "real ones ramble, cut, refuse", "KINDER; life d has a rubbish day"),
-    ("fal (pictures, clips, voice, music)", "queue, status, result, file; clips 60-140 s, 1 in 60 jobs fails", "the same roads", "CHECKED in media.fal_run; the failure rate NOT CHECKED"),
+    ("fal (pictures, clips, voice, music)", "queue, status, result, file; clips 60-140 s, 1 in 200 jobs fails, a clip-sound seed over 65535 is refused", "the same roads", "CHECKED in media.fal_run and in the run log of 15 Dec 2026; the failure rate NOT CHECKED (0 of 14 real clips failed)"),
     ("GitHub", "dispatch 204, starts 20-90 s later, a newer waiting run cancels the older one of its group; the tick only at hours GitHub really gave in Nov-Dec 2026", "the same", "hours CHECKED on this repository's run history; the waits NOT CHECKED"),
     ("WhatsApp", "free text only 24 h after his last message, else 131047 later by webhook; templates always", "the same", "CHECKED in wa.py; delivery receipts NOT made"),
     ("Gmail", "always takes the mail", "500 a day", "KINDER, far under the limit"),
@@ -40,7 +40,7 @@ def png(w, h, seed):
     """A real PNG of a lit scene in flat bands with fine spots: cheap, unlike its neighbour, never near black."""
     import numpy as np
     r = np.random.default_rng(seed); y = np.linspace(0, 1, h)[:, None, None]
-    a, b = r.integers(60, 120, 3), r.integers(150, 235, 3)      # light rises over the picture: enough contrast for a phone in every one of them
+    a, b = r.integers(20, 60, 3), r.integers(200, 250, 3)      # light rises over the picture: enough contrast for a phone in every one of them
     im = np.repeat(a * (1 - y) + b * y, w, 1)
     for _ in range(14):
         x0, y0, s = int(r.integers(0, w - 60)), int(r.integers(0, h - 60)), int(r.integers(60, h // 4)); im[y0:y0 + s, x0:x0 + s] = r.integers(30, 250, 3)
@@ -97,7 +97,7 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
-        self.ids = {}
+        self.ids = {}; self.born = self.aired = 0
 
     # --- names of models: built, never typed (Plan Guard); the newest of each family, and the older one it follows
     def anthropic_models(self):
@@ -335,8 +335,9 @@ class World:
             if self.f("clip404") and "video" in mid or self.f("picture404") and "flux" in mid: return js({"detail": f"Application '{mid.split('/')[-1]}' not found"}, 404)
             if self.f("voice_new") and "eleven-v5" in mid: return js({"detail": [{"loc": ["body", "stability"], "msg": "Input should be 'creative', 'natural' or 'robust'", "type": "literal_error"}]}, 422)
             args = json.loads(b); rid = f"r{len(self.jobs)}"; key = hashlib.sha256(b + rid.encode()).hexdigest(); kind = "foley" if "mmaudio" in mid or "video-to-audio" in mid else "video" if "video" in mid else "music" if "music" in mid or "sound" in mid else "voice" if "tts" in mid else "image"
+            if kind == "foley" and int(args.get("seed") or 0) > 65535: return js({"detail": [{"loc": ["body", "seed"], "msg": "Input should be less than or equal to 65535", "type": "less_than_equal"}]}, 422)
             sec = float(str(args.get("duration") or 5).rstrip("s") or 5); lat = {"video": 60 + 80 * h01(key), "voice": 5 + 6 * h01(key), "music": 25, "image": 3, "foley": 14}[kind]
-            bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 60.0
+            bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 200.0
             usd = 0.0 if bad else {"video": self.clip_usd_s(mid) * sec, "voice": len(str(args.get("text") or "")) / 1000 * 0.08, "music": 0.6 if "music" in mid else 0.02, "image": 0.003, "foley": 0.001 * sec}[kind]
             self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", usd)
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
@@ -459,7 +460,7 @@ class World:
         up, fid, more = g.groups()
         if q.get("session"): i = q["session"]; self.drive[i]["data"] = bytes(b or b""); return js({"id": i}, 200, 2.0)
         if m == "POST" and not fid:
-            i = f"d{len(self.drive) + 1:05d}"; self.drive[i] = {"name": "", "data": b"", "at": t, "trashed": False}
+            self.born += 1; i = f"d{self.born:05d}"; self.drive[i] = {"name": "", "data": b"", "at": t, "trashed": False}
             if up:
                 if b[:1] == b"{": self.drive[i]["name"] = json.loads(b).get("name")
                 else: self.drive[i]["data"] = bytes(b)
@@ -509,7 +510,7 @@ class World:
         n = self.views_at(v, t); up = t - v["at"]
         return {"id": k, "snippet": dict(v["snippet"], publishedAt=dt.datetime.fromtimestamp(v.get("public_at") or v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), channelId="UCours", channelTitle="ours", thumbnails={"default": {"url": "https://i.ytimg.com/x.jpg"}}), "status": dict(v["status"], uploadStatus="processed" if up > 300 else "uploaded", madeForKids=False),
                 "statistics": {"viewCount": str(n), "likeCount": str(n // 40), "commentCount": str(n // 400)}, "contentDetails": {"duration": f"PT{int(v.get('sec') or 50)}S", "definition": "hd" if up > 1500 else "sd"},
-                "processingDetails": {"processingStatus": "succeeded" if up > 300 else "processing"}, "paidProductPlacementDetails": v.get("paid") or {}, "localizations": v.get("loc") or {}}
+                "processingDetails": {"processingStatus": "succeeded" if up > 40 + 360 * h01("proc", k) else "processing"}, "paidProductPlacementDetails": v.get("paid") or {}, "localizations": v.get("loc") or {}}
     def youtube(self, t, job, m, p, q, h, b, hint):
         self.publish_due(t)
         if self.f("yt_dead"): return gerr(401, "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential.", "authError", "UNAUTHENTICATED")
@@ -524,7 +525,7 @@ class World:
                 if self.f("cut"): self.faults.pop("cut"); S_["got"] = (e - a) // 2; raise Wire("ConnectionError", "the upload was cut")
                 S_["got"] = e + 1
                 if e + 1 < n: return 308, {"Range": f"bytes=0-{e}"}, b"", wait
-                k = f"OUR{len(self.videos) + 1:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
+                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
                 if st.get("privacyStatus") == "public": self.went_public(k, t)
                 return js({"id": k, "status": st, "snippet": B["snippet"]}, 200, wait)
             s = f"s{len(self.uploads) + 1}"; self.uploads[s] = {"body": json.loads(b), "got": 0, "at": t}; return 200, {"Location": f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&session={s}"}, b"", 0.8

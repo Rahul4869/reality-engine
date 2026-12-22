@@ -116,18 +116,21 @@ def child(conn, life, job, t, work, log_path, env):
     os.chdir(work); random.seed(f"{life.name}|{job.id}"); rnd = random.Random(f"{life.name}|{job.id}|u")
     uuid.uuid4 = lambda: uuid.UUID(int=rnd.getrandbits(128), version=4)
     from tools import livesim_world as W, livesim_film as F
+    spent, last = collections.Counter(), [CLOCK.now()]
     def call(method, url, headers, body):
-        hint = life.hint(method, url, body)
+        hint = life.hint(method, url, body); f, fr = sys._getframe(1), []
+        while f is not None:                                    # where in the pipeline this question comes from: file:line, the innermost first
+            n = f.f_globals.get("__name__", "")
+            if n.startswith("whatifs."): fr.append(f"{n[8:]}:{f.f_lineno}")
+            f = f.f_back
+        spent[next((x for x in fr if x.split(":")[0] not in ("core", "http")), "?")] += max(0.0, CLOCK.now() - last[0]); last[0] = CLOCK.now()      # what was waited since the question before
         if life.trace_on:
-            f, fr = sys._getframe(1), []
-            while f is not None:
-                n = f.f_globals.get("__name__", "")
-                if n.startswith("whatifs."): fr.append(f"{n[8:]}:{f.f_lineno}")
-                f = f.f_back
             print(f"TRACE {CLOCK.now() - CLOCK.t0:.0f} {method} {url[:90]} < {' < '.join(fr[:7])}")
         with lock:
             conn.send(("req", CLOCK.now(), method, url, headers, body, hint)); r = conn.recv()
-        if r[0] == "stop": os.kill(os.getpid(), signal.SIGTERM); REAL["sleep"](0.2); os._exit(143)
+        if r[0] == "stop":
+            print(f"LIVESIM CUT at {' < '.join(fr[:6])}; minutes: " + ", ".join(f"{k} {v / 60:.1f}" for k, v in spent.most_common(6))); sys.stdout.flush()
+            os.kill(os.getpid(), signal.SIGTERM); REAL["sleep"](0.2); os._exit(143)
         if r[0] == "die": os._exit(137)
         if r[0] == "wire": CLOCK.go(r[2]); raise W.Wire(r[1], "the connection failed in the simulated world")
         CLOCK.go(r[4]); return r[1:]
@@ -169,7 +172,7 @@ class Life:
         from tools import livesim_world as W
         self.name, self.root, self.days, self.money, self.backup, self.seed = name, root, days, money, backup, seed
         self.dir = keep or tempfile.mkdtemp(prefix=f"livesim_{name}_"); self.logs = os.path.join(self.dir, "logs"); os.makedirs(self.logs, exist_ok=True)
-        self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_3")); self.world = W.World(self, self.kit, seed); self.path = os.environ.get("PATH", "")
+        self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_4")); self.world = W.World(self, self.kit, f"{seed}{name[0]}"); self.path = os.environ.get("PATH", "")
         self.workdir = os.path.join(self.dir, "base", "work"); os.makedirs(self.workdir, exist_ok=True)
         self.heap, self.seq, self.procs, self.busy, self.wait = [], 0, [], {}, {}; self.breaks = collections.OrderedDict(); self.lines = []; self.jobs_run = collections.Counter(); self.red = []; self.end = START + days * 86400
         self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
@@ -276,7 +279,7 @@ class Life:
         self.t = max(self.t, job.at); m = job.msg
         if m[0] == "exit": return self.exit(job, m[2])
         if job.killed or job.at > job.t0 + job.timeout * 60:
-            if not job.killed: self.brk("job", f"{job.run['wf']} {job.name}: cut by its {job.timeout}-minute clock", job); job.killed = True; job.conn.send(("stop",)); job.at += 5; return self.pull(job)
+            if not job.killed: job.killed = "clock"; job.conn.send(("stop",)); job.at += 5; return self.pull(job)
             job.grace = getattr(job, "grace", 0) + 1
             if job.grace > 25: job.conn.send(("die",)); return self.pull(job)
         from tools import livesim_world as W
@@ -296,6 +299,9 @@ class Life:
             with open(job.out, encoding="utf-8") as f: out = dict(x.rstrip("\n").split("=", 1) for x in f if "=" in x)
         except OSError: pass
         crash = os.path.join(job.work, "last_error.txt"); red = code != 0 or os.path.exists(crash)
+        if job.killed == "clock":
+            with open(job.log, encoding="utf-8", errors="replace") as f: where = next((x.strip()[12:] for x in f if x.startswith("LIVESIM CUT")), "")
+            self.brk("job", f"{job.run['wf']} {job.name}: cut by its {job.timeout}-minute clock", job, why=where)
         if red and not job.killed: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
         self.say_log(f"{job.run['wf']} {job.name} #{job.id}: {(self.t - job.began) / 60:.1f} min, exit {code}{' RED' if red else ''}, {job.asks} asks, {job.real:.1f} s real, {dict(job.hosts.most_common(6))}")
         shutil.rmtree(job.work, ignore_errors=True); g = job.group
