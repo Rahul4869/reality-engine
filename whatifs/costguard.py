@@ -300,6 +300,9 @@ def _org_lines():
     if S("VOICE_NEW_TEST_ON", bool):                                            # FOREVER 3: at most one new voice version a month is tested, one line each
         from whatifs import eleven as ELN
         out.append(_line("voice_proof", "one test line in the Shorts' own voice before a newer voice version speaks", 1, ELN.proof_usd() * S("USD_INR", float), "tts", "", "eleven_tts", None))
+    if S("BETTER_ON", bool):                                                    # TOOLS 4: the scout's small tests of a new maker beside the one in use, at the most one may cost (inside BAKEOFF_CAP_INR)
+        from whatifs import bettertools as BT
+        out.append(_line("better_test", "a small test of a new maker of a Short's pictures or clips beside the one in use", BT.MONTH_MOST, S("BETTER_TEST_MOST_INR", float), "visuals", "", None, None))
     if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
         out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
     return out
