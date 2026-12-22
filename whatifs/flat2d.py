@@ -63,12 +63,12 @@ def dress(d, plan, ep=None):
     for x in (d, plan): x["kling"] = x["living"] = 0; x.pop("living_s", None)
     d.pop("moving", None); log(f"this film is drawn in the flat 2D look: at most {d['stills']} bought backs, no clip", episode=ep)
 
-def cost_lines():
-    """What only a drawn film pays, as lines of the one cost model: the Director's longer list and the eye on every sheet of finished pictures."""
+def cost_lines(plan_inr, look_inr):
+    """What only a drawn film pays, as lines of the one cost model (which reads the two price cells): the Director's longer list and the eye on every sheet of finished pictures."""
     from whatifs.costguard import _line, TEXT
     sec = S("RUNTIME_MAX_SEC", float); n = min(sec, 60) / max(1.2, S("FLAT_PIECE_SEC_FIRST", float)) + max(0.0, sec - 60) / max(1.5, S("FLAT_PIECE_SEC", float))
-    return [_line("flat_plan", "the Director's longer list: every picture of a drawn film named from the closed list", 1, S("FLAT_PLAN_EST_INR", float), "ai_writing", "", None, {t: None for t in TEXT}),
-            _line("flat_eye", f"one look at every sheet of {SHEET} finished pictures", -(-n // SHEET), S("FLAT_EYE_EST_INR", float), "ai_writing", "", None, {"vision": None})]
+    return [_line("flat_plan", "the Director's longer list: every picture of a drawn film named from the closed list", 1, plan_inr, "ai_writing", "", None, {t: None for t in TEXT}),
+            _line("flat_eye", f"one look at every sheet of {SHEET} finished pictures", -(-n // SHEET), look_inr, "ai_writing", "", None, {"vision": None})]
 
 def ready():
     """'' when this machine can draw the look, else why not in plain words. Asked before the first paid call of a film: a film is never made in the look he

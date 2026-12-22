@@ -433,7 +433,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import floor as FLOOR                                # v12 V1c: the judged floor's session (two looks of each judge) - its estimate, not a bill
     if FLOOR.on(): L.append(_line("floor", "the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's", 1,
                                   S("VIEW_FLOOR_EST_INR", float), "ai_writing", "", None, {"watch:floor_gemini": 2, "watch:floor_claude": 2}))
-    if flat: L += FL.cost_lines()
+    if flat: L += FL.cost_lines(S("FLAT_PLAN_EST_INR", float), S("FLAT_EYE_EST_INR", float))
     rr_ = None if flat else CL.restyle(within_line=False)                                   # v12 DRAWN-b (3.5): the restyle arm - a line ONLY while it can fire (within_line=False: the line is computed FROM this table)
     if rr_ is not None: L.append(_line("restyle", "reaction cutaways restyled through the clip market's restyle row: an experiment arm", S("RESTYLE_EST_S", float),
                                        CL.usd_s(rr_) * u, "visuals", "s", "restyle_clip", None))

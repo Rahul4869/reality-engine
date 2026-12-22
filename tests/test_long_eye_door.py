@@ -196,3 +196,8 @@ def test_the_door_itself_refuses_that_pass_for_anything_else(setting):
     """A Short, a film of the old look, an unknown one: his_pass writes nothing."""
     setting("LONG_LOOK", "flat2d"); core.store().append("Episodes", [{"episode_id": "EPOLD", "status": "AWAITING_APPROVAL", "yt_id": "v", "draw_json": "{}"}])
     for x in ("EPOLD", "SHX", "NOBODY"): assert DOOR.his_pass(x)[0] is False and DOOR.verdict(x) == ("void", "")
+
+
+def test_the_repair_robot_never_changes_this_door_by_itself():
+    from tools.repair import PROTECTED
+    assert "whatifs/longdoor.py" in PROTECTED
