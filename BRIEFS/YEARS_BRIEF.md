@@ -1,0 +1,12 @@
+# YEARS BRIEF - the pipeline steers itself for years (22 Dec 2026)
+Rules: 00_ONLINE_RULES.md. Branch: desk/years-22dec, cut from origin/main (bf92bdd8 or newer; batch 2 is in). DESIGN: YEARS_DESIGN.md, whole; its line numbers are of be5691f4: find each place again on main.
+THE OWNER'S ORDER: this does not end at the Partner Programme; it grows and keeps itself by real winning work, with no hand, for years. From 10 January 2027 nobody writes code by hand here.
+BUILD section 9 in this order, each with its test red first: K1; K2; K3; section 8 points 2 to 4 (each after the one read it names); K5; K4 last. If K4 cannot be finished well, leave it out whole and say so: it is the least sure part.
+CHANGED SINCE THE DESIGN
+1. K1's fault F1 comes FIRST: before any income row can exist, income may not switch growth mode on, nor put long videos into the plan. Red first: a planted income row today plans 13 long videos.
+2. K4 needs the learning slot (desk/learn-22dec) and the second form (desk/form2-22dec, being built now by another session): do not merge them; build K4 against their seams as their reports name them and list the join line by line.
+3. THE 365-DAY LIFE: tools/livesim.py is being written on desk/livesim-22dec. When DUET/REPORT_LIVESIM.md stands there, add your planted cases as data for it in a file of your own; until then write them as plain offline tests with a planted clock (1 February, 1 July, 31 December 2027, 29 February 2028, a day in 2029).
+4. WINNING_RULES.md section 5, missing point 2: the ladder's lines 900 and 1,500 are typed (lifetime.py:16) while desk/tracker-22dec counts where they really stand. Add the reader: the niche's own numbers when 20 or more Shorts stand behind them, else the typed ones.
+5. Cards: nothing here asks the owner. One monthly line on his page, as section 9 says; what no machine can do stays in section 10's list.
+HARD: his money is Rs 20,000 a month, everything in it; no cap raised, no cell of his written. version() of the film judge, the stills look and the topic gate the same before and after: print them. No paid call, key, workflow start or pull request.
+DONE WHEN the parts are pushed and DUET/REPORT_YEARS.md (at most 50 lines) says for each: file:line, live caller, cell and default, rupees a month, the month's plan before and after for February, July and December 2027 in both money states; what is left out and why; what was not checked.

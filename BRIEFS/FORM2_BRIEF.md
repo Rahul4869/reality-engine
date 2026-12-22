@@ -1,0 +1,12 @@
+# FORM2 BRIEF - the second kind of Short, "the counted event" (22 Dec 2026)
+Rules: 00_ONLINE_RULES.md. Branch: desk/form2-22dec, cut from origin/main (bf92bdd8 or newer; batch 2 is in). DESIGN: SECOND_FORM.md, whole; its line numbers are of be5691f4: find each place again on main.
+WHY: the channel has ONE kind of Short. If viewers do not take it, nothing else is ready, and from 10 January 2027 nobody writes one by hand. This one must be ready, proven and OFF, and turn itself on by the design's own count.
+CHANGED SINCE THE DESIGN
+1. THE VOICE George ends on 31 December 2026. Never name a voice: use the Shorts' voice cell and its plan as form D does on main.
+2. FORM_ALT, form_fail and form_turn stand on desk/learn-22dec (git show; read DUET/REPORT_LEARN.md there). Do not write them again and do not merge that branch: write what form E needs beside them and name the join line by line in your report.
+3. RIGHT FIRST TIME (RIGHT_FIRST_TIME.md section 0 and 3a; WINNING_RULES.md sections 3 and 4): what a check of form E asks must stand in form E's order, in plain words, before anything is bought; a number may be spoken when it is that scene's own label; the first sentence may end by 6.5 s, aim 3.6 s. No rule of form D is copied that the five models of section 1 break.
+4. MOTION: section 1 shows continuous physical motion in ONE place. Your order for each clip names the same place, the same light and what goes on from the clip before; the report says how the reference picture is handed on.
+BUILD tasks 1 to 6 of section 5, in that order, each with its test red first. Everything is OFF: SHORT_SHARE_E 0, no public door without its own judge row. Task 6 writes the sample card only; nothing is bought, no run started: the samples and the proof are the owner's yes.
+ALSO: one free sheet for a human eye, made offline: the opening frame's layout (question on top, counter, label) at 0.0, 2, 5 and 20 seconds of topic T1 with plain coloured stand-ins for the clips, under DUET/form2_frames/.
+HARD: version() of form D's film judge, of the stills look and of the topic gate the same before and after: print them. No cap raised, no check of form D changed. form D's order text byte for byte the same (test).
+DONE WHEN tasks 1-6 are pushed and DUET/REPORT_FORM2.md (at most 50 lines) says for each: file:line, live caller, cell and default; the price of one Short E from the price cells; the exact cost of samples and proof with their stops; what must be joined with learn, line by line; what was not checked.
