@@ -46,3 +46,57 @@ def test_a_form_d_short_buys_no_clip_without_an_answered_look_whatever_the_cells
     assert sets == [len(own)] and not [b for b in bought if str(b["seed"]).endswith("|look")], (sets, len(own), bought)      # RED: no look at all; one look, nothing made again on it
     if answers: assert err is None and LT.CLIPS and PD.stills_answer(ep)[0] == "pass", (err, PD.stills_answer(ep))
     else: assert isinstance(err, SH.StillsHeld) and not LT.CLIPS and PD.stills_answer(ep)[0] == "void", (err, LT.CLIPS)      # RED: every clip bought, the film never judged
+
+
+# ------------------------------------------------------------------ 3 and 4: a job cut off
+def _cut_off(monkeypatch, setting, sid, mod, name, after=False):
+    """One whole Short made in fake mode with the cells he ships, its job gone at mod.name (after = when that call is done). Returns its row."""
+    from tests.test_m_keep_after_make import _bench, _shipped_cells
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    _shipped_cells(setting); setting("SHORTS_REVIEW_FIRST_N", "0"); setting("TWO_SCREENS_ON", "TRUE"); setting("SHORT_EYE_ON", "TRUE"); setting("SHORT_FORMAT_FORCE", "S1"); LT.calibrated("S1"); _bench("What if the Moon left tonight?"); real = getattr(mod, name)
+    def gone(*a, **k):
+        if after: real(*a, **k)
+        raise Killed()
+    monkeypatch.setattr(mod, name, gone)
+    with pytest.raises(Killed): SH.run(force=True, now=NOW, episode_id=sid)
+    monkeypatch.setattr(mod, name, real); return _row(sid)
+
+
+def _nothing_twice(monkeypatch):
+    for mod, name in ((CON, "run"), (SH, "make"), (SH, "write"), (PUB, "drive_upload")):
+        monkeypatch.setattr(mod, name, lambda *a, _n=name, **k: pytest.fail(f"{_n}: judged, bought or stored twice"))
+
+
+@pytest.mark.parametrize("n, mod, name, after", [(1, LAD, "enter", False), (2, SH, "_hand_over", False), (3, SP, "_await_review", True)])
+def test_a_made_short_whose_job_was_cut_off_is_handed_over_an_hour_later(monkeypatch, setting, n, mod, name, after):
+    sid = f"SH209912160{n}00"; row = _cut_off(monkeypatch, setting, sid, mod, name, after)
+    assert row["status"] == "MADE" and SH._made(row) and str(row["file"]).startswith("drive:"), row
+    _nothing_twice(monkeypatch)
+    assert SH.hand_again(now=NOW + CUT - dt.timedelta(minutes=2)) == [] and _row(sid)["status"] == "MADE"      # its job may still be at it
+    assert SH.hand_again(now=NOW + CUT) == [sid], _row(sid)                                          # RED: nobody ever picked it up
+    assert _row(sid)["status"] == "AWAITING_APPROVAL" and _cards(sid) == [("special_ready", "OPEN")], (_row(sid), _cards(sid))      # his eye's card, once; the judge's door stands before the public as for every Short
+    assert SH.hand_again(now=NOW + 2 * CUT) == [] and not _row(sid)["yt_id"] and MU.short_made("2026-12") == 1
+
+
+def test_one_whose_checks_are_not_on_record_as_passed_is_kept_and_its_place_is_owed(monkeypatch, setting):
+    real = SH._not_checked; monkeypatch.setattr(SH, "_not_checked", lambda gates: "not every check ran and passed (short_sound)")
+    sid = "SH209912160400"; row = _cut_off(monkeypatch, setting, sid, SH, "_hand_over"); monkeypatch.setattr(SH, "_not_checked", real)
+    assert row["status"] == "MADE" and row["checks"] != "pass" and MU.short_lost("2026-12") == 0, row
+    _nothing_twice(monkeypatch); assert SH.hand_again(now=NOW + CUT) == []
+    assert _row(sid)["status"] == SH.HANDOVER_OLD and SH._kept(_row(sid)) and (MU.short_lost("2026-12"), MU.short_made("2026-12")) == (1, 0), _row(sid)      # RED: counted as made, its place never owed
+    told = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "special_held"]; assert len(told) == 1 and "1 Short is kept, not posted" in told[0]["text"] and "days ago" not in told[0]["text"], told
+    SH.hand_again(now=NOW + 2 * CUT); assert len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "special_held"]) == 1 and _cards(sid) == []
+
+
+def test_a_made_short_publishing_has_and_other_kinds_with_the_word_are_left_alone(monkeypatch):
+    t = core.iso(NOW); core.store().append("Specials", [{"ts": t, "id": "SHPUB", "kind": "short", "status": "MADE", "made": t, "checks": "pass", "file": "drive:f1"},
+                                                        {"ts": t, "id": "SPX", "kind": "special", "status": "MADE", "made": t, "checks": "pass", "file": "drive:f2"}])
+    REL.queue("SHPUB", NOW); assert SH.hand_again(now=NOW + CUT) == []
+    assert [_row(i)["status"] for i in ("SHPUB", "SPX")] == ["MADE", "MADE"] and _cards("SHPUB") == []      # Publishing's own pass sees the first one through
+
+
+def test_a_follow_up_cut_off_after_it_was_made_closes_its_order(monkeypatch):
+    """Else the same order buys a second one: the end of run() closes it, and that job never came there."""
+    t = core.iso(NOW); core.store().append("Specials", [{"ts": t, "id": "BRK2099", "kind": "short", "status": "MADE", "made": t, "checks": "pass", "file": "drive:f1", "follow_of": "SHH", "script": "You wake up."}])
+    core.store().append("Breakout_Queue", [{"ts": core.iso(NOW - dt.timedelta(hours=9)), "video_key": "SHH", "status": "ORDERED", "plan": "1 follow-up Short", "left": 1}]); monkeypatch.setattr(SH, "_route", lambda r, *a: r)
+    assert SH.hand_again(now=NOW + CUT) == ["BRK2099"]; q = core.store().rows("Breakout_Queue")[0]; assert (q["status"], q["done"]) == ("DONE", "BRK2099") and SH.order_due(NOW + dt.timedelta(hours=30)) is None, q
