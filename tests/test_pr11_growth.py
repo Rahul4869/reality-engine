@@ -239,7 +239,7 @@ def test_t3b_the_system_paper_reads_a_workflows_triggers_only_from_its_on_block(
     assert GD._triggers(t) == ["push"] and GD._triggers("name: y\njobs: {}\n") == []
 
 
-# ------------------------------------------------------------------ G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
+# ------------------------------------------------------------------ G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON; MENDS 22 Dec 2026 point 6: ships ON)
 N10 = D(12, 10)
 OPEN = {"usd": 200, "from": "2026-12-01", "until": "2026-12-20"}
 OLD_PLAN = r'''
@@ -299,7 +299,7 @@ def _old(GV):
 
 def test_t0b_switch_off_the_months_plan_is_byte_for_byte_the_old_one(monkeypatch, setting):
     GV = _ahead(monkeypatch, setting, on=False); old_fit, old_split = _old(GV)
-    assert core.DEFAULTS["CREDIT_AHEAD_ON"][0] == "FALSE" and FIN.lane(N10) and FIN.ahead(N10, 4, 16) == 0.0       # the lane is open: only the switch holds the plan
+    assert core.DEFAULTS["CREDIT_AHEAD_ON"][0] == "TRUE" and FIN.lane(N10) and FIN.ahead(N10, 4, 16) == 0.0       # the lane is open: only the switch holds the plan
     monkeypatch.setattr(FIN, "ahead", lambda *a, **k: pytest.fail("ahead() was asked with CREDIT_AHEAD_ON FALSE"))
     for n_long, n_short, extra in ((4, 16, 0.0), (2, 12, 150.0), (0, 0, 0.0)):
         assert repr(GV.month_fit(n_long, n_short, extra, now=N10)) == repr(old_fit(n_long, n_short, extra, now=N10))

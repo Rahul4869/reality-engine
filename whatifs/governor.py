@@ -490,7 +490,7 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
     short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     need = long_left * long + short_left * one + reserve + float(extra_inr or 0.0); room = production_room_inr()
-    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = list prices, as before
+    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b: the cover the open credit line will still pay; FALSE = list prices, as before
         from whatifs.org import finance as FIN; need -= FIN.ahead(now, long_left, short_left)
     return {"room_inr": round(room, 0), "long_inr": round(long, 1), "short_inr": round(one, 1), "reserve_inr": round(reserve, 0), "need_inr": round(need, 0),
             "free_inr": round(room - need, 0), "fits": need <= room, "long_left": long_left, "short_left": short_left}
@@ -878,8 +878,8 @@ def _shorts_owed(now, made, count=None):
 
 def motion_share(now=None, count=None):
     """P1 THE SHARE (P1_RULING section 3), asked anew at each Short from what is really left: free = production's room less the long videos' kept money
-    (long_kept, with the safety margin) and the reserve of the days left, plus what the proven Google credit still pays of the lines to come (as
-    split() adds it); the Short gets the most clips whose whole price fits free / owed AND the money door (shorts2._budget_ok), between
+    (long_kept, with the safety margin) and the reserve of the days left, plus what the proven Google credit and the open Claude credit line (FIN.ahead) still pay
+    of the lines to come (as split() adds them); the Short gets the most clips whose whole price fits free / owed AND the money door (shorts2._budget_ok), between
     SHORT_OPEN_FLOOR and SHORT_CLIPS_MOST. Nothing fits: the floor - and the door refuses the Short. `pays` = the owed Shorts the month's whole room
     still pays at the floor (the shut long videos' money is theirs in the last days). Every price is read inside `assume`, so the share never asks yields() for itself. `count` = the share as if the month made that many (push.jan_decide). None while it does not decide."""
     if not motion_on(): return None
@@ -894,6 +894,7 @@ def motion_share(now=None, count=None):
         kept = long_kept(now); long_ = kept * full_episode_inr(); room = production_room_inr()
         left_g = max(0.0, FIN.google_credit_inr(now) - FIN.google_cover(now)); ahead = 0.0
         if left_g > 0: gs, gl = google_parts(); ahead = min(left_g, owed * gs + kept * gl)
+        if S("CREDIT_AHEAD_ON", bool): ahead += FIN.ahead(now, kept, owed)      # MENDS 6: what the open Claude credit line still pays of the writing to come becomes clips; `door` (the real money) never counts it
         free = room - long_ * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
         door = room - long_; floor = price(lo); most = min(free / max(1, owed), door); k = lo
         for n in range(hi, lo, -1):
@@ -1112,7 +1113,7 @@ def split(now=None):
     need_long = long_left * full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     room = production_room_inr(); one = max(1.0, short_inr()); ah = 0.0
-    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
+    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b: the cover the open credit line will still pay; FALSE = ah stays 0.0, list prices as before
         from whatifs.org import finance as FIN; ah = FIN.ahead(now, long_left, max(0, plan - made))
     try:                                     # ruling 9: what his Google credit still pays of the Google lines to come (0 until his claim and while Google pauses it)
         from whatifs.org import finance as FIN9

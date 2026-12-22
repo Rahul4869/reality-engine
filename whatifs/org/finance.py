@@ -462,13 +462,14 @@ def register():
     NT.register("google_credit", on_answer=_google_claimed)
     NT.register("google_proof", on_answer=_google_proved)
 
-# ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
+# ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON; MENDS 22 Dec 2026: ships ON)
+CREDIT_KEPT_USD = 40          # his words (standing order 811): USD 40 of the Claude credit are kept for other use - the plan never counts on them
 AHEAD_KEYS = ("writing", "hook_lab", "challenger_calls")         # the Claude lines of a video's estimate (costguard.lines)
 
 def ahead(now=None, n_long=0, n_short=0):
     """The cover the open credit line will still pay this month: the Claude lines (AHEAD_KEYS) of the n_long long videos and n_short Shorts still to make,
     times the share of the month's remaining days that lie inside the line; at most CREDIT_COVER_MONTH_MAX_INR less cover(now) and at most the line's left
-    less CREDIT_FLOOR_INR. 0.0 with CREDIT_AHEAD_ON FALSE, Finance off or no open lane - the gates then count list prices, as before."""
+    less what he keeps of it (CREDIT_KEPT_USD, never under CREDIT_FLOOR_INR). 0.0 with CREDIT_AHEAD_ON FALSE, Finance off or no open lane - the gates then count list prices, as before."""
     if not S("CREDIT_AHEAD_ON", bool) or not on(): return 0.0
     now = now or now_utc(); c = lane(now)
     if not c: return 0.0
@@ -480,7 +481,8 @@ def ahead(now=None, n_long=0, n_short=0):
     today = now.date(); end = today.replace(day=calendar.monthrange(now.year, now.month)[1]); until = _day(c.get("until"))
     if until is None: return 0.0
     share = max(0, (min(end, until) - today).days + 1) / ((end - today).days + 1)
-    room = min(S("CREDIT_COVER_MONTH_MAX_INR", float) - cover(now), c["left_inr"] - S("CREDIT_FLOOR_INR", float))
+    keep = max(S("CREDIT_FLOOR_INR", float), CREDIT_KEPT_USD * (S("USD_INR", float) or 117.0))
+    room = min(S("CREDIT_COVER_MONTH_MAX_INR", float) - cover(now), c["left_inr"] - keep)
     return round(max(0.0, min(per * share, room)), 2)
 
 # ------------------------------------------------------------------ D11's daily run
