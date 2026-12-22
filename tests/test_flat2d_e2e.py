@@ -2,15 +2,25 @@
 real gates, his card, his tap. No key, no network, no rupee."""
 import json, os
 import pytest
-from whatifs import core, ladder as LAD, episode as EP, render as RN, contract as CON, costguard as CG, flat2d as FL, longdoor as LD, manage as MG, media as MD, notify as NT, publicdoor as DOOR, publish as PUB
+from whatifs import core, ladder as LAD, episode as EP, render as RN, contract as CON, costguard as CG, fakes as FK, flat2d as FL, longdoor as LD, manage as MG, media as MD, notify as NT, publicdoor as DOOR, publish as PUB, room as RM
 from tests.paid_calls import watch
 from tests.test_v12_opening_e2e import _start, _seed_cards, _slot, _ledger, _plan
 
-TOPIC = "What if the Sun went out at noon?"
+TOPIC, HEAD = "What if the Sun went out at noon?", "The Sun Goes Out At Noon"
+
+def _stand_ins_keep_his_topic(monkeypatch):
+    """The live Showrunner is told "THE OWNER'S DECISION: the FIRST pitch. Choose it and keep its premise"; the offline one always answers with its own film.
+    Here it does as it is told, and the offline writer and packager begin on his topic the way they begin on a promoted Short's (fakes._forced_pitch)."""
+    real = RM.ask
+    def ask(role, system, *a, **k):
+        r = real(role, system, *a, **k)
+        if role == "showrunner" and "THE OWNER'S DECISION" in str(system) and TOPIC in str(system): r = RM.forced_packaging(dict(r, premise=TOPIC, headline=HEAD), {"premise": TOPIC, "headline": HEAD, "ladder": "his"})
+        return r
+    monkeypatch.setattr(RM, "ask", ask); monkeypatch.setattr(FK, "_forced_pitch", lambda src: {"line": "You pull the cord and the Sun goes out at noon.", "title": HEAD, "premise": TOPIC})
 
 def test_a_whole_flat_film_is_made_offline_pays_only_its_own_lines_and_waits_for_his_approve(monkeypatch, setting):
     _start(monkeypatch, setting); _seed_cards(); ep = "EP209903010900"; setting("LONG_LOOK", "flat2d"); setting("FORMAT_FORCE", "F1"); setting("FPS", "24");
-    setting("OWNER_NEXT_PREMISE", json.dumps({"premise": TOPIC, "headline": "The Sun Goes Out At Noon", "brief": {"premise": TOPIC}, "brief_id": "OBT"})); assert DOOR.may_start("long") == (True, "his own Approve is the door of a long film") and LAD.gate(salvo=True)[0]
+    setting("OWNER_NEXT_PREMISE", json.dumps({"premise": TOPIC, "headline": HEAD, "brief": {"premise": TOPIC}, "brief_id": "OBT"})); _stand_ins_keep_his_topic(monkeypatch); assert DOOR.may_start("long") == (True, "his own Approve is the door of a long film") and LAD.gate(salvo=True)[0]
     never = lambda what: (lambda *a, **k: pytest.fail(f"{what} in a flat film"))
     for name in ("clip_segment", "parallax_segment", "graphic_segment"): monkeypatch.setattr(RN, name, never(name))
     monkeypatch.setattr(MD, "animate", never("a bought clip")); asked = []; still = MD.still
