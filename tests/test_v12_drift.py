@@ -68,7 +68,7 @@ def test_a_drift_card_that_cannot_be_written_keeps_its_row_due(monkeypatch):
 
 def test_every_outside_host_in_code_has_a_book_row(tmp_path):
     from whatifs import truth as T
-    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 53 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
+    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 54 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
     assert _missing() == []
     assert all(callable(r["probe"]) or hasattr(DR, r["probe"]) for r in DR.BOOK if r["probe"])
     assert all(r["kind"] in NT.KINDS for r in DR.BOOK if r["kind"] is not None) and all(r["kind"] for r in DR.BOOK if r["probe"])
@@ -1302,7 +1302,7 @@ def test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs(monkeypatch):
     monkeypatch.setattr(OR, "heavy_allowed", lambda now=None, what="job": True)
     want = {r["id"] for r in DR.BOOK if r["probe"] and r["when"] in ("daily", "weekly")}
     daily = {"V10", "E1", "M2"}      # TOOLS 2 (22 Dec 2026): the voice and fal's money are looked at every day
-    assert want == daily | {"V1", "V3", "V8", "V9", "K2", "K3", "W1", "T1", "V7", "V11", "V12", "V13", "O1", "O3", "E2", "M1", "D1", "R1", "R2"} and DR._state() == {}
+    assert want == daily | {"V1", "V3", "V8", "V9", "K2", "K3", "W1", "T1", "V7", "V11", "V12", "V13", "O1", "O3", "E2", "M1", "D1", "R1", "R2", "C1"} and DR._state() == {}
     MG.money_check(); assert set(DR._state()) == daily and DR._state()["V10"]["at"]                  # the daily job: the store's look
     MG.trend_scout(); st = DR._state()
     assert set(st) == want and all(st[i]["at"] and st[i]["status"] in DR.STATUSES for i in want), st    # the weekly job: every weekly row

@@ -3,7 +3,7 @@ from __future__ import annotations
 import atexit, collections, contextlib, datetime as dt, json, os, re, shutil, tempfile, time
 from whatifs.core import S, set_setting, now_utc, scrub, env, store, iso, log
 from whatifs import notify as NT, core
-from whatifs import toolwatch as TW
+from whatifs import pricebook as PB, toolwatch as TW
 
 # ---------------- the book (v12 DRIFT S1): one row for each of the 48 rows of the drift sweep (N/DRIFT_SWEEP.md, 27 Nov 2026) and the five of the tools' list (E1, E2, M1, M2, D1: DUET/TOOLS_LIST.md, 22 Dec 2026)
 # probe = the name of a function in this module that looks (None until the section that types it); guard = the code that guards the row today
@@ -65,6 +65,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("M1", "The makers of the Shorts' pictures and clips, the stand-ins too", ("api.fal.ai", "queue.fal.run", "generativelanguage.googleapis.com"), "fn:whatifs.makers.look", "weekly", "tools"),
     ("M2", "fal's money", ("api.fal.ai",), "fn:whatifs.governor.fal_allowed", "daily", "tools"),
     ("D1", "What every run fetches before it starts: fonts, packages, the word-timing model", ("github.com", "download.pytorch.org", "pypi.org", "huggingface.co", "fonts.googleapis.com", "fonts.gstatic.com"), "file:.github/workflows/special.yml", "weekly", "tools"),
+    ("C1", "Every price the plan counts with: its source, its day, and the maker's own page when it is old", ("platform.claude.com", "ai.google.dev", "fal.ai", "docs.github.com"), "fn:whatifs.pricebook.book", "weekly", "tools"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),
 )
 PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool", "api_drift"),
@@ -72,7 +73,7 @@ PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool",
           "R1": (lambda: probe_machine(), "platform_change"), "R2": (lambda: probe_packages(), "platform_change"),      # SAFECHANGE 4 (22 Dec 2026)
           "K2": ("probe_tokens", "expiry"), "K3": ("probe_page_key", "expiry"),
           **{i: (f, "api_drift") for i, f in (("V7", TW.probe_yt_numbers), ("V11", TW.probe_drive), ("V12", TW.probe_gmail), ("V13", TW.probe_github), ("O1", TW.probe_trends), ("O3", TW.probe_rate), ("E2", TW.probe_sounds),
-             ("M1", TW.probe_makers), ("M2", TW.probe_fal_money), ("D1", TW.probe_downloads))}, "E1": (TW.probe_george, "voice_gone")}      # TOOLS 2 (22 Dec 2026): the looks of whatifs/toolwatch.py
+             ("M1", TW.probe_makers), ("M2", TW.probe_fal_money), ("D1", TW.probe_downloads), ("C1", PB.probe))}, "E1": (TW.probe_george, "voice_gone")}      # TOOLS 2 (22 Dec 2026): the looks of whatifs/toolwatch.py
                                                    # v12 DRIFT S8 step 24      # v12 DRIFT S6: the rows whose probe is typed - id -> (probe, alarm kind)
 TIERS = {"K2": "now", "K3": "now", "V8": "week", "V9": "week", "T1": "now", "E1": "now", "M2": "now"}      # v12 DRIFT S8: a key no longer valid alarms at once; a moved Graph version is the week's card
 ALARM_DEFAULTS = {"T1": "the stand-in voice is used", "E1": "the Shorts wait; they never speak with another voice", "M2": "no Short is made until fal takes the key again"}      # v12 DRIFT S9: what his silence does, for the rows whose alarm is a card with a default
