@@ -75,7 +75,7 @@ def test_the_learning_run_purges_while_paused_and_with_the_watch_off(setting, mo
     assert core.store().rows("Demand_Signals")[0]["video_id"] == ""
 
 
-LEFT_OUT = ("Demand_Signals", "Small_Watch", "Obs_Pairs", "Outlier_Lab", "Trend_Brief", "Technique_Library", "Research_Brief")
+LEFT_OUT = ("Demand_Signals", "Small_Watch", "Obs_Pairs", "Outlier_Lab", "Trend_Brief", "Technique_Library", "Research_Brief", "Teach")
 
 
 def test_a_new_backup_zip_holds_no_other_channels_numbers_titles_or_ids(tmp_path, monkeypatch):

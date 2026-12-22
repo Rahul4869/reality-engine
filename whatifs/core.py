@@ -111,7 +111,8 @@ TABS = {
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
  "Breakout_Scores": ["ts", "episode_id", "format", "score", "grade", "weakest", "components", "missing"],   # v11 (K158)
  "Obs_Pairs": ["id", "week", "ring", "chan", "chan_h", "small", "kind", "hit_id", "sib_id", "hit_date", "sib_date", "collected", "sheet_hit", "sheet_sib", "state", "inr", "purged"],   # v12 V5 step 6: NO column for a view count, a median or a multiple
- "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
+ "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark", "sib_id"],   # TEACHER T2: + sib_id (the hit's ordinary sibling, gone with the row at 21 days) AT THE END; UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
+ "Teach": ["id", "ts", "ring", "kind", "of", "family", "sheet", "inr", "state", "video_id", "purged"],   # TEACHER T2: one row a film watched whole for a Short's recipe (whatifs/teacher.py): closed answers only; no title, channel or view count; the video id goes at 21 days
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated", "wait"],                # v11 (K158); JOB 38 (G2): + wait (the mark a Short waits on YouTube Analytics for) AT THE END
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
@@ -1989,6 +1990,12 @@ DEFAULTS = {
  "CARD_CALIB_MIN_N": ("12", "v12 F-309 step 4: the least counted pairs a replay case needs; fewer is one extension, then unanswered, never failed (a starting value)"),
  "CARD_CALIB_DAYS": ("90", "v12 F-309 step 4: the days a replay case runs before it is heard (a starting value)"),
  "CARD_CALIB_ERROR": ("", "auto - the last card pass's error, empty after a good pass"),
+ "TEACH_ON": ("FALSE", "THE BREAKOUT TEACHER (22 Dec 2026): every Short's writer is given a recipe of technique from breakouts near its subject, watched whole (whatifs/teacher.py); FALSE until its two proofs (calibrate.yml, teacher_exam and teacher_help) pass - then every prompt is as before; while TRUE the Outlier Lab and the Observatory watch nothing, so a month costs no more"),
+ "TEACH_SECONDS": ("75", "the teacher: the seconds of each film the watcher sees"),
+ "TEACH_FPS": ("2", "the teacher: the pictures a second the watcher sees (Google takes more than 0 to 24; its own rate is 1)"),
+ "TEACH_WATCH_EST_INR": ("4", "the teacher: rupees one watch is counted at before it starts (token arithmetic says about 3)"),
+ "TEACH_SHORT_INR": ("12", "the teacher: the most rupees of watches for one Short"),
+ "TEACH_CAP_INR": ("250", "the teacher: the most rupees of watches in a month, measured from Cost_Log (role teacher); it takes the place of the Outlier Lab's watches and of OBS_CAP_INR"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
 }
 _settings_cache = None

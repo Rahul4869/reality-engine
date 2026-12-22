@@ -46,12 +46,12 @@ def prompt():
     return "\n".join(f"{qid}: {q['ask']} [{_listed(q)}]" for qid, q in ASP.QUESTIONS.items())
 
 
-def clean(raw):
+def clean(raw, questions=None):
     """An answer is kept only where it is a listed value, a whole number inside its range, or yes / no; every other answer, and every key that is
-    not a question of the sheet, never comes back. None = unclear."""
+    not a question of the sheet, never comes back. None = unclear. `questions` = another closed sheet of the same shape (teacher.QUESTIONS)."""
     raw = raw if isinstance(raw, dict) else {}
     out = {}
-    for qid, q in ASP.QUESTIONS.items():
+    for qid, q in (questions or ASP.QUESTIONS).items():
         v = raw.get(qid)
         if q["kind"] == "enum": out[qid] = v if isinstance(v, str) and v in q["values"] else None
         elif q["kind"] == "yn": out[qid] = _YN.get(str(v).strip().lower()) if isinstance(v, (str, bool)) else None

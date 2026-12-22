@@ -153,6 +153,17 @@ def hits(vids, now):
             for v in shorts if age(v) <= DAYS and float(v.get("views") or 0) >= HIT_X * usual], usual
 
 
+def sibling(vids, h, usual, now):
+    """TEACHER T2: the ordinary Short a hit is compared with, by observatory.pick's rule - of the same channel's Shorts MATURE_D days old or more, 0.5 to 1.5 times
+    its usual views, the one nearest in date to the hit ('' = none)."""
+    at = parse_iso(h.get("published")); near = []
+    for v in vids or []:
+        t = parse_iso(v.get("published"))
+        if t is None or at is None or v.get("video_id") == h.get("video_id") or not 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S: continue
+        if (now - t).total_seconds() >= MATURE_D * 86400 and 0.5 * usual <= float(v.get("views") or 0) <= 1.5 * usual: near.append((abs((t - at).total_seconds()), str(v["video_id"])))
+    return min(near)[1] if near else ""
+
+
 def _clean(t): return " ".join(str(t or "").split())[:140]
 
 
@@ -180,7 +191,7 @@ def run(now=None):
             have.add(h["video_id"])
             rows.append({"id": "SW" + hashlib.sha1(h["video_id"].encode()).hexdigest()[:10], "ts": iso(now), "ring": ring, "channel": key, "channel_id": cid,
                          "video_id": h["video_id"], "title": _clean(h["title"]), "length_s": int(h["length_s"]), "age_d": h["age_d"], "views": int(h["views"]),
-                         "usual": h["usual"], "multiple": h["multiple"], "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"])})      # UPDATE 1 U11
+                         "usual": h["usual"], "multiple": h["multiple"], "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"]), "sib_id": sibling(vids, h, float(h["usual"]), now)})      # UPDATE 1 U11
     if rows:
         safe_append(TAB, rows)
         dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
@@ -228,7 +239,10 @@ def _demand_row(r): return dict.fromkeys(("video_id", "title", "channel", "views
 
 
 def _watch_row(r):
-    return dict.fromkeys(("channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published"), "")
+    return dict.fromkeys(("channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "sib_id"), "")
+
+
+def _teach_row(r): return {"video_id": ""}      # TEACHER T2: the closed answers, the family and the ring stay (counts of ours, as Obs_Pairs keeps its sheets)
 
 
 def _technique(r):
@@ -275,7 +289,7 @@ def _demand_score(r): return {"demand": ""}
 PURGE = (("Demand_Signals", "ts", _demand_row), (TAB, "ts", _watch_row), ("Technique_Library", "ts", _technique), ("Outlier_Lab", "ts", _outlier),
          ("Trend_Brief", "week", _trend), ("Research_Brief", "observed_at", _brief), ("Premise_Bench", "added", _bench), ("Research_Agenda", "ts", _agenda),
          ("Candidates", "ts", _texts("how", "sources")), ("Memos", "created", _texts("subject", "body", "evidence")), ("Playbook", "added", _texts("source")),
-         ("Owner_Briefs", "ts", _demand_score))
+         ("Owner_Briefs", "ts", _demand_score), ("Teach", "ts", _teach_row))
 
 
 def cut(tab, row):
@@ -300,7 +314,7 @@ def purge(st=None, now=None):
             for r in st.rows(tab):
                 ch = cut(tab, r)
                 if not ch or not (r.get("purged") or _old(r.get(date), now)): continue
-                if tab == TAB: ch["purged"] = iso(now)
+                if tab in (TAB, "Teach"): ch["purged"] = iso(now)
                 if st.update_where(tab, dict(r), ch) and tab == TAB: n += 1
         except Exception as e: log(f"the 21-day purge of {tab} failed: {scrub(e)[:100]}", "WARN")
     at = _cache().get("_at", "")      # the channel ids of the handles came from the API: looked up again (1 quota unit each) instead of kept
