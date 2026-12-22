@@ -1034,6 +1034,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
     except Exception as e: log(f"short card text not read: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)      # SHORT_FIXES F2: the fault's own words, not its type only
+    from whatifs.prompts import Packed; system = Packed.as_episode(system)      # the open rows, row 6 (23 Dec 2026): the brief is the same words in every script and every fix - cached after the first (PROMPT_CACHE_ON), not a word changes
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
     from whatifs import shortab as AB
     if topic.get("refused") and not pin: base += f"The first film of this topic was refused because: {topic['refused']}. Do not repeat it.\n"      # row 2 (23 Dec 2026): a slate topic reads it in its brief (formats.slate_text)

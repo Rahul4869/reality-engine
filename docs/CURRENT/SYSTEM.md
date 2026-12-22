@@ -1042,7 +1042,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 15 | 0.702 | 10.53 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 249.0 | 249.0 |
 | the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1051,13 +1051,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 97.41 |
+| one video | | | 310.41 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 19 | 0.702 | 13.34 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 249.0 | 249.0 |
 | the guide's voice, by the second | 1 | 3.5249 | 3.52 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1066,13 +1066,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 100.91 |
+| one video | | | 313.91 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 7 s | 4.095 | 28.67 |
 | the start picture of each beat | 1 | 0.702 | 0.7 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 249.0 | 249.0 |
 | the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1081,17 +1081,17 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 96.0 |
+| one video | | | 309.0 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 98.53 | 1280.86 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 311.53 | 4049.86 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5756.71 |
+| one month | | | 8525.71 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
