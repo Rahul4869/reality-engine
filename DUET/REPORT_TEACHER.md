@@ -1,5 +1,5 @@
 # REPORT TEACHER - the breakouts teach every Short (22 Dec 2026)
-Branch `desk/teacher-22dec`, cut from `desk/g2online-22dec` (8b92cf44); its newest head 457399ee (12 commits, taken in twice) is in by cherry-pick, because the rules forbid a merge. Paths are whatifs/ unless said. Marks: CHECKED, MEASURED, INFERRED, NOT CHECKED.
+Branch `desk/teacher-22dec`, cut from `desk/g2online-22dec` (8b92cf44); its newest head 56f3f4f1 (13 commits; the last one is a report's text alone) is in by cherry-pick, because the rules forbid a merge. Paths are whatifs/ unless said. Marks: CHECKED, MEASURED, INFERRED, NOT CHECKED.
 ## SAY THIS FIRST
 - It is built and OFF. Nothing is taught until the desk (1) starts mode teacher_exam, (2) pastes the line its log prints into teacher.py:16 `TRUSTED`, (3) starts mode teacher_help and it passes, (4) sets TEACH_ON TRUE. If the exam comes back failed or the monthly one fails, the Shorts are made as today and their rows say so.
 - STEP 3 CANNOT RUN WHILE THE PIPELINE IS PAUSED: the credit's own door exists (finance.wide_run) but is shut in a pause, without an open credit line, and until his true zero is confirmed. So the first Shorts after the Resume are written without a recipe, unless the desk turns it on with the exam alone. Step 1 runs in a pause. CHECKED.
