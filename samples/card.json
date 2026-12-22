@@ -1,0 +1,39 @@
+{
+ "card_id": "first-pictures-b-22dec",
+ "step": "stills",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "1-thundercloud",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A man under an orange parachute sucked up into a giant sunlit thundercloud right above him, seen from slightly below: canopy stretched into the cloud, hair and T-shirt dragged down, legs kicking, wide eyes and open mouth looking up. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "4-elevator",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A lift stuck half a floor too low, its doors open: the man grips the edge of the sunlit corridor floor at chest height with both hands, one knee up on it, looking down in alarm; below the lift floor a wide open black shaft. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "3-ten-times-taller",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A giant man as tall as a six-storey building stumbling in a small-town street, house roofs level with his thighs, one knee buckling, arms flung out for balance, shocked open mouth, the road cracked and dented under his white shoe. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "5-corn-silo",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. Steeply from above inside a round steel silo: golden corn sliding from all sides down a deep funnel, the man in the middle sunk to his waist, both arms reaching up toward us, alarmed open mouth, corn pouring over his hips. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  }
+ ]
+}
