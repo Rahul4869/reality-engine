@@ -118,3 +118,22 @@ Owner / setup chat, one time (about 3 minutes):
    Contents: Read and write) → Save. Without Actions: Read the watchdog still works in "blind" mode (one tick at most every 60 minutes).
 4. Optional variables: `WATCHDOG_STALE_MIN` (default 45), `WATCHDOG_BLIND_MIN` (default 60).
 5. Check: the dashboard KV key `wd_status` shows the last check time, what was seen and whether a tick was sent.
+
+## Amendment OUTSIDE (22 Dec 2026): the alarm that lives outside GitHub, and how any change of the Worker reaches Cloudflare
+**No workflow deploys the Worker.** The pipeline's Cloudflare key may only write the dashboard's store; `worker.js` reaches Cloudflare by the owner's hand.
+The dashboard PAGE (`mission_control.html`) deploys itself with the next run; `worker.js` never does. After a merge that changes `worker.js` he does this once
+(about 5 minutes, Chrome on the phone with "Desktop site", or a computer):
+
+1. GitHub: open the repository, folder `mission_control`, file `worker.js`, tap the "Copy raw file" sign (two squares).
+2. dash.cloudflare.com: **Workers & Pages**, tap `re-relay`, **Edit code**. Select everything in the editor, delete it, paste, tap **Deploy**.
+3. Only this first time: `re-relay`, **Settings**, **Variables and Secrets**, **Add**: type **Secret**, name `WA_TOKEN`, value = the same long text that is the
+   GitHub secret `WA_TOKEN`; **Deploy**. GitHub never shows a secret again: if it was not kept, make a new one at Meta (Business Settings, Users, System users,
+   Generate token, the same app, never expires, `whatsapp_business_messaging`). Nothing else is typed: the bot number's id is learned by itself.
+4. `re-relay`, **Settings**, **Trigger events** (or Triggers): the cron `*/10 * * * *` must stand there (it does today: it starts most runs).
+5. Send the word `menu` to the bot on WhatsApp. Within 20 minutes one line comes: "The alarm outside GitHub is on". If it has not come after an hour, the key
+   of step 3 is wrong: paste it again.
+
+What it does: six starts refused by GitHub in a row, or no run that ended well for `WATCHDOG_ALARM_H` hours (optional variable, default 12; 0 = off) = one
+WhatsApp a day, at most three days, with GitHub's own reason and what to do, and the same words on top of the dashboard; one line when it runs again. Silent
+while the channel is paused for good. At most four template messages an outage (`PRICE_WA_UTILITY_INR` each, a stated ceiling of Rs 1), nothing in a month
+without one. KV `wd_status` holds the last look and what the alarm did (`alarm`: "", sent, told, over, paused, no key, failed, off, error).

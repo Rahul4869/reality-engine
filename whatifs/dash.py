@@ -697,7 +697,8 @@ def build_snapshot():
     acks = [{"id": str(r.get("id") or ""), "verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]
     on = _two(); learned = (rules + lessons)[-6:]
     snap = {"generated_at": iso(),
-            "engine": {"status": "paused" if paused() else "running", "mode": "lean" if mode == "runway" else mode, "owner_mode": "minimal",
+            "engine": {"status": "paused" if paused() else "running", "paused_until": str(S("PAUSED_UNTIL") or "") if paused() and not S("PAUSED", bool) else "",      # OUTSIDE 1: the Worker's alarm is quiet only in a pause without an end
+                       "mode": "lean" if mode == "runway" else mode, "owner_mode": "minimal",
                        "upload_lock": LA.lock_state() == "on",
                        "next_release": {"episode": nr.get("episode_id", ""), "title": str(nr.get("title") or "")[:90], "case_no": len([e for e in eps if e.get("yt_id")]) + 1,
                                         "slot_iso": nr.get("slot_et")} if nr else None},
