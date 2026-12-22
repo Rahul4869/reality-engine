@@ -263,6 +263,11 @@ class LocalStore:
         self.save()
     def replace(self, tab, rows):
         self.d[tab] = []; self.append(tab, rows)
+    def drop_first(self, tab, n, last):
+        """The first n rows leave the tab; `last` = the first cell of the last one of them (rows that moved meanwhile: nothing leaves). Returns how many left."""
+        rs = self.d.get(tab, [])
+        if n < 1 or len(rs) < n or str(rs[n - 1].get(TABS[tab][0], "")) != str(last): return 0
+        self.d[tab] = rs[n:]; self.save(); return n
     def plain_text(self, tab, col): return True      # local store keeps everything as text already
     def update(self, tab, key_col, key, changes):
         for r in self.d.get(tab, []):
@@ -416,6 +421,16 @@ class SheetStore:
         if rows:
             vals = [[_cell(r.get(c, "")) for c in TABS[tab]] for r in rows]
             self._req("PUT", self.API + self.id + f"/values/{tab}!A2?valueInputOption=RAW", json={"values": vals})
+    def drop_first(self, tab, n, last):
+        """The first n rows (under the header) leave the tab in ONE request, so a row another job adds meanwhile is never lost; `last` = the first cell
+        of the last one of them, read again first (rows that moved meanwhile: nothing leaves). Returns how many left."""
+        if n < 1: return 0
+        v = self._req("GET", self.API + self.id + f"/values/{tab}!A{n + 1}:A{n + 1}").get("values", [])
+        if not v or not v[0] or str(v[0][0]) != str(last): return 0
+        meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title)")
+        sid = next(s["properties"]["sheetId"] for s in meta.get("sheets", []) if s["properties"]["title"] == tab)
+        self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": [{"deleteDimension": {"range": {"sheetId": sid, "dimension": "ROWS", "startIndex": 1, "endIndex": n + 1}}}]})
+        return n
     def update(self, tab, key_col, key, changes):
         v = self._all(tab, fresh=True)      # the WHOLE row is written back: from a kept copy it would overwrite a cell another process changed meanwhile
         if not v: return False
@@ -913,6 +928,7 @@ DEFAULTS = {
  "BAKEOFF_CAP_INR": ("400", "v10: most the one-time bake-off may cost"),
  "BAKEOFF_DONE": ("", "auto - when the bake-off ran"),
  "SHEET_BACKUP_ON": ("TRUE", "v10 (K140): every Sunday all Sheet tabs go to one private zip on Drive (the private chat and other channels' figures excluded)"),
+ "RUN_LOG_KEEP_D": ("90", "FOREVER 8 (22 Dec 2026): rows of tab Run_Log older than this many days leave the Sheet once the week's backup zip that holds them is saved on Drive (never fewer than 30 days; 0 = they stay for good). No other tab is ever trimmed; the zip itself is kept BACKUP_KEEP weeks"),
  "BACKUP_KEEP": ("8", "v10: newest backups kept (older ones deleted)"),
  "FACE_CHECK_ON": ("TRUE", "v10 G1 (K139): each animated cast clip in a special is checked against the locked portrait (vision model, about ₹0.2); a drifted face is replaced by a slow push-in on the portrait (₹0)"),
  "SLOP_GUARD_ON": ("TRUE", "v10 (K137): an AI-slop risk score per video (still share, template repetition, flat voice, repeated opening); recorded and shown, never a hold by itself"),

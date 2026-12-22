@@ -155,6 +155,22 @@ def _ours_only(tab, row):
         row = dict(row, demand_json=json.dumps({"comment_id": cid}) if cid else "")
     return row
 
+def _trim_log(st, rows, now):
+    """FOREVER 8 (C7): the log's rows over RUN_LOG_KEEP_D days leave the Sheet - `rows` are those the saved zip holds. Only Run_Log, oldest first (the log is written in
+    order), one row always stays. Never raises: a trim that fails is tried again after the next backup."""
+    keep = S("RUN_LOG_KEEP_D", int)
+    if keep <= 0: return 0
+    cut = now - dt.timedelta(days=max(30, keep)); old = 0
+    for k, r in enumerate(rows[:-1], 1):
+        t = parse_iso(str(r.get("ts") or ""))
+        if t and t >= cut: break
+        if t: old = k
+    if not old: return 0
+    try: n = st.drop_first("Run_Log", old, rows[old - 1].get("ts", ""))
+    except Exception as e: log(f"the old log rows did not leave the Sheet: {scrub(e)[:100]}", "WARN"); return 0
+    if n: log(f"Run_Log: {n} row(s) older than {max(30, keep)} days left the Sheet; the week's backup holds them")
+    return n
+
 def backup(now=None):
     """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
     Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
@@ -166,7 +182,9 @@ def backup(now=None):
         for tab, cols in TABS.items():
             if tab in ("WA_Chat",) or tab in BACKUP_LEFT_OUT: continue      # the private chat is not copied around; others' figures neither
             s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(cols), extrasaction="ignore"); w.writeheader()
-            for r in st.rows(tab):
+            rows = st.rows(tab)
+            if tab == "Run_Log": logged = rows
+            for r in rows:
                 r = _ours_only(tab, r)
                 if r is not None: w.writerow({k: r.get(k, "") for k in cols})
             z.writestr(f"{tab}.csv", s.getvalue())
@@ -184,7 +202,7 @@ def backup(now=None):
                 from whatifs import publish as PUB; PUB.drive_delete(old["file"])
             except Exception as e: log(f"old backup not deleted: {scrub(e)[:80]}", "WARN")
         st.update("Backups", "name", old["name"], {"file": "deleted"})
-    log(f"Sheet backup saved ({name})"); return name
+    log(f"Sheet backup saved ({name})"); _trim_log(st, logged, now); return name
 
 # ------------------------------------------------------------------ Advisor (weekly money + growth card)
 def advisor(now=None):
