@@ -1,0 +1,83 @@
+"""The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. See docs/CURRENT/SYSTEM.md."""
+import json, re
+from tools.livesim_world import h01
+
+THING = """elevator|kitchen tap|front door|bicycle|bathroom mirror|city park|river|harbour|school bus|staircase|pillow|umbrella|garden|swimming pool|street lamp|bridge|train seat|window|fridge|wristwatch|roof|playground|forest path|beach|snowman|
+aeroplane wing|lighthouse|carousel|library|football pitch|supermarket aisle|tent|canoe|balcony|cinema screen|greenhouse|tunnel|escalator|farm gate|campfire""".replace("\n", "").split("|")
+EVENT = """{} grew one metre every hour|{} weighed as much as a mountain|{} followed you home|{} turned to glass at midnight|{} sank a little each night|{} pulled everything toward it|{} went silent for a week|{} opened onto the deep sea|
+{} was suddenly as cold as the Moon|{} hummed louder every day|{} began to breathe|{} floated above your street|{} could not be left again|{} aged a century by morning|{} ran backwards until sunset|{} glowed so bright nobody slept""".replace("\n", "").split("|")
+FAM = ["F09_space", "F08_rules", "F06_nature", "F01_body"]
+
+def _new_whatifs(seed, n):
+    out = []
+    for i in range(n):
+        t, e = THING[int(h01(seed, i, "t") * len(THING))], EVENT[int(h01(seed, i, "e") * len(EVENT))]
+        out.append({"premise": f"What if your {e.format(t)}?", "headline": " ".join(w.capitalize() for w in f"your {e.format(t)}".split())[:88], "family": FAM[i % 4], "ptype": "collective", "pov_picture": f"you, beside the {t}"})
+    return out
+
+def _slate(prompt):
+    from whatifs import shorts2 as SH2
+    m = re.search(r"PREMISE: (.*)", prompt or ""); p = m.group(1).strip() if m else ""
+    return next((r for r in SH2.launch_slate() if r.get("premise") == p), {}), p
+ENDS = """waits where you left it|has the whole night to itself|looks almost friendly by now|does it all over again|was the easy part|belongs to nobody now|will still be there tomorrow|gets the last laugh|never says sorry|keeps your secret|stands there as if nothing happened|is only getting started|
+knows the way back|outlives the whole street|opens one eye|smells of burnt toast|counts you as a friend|hums you to sleep|turns up on the news|has your name on it""".replace("\n", "").split("|")
+HOW = "Tonight|Now|Still|Somewhere|Tomorrow|Meanwhile|Suddenly|Slowly".split("|"); PREP = "under|behind|beside|above|inside|beyond".split("|")
+SPOT = "stairs|moon|oven|bridge|curtain|sofa|chimney|hedge|piano|bakery|ladder|clouds|harbour|fridge|barn|statue|fountain|attic|blanket|traffic|radio|mirror|garage|orchard|windmill|puddle|wardrobe|balcony|church|kettle".split("|")
+FIRST = {"plain": ("Your {} just moved by itself.", "Tonight your {} wakes up.", "Your {} has a visitor tonight.", "Something is wrong with your {}.", "Your {} will not let go."),
+         "if_flip": ("If your {} moves tonight, stand still.", "If your {} opens, do not look down.", "If your {} hums, leave it alone.", "If your {} grows, your street bends."),
+         "when": ("When your {} wakes, the street bends.", "When your {} moves, hold on tight.", "When your {} turns, so do you."), "number": ("One {} now fills your street.", "One {} can hide your whole house.", "One {} just swallowed your street.")}
+def _thing(prem): return next((t for t in sorted(THING, key=len, reverse=True) if t in prem.lower()), "")
+
+WHO = """Your neighbour|Your best friend|The dog next door|A tired bus driver|Your little brother|The woman upstairs|A boy on a bike|Your old teacher|The postman|A crowd of strangers|Your own shadow|The night guard|A lost tourist|Your cousin|The baker|
+An old fisherman|A sleepy police officer|The girl across the hall|A street singer|Your boss""".replace("\n", "").split("|")
+DOES = """leans in close|drops a full cup of tea|stops and stares|laughs out loud|runs for the door|whispers your name|takes one slow step back|holds up a phone|climbs onto a chair|closes both eyes|points at the ceiling|forgets how to speak|
+turns the lights off|grabs your sleeve|sits down on the floor|starts to count the windows|pulls the curtains shut|waves with both arms|throws a coat over it|knocks on every door""".replace("\n", "").split("|")
+AND = """while the floor hums under your feet|because the air tastes of metal now|and the walls answer with a long creak|as the first cold wind comes in|so you hold the railing a little tighter|and your ears begin to ring|while dust falls softly from above|
+but your hands will not stop shaking|and the whole room smells of rain|as your shoes fill slowly with sand|because nothing outside makes a sound|and every clock in sight has stopped|while the glass bends like warm butter|so you breathe through your sleeve|
+and the dark gets a little closer|as something heavy rolls past the window|but the light keeps coming back|and your knees go soft like jelly|while the stairs slide gently sideways|because the ground is warmer than your skin""".replace("\n", "").split("|")
+ODD = ("And this is odd: your coat now {} on its own.", "Then comes the odd part: the {} is behind you too.", "And here it turns strange: your {} has no weight at all.", "Then it goes quiet, and the {} looks straight at you.")
+def _pick(xs, *k): return xs[int(h01(*k) * len(xs))]
+
+def _script(key, prompt, ctx):
+    """The offline writer's own script, made to do what a real writer does with its brief: the fixed first sentence stands, the last line hands back to it, the count runs one way, and no two premises get the same middle."""
+    from whatifs import fakes as FK
+    from whatifs.org import shortseat as SEAT
+    s = json.loads(FK.fake_reply(key, prompt)); b = s.get("beats") or []; row, prem = _slate(prompt); first = row.get("first_sentence", "")
+    if len(b) < 4: return json.dumps(s)
+    t = _thing(prem)
+    if first: b[0]["line"] = first
+    elif t:
+        from whatifs.formats import opening_of
+        kind = opening_of(b[0]["line"]); b[0]["line"] = _pick(FIRST.get(kind) or FIRST["plain"], "first", prem).format(t)
+        for x in b: x["picture"] = re.sub(r"\b" + re.escape(FK._short_word(prem)) + r"\b", t, x["picture"])
+        s["title"] = prem.title() if len(prem) <= 60 else "What If Your " + t.title() + " Woke Up?".replace("'S", "'s"); s["subject"] = "a " + t
+    n0, n1 = (re.match(r"([\d.]+)\s*(.*)", str(row.get(k) or "")) for k in ("count_from", "count_to"))
+    if n0 and n1:                                               # the slate's count: from its first label to its last, one way
+        lo, hi = float(n0.group(1)), float(n1.group(1)); k = len(b) - 2
+        for i, x in enumerate(b[1:]): v = lo + (hi - lo) * i / max(1, k); x["label"] = f"{v:.1f}".rstrip("0").rstrip(".") + " " + n1.group(2) if "." in n0.group(1) else f"{round(v)} {n1.group(2)}"
+    w = sorted(SEAT.content_words(b[0]["line"]), key=lambda x: (-len(x), x)); word = w[int(h01("w", prem) * min(2, len(w)))] if w else "door"
+    if any(x.get("role") == "count" for x in b):
+        who = sorted(range(len(WHO)), key=lambda i: h01("who", prem, i)); does = sorted(range(len(DOES)), key=lambda i: h01("does", prem, i)); tail = sorted(range(len(AND)), key=lambda i: h01("and", prem, i)); odd = 0
+        for i, x in enumerate(b[1:-1]):
+            if x.get("surprise"): x["line"] = ODD[(int(h01("odd", prem) * 4) + odd) % 4].format(word); odd += 1
+            else: x["line"] = f"{WHO[who[i]]} {DOES[does[i]]}, {AND[tail[i]]}."
+    if w: b[-1]["line"] = f"{_pick(HOW, 'how', prem)} your {word} {_pick(ENDS, 'end', prem)}, {_pick(PREP, 'prep', prem)} the {_pick(SPOT, 'spot', prem)}."
+    return json.dumps(s)
+
+def answer(key, prompt, ctx):
+    p = str(prompt)
+    if key in ("bench", "premise_bank"):
+        from whatifs.core import now_utc
+        m = re.search(r"\b(\d+)\b", str(ctx.get("system") or "")); return json.dumps({"premises": _new_whatifs(f"{key}|{now_utc():%Y-%m-%d}", 40 if key == "premise_bank" else 14)})
+    if key in ("premise_judge_claude", "premise_judge_gemini"):
+        from whatifs import fakes as FK
+        out = json.loads(FK.fake_reply(key, p)); pit = re.search(r"PITCHES: (\[.*?\])\s*\nReturn JSON", p, re.S)
+        try: name = {str(x["id"]): x.get("premise", "") for x in json.loads(pit.group(1))} if pit else {}
+        except Exception: name = {}
+        for s in out.get("scores") or []:
+            v = round(6.4 + 3.0 * h01("judge", name.get(str(s["id"]), s["id"])) - (0.2 if key.endswith("gemini") else 0), 1)
+            s.update({k: v for k in s if k not in ("id", "note")})
+        return json.dumps(out)
+    if key in ("short_script", "short_fix", "short_gate_mend"): return _script(key, p, ctx)
+    return None
+def vision(prompt): return None
