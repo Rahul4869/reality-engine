@@ -71,9 +71,11 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     if not ok: raise RuntimeError(why)
     r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     if r["state"] == "failed": raise (Gone if SK.GONE in str(r.get("why")) else RuntimeError)(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
+    from whatifs import makers as MK
+    up = max(1.0, MK.times(kind))                      # FOREVER 6: the seller's list is dearer than the typed price - the books count what is paid
     if r["state"] != "paid" or not r.get("data"):
-        cost(item(kind), k["provider"], units(kind), k["bound"], ep, model=r.get("model") or k["model"], basis="unsettled")
+        cost(item(kind), k["provider"], units(kind), k["bound"] * up, ep, model=r.get("model") or k["model"], basis="unsettled")
         raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {k['bound']:g}")
-    cost(item(kind), k["provider"], units(kind), float(r["usd"]), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
+    cost(item(kind), k["provider"], units(kind), float(r["usd"]) * (up if kind in SK.FIXED_USD else 1.0), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     with open(path, "wb") as f: f.write(r["data"])
     return path

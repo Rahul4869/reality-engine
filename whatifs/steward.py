@@ -366,12 +366,13 @@ def discover(fetch, now=None):
         if row is None and str(why).startswith("fal lists it as"): continue          # a page that says dead / retiring: nothing to test (as before)
         usd = CL.usd(row, CL.SCENE_S) if row is not None and not CL.issues(row) else None
         cur = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
-        if usd and _price_ok("hero", current("hero"), usd) and S("MODEL_AUTO_UPGRADE_ON", bool):
+        if usd and _price_ok("hero", current("hero"), usd) and tests_on():
             cand = json.loads(S("MODEL_CANDIDATES") or "[]")
             if not any(c.get("id") == mid for c in cand): cand.append({"id": mid, "usd": usd, "found": iso(), "row": row})
             set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
             NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
+        elif S("MODEL_AUTO_UPGRADE_ON", bool) and not tests_on(): log(f"steward: a newer clip model appeared ({mid}); no Short is made with this role's clips - not tested, nothing asked")      # FOREVER 6
         else:
             NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
                     [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
@@ -460,7 +461,7 @@ def scout_new(fetch, page, now=None):
             if not why:
                 usd = CL.usd(row, CL.SCENE_S)
                 if not _price_ok("hero", current("hero"), usd): why = ["over the price rule"]
-            if not why and not S("MODEL_AUTO_UPGRADE_ON", bool): why = ["automatic tests are off"]
+            if not why and not tests_on(): why = ["automatic tests are off" if not S("MODEL_AUTO_UPGRADE_ON", bool) else "your Shorts do not use this kind of clip: no test is paid"]
         except Exception as e:
             log(f"steward scout: {mid} check failed ({str(e)[:100]})", "WARN"); why = ["check failed"]
         if why == ["page not read"]: seen.pop(mid, None)                 # CR-PKMS SF4: read again later, never locked out for 28 days
@@ -553,9 +554,16 @@ def register():
     from whatifs import notify as NT
     for k in ("model_plan", "model_new", "model_switch", "model_upgrade"): NT.register(k, on_answer=_answer)
 
+def tests_on():
+    """May a newer clip model be tested for money? The winner moves only the role "hero" (FAL_HERO_MODEL). FOREVER 6: so it is tested only while a Short
+    format that buys its clips from that role is made; form D buys the kind of its own cell (SHORT_CLIP_KIND), and no test pays for a model it would not use."""
+    if not S("MODEL_AUTO_UPGRADE_ON", bool): return False
+    from whatifs import formats as FMT
+    return not S("MODEL_TEST_SHORTS_ONLY", bool) or not S("SHORTS_TRACK_ON", bool) or bool(set(FMT.short_shares()) - {"D"})
+
 def test_candidates(now=None):
     """Weekly: run the capped automatic bake-off for queued candidates; schedule a switch when one is clearly better."""
-    if not S("MODEL_AUTO_UPGRADE_ON", bool): return None
+    if not tests_on(): return None
     cand = json.loads(S("MODEL_CANDIDATES") or "[]")
     if not cand: return None
     c = cand[0]

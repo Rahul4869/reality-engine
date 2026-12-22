@@ -53,11 +53,11 @@ def test_george_speaks_and_elevenlabs_own_word_timings_are_kept(monkeypatch, tmp
 # ---------------------------------------------------------------------------------------------------------------- the plain maker, by date
 def test_the_maker_of_the_shots_without_the_figure_follows_the_date(monkeypatch, setting, tmp_path):
     for t, want in ((at(2026, 12, 18), "pic_google"), (at(2026, 12, 31, 23), "pic_google"), (at(2027, 1, 1, 0), "pic_plain"), (at(2027, 1, 31, 23), "pic_plain"),
-                    (at(2027, 2, 1, 0), "pic_google"), (at(2027, 7, 1), "pic_google")):
+                    (at(2027, 2, 1, 0), "pic_plain"), (at(2027, 7, 1), "pic_plain")):      # MOVED BY FOREVER 6 (22 Dec 2026): January's entry stands until another one
         assert LK.plain_kind(t) == want, t
     # every reader asks by the clock: the buyer of a figure-free picture, its price before it is bought, form D's readiness
     setting("SHORT_SHEET_FILE", str(tmp_path / "sheet.png"))
-    for t, want in ((at(2026, 12, 20), "pic_google"), (at(2027, 1, 10), "pic_plain"), (at(2027, 2, 3), "pic_google")):
+    for t, want in ((at(2026, 12, 20), "pic_google"), (at(2027, 1, 10), "pic_plain"), (at(2027, 2, 3), "pic_plain")):
         monkeypatch.setattr(core, "now_utc", lambda t=t: t)
         from whatifs import samplekinds as SK
         assert LK.plain_kind() == want and LK.usd(False) == float(SK.KINDS[want]["bound"]) and LK.ready() == "", t
@@ -79,9 +79,9 @@ def test_in_december_a_later_short_under_12_moving_shots_turns_the_maker_for_the
     stamp = core.S("SHORT_PLAIN_SINCE"); assert stamp.startswith("2026-12-22T") and "11" in stamp
     assert LK.plain_kind(t) == "pic_plain" and LK.plain_kind(at(2026, 12, 31, 23)) == "pic_plain"
     assert LK.note_moving(_plan_with(2), 5, at(2026, 12, 25)) is None and core.S("SHORT_PLAIN_SINCE") == stamp      # written once a month
-    assert LK.plain_kind(at(2027, 1, 5)) == "pic_plain" and LK.plain_kind(at(2027, 2, 1, 0)) == "pic_google"        # January by its own entry; from 1 Feb the cell again
-    # a month without an entry in SHORT_PLAIN_UNDER_MOVING turns nothing (February: pic_google stays); a Short of another form never does
-    setting("SHORT_PLAIN_SINCE", "")
+    assert LK.plain_kind(at(2027, 1, 5)) == "pic_plain" and LK.plain_kind(at(2027, 2, 1, 0)) == "pic_plain"        # January by its own entry; FOREVER 6: it stands after it too
+    # a month without an entry in SHORT_PLAIN_UNDER_MOVING turns nothing (February); a Short of another form never does
+    setting("SHORT_PLAIN_SINCE", ""); setting("SHORT_PLAIN_BY_MONTH", "")
     assert LK.note_moving(_plan_with(2), 9, at(2027, 2, 10)) is None and LK.plain_kind(at(2027, 2, 10)) == "pic_google"
     assert LK.note_moving(dict(_plan_with(2), format="B"), 9, t) is None and core.S("SHORT_PLAIN_SINCE") == ""
 
