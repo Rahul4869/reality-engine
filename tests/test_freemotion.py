@@ -6,6 +6,7 @@ import numpy as np, pytest, yaml
 from PIL import Image
 from whatifs import cloud_motion as CM, core, dash as DS, freemotion as FM, governor as G, looks as LK, sellers as SL, shorts2 as SH
 from tests import test_s1d_look as LT
+from tests.test_p1_share import month as january          # his Sheet of 18 December, form D alone, long videos shut
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAKES = os.path.join(ROOT, "tests", "fake_modal")
@@ -137,6 +138,21 @@ def test_the_freed_money_stays_out_of_the_plan(cloud, tmp_path):
     cloud.setting("FREE_MOTION_ON", "FALSE"); assert FM.freed_inr() == 0 and G.production_room_inr() == pytest.approx(before, abs=0.02)
 
 
+def test_januarys_shares_stay_as_they_are(january, setting, monkeypatch):
+    setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); t = january.at("2027-01-15 08:00"); monkeypatch.setattr(FM, "now_utc", lambda: t); est = SH.est_inr("D")
+    january.made(10, inr=est); january.fresh(); k, room = G.motion_clips(), G.production_room_inr(); assert 3 < k < 12      # ten Shorts bought whole
+    inr = 6 * LK.clip_usd() * core.S("USD_INR", float); core.store().d["Specials"], core.store().d["Cost_Log"] = [], []; january.made(10, inr=est - inr)
+    january.fresh(); assert G.motion_clips() > k                                                          # the same ten with six free clips each: today's share would buy more by itself
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass USD 1")
+    core.store().append("Free_Motion", [{"run": f"R{n}", "month": "2027-01", "ep": f"R{n}", "state": "closed", "usd": 0.7, "freed_inr": round(inr, 2)} for n in range(10)])
+    january.fresh(); assert G.motion_clips() == k and G.production_room_inr() == pytest.approx(room, abs=0.5)      # kept out: every share as it was
+
+
+def test_a_rehearsal_never_reaches_the_real_machine(cloud, monkeypatch, tmp_path):
+    home = tmp_path / "home"; (home / "modal-client" / "bin").mkdir(parents=True); (home / "modal-client" / "bin" / "python").write_text("x"); monkeypatch.setenv("HOME", str(home))
+    assert core.FAKE and FM._py() == ""; monkeypatch.setattr(FM, "FAKE", False); assert FM._py().endswith("/modal-client/bin/python")
+
+
 def test_the_months_sum():
     at = lambda sharp: FM.month_usd(23, 1170 / 23, sharp)
     assert at(0) == pytest.approx(18.5, abs=0.1) and 20 < at(15.6) < 22                                       # FREE_MOTION_RESULT.md's January; the sharp opening stays under the brief's line
@@ -164,6 +180,12 @@ def test_modal_says_no(cloud, tmp_path, cfg, why):
     assert r["why"] == why and r["state"] == "closed" and float(r["usd"]) < 0.1                              # nothing ran: a few seconds' count, not the run's most
 
 
+def test_nothing_of_it_can_fail_a_short(cloud, monkeypatch, tmp_path):
+    cloud.on(); shot = {"i": 0, "picture": "the man on an empty road", "start": 0.0, "src": "picture", "type": "kling"}; own = {0: {"img": _still(tmp_path / "f0.png")}}
+    assert list(SH._free_clips([shot], own, (), "SHFM11D", str(tmp_path))) == [0] and SH._free_clips([shot], own, {0}, "SHFM11E", str(tmp_path)) == {}      # a picture nobody read gets no clip, free or not
+    monkeypatch.setattr(FM, "clips", lambda *a, **k: 1 / 0); assert SH._free_clips([shot], own, (), "SHFM11F", str(tmp_path)) == {}
+
+
 def test_a_client_that_does_not_start_costs_nothing(cloud, tmp_path):
     cloud.on(broken=True); assert FM.clips("SHFM11C", cloud.jobs("a"), str(tmp_path)) == {}; r = _rows()[0]
     assert r["why"] == "crash" and r["state"] == "closed" and float(r["usd"]) == 0                            # it never came to asking for a machine
@@ -186,6 +208,11 @@ def test_a_busy_machine_is_not_waited_for(cloud, monkeypatch, tmp_path):
     assert FM.BUSY_S <= 300 and FM.LIMIT_MIN == 20; cloud.on(busy=True); monkeypatch.setattr(FM, "BUSY_S", 2); t = time.time()
     assert FM.clips("SHFM13", cloud.jobs("a", "b"), str(tmp_path)) == {} and time.time() - t < 10
     r = _rows()[0]; assert r["why"] == "busy" and float(r["usd"]) >= 2 * CM.RATE                            # the wait itself is counted: a machine may have been starting
+
+
+def test_our_own_clock_closes_a_run_at_its_most(cloud, monkeypatch, tmp_path):
+    cloud.on(busy=True); monkeypatch.setattr(FM, "_most_usd", lambda jobs, room: (CM.TAIL + 3) * CM.RATE); t = time.time()      # no machine answers, so no machine counts: only we do
+    assert FM.clips("SHFM13B", cloud.jobs("a"), str(tmp_path)) == {} and time.time() - t < 12 and _rows()[0]["why"] == "stop"
 
 
 def test_a_client_that_hangs_is_killed_at_the_limit(cloud, monkeypatch, tmp_path):
@@ -236,6 +263,7 @@ def test_a_broken_model_is_not_paid_for_to_the_end(cloud, monkeypatch, tmp_path)
 def test_his_workspace_and_his_keys_reach_no_log(cloud, monkeypatch, setting, tmp_path, capfd):
     for n, cfg in enumerate(({}, {"refuse": "AuthError"}, {"start_error": "Error"}, {"restart_after": 3}, {"busy": True})):
         cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1); FM.clips(f"SHFM21{n}", cloud.jobs("the wind", "CRASHCLIP"), str(tmp_path))
+    monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit): FM.main(["proof"])
     core.flush_log()
     out = "".join(capfd.readouterr()); page = json.dumps(core.store().d, default=str); left = "".join(open(p, errors="ignore").read() for p in glob.glob(str(tmp_path / "**" / "*.json"), recursive=True))
@@ -263,10 +291,10 @@ def test_the_switch_ships_off_and_needs_a_passed_proof(cloud, tmp_path):
     assert FM.clips("SHFM23", cloud.jobs("a"), str(tmp_path)) == {} and _starts(cloud) == []
 
 
-def test_the_proof_writes_pass_or_fail_and_the_usd(cloud):
-    cloud.on(); cloud.setting("FREE_MOTION_ON", "FALSE"); cloud.setting("FREE_MOTION_PROOF", "")
+def test_the_proof_writes_pass_or_fail_and_the_usd(cloud, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path); cloud.on(); cloud.setting("FREE_MOTION_ON", "FALSE"); cloud.setting("FREE_MOTION_PROOF", "")
     with pytest.raises(SystemExit) as e: FM.main(["proof"])
-    p = core.S("FREE_MOTION_PROOF"); r = _rows()[-1]; assert e.value.code == 0 and " pass USD " in p and r["ep"] == "proof" and int(r["used"]) == int(r["asked"]) == 3
+    p = core.S("FREE_MOTION_PROOF"); r = _rows()[-1]; assert e.value.code == 0 and " pass USD " in p and r["ep"] == "proof" and int(r["used"]) == int(r["asked"]) == 3 == len(os.listdir("out/free_motion"))
     assert float(r["usd_most"]) <= 1.50 == FM.PROOF_USD and not core.S("FREE_MOTION_ON", bool)                  # it proves; it switches nothing on
     cloud.cfg = {"refuse": "AuthError"}
     with pytest.raises(SystemExit) as e: FM.main(["proof"])

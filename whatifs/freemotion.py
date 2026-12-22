@@ -1,7 +1,7 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, datetime as dt, io, json, os, shutil, signal, subprocess, sys, tempfile, time
-from whatifs.core import S, iso, log, now_utc, set_setting, store
+from whatifs.core import FAKE, S, iso, log, now_utc, set_setting, store
 from whatifs import cloud_motion as CM
 
 TAB = "Free_Motion"
@@ -55,7 +55,8 @@ def _limit_s():
     left = SH.time_left_min(); return 60.0 * (LIMIT_MIN if left is None else min(LIMIT_MIN, left - SH.MAKE_MIN))
 
 def _py():
-    p = os.path.join(os.path.expanduser("~"), "modal-client", "bin", "python"); return p if os.path.isfile(p) else ""
+    """The client's own Python ('' = none here, and offline always none: a rehearsal never reaches the real machine)."""
+    p = os.path.join(os.path.expanduser("~"), "modal-client", "bin", "python"); return p if not FAKE and os.path.isfile(p) else ""
 
 def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if os.environ.get(k)}      # the two keys and no other: whatever the client does, it holds nothing else of his
 

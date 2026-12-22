@@ -19,7 +19,7 @@ All clips of a form-D Short are asked for in ONE call, on ONE machine, just befo
 | The proof, started by hand | .github/workflows/free_motion.yml |
 
 ## The money stop, three walls
-1. BEFORE: the run's most (load + clips + one retake each, times 1.6 at the highest) is written as spent on tab Free_Motion, read back, and must fit under FREE_MOTION_USD_MONTH (18). Not written = not started. The row is set to what was used only after a clean end; a crash leaves it at its most: high, never low.
+1. BEFORE: what is left of FREE_MOTION_USD_MONTH (18) must hold the run (else not started). The run's most (1.6 times its measured need, at most USD 1.50, never more than what is left) is written as spent on tab Free_Motion and read back. Not written = not started. The row is set to the count only after the run was closed; a crash leaves it at its most: high, never low.
 2. INSIDE: the machine counts itself (60 s for the start nobody sees) and ends itself at the run's most; Modal's own time-out is the same figure. No retries, one machine.
 3. OUR SIDE: a clock closes the run at its most, at a second start (Modal may restart a run by itself), or at the time limit. The outer wall is his: Modal's own spend limit at 0 (report).
 The month is the calendar month in UTC: Modal's billing cycle (SOURCE: client 1.7.1, `billing.summary`). Weights: 1 TiB of storage and 1 TiB of traffic a month are free (SOURCE: modal.com/pricing, 22 Dec).

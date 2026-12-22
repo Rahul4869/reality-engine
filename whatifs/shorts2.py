@@ -1531,12 +1531,14 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
 def _free_clips(shots, own, unread, ep, wd):
     """FREE MOTION (22 Dec 2026): {shot index: clip file} from the open model on Modal's free credit (freemotion.clips) for the shots whose clip is due -
     each on its own judged picture, with the words today's maker would get. {} with FREE_MOTION_ON off, and for whatever goes wrong there."""
-    from whatifs import freemotion as FM, looks as LK, samplekinds as SK, sellers as SL
-    if not FM.on(): return {}
-    due = [s for s in shots if s["i"] in own and s.get("type") != "still" and s["i"] not in unread]
-    words_ = lambda s: _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src"))
-    return FM.clips(ep, [{"i": s["i"], "img": own[s["i"]]["img"], "text": LK._cut(LK.plain(words_(s)), SK.TEXT_MOST), "start": float(s["start"]), "secs": LK.clip_s(),
-                          "seed": SL._seed(f"{ep}|{s['i']}|clip") % 2 ** 31} for s in due], wd)
+    try:
+        from whatifs import freemotion as FM, looks as LK, samplekinds as SK, sellers as SL
+        if not FM.on(): return {}
+        due = [s for s in shots if s["i"] in own and s.get("type") != "still" and s["i"] not in unread]
+        words_ = lambda s: _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src"))
+        return FM.clips(ep, [{"i": s["i"], "img": own[s["i"]]["img"], "text": LK._cut(LK.plain(words_(s)), SK.TEXT_MOST), "start": float(s["start"]), "secs": LK.clip_s(),
+                              "seed": SL._seed(f"{ep}|{s['i']}|clip") % 2 ** 31} for s in due], wd)
+    except Exception as e: log(f"free motion: {type(e).__name__}: today's maker", "WARN", ep); return {}
 
 def make(sc, v, pl, ep, wd, brk=False, redo=None):
     """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
