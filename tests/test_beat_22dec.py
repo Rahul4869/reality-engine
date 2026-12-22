@@ -233,10 +233,12 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(M, "ask_vision", vision)
     monkeypatch.setattr("whatifs.looks.clip", lambda img, mo, out, *a, **k: ev.append(("clip", os.path.basename(out))))
     for cut in ("_sight_still", "_closer", "_reverse"): monkeypatch.setattr(SH, cut, lambda *a, **k: None)                       # the views and the loop are not looked at here (their own tests: tests/test_s1d_clips.py)
+    shut = door is not None and not door[0]
     if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)
     monkeypatch.setattr(AB, "ass", lambda *a, **k: (_ for _ in ()).throw(Stop()))
-    with FMT.short_using("D"), pytest.raises(Stop): SH.make(SC, v, pl, ep, wd)      # nothing here ever stops the Short: every case reaches its captions
-    pics = [e for e in ev if e[0] == "picture"]; at = next(i for i, e in enumerate(ev) if e[0] == "clip"); assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
+    with FMT.short_using("D"), pytest.raises(SH.StillsHeld if shut else Stop): SH.make(SC, v, pl, ep, wd)      # nothing here ever stops the Short: every case reaches its captions - but a shut money door, which refuses form D's one look too (HANGS 2)
+    pics = [e for e in ev if e[0] == "picture"]; at = next((i for i, e in enumerate(ev) if e[0] == "clip"), len(ev)); assert (at < len(ev)) is not shut, ev      # that Short is held before its first clip
+    assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
     return pics, sum(e[0] == "look" for e in ev), pl, SEAT.light_of(os.path.join(wd, "f0.png"))["luma"]
 
 def _row1(pl): return BEAT.picture_row(pl)
@@ -273,7 +275,7 @@ def test_a_first_picture_under_80_and_the_margin_is_made_again_once_and_the_brig
 
 def test_nothing_is_asked_with_the_cell_off_or_the_money_door_shut(tmp_path, monkeypatch, setting):
     pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPA", looks=(CALM,), lumas=(83,), door=(False, "no money")); assert len(pics) == 1 and looks == 0 and _row1(pl)["state"] == "not measured"
-    setting("SHORT_BEAT_ON", "FALSE"); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPB", looks=(CALM,), lumas=(83,)); assert len(pics) == 1 and looks == 0
+    setting("SHORT_BEAT_ON", "FALSE"); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPB", looks=(CALM,), lumas=(83,), door=(True, "")); assert len(pics) == 1 and looks == 0
 
 def test_a_first_picture_the_eye_made_again_too_dark_is_lifted_before_its_clip(tmp_path, monkeypatch, setting):
     """THE HOLE beside part 1: the light of picture 1 was read again after the picture eye's re-make and then not held to anything - its clip was bought at 77."""
