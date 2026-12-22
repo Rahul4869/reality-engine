@@ -1,0 +1,28 @@
+REPORT - LESSONS (BRIEFS/LESSONS_BRIEF.md, points 1 to 3; 22 Dec 2026). Branch desk/lessons-22dec, cut from desk/batch2-now-22dec be5691f4. Build cost Rs 0. No paid call, key, workflow or pull request.
+
+WHAT WORKS NOW THAT DID NOT (each called on the live path: CHECKED)
+1. THE JUDGE'S REASONS REACH THE NEXT SHORT. New whatifs/lessons.py. Cell SHORT_LESSONS_ON, default TRUE. Rs 0 a Short.
+- (a) The last nos of the same form (at most 5, newest first), each as OUR plain line, never the judge's mark, question or words: writing shorts2.write:955, picture and clip words shorts2.make:1918, voice shorts2.voice:1184. The file gate's reasons are kept by _file_hold:2926.
+- (b) After 3 nos in a row another topic and another opening: after_stop:228, read by pick_topic:511, _slate_topic:640, hook_for:687, write:963.
+- (c) The same fault 3 times = one card with the true reason: _breaker:282 and _stop_told:296; before a stop, due:356. (d) Gone after 10 Shorts without it (lessons.WINDOW).
+2. THE SCIENCE IS CHECKED AT A SOURCE. New whatifs/shortfacts.py. Cell SHORT_FACTS_ON, default TRUE. Called in shorts2.run:2539, after the last free text change, before tags and voice.
+- It is the long videos' own question: room.facts_asked:716, now shared with fact_check. The launch row's facts count as sources.
+- Wrong or unfounded = written again once with the source's fact, then looked at again. Still wrong = HELD (short_facts), and its topic is not the next one (_facts_out:73). A later rewrite (_road_again:2316) is looked up before it is voiced.
+- No answer, no source behind it, or a cheap model = "could not look": the script waits for the next tick, twice at most, then the next topic. That next tick asks the OTHER maker's search (role facts_second; about Rs 16, ESTIMATED; only when the month's money holds it), so one provider's fault does not stop every Short. Claims and links stay in tab Specials, new last column facts.
+- RUPEES (from the price cells; tokens ESTIMATED): Rs 7.6 a look. Counted in the plan: two looks, Rs 15.2 (a form-D Short 286.7 -> 301.9). The rewrite, about Rs 15, asks the month's money first, as every rewrite does.
+- MEASURED on his cells after his tap, no cap raised: December, January (23 Shorts) and February still pay every Short. With the rewrite as a fixed line January paid 22 of 23, so it is not one.
+3. THE REAL BILLS. New whatifs/bills.py. Cells REAL_BILLS_ON, default TRUE; BILL_FACTORS, auto, empty. Rs 0.
+- From the 3rd of a month his money page asks "Google's page says Rs __ for December" (dash._balances:1275; page function billsBlock; tap BILL -> dash.route:861). Never a message. Outside 0.6 to 1.4 = refused with one line; empty = nothing changes.
+- The factor corrects core.month_spend:2158 (cap, brakes, page) and finance.google_cover:266 for the months after, until the next bill. Cost_Log rows are never rewritten.
+- fal: its own API gives a month's cost, so the daily money check reads it (manage.money_check:2357, cli learn). A key that may not read it, or 3 silent days = the same box. ElevenLabs is bought AT fal in this code: no bill, no box of its own.
+
+TESTS, red then green: test_lessons_reasons 17 of 19 (and one later test of the card), test_lessons_facts 21 of 22, test_lessons_bills 15 of 21 (the others are guards that hold without the code); all 63 green. Full rehearsal GREEN (before the second searcher; three Shorts used the look), Shorts sweep 3 of 3 good (with it).
+Older tests on the newest code (CHECKED): 42 files on Shorts and money 826 passed, 2 failed. Both fail the same way on be5691f4, without this work: test_onepr_g::test_s1_the_name_mark..., test_job3_short_formats::test_a_made_short_of_format_b.... 20 more files: 965 passed, 0 failed. The whole suite was not run here (GitHub's job).
+VERSIONS before = after (CHECKED): filmjudge 6c6385c10ac3 (design fdc8483be193), stillsproof 08c469298573, topicgate fd6dc0647683. Plan guard GREEN.
+Older tests moved by design: conftest and test_tools_partb_money._shipped switch the look off (their months are pinned without it); test_review1_s (lessons off, one test); three column pins (facts is last).
+
+DECIDED BY ME: (i) his Google rupees are made comparable first: the page is before card fee and tax, our dollar at Rs 117 holds both (dash.google_rupees), else 117/92.2 alone would read as a fault. (ii) A line that stays only UNFOUNDED after its rewrite passes; only a WRONG one stops the Short. (iii) A correction below 1 lets the month buy more by that much: the brief's own rule, bounded at 0.6.
+NOT CHECKED: no live search was made. Developers report that Google often leaves its sources out of an answer that is only JSON (discuss.ai.google.dev 113240, 79831, 131137): the look now asks for plain sentences first, and the second tick asks Claude's search. If both came back without sources, Shorts would stop, and his card would say why (tested): LOOK AT THE FIRST LIVE SHORT's column facts, or set SHORT_FACTS_ON to FALSE. Also: Google's fee for searches (not in the count); whether his fal key may read usage (fal's page: preset BILLING or FULL); that the page he opens shows a month's cost before credits.
+LIMITS: ElevenLabs v4 takes no style, so the voice lesson acts on Google's voice only (the writer hears the pace fault too). Pockets, single services' stops and typed balances still count raw rows.
+WRONG IN THE PAPERS: line numbers are of an older main; "ElevenLabs' own numbers" do not exist here (above).
+OTHERS TOUCH: shorts2, core, manage (most desk branches); governor, costguard (forever, mends, moneyscreen, batch2b); dash and mission_control.html (moneyscreen, batch2b: 199 bytes are left under its 150,000 limit). batch2-now itself conflicts with main in shorts2.py, without this work.
