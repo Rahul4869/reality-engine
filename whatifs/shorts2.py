@@ -1064,6 +1064,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     kinds = [] if pin else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + (FMT.variant_line(kinds[k % len(kinds)], hook) if kinds else "") + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
+    _STEPS_SEEN.setdefault(str(ep), {})["scripts"] = n                 # row 6 (23 Dec 2026): on the Short's row - its bill is compared with those of as many scripts (costguard.write_inr)
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
