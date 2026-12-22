@@ -125,10 +125,21 @@ def _red_before():
         return [x.get("conclusion") for x in json.loads(out or "[]")] == ["failure", "failure"]
     except Exception: return False
 
+def _ahead(err):
+    """THE CALENDAR (22 Dec 2026): the monthly look (lookahead.yml) found a day still to come on which our own checks fail. He is told, once for each day and
+    find, and nothing is bought: a repair is proven on today's clock, which does not show this fault. A look that could not be made is told the second time."""
+    job = os.environ.get("WF_NAME", ""); day = re.search(r"^LOOK AHEAD (\d{4})-(\d\d)-(\d\d)$", err, re.M); bad = re.findall(r"^(?:FAILED|ERROR) (.+)$", err, re.M)
+    if day and bad:
+        import calendar
+        main_failed(f"the pipeline tried its own checks on a day still to come, {int(day[3])} {calendar.month_name[int(day[2])]} {day[1]}, and {len(bad)} of them failed there (first: {bad[0]}). "
+                    "From that day its own repairs would stop. It should be mended before; the videos of today go on", key=f"ahead|{day[1]}-{day[2]}|{bad[0]}")
+    elif _red_before(): main_failed("the monthly look at the days to come could not be made, two times in a row", key=job)
+
 def main():
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
+    if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
     ff = machine_fault(err)          # MEND 5: a failure of ffmpeg (a time-out, a kill, a broken file) is no fault of the code: the job stays red, nothing is bought
     if ff:
         if _red_before(): main_failed(f"this job stopped twice in a row, and the last time {ff}, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
