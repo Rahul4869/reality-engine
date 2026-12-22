@@ -61,11 +61,11 @@ def test_a_hit_needs_a_read_count_a_topic_of_its_own_and_its_cell(monkeypatch, o
 def pushing(setting):
     setting("PUSH_ON", "TRUE")
 
-def _followed(key, hours):
+def _followed(key, hours, t0=NOW):
     """What the live path starts, tick by tick (shorts2.run asks the ladder's order first, the push's after it), each one made: the ids."""
     out = []
     for h in range(hours):
-        now = H(h); q = SH.order_due(now); push = not q
+        now = t0 + dt.timedelta(hours=h); q = SH.order_due(now); push = not q
         q = q or PU.order_due(now)
         if not q: continue
         sid = f"{'PSH' if push else 'BRK'}{now:%Y%m%d%H%M}"; assert q["video_key"] == key
@@ -76,6 +76,10 @@ def _followed(key, hours):
 def test_a_hit_with_the_push_on_gets_five_follow_ups_in_all_one_a_day(monkeypatch, ours, pushing):
     _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)
     assert _followed("SHH", 24 * 10) == [(0, "BRK"), (24, "PSH"), (48, "PSH"), (72, "PSH"), (96, "PSH")] and len(queue()) == 1
+
+def test_five_in_all_also_over_the_turn_of_the_month(monkeypatch, ours, pushing):
+    t = core.parse_iso("2026-12-29T06:00:00Z"); _short("SHH", "p hit", 0, now=t - dt.timedelta(hours=9)); LAD.order_followup("SHH", "yt_SHH", 20000, None, 9, t)
+    assert [k for _h, k in _followed("SHH", 24 * 10, t)] == ["BRK", "PSH", "PSH", "PSH", "PSH"]      # the month's count starts again on the 1st; the hit's own does not
 
 def test_a_hit_with_the_push_off_gets_the_ladders_one(monkeypatch, ours):
     _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)

@@ -101,6 +101,7 @@ def order_due(now=None):
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
+        if sum(1 for r in rows if SH._followup(r) and t(r) and t(r) >= tq) >= S("PUSH_WINNER_SHORTS_MONTH", int): continue      # C5: five in all for one hit, also when the month turns (its count starts again on the 1st)
         if q.get("video_key") in off: continue          # C5: it ends every follow-up of that Short, the push's too
         if SH.given_up(q) or str(SH._order_premise(q)).strip().lower() in dropped: continue
         return dict(q, push=True, format=str(w.get("format") or ""))
