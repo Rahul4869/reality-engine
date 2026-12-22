@@ -682,11 +682,13 @@ def p_psyche_tags(ctx):
 
 def p_short_psyche(ctx):
     """v12 V4b step 7 (memo 3.7 (b); DQ 4: a check id serves one stage): a Short's tags, checked at the SHORT gate where nothing is paid yet - FAIL when
-    a tag is missing or unknown after the one retry or the lead is the house constant; a Short has no variety floor. N/A with PSYCHE_TAGS_ON FALSE."""
+    a tag is missing or unknown after the one retry or the lead is the house constant; a Short has no variety floor. N/A with PSYCHE_TAGS_ON FALSE.
+    TROUBLES 1 (23 Dec 2026): when no model could be asked at all (`silent`) it is a NOTE, never a hold - a label says nothing about the film."""
     from whatifs.org import psyche as PSY
     if not PSY.on(): return off("PSYCHE_TAGS_ON is FALSE")          # K2 (a): its own switch is off
     sh = ctx.get("short") if isinstance(ctx.get("short"), dict) else {}
     sc = sh.get("script") if isinstance(sh.get("script"), dict) else {}
+    if isinstance(sc.get("_drives"), dict) and sc["_drives"].get("silent"): return off(f"{RECORD_NOTE} (nobody could give this Short its feeling labels: neither Claude nor Google answered; they say nothing about the film)")
     bad = PSY.problems(sc.get("_drives"), ctx.get("ep"), long=False)
     return (FAIL, "; ".join(bad)) if bad else (PASS, f"lead {sc['_drives']['lead']}; every item tagged")
 

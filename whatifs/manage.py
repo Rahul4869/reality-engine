@@ -447,7 +447,7 @@ def tick():
                 from whatifs import machine_time as MT; MT.each_tick()
             except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
             try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
-                from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
+                from whatifs.org import finance as FINA; FINA.credit_ends(); FINA.arrivals(); fix_sweep()
             except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
@@ -614,7 +614,7 @@ def tick():
         from whatifs import machine_time as MT; MT.each_tick()
     except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
-        from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
+        from whatifs.org import finance as FINA; FINA.credit_ends(); FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
     try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
         if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
@@ -2397,7 +2397,7 @@ def money_check():
         name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
         if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
-    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; the writing moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
+    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or the Google credit runs out (clips and pictures have no free stand-in). Without Claude the Shorts go on: Google's models write and check them. If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()

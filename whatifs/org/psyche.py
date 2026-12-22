@@ -103,8 +103,15 @@ def _ask(ep, items, again=False):
                        episode=ep, fake_key="psyche_tags", max_tokens=600, temperature=0.2)
         except Exception as e:                                 # the gate holds an untagged video: the failure is said, never hidden
             log(f"psyche: the tag call failed ({type(e).__name__}: {str(e)[:120]})", "WARN", ep)
-            if not _account(e): break
-    return {}
+            if not _cannot(e): return {}
+    return None                                                # TROUBLES 1: nobody could answer (tag: `silent`) - told apart from a bad answer ({})
+
+NO_ANSWER = re.compile(r"\b(?:claude|gemini) (?:404|408|429|5\d\d)\b|timed? ?out|connection|overloaded", re.I)
+
+def _cannot(e):
+    """TROUBLES 1 (23 Dec 2026): could this family not answer at all - its ACCOUNT refuses, or it does not answer today (an outage, a model that is gone)?
+    A bad, cut or declined answer is an answer: False. ACCOUNT_FAULT_ON FALSE: never, as before."""
+    return S("ACCOUNT_FAULT_ON", bool) and (_account(e) or bool(NO_ANSWER.search(str(e))))
 
 def _account(e):
     """G2: did the provider's ACCOUNT refuse (its balance, its key, its month's limit; models._held's own words) - not the model? ACCOUNT_FAULT_ON FALSE: never."""
@@ -119,10 +126,11 @@ def tag(ep, items):
     r = _ask(ep, items); bad = _bad(r, keys, want); asked = 1
     if bad:
         r = _ask(ep, items, again=True); bad = _bad(r, keys, want); asked = 2
+    silent = r is None
     r = r if isinstance(r, dict) else {}
     bt = r.get("beats") if isinstance(r.get("beats"), dict) else {}
     out = {k: r.get(k) for k in keys + ("lead",)}
-    out.update(beats={str(k): v for k, v in bt.items()}, want=want, house=True, unknown=bad, asked=asked)
+    out.update(beats={str(k): v for k, v in bt.items()}, want=want, house=True, unknown=bad, asked=asked, **({"silent": True} if silent else {}))
     if bad: log(f"psyche: tags still missing or unknown after the one retry: {', '.join(bad)}", "WARN", ep)
     return out
 

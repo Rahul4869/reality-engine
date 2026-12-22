@@ -440,6 +440,32 @@ def arrivals(now=None):
     except Exception as e:
         log(f"finance: the credit line's ask was not sent: {scrub(e)[:160]}", "WARN"); return 0
 
+CREDIT_END_EFFECT = "If you do nothing, your Shorts go on: Google's models write and check them. Only the weekly improvements that need Claude's own opinion wait."
+CREDIT_END_DAYS = (7, 2)             # TROUBLES 1 (23 Dec 2026): how many days before the Claude credit's last day he is told
+
+def credit_ends(now=None):
+    """TROUBLES 1: the tick's one call beside arrivals(): 7 and 2 days before his Claude credit ends (the last day of his lines and of the lines he expects; with no line on
+    record `allin.CREDIT_LANE_END`) he gets one recharge card with what goes on without it. A recharge he tells closes it, and the second never comes. Never raises."""
+    try:
+        if S("AUTO_RELOAD_ON", bool): return 0
+        from whatifs import allin as ALL, notify as NT
+        from whatifs.dash import recharge_urls
+        now = now or now_utc(); today = now.date()
+        until = max([l["until"] for l in lines(now)] + [p["until"] for p in pending(now) if p["asked"] != "less"], default=ALL.CREDIT_LANE_END)
+        end = dt.date.fromisoformat(until); left = (end - today).days; due = [d for d in CREDIT_END_DAYS if 0 <= left <= d]
+        if not due: return 0
+        head = f"credit_end|{until}|"; key = f"{head}{min(due)}"
+        if any(r.get("dedupe_key") == "recharge|claude" for r in NT.open_rows()): return 0      # it ran out already: that card says so
+        if _told(key) or any(str(r.get("dedupe_key") or "").startswith(head) and "recharge" in str(r.get("answer") or "") for r in store().rows("Owner_Actions")): return 0
+        month = _burn_usd_day("anthropic") * 30; often = f" So far Claude costs about USD {month:.0f} a month." if month >= 1 else ""
+        NT.close_key(head, "a newer card says it", prefix=True)
+        NT.send("recharge", f"Your Claude credit ends on {end.day} {end:%B %Y}, {'today' if left == 0 else 'tomorrow' if left == 1 else f'in {left} days'}. {CREDIT_END_EFFECT}{often} "
+                f"To keep Claude, recharge it: {recharge_urls()['claude']} Then tap I have recharged on your dashboard.", [("Seen", "SEEN")], tier="now",
+                default=CREDIT_END_EFFECT, expires_h=24 * (left + 1), dedupe_key=key)
+        return 1
+    except Exception as e:
+        log(f"finance: the credit's end was not told: {scrub(e)[:160]}", "WARN"); return 0
+
 def _arrived(row, choice):
     """His tap on the ask. ARRIVED: the line moves into CLAUDE_CREDIT_LINES from TODAY (rows his money paid before the tap are never called covered),
     then leaves the pending cell. LESS: never asked again; nothing opens. NOTYET or anything else: nothing changes."""
@@ -919,7 +945,7 @@ def morning(now=None, fuel=False):
     except Exception as e: g_left = g_days = None; log(f"finance: the Gemini line could not read the credit: {scrub(e)[:100]}", "WARN")
     if D.google_word(g_left, g_days) in ("LOW", "EMPTY"):              # MONEY SCREEN C2: the page's own word
         why = f"under ${S('GEMINI_LOW_USD', float):.2f}" if g_left < S("GEMINI_LOW_USD", float) else f"enough for about {g_days:.0f} days"
-        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then tap I have recharged on your dashboard and {D.FUND_WORDS.format(whose='its')} ({D.google_rupees()})."
+        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, no new Short is made until you top it up: its pictures and the looks at the finished film are Google's. Top it up, then tap I have recharged on your dashboard and {D.FUND_WORDS.format(whose='its')} ({D.google_rupees()})."
         NT.send("advice", g, tier="week", dedupe_key=f"gemini_low|{iw[0]}-W{iw[1]:02d}"); told.append(g)
     for e in expiring(now):
         NT.send("credit_expiry", e["text"], tier="week", dedupe_key=e["dedupe_key"]); told.append(e["text"])

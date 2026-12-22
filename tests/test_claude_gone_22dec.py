@@ -38,13 +38,33 @@ def test_a_shorts_tags_are_made_by_the_other_strong_family_when_claudes_account_
     assert live.calls[n:].count("g:gem_pro") == 1
 
 
-def test_claudes_own_bad_answer_is_not_passed_to_another_family(live, monkeypatch):
-    """Only a refused account goes over: a fault of the model stays a fault, and a wrong tag still holds the Short."""
-    live.said = "claude 529: overloaded"
+OUT = ["claude 529: overloaded", "Claude 503: upstream connect error", "HTTPSConnectionPool(host='api.anthropic.com'): Read timed out."]
+
+
+@pytest.mark.parametrize("said", OUT)
+def test_an_outage_of_claude_goes_over_to_the_other_strong_family_too(live, said):
+    """TROUBLES 1 (23 Dec 2026): before, only a refused account went over; a day on which Claude did not answer held every Short of that day."""
+    live.said = said
+    assert judged(PSY.tag("SHG2", ITEMS))[0] == "PASS" and live.calls.count("g:gem_pro") == 1, live.calls
+
+
+def test_a_bad_answer_is_not_passed_to_another_family_and_a_wrong_tag_still_holds(live):
+    """Only who cannot answer is stood in for: a fault of the model's answer stays a fault."""
+    live.said = "Claude opus declined this request"
     assert judged(PSY.tag("SHG2", ITEMS))[0] == "FAIL" and set(live.calls) == {"c"}, live.calls
     live.said = MONEY; live.google = dict(FULL, hook="greed")
     r = judged(PSY.tag("SHG2", ITEMS)); assert r[0] == "FAIL" and live.calls.count("g:gem_pro") == 2, (r, live.calls)      # the one retry, never a third
-    live.google = RuntimeError("gemini 500"); assert judged(PSY.tag("SHG2", ITEMS))[0] == "FAIL"
+
+
+@pytest.mark.parametrize("said", ["Gemini 503: The model is overloaded", "Gemini 402: payment required"])
+def test_when_nobody_can_give_the_tags_the_short_gets_a_note_and_is_not_held(live, said):
+    """TROUBLES 1: a label says nothing about the film. The row says it plainly, holds at neither of the Short's gates, and does not when the ledger is read again."""
+    from whatifs import shorts2 as SH
+    live.google = RuntimeError(said); dr = PSY.tag("SHG2", ITEMS); r = judged(dr)
+    assert r[0] == CON.NA and "nobody could" in r[1], r
+    row = {"feature": "short_psyche", "stage": "short", "status": r[0], "evidence": r[1]}                     # as Feature_Ledger gives it back: without the part flag
+    assert not SH._keeps(row), row
+    assert CON.p_psyche_tags({"d": {"drives": dr}, "ep": "EPG2"})[0] == "FAIL"                                # a long video's floor needs the tag: as before
 
 
 def test_the_switch_off_is_the_older_way(live, setting):
