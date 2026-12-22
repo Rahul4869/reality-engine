@@ -1,0 +1,6 @@
+# ONLYWORDS_BRIEF (23 Dec 2026): build what was only written down. One builder, online. Rs 0.
+WHY: the owner asked "is this not actually done thing also for other things?" It is. Two fresh readers are making the list this night.
+1. Your list is BRIEFS/OPEN_ROWS.md on origin/desk/briefs-22dec. It may not be there yet. Until it is, read 00_ONLINE_RULES.md, FELT_RULING.md, FELT_INSIDE.md, TINY_NUMBERS.md and ALGORITHM_ROWS.md, then look for the list every 10 minutes with one background command (git fetch, git cat-file -e), for at most 8 hours. No other work meanwhile, no guess at what the list will hold.
+2. When it is there: build its rows in its order, on branch desk/onlywords-23dec, cut from the ref the list names. Each row: the least change that makes it TRUE ON THE LIVE PATH, its test red first, its caller at file:line, its cell and default. A row that turns out to be done already is proven at file:line, not built again. A row you cannot do is left with the reason in one line.
+3. LIMITS: no paid call, no workflow started, no pull request, no push to another branch, no money stop raised, nothing in proving/ or shim/. Others work on desk/g3online-23dec (joins), desk/troubles-23dec and desk/felt-23dec: do not do their rows.
+REPORT DUET/REPORT_ONLYWORDS.md, at most 7,000 bytes: one line a row, done at file:line or why not.
