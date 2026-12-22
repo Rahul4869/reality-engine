@@ -21,7 +21,7 @@ def d_words():
 
 
 def test_form_d_is_ordered_word_for_word_as_before_form_e():
-    want = json.load(open(PINNED, encoding="utf-8")); got = d_words()
+    want = json.load(open(PINNED, encoding="utf-8")); got = {k: v.replace(core.channel_name(), "{CHANNEL}") for k, v in d_words().items()}      # the channel's own name stays out of the packed files (tools/package.py)
     assert sorted(got) == sorted(want)
     for k in want: assert got[k] == want[k], k                                             # the first name that moved is the one said
 
