@@ -43,7 +43,7 @@ def test_a_second_no_of_the_film_judge_closes_it_for_ever(slate):
     refused("SH1"); refused("SH2", h=30); assert pick()["slate_id"] == "row2" and len(alarms()) == 1 and "row1" in alarms()[0] and "2 times" in alarms()[0]
 
 @pytest.mark.parametrize("status,verdict", [("HELD (his word: Don't publish)", "pass"), ("HELD (his word: Don't publish)", "fail"), ("POSTED", "pass"), ("AWAITING_APPROVAL", None), (DOOR.NO_VERDICT, None),
-                                            ("FILE_HELD (no film verdict)", None), ("FILE_HELD (short_moves)", None), ("HELD (short_look)", None)])
+                                            ("FILE_HELD (no film verdict)", None), ("HELD (short_look)", None), ("FILE_HELD (short_moves)", "pass")])
 def test_any_other_end_of_a_made_film_keeps_its_row_used(slate, status, verdict):
     short("SH1", status=status)
     if verdict: DOOR.record("SH1", verdict, {"why": WHY}, "abc", "j1")
@@ -90,6 +90,33 @@ def test_a_no_on_its_pictures_together_is_a_judges_no_and_its_reason_goes_to_the
     assert t["slate_id"] == "row1" and t["refused"] == "in its pictures the figure is not drawn the same and the style is not the same" and not alarms()
     assert f"was refused because: {t['refused']}. Do not repeat it." in FMT.short_brief("D", "when", [], fixed=SH.slate_fixed(t))
     short("SH2", status=STILLS.replace("the same figure and ", ""), made=False, h=30); assert pick()["slate_id"] == "row2" and "refused by a judge 2 times" in alarms()[0] and "SH1" in alarms()[0] and "SH2" in alarms()[0]
+
+def kept(sid, row="row1", status="FILE_HELD (short_first, short_moves)", h=0, **k): short(sid, row, status, h=h, **k)      # as _file_hold leaves it: made, kept by its file's gate, never judged
+
+def test_a_film_its_own_file_gate_kept_opens_the_row_once_more_with_the_failed_checks(slate):
+    """The desk's ruling on open point 3: nobody saw that film. RED before: the row was used up, one of the five launch topics gone for a fault of the file."""
+    from whatifs import specials as SP
+    kept("SH1"); t = pick(); assert t["slate_id"] == "row1" and not alarms()
+    assert t["refused"] == SP.held_words("(short_first, short_moves)")[:SH.REFUSED_CHARS].rsplit(" ", 1)[0].rstrip(" .") or t["refused"] == SP.held_words("(short_first, short_moves)"), t["refused"]
+    assert "short_" not in t["refused"] and t["refused"].startswith("it did not pass these checks: ") and f"was refused because: {t['refused']}. Do not repeat it." in FMT.short_brief("D", "when", [], fixed=SH.slate_fixed(t))
+    kept("SH2", h=30); assert pick()["slate_id"] == "row2" and "refused by a judge 2 times" in alarms()[0]              # a second one: given up, as for any two noes
+
+@pytest.mark.parametrize("second", [lambda: refused("SH2", h=30), lambda: short("SH2", status=STILLS, made=False, h=30), lambda: short("SH2", status="HELD (short_open)", made=False, h=30)])
+def test_a_no_of_the_file_gate_and_one_of_any_judge_are_two(slate, second):
+    kept("SH1"); second(); assert pick()["slate_id"] == "row2" and len(alarms()) == 1
+
+def test_what_keeps_its_row_used_whatever_the_file_gate_found(slate):
+    """Lost for want of a verdict: it may be a good film (he is told as today). Stopped by him: his word stands for good."""
+    kept("SH1", status="FILE_HELD (no film verdict)"); assert pick()["slate_id"] == "row2" and SH._refused_films("row1") == set()
+    kept("SH2", "row2", status="HELD (his word: Don't publish)"); assert pick()["slate_id"] == "row3"
+    kept("SH3", "row3"); assert pick()["slate_id"] == "row3"; short("SH4", "row3", h=1); t = pick(); assert t["slate_id"] == "row4" and "refused" not in t      # its second film is out: used
+
+def test_a_long_list_of_failed_checks_is_told_whole_words_only(slate):
+    names = ["short_first", "short_moves", "short_shape", "short_type", "short_open_move", "short_scenes", "short_bed", "short_look", "short_loop"]; cut = ("FILE_HELD (" + ", ".join(names) + ")")[:120]
+    assert not cut.endswith(")"); kept("SH1", status=cut); t = pick()["refused"]; assert len(t) <= SH.REFUSED_CHARS and "FILE_HELD" not in t and "short_" not in t and "(" not in t and t.startswith("it did not pass these checks: "), t
+
+def test_the_film_its_file_gate_kept_does_not_hold_the_second_one_as_a_repeat(slate):
+    short("SH0", "", premise="another"); kept("SH1", h=1); assert SH._refused_films("row1") == {"SH1"} and [h["id"] for h in SH.history(but=SH._refused_films("row1"))] == ["SH0"]
 
 def test_beside_it_a_job_that_broke_off_is_still_no_try_and_the_newest_no_is_the_one_told(slate):
     for i in range(3): short(f"SH{i}", status="FAILED (KeyError)", made=False, h=i)
