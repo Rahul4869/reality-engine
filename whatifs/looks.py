@@ -111,8 +111,16 @@ def _cut(text, most):
     if len(text) <= most: return text
     return text[:max(0, most) + 1].rsplit(" ", 1)[0].rstrip(" ,;:-") if most > 0 else ""
 
+FIGURE_KEEPS = "the same face, hair and build, "      # the figure's sentence (looks.json) up to here is the man himself; what follows is his fixed clothes
+
+def figure_words(shot):
+    """The figure's sentence for this shot: the sample card's, word for word - or, where the shot brings clothes of its own (a launch slate row's:
+    shortab.plan), the same man in THOSE clothes: they replace the fixed ones, his face, hair and build stay the sheet's."""
+    fig = card()["figure"]; own = plain((shot or {}).get("clothes")).rstrip(".")
+    return fig.split(FIGURE_KEEPS)[0] + FIGURE_KEEPS + "wearing " + own + " - these clothes, never those of the reference sheet." if own else fig
+
 def _lead(shot):
-    c = card(); return c["looks"][look()] + " " + (c["figure"] if shows_figure(shot) else c["nobody"])
+    c = card(); return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
 
 def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the

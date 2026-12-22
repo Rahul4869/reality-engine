@@ -1,5 +1,5 @@
 """JOB 57 (22 Dec 2026): THE LAUNCH SLATE. The first Shorts after the restart are ideas judged beforehand, each with its own title, first picture and
-first sentence (whatifs/data/launch_slate.json, shipped EMPTY: these tests use rows of their own). shorts2.pick_topic takes the slate's next row after a
+first sentence (whatifs/data/launch_slate.json; these tests use rows of their own). shorts2.pick_topic takes the slate's next row after a
 winner's follow-up and before his own topic and the bench; the writer is told the fixed lines and the code puts them back where a script differs; the
 row's id is kept on the Short's row (Specials "slate"), so a used row never comes back and a row held or failed twice is passed over. Fake mode."""
 import datetime as dt
@@ -164,7 +164,8 @@ def test_the_shipped_file_passes_every_check():
     rows = json.loads(raw); assert isinstance(rows, list) and all(isinstance(r, dict) for r in rows)
     assert raw.isascii() and "\r" not in raw
     for r in rows:
-        assert set(r) == {"id", "premise", "title", "first_picture", "first_sentence", "count_from", "count_to"}, r.get("id")
+        seven = {"id", "premise", "title", "first_picture", "first_sentence", "count_from", "count_to"}
+        assert seven <= set(r) <= seven | set(SH.SLATE_MORE), r.get("id")                 # the desk, 22 Dec: and what a row may bring beside them
         assert SH.slate_issues(r) == [], (r.get("id"), SH.slate_issues(r))
         assert TPG.step0(r["title"], r["first_sentence"], r["premise"])[0] == ""
     ids = [r["id"] for r in rows]; assert len(ids) == len(set(ids))

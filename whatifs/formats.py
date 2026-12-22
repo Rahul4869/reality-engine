@@ -790,19 +790,26 @@ def d_title_issues(title):
     if len(t) > D_TITLE_MAX: p.append(f"the title has {len(t)} characters (at most {D_TITLE_MAX})")
     return p
 
+def slate_mark(sc):
+    """The launch slate row whose fixed words this script carries: the code's own field "slate" on its FIRST BEAT (shorts2._pin_slate); "" = none."""
+    b = next(iter((sc or {}).get("beats") or []), None) if isinstance(sc, dict) else None
+    return str(b.get("slate") or "") if isinstance(b, dict) else ""
+
 def variety_issues(sc, fmt, last=()):
     """What makes this Short like the ones just before it, each as ONE instruction a rewrite can follow ([] = nothing, or a form without "vary"). ADVICE for
-    the writer's existing fix rounds, never a gate: a repeat that is left goes on (shorts2.write says it in the log) and the next Short keeps away from it."""
+    the writer's existing fix rounds, never a gate: a repeat that is left goes on (shorts2.write says it in the log) and the next Short keeps away from it.
+    The desk, 22 Dec: a slate Short (slate_mark) draws no word on its opening, its count or the three together - the code puts those words back, and a
+    round paid for them repairs nothing."""
     if not (SHORTS.get(fmt) or {}).get("vary"): return []
     lines = short_lines(sc) or [""]; past = past_turns(last); op, stake, count = opening_of(lines[0]), _stake(sc), count_kind(sc); out = []
-    taken = lambda k, v: bool(v) and v in [p[k] for p in past[:TURNS[k]]]
+    slate = slate_mark(sc); taken = lambda k, v: bool(v) and not (slate and k in ("opening", "count")) and v in [p[k] for p in past[:TURNS[k]]]
     if taken("opening", op):
         out.append(f"SAME OPENING AGAIN: one of the last {TURNS['opening']} Shorts opened this way too ({op}). Begin the first sentence another way: "
                    + "; ".join(f"{k} - {SHORT_OPENINGS[k].split('. ')[0]}" for k in free_openings(fmt, past=past)))
     if not stake: out.append(f"NO STAKE: the first beat has no \"stake\" of the list. Write on it the id of the one this premise truly has: {_free_stakes(past)}")
     elif taken("stake", stake): out.append(f"SAME STAKE AGAIN: one of the last {TURNS['stake']} Shorts had the stake '{stake}' too. Tell what else is truly at stake here and write its id on the first beat: {_free_stakes(past)}")
     if taken("count", count): out.append(f"SAME COUNT AGAIN: the last Short's labels ran in {_unit_words(count)} too. Run this count in another unit the story truly has (bare numbers counting down, minutes, days, years, steps)")
-    if not out and all((op, stake, count)) and (op, stake, count) in [(p["opening"], p["stake"], p["count"]) for p in past]:
+    if not slate and not out and all((op, stake, count)) and (op, stake, count) in [(p["opening"], p["stake"], p["count"]) for p in past]:
         out.append(f"SAME THREE AGAIN: an earlier Short had this opening ({op}), this stake ({stake}) and this count ({count}) together. Change one of the three")
     if any(_ends(lines[-1]) & _ends(p["last"]) for p in past): out.append("SAME LAST LINE AGAIN: the last line begins or ends with the same three words as an earlier Short's. Close in other words")
     if stake and stake != "life" and _DEATH.search(lines[0] + "\n" + lines[-1]):
@@ -858,6 +865,8 @@ def slate_text(fixed):
     if f.get("first_sentence"): out.append(f'- scene 1\'s sentence, the whole of it: "{f["first_sentence"]}" (a later rewrite may only shorten it, never change what happens)')
     if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}"')
     if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
+    if f.get("clothes"): out.append(f"- his clothes in EVERY scene of this Short: {f['clothes']}, never his usual ones (the code puts them into every picture of him; you write him as 'the man')")
+    if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
     return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and the ending scene shows the end scene 1's sentence names."])
 
 def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):

@@ -108,8 +108,8 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
     out = list(g["failed"]) if not g["ok"] else []
     from whatifs.org import shortseat as SEAT
     if SEAT.on() and S("CONTRACT_ON", bool) and CON.enabled("short_open"):            # the gate's own hook rule on the text, with T2's number in place of the voice's clock
-        o = SEAT.open_report(sc); hw = SEAT.hook_words(); p = list(o["problems"])
-        if o["hook"] and o["hook_words"] > hw: p.append(f"the hook has {o['hook_words']} words, more than the {hw} said inside {o['hook_by_s']:g} s at the guide's pace")
+        o = SEAT.open_report(sc); hw = SEAT.hook_words(); p = list(o["problems"])      # the desk, 22 Dec: a slate's judged sentence keeps the gate's own words limit (open_report) but not this estimate - the short gate measures it on the real voice
+        if o["hook"] and o["hook_words"] > hw and not FMT.slate_mark(sc): p.append(f"the hook has {o['hook_words']} words, more than the {hw} said inside {o['hook_by_s']:g} s at the guide's pace")
         if p: out.append(("short_open", "; ".join(p)[:380]))
     return out
 

@@ -1,1 +1,53 @@
-[]
+[
+ {
+  "id": "1-thundercloud",
+  "premise": "What if you parachuted into a thundercloud?",
+  "title": "What If You Parachuted Into a Thundercloud?",
+  "first_picture": "A man under an orange parachute, pulled UP at the foot of a huge sunlit white cloud tower",
+  "first_sentence": "If you parachute into a thundercloud, you can fall up.",
+  "count_from": "",
+  "count_to": "",
+  "facts": "The upward wind in a strong thundercloud is typically 50 miles an hour, sometimes over 100; a round parachute sinks at about 15, so he rises at about 35 (our own sum). Forty minutes in the cloud, in rain so thick he held his breath, is one pilot's own account from 1959: tell it as one pilot's own account, never as what always happens. He starts at the foot of the tower, where the lift is; by 3 seconds the cloud swallows him, still rising. The count is his height in metres and only rises (the last label is the highest); no source gives the heights, so keep them round. He lives: he comes down in a forest 40 minutes after he jumped. No name, no blood, no other pilot; lightning only far off."
+ },
+ {
+  "id": "2-space-leak",
+  "premise": "What if you started to drown in space?",
+  "title": "What If You Started to Drown in Space?",
+  "first_picture": "The man (dark hair), waist up in a white space suit with ONE orange band on the sleeve, NOT his T-shirt and shorts, a lump of water on his face inside a big clear helmet, sunlit, blue Earth behind",
+  "first_sentence": "In space, one leak in your suit can drown you.",
+  "count_from": "0 minutes",
+  "count_to": "28 minutes",
+  "facts": "It happened on a real space walk: about 1.5 litres of water, and 28 minutes from the first report of the leak to the airlock (our own sum). Water does not fall there: it clung to him, crept onto his face as he turned, and covered his eyes, ears and nose. By 3 seconds both his eyes are covered and he is blind. The count is minutes since the leak, up to 28. He lives: he feels his way home along his line. No name of a person or an agency, and no real footage.",
+  "clothes": "a white space suit with ONE orange band on the sleeve and a big clear helmet"
+ },
+ {
+  "id": "3-ten-times-taller",
+  "premise": "What if you were ten times taller?",
+  "title": "What If You Were Ten Times Taller?",
+  "first_picture": "A six-storey man in mid-stride over small houses, one leg folding",
+  "first_sentence": "If you were ten times taller, one step would break your leg.",
+  "count_from": "1.8 metres",
+  "count_to": "18 metres",
+  "facts": "Ten times taller is 1,000 times the weight on only 100 times the bone, and a thigh bone breaks near ten times the body's weight: both from one essay of 1928. That one step breaks the leg is our own sum from it, and so is 75 kilograms becoming 75 tonnes: never say it was proven or measured. The tallest man ever measured, 2.72 metres, wore leg braces; never his name, never how he died. By 4 seconds he crashes along the street. The count is his height in metres. The end: he crawls into the sea and the water carries him, one reason whales can be so big. No wound, no blood, no crowd."
+ },
+ {
+  "id": "4-elevator",
+  "premise": "What if your elevator stopped between floors?",
+  "title": "What If Your Elevator Stopped Between Floors?",
+  "first_picture": "The man in his orange T-shirt with one white band and navy shorts, one knee on the ledge of a bright lift stopped between floors, doors open: concrete below, a sunlit corridor above",
+  "first_sentence": "If your elevator stops between floors, don't climb out.",
+  "count_from": "0 hours",
+  "count_to": "41 hours",
+  "facts": "The official advice: do not climb out, not even with the doors open between floors, because the lift may start again without warning; it will not fall and the air will not run out; stay in, press the alarm, wait. By 3 seconds it drops a hand's width and he throws himself back. One man was stuck for 41 hours (no name). The count is hours stuck. The end: he sits down, presses the alarm, waits, and walks out. Never show or tell a climb that works. Cut to the shaft, opened to the side, so it is not one box all the way."
+ },
+ {
+  "id": "5-corn-silo",
+  "premise": "What if you sank into a corn silo?",
+  "title": "What If You Sank Into a Corn Silo?",
+  "first_picture": "From above: a golden funnel of corn, one man in the middle, his feet under",
+  "first_sentence": "Moving corn can bury you alive in twenty seconds.",
+  "count_from": "0 seconds",
+  "count_to": "20 seconds",
+  "facts": "Twenty seconds is true for moving corn only, corn that is being let out below: always say moving corn, never a still heap. A person is trapped in under 5 seconds and one six feet tall is covered in under 20. By 4 seconds he is knee-deep and both legs are locked. Pulling him out by hand does not work and can damage the spine: the machine must be switched off first. The count is real seconds. The end: at his chest someone hits the switch, the corn stops, helpers pull and cannot move him, and he waits for the rescue crew (the helpers are told, not seen: he is the only person in the pictures). Say that farm workers use a harness with the machine off. Never how to get in; no death and no real case."
+ }
+]

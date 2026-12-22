@@ -490,6 +490,7 @@ def _owner_topic(made, dropped):
 # (the money door, the look-alike guards, the stills look, the film judge, the topic gate at the voice) treat a slate Short like any other.
 SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
 SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_to")      # the fixed fields a row carries to the writer ("count_*" may be "")
+SLATE_MORE = ("facts", "clothes")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones)
 SLATE_TRIES = 2              # a row whose Short was held or failed this many times is passed over (one log line), never blocking the rows behind it
 
 def launch_slate(path=None):
@@ -509,9 +510,9 @@ def slate_issues(row):
     from whatifs import topicgate as TPG
     if not isinstance(row, dict): return ["the row is not an object"]
     p = [f"no {k}" for k in ("id", "premise", "title", "first_picture", "first_sentence") if not str(row.get(k) or "").strip()]
-    p += [f"{k} is not text" for k in ("id", "premise") + SLATE_TEXT if row.get(k) is not None and not isinstance(row.get(k), str)]
+    p += [f"{k} is not text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE if row.get(k) is not None and not isinstance(row.get(k), str)]
     if p: return p
-    p += [f"{k} is not plain ASCII text" for k in ("id", "premise") + SLATE_TEXT if any(ord(c) > 0x7e or c in "\r\n\t" for c in str(row.get(k) or ""))]
+    p += [f"{k} is not plain ASCII text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE if any(ord(c) > 0x7e or c in "\r\n\t" for c in str(row.get(k) or ""))]
     first, title = row["first_sentence"].strip(), row["title"].strip()
     op = SEAT.open_report({"beats": [{"line": first}]})
     p += op["problems"]
@@ -535,9 +536,11 @@ def _slate_alarm(sid, text):
     except Exception as e: log(f"Shorts: the alarm of launch slate row {sid} was not sent ({scrub(e)[:100]}): {text[:200]}", "WARN")
 
 def slate_fixed(topic):
-    """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic)."""
+    """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic); the desk, 22 Dec: with its facts, its clothes and its row's id
+    (the mark _pin_slate puts on the first beat)."""
     t = topic if isinstance(topic, dict) else {}
-    return {k: str(t.get(k) or "").strip() for k in SLATE_TEXT} if t.get("origin") == "slate" else {}
+    if t.get("origin") != "slate": return {}
+    return {k: str(t.get(k) or "").strip() for k in SLATE_TEXT} | {k: str(t[k]).strip() for k in SLATE_MORE + ("slate_id",) if str(t.get(k) or "").strip()}
 
 def _slate_topic(fmt):
     """JOB 57: the topic of the first slate row no made Short carries (Specials "slate"), tried at most SLATE_TRIES times; None while the slate is empty
@@ -562,7 +565,8 @@ def _slate_topic(fmt):
                          + "; ".join(f"{r.get('id')} {str(r.get('status') or '')[:100]}" for r in had[-SLATE_TRIES:]) + ". The next row takes its place."); continue
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
-        return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT}}
+        return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
+                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}}
     return None
 
 def owner_day(k=0, now=None):
@@ -916,19 +920,22 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     return sc
 
 def _slate_free(issues, pin):
-    """JOB 57: the measured problems a writer's round may be asked to mend - for a slate topic, not those of its fixed texts (the first sentence's length
-    and kind of opening; the count's unit where the slate gives it): the code would put the texts back, and a round paid for them would be lost. The
-    short gate still judges the voiced first sentence (short_open; the opening retry may shorten it)."""
-    if not pin: return issues
-    fixed = ("THE HOOK:", "SAME OPENING AGAIN") + (("SAME COUNT AGAIN",) if pin.get("count_from") and pin.get("count_to") else ())
-    return [i for i in issues if not str(i).startswith(fixed)]
+    """JOB 57: the measured problems a writer's round may be asked to mend - for a slate topic, not its fixed first sentence's length: the code would put the
+    sentence back, and a round paid for it would be lost (its kind of opening and its count are left out by formats.variety_issues, which reads the
+    mark). The short gate still judges the voiced first sentence (short_open; the opening retry may shorten it)."""
+    return [i for i in issues if not str(i).startswith("THE HOOK:")] if pin else issues
+
+SLATE_MARK = ("slate", "clothes")      # the code's own fields on a slate Short's first beat
 
 def _pin_slate(sc, pin, ep, where):
     """JOB 57: put a slate topic's fixed texts into script `sc` where the writer's differ (free: no call is made) and log what was put back; the
-    title, scene 1's sentence and picture, the first counted scene's label (count_from) and the last scene's (count_to). Returns the fields changed."""
+    title, scene 1's sentence and picture, the first counted scene's label (count_from) and the last scene's (count_to). Returns the fields changed.
+    The desk, 22 Dec: the first BEAT carries the slate's mark (SLATE_MARK: the row's id, and its clothes) - a beat's field, for a rewrite drops the
+    script's own; _carried puts it back after every rewrite, and every later reader (formats.slate_mark) asks the script alone."""
     beats = (sc or {}).get("beats") if isinstance(sc, dict) else None
     if not pin or not isinstance(beats, list) or not beats or not all(isinstance(b, dict) for b in beats): return []
-    put = []
+    put = []; beats[0]["slate"] = pin.get("slate_id") or "slate"
+    if pin.get("clothes"): beats[0]["clothes"] = pin["clothes"]
     def to(d, k, v, name):
         if v and str(d.get(k) or "").strip() != v: d[k] = v; put.append(name)
     to(sc, "title", pin.get("title"), "title")
@@ -985,8 +992,28 @@ def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
     out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
+    if FMT.slate_mark(old): out = _slate_kept(old, out)
     if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
     return out
+
+_TURNS = re.compile(r"n't\b|\b(?:no|not|never|up|down|out|off)\b")      # small words that carry a judged sentence's meaning ("don't climb out", "fall up")
+
+def _slate_shorter(was, line):
+    """Is `line` the judged first sentence `was`, only SHORTER? Fewer words, and every word that carries the meaning still there and no other: a warning
+    never loses its "don't", "moving corn" never becomes corn."""
+    from whatifs.shortab import _content
+    def say(t): t = str(t or "").lower(); return _content(t.replace("n't", "")) - {"can", "could", "would", "will", "may", "does", "did"}, sorted(_TURNS.findall(t))
+    return 0 < len(str(line or "").split()) < len(str(was or "").split()) and say(line) == say(was)
+
+def _slate_kept(old, out):
+    """The desk, 22 Dec: a slate Short's judged words outlive EVERY rewrite (the free mend, the gate mend and the ear rewrite come after _pin_slate): its
+    title, its first picture, the mark and the clothes are the old script's again; its first sentence too, unless the new one only SHORTENS it
+    (_slate_shorter: the voice may ask for that, as the brief says). The rest of the rewrite is the writer's. Returns the script."""
+    b0, new = old["beats"][0], out.get("beats")
+    if not isinstance(new, list) or not new or not isinstance(new[0], dict): return out
+    was, line = str(b0.get("line") or ""), str(new[0].get("line") or "").strip()
+    first = dict(new[0], **{k: b0[k] for k in SLATE_MARK + ("picture",) if k in b0}, line=line if _slate_shorter(was, line) else was)
+    return dict(out, title=old.get("title"), beats=[first] + new[1:])
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
@@ -1851,6 +1878,8 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
 
 OPEN_RETRY_TRIES = 3                 # LIVE_AUDIT M1 (desk order 10 Dec): a hook still late after a rewrite gets up to 3 rewrites before the hold; the limit itself is unchanged
 
+SLATE_SHORTER = "This sentence was judged as it stands: keep every word that carries the meaning (every noun, verb, number and warning, in the same form or its singular or plural) and drop only small words around them.\n"
+
 def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault)."""
     from whatifs import governor as G, costguard as CG                  # QC MEND 15 Dec: the road's own imports moved with it to _road_again
@@ -1881,11 +1910,14 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
                       'its kind of hook and its pull, in fewer words; no greeting, no introduction. Return JSON only: {"line": "<the whole new opening line>"}',
                       f"MEASURED (try {i} of {OPEN_RETRY_TRIES}): {said}: {over}.\nAIM: a little under the limit, not at it - the first sentence ends by about {aim:g} s: "
                       f"drop about {drop} word(s) from the first sentence, about {words} words at this voice's pace.\n"
+                      + (SLATE_SHORTER if FMT.slate_mark(sc) else "") +
                       f"THE OPENING LINE: {first}\nTHE OTHER LINES (they stay word for word; for context only):\n" + "\n".join(lines[1:]),
                       episode=ep, fake_key="short_open_line", max_tokens=300)
             new = " ".join(str(out.get("line") or "").split()) if isinstance(out, dict) else ""
             if len(new.split()) < 3 or new == first:
                 log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return None
+            if FMT.slate_mark(sc) and not _slate_shorter(first, new):      # the desk, 22 Dec: a judged sentence is shortened or kept, never another one - and never a voice paid for it
+                log(f"Short {ep}: its opening line is not tried again - the launch slate's sentence came back as another one: {new[:90]!r} ({said})", "WARN", ep); return None
             sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_open_retry")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
     except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
@@ -2139,7 +2171,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-        cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
+        cold = _cold() == "opening"
+        kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
+        choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
         from whatifs import looks as LK
         why_d = LK.ready()

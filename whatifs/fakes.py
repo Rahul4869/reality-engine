@@ -846,6 +846,8 @@ def fake_reply(key, prompt):
     if key == "optimizer": return json.dumps({"text": "Open on the stake in the first line, in plain words a stranger follows, before any background; never explain what the video will show."})      # v12 B8 step 14b
     if key == "challenger_title": return json.dumps({"titles": ["The Day The Sea Never Came Back", "What One Harbour Log Hid For Years"]})
     if key == "challenger_line": return json.dumps({"line": "Nobody noticed the clock had stopped."})
+    if key == "short_open_line" and "This sentence was judged as it stands" in prompt:      # the desk, 22 Dec: a launch slate's sentence is only shortened
+        return json.dumps({"line": re.sub(r"\b(?:if|you|your|were|can|would)\s+", "", prompt.split("THE OPENING LINE: ", 1)[-1].split("\n", 1)[0], flags=re.I)})
     if key == "short_open_line": return json.dumps({"line": "Look up tonight. It is gone."})          # SHORT_FIXES F3: the writer shortens a Short's opening line (shorts2._open_retry)
     if key == "depth":                                             # v12 V4b (step 8a): the depth pass - four answers and an addendum under 180 words
         return json.dumps({"answers": ["The expert reads the change against the normal record, not the raw number.", "One harbour's tide record and its chart.",
