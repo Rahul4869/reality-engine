@@ -49,7 +49,7 @@ def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A
     gate (its failed checks), the pictures paid, the money door's amounts and the log. `at_gate` (JOB 34 Z6): the free check before the voice is set
     aside, for the tests of the mend AT THE GATE; every other caller of this helper (tests/test_duet25_mends_t6t8.py too) keeps the real free check."""
     from whatifs import shorts2 as SH, publish as PUB, notify as NT, media as MD, contract as CON
-    core.set_setting("SHORT_FORMAT_FORCE", fmt); core.set_setting("PSYCHE_TAGS_ON", "TRUE"); core.set_setting("SHORT_GATE_MEND_ON", on)
+    core.set_setting("SHORT_FORMAT_FORCE", fmt); core.set_setting("PSYCHE_TAGS_ON", "TRUE"); core.set_setting("SHORT_GATE_MEND_ON", on); core.set_setting("SHORT_NEXT_BEST_ON", "FALSE")      # row 4 of 23 Dec 2026 has its own tests (tests/test_ow4_hard.py)
     monkeypatch.setattr(SH, "_GATE_MENDED", set(), raising=False); monkeypatch.setattr(SH, "_OPEN_RETRIED", set(), raising=False)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])

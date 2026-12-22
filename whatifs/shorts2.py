@@ -1124,7 +1124,17 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     log(f"Short {ep}: the writer's fix ran {rounds} round(s) of at most {WRITE_FIX_TRIES} before the voice; " + (f"{len(left)} measured problem(s) left: " + " | ".join(x[:120] for x in left[:3])      # QC MEND 15 Dec: one line a Short
         if left else "nothing measured is left"), "WARN" if left else "INFO", ep)
     _pin_slate(sc, pin, ep, "the script")                             # JOB 57: the script handed on carries the slate's texts, whatever a round did
-    sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
+    kept, none = pool[win], ""
+    if S("SHORT_NEXT_BEST_ON", bool):                                  # the open rows, row 4 (23 Dec 2026): it still breaks a HARD rule - the next best of the scripts already written takes its place (Rs 0)
+        from whatifs import shorthook as SHH
+        hard = lambda s: "; ".join(f"{f}: {w}" for f, w in SHH.hard_text(s, fmt, ep, hist, hook))
+        none = hard(sc)
+        if none:
+            sco = list((_info or {}).get("scores") or []); by = sorted((i for i in range(len(pool)) if i != win), key=lambda i: -float(sco[i] if i < len(sco) else 0))
+            nxt = next((g for g in [pool[i] for i in by] + [g for g in good if not any(g is x for x in pool)] if not hard(g)), None)
+            log(f"Short {ep}: its script still breaks a hard rule after its rounds ({none[:200]}) - " + ("the next best script takes its place" if nxt else "so does every other script written"), "WARN", ep)
+            if nxt: sc, kept, none, left = dict(nxt), nxt, "", seen(nxt)
+    sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(kept), **({"none": none[:300]} if none else {})}      # v12 V4: which asked-for script the jury chose (H34); row 4: none passed the hard rules
     return sc
 
 def _slate_free(issues, pin):
@@ -2444,6 +2454,7 @@ def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
         if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], why, now)
         log(f"Short {ep}: {why}", "WARN", ep); return {"ok": False, "skipped": held[0][0], "why": why, "id": ep}
     failed = [f for f, _ in held]
+    _STEPS_SEEN.setdefault(str(ep), {})["why"] = " ".join("; ".join(str(e) for _f, e in held).split())[:300]      # row 4 (23 Dec 2026): read by the writer of the topic's next try (remake.told)
     _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
     log(f"Short {ep} ({fmt}) HELD by a free check before its voice, not made, nothing paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in held[:4]), "WARN", ep)
     if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
@@ -2467,6 +2478,7 @@ def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
     a time, pause or topic stop, a hold that includes short_contract (a process check). Returns (sc, held): the newest script, what still holds it."""
     def why(h): return [f for f, _ in h]
     if not held or held[0][0] in _NO_MEND or "short_contract" in why(held) or not S("SHORT_GATE_MEND_ON", bool): return sc, held
+    if (sc.get("_write") or {}).get("none"): return sc, held           # row 4 (23 Dec 2026): every script written broke a hard rule after its paid rounds - nothing more is paid, the topic goes back with the reason
     from whatifs import governor as G, costguard as CG, push as PU, shorthook as SHH
     from whatifs.core import cost_mark
     from whatifs.models import ask
@@ -2700,7 +2712,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-        if topic.get("refused"): from whatifs import remake as RMK; hist = history(but=RMK.refused(topic))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
+        from whatifs import remake as RMK; topic = RMK.told(topic)
+        if topic.get("refused"): hist = history(but=RMK.refused(topic))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
