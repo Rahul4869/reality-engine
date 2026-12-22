@@ -318,8 +318,8 @@ def test_t0b_switch_on_the_plan_counts_the_cover_still_to_come_inside_its_limits
     assert s["more"] > s0["more"] and abs(s["free_inr"] - (s0["free_inr"] + ah - (s["fit"] - s0["fit"]) * s0["short_inr"])) <= 2, (s, s0, ah)
     setting("CREDIT_COVER_MONTH_MAX_INR", "100"); assert FIN.ahead(N10, 4, 16) == 100.0                        # at most the month's cover cap ...
     setting("CLAUDE_CREDIT_COVERED", json.dumps({"2026-12": 60})); assert FIN.ahead(N10, 4, 16) == 40.0       # ... less the cover the month already holds
-    setting("CREDIT_COVER_MONTH_MAX_INR", "2800"); _ahead(monkeypatch, setting, True, [{**OPEN, "usd": 26}])      # JOB 30 E4 (a dollar is Rs 117): a line of USD 26 leaves Rs 72 over the floor (USD 31 left Rs 99 at Rs 99; at Rs 117 it leaves Rs 657, more than the plan's own Rs 628, and the floor would not be what holds)
-    assert FIN.ahead(N10, 4, 16) == round(26 * 117 - 2970, 2) == 72.0                                         # and at most the line's left less the floor
+    setting("CREDIT_COVER_MONTH_MAX_INR", "2800"); _ahead(monkeypatch, setting, True, [{**OPEN, "usd": 41}])      # MOVED BY MENDS 22 Dec 6 (the USD 40 he keeps are over the floor of Rs 2,970: a line of USD 41 leaves Rs 117): was USD 26 and Rs 72; JOB 30 E4 (a dollar is Rs 117): a line of USD 26 leaves Rs 72 over the floor (USD 31 left Rs 99 at Rs 99; at Rs 117 it leaves Rs 657, more than the plan's own Rs 628, and the floor would not be what holds)
+    assert FIN.ahead(N10, 4, 16) == round((41 - 40) * 117, 2) == 117.0                                         # and at most the line's left less the floor
 
 def test_t0b_switch_on_with_the_credit_absent_or_finance_off_the_plan_is_the_old_one(monkeypatch, setting):
     for lines, strategy in (((), "TRUE"), (({**OPEN, "until": "2026-12-09"},), "TRUE"), ((OPEN,), "FALSE")):        # no line, a line that ended, Finance off

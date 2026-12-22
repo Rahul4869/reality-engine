@@ -894,7 +894,7 @@ def motion_share(now=None, count=None):
         kept = long_kept(now); long_ = kept * full_episode_inr(); room = production_room_inr()
         left_g = max(0.0, FIN.google_credit_inr(now) - FIN.google_cover(now)); ahead = 0.0
         if left_g > 0: gs, gl = google_parts(); ahead = min(left_g, owed * gs + kept * gl)
-        if S("CREDIT_AHEAD_ON", bool): ahead += FIN.ahead(now, kept, owed)      # MENDS 6: what the open Claude credit line still pays of the writing to come becomes clips; `door` (the real money) never counts it
+        if count is None and S("CREDIT_AHEAD_ON", bool): ahead += FIN.ahead(now, kept, owed)      # MENDS 6: what the open Claude credit line still pays of the writing to come becomes clips; `door` (the real money) never counts it, nor does January's count (`count`: a credit that ends on the 10th never raises a month's number)
         free = room - long_ * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
         door = room - long_; floor = price(lo); most = min(free / max(1, owed), door); k = lo
         for n in range(hi, lo, -1):

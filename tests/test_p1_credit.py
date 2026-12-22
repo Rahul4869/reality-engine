@@ -68,7 +68,8 @@ def _january(month, clips_at_27, day="2027-01-10 08:00"):
     """January decided at 23, his credit claimed and proven, and the room that gives `clips_at_27` clips a Short at 27."""
     month.at("2027-01-01 08:00"); assert PU.jan_count() == 23 and str(PU.jan_decision()["status"]) == "23"
     month.setting("GOOGLE_CREDIT_MONTH_INR", "4680"); month.setting("GOOGLE_CREDIT_PROVEN_AT", day[:10] + "T06:00:00Z"); now = month.at(day)
-    month.room(1e6); ahead = G.motion_share(now, 27)["ahead_inr"]; month.room(_room_for(_price(clips_at_27) + 1, 27, now) - ahead); month.fresh(); PU._RAISE_NO.clear(); return now
+    PU._DECIDING.append(1); month.room(1e6); ahead = G.motion_share(now, 27)["ahead_inr"]; PU._DECIDING.clear()      # MENDS 22 Dec 7: as push.jan_raise asks it - a price reads the push's count, and at this planted Rs 1,000,000 it would raise January itself
+    month.room(_room_for(_price(clips_at_27) + 1, 27, now) - ahead); month.fresh(); PU._RAISE_NO.clear(); return now
 
 def test_jan_raise_needs_proof_by_15_and_9_clips(month):
     _january(month, 8); assert PU.jan_count() == 23 and PU.jan_decision(PU.JAN_RAISE) is None                                             # eight clips at 27: the money stays in the clips

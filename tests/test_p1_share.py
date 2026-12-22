@@ -32,11 +32,15 @@ class Month:
 @pytest.fixture
 def month(setting, monkeypatch):
     _his(setting, monkeypatch); setting("PAUSED", "FALSE"); setting("PUSH_UNTIL", "2027-01-31")
+    setting("CREDIT_AHEAD_ON", "FALSE")      # MENDS 22 Dec 2026 point 6 ships it TRUE: these tests are the share's own arithmetic without the Claude line (its own tests: tests/test_mends_22dec_credit.py)
     monkeypatch.setattr(PD, "JUDGED_KINDS", ("short",), raising=False); monkeypatch.setattr(PD, "LEGACY", False)
     return Month(setting, monkeypatch)
 
 def _price(k):
-    with G.assume((), None, k * LK.clip_s()): return CG.total(CG.lines("short", fmt="D"))
+    PU._DECIDING.append(1)      # MENDS 22 Dec 7: a Short's price holds the month's music now, and that asks the push's count - this arithmetic must not make January's decision itself
+    try:
+        with G.assume((), None, k * LK.clip_s()): return CG.total(CG.lines("short", fmt="D"))
+    finally: PU._DECIDING.clear()
 
 def _reserve(now): n = calendar.monthrange(now.year, now.month)[1]; return core.S("MONTH_RESERVE_INR", float) * (n - now.day + 1) / n
 
