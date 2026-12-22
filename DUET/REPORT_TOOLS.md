@@ -13,7 +13,11 @@ version() before and after, the same: film judge 6c6385c10ac3, stills look 08c46
 Looks and prices: Rs 0. Tests of better makers: 2 x Rs 120 = Rs 240, inside BAKEOFF_CAP_INR, only when governor.extras_allowed says yes and no other paid test ran that week. Asking fal whether it works again: under Rs 1 a stop, and only when it works. The plan's free money and the price of a Short are the same with BETTER_ON TRUE and FALSE. MEASURED
 
 ## Tests
-@@TESTS@@
+Seen red for the right reason first, then green: test_tools_watch.py 23, test_tools_gone.py 31, test_tools_better.py 33, test_tools_prices.py 20 = 107. Planted breaks: 10 of 10 (point 4) and 12 of 12 (point 5) are caught.
+Moved by design: test_v12_drift.py (rows 54, the weekly set), test_pr11_growth.py (the scout's default), test_v12_v4c_7.py (the line better_test).
+Neighbours: the 35 nearest files 726 passed; @@SECOND@@. Plan guard GREEN, gen_docs no diff, rehearsal @@REH@@. The whole suite (572 files) was NOT run here: GitHub does it when a pull request opens.
+Red before my work too: test_repair_hears_shorts.py::test_a_pause_with_an_end_date_holds_a_repair_until_that_date, only when test_v12_repair_9.py ran before it in the same process (same on 0f58106e).
+A slip of point 3 found and mended: the tick's question to fal reached code that needs ffmpeg (test_judge_here.py).
 
 ## Still OPEN, said plainly
 - George has no stand-in, by his rule: if he is gone, the Shorts wait for one answer from him.
