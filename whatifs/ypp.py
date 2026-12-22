@@ -3,12 +3,12 @@ from __future__ import annotations
 import json, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, set_setting
 
-def _query(start, end, metrics, dims="creatorContentType"):
+def _query(start, end, metrics, dims="creatorContentType", currency=None):
     if FAKE: return {"rows": []}
     import requests
     from whatifs.publish import gheaders
     r = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", params={"ids": "channel==MINE", "startDate": start, "endDate": end,
-                     "metrics": metrics, "dimensions": dims}, headers=gheaders(), timeout=30)
+                     "metrics": metrics, "dimensions": dims, **({"currency": currency} if currency else {})}, headers=gheaders(), timeout=30)
     return r.json() if r.status_code < 300 else None      # v12 B8 (MISS 204): a refused request is no answer, never zeros
 
 def progress(now=None):
@@ -24,6 +24,31 @@ def progress(now=None):
     shorts = sum(int(r[1]) for r in (q.get("rows") or []) if str(r[0]).lower() == "shorts")
     uploads = len([e for e in store().rows("Episodes") if e.get("yt_id") and str(e.get("slot_et", "")) >= d(90)])
     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
+
+# YEARS K1: the channel's own income. YouTube's pages, read 22 Dec 2026 (developers.google.com, Analytics reports.query and its channel reports): metric estimatedRevenue,
+# in the money of the optional parameter `currency` (its default is US dollars); with dimension `month` both dates are the first day of the month; a channel outside
+# the Partner Programme is refused (403); the numbers are 48 to 72 hours late and "subject to month-end adjustment". The sign-in holds the scope already (core.SCOPES).
+def income(month):
+    """A closed month's estimate by kind: {"short"|"long": (rupees, views)}. None = refused; {} = no row. What is not a Short counts as long, as `progress` counts it."""
+    q = _query(f"{month}-01", f"{month}-01", "estimatedRevenue,views", dims="month,creatorContentType", currency="INR")
+    if q is None: return None
+    out = {}
+    for row in q.get("rows") or []:
+        try: k, inr, v = ("short" if str(row[-3]).lower() == "shorts" else "long"), float(row[-2]), int(float(row[-1]))
+        except (TypeError, ValueError, IndexError): continue
+        a = out.get(k, (0.0, 0)); out[k] = (a[0] + inr, a[1] + v)
+    return out
+
+def income_days(now=None):
+    """[(day, rupees)] of the newest processed days, oldest first (three weeks asked for); None = refused."""
+    now = now or now_utc(); d = lambda n: (now - dt.timedelta(days=n)).strftime("%Y-%m-%d")
+    q = _query(d(24), d(0), "estimatedRevenue", dims="day", currency="INR")
+    if q is None: return None
+    out = []
+    for row in q.get("rows") or []:
+        try: out.append((dt.date.fromisoformat(str(row[0])[:10]).isoformat(), float(row[1])))
+        except (TypeError, ValueError, IndexError): continue
+    return sorted(out)
 
 def views_28(now=None):
     """The channel's views a day over its last 28 PROCESSED days: ONE request of YouTube Analytics' channel report "User activity ... for

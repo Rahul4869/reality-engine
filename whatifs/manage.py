@@ -2343,6 +2343,10 @@ def money_check():
     from whatifs.dash import RECHARGE, recharge_urls             # dashboard redesign: each service's name and recharge page from the ONE table (the cell RECHARGE_URLS may replace a page)
     urls = recharge_urls()
     failure_watch()
+    try:                                                         # YEARS K1: from the 5th the month before's income, YouTube's own estimate (it moves no mode, no count and no money)
+        from whatifs import years as YR
+        YR.income_keep()
+    except Exception as e: log(f"the income was not read today: {scrub(e)[:120]}", "WARN")
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
     try: DR.run("daily")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)

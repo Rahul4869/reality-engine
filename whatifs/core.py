@@ -68,7 +68,7 @@ TABS = {
                   "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid"],      # v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
- "Revenue_Log":  ["month", "source", "inr_received", "note"],
+ "Revenue_Log":  ["month", "source", "inr_received", "note", "views"],      # YEARS K1: + views (YouTube's count beside its own estimate: the rupees per 1,000 views; empty on a row he types)
  "Trend_Brief":  ["week", "kind", "item", "detail", "source", "mark"],      # UPDATE 1 U11: mark = done by us / can do now / needs (notdone.py)
  "Lessons":      ["ts", "lesson", "evidence", "applies_to"],
  "Playbook":     ["rule_id", "department", "rule", "metric", "source", "evidence", "status", "added", "plays_on", "sum_on", "plays_off", "sum_off", "note", "mark"],      # UPDATE 1 U11: mark (notdone.py)      # v8.7: research-graded rules (K68)
@@ -858,6 +858,7 @@ DEFAULTS = {
  # v9.4a (K124): budget modes, protected core, earmark, growth allowance
  "BUDGET_MODE": ("standard", "v9.4a: standard | runway (owner's tap: email link 'MODE RUNWAY' / dashboard) | growth (set by itself when revenue exists, GROWTH_AUTO_ON)"),
  "GROWTH_AUTO_ON": ("TRUE", "v9.4a: Growth mode switches on by itself in a month after revenue was logged"),
+ "INCOME_READ_ON": ("TRUE", "YEARS K1 (22 Dec 2026): from the 5th of a month the channel's income of the month before is read from YouTube Analytics (its own estimate, in rupees, by Shorts and long videos) onto tab Revenue_Log; it changes no plan and no money [FALSE = only what you type]"),
  "GROWTH_BY_INCOME_ON": ("FALSE", "YEARS F1 (22 Dec 2026): FALSE = income never switches Growth on, in no money state: one row of Rs 40 planned 13 long videos on money made for 4 [TRUE = the v9.4a rule: GROWTH_AUTO_ON acts in the month after a revenue row]"),
  "BUDGET_MODE_TAPPED": ("FALSE", "REST W2 (the desk's ruling, 13 Dec 2026): TRUE after his tap on Runway or Standard - GROWTH_AUTO_ON never moves a mode he tapped; his tap on Growth sets it FALSE (the mode follows the revenue again)"),
  "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added on top of the cap"),

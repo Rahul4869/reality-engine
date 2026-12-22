@@ -326,7 +326,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Episodes | 38 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
 | Cost_Log | 17 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
-| Revenue_Log | 4 | month, source, inr_received, note |  |
+| Revenue_Log | 5 | month, source, inr_received, note, views |  |
 | Trend_Brief | 6 | week, kind, item, detail, source, mark |  |
 | Lessons | 4 | ts, lesson, evidence, applies_to |  |
 | Playbook | 14 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
@@ -587,6 +587,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/years.py | The years: what the channel reads and decides by itself once a month - its own income, the phase it is in, the kind that leads, his one line. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
 | whatifs/org/__init__.py | The Organisation: the departments and work stages every org module shares (Knowledge Palace now; memos, runner and registry build on these). |
 | whatifs/org/appetite.py | The appetite engine (B3, items 141 and 148 to 150): every hour of a long video's first 48 it is read - views, likes, comments and the authors who ask for more - one row a video and hour. |

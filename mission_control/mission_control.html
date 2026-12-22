@@ -1008,7 +1008,7 @@ function goalPart() {
   };
   const days = known(g.days_left) ? g.days_left : null;
   const inc = g.income || {}, earning = !!inc.earning;
-  const income = earning && known(inc.inr) ? `This month's income: <b>${inr(inc.inr)}</b>.`
+  const income = earning && known(inc.inr) ? `${esc(inc.text || "This month's income")}: <b>${inr(inc.inr)}</b>.`
     : `Income starts with the Partner Programme.${known(rev.affiliate) && rev.affiliate > 0 ? ` Affiliate links brought ${inr(rev.affiliate)} this month.` : ""}`;
   const fallback = !bars.length ? `<p class="small muted">The Partner Programme's bars come with the next reading.</p>
       <p class="num">Subscribers ${known(p.subs) ? num(p.subs) : "-"}${DOT}watch hours ${known(p.watch_hours) ? num(p.watch_hours) : "-"}${DOT}Shorts views ${known(p.shorts_views_90d) ? short(p.shorts_views_90d) : "-"}${p.watch_hours_note ? " " + esc(p.watch_hours_note) : ""}</p>` : "";
@@ -1169,7 +1169,7 @@ function partMoney() {
       <div class="keyd"><b class="num">${esc(dateWord(keys.date))}</b><br><small>${known(keys.days) ? "in " + plural(keys.days, "day") : ""}</small></div></div></div>` : ""}
     <div class="card"><p class="sub" style="margin:0 0 8px">Coming in</p><div class="list">
       <div class="li"><p>Affiliate sign-ups<br><small>Links in descriptions</small></p><b class="num">${inr(rev.affiliate || 0)}</b></div>
-      <div class="li"><p>YouTube ads<br><small>${rev.ads == null ? "Start after the Partner Programme's bar" : "This month"}</small></p><b class="num">${rev.ads == null ? "Not yet" : inr(rev.ads)}</b></div>
+      <div class="li"><p>YouTube ads<br><small>${rev.ads == null ? "Start after the Partner Programme's bar" : esc(rev.ads_note || "This month")}</small></p><b class="num">${rev.ads == null ? "Not yet" : inr(rev.ads)}</b></div>
       <div class="li"><p>Client videos<br><small>If you switch them on</small></p><b class="num">${inr(rev.clients || 0)}</b></div></div></div></div><div class="blk">
     ${(m.modes || []).length ? fold("modes", "Spending mode", ((m.modes || []).find(x => x.id === mode) || {}).name || "", `<div class="modes" role="radiogroup" aria-label="Spending mode">
       ${(m.modes || []).map(x => `<button class="mode" role="radio" aria-checked="${x.id === mode}" data-mode="${esc(x.id)}"><b>${esc(x.name)}</b><em>${x.cost ? inr(x.cost) + " a month" : "Self-funding"}</em><span>${esc(x.text)}</span></button>`).join("")}</div>`) : ""}

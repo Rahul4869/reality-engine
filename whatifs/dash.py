@@ -323,6 +323,11 @@ def _money():
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
+    try:                                                      # YEARS K1: YouTube's own estimate stands on the month before - the line says of which month and whose number it is
+        from whatifs import years as YR
+        ni = YR.newest_income(); e = YR.earned(ni["month"]) if ni and ni["est"] and rev["ads"] is None else None
+        if e: rev["ads"] = round(e["short"] + e["long"] + e["other"]); rev["ads_note"] = f"{YR.name(ni['month'])}, YouTube's estimate"
+    except Exception as e: log(f"dashboard: the income's month could not be read: {scrub(e)[:120]}", "WARN")
     from whatifs import allin as AI                           # MONEY SCREEN (his item 1014): the tile and the tab say his whole Rs 20,000, part by part, from the one function
     try: whole = AI.month_parts()
     except Exception as e: log(f"dashboard: the month's Rs {AI.TOTAL:,} could not be read: {scrub(e)[:120]}", "WARN"); whole = {}
@@ -1155,14 +1160,15 @@ def _goal():
         d = dt.date.fromisoformat(until) + dt.timedelta(days=1)
         after = f"From {d.day} {d:%b %Y} the bar is {int(nxt.get('hours') or 0):,} watch hours or {int(nxt.get('shorts') or 0):,} Shorts views."
     pace = SBD.sub_pace(rows); eta = SBD.eta(last["subs"], int(bar.get("subs") or 1000), pace) if last["subs"] is not None else None
-    mk = now_utc().strftime("%Y-%m"); inc = sum(_f(r.get("inr_received")) for r in store().rows("Revenue_Log") if str(r.get("month", "")).startswith(mk))
+    from whatifs import years as YR                           # YEARS K1: the newest month that brought money (YouTube's estimate stands on the month before), said as what it is
+    ni = YR.newest_income(); income = {"inr": round(ni["inr"]), "src": "Revenue_Log", "earning": True, "text": f"Earned in {YR.name(ni['month'])}" + (" " + YR.MARK if ni["est"] else "")} if ni else {"inr": 0, "src": "Revenue_Log", "earning": False}
     bars = [] if not rows else [
         {"id": "subs", "label": "Subscribers", "v": last["subs"], "of": int(bar.get("subs") or 0), "change_7d": _change_7d(rows, "subs"), "unit": "", "src": "Scoreboard"},
         {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
         {"id": "shorts", "label": "Or: Shorts views, 90 days", "v": last["shorts"], "of": int(bar.get("shorts") or 0), "change_7d": _change_7d(rows, "shorts_90"), "unit": "", "src": "Scoreboard"}]
     return {"name": "YouTube Partner Programme", "deadline": until, "days_left": days, "after": after, "bars": bars,
             "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""), "odds": PROGRAMME_ODDS,
-            "income": {"inr": round(inc), "src": "Revenue_Log", "earning": inc > 0}}
+            "income": income}
 
 def _life(vid):
     """Desk M1: the plain words on a video's life so far (lifetime.life); "" = not measured yet, or the tab could not be read - the list never falls with it."""
