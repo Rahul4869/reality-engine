@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 195 code modules, 1485 settings, 122 Sheet tabs, 27 GitHub workflows.
+- Size: 196 code modules, 1487 settings, 122 Sheet tabs, 27 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -451,6 +451,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
 | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
+| whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |

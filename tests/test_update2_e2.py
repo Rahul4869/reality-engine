@@ -5,13 +5,13 @@ from whatifs import core, formats as FMT, manage as M
 from whatifs.org import shortseat as SEAT
 
 
-def test_the_writer_is_told_8_words_the_stake_to_you_no_lead_in(setting):
-    assert core.DEFAULTS["SHORT_HOOK_WORDS_AIM"][0] == "8" and core.DEFAULTS["SHORT_HOOK_WORDS_MAX"][0] == "12"
+def test_the_writer_is_told_10_words_the_stake_to_you_no_lead_in(setting):
+    assert core.DEFAULTS["SHORT_HOOK_WORDS_AIM"][0] == "10" and core.DEFAULTS["SHORT_HOOK_WORDS_MAX"][0] == "12"
     setting("SHORT_HOOK_WORDS_AIM", core.DEFAULTS["SHORT_HOOK_WORDS_AIM"][0])
     for f in ("A", "B", "C"):
         br = FMT.short_brief(f)
-        assert f"at most {SEAT.hook_words()} words, the stake to you, no lead-in" in br and SEAT.hook_words() <= 8, f      # T2 (job 26): the one hook number, never above the aim
-        hw = int(br.split("(about ")[1].split(" words at the guide's pace)")[0]); assert hw <= 8, (f, hw)      # the seat's clock may allow fewer, never more
+        assert f"at most {SEAT.hook_words()} words, the stake to you, no lead-in" in br and SEAT.hook_words() <= 10, f      # T2 (job 26): the one hook number, never above the aim
+        hw = int(br.split("(about ")[1].split(" words at the guide's pace)")[0]); assert hw <= 10, (f, hw)      # the seat's clock may allow fewer, never more
     assert "at most six words" in FMT.SHORT_OPENINGS["pov_words"]                                   # B's own opening stays
     setting("SHORT_HOOK_WORDS_MAX", "6"); assert "at most 6 words, the stake to you" in FMT.short_brief("A")      # the aim never asks above the gate
 

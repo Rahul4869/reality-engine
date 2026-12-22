@@ -67,7 +67,7 @@ def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, m
     setting("SHORT_FORMAT_FORCE", "S3"); assert FMT.short_pick("SH1", ["S3"] * 9) == "S3"
     monkeypatch.setenv("WI_SHORT_FORMAT", "S2"); assert FMT.short_pick("SH1") == "S2"; monkeypatch.delenv("WI_SHORT_FORMAT"); setting("SHORT_FORMAT_FORCE", "")
     b = FMT.short_brief("S2", "you_pov", ["your moon just", "the gravity is"])
-    assert f"at most {SEAT.hook_words()} words" in b and "inside 3 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
+    assert f"at most {SEAT.hook_words()} words" in b and "inside 3.6 seconds" in b and "WHAT WOULD YOU DO?" in b and "you_pov" in b and "'your moon just'" in b and "never an ask" in b
     setting("SHORT_HOOK_WORDS_MAX", "8"); assert f"at most {SEAT.hook_words()} words" in FMT.short_brief("S1")                # the brief carries the seat's own numbers
     with FMT.short_using("S3"):
         assert FMT.short_current() == "S3"
@@ -88,8 +88,8 @@ def test_the_hook_is_short_and_ends_inside_three_seconds_of_the_real_voice(setti
     r = SEAT.open_report(sc, t["units"], pl); assert r["problems"] == [] and r["hook"] == "Your moon just changed its mind." and r["hook_words"] == 6 and r["hook_end_s"] <= 3.0
     long_ = with_line(sc, 0, "Your moon just changed its mind about staying anywhere near you or your little house tonight. You reach out.")
     assert any("the hook has 16 words (limit 12)" in p for p in SEAT.open_report(long_)["problems"])
-    slow = tl(sc, pace=0.55); r = SEAT.open_report(sc, slow["units"], pl); assert any("the hook ends at 3.6 s of the voice (limit 3 s)" in p for p in r["problems"])
-    setting("SHORT_HOOK_BY_S", "4"); assert SEAT.open_report(sc, slow["units"], pl)["problems"] == []; setting("SHORT_HOOK_BY_S", "3")
+    slow = tl(sc, pace=0.65); r = SEAT.open_report(sc, slow["units"], pl); at = r["hook_end_s"]; assert 3.65 < at < 5 and any(f"the hook ends at {at:.1f} s of the voice (limit 3.6 s)" in p for p in r["problems"]), r      # THE BEAT SHEET (22 Dec 2026): 3.6 s, 3 before
+    setting("SHORT_HOOK_BY_S", "5"); assert SEAT.open_report(sc, slow["units"], pl)["problems"] == []; setting("SHORT_HOOK_BY_S", "3.6")
     setting("SHORT_HOOK_WORDS_MAX", "5"); assert any("limit 5" in p for p in SEAT.open_report(sc)["problems"]); setting("SHORT_HOOK_WORDS_MAX", "12")
     for hello in ("Hey guys, welcome back. Your moon is gone.", "In this video the moon leaves. You reach out.", "Welcome to Reality Engine. Your moon left."):
         assert any("greeting" in p for p in SEAT.open_report(with_line(sc, 0, hello))["problems"]), hello
