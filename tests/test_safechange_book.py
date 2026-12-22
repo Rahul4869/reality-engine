@@ -125,3 +125,9 @@ def test_the_living_clip_maker_of_the_long_videos_holds_the_book_for_a_week_only
 
 def test_switched_off_all_goes_as_before():
     open_change(); core.set_setting("ONE_CHANGE_ON", "FALSE"); assert CH.may_start("sonnet", T0 + D) == (True, "")
+
+
+def test_a_repair_of_the_code_never_touches_the_watch_the_book_or_the_lock():
+    """The Repair Bot writes code by itself: what takes its bad change back, and the exact versions under it, are not its to change."""
+    from tools import repair as RP
+    assert {"whatifs/changes.py", "tools/newest.py", "packages.lock"} <= set(RP.PROTECTED)
