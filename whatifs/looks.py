@@ -53,7 +53,11 @@ def _by_month(cell):
 
 def figure_kind():
     """FOREVER 2: who draws a picture that shows the figure: FIGURE_KIND, or - when Google no longer has it - the next maker that takes his sheet (makers.use)."""
-    return MK.use("figure", FIGURE_KIND)
+    return MK.use("figure", str(S("SHORT_FIGURE_KIND") or "").strip() or FIGURE_KIND)      # TOOLS 4: the cell holds another maker only after its test (bettertools)
+
+def may(job, kind):
+    """Is `kind` a maker this job may be done by? The typed ones, or one the pipeline found and tested for this very job (TOOLS 4)."""
+    return kind in {"figure": (FIGURE_KIND, MK.ROLE), "plain": PLAIN_KINDS + (MK.ROLE,), "clip": CLIP_KINDS}[job] or MK.FOUND.get(kind) == job
 
 def plain_kind(now=None):
     """The maker of a picture without the figure: the picked one (_plain_pick), or the next one while its seller no longer has it (FOREVER 2)."""
@@ -123,8 +127,9 @@ def ready():
     """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
     shots without the figure, the clip kind, the voice, the figure's sheet. A cell's value is never guessed or mended."""
     if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
-    if plain_kind() not in PLAIN_KINDS + (MK.ROLE,): return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
-    if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
+    if not may("figure", figure_kind()): return f"SHORT_FIGURE_KIND is {figure_kind()!r} (it may be {FIGURE_KIND}, or a maker the pipeline tested)"
+    if not may("plain", plain_kind()): return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
+    if not may("clip", clip_kind()): return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
     if voice_pick()[0] not in VOICE_KINDS or not voice_pick()[1]: return f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r} (it is '<voice kind>|<voice name>'; the kind may be {', '.join(VOICE_KINDS)})"
     if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
     return MK.none_left()
@@ -198,13 +203,13 @@ def plan_usd(figure=True):
     """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
     file, else its bound (usd). The money doors before a buy keep the bound."""
     k = figure_kind() if figure else plain_kind()
-    return MEASURED_USD.get(k, float(SK.KINDS[k]["bound"]) * MK.times(k) if k in PLAIN_KINDS else usd(figure))      # FOREVER 6: at the seller's price of today
+    return MEASURED_USD.get(k, float(SK.KINDS[k]["bound"]) * MK.times(k) if k in PLAIN_KINDS or k in MK.FOUND else usd(figure))      # FOREVER 6: at the seller's price of today
 
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
     mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
     if figure: return MK.bound(figure_kind())
-    return MK.bound(plain_kind()) if plain_kind() in PLAIN_KINDS + (MK.ROLE,) else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+    return MK.bound(plain_kind()) if may("plain", plain_kind()) else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
 
 def pic_item(figure=True):
     """The Cost_Log item a picture is booked under: image, or image_ref when Google's role model draws it (anim.gemini_image books its own row)."""
@@ -212,7 +217,7 @@ def pic_item(figure=True):
 
 def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
-    k = clip_kind(); return k if k in CLIP_KINDS else max(CLIP_KINDS, key=lambda x: float(SK.KINDS[x]["bound"]))
+    k = clip_kind(); return k if may("clip", k) else max(CLIP_KINDS, key=lambda x: float(SK.KINDS[x]["bound"]))
 
 def clip_usd(): return float(SK.KINDS[_clip_row()]["bound"]) * MK.times(_clip_row())      # FOREVER 6: at the seller's price of today; STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound
 
@@ -348,7 +353,7 @@ def buyer(shot, sheet_path):
     fig = shows_figure(shot); base = words(shot)
     def still(prompt, path, episode, seed=None, w=None, h=None, tail="", first=""):
         kind = figure_kind() if fig else plain_kind()      # FOREVER 2: asked at every buy - a maker that went with the last picture is not asked again
-        if not fig and kind not in PLAIN_KINDS + (MK.ROLE,): raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
+        if not fig and not may("plain", kind): raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
         again = bool(more.strip() or first); more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
         asked, lost = _fit(shot, more, first, again)
@@ -391,7 +396,7 @@ def clip(img, text, path, episode, sheet_path, seed=None, need=0.0):
     maker that is gone (FOREVER 2) never gives fewer."""
     from whatifs import clips as CL
     kind = clip_kind()
-    if kind not in CLIP_KINDS: raise ValueError(f"SHORT_CLIP_KIND is {kind!r}: no clip is bought on a guess")
+    if not may("clip", kind): raise ValueError(f"SHORT_CLIP_KIND is {kind!r}: no clip is bought on a guess")
     _p, kind = MK.buy("clip", kind, _cut(plain(text), SK.TEXT_MOST), episode, path, start=img, sheet=sheet_path, seed=seed, need=need)
     ok, said = CL.shape_ok(path, img)
     if not ok: raise RuntimeError(f"{kind}: the clip came back in another shape than its start picture ({said}) - the Short is not made of it")

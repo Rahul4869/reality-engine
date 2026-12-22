@@ -166,7 +166,8 @@ def weekly(now=None):
                 elo = next((v for k, v in aa.items() if k and k in str(md.get("display_name", "")).lower()), "")
                 rows.append({"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": cn,
                              "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
-                             "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
+                             "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo),
+                             **({"released": str(md.get("date") or "")[:10], "licence": md.get("license_type") or ""} if cats != ["image-to-video"] else {})})      # TOOLS 4: bettertools tests only a new one that may be used in a film
             if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)

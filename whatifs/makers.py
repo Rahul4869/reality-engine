@@ -12,7 +12,33 @@ CLIP_LEAST_S = 3            # a stand-in's clip is never shorter than this
 TIMES = 2                   # a model that went this often is not taken back: no see-saw between two makers
 
 
+FOUND = {}                  # TOOLS 4: {kind: its job} of the makers this process knows from cell MAKERS_FOUND (or tests now) - never a stand-in for another
+TYPED = {"figure": "pic_google", "plain": "pic_plain", "clip": "clip_heygen_768_5s"}      # ... and who makes the pieces when such a maker's row is lost
+
 def on(): return S("MAKER_NEXT_ON", bool)
+
+def found_rows():
+    """{kind: its row} of cell MAKERS_FOUND: the makers the pipeline found, tested and took by itself (whatifs/bettertools.py); {} when it is empty or unreadable."""
+    try: d = json.loads(str(S("MAKERS_FOUND") or "").strip() or "{}")
+    except ValueError: return {}
+    return d if isinstance(d, dict) else {}
+
+def learn(kind, row=None):
+    """A found maker stands in the sellers' table of this process: True, or False when nobody knows it."""
+    row = row or found_rows().get(kind)
+    if kind in SK.KINDS or not isinstance(row, dict): return kind in SK.KINDS
+    try: SK.add(kind, row)
+    except Exception as x: log(f"makers: the row of {kind} could not be read ({scrub(x)[:100]})", "WARN"); return False
+    if row["job"] == "clip":
+        from whatifs import sellers as SL
+        SL.SECONDS[kind] = row["secs"]
+    FOUND[kind] = row["job"]; return True
+
+def forget(kind):
+    """A maker that lost its test leaves the table again; a typed one never does."""
+    from whatifs import sellers as SL
+    if FOUND.pop(kind, None):
+        for d in (SK.KINDS, SK.BODY, SK.FIXED_USD, SL.SECONDS): d.pop(kind, None)
 
 def marks():
     """{model id: {on, why, n, told, back}} of cell MAKERS_GONE; {} when it is empty or unreadable (every maker then stands)."""
@@ -40,12 +66,14 @@ def next_kind(job, kind, need=0.0):
     CLIP_LEAST_S), the cheapest a second first."""
     if job == "clip":
         from whatifs import sellers as SL
-        order = sorted((k for k in SL.SECONDS if SK.KINDS[k]["start"] and SL.SECONDS[k] >= max(float(need), CLIP_LEAST_S) - 0.05), key=lambda k: bound(k) / SL.SECONDS[k])
+        order = sorted((k for k in SL.SECONDS if k not in FOUND and SK.KINDS[k]["start"] and SL.SECONDS[k] >= max(float(need), CLIP_LEAST_S) - 0.05), key=lambda k: bound(k) / SL.SECONDS[k])
     else: order = ORDER[job]
     return next((k for k in order if k != kind and not is_gone(k)), None)
 
 def use(job, kind):
-    """The maker that does the job now: `kind`, or - when its seller no longer has it - the next one. A cell's odd value is handed back as it is."""
+    """The maker that does the job now: `kind`, or - when its seller no longer has it - the next one. A cell's odd value is handed back as it is; a found
+    maker (a model's address, TOOLS 4) whose row is lost gives the work back to the typed one: a Short never stops for it."""
+    if "/" in str(kind) and not learn(kind): kind = TYPED[job]
     if not on() or kind not in SK.KINDS or not is_gone(kind): return kind
     return next_kind(job, kind) or kind
 
@@ -154,8 +182,8 @@ def look(now=None):
 def watch_ids():
     """The fal models whose pages the Steward reads every week for the Shorts: those in use and those marked as gone."""
     if not on(): return set()
-    fal = {v["model"] for v in SK.KINDS.values() if v["provider"] == "fal"}
-    return fal & ({model_of(k) for _j, k in used()} | set(marks()))
+    now = {model_of(k) for _j, k in used()} | set(marks())
+    return now & {v["model"] for v in SK.KINDS.values() if v["provider"] == "fal"}
 
 def weekly(seen, now=None):
     """The Steward's weekly look (steward.watch), `seen` = its reading of every page: a maker in use that is retired, or goes within MODEL_SWITCH_LEAD_DAYS, gives

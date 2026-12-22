@@ -4,7 +4,8 @@ import datetime as dt, json, re
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, set_setting, DEFAULTS, FAKE, scrub
 
 ROLE_SETTINGS = {"hero": ("FAL_HERO_MODEL", "PRICE_KLING_USD"), "living": ("FAL_LIVING_MODEL", "PRICE_LIVING_USD"),
-                 "still": ("FAL_STILL_MODEL", None), "premium": ("FAL_PREMIUM_MODEL", "PRICE_THUMB_USD")}
+                 "still": ("FAL_STILL_MODEL", None), "premium": ("FAL_PREMIUM_MODEL", "PRICE_THUMB_USD"),
+                 "short_figure": ("SHORT_FIGURE_KIND", None), "short_plain": ("SHORT_PLAIN_KIND", None), "short_clip": ("SHORT_CLIP_KIND", None)}      # TOOLS 4: the makers of a form-D Short; whatifs/makers.py watches their pages
 DEAD_SIGNS = ("deprecat", "no longer supported", "not found", "does not exist", "application not found", "unknown endpoint", " 404", " 410", "retired")
 CODE_MOTION = "code-motion"
 FAMILY_RX = [r"fal-ai/kling-video/v(\d+(?:\.\d+)?)(?:-turbo)?/(?:pro|standard)/image-to-video", r"wan/v(\d+(?:\.\d+)?)/image-to-video(?:/flash)?",
@@ -169,6 +170,9 @@ def switch(role, to_entry, why, tier="now", kind=""):
     _log(role, frm, to_entry["id"], why, kind, inr); log(f"model steward: {role} {frm} -> {to_entry['id']} ({why})", "WARN")
     try:
         from whatifs import notify as NT
+        if role.startswith("short_"):                              # TOOLS 4: in his words, with the way back
+            from whatifs import bettertools as BT
+            said, answers = BT.card(role, frm, to_entry["id"], why); NT.send("model_switch", said, answers, tier=tier, default="the new maker stays", expires_h=24 * 6, dedupe_key=f"switch|{role}|{to_entry['id']}"); return to_entry["id"]
         NT.send("model_switch", f"The {role} picture/video model was switched from {frm} to {to_entry['id']} ({why}). Price per clip: ${to_entry.get('usd', '?')}. "
                 "Quality checks and the budget cap still apply. Reply Discuss if you want a different choice.", [("OK", "OK"), ("Discuss", f"DISCUSS model {role}")],
                 tier=tier, default="the new model stays", expires_h=72, dedupe_key=f"switch|{role}|{to_entry['id']}")
@@ -302,7 +306,7 @@ def watch(fetch=None, now=None):
     sanitize()                                                # v10.1b: repairs state written by the old parser (idempotent)
     fetch = fetch or _fetch; now = now or now_utc(); h = health(); planned = {}; found = []
     from whatifs import makers as MK
-    ids = {e.get("id") for es in ladders().values() for e in es} | {current(r) for r in ROLE_SETTINGS} | MK.watch_ids()      # FOREVER 2: and the makers of the Shorts
+    ids = {e.get("id") for es in ladders().values() for e in es} | {current(r) for r in ROLE_SETTINGS if not r.startswith("short_")} | MK.watch_ids()      # FOREVER 2: and the makers of the Shorts
     seen = {}
     for mid in sorted(i for i in ids if i and i != CODE_MOTION):
         try: seen[mid] = parse_page(fetch(f"https://fal.ai/models/{mid}"), mid)
@@ -333,7 +337,7 @@ def watch(fetch=None, now=None):
     except Exception as e: log(f"steward: the page-reading look was not written: {str(e)[:100]}", "WARN")
     from whatifs import notify as NT
     changed = False
-    for role in ROLE_SETTINGS:
+    for role in [r for r in ROLE_SETTINGS if not r.startswith("short_")]:      # TOOLS 4: a Short's maker gives way in makers.weekly, just above
         mid = current(role); e = h.setdefault(mid, {}) if mid and mid != CODE_MOTION else {}
         r = e.get("retire_on")
         if r and r < now.date().isoformat(): continue          # v10.1b: a past date with a still-working model is not acted on
@@ -583,6 +587,9 @@ def _answer(row, choice):
         role = choice.split()[1].lower(); plan = json.loads(S("MODEL_PLANNED") or "{}")
         if role in plan: plan[role]["keep"] = True; set_setting("MODEL_PLANNED", json.dumps(plan))
         return f"kept the current {role} model until it stops (then the ladder takes over)"
+    if c.startswith("OLDMAKER "):                              # TOOLS 4: the maker before the one the pipeline took is back
+        from whatifs import bettertools as BT
+        return BT.put_back(choice.split()[1].lower())
     if c.startswith("SKIPMODEL "):
         mid = choice.split()[1]; cand = [x for x in json.loads(S("MODEL_CANDIDATES") or "[]") if x.get("id") != mid]
         set_setting("MODEL_CANDIDATES", json.dumps(cand))

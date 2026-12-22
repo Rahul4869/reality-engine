@@ -1107,6 +1107,8 @@ def learn():
     except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
     try: retired_marks(st)                                       # TOOLS PART B TO4: a cell no code reads any more is marked RETIRED on his Sheet (HUMOUR_SHARE)
     except Exception as x: log(f"the retired cells were not marked: {scrub(x)}", "WARN")
+    try: tools4_upgrade(st)                                      # TOOLS 4: the weekly scout reads pictures and voices too (once)
+    except Exception as x: log(f"TOOLS 4 move skipped: {scrub(x)}", "WARN")
     try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
     except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
     try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)
@@ -1190,7 +1192,8 @@ def learn():
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
             from whatifs import eleven as ELN; ELN.prove_new()                           # FOREVER 3: one test line in the Shorts' own voice before a newer voice version speaks (under Rs 2, once a version; never in a pause)
-            if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
+            from whatifs import bettertools as BETT                                      # TOOLS 4: when no other paid test ran this week - a new maker of a Short's pictures or clips, tested beside the one in use
+            if not paused(): STWD.test_candidates() is None and BETT.weekly(now_utc())                                      # the automatic test costs money: never while PAUSED
             try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
             except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
             try: _learn_hour(now_utc())                                                  # PK2: the weekly hour writer (one hour, once in 7 days)
@@ -1876,6 +1879,14 @@ def retired_marks(st):
             st.update("Settings", "key", k, {"note": "RETIRED: " + why}); done.append(k)
     if done: log("cells no code reads any more are marked RETIRED on the Sheet: " + ", ".join(done))
     return done
+
+def tools4_upgrade(st):
+    """ONE time on a live Sheet (TOOLS 4, 22 Dec 2026): the weekly scout reads pictures and voices beside clips - only where SCOUT_CATEGORIES still holds its old
+    default; a value he set stays. Never runs twice."""
+    if str(S("TOOLS4_DONE") or "").strip(): return []
+    done = ["SCOUT_CATEGORIES"] if str(S("SCOUT_CATEGORIES") or "").strip() == "image-to-video" else []
+    if done: set_setting("SCOUT_CATEGORIES", DEFAULTS["SCOUT_CATEGORIES"][0])
+    set_setting("TOOLS4_DONE", iso() + " " + (",".join(done) or "none")); return done
 
 V12V2D_FLIPS = (("LLM_EST_INR", "176", "170"),)          # the cut-downs' planning call is gone: the writing allowance loses it
 V12V2D_RETIRED = ("TTS_EST_INR",)                        # the voice is estimated by the second at the price of the day
@@ -2573,6 +2584,8 @@ def setup():
     except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
     try: retired_marks(st)                                       # TOOLS PART B TO4: a cell no code reads any more is marked RETIRED on his Sheet (HUMOUR_SHARE)
     except Exception as x: log(f"the retired cells were not marked: {scrub(x)}", "WARN")
+    try: tools4_upgrade(st)                                      # TOOLS 4: the weekly scout reads pictures and voices too (once)
+    except Exception as x: log(f"TOOLS 4 move skipped: {scrub(x)}", "WARN")
     try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
     except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
     try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)

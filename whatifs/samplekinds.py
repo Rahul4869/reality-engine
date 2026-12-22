@@ -113,6 +113,16 @@ RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 charac
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
 
+def add(kind, row):
+    """TOOLS 4: a maker the pipeline found and tested by itself stands beside the typed kinds: its model, its price and its request are the DATA of `row`
+    (whatifs/bettertools.py read them on its maker's own page). A typed kind is never changed."""
+    if kind in KINDS: return
+    refs, start = str(row.get("refs") or ""), str(row.get("start") or "")
+    KINDS[kind] = {"bound": float(row["bound"]), "provider": "fal", "model": str(row["model"]), "max_refs": 1 if refs else 0, "start": bool(start), "voice": False, "ext": "mp4" if row["job"] == "clip" else "png"}
+    FIXED_USD[kind] = float(row["bound"])
+    BODY[kind] = lambda t, s, r, v, n, m: dict(row["args"], prompt=t, **({start: _uri(s)} if start else {}), **({refs: _uri(r[0]) if row.get("one") else [_uri(x) for x in r]} if refs and r else {}), **({"seed": n} if row.get("seed") else {}))
+
+
 def _out(kind, state, why, usd=None, data=None, extra=None, model=None):
     usd = 0.0 if state == "failed" else KINDS[kind]["bound"] if usd is None or state == "unsettled" else round(float(usd), 6)
     return {"state": state, "usd": usd, "data": data if state == "paid" else None, "extra": extra if state == "paid" else None,
