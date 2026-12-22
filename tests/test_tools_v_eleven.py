@@ -102,20 +102,20 @@ def test_v1_a_short_is_one_directed_take_on_eleven_v4_timed_by_the_services_own_
     sc = script("A"); v = voice_of(sc, "SHEL1A", tmp_path); tl = v["timeline"]; units = tl["units"]
     req = tts(fal); assert len(req) == 1, [m for m, _ in req]                               # ONE take: the guide is one speaker
     mid, a = req[0]
-    assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == "Brian" and a["output_format"] == "pcm_24000" and a["timestamps"] is True
+    assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == "George" and a["output_format"] == "pcm_24000" and a["timestamps"] is True
     assert a["stability"] == 0.5 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
     tags = set(t for t in __import__("re").findall(r"\[[^\]]+\]", a["text"]))
     assert tags and tags <= set(EL.TAGS_USED), tags                                          # only tags ElevenLabs' v4 page lists
     stressed = [u for u in units if u.get("stress")]
     assert stressed and all(u["stress"].upper() in a["text"] for u in stressed)             # the stressed word in capitals, in the request only
     assert [u["text"] for u in units] == [u.text for u in VO.parse_script(FMT.short_text(sc))]      # captions keep the words as written
-    assert tl["engine"] == "eleven" and tl["align"].get("eleven") == len(units) and tl["eleven_voices"]["DIRECTOR"] == "Brian", tl["align"]
+    assert tl["engine"] == "eleven" and tl["align"].get("eleven") == len(units) and tl["eleven_voices"]["DIRECTOR"] == "George", tl["align"]      # MOVED by item 874 (desk P2, 22 Dec): one voice for every Short, was Brian (A) and Chris (B)
     assert tl["level"]["mode"] == "take"                                                     # levelled as ONE take, as Google's
     w = [x for u in units for x in u["words"]]; assert all(x["e"] >= x["s"] for x in w) and all(b["s"] >= a_["s"] for a_, b in zip(w, w[1:]))
     r = rows("eleven_tts"); assert len(r) == 1 and r[0]["provider"] == "fal" and int(r[0]["units"]) == len(a["text"]), r
     assert float(r[0]["inr"]) == pytest.approx(len(a["text"]) / 1000 * 0.08 * core.S("USD_INR", float), abs=0.01)
     assert not [x for x in core.store().rows("Cost_Log") if x.get("item") == "gemini_tts"]  # never two engines in one video
-    vb = voice_of(script("B"), "SHEL1B", tmp_path, "B"); assert tts(fal)[-1][1]["voice"] == "Chris" and vb["timeline"]["engine"] == "eleven"
+    vb = voice_of(script("B"), "SHEL1B", tmp_path, "B"); assert tts(fal)[-1][1]["voice"] == "George" and vb["timeline"]["engine"] == "eleven"
 
 
 def test_v1_a_long_video_goes_in_chunks_one_speakers_run_each_with_one_seed_and_stability(tmp_path, fal, setting):
@@ -156,29 +156,33 @@ def test_v1_no_timestamps_still_cuts_the_lines_and_keeps_elevenlabs(tmp_path, fa
 
 
 # ------------------------------------------------------------------ V1: any failure = the WHOLE narration in Google's voice, said in the notes
-def test_v1_a_failure_voices_the_whole_narration_with_google_never_two_engines(tmp_path, fal, monkeypatch, setting):
+def test_v1_a_failure_voices_a_whole_long_video_with_google_and_a_short_with_nobody(tmp_path, fal, monkeypatch, setting):
     n = []
     def boom(mid, args): n.append(mid); raise RuntimeError("fal result 503: busy (fake)")
     monkeypatch.setattr(EL, "_fake", boom)
-    v = voice_of(script("A"), "SHEL2A", tmp_path); tl = v["timeline"]
+    with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHEL2A", tmp_path)              # MOVED by item 874: a Short waits for its own voice
+    assert len(n) == core.S("ELEVEN_MAX_RETRIES", int) and not rows("eleven_tts") and not rows("gemini_tts"); n.clear()
+    d, sb = long_blends(); film = lambda ep: json.load(open(VO.narrate(LONG, d, str(tmp_path / ep), seed=ep, speaker_blends=sb).timeline_path, encoding="utf-8"))
+    tl = film("EPEL2A")
     assert tl["engine"] == "gemini" and tl["engine_note"].startswith("ElevenLabs voice failed, whole narration re-voiced with Google's voice"), tl["engine_note"]
     assert len(n) == core.S("ELEVEN_MAX_RETRIES", int) and not rows("eleven_tts") and tl["gemini_voices"]      # bounded tries, nothing paid, Google speaks it all
     n.clear(); monkeypatch.setattr(EL, "_fake", lambda mid, args: n.append(mid) or (_ for _ in ()).throw(RuntimeError("fal submit 401: no access (fake)")))
-    assert voice_of(script("A"), "SHEL2B", tmp_path)["timeline"]["engine"] == "gemini" and len(n) == 1      # a refused request is not asked again
-    d, sb = long_blends(); r = VO.narrate(LONG, d, str(tmp_path / "long"), seed="EPEL2", speaker_blends=sb)
-    assert json.load(open(r.timeline_path, encoding="utf-8"))["engine"] == "gemini"
+    assert film("EPEL2B")["engine"] == "gemini" and len(n) == 1                              # a refused request is not asked again
 
 
-def test_v1_a_missing_or_refused_voice_gets_the_closest_listed_voice_and_a_note(tmp_path, fal, setting):
-    setting("ELEVEN_VOICE_A", "Zed"); v = voice_of(script("A"), "SHEL3A", tmp_path); tl = v["timeline"]
-    assert tl["engine"] == "eleven" and tts(fal)[-1][1]["voice"] == EL.DEFAULT_VOICE and "Zed" in tl["eleven_notes"][0], tl.get("eleven_notes")
+def test_v1_a_missing_or_refused_voice_gets_the_closest_listed_voice_and_a_note_but_never_on_a_short(tmp_path, fal, setting):
+    notes = []; EL.speak("The Moon falls.", "Zed", EL.TTS["v4"], 7, episode="EPEL3A", notes=notes)      # MOVED by item 874: a long video's line (a Short is its own voice or none)
+    assert tts(fal)[-1][1]["voice"] == EL.DEFAULT_VOICE and "Zed" in notes[0], notes
     assert EL.resolve("Brian", EL.TTS["v4"]) == "Brian" and EL.resolve("brian", EL.TTS["v4"]) == "Brian"
-    setting("ELEVEN_VOICE_A", "BROKEN-voice"); fal.clear()
+    setting("SHORT_VOICE_D", "voice_el_v4|BROKEN-voice"); fal.clear(); notes.clear()
     import whatifs.eleven as E2
     E2._LIVE["v:" + EL.TTS["v4"]] = EL.DOC_VOICES + ("BROKEN-voice",)                         # listed, then refused by the service: asked once more in the closest voice
-    try: tl = voice_of(script("A"), "SHEL3B", tmp_path)["timeline"]
+    try:
+        EL.speak("The Moon falls.", "BROKEN-voice", EL.TTS["v4"], 7, episode="EPEL3B", notes=notes)
+        assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL.DEFAULT_VOICE] and any("refused" in x for x in notes); fal.clear()
+        with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHEL3B", tmp_path)
+        assert {a["voice"] for _m, a in tts(fal)} == {"BROKEN-voice"}
     finally: E2._LIVE.pop("v:" + EL.TTS["v4"], None)
-    assert tl["engine"] == "eleven" and [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL.DEFAULT_VOICE] and any("refused" in x for x in tl["eleven_notes"])
 
 
 def test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_and_direction(tmp_path, fal, setting):
@@ -190,14 +194,16 @@ def test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_a
 
 
 # ------------------------------------------------------------------ V1 (d): the month stop and its ONE plain note
-def test_v1_past_the_months_stop_the_voice_is_googles_and_one_plain_note_tells_him(tmp_path, fal, setting):
+def test_v1_past_the_months_stop_a_long_videos_voice_is_googles_and_one_plain_note_tells_him(tmp_path, fal, setting):
     setting("ELEVEN_MONTH_USD", "6")      # THE ONE PR V1: ships 10; the door's mechanics are pinned at a stop of 6 (a pin moved by design)
     core.cost("eleven_tts", "fal", 70000, 5.99, "OLD"); core.flush_costs()
     assert EL.wanted() and EL.door(0.02)[0] is False                                        # the door: what is left cannot pay this narration
-    v = voice_of(script("A"), "SHEL5A", tmp_path)
-    assert v["timeline"]["engine"] == "gemini" and "ElevenLabs" in v["timeline"]["engine_note"] and not tts(fal)
+    d, sb = long_blends(); film = lambda ep: json.load(open(VO.narrate(LONG, d, str(tmp_path / ep), seed=ep, speaker_blends=sb).timeline_path, encoding="utf-8"))
+    tl = film("EPEL5A")                                                                     # MOVED by item 874: the note and Google's voice are the long videos'
+    assert tl["engine"] == "gemini" and "ElevenLabs" in tl["engine_note"] and not tts(fal)
     core.cost("eleven_tts", "fal", 1000, 0.02, "OLD"); core.flush_costs()
-    assert EL.month_usd() >= 6 and not EL.wanted() and voice_of(script("A"), "SHEL5B", tmp_path)["timeline"]["engine"] == "gemini"
+    assert EL.month_usd() >= 6 and not EL.wanted() and film("EPEL5B")["engine"] == "gemini"
+    assert EL.wanted(short=True) and voice_of(script("A"), "SHEL5C", tmp_path)["timeline"]["engine"] == "eleven"      # a Short's stop is its month's plan
     EL.wanted(); EL.wanted()
     notes = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "voice_month"]
     assert len(notes) == 1 and "Google's voice" in notes[0]["text"] and "key" not in notes[0]["text"].lower() and NT.klass("voice_month") == NT.INFORM

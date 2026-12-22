@@ -30,6 +30,11 @@ def own_cache(monkeypatch, tmp_path):
 def _tl(r): return json.load(open(r.timeline_path, encoding="utf-8"))
 
 
+def film(ep, tmp_path):
+    """A long video's narration - the only film Google's stand-by still speaks (item 874: a Short is spoken by its own voice or not at all)."""
+    d, sb = long_blends(); return {"timeline": _tl(VO.narrate(LONG, d, str(tmp_path / ep), seed=ep, speaker_blends=sb))}
+
+
 def _owner(kind): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
 
 
@@ -73,15 +78,16 @@ def test_t2_a_slow_service_costs_one_wait_a_video_and_never_the_months_stop(tmp_
 
 
 # ------------------------------------------------------------------ Duet job 11 T-5: after the stop's note the month is closed, as the note says
-def test_t5_after_the_months_note_google_speaks_until_the_1st_even_a_short_that_would_fit(tmp_path, fal, setting):
+def test_t5_after_the_months_note_google_speaks_the_long_videos_until_the_1st_and_never_a_short(tmp_path, fal, setting):
     voice_of(script("A"), "SHTV5X", tmp_path / "x"); short_usd = len(tts(fal)[0][1]["text"]) / 1000 * 0.08
     core.flush_costs(); core.store().replace("Cost_Log", []); fal.clear()
     d, sb = long_blends(); long_usd = sum(len(EL.say(u)) + 1 for u in VO._director_units(VO.parse_script(LONG), sb)) / 1000 * 0.08
     assert long_usd > 1.2 * short_usd, (long_usd, short_usd)
     setting("ELEVEN_MONTH_USD", f"{(short_usd + long_usd) / 2:.5f}")                       # the long video does not fit; a Short would
     assert _tl(VO.narrate(LONG, d, str(tmp_path / "long"), seed="EPTV5", speaker_blends=sb))["engine"] == "gemini" and len(_owner("voice_month")) == 1
-    tl = voice_of(script("A"), "SHTV5B", tmp_path)["timeline"]
+    d, sb = long_blends(); tl = _tl(VO.narrate("\n".join(LONG.splitlines()[:2]), d, str(tmp_path / "small"), seed="EPTV5B", speaker_blends=sb))      # this one would fit
     assert tl["engine"] == "gemini" and not tts(fal) and "until the 1st" in tl["engine_note"], tl["engine_note"]      # 8015d81: ElevenLabs spoke it
+    assert voice_of(script("A"), "SHTV5B", tmp_path)["timeline"]["engine"] == "eleven"        # MOVED by item 874: the Shorts keep their own voice
     assert len(_owner("voice_month")) == 1
 
 
@@ -93,30 +99,30 @@ def _down(monkeypatch, state):
 
 def test_t4_three_videos_on_the_stand_by_are_told_in_one_plain_line_and_only_one(tmp_path, fal, monkeypatch):
     state = {"down": True}; _down(monkeypatch, state)
-    for k in range(2): assert voice_of(script("A"), f"SHTV4{k}", tmp_path)["timeline"]["engine"] == "gemini"
+    for k in range(2): assert film(f"EPTV4{k}", tmp_path)["timeline"]["engine"] == "gemini"
     assert not _owner("voice_month")                                                         # one or two: not yet a month that never worked
-    voice_of(script("A"), "SHTV42", tmp_path)
+    film("EPTV42", tmp_path)
     line, = _owner("voice_month")                                                            # 8015d81: nothing ever reached him
     assert "last 3 videos" in line["text"] and "Google's stand-by voice" in line["text"] and NT.klass("voice_month") == NT.INFORM
     assert not re.search(r"\b(SH|EP)\d|fal|ElevenLabs|key|Cost_Log", line["text"]), line["text"]      # plain words: no id, no service, no cell
-    state["down"] = False; assert voice_of(script("A"), "SHTV43", tmp_path)["timeline"]["engine"] == "eleven"
-    voice_of(script("A"), "SHTV44", tmp_path); state["down"] = True
-    for k in range(5, 8): voice_of(script("A"), f"SHTV4{k}", tmp_path)
+    state["down"] = False; assert film("EPTV43", tmp_path)["timeline"]["engine"] == "eleven"
+    film("EPTV44", tmp_path); state["down"] = True
+    for k in range(5, 8): film(f"EPTV4{k}", tmp_path)
     assert len(_owner("voice_month")) == 1                                                   # ONE line a month
 
 
 def test_c_the_new_voice_back_after_the_stand_by_is_told_with_how_many_videos_it_voiced(tmp_path, fal, monkeypatch):
     state = {"down": True}; _down(monkeypatch, state)
-    voice_of(script("A"), "SHTVC0", tmp_path); assert not _owner("voice_month")
-    state["down"] = False; assert voice_of(script("A"), "SHTVC1", tmp_path)["timeline"]["engine"] == "eleven"
+    film("EPTVC0", tmp_path); assert not _owner("voice_month")
+    state["down"] = False; assert film("EPTVC1", tmp_path)["timeline"]["engine"] == "eleven"
     line, = _owner("voice_month")
     assert line["text"].startswith("The new voice is back.") and "spoke 1 of your video " in line["text"], line["text"]
-    voice_of(script("A"), "SHTVC2", tmp_path); assert len(_owner("voice_month")) == 1
+    film("EPTVC2", tmp_path); assert len(_owner("voice_month")) == 1
 
 
 def test_c_a_refusal_of_the_money_door_is_not_a_failure_of_the_voice(tmp_path, fal, setting):
     setting("ELEVEN_MONTH_USD", "0.001")
-    for k in range(3): voice_of(script("A"), f"SHTVR{k}", tmp_path)
+    for k in range(3): film(f"EPTVR{k}", tmp_path)
     assert [r["dedupe_key"].split("|")[0] for r in _owner("voice_month")] == ["voice_month"]      # the stop's own note, never "could not be reached"
 
 
@@ -191,7 +197,7 @@ def test_a_video_with_none_of_its_clip_sounds_is_told_once_a_month(monkeypatch, 
 # ------------------------------------------------------------------ TV1 a, d, g: the generated paper, the library's tab, the sound's month stop
 def test_tv1a_the_generated_paper_names_the_voice_the_pick_makes():
     from tools import gen_docs as GEN
-    t = GEN.render(); assert "voice: the pick `eleven`" in t and "is its whole stand-by" in t and "voice engine `gemini`" not in t      # 8015d81: "voice engine `gemini`"
+    t = GEN.render(); assert "voice: the pick `eleven`" in t and "is the long videos' whole stand-by; a Short waits for its own voice" in t and "voice engine `gemini`" not in t      # 8015d81: "voice engine `gemini`"
 
 
 def test_tv1d_the_sound_library_tab_is_made_by_itself_with_every_column_a_bought_piece_writes(tmp_path):
