@@ -150,7 +150,7 @@ def test_each_row_brings_the_writer_its_facts_and_limits(monkeypatch):
     asked = []; real = M.ask_many; monkeypatch.setattr(M, "ask_many", lambda jobs, **k: asked.extend(jobs) or real(jobs, **k))
     rows = _shipped(); t = SH.pick_topic(None, NOW, "D"); SH.write(t, "D", FMT.opening_of(t["first_sentence"]), "SHFACTS", [])
     assert asked and all(rows[0]["facts"] in j["system"] and "FACTS AND LIMITS" in j["system"] for j in asked)      # row 1's facts reach every script's writer
-    has = {0: ("one pilot's own account", "only rises"), 1: ("28 minutes",), 2: ("our own sum", "1928"), 3: ("do not climb out", "press the alarm"), 4: ("moving corn", "never a still heap")}
+    has = {0: ("one pilot's own account", "only rises"), 1: ("28 minutes",), 2: ("do not climb out", "press the alarm"), 3: ("our own sum", "1928"), 4: ("moving corn", "never a still heap")}
     for i, words in has.items():
         assert all(w in rows[i]["facts"] for w in words), (rows[i]["id"], words)
         assert rows[i]["facts"] in FMT.short_brief("D", "when", fixed=SH.slate_fixed(_topic(rows[i])))
@@ -265,10 +265,11 @@ def test_only_a_shorter_line_that_still_says_the_same_may_replace_a_judged_sente
 
 def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatch, setting, tmp_path):
     """shorts2.run, five times in a row, on the shipped file: the real pick, the writer (offline, told the brief), every free check, the voice, the plan, the
-    short gate - up to the first paid picture. SHORT_HOOK_BY_S at 3.6 (the limit the slate was judged for; the beat builder's own change moves the cell)."""
+    short gate - up to the first paid picture. BATCH 2: his Sheet as it stands (3 s and 8 words as values); the first Short's own start moves them to 3.6 s and 10 words, and
+    every first sentence ends inside 3.6 s on the offline voice."""
     from whatifs import models as M, launch as LA
     from tests.test_s1d_look import calibrated, _png
-    _live(setting, "SHORT_HOOK_WORDS_AIM", "SHORT_HOOK_WORDS_MAX"); setting("SHORT_HOOK_BY_S", "3.6"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D")
+    _live(setting, "SHORT_HOOK_WORDS_MAX"); setting("SHORT_HOOK_WORDS_AIM", "8"); setting("SHORT_HOOK_BY_S", "3"); setting("BEAT_FLIPS_DONE", ""); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D")
     monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(FMT, "short_pick", lambda *a, **k: "D"); rows = _shipped(); seen, rounds = [], []
     word = dict(zip([r["id"] for r in rows], ("thundercloud", "suit", "elevator", "leg", "corn")))
     def told(o, row):                                                                            # the offline writer never reads its brief: here it does what the brief says
@@ -284,7 +285,8 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
         return told(one(role, system, prompt, **k), rows[now[0]])
     short = {2: "If elevators stop between floors, don't climb out.", 3: "Ten times taller, one step breaks your leg."}
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: {"line": short[now[0]]} if k.get("fake_key") == "short_open_line" else ask(role, system, prompt, **k))
-    def make(sc, v, pl, *a, **k): seen.append((sc, pl)); raise RuntimeError("the pictures are reached")
+    ends = []
+    def make(sc, v, pl, *a, **k): seen.append((sc, pl)); ends.append(float(v["timeline"]["units"][0]["end"])); raise RuntimeError("the pictures are reached")
     monkeypatch.setattr(SH, "make", make); monkeypatch.setattr(SH, "_make_again", lambda *a, **k: None)
     for i in range(5):
         now[0] = i; SH.run(force=True, publish=False, now=NOW + dt.timedelta(days=i), episode_id=f"SHROAD{i}")
@@ -294,5 +296,5 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
                               "script": rows[i]["first_sentence"] + f"\nOnly row {i} says this."})      # the offline writer has a few templates: its own sameness is not the slate's
         sc, pl = seen[-1]; b = sc["beats"][0]
         assert (sc["title"], b["picture"], pl["shots"][0]["picture"]) == (rows[i]["title"], rows[i]["first_picture"], rows[i]["first_picture"])
-        assert b["line"] == rows[i]["first_sentence"] or i in (2, 3) and SH._slate_shorter(rows[i]["first_sentence"], b["line"]), b["line"]      # rows 3 and 4 end a little after 3.6 s on the offline voice: only shortened (the opening retry)
-    assert not [p for p in rounds if "THE HOOK:" in p or "SAME OPENING" in p or "SAME COUNT" in p] and not _alarms()
+        assert b["line"] == rows[i]["first_sentence"] or i == 3 and SH._slate_shorter(rows[i]["first_sentence"], b["line"]), b["line"]      # ten times taller ends at 3.77 s on the offline voice: only shortened (the opening retry)
+    assert not [p for p in rounds if "THE HOOK:" in p or "SAME OPENING" in p or "SAME COUNT" in p] and not _alarms() and max(ends) <= 3.6 == core.S("SHORT_HOOK_BY_S", float), ends
