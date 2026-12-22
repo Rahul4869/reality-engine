@@ -25,7 +25,7 @@ def start(w, **k):
 
 def test_a_shorts_google_part_is_its_pictures_its_writing_and_every_look_the_finished_film_included(world):
     by = {l["key"]: l["inr"] for l in CG.lines("short", fmt="D")}
-    want = sum(by[k] for k in ("pictures", "writing", "stranger", "stranger_ear", "short_hook_score", "film_judge", "short_first_look"))
+    want = sum(by[k] for k in ("pictures", "writing", "psyche_tags", "stranger", "stranger_ear", "short_hook_score", "film_judge", "short_first_look"))
     assert want <= part() <= want + by.get("voice", 0) + 0.01 and part() > by["pictures"] + by["film_judge"] + by["stranger"]
     assert "hero_clips" not in FIN.GOOGLE_LINES and part() < CG.total(CG.lines("short", fmt="D")) - by["hero_clips"] + 0.01      # what fal and Claude are paid is not in it
 
@@ -116,3 +116,10 @@ def test_its_mail_says_that_it_needs_him(world, setting, cell):
     core.store().append("Cost_Log", [{"ts": core.iso(), "provider": "google", "item": "x", "role": "", "inr": 19.5 * 117}]); core.refresh_spend(); setting("GEMINI_FUNDED_USD", cell)
     words = DOOR.google_short("D"); assert words and PUB.mail_state(words[:90], words) == "ask", words[:120]
     assert "no new Short is started" in words[:60]                                                       # the first line his phone shows says what stopped
+
+
+def test_the_top_up_reminder_says_what_an_empty_google_balance_does():
+    """The daily mail still said "the narration uses the free stand-in voice and the checks move to Claude": untrue since the film judge looks through Google alone."""
+    import inspect
+    from whatifs import manage as MG
+    src = inspect.getsource(MG); assert "the checks move to Claude" not in src and "If it runs out, no new Short is started until you recharge" in src

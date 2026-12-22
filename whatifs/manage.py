@@ -536,7 +536,7 @@ def tick():
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
                 from whatifs import machine_time as MT, publicdoor as DOOR
                 ok_s, why_s = DOOR.may_start("short")
-                if not ok_s: raise _NotStarted(why_s)      # T12 of job 26: no Short is dispatched (G2: the true reason - the judge, the topic gate or Google's balance)
+                if not ok_s: raise _NotStarted(why_s)      # T12 of job 26: no Short is dispatched (G2: the true reason - the judge, the topic gate, Google's balance or YouTube)
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
                 if not ok_m: MT.held("short", why_m)
@@ -2377,7 +2377,7 @@ def money_check():
         left = G.gemini_left_usd()
         if low("google"):
             due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
-                        "If it runs out, the narration uses the free stand-in voice and the checks move to Claude."))
+                        "If it runs out, no new Short is started until you recharge: only Google can look at the finished film."))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)

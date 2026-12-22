@@ -405,6 +405,28 @@ def google_short(form=None):
     return (GOOGLE_UNTOLD if left is None else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
 
 
+YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"
+YOUTUBE_LINE = ("YouTube refuses our channel, so no new Short is started and none goes out (its answer: {said}). Nothing is paid for meanwhile. Open YouTube Studio with the channel's own account "
+                "and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers.")
+
+def youtube_refuses():
+    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when the newest Short that was tried there never went
+    up in two tries (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
+    from whatifs.core import S
+    if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
+    from whatifs import publish as PUB, release as REL
+    tried = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube" and (str(r.get("native_id") or "").strip() or int(float(r.get("tries") or 0)) > 0)]
+    if not tried: return ""
+    r = max(tried, key=lambda x: str(x.get("ts") or ""))
+    if str(r.get("native_id") or "").strip() or not (r.get("state") == REL.FAILED or r.get("state") == REL.RETRY and int(float(r.get("tries") or 0)) >= 2): return ""
+    return PUB.yt_account()
+
+
+def skipped(why):
+    """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
+    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
+
+
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
@@ -444,6 +466,15 @@ def may_start(kind, now=None, form=None):
             try: NT.send("recharge", words, tier="now", default="no new Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
             except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
             return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"
+        said = youtube_refuses() if kind == "short" else ""             # G2, break 3 of the test life: Shorts were made and paid for ten days while YouTube refused every one
+        if said:
+            log(f"short: not started - {YOUTUBE_WHY} ({said})", "WARN")
+            try: NT.send("uploads_private", YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new Short is started; the pipeline asks YouTube again at every check", dedupe_key=YOUTUBE_KEY)
+            except Exception as x: log(f"the alarm that YouTube refuses was not sent: {scrub(x)[:120]}", "WARN")
+            return False, f"{YOUTUBE_WHY} ({said})"
+        if kind == "short":
+            try: NT.close_key(YOUTUBE_KEY, "YouTube takes our Shorts again")
+            except Exception: pass
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
     try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)

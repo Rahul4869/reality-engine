@@ -2587,7 +2587,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
-    if not ok_j: return {"ok": False, "skipped": "google_balance" if why_j.startswith(DOOR.GOOGLE_WHY) else "judge_void", "why": why_j}
+    if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
     try: from whatifs import manage as MG; MG.voice_upgrade(store())              # LASTING VOICES: the voice cells move here too, for the same reason
@@ -2637,7 +2637,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
     ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
-    if not ok_j: return {"ok": False, "skipped": "google_balance" if why_j.startswith(DOOR.GOOGLE_WHY) else "judge_void", "why": why_j}
+    if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est, now)
     if not ok:
