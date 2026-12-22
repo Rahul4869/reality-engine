@@ -2010,6 +2010,17 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     return sc2, v2, pl2, g2
 
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
+def _judged_form(fmt):
+    """C5 (the desk's ruling, 22 Dec 2026), THE GUARD: a form whose film judge is not proven is refused HERE and form D goes on (else a judged form that
+    has a share) - before, the pick stayed on that form at every tick and no Short was made at all. Whatever named it: a share, SHORT_FORMAT_FORCE or
+    a winner's form. No judged form = the form as it came: the door (publicdoor.may_start) then stops the run and tells him, as before."""
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.judge_ready(fmt)
+    if ok: return fmt
+    to = next((f for f in ("D", *FMT.short_shares()) if f != fmt and DOOR.judge_ready(f)[0]), None)
+    if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
+    return to or fmt
+
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
@@ -2049,6 +2060,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
         if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
+        fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7

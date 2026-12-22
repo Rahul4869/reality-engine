@@ -173,3 +173,49 @@ def test_a_follow_up_that_was_made_keeps_the_orders_count_of_held_tries(monkeypa
 def test_his_card_says_a_new_subject(monkeypatch, ours):
     _won(monkeypatch); card = next(a for a in core.store().rows("Owner_Actions") if a.get("kind") == "breakout")["text"]
     assert "ONE follow-up Short" in card and "a new subject" in card and "on its topic" not in card
+
+# ------------------------------------------------------------------ 4. a share for a form whose judge is not proven is refused, and form D goes on
+class Started(BaseException):
+    """Raised by the first step after every question a start asks: the form of the Short that was started (nothing is paid yet)."""
+
+@pytest.fixture
+def d_can_be_made(monkeypatch, tmp_path, setting):
+    """The sheet of form D's figure is filed and the judge is calibrated for form D alone, as on the live Sheet."""
+    from tests.test_s1d_look import _png, calibrated
+    _quiet(monkeypatch); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D"); _judged(("What if a tornado crossed your road?", ""))
+
+def _shares(setting, **k):
+    for f in ("S1", "S2", "S3", "A", "B", "C", "D"): setting("SHORT_SHARE_" + f, str(k.get(f, 0)))
+
+def _form(monkeypatch, **kw):
+    monkeypatch.setattr(SH, "est_inr", lambda fmt, *a, **k: (_ for _ in ()).throw(Started(fmt)))
+    with pytest.raises(Started) as e: SH.run(force=True, publish=False, now=NOW, **kw)
+    return str(e.value)
+
+def test_a_share_for_a_form_with_no_judge_is_refused_and_a_form_d_short_is_made(monkeypatch, d_can_be_made, setting, capsys):
+    from whatifs import formats as FMT
+    _shares(setting, D=80, A=20)
+    core.store().append("Specials", [{"ts": core.iso(H(-24 * i)), "id": f"SHD{i}", "kind": "short", "format": "D", "premise": f"old {i}", "status": "POSTED", "made": core.iso(H(-24 * i)), "script": f"line {i}"} for i in range(5, 1, -1)])
+    assert FMT.short_pick("x", [h["format"] for h in SH.history()]) == "A"                          # the share says A - and would say it again until an A is made
+    r = SH.run(force=True, publish=False, now=NOW); assert r["ok"] and r["format"] == "D" and r["file"], r
+    row = core.store().rows("Specials")[-1]; assert row["id"] == r["id"] and row["format"] == "D" and SH._made(row)
+    assert "form A is refused" in capsys.readouterr().out                                          # said in the log, never silent
+
+@pytest.mark.parametrize("cells", [{"shares": {"A": 100}}, {"shares": {"S1": 40, "S2": 40, "S3": 20}}, {"shares": {}}, {"shares": {"D": 100}, "force": "B"}])
+def test_no_share_and_no_forced_form_stops_all_shorts(monkeypatch, d_can_be_made, setting, cells):
+    _shares(setting, **cells["shares"]); setting("SHORT_FORMAT_FORCE", cells.get("force", ""))
+    assert _form(monkeypatch) == "D"
+
+def test_a_follow_up_on_a_winner_of_an_unjudged_form_is_made_in_form_d(monkeypatch, d_can_be_made, setting, pushing):
+    _shares(setting, D=100); _short("SHH", "p hit", 0, now=H(-9)); LAD.order_followup("SHH", "yt_SHH", 20000, None, 9, NOW)      # the helper's winner is an S1
+    LAD.order_tried("SHH", "no money", NOW); assert SH.order_due(NOW) is None and PU.order_due(NOW)["format"] == "S1"
+    assert _form(monkeypatch) == "D"
+
+def test_a_judged_form_keeps_its_share(monkeypatch, d_can_be_made, setting):
+    from tests.test_s1d_look import calibrated
+    _shares(setting, A=100); calibrated("A"); calibrated("D"); assert _form(monkeypatch) == "A"
+
+def test_without_any_judge_nothing_starts(monkeypatch, d_can_be_made, setting):
+    from tests.test_s1d_look import calibrated
+    _shares(setting, A=100); calibrated("D", status="fail"); calibrated("S1")                      # S1 is judged and has no share: a form nobody switched on is never the way out
+    r = SH.run(force=True, publish=False, now=NOW); assert r["skipped"] == "judge_void" and "form A" in r["why"] and not core.store().rows("Specials"), r
