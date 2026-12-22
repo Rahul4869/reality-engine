@@ -26,6 +26,9 @@ def test_the_ticks_own_token_starts_the_short_and_he_is_told_once(github, code):
     codes, asked = github; codes["own-key"] = code
     assert _go() is True and asked == ["own-key", "tick-token"], asked
     t, = _rows("GH_MERGE_TOKEN"); assert "ended" in t["text"] and "Your Shorts go on" in t["text"] and "GitHub -> Settings" in t["text"], t["text"]
+    from whatifs import notify as NT
+    assert "GitHub -> Settings" in NT.phone(t), NT.phone(t)      # what he can do stands in the lines his phone shows
+    assert (core.parse_iso(t["expires_at"]) - core.parse_iso(t["created"])).days >= 29, "it stays a month, not the three days of a card sent without a limit"
     assert not _rows("pipeline_stop|github"), "the job started: no alarm"
     core.store().update("Owner_Actions", "id", t["id"], {"status": "EXPIRED"})
     for _ in range(5): assert _go() is True

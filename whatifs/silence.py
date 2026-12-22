@@ -123,7 +123,8 @@ def reason(now=None, start=None):
 def text(now, start, resumed):
     why, do = reason(now, start)
     since = ("since you started the pipeline on " if resumed else "since ") + _day(start)
-    return f"Nothing has gone public {since}, and the pipeline is running. The reason: {why}. {do} This card closes by itself when a video goes out."
+    why = why.rstrip(". ").replace(". ", "; ")      # one sentence: his phone shows the first two of a card - the reason, then what he can do
+    return f"Nothing has gone public {since}: {why}. {do} The pipeline is running; this card closes by itself when a video goes out."
 
 
 def tick(now=None, paused=False):

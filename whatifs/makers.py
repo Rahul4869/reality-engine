@@ -78,8 +78,8 @@ def _tell(m, hit, until):
     u = S("USD_INR", float); new = [(j, k, use(j, k)) for j, k in hit]; lost = [j for j, _k, n in new if is_gone(n)]
     head = f"The seller of {' and '.join(JOBS[j] for j, _k, _n in new)} of your Shorts " + (f"stops the maker in use ({m}) after {until.day} {until:%b %Y}." if until else f"no longer has the maker in use ({m}).")
     if lost:
-        NT.send("model_plan", f"{head} No other maker fits, so no new Short can be made until one is built in. Open Claude, paste this message and ask it to add a maker of {' and '.join(JOBS[j] for j in lost)}.",
-                [("OK", "OK")], tier="now", default="no Short is started; nothing is paid", dedupe_key=f"maker|{m}")
+        NT.send("model_plan", f"{head} Open Claude, paste this message and ask it to add a maker of {' and '.join(JOBS[j] for j in lost)}. No other maker fits, so no new Short can be made until then.",
+                [("OK", "OK")], tier="now", default="no new Short is made and nothing is paid until another maker is built in", expires_h=24 * 30, dedupe_key=f"maker|{m}")
         return
     says = "; ".join(f"{JOBS[j]}: {model_of(n)}, about Rs {bound(n) * u:.2f} each (before: Rs {bound(k) * u:.2f})" for j, k, n in new)
     NT.send("model_switch", f"{head} Another maker takes over by itself - {says}. The checks and the month's money limit stay as they are. Nothing for you to do.",
@@ -211,8 +211,8 @@ def _tell_price(m, job, r, was, now_, day):
 def _tell_odd(m, job):
     from whatifs import notify as NT
     log(f"makers: the price list's figure for {m} cannot be compared with the one before - not followed", "WARN")
-    NT.send("scout_price", f"The seller of {job} of your Shorts changed how it lists the price ({m}), so the new price could not be read. The plan keeps the old price. "
-            "Open Claude, paste this message and ask it to read the seller's price page and to mend the price.", [("OK", "OK")], tier="week", default="the plan keeps the old price", expires_h=24 * 6, dedupe_key=f"price|{m}|odd")
+    NT.send("scout_price", f"The seller of {job} of your Shorts changed how it lists the price ({m}), so the new price could not be read. "
+            "Open Claude, paste this message and ask it to read the seller's price page and to mend the price. The plan keeps the old price.", [("OK", "OK")], tier="week", default="the plan keeps the old price", expires_h=24 * 6, dedupe_key=f"price|{m}|odd")
 
 
 # ------------------------------------------------------------------ the buy
