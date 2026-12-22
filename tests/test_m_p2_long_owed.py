@@ -65,14 +65,10 @@ def test_a_long_not_made_up_is_carried_to_the_next_months_first_free_weekday_unt
     assert MU.long_slots(now=late) == []                                                 # made: no more owed
 
 
-def test_a_long_the_money_cannot_hold_waits_with_one_figure_line(plan, monkeypatch):
+def test_a_long_the_money_cannot_hold_waits_and_nobody_is_asked(plan, monkeypatch):
     for m in (G, MU): monkeypatch.setattr(m, "now_utc", lambda: SUN)
     eps(("2026-12-12T15:00:00Z", "LIVE", "y2"))
     plan["fits"] = False
     assert MU.long_slots(now=SUN) == []                                                  # it waits: no slot, no money spent
-    cards = _cards(MU.OWED_KIND)
-    assert len(cards) == 1                                                               # RED before P2: a log line only
-    fig = int(round(G.full_episode_inr() * core.S("BUDGET_SAFETY_MARGIN", float)))
-    assert "1 long video" in cards[0]["text"] and f"Rs {fig:,}" in cards[0]["text"] and f"OWEDMONEY 2026-12 {fig}" in cards[0]["buttons"]
-    assert MU.long_slots(now=SUN) == [] and len(_cards(MU.OWED_KIND)) == 1              # one card, never a second
+    assert MU.long_slots(now=SUN) == [] and _cards(MU.OWED_KIND) == []                   # the open rows, row 9 (23 Dec 2026): nobody is asked for money (it was one card with one figure)
     assert MU.long_missed("2026-12", now=SUN) == 1                                       # still owed: nothing dropped

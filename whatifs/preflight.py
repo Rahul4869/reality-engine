@@ -3,6 +3,28 @@ from __future__ import annotations
 import os, shutil
 from whatifs.core import env, log, FAKE, SMALL, WORK, scrub
 
+DRIVE_LEAST_GB = 1.0      # the open rows, row 8 (23 Dec 2026): a Short's film, its kept clips and its copy need about half of this
+DRIVE_KEY = "drive_full"
+
+def drive_left_gb():
+    """GB free in his Google Drive, None when it cannot be read or has no limit (then nothing stops)."""
+    if FAKE: return None
+    try:
+        from whatifs.core import gdrive_headers; import requests
+        q = requests.get("https://www.googleapis.com/drive/v3/about?fields=storageQuota", headers=gdrive_headers(), timeout=20).json().get("storageQuota", {})
+        return (int(q["limit"]) - int(q.get("usage", 0))) / 1e9 if q.get("limit") else None
+    except Exception as e: log(f"Drive's free space was not read ({scrub(e)[:80]})", "WARN"); return None
+
+def drive_room():
+    """Row 8: may a Short be paid for? No under DRIVE_LEAST_GB free: its film would be made and lost. ONE card says it; it leaves by itself at the first run that finds room."""
+    from whatifs import notify as NT
+    left = drive_left_gb()
+    if left is None: return True
+    if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); return True
+    NT.send("drive_full", f"Your Google Drive has {max(0.0, left):.1f} GB free, and every new film is kept there. No new Short is started and nothing is paid until {DRIVE_LEAST_GB:.0f} GB is free: delete large files you do not need and empty the bin: "
+            "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="now", default="no new Short is started; it goes on by itself once there is room", expires_h=72, dedupe_key=DRIVE_KEY)
+    return False
+
 def run(need_voice=True):
     """Returns [(name, ok, detail, critical)]."""
     r = []
@@ -59,10 +81,8 @@ def run(need_voice=True):
     except Exception: dok = False
     add("drive sign-in", dok, "Drive allowed" if dok else "no Drive permission: run Google Sign-in link 2 and save G_REFRESH_DRIVE", critical=False)
     try:                                               # v8.3: Drive space (the archive and the held-video bundles live there); a warning, never a block
-        from whatifs.core import gdrive_headers; import requests
-        q = requests.get("https://www.googleapis.com/drive/v3/about?fields=storageQuota", headers=gdrive_headers(), timeout=20).json().get("storageQuota", {})
-        if q.get("limit"):
-            left = (int(q["limit"]) - int(q.get("usage", 0))) / 1e9
+        left = drive_left_gb()
+        if left is not None:
             add("drive space", left >= 3.0, f"{left:.1f} GB free in Drive (need 3)", critical=False)
     except Exception: pass
     try:                                               # v12 V2d: the hero clip model is on fal's listing, active, and still takes what its row says; a warning, never a block (the Steward's next model stands ready)

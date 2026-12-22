@@ -38,13 +38,13 @@ TABLE = {
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
     "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000", "Rs 20,000 a month in all. {parts}", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
     "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
     "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
-    "owed_money": (MONEY, "Money for the videos owed", "{labels} raises this month's money by that figure, from your dashboard", "the figure on the button, this month only", "{default}"),      # P1 follow-up of job 26: the owed-money card (whatifs/makeup.py)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
     "ypp_tier": (DEADLINE, "Apply for monetisation", "apply in YouTube Studio and accept its terms", FREE, "you are told again"),
@@ -111,7 +111,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""
