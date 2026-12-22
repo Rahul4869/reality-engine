@@ -3,7 +3,7 @@ only on his tap, from the tap's day. G1: a growth extra never takes the money of
 model of a named family (IMAGE_FAMILIES) is a CANDIDATE for start frames. G6: a FIX request whose run GitHub replaced is started again by the tick
 (FIX_RETRY_ON). G3a: the Flash text price steps on 1 Jan 2027 by itself. No network: every GitHub answer is planted."""
 import datetime as dt, json, os
-import pytest
+import pytest, time_machine
 import yaml
 from whatifs import core, notify as NT
 from whatifs.org import finance as FIN
@@ -96,15 +96,17 @@ def test_t0d_the_tick_calls_the_ask_in_both_branches_and_an_empty_cell_asks_nobo
 
 
 # ------------------------------------------------------------------ T1: a growth extra never takes the money of the Shorts the month still pays
+MID_MONTH = dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc)      # THE CALENDAR (22 Dec 2026), for the one test that needs a day: on a month's LAST day no long video's money is kept and the reserve's share is one day's, so an extra Rs 20 over the free room no longer leaves the Shorts paid
 def _tight(setting):
     from whatifs import governor as G
     for k, v in (("BUDGET_CEILING_INR", "5800"), ("BUDGET_FLOOR_INR", "5800"), ("SPLIT_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "40"),
                  ("GROWTH_ALLOWANCE_INR", "5000")): setting(k, v)
     n = G.split()["more"]; setting("SHORTS_PER_MONTH", str(n))                                                    # the tools join part B (the desk's ruling: the count is never reduced): the month planned at the Shorts its money pays
     sp = G.split(); assert sp["fit"] == sp["plan"] == n and 0 <= sp["free_inr"] < sp["short_inr"], sp            # every planned Short paid: under one Short is free
-    left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
+    left = G.long_kept()                                                                                          # what the money door itself keeps (governor._production_kept) - never the Saturdays left: since P1 the two differ on most days
     return G, sp, left
 
+@time_machine.travel(MID_MONTH, tick=False)
 def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
     G, sp, left = _tight(setting)
     old_need = left * G.full_episode_inr(); new_need = old_need + sp["fit"] * G.short_inr()

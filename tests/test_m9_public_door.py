@@ -28,9 +28,9 @@ def _made(monkeypatch, setting, sid, premise="What if the Moon left tonight?"):
     return _row(sid)["sha"]
 
 
-def _ep(ep, status="SCHEDULED", slot=NOW + 30 * H, vid=None):
+def _ep(ep, status="SCHEDULED", slot=NOW + 30 * H, vid=None, at=NOW):
     core.store().append("Episodes", [{"episode_id": ep, "title": f"Film {ep}", "status": status, "yt_id": vid or f"V{ep}", "slot_et": core.iso(slot),
-                                      "updated": core.iso(NOW), "notes": ""}])
+                                      "updated": core.iso(at), "notes": ""}])
 
 
 def _erow(ep): return next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)
@@ -172,7 +172,8 @@ def test_the_tick_sweeps_right_after_its_kill_check():
 
 # ------------------------------------------------------------------ R6, R7: his Approve and the re-schedule after a pause
 def test_resume_held_never_reschedules_without_a_pass(monkeypatch):
-    _ep("EPH1", status="HELD"); sched = _spy(monkeypatch, "yt_schedule", True)
+    now = core.now_utc(); _ep("EPH1", status="HELD", slot=now + 30 * H, at=now)      # THE CALENDAR: held since this very moment, never since a fixed day - a hold older than 14 days stays private (manage._held_young)
+    sched = _spy(monkeypatch, "yt_schedule", True)
     MG.resume_held(); assert sched == [] and _erow("EPH1")["status"] == "HELD"
     DOOR.record_sent("EPH1", "f" * 64); DOOR.record("EPH1", "pass", {}, "f" * 64, "j1")
     MG.resume_held(); assert len(sched) == 1 and _erow("EPH1")["status"] == "SCHEDULED"
