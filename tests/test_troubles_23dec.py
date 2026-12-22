@@ -291,6 +291,18 @@ def test_a_page_that_does_not_answer_stops_nothing_and_a_job_asks_it_once(judge)
 
 
 # ------------------------------------------------------------------ trouble 12: Google's own word is the last one on its balance
+def test_a_refusal_is_never_booked_as_billed_and_a_money_stop_is_named():
+    from whatifs import samplekinds as SK
+    class A:
+        status_code = 429
+        def __init__(self, t): self.t = t
+        @property
+        def text(self):
+            if self.t is None: raise OSError("the connection broke")
+            return self.t
+    for t, end in ((None, "(429)"), ("slow down", "(429)"), ("Your project has exceeded its monthly spending cap.", "its monthly spending cap is reached")):
+        state, data, why = SK._gem({}, type("H", (), {"post": lambda self, *a, **k: A(t)})()); assert state == "failed" and data is None and why.endswith(end), (t, state, why)
+
 def test_the_card_of_an_empty_google_stands_while_google_says_so_whatever_our_own_count_says(world, setting, monkeypatch):
     from whatifs import settle as SE, steward as STW, dash as D, publicdoor as DOOR
     monkeypatch.setattr(DOOR, "google_short", lambda *a: ""); monkeypatch.setattr(D, "_balance_rows", lambda: [{"id": "google", "name": "Google", "state": "OK"}])

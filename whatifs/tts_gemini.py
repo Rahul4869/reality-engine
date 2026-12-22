@@ -13,6 +13,15 @@ _last_req = [0.0]
 class TTSFailed(RuntimeError):
     """Gemini TTS could not voice the narration (after retries and the line-by-line fallback)."""
 
+def money_stop(r):
+    """MENDS 4: Google's refusal in our own words when it is about money (its monthly cap, an empty balance), else "". Never raises: a refusal is never billed,
+    so a text nobody could read must not turn it into "it may be billed" (TROUBLES, 22 Dec 2026)."""
+    try:
+        from whatifs.steward import google_capped, account_fault
+        t = str(r.text or "")
+        return ": its monthly spending cap is reached" if google_capped(t) else ": its balance is too low" if account_fault(t) == "money" else ""
+    except Exception: return ""
+
 # ---------------------------------------------------------------- model + price
 def tts_model():
     from whatifs.models import model, FORCED
