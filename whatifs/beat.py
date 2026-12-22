@@ -170,7 +170,7 @@ FIRST_LOOK = ('You are shown the FIRST picture of a short vertical video, as a s
               '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
               '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {{"seen": "", "moment": "", "size": ""}}')      # the ruling's words (R4), exact: forced choices, and CODE decides (judged). Not proven yet: until it is, a no makes picture 1 again and never stops a Short
 FIRST_MOMENTS, FIRST_SIZES = ("happening", "before", "after", "absent"), ("under a quarter", "a quarter to a half", "over a half")
-FIRST_SHOW = " The danger or wonder itself is already happening in this picture, in plain sight and large: it fills more than half of the height."      # at the END of the words picture 1 is made again with when none were written anew
+FIRST_SHOW = " The danger or wonder itself is happening here, in plain sight, over half of the height."      # at the END of the words picture 1 is made again with when none were written anew. Short: with FIRST_LIGHT behind it, it is whole inside the room every shot has at its maker (22 Dec 2026)
 WRITER, WRITE_MOST = "first_picture", 300      # the role of the one small call that writes picture 1's words anew (models.ROUTES: the class of the Short's other small rewrite, hooks), and its longest answer in tokens
 FIRST_PARTS = ("event", "body", "face", "camera")      # the four parts of picture 1's new words, in the order the image maker reads them
 FIRST_WRITE = ('You write what the FIRST picture of a short vertical video shows, for an image maker. A stranger looked at the picture that was made and did not see the video\'s danger or wonder '
@@ -256,8 +256,8 @@ def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
         if not no and not (dim and not k): break
         left = SH.time_left_min()
         if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: break
-        light = SH.FIRST_LIGHT if float(first["luma"]) < aim or SH.FIRST_LIGHT in words else ""; tail = SH._f1l(); r2 = None
-        with cost_mark(SH.PICTURE_MEND): new = new or (new_words(premise, say, *told, s, light + " " + tail.get("tail", ""), ep) if no and hasattr(still, "anew") else "")      # words no look has answered yet are tried once more, not paid again
+        light = SH.FIRST_LIGHT if float(first["luma"]) < aim or SH.FIRST_LIGHT in words else ""; tail = {} if light else SH._f1l(); r2 = None      # the clear light is asked for ONCE: both sentences together were cut at the maker's limit and took half of the picture's own words
+        with cost_mark(SH.PICTURE_MEND): new = new or (new_words(premise, say, *told, s, light or tail.get("tail", ""), ep) if no and hasattr(still, "anew") else "")      # words no look has answered yet are tried once more, not paid again
         buy, shows = (still.anew(new), new) if new else (still, pic); shutil.copyfile(img, was)
         said = LK.words(dict(s, picture=new)) + light if new else words + (FIRST_SHOW if no and FIRST_SHOW not in words else "") + (light if SH.FIRST_LIGHT not in words else "")
         try:

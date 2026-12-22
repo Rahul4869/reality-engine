@@ -104,3 +104,22 @@ def test_the_new_words_are_a_line_of_the_one_cost_model_and_the_money_door_count
 
 def test_the_offline_writer_passes_the_codes_own_check():
     got = BEAT.new_words("What if a wave came?", "A wave comes.", "a man on a beach", BEAT.judged(CALM), {"picture": "the man"}, "", "SHFPF"); assert got and "a man on a beach" not in got
+
+
+# ------------------------------------------------------------------ point 2: what stands behind the words reaches the maker whole
+LONG = "the man standing on the white line of an empty black road between two dry yellow fields, a thin grey tornado far behind him at the edge of the picture, a silver car with its door open beside him, low light from the left side"
+KEEPS = {False: 140, True: 100}      # characters of the shot's own words that stay in front of them (before the mend: 100 in every row)
+
+@pytest.mark.parametrize("clothes", [None, SUIT])
+@pytest.mark.parametrize("luma", [83, 100])
+def test_todays_sentence_and_the_light_reach_the_seller_whole_behind_long_words(tmp_path, monkeypatch, setting, clothes, luma):
+    """MEASURED at the seller's door before the mend: with clothes of its own FIRST_LIGHT was cut in the middle, and every row lost the light cell's words and half of its own."""
+    setting("SHORT_FIRST_WORDS_ON", "FALSE"); pics, looks, pl, _l = _first(tmp_path, monkeypatch, setting, "SHFQ1", looks=(CALM, YES), lumas=(luma, 110), shot={"picture": LONG, "clothes": clothes})
+    t = pics[1][2]; behind = [BEAT.FIRST_SHOW.strip(), SH.FIRST_LIGHT.strip() if luma == 83 else SH._f1l()["tail"]]; assert len(t) <= SK.TEXT_MOST
+    for x in behind: assert x in t, t[-260:]
+    assert t.endswith(behind[-1]), t[-120:]                                                                                        # nothing behind it is cut in the middle: the light is asked for once, whole
+    own = t[len(LK._lead({"picture": LONG, "clothes": clothes})) + 1:t.index(behind[0])]; assert len(own) >= KEEPS[bool(clothes)] and LONG.startswith(own.strip(" .")), own
+
+def test_a_dim_no_gets_its_new_words_and_the_clear_light_whole(tmp_path, monkeypatch, setting):
+    _writer(monkeypatch, NEW); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHFP8", looks=(CALM, YES), lumas=(83, 95)); assert WORDS in pics[1][2] and SH.FIRST_LIGHT.strip() in pics[1][2] and luma == 95
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHFP9", looks=(CALM, YES), lumas=(60, 95, 96)); assert pics[1][1] == "SHFP9|0|light" and WORDS in pics[2][2] and SH.FIRST_LIGHT.strip() in pics[2][2]      # made in clear light once already: it stays
