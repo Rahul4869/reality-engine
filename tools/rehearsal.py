@@ -103,6 +103,13 @@ def gate_tick(slot):
     day = slot.astimezone(NT.IST).replace(hour=0, minute=0, second=0, microsecond=0)
     return max(slot - dt.timedelta(minutes=30), day).astimezone(dt.timezone.utc)
 
+STAND_IN_EP = "EP209901010900"      # desk A3 (22 Dec): the long episode's id when none is given - tools/sweep.py's own first id (START), future-dated, so the same fake film at any hour (tests/test_a3_clock.py pins both)
+
+def episode_id(ep_id=None):
+    """The rehearsal's long episode id: the fixed one it is given (the sweep), else the one fixed stand-in. Never the run's clock: the fake pipeline is seeded
+    by the id, so an id of the minute made a pull request red or green by the hour (PR #35, 20 Dec: EP202612200902 held at the final gate)."""
+    return str(ep_id or STAND_IN_EP)
+
 @contextlib.contextmanager
 def replaying(ep_id):
     """U1 J 202 (#230): a REPLAY of a past id (its own minute is EARLIER than now) is judged as made on this Sheet. `runner.born_under_org` exempts an
@@ -186,7 +193,7 @@ def month_shorts(epid, b4, cands):
     return out
 
 def run(ep_id=None):
-    """ep_id = a fixed id for the long episode (the sweep); else the id is the minute. The Shorts' ids are derived from it, so one id reproduces the whole run."""
+    """ep_id = a fixed id for the long episode (the sweep); else the one fixed stand-in id (episode_id). The Shorts' ids are derived from it, so one id reproduces the whole run."""
     assert os.environ.get("WI_FAKE") == "1", "rehearsal needs WI_FAKE=1"
     work = os.environ.get("WI_WORK", "rh"); shutil.rmtree(work, ignore_errors=True); os.makedirs(work, exist_ok=True)
     import whatifs.voice as V
@@ -219,7 +226,7 @@ def run(ep_id=None):
         set_setting("OWNER_VERDICT_SINCE", (now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         set_setting("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); set_setting("NOTIFY_NOW_MAX_PER_DAY", "9")
         slot = (now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        epid = str(ep_id or "EP" + now_utc().strftime("%Y%m%d%H%M"))
+        epid = episode_id(ep_id)
         # v12 V2c-b: THE LADDER - every topic starts as a Short. (1) With no Short, no long video starts and nothing is spent. (2) Two topics are made as
         # Shorts a week ago - each written in its Short format by the Shorts Studio (D14), voiced, planned by code, judged by the viewer's seat for a
         # Short BEFORE any picture was paid, then made, posted and put on the ladder with its kept footage (WI_SHORT_FORMAT forces S1, S2 or S3).

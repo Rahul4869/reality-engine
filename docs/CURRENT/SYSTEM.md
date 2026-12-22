@@ -1111,7 +1111,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
 | An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
 | The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
-| Link the winning Shorts | linkpack | card | needs | nothing changes; it is reported in the morning message |
+| Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
 | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |

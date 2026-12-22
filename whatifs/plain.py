@@ -55,7 +55,7 @@ TABLE = {
     "ladder": (DEADLINE, "The next long video", "{labels}", FREE, "{default}"),
     "occasion": (DEADLINE, "An occasion special", "{labels}", FREE, "{default}"),
     "replan": (DEADLINE, "The week's plan", "Approve all starts it; Not now keeps the plan you have", FREE, "{default}"),
-    "linkpack": (DEADLINE, "Link the winning Shorts", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
+    "linkpack": (DEADLINE, "Link each Short to its long video", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
     "model_dead": (STOPS, "A model stopped working", "{labels}", FREE, "{default}"),
     "style_pick": (DEADLINE, "Pick the show's look", "tap the look you want", FREE, "{default}"),
     "visual_idea": (OPEN, "A visual idea", "{labels}", "Build it or Switch on uses the build money; Discuss and Park cost nothing", "{default}"),

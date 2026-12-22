@@ -53,7 +53,7 @@ def test_a_short_of_the_cadence_is_core_production_and_a_follow_up_obeys_the_gua
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra": (False, "guard"))
     assert SH._budget_ok(30)[0] is True                                                # core: the extras guard is not asked
     monkeypatch.setattr(G, "production_room_inr", lambda: 100.0); monkeypatch.setattr(G, "full_episode_inr", lambda: 600.0)
-    monkeypatch.setattr(G, "episodes_left_this_month", lambda: 1); monkeypatch.setattr(G, "max_long_videos", lambda: 4); monkeypatch.setattr(G, "long_videos_this_month", lambda: 0)
+    monkeypatch.setattr(G, "episodes_left_this_month", lambda now=None: 1); monkeypatch.setattr(G, "max_long_videos", lambda: 4); monkeypatch.setattr(G, "long_videos_this_month", lambda: 0)      # desk A3: the stand-in takes the run's day
     ok, why = SH._budget_ok(30); assert ok is False and "kept for 1 long slot" in why   # but never the money a long video needs
     _quiet(monkeypatch); st = core.store()
     st.append("Episodes", [{"episode_id": "E7", "premise": "What if the Sun went out?", "title": "The Sun On Trial"}])
@@ -67,7 +67,7 @@ def test_the_estimate_counts_every_paid_clip_and_a_refusal_makes_nothing(monkeyp
     for fmt in FMT.SHORTS: assert SH.est_inr(fmt) >= 3 * clip + core.S("REPLAN_SHORT_INR", float), fmt          # at least three hero clips, the writing and the voice
     assert SH.est_inr("S2") >= SH.est_inr("S1")                                        # the longer band never costs less
     _quiet(monkeypatch); _bench("What if the Moon left tonight?")
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, f"no room for Rs {est:.0f}"))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, f"no room for Rs {est:.0f}"))      # desk A3: the stand-in takes the run's day
     r = SH.run(force=True); assert r == {"ok": False, "skipped": "budget", "why": r["why"]} and "no room for Rs" in r["why"]
     assert not core.store().rows("Specials") and not core.store().rows("Sessions")          # nothing was written, voiced or paid
 

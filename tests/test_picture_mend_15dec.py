@@ -49,7 +49,7 @@ def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=Fal
         if isinstance(r, Exception): raise r
         return r
     monkeypatch.setattr(MD, "still", still); monkeypatch.setattr(MD, "animate", animate); monkeypatch.setattr(M, "ask_vision", eye)
-    if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est: door)
+    if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)      # desk A3: the stand-in takes the run's day
     lines = []; real_log = SH.log
     monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append((a[0] if a else k.get("level", "INFO"), str(m))), real_log(m, *a, **k))[1])
     if whole: return ev, made, lines, SH.make(sc, v, pl, ep, wd)

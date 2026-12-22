@@ -21,7 +21,7 @@ def test_a1_a_refused_door_stops_the_writers_later_rounds_and_nothing_of_them_is
     one writer call; refused = the rounds stop, one line says why, the script as it stands goes on."""
     from whatifs import shorts2 as SH
     spy = _writer(monkeypatch, _a(1), fixes=[_a(1), _a()]); asked = []
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (False, "Rs 3 left after this"))[1]); monkeypatch.setattr(SH, "_ASK_S", {})
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (False, "Rs 3 left after this"))[1]); monkeypatch.setattr(SH, "_ASK_S", {})      # desk A3: the stand-in takes the run's day
     lines = []; real_log = SH.log; monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1])
     sc = SH.write({"premise": MOON}, "A", "question", "SHA1", [])
     assert _keys(spy).count("short_fix") == 1 and asked == [core.S("SHORT_VARIANT_EST_INR", float)], (_keys(spy), asked)
@@ -34,7 +34,7 @@ def test_a1_an_open_door_lets_the_rounds_run_and_a_breakout_short_asks_the_winne
     long slots' reserve rule."""
     from whatifs import shorts2 as SH, governor as G
     spy = _writer(monkeypatch, _a(1), fixes=[_a(1), _a(1), _a()]); asked = []; kinds = []
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1]); monkeypatch.setattr(SH, "_ASK_S", {})
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1]); monkeypatch.setattr(SH, "_ASK_S", {})      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind=None: (kinds.append((est, kind)), (True, ""))[1])
     SH.write({"premise": MOON}, "A", "question", "SHA1B", [])
     assert _keys(spy).count("short_fix") == 3 and len(asked) == 2 and not kinds, (asked, kinds)
@@ -43,7 +43,7 @@ def test_a1_an_open_door_lets_the_rounds_run_and_a_breakout_short_asks_the_winne
 def test_a1_a_breakout_shorts_rounds_ask_the_winners_part(monkeypatch):
     from whatifs import shorts2 as SH, governor as G
     spy = _writer(monkeypatch, _a(1), fixes=[_a(1), _a()]); asked = []; kinds = []
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1]); monkeypatch.setattr(SH, "_ASK_S", {})
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1]); monkeypatch.setattr(SH, "_ASK_S", {})      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind=None: (kinds.append((est, kind)), (True, ""))[1])
     SH.write({"premise": MOON}, "A", "question", "BRK202612030600", [], brk=True)
     assert _keys(spy).count("short_fix") == 2 and not asked and [k for _, k in kinds] == ["breakout"], kinds
@@ -201,8 +201,8 @@ def test_b_a_file_hold_a_scene_remake_cannot_mend_or_a_refused_door_is_held_as_b
     assert SH._file_redo({"ok": False, "failed": [("short_stranger", "x"), ("short_scenes", "y")]}, FAIL, pl) == {}
     assert SH._file_redo(st_, {"answer": {"mismatch": [], "defects": []}}, pl) == {} and SH._file_redo(st_, {"status": "fail"}, pl) == {}
     monkeypatch.setattr(SH, "_FILE_MENDED", set()); monkeypatch.setattr(SH, "make", lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid")))
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 2 left")); assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: SH.MAKE_MIN - 1)
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 2 left")); assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None      # desk A3: the stand-in takes the run's day
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: SH.MAKE_MIN - 1)      # desk A3: the stand-in takes the run's day
     assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None
     monkeypatch.setattr(SH, "time_left_min", lambda: None); setting("SHORT_FILE_MEND_ON", "FALSE")
     assert SH._file_mend({}, {}, pl, "SHM", ".", False, st_, FAIL, "A") is None and "SHM" not in SH._FILE_MENDED
@@ -256,9 +256,9 @@ def test_b_a_make_that_breaks_again_fails_once_as_before_and_is_never_made_a_thi
     old = os.path.join(wd, "c0.mp4"); open(old, "wb").close(); os.utime(old, (1, 1))
     assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x"), since=100.0) is None and not os.path.exists(old)      # a file older than the make is not its own: removed, never kept
     open(old, "wb").close()
-    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (False, "Rs 2 left"))[1])
+    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (False, "Rs 2 left"))[1])      # desk A3: the stand-in takes the run's day
     assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and asked and asked[0] > 0      # the door was asked with what the missing shots can cost: refused
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: 19.0)
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, "")); monkeypatch.setattr(SH, "time_left_min", lambda: 19.0)      # desk A3: the stand-in takes the run's day
     assert SH._make_again({}, {}, pl, "SHN", wd, False, "A", RuntimeError("x")) is None and "SHN" not in SH._MADE_AGAIN      # too little of the job left
     calls = []; monkeypatch.setattr(SH, "make", lambda *a, **k: (calls.append(k.get("redo")), {"path": "p"})[1])
     monkeypatch.setattr(SH, "time_left_min", lambda: 21.0)
@@ -282,7 +282,7 @@ def test_a_make_broken_by_a_refusal_is_not_made_again(monkeypatch):
     wd = tempfile.mkdtemp(); since = time.time() - 60
     open(os.path.join(wd, "c0.mp4"), "wb").close()                                       # a clip the broken make wrote (newer than its start): kept, as run() passes t_make
     asked, calls, lines = [], [], []
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), (True, ""))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1])      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(SH, "make", lambda *a, **k: (calls.append(k.get("redo")), {"path": "p"})[1])
     monkeypatch.setattr(SH, "time_left_min", lambda: 21.0)
     real_log = SH.log; monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1])
