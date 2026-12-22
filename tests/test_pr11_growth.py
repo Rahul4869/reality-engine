@@ -290,6 +290,8 @@ def _ahead(monkeypatch, setting, on, lines=(OPEN,)):
     from whatifs import governor as GV
     setting("STRATEGY_ON", "TRUE"); setting("CREDIT_AHEAD_ON", "TRUE" if on else "FALSE"); setting("CLAUDE_CREDIT_LINES", json.dumps(list(lines))); FIN.forget()
     for m in (core, GV, FIN): monkeypatch.setattr(m, "now_utc", lambda: N10)
+    from whatifs import publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"), raising=False)      # P1 (governor.long_kept): the old plan is that of a month in which long videos may start
     return GV
 
 def _old(GV):

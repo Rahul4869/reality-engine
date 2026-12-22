@@ -62,9 +62,11 @@ def test_a_first_yes_never_covers_pictures_drawn_after_it(tmp_path, monkeypatch,
     assert PD.stills_answer(ep)[0] == "pass" and [e[1] for e in ev if e[0] == "clip"] == _kling(pl), ev         # the look bar's points mend pictures, they never hold (JOB 45)
 
 
-# ---- A LOOK THAT COULD NOT LOOK: VOID, NEVER A YES, NEVER THE OLD NO; THE ROAD OF TODAY ---------------------------------------------------------------
+# ---- A LOOK THAT COULD NOT LOOK: VOID, NEVER A YES, NEVER THE OLD NO; ASKED ONCE MORE, THEN NO CLIP ---------------------------------------------------------------
 @pytest.mark.parametrize("how", ["none", "unreadable", "raises", "slow", "clock"])
-def test_a_second_look_that_could_not_look_is_void_and_keeps_todays_road(tmp_path, monkeypatch, setting, how):
+def test_a_second_look_that_could_not_look_is_void_and_buys_no_clip(tmp_path, monkeypatch, setting, how):
+    """MOVED BY MEND 2 (the read of pull request 56): it bought every clip of a Short the judge below never passes; now the look is asked once more, and
+    without an answer the Short stops before its clips (tests/test_fm2_void_look.py)."""
     ep = "SB1BV" + how.upper(); real = SH._stills_eye; n = []
     def second(k):
         if k == 1: return NO
@@ -77,10 +79,10 @@ def test_a_second_look_that_could_not_look_is_void_and_keeps_todays_road(tmp_pat
     if how == "clock":                                                                                        # the job's clock runs out while the picture is drawn again
         monkeypatch.setattr(SH, "time_left_min", lambda: 10 if late else 50)
         monkeypatch.setattr(SH, "_picture_eye", lambda *a: (one(*a), late.extend(n))[0])
-    ev, pl, _l, _ = _stills(tmp_path, monkeypatch, setting, ep, look=second)
+    ev, pl, _l, _ = _stills(tmp_path, monkeypatch, setting, ep, look=second, ends=SH.StillsHeld)
     a, e = PD.stills_answer(ep)
-    assert a == "void" and e["why"] and e["remade"] == [_own(pl)[1]] and len(n) == (1 if how == "clock" else 2), (a, e, n)
-    assert [x[1] for x in ev if x[0] == "clip"] == _kling(pl), ev                                              # the road of today: the clips are bought, the Short waits at the door
+    assert a == "void" and e["why"] and e["remade"] == [_own(pl)[1]] and len(n) == (1 if how == "clock" else 3), (a, e, n)
+    assert "clip" not in _kinds(ev), ev
     monkeypatch.undo(); _ready(monkeypatch); _no_design(monkeypatch); film = make_film(tmp_path / "f.mp4", 60, shot=1.6)
     monkeypatch.setattr(PD, "record_stills", lambda *a, **k: None); _made(ep, film)
     seen = _looks(monkeypatch, [YES], ["ours"]); s, jev = FJ.film_verdict(ep, "short"); assert s == "void" and seen == [] and "stills answer is void" in jev["why"], (s, jev)

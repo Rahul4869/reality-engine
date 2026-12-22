@@ -1,0 +1,27 @@
+WORDS BUILDER REPORT (22 Dec 2026) - branch desk/words-22dec from desk/slate-22dec 2583206. Three commits: cb502f1 (fault 1b), 985dd42 (section 6), f6e99de (rest of points 3 and 4). Rs 0 spent, no workflow, no pull request.
+WHAT WORKS NOW (file:line under whatifs/, the live caller; all CHECKED offline). It lives on form D's road only (formats row "vary"); no new cell: form D's own share SHORT_SHARE_D is the switch.
+1 Fault 1b. A stronger first line is never refused only for its kind of opening: the hook's rewrite (shorthook:76), the challenger's line (shorts2:710), the jury's pool (shorts2:899), all through formats.rota_free:845.
+  A line that won is not sent back to the writer as SAME OPENING (shorts2:911-915). Any other fault refuses it as before.
+2 Section 6. The brief asks the first sentence for the condition and "the one true thing about it that nobody would guess - and never how it ends" (formats:444). The outcome is told by the ending scene only (formats:937), the
+  slate's brief too (formats:917). Second surprise in the last quarter: asked in the brief (formats:450); an early one is ADVICE added to a rewrite that is paid anyway (formats.free_advice:860, called at shorts2:920).
+3 Three scripts, three openings (formats.variant_kinds:776 and variant_line:784, called at shorts2:889-890). The kind that won stays in every later rewrite's brief (shorts2:914). A slate Short gets none, and no advice on its first sentence.
+4 The row, the brain's tag and its forecast say the opening really SAID (formats.said_opening:789; shorts2:2249, 2252, 2272, 2352, 2355). I put it where the run writes the made words, not in before_spend: later rewrites change the line.
+5 Two rules on scene 1, advice only: one sentence; "you" or "your" in it (formats.hook_lint:850). "This ..." is out, four openings stay (formats:346).
+WHAT shorts2.opt_gates' CALLER DID WITH "NO STAKE / SAME ..." (fault 1c, READ): learning._opt_duel:1366-1367 threw away the WHOLE new rule text on one such name ("broke NO STAKE"), after 12 paid scripts and before the judge, and told
+  the next round that as the reason. Mended at shorts2:1078: advice is no gate there, real faults still are. The optimizer rests until its judge has passed an exam, so nothing was lost so far (INFERRED from the code, his Sheet not read).
+CALLS AND ROUNDS PER SHORT, BEFORE = AFTER, except the one line marked *:
+  3 scripts (before shorts2:889, now 890); the blind jury, 6 calls: 3 judges in 2 orders (899, now 900); the challenger's line and its jury, only when drawn (700 and 704); the writer's rounds, at most 3 (913 and 928, now 921 and 937; WRITE_FIX_TRIES); first line scored once, 0 rewrites.
+  * When exactly one script was clean and the others only repeated a kind of opening, no jury was asked; now it is (6 calls), because a choice needs a judge. The estimate always counted that jury (costguard:371). How often: NOT MEASURED.
+  Fewer rounds where the only fault was SAME OPENING. New advice starts no round (tests count the calls).
+THREE PRINTED BRIEFS, BEFORE AND AFTER: DUET/WORDS_BRIEFS.md (printed by shorts2.write itself).
+PROOFS: the three version() values before = after: film 6c6385c10ac3, stills 6531934f93dd, topic fd6dc0647683 (MEASURED). core.py, manage.py, launch_slate.json, proving/, shim/ untouched.
+TESTS: tests/test_c4_hooks.py, 17, all seen red first (4, 3, 10), three of them (the lint and the slate) only because the function was missing; so nine rules were then broken one by one in a copy, and each turned its test red. Pins moved by design: five openings are four
+  (test_b3_variety, test_s1d_form). All files the brief names are green, and every file that names variant_line, opt_gates or before_spend, but for one test:
+  RED HERE, SAME ERROR ON THE UNTOUCHED BASE: test_onepr_g (test_s1_the_name_mark...), test_job3_short_formats (test_a_made_short_of_format_b...). Neither is about words; NOT CHECKED on GitHub's machine.
+  WIDE: 186 test files about Shorts, the writer and the learning run on the finished code: 184 green, the 2 above red. The other 350 files of tests/ NOT run. Rehearsal GREEN and the Shorts sweep 3 of 3, but neither walks form D;
+  form D end to end (writer to finished file, offline) is walked by test_brain_learns_the_opening_said. plan_guard GREEN, gen_docs leaves no diff.
+JOINING: on desk/batch2-22dec (46cb6a8) my three commits conflict only in ENFORCEMENT_MATRIX.md (keep both sides' rows); 11 test files green there (CHECKED in a throwaway copy). FOR THE DESK: three tests of test_beat_22dec are red on batch2 itself
+  without my commits (PictureHeld, this machine). Files others also touch: formats.py, shorts2.py, shorthook.py, fakes.py, test_b3_variety.py, test_s1d_form.py.
+NOT DONE / NOT CHECKED: his three rejected lines (R1-R3) are not on this machine: the lint is tested on the shapes the ruling gives, not on their words. No real model wrote from the new brief: whether it obeys, and whether views rise, is NOT
+  CHECKED (the ruling itself calls section 6 INFERRED). The offline writer does not read the new line; the tests hand it three openings. A Short kept for a second voice try gets the drawn kind back in a later rewrite's short brief (rare, as before).
+WRONG IN THE PAPERS: "two rules refuse his lines" - nothing refuses; they only advise. With four kinds and two resting only two are free, so the third script is asked a resting kind: the ruling wants the jury, not the rota, to decide.

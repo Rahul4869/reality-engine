@@ -41,3 +41,15 @@ def test_his_own_idea_of_any_age_stays_with_its_plain_line(setting):
     assert row["status"] == "OPEN" and not NT.stale(row)
     listed = [r for g in DS.build_snapshot()["groups"].values() for r in g if r["id"] == "OLD_IDEA"]
     assert listed and "Park: nothing is built" in listed[0]["text"]
+
+def test_his_one_money_card_never_goes_by_age(setting):
+    """Batch 2 (22 Dec 2026): "Set Rs 20,000/month" is sent once and has no deadline (allin.card), so age never closes it: closed unseen, every later month would stay at the low caps."""
+    from whatifs import allin as AI
+    setting("TWO_SCREENS_ON", "TRUE"); aid = AI.card(); assert aid
+    core.store().update("Owner_Actions", "id", aid, {"created": _ago(40), "delivered_at": _ago(40), "status": "OPEN"})
+    _row("OLD_DEC", "strategy", 40, [["Undo", "STRATEGY UNDO S5"]])
+    def at(rid): return next(r for r in core.store().rows("Owner_Actions") if r["id"] == rid)
+    def shown(): s = DS.build_snapshot(); return {c["id"] for c in s["docket"]} | {r["id"] for g in s["groups"].values() for r in g}
+    NT.expire_defaults()
+    assert at(aid)["status"] == "OPEN" and aid in shown() and at("OLD_DEC")["status"] == "LAPSED", at(aid)
+    assert not NT.answer(aid, AI.CHOICE, who="dash").startswith(NT.UNDONE) and AI.done() and at(aid)["status"] == "ANSWERED" and aid not in shown()      # his tap closes it, as before

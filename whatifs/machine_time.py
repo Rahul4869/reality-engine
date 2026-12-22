@@ -135,6 +135,9 @@ def _expect(wf, jobs, need):
     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
     return 0.0
 
+STUCK_DAYS = 3      # a run GitHub still lists as unfinished after this many days is stuck, not working: GitHub ends a job after 6 hours (docs.github.com, Actions limits, read 22 Dec 2026)
+                    # and one run of 7 Dec stood "queued" for 15 days. It held the open day, so `done` was never pruned and grew towards the 49,000 characters core._cell keeps of a cell
+
 def count(now=None):
     """One pass over the runs GitHub lists from the day before the first day not yet complete to today (CAP job-list calls at most), then ONE write
     of the cell. R6: a run is counted once for each attempt (done keys "run id:attempt"), each job in the month it ended - a run listed late, re-run
@@ -162,7 +165,9 @@ def count(now=None):
             jobs = _get(f"/actions/runs/{rid}/jobs", filter="all", per_page=100).get("jobs") or []; calls += 1
             jobs = [j for j in jobs if f"{rid}:{int(j.get('run_attempt') or n)}" not in done]          # R6: an attempt already counted is never counted again
             wf = str(run.get("name") or "")
-            if run.get("status") != "completed":
+            stuck = run.get("status") != "completed" and (now - (parse_iso(run.get("run_started_at") or run.get("created_at")) or now)).total_seconds() > STUCK_DAYS * 86400
+            if stuck: jobs = [j for j in jobs if j.get("status") == "completed"]      # what it finished is counted, once, below; the rest never ran
+            elif run.get("status") != "completed":
                 live += max(sum(billed(j, since, now, first) for j in jobs if j.get("started_at")), _expect(wf, jobs, need)); open_day = open_day or d; continue
             mins, total = 0, 0.0
             for j in jobs:
@@ -207,6 +212,50 @@ def reading(now=None):
     return {"used": used, "live": live, "limit": limit, "left": left, "days_left": days_left, "base_day": base_day, "reserve": reserve, "pace": pace,
             "wall": wall, "need": _need(st), "prod_left": prod_left, "renew": renew, "fresh": fresh, "err": st.get("err", ""), "line": line, "tag": tag,
             "src": "GitHub Actions job times, counted by the pipeline"}
+
+INCLUDED = 12.0        # USD of machine time a month his GitHub plan includes (the limit's own words in core.py: "the included 12 plus the owner's own GitHub budget")
+
+def _bill():
+    try: b = json.loads(S("GITHUB_BILL") or "{}")
+    except ValueError: b = {}
+    return b if isinstance(b, dict) else {}
+
+def read_bill(now=None):
+    """MONEY SCREEN (his item 1014): GitHub's OWN bill of the month (what it charges for Actions after every discount), once a UTC day, into the cell
+    GITHUB_BILL. Only a token of his with the account permission "Plan: read" may read it; refused, the pipeline's count is shown, marked counted.
+    Shown only: no gate, hold or limit reads it."""
+    tok = env("GH_MERGE_TOKEN"); now = now or now_utc(); day = now.date().isoformat(); b = _bill()
+    if FAKE or not tok or "/" not in str(env("GH_REPO") or "") or b.get("tried") == day: return None
+    import requests
+    b["tried"] = day
+    r = requests.get(f"{API}/users/{env('GH_REPO').split('/')[0]}/settings/billing/usage", params={"year": now.year, "month": now.month}, timeout=30,
+                     headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+    if r.status_code == 200:
+        items = [x for x in (r.json().get("usageItems") or []) if str(x.get("product") or "").lower() == "actions"]
+        b.update(m=now.strftime("%Y-%m"), usd=round(sum(float(x.get("netAmount") or 0) for x in items), 4), at=iso(now))
+    else: log(f"GitHub's own bill was not read (GitHub answered {r.status_code}) - the pipeline's count is shown, marked counted")
+    set_setting("GITHUB_BILL", json.dumps(b, separators=(",", ":"), sort_keys=True))
+    return b
+
+def month_cost(now=None):
+    """What GitHub's machines cost HIM this month: {"usd", "since", "at", "real"} - its own bill when this month's was read (with the days counted after
+    it, none while the code is public: GitHub charged USD 0.00 for every machine on 19, 20 and 21 Dec 2026, the first whole days it was), else the
+    count less the USD 12 his plan includes; at "" = nothing read. Pure, from the cells."""
+    now = now or now_utc(); b = _bill(); st = _state(now)
+    if b.get("m") == now.strftime("%Y-%m") and b.get("at"):
+        return {"usd": float(b.get("usd") or 0), "at": b["at"], "real": True,
+                "since": 0.0 if repo_public() is True else sum(float(v) for d, x in st["days"].items() if d > str(b["at"])[:10] for v in x.values())}
+    return {"usd": max(0.0, sum(float(v) for v in st["usd"].values()) + float(st.get("live") or 0) - INCLUDED), "since": 0.0, "at": str(st.get("at") or ""), "real": False}
+
+def shown(now=None):
+    """The reading as his screens show it, never a gate's: once GitHub's own bill of this month was read, what is used is that bill, the USD 12 his plan
+    includes and the days counted since it; without one it is the count itself."""
+    r = reading(now); c = month_cost(now)
+    if not (c["real"] and r["fresh"]): return r
+    used = (INCLUDED if c["usd"] > 0 else min(INCLUDED, r["used"])) + c["usd"] + c["since"]; left = r["limit"] - used - r["live"]
+    return dict(r, used=used, left=left, wall=None, tag=r["tag"] if r["tag"] == "Held" else ("Low" if left < r["reserve"] else ""),
+                line=f"Machine time (GitHub): USD {used:.2f} of {r['limit']:.2f} used this month. The clock and your taps need about USD {r['reserve']:.2f} more until {_day(r['renew'])}.",
+                src=f"GitHub's own bill, read {_when(c['at'])}" + (", and the days counted since" if c["since"] else ""))
 
 def room(kind, now=None):
     """(ok, why) before a big job starts - kind produce | short | build | repair. Open whenever the count is not fresh (no count, an old one, one still
@@ -341,13 +390,16 @@ def each_tick(now=None):
             st = _state(now)
             if not st.get("err"): st["err"] = iso(now); set_setting("MACHINE_TIME_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
         except Exception as y: log(f"machine time: the failed count was not recorded ({scrub(y)[:120]})", "WARN")
+    try: read_bill(now)
+    except Exception as x: log(f"GitHub's own bill was not read ({type(x).__name__}) - the pipeline's count is shown", "WARN")
     try: watch(now)
     except Exception as x: log(f"machine time messages skipped: {scrub(x)[:160]}", "WARN")
     try:
         kept = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
         if isinstance(kept, list) and kept and S("BUILDS_ON", bool) and room("build", now)[0]:
-            from whatifs import builds as BLD
-            if BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
+            from whatifs import builds as BLD, core, manage as MG
+            if core.settings(refresh=True) and MG.paused(): pass      # MEND 3 (the read of 22 Dec): the paused tick comes here too - as builds.start_waiting, his order stays kept; a pause that cannot be read raises: not started
+            elif BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
     except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")
     try:                                                    # item 630 (TOOLS I2, AMENDMENT 1): a build that waited for the 1st starts at the first tick of a later month, through the build money door again
         from whatifs import builds as BLD

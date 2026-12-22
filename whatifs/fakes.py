@@ -362,7 +362,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("verdict", "Maps are redrawn, and the oceans settle into new shapes.", "a new map with the {w} mountain and new coastlines", "40 years"),
             ("verdict", "Children learn its name in school before they learn to swim.", "a school classroom window showing the {w} mountain", "40 years"),
             ("verdict", "And it all began with the small {w} in your garden.", "the small {w} in your garden again, glowing in morning light", "40 years")])],
-    "D": [("A {W} Just Moved Into Your House", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - a statement for a title, the count in the labels, no verdict
+    "D": [("What If a {W} Moved Into Your House?", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - the plain what-if question for a title (JOB 56), the count in the labels, no verdict
            [("condition", "Your house just got a {w}.", "the man standing in his living room beside a {w}", ""),
             ("count", "That morning you only stare at it over your breakfast.", "a {w} glowing on a kitchen table beside a bowl", "Day 1"),
             ("count", "By evening the whole room feels warmer when you walk past it.", "the man walking past the {w} in a warm living room", "Day 2"),
@@ -377,7 +377,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("count", "Then it goes quiet, and that is worse than all the noise.", "the man standing still in a silent hallway, looking at the {w}", "Day 11"),
             ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room, seen from the door", "Day 12"),
             ("ending", "And the house you woke up in now belongs to it.", "the man standing outside, looking back at his home and the {w}", "Day 13")]),
-          ("A {W} Hangs Over Your Street", "If this hung over your street", "a {w}", "",
+          ("What If a {W} Hung Over Your Street?", "If this hung over your street", "a {w}", "",
            [("condition", "A {w} hangs over your street.", "the man looking up at a {w} hanging over his road", ""),
             ("count", "Every dog on the road starts barking up at it at once.", "dogs barking up at the {w} from a quiet road", "12"),
             ("count", "You step outside in your socks to see what they can all see.", "the man stepping out of his front door under the {w}", "11"),
@@ -406,8 +406,7 @@ def _short_word(premise):
 
 _D_SURPRISES = ((7, 11), (5, 9))      # STAGE 1 D3: the scenes of each form-D script that are its two surprises ("the odd part", "then it goes quiet"; "this is odd", "then it stops pulling")
 _D_FIRST = {"plain": ("home", "Your house just got a {w}.", "A {w} hangs over your street."), "if_flip": ("day", "If {w}s visit, your house bends.", "If {w}s hover, your street floats."),
-            "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street."),
-            "this_here": ("life", "This {w} just took your house.", "This {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
+            "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
 
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
@@ -818,6 +817,7 @@ def fake_reply(key, prompt):
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
         if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
+        if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
@@ -846,6 +846,8 @@ def fake_reply(key, prompt):
     if key == "optimizer": return json.dumps({"text": "Open on the stake in the first line, in plain words a stranger follows, before any background; never explain what the video will show."})      # v12 B8 step 14b
     if key == "challenger_title": return json.dumps({"titles": ["The Day The Sea Never Came Back", "What One Harbour Log Hid For Years"]})
     if key == "challenger_line": return json.dumps({"line": "Nobody noticed the clock had stopped."})
+    if key == "short_open_line" and "This sentence was judged as it stands" in prompt:      # the desk, 22 Dec: a launch slate's sentence is only shortened
+        return json.dumps({"line": re.sub(r"\b(?:if|you|your|were|can|would)\s+", "", prompt.split("THE OPENING LINE: ", 1)[-1].split("\n", 1)[0], flags=re.I)})
     if key == "short_open_line": return json.dumps({"line": "Look up tonight. It is gone."})          # SHORT_FIXES F3: the writer shortens a Short's opening line (shorts2._open_retry)
     if key == "depth":                                             # v12 V4b (step 8a): the depth pass - four answers and an addendum under 180 words
         return json.dumps({"answers": ["The expert reads the change against the normal record, not the raw number.", "One harbour's tide record and its chart.",

@@ -6,7 +6,7 @@ Fake mode, no keys, no network."""
 import json, os, pytest
 from PIL import Image
 from tests.test_format_c import tl_of
-from whatifs import core, costguard as CG, formats as FMT, looks as LK, media as MD, models as M, samplekinds as SK, sellers as SL, shortab as AB, shorts2 as SH
+from whatifs import core, costguard as CG, formats as FMT, governor as G, looks as LK, media as MD, models as M, samplekinds as SK, sellers as SL, shortab as AB, shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
 FREE = (1, 3, 6, 10)             # the beats the writer marked "figure": false whose picture names no person
@@ -58,6 +58,15 @@ class Stop(Exception):
     """Raised where make() draws its captions: every picture and clip is made by then."""
 
 
+def _opening_more(made):
+    """The pictures of a scene that already has one: exactly the two the moving opening adds to this Short, both begun before SHORT_OPEN_S; no later scene gets a second."""
+    seen, more = set(), []
+    for s in made:
+        if s["beat"] in seen: more.append(s)
+        seen.add(s["beat"])
+    assert seen == set(range(len(SC["beats"]))) and len(more) == 2 and all(float(s["start"]) < core.S("SHORT_OPEN_S", float) and s["type"] == "kling" for s in more), more
+    return more
+
 def _make(tmp_path, monkeypatch, setting, ep, sheet="made", eye=None):
     """The hand-written form-D Short as run() hands it to make() - its voice and its plan made offline - made to the end of its pictures and clips.
     Returns (bought, shots, the sheet in the Short's folder, error): bought = every PICTURE bought through sellers.buy in order, as {kind, text, refs,
@@ -91,8 +100,9 @@ def test_every_figure_shot_carries_the_sheet(monkeypatch, tmp_path, setting):
     bought, shots, sheet, err = _make(tmp_path, monkeypatch, setting, "SHD5A"); assert err is None, err
     made = [s for s in shots if s.get("src") == "picture"]; c = LK.card()
     with Image.open(sheet) as a, Image.open(core.S("SHORT_SHEET_FILE")) as b: assert a.format == "PNG" and list(a.convert("RGB").getdata()) == list(b.convert("RGB").getdata())      # the filed sheet, as a PNG in the Short's folder
-    assert len(made) == len(SC["beats"]) and {b["i"] for b in bought} == {s["i"] for s in made}, ([b["i"] for b in bought], [s["i"] for s in made])      # one picture a scene, each through the door
-    fig = [s for s in made if s["figure"]]; assert len(fig) == len(SC["beats"]) - len(FREE) and shots[0]["figure"]
+    more = _opening_more(made)      # BATCH 2: the moving opening (P1) shows a long scene that starts before second 9 as two pictures
+    assert len(made) == len(SC["beats"]) + len(more) and {b["i"] for b in bought} == {s["i"] for s in made}, ([b["i"] for b in bought], [s["i"] for s in made])      # one picture a scene and the opening's second ones, each through the door
+    fig = [s for s in made if s["figure"]]; assert len(fig) == len(SC["beats"]) - len(FREE) + sum(1 for s in more if s["figure"]) and shots[0]["figure"]
     for b in bought:
         s = shots[b["i"]]; assert _ascii_one_line(b["text"]), b
         if s["figure"]:
@@ -148,8 +158,9 @@ def test_a_shot_showing_the_figure_is_never_bought_plain(monkeypatch, tmp_path, 
     for words in ("the man on the road", "a road and his shadow", "you at the kerb", "two people far away", "a small figure on the hill", "A WOMAN at a window"):
         assert LK.shows_figure({"picture": words, "figure": False}), words                          # marked figure-free, but its words name a person: a figure shot
     setting("SHORT_PLAIN_KIND", "pic_plain"); setting("SHORT_PICTURE_MEND_ON", "TRUE")
-    looked = {}
+    looked = {}; from whatifs.fakes import fake_reply
     def eye(system, prompt, images, episode=None):                                                  # the picture check refuses the second scene's and the fifth scene's first picture
+        if "pictures made for ONE short vertical video" in prompt: return json.loads(fake_reply("vision", prompt))      # MOVED BY MEND 2: this stand-in raised on the look over all of them; without its answer no clip is bought any more
         k = next(i for i, b in enumerate(SC["beats"]) if " ".join(b["picture"].split()) in prompt); looked[k] = looked.get(k, 0) + 1
         return {"shows": True, "clean": not (k in (1, 4) and looked[k] == 1), "why": "misspelt lettering on a sign"}
     bought, shots, sheet, err = _make(tmp_path, monkeypatch, setting, "SHD5C", eye=eye); assert err is None, err
@@ -194,7 +205,8 @@ def test_est_inr_of_d_counts_the_plain_kind_cell(setting):
     u = core.S("USD_INR", float); g, p = LK.MEASURED_USD["pic_google"], SK.KINDS["pic_plain"]["bound"]      # MOVED BY F5: the plan counts the Google maker at its measured mean (looks.plan_usd); the money doors keep the bound
     with FMT.short_using("D"): pl = SH.plan(SC, tl_of(SC), "D")
     made = [s for s in pl["shots"] if s.get("src") == "picture"]; free = [s for s in made if s["figure"] is False]
-    assert len(made) == len(SC["beats"]) and len(free) == len(FREE)
+    more = _opening_more(made)      # BATCH 2: + the opening's second pictures (P1), counted in the plan's own price and in the estimate made before it
+    assert len(made) == len(SC["beats"]) + len(more) and len(free) == len(FREE) + sum(1 for s in more if s["figure"] is False)
     def lines(pl_=None): return {l["key"]: l for l in CG.lines("short", fmt="D", shots=(pl_ or {}).get("shots"), seconds=(pl_ or {}).get("seconds"))}
     L = lines(pl)                                                                                   # the shipped cell: every picture from the Google maker, at its bound
     assert L["pictures"]["n"] == len(made) - len(free) + 1 and L["pictures"]["unit_inr"] == pytest.approx(g * u) and L["pictures"]["item"] == "image"      # + frame 1's one remake
@@ -204,7 +216,7 @@ def test_est_inr_of_d_counts_the_plain_kind_cell(setting):
     assert L["pictures_plain"]["n"] == len(free) and L["pictures_plain"]["unit_inr"] == pytest.approx(p * u, abs=1e-4) and L["pictures"]["unit_inr"] == pytest.approx(g * u)
     assert e_google - e_plain == pytest.approx(len(free) * (g - p) * u, abs=0.11), (e_google, e_plain)      # the cell is in the estimate, rupee for rupee
     # before the Short is written nobody knows which shots are without the figure: every picture is counted at the dearer maker (an estimate may only err upward)
-    n = FMT.SHORTS["D"]["scenes"][1] + 1
+    n = FMT.SHORTS["D"]["scenes"][1] + 1 + G.open_splits(LK.clip_count()); assert len(more) <= G.open_splits(LK.clip_count())      # P1: the opening's cuts are in it, never fewer than a plan makes
     for cell in ("pic_plain", "pic_google"):
         setting("SHORT_PLAIN_KIND", cell); L0 = lines()
         assert "pictures_plain" not in L0 and L0["pictures"]["n"] == n and L0["pictures"]["unit_inr"] == pytest.approx(max(g, LK.MEASURED_USD.get(cell, SK.KINDS[cell]["bound"])) * u), (cell, L0["pictures"])

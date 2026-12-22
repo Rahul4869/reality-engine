@@ -71,8 +71,8 @@ def test_the_tap_writes_the_cells_of_the_read(sheet):
     _vis("public"); out = _tap(); c = _cells()
     assert all(c[k] == v for k, v in PUBLIC.items()), c
     assert G.cells_most_inr() == 13250 and int(c["BUDGET_ALL_IN_INR"]) + 6500 == 20000                # Rs 13,250 + GitHub 250 + Ultra 6,500 = his Rs 20,000
-    assert out == ("Rs 20,000 a month for everything is set: the pipeline has Rs 13,250 a month for AI and services (Rs 15,203 this December); "
-                   "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000."), out
+    assert out == ("Rs 20,000 a month for everything is set. December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797. "
+                   "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250, Google AI Ultra Rs 6,500."), out      # MONEY SCREEN (his item 1014): every part is named
     sheet["now"] = dt.datetime(2027, 1, 5, 6, 0, tzinfo=dt.timezone.utc); assert G.cap_inr() == 13250
 
 
@@ -80,12 +80,12 @@ def test_the_tap_writes_the_cells_of_the_read(sheet):
 def test_private_or_unread_the_tap_writes_2790_and_10710(sheet, vis):
     _vis(vis); out = _tap(); c = _cells()
     assert all(c[k] == v for k, v in PRIVATE.items()), c
-    assert "Rs 10,710 a month for AI and services" in out and "13,250" not in out
+    assert "From January: AI and services Rs 10,710, GitHub's machines at most Rs 2,790," in out and "13,250" not in out
 
 
 def test_the_card_says_the_cells_of_the_read(sheet):
-    _vis("public"); assert "the pipeline gets Rs 13,250 a month" in AI.card_text() and "10,710" not in AI.card_text()
-    _vis("private"); assert "the pipeline gets Rs 10,710 a month" in AI.card_text() and "13,250" not in AI.card_text()
+    _vis("public"); assert "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250," in AI.card_text() and "10,710" not in AI.card_text()
+    _vis("private"); assert "From January: AI and services Rs 10,710, GitHub's machines at most Rs 2,790," in AI.card_text() and "13,250" not in AI.card_text()
 
 
 def test_after_the_tap_the_cells_follow_a_flip_by_themselves_never_a_typed_figure(sheet):
@@ -104,7 +104,8 @@ def test_after_the_tap_the_cells_follow_a_flip_by_themselves_never_a_typed_figur
 def test_the_dashboard_line_names_the_read(sheet):
     from whatifs import dash as D
     _vis("public"); _tap()
-    line = D._money()["all_in_line"]
-    assert "GitHub's machines (at most Rs 250; the code is public, its standard machines cost nothing)" in line, line
-    _vis("private"); AI.follow(); line = D._money()["all_in_line"]
-    assert "GitHub's machines (at most Rs 2,790)" in line and "public" not in line, line
+    sheet["now"] = dt.datetime(2027, 1, 5, 6, 0, tzinfo=dt.timezone.utc)                       # MONEY SCREEN (his item 1014): the line is the running month's, and December's most is its own
+    part = lambda: next(p for p in D._money()["parts"] if p["id"] == "github")
+    assert "GitHub's machines at most Rs 250," in D._money()["all_in_line"] and "The code is public, so its standard machines cost nothing now." in part()["note"], part()
+    _vis("private"); AI.follow()
+    assert "GitHub's machines at most Rs 2,790," in D._money()["all_in_line"] and "public" not in part()["note"], part()

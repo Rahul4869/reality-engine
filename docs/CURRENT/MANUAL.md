@@ -33,7 +33,7 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
 
 ## Money
 
-`BUDGET_CEILING_INR` is the most a month may cost, everything included; the system stops spending at it. The costs of every paid call are in the generated cost table of `docs/CURRENT/SYSTEM.md`. No paper of this package states a price or a promise of income: you pay the outside services directly, each under its own terms.
+`BUDGET_CEILING_INR` is the most a month may cost for AI and services; the system stops spending at it. The costs of every paid call are in the generated cost table of `docs/CURRENT/SYSTEM.md`. No paper of this package states a price or a promise of income: you pay the outside services directly, each under its own terms.
 
 ## When something is red
 

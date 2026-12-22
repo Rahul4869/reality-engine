@@ -200,6 +200,7 @@ def test_the_top_up_mail_says_the_fact_and_the_date_with_one_button_a_service(mo
     mails = []
     monkeypatch.setattr(PUB, "email", lambda subject, html, *a, **k: (mails.append((str(subject), str(html))), True)[1])
     setting("RECHARGE_ADVICE_ON", "FALSE"); setting("AUTO_RELOAD_ON", "FALSE")
+    setting("FAL_FUNDED_USD", "10"); setting("ANTHROPIC_FUNDED_USD", "25")                                                 # MONEY SCREEN C2 (setup moved): the mail speaks as his page's row does, and an amount not told has no "9 days"
     days = {"fal": 9.0, "anthropic": 30.0}; monkeypatch.setattr(G, "runway_days", lambda p: days[p]); monkeypatch.setattr(G, "gemini_left_usd", lambda: None)
     MG.money_check(); top = [h for s, h in mails if s == "Top-up reminder"]
     assert len(top) == 1, mails

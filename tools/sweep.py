@@ -475,10 +475,10 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             approve = h % 2 == 1                                                         # every second id: the Short under test waits for the owner's Approve and goes out by his tap
             if approve: core.set_setting("SHORTS_REVIEW_FIRST_N", "99")
             r = SH.run(force=True, publish=True, episode_id=ep)
-            if (approve or TOW.eye_on()) and r.get("ok"):                             # PART O O3: with SHORT_EYE_ON every id's Short waits for his eye (the first ones SHORTS_REVIEW_FIRST_N: CREATIVE_REVIEW_WAIT_H)
+            if (approve or TOW.eye_on()) and r.get("ok"):                             # PART O O3: with SHORT_EYE_ON every id's Short waits for his eye (the first ones too: SHORT_EYE_WAIT_H, JOB 54 item 2)
                 from whatifs import specials as SPW
                 if r.get("status") != "AWAITING_APPROVAL" or REL.records(ep) or REL.settle(): late.append(f"a Short that waits for the owner's Approve was touched by Publishing (status {r.get('status')})")
-                try: said = eye_good(core.store(), ep, hours=core.S("CREATIVE_REVIEW_WAIT_H", float) if approve else None) if TOW.eye_on() else SPW.approve(ep)
+                try: said = eye_good(core.store(), ep, hours=None) if TOW.eye_on() else SPW.approve(ep)
                 except AssertionError as e: said = ""; late.append(str(e)[:240])
                 r = dict(r, **next((x for x in core.store().rows("Specials") if x.get("id") == ep), {}))
                 if not str(said).startswith("posted"): late.append(f"the approved Short did not go out: {str(said)[:120]}")

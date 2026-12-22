@@ -150,7 +150,7 @@ def week_lines(now=None):
 
 def _key(tab, r):
     if tab == "Technique_Library": return {"ts": r.get("ts"), "video_id": r.get("video_id")}
-    if tab == "Trend_Brief": return {"week": r.get("week"), "item": r.get("item")}
+    if tab == "Trend_Brief": return {"week": r.get("week"), "item": r.get("item"), "detail": r.get("detail")}      # an old row's item is emptied: its detail keeps it apart
     return {"rule_id": r.get("rule_id")}
 
 def told(shown, now=None):

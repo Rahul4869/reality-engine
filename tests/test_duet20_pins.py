@@ -4,7 +4,7 @@
 (17) the owner's cut of a card is never empty and ends where a sentence ends. Fake mode."""
 import datetime as dt, json
 import pytest
-from whatifs import core, governor as G, shorts2 as SH, builds as BD, notify as NT, dash as DS
+from whatifs import core, governor as G, shorts2 as SH, builds as BD, notify as NT, dash as DS, publicdoor as DOOR
 
 DEC = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)      # 31 days, the 1st: the whole reserve belongs to the days left
 
@@ -16,6 +16,8 @@ def month(setting, monkeypatch):
     for name, v in (("episodes_left_this_month", 2), ("max_long_videos", 4), ("long_videos_this_month", 2), ("full_episode_inr", 1000.0), ("short_inr", 100.0)):
         monkeypatch.setattr(G, name, lambda *a, _v=v, **k: _v)
     monkeypatch.setattr(SH, "made_this_month", lambda now=None: 3)
+    from whatifs import publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"), raising=False)      # P1 (governor.long_kept): a month in which long videos may start
     return monkeypatch
 
 
@@ -24,6 +26,8 @@ def test_15_money_really_spent_makes_fewer_shorts_by_its_number(month):
     month.setattr(G, "yields", lambda now=None: {"off": set(), "bridge": None})
     sp = G.split(DEC)
     assert (sp["plan"], sp["made"], sp["more"], sp["short_by_inr"], sp["fit"], sp["fits"]) == (12, 3, 4, 500, 7, False), sp      # 3 made + the 4 the money pays
+    month.setattr(DOOR, "JUDGED_KINDS", ("short",)); month.setattr(DOOR, "LEGACY", False); sp = G.split(DEC)      # BATCH 2 (P1): no long video may start - 1 x 1000 x 1.1 = 1100 is kept, not 2200: the freed 1100 pays 11 Shorts more
+    assert (sp["long_left"], sp["need_long_inr"], sp["more"], sp["short_by_inr"], sp["fit"], sp["fits"]) == (1, 1100, 15, 0, 12, True), sp
 
 
 def test_15_the_bridge_keeps_all_twelve_while_it_covers_the_gap(month):

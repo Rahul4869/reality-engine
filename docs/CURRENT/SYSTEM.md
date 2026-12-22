@@ -5,7 +5,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 ## 1. Facts (read from the code)
 - Channel: "Reality on Trial" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
-- Money: Rs 6,500 a month allowed as a ceiling, everything included, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); the cap cells for AI and services (`BUDGET_CEILING_INR`) hold Rs 5,800 on his Sheet (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
+- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Google AI Ultra's Rs 6,500 inside it from January 2027 (`OWN_PLANS_INR`); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
 - Quality: 103 HARD contract checks (52 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|George`).
@@ -38,7 +38,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
   - `brand_what_ifs`: the brand is Reality Engine and the show is Reality on Trial.
-  - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the live Sheet holds Rs 5,800 a month for AI and services (the cap cells) until his budget tap; Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); November 2026 only: Rs 5,226.
+  - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226.
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
@@ -179,7 +179,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 |---|---|---|
 | BUDGET_CEILING_INR | 6370 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (the standing need, a NEW Sheet only; his live Sheet holds 5800 and changes only by his tap). It stays the hard cap: the plan is costed with the 1.10 margin, the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES |
 | BUDGET_FLOOR_INR | 6370 | monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). THE TOOLS JOIN PART B (h6, h8): this default only seeds a NEW Sheet - his live Sheet holds 5800 (his items 548 and 560, 6 Dec 2026) and changes only by HIS tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR: Rs 6,375). 6370 = the STANDING NEED (governor.month_need_inr(full_library=True)): the smallest limit, to Rs 10, at which 4 long videos and 12 Shorts with every new tool on (the new voice, the clips' own sound, the Shorts' music) and the sound library full pay the hero clip model (USD 0.02 a second), measured on both clocks, Dec 2026 and Jan 2027 prices; it was 5350, his item 395 of 2 Dec 2026 |
-| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 6,370 as shipped, the tools join part B h6, was Rs 5,350, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560)) |
+| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 6,370 as shipped, the tools join part B h6, was Rs 5,350, his item 395); his tap Set Rs 20,000/month writes 2026-12=15203 and takes January's entry out) |
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
 | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
@@ -374,7 +374,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 30 | ts, id, kind, title, format, ask ... |  |
+| Specials | 31 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -450,6 +450,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
 | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
+| whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |
@@ -628,6 +629,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
 | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
 | tools/drill.py | Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
+| tools/first_stills.py | Print the sample card of step "stills": one first picture per launch slate row, in the words its Short would buy it with. |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
@@ -1168,4 +1170,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Money for owed videos | owed_money | card | money | nothing changes; it is reported in the morning message |
 | Your Google credit | google_credit | card | money | it waits on your list |
+| Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

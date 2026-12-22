@@ -48,6 +48,7 @@ def premise_evidence(row):
         for k in ("multiple", "best_multiple", "outlier_multiple"):
             if k in dj: best = max(best, float(dj[k] or 0))
         for it in (dj.get("signals") or dj.get("videos") or []): best = max(best, float(it.get("multiple") or 0))
+        if dj.get("backed"): best = max(best, S("IDEA_MIN_MULTIPLE", float))      # the 21-day purge took the figure and kept the verdict (III.E.4)
         sv = dj.get("source_video_id") or row.get("src_video_id")
         if sv:
             for r in store().rows("Demand_Signals"):
@@ -56,7 +57,7 @@ def premise_evidence(row):
     return best
 
 def demand_data_exists():
-    return len([r for r in store().rows("Demand_Signals") if r.get("multiple")]) >= S("IDEA_MIN_SIGNALS", int)
+    return len(store().rows("Demand_Signals")) >= S("IDEA_MIN_SIGNALS", int)      # rows, not their multiple: the 21-day purge empties that (III.E.4), the outlier was still collected
 
 # ---------------------------------------------------------------- script measures
 def script_seconds(text):

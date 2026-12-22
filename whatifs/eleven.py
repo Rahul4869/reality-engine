@@ -736,7 +736,8 @@ def _buy(kind, mood, bucket, seed, sr):
         fid = str(PUB.drive_upload(p, name)[0])
         if not safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}" + ("" if fid == name else f"#{name}"),
                                               "seconds": round(a.size / sr, 2), "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}]):
-            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN")
+            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN",
+                public=f"the {kind} bought is on Drive but its library row was not written: it plays in this Short")      # MEND 4: its id only in the Run_Log
     except Exception as e: log(f"the {kind} bought plays in this Short, but the library could not keep it ({scrub(e)[:160]})", "WARN")
     return a
 
@@ -878,10 +879,10 @@ def budget_card():
     need, fig = month_need_inr(); now = G.limit_inr()
     if fig <= now + 0.5: return ""
     set_setting("ELEVEN_BUDGET_AT", iso())
-    nl, ns = G.max_long_videos(), max(0, S("SHORTS_PER_MONTH", int)); allin = S("BUDGET_ALL_IN_INR", float)
+    nl, ns = G.max_long_videos(), max(0, S("SHORTS_PER_MONTH", int))
+    from whatifs import allin as AI
     text = (f"Set Rs {fig:,} a month for AI and services: it buys the new voice on all {nl} long videos and {ns} Shorts, real sound on the clips and music on "
-            f"the Shorts. Already done to keep it down: music reused from a library, two old monthly agents off; Rs {fig:,} + GitHub's machines = your "
-            f"Rs {allin:,.0f} all-in. Until you tap, the present voice speaks (now Rs {now:,.0f}).")      # his phone: the first two sentences and what his silence does
+            f"the Shorts. {AI.month_sum(ai=fig)} Already done to keep it down: music reused from a library, two old monthly agents off. Until you tap, the present voice speaks (now Rs {now:,.0f}).")      # his phone: the first two sentences and what his silence does
     return NT.send("voice_budget", text, [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {now:,.0f}", "BUDGETSET KEEP")], tier="now",
                    default=f"Rs {now:,.0f} stays and the present voice speaks", expires_h=72, dedupe_key="voice_budget|" + iso())
 

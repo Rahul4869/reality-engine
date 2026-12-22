@@ -178,6 +178,8 @@ def test_hook_calls_never_make_a_tool_yield_four_long_and_twelve_shorts_fit_the_
     core.now_utc.__code__ = (lambda: _to_clock()).__code__                                                 # noqa: F821 - resolved in core's globals (as test_partb_to's clock)
     try:
         core._store = core.LocalStore(str(tmp_path / "shipped.json")); core._store.ensure_tabs(); core._settings_cache = None
+        from whatifs import publicdoor as PD
+        monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"), raising=False)                              # P1 (governor.long_kept): a month in which long videos may start
         M.setup(); monkeypatch.setattr(EL, "picked", lambda *a, **k: True); G._YMEMO.clear()            # a new Sheet as shipped (H2 and LH on), the new voice picked
         y, f = G.yields(when), G.month_fit(4, 12, now=when); L = {ln["key"]: ln for ln in CG.lines("long")}
         # MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117; this test pinned that the plan fits the shipped cap at Rs 99): no tool yields at the shipped cap, as

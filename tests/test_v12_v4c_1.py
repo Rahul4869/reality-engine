@@ -26,6 +26,8 @@ def _market(setting, monkeypatch, motion=False):
     """The cells as the code ships them (as tests/test_v12_money.py's market and tests/test_v12_motion.py's ladder) and four long videos left."""
     for k in list(OLD_CLIPS) + (list(OLD_MOTION) if motion else []): setting(k, core.DEFAULTS[k][0])
     setting("MONTH_CAP_OVERRIDES", ""); monkeypatch.setattr(G, "now_utc", lambda: DEC); monkeypatch.setattr(G, "episodes_left_this_month", lambda: 4)
+    from whatifs import publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"), raising=False)      # P1 (governor.long_kept): a month in which long videos may start
 
 
 def test_the_drawn_line_follows_the_arm(setting, monkeypatch):

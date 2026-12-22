@@ -39,7 +39,7 @@ def test_d_brief_names_the_count_and_the_two_surprises():
     assert "says the condition AND its answer" in d                                                                 # sentence 1
     assert 'carries "label": where the count stands' in d and "moving ONE way" in d                               # the counted spine, in the labels
     assert 'mark the first with "surprise": 1 and the later one with "surprise": 2' in d and '"surprise": "1 on' in d.split("JSON only:")[1]
-    assert "NEVER a question: no question mark" in d and FMT.SHORTS["D"]["scenes"] == (12, 20) and "12 to 20 SCENES" in d
+    assert "the first SPOKEN sentence is a statement, never a question" in d and FMT.SHORTS["D"]["scenes"] == (12, 20) and "12 to 20 SCENES" in d      # JOB 56: the title asks, the first sentence never does (was: the title NEVER a question)
     for k in ("A", "B", "C"): assert '"surprise"' not in FMT.short_brief(k), k
     # the count is judged where every scenes form's labels are judged (the writers' one fix carries it): a number in every label, never turning back
     sc = good("D"); assert AB.story_report(sc, "D")["problems"] == []

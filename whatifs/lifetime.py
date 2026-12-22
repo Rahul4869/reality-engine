@@ -13,6 +13,8 @@ DAILY_TO = 14                                     # to this age a video's daily 
 READS_TICK = 6                                    # videos read in one tick (two Analytics requests and two Sheet requests each), so no tick grows long; the rest at the next ticks
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
 LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
+STEP_TESTED, STEP_PASSED = 900, 1500              # JOB 56: a Short's public views at 48 hours - under 900 it did not get YouTube's full first test, from 1,500 it passed it
+STEP_WORDS = {1: "did not get the full first test", 2: "tested, not passed", 3: "passed"}
 
 def _js(v):
     try: return json.loads(v or "{}")
@@ -74,6 +76,21 @@ def verdict(days, covered, line, public=None):
     if not days and (public is None or public >= line): return "early", "Too early to say: YouTube gives no daily numbers for it yet"
     return "none", f"Never got a first push in its first {covered} days " + (f"(best day {best:,} views)" if days else f"({public:,} views in all)")
 
+def step(marks, days, covered, age, kind="short"):
+    """JOB 56: {step, views, from, words} of a Short read at 48 hours - 1 under STEP_TESTED, 2 from STEP_TESTED to under STEP_PASSED, 3 at STEP_PASSED or
+    more. `marks` = the row's own {"2": [age, views], ...}; `days` = [[day, views, ...]] (a day left out had none); `covered` = days processed; `age` = days
+    old. From the day-2 mark; when that mark was lost (the video is 3 days old or a later mark exists, and none was taken) from its daily views of days 0
+    and 1, said in its words; empty until the mark is ripe, and never guessed (a lost mark whose first two days are not both read stays empty)."""
+    out = {"step": "", "views": "", "from": "", "words": ""}
+    if kind != "short": return out
+    m = (marks or {}).get("2")
+    if m and m[1] is not None: v, frm = int(m[1]), "mark"
+    elif (age >= 3 or any(int(k) > 2 for k in (marks or {}))) and covered >= 2: v, frm = int(sum(d[1] for d in days or [] if 0 <= int(d[0]) <= 1)), "daily"
+    else: return out
+    n = 1 if v < STEP_TESTED else 2 if v < STEP_PASSED else 3
+    said = f"48 hours: step {n} of 3, {STEP_WORDS[n]} ({v:,} views" + ("; its 48-hour mark was missed, so this is from its daily views of days 0 and 1" if frm == "daily" else "") + ")"
+    return {"step": n, "views": v, "from": frm, "words": said}
+
 def _fold(rows):
     """[[day, number, ...]] with the days from FOLD_FROM on added up by week (each week under its first day)."""
     out = {}
@@ -94,6 +111,8 @@ def _read(row, marks, t, now, rows):
     covered = max(0, min(LAST, max([d[0] + 1 for d in table] + [age - BR.LATENCY_DAYS]))); table = [d for d in table if any(d[1:])]
     seen = marks[max(marks, key=int)][1] if marks else None
     state, words = verdict(table, covered, push_line(row.get("kind"), rows, y), seen)
+    s = step(marks, table, covered, (now - t).total_seconds() / 86400, row.get("kind"))      # JOB 56: the 48-hour step beside the verdict
+    if s["words"]: words = f"{words}. {s['words']}"
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")
     if src is not None: out["sources"] = json.dumps({k: shape([d for d in v if 0 <= d[0] < LAST]) for k, v in src.items()})
     return out
@@ -129,7 +148,8 @@ def life(ref):
     Pacific day it went public; in a closed row a line at day 28 or later is the week that starts there. `sources` keep YouTube's names (learning.SOURCES has the words)."""
     r = next((r for r in store().rows(TAB) if ref and str(ref) in (str(r.get("yt_id")), str(r.get("video_key")))), None)
     if r is None: return None
-    return {"yt_id": r["yt_id"], "video_key": r["video_key"], "kind": r["kind"], "published": r["published"], "state": r["state"], "verdict": r["verdict"], "closed": bool(r["closed"]),
+    t = parse_iso(r.get("published")); s = step(_js(r["marks"]), _js(r["days"] or "[]"), int(_n(r["covered"])), (now_utc() - t).total_seconds() / 86400 if t else 0, r["kind"])
+    return {"step": s["step"], "step_from": s["from"], "yt_id": r["yt_id"], "video_key": r["video_key"], "kind": r["kind"], "published": r["published"], "state": r["state"], "verdict": r["verdict"], "closed": bool(r["closed"]),
             "covered": int(_n(r["covered"])), "best": int(_n(r["best"])), "marks": {int(m): {"age_days": a, "views": v} for m, (a, v) in _js(r["marks"]).items()},
             "days": [{"day": i, "views": v, "engaged": e, "watched_pct": round(100 * w / v, 1) if v else 0.0, "shares": sh, "subs": su} for i, v, e, w, sh, su in _js(r["days"] or "[]")],
             "sources": {k: [{"day": i, "views": v, "engaged": e} for i, v, e in x] for k, x in _js(r["sources"]).items()}}

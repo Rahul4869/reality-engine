@@ -144,7 +144,7 @@ def story_report(sc, fmt):
     if not keys: p.append("no subject: the thing the title asks about is not named")
     else:
         if not keys & _content((sc or {}).get("title")): p.append(f"the title does not ask about the subject '{subj}'")
-        off = [str(i + 1) for i, b in enumerate(beats) if not keys & _content(b.get("picture"))]
+        off = [str(i + 1) for i, b in enumerate(beats) if not keys & _content(b.get("picture")) and not b.get("slate")]      # the desk, 22 Dec: a launch slate's first picture was judged with its title, in its own words - the code keeps it, so a rewrite could never mend it
         if off: p.append(f"scene(s) {', '.join(off[:6])} do not show the subject '{subj}': every scene follows from the title's question")
     labels = [str(b.get("label") or "").strip() for b in beats[1:]]
     if f.get("label") == "clock":
@@ -246,15 +246,17 @@ def story_issues(sc, fmt):
 def scene_picture(sc, b):
     """What a scene's made picture shows: the subject first (every scene follows from the title's question), then the scene's own picture."""
     subj = " ".join(str((sc or {}).get("subject") or "").split()); pic = " ".join(str(b.get("picture") or b.get("line") or "").split())
-    return pic if not subj or _content(subj) & _content(pic) else f"{subj}: {pic}"
+    return pic if not subj or b.get("slate") or _content(subj) & _content(pic) else f"{subj}: {pic}"      # a slate's judged picture is drawn in its own words
 
 
 def plan(sc, tl, fmt):
     """THE PICTURES OF A SCENES SHORT, by code from the script and the REAL voice timeline (no model, nothing paid): one picture a scene, a scene
     from the middle of the pause before its first sentence to the middle of the pause after its last (the first from 0.0); the first scene a paid
     clip of the hero model, then more paid clips spread over the scenes while their seconds fit SHORT_CLIP_S_MAX (the same clip seconds as a
-    Short of S1), every other scene a made picture moved by the camera library; the loop is the first clip played backwards for at most SHORT_LOOP_S."""
-    from whatifs import clips as CL, looks as LK
+    Short of S1), every other scene a made picture moved by the camera library; the loop is the first clip played backwards for at most SHORT_LOOP_S.
+    P1 (22 Dec 2026, SHORT_MOTION_ON): in form D EVERY row that starts before SHORT_OPEN_S is a paid clip (opening: a long scene there becomes two
+    pictures), whatever the budget - the money door asks again at the plan's own price - and the clips the share still pays are spread after them."""
+    from whatifs import clips as CL, governor as G, looks as LK
     from whatifs.org import shortseat as SEAT
     from whatifs.voice import parse_script
     f = FMT.SHORTS[fmt]; units = tl.get("units") or []; beats = beats_of(sc)
@@ -271,26 +273,32 @@ def plan(sc, tl, fmt):
     kind_s = LK.clip_s() if fmt == "D" else 0.0      # STAGE 1 D6: a form-D clip is its KIND's own seconds (cell SHORT_CLIP_KIND), never the clip market's
     back = kind_s or (float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S)
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
+    from whatifs import beat as BEAT
+    if BEAT.on(fmt): loop_at = BEAT.loop_start(edges[-1], loop_at, total)      # THE BEAT SHEET (22 Dec 2026): a last shot too short to be seen starts a little earlier
     rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at, i) for i in range(len(edges))]      # (start, end, its beat)
-    if kind_s and rows and rows[0][1] - rows[0][0] > kind_s * SEAT.STRETCH_MAX + 1e-6:      # JOB 30 E5: A CLIP IS NEVER SLOWED PAST STRETCH_MAX - a first line longer than its clip may cover takes a SECOND shot instead (the clip at its own speed, then a new picture of the same scene)
+    moving = bool(kind_s) and S("SHORT_MOTION_ON", bool); budget = max(0.0, G.d_clip_s() if fmt == "D" else G.short_clip_s_max())      # P1: form D buys its share of the month (governor.d_clip_s), every other form as before
+    upto = S("SHORT_OPEN_S", float) if moving else 0.0
+    if moving: rows = opening(rows, kind_s * SEAT.STRETCH_MAX, upto, G.open_pics(int(budget // kind_s)))
+    elif kind_s and rows and rows[0][1] - rows[0][0] > kind_s * SEAT.STRETCH_MAX + 1e-6:      # JOB 30 E5: A CLIP IS NEVER SLOWED PAST STRETCH_MAX - a first line longer than its clip may cover takes a SECOND shot instead (the clip at its own speed, then a new picture of the same scene)
         a0, e0, _ = rows[0]; cut = round(a0 + kind_s, 2); rows[:1] = [(a0, cut, 0), (cut, e0, 0)]
     def bought(i): return kind_s or (float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S)
     def covered(i): return not kind_s or rows[i][1] - rows[i][0] <= kind_s * SEAT.STRETCH_MAX + 1e-6      # D6: a clip of a fixed length is planned only where it covers its scene (played at most STRETCH_MAX slower); the first scene's is always paid
-    from whatifs import governor as G
-    paid, spent, budget, order = {0}, bought(0) if rows else 0.0, max(0.0, G.short_clip_s_max()), []      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds while the month's gap is bridged past its reserve; the first scene's clip is always paid
-    for m in range(2, len(rows) + 1):
+    first = [i for i, r in enumerate(rows) if i == 0 or r[0] < upto - 1e-6]; at0 = max(0, len(first) - 1)      # P1: the opening's rows (the first row alone with the switch off); the later clips are spread from its last one on
+    paid, spent, order = set(first) or {0}, sum(bought(i) for i in first), []      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds while the month's gap is bridged past its reserve; the first scene's clip is always paid
+    for m in range(2, len(rows) - at0 + 1):
         for j in range(m):
-            x = int(round(j * len(rows) / m))
-            if 0 < x < len(rows) and x not in order: order.append(x)
+            x = at0 + int(round(j * (len(rows) - at0) / m))
+            if at0 < x < len(rows) and x not in order: order.append(x)
     for x in order:
         if covered(x) and spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
-    shots, stills = [], 0
+    shots, stills = [], 0; dress = str((beats[0] if beats else {}).get("clothes") or "") if fmt == "D" else ""      # the desk, 22 Dec: a slate row's own clothes, on every shot that shows the man (looks._lead)
     for i, (a, e, bi) in enumerate(rows):
         if e - a < 0.05: continue
-        b = beats[bi]; second = bool(shots) and shots[-1]["beat"] == bi      # E5: the second shot of a first line - its own picture of the same scene
-        base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b) + (SECOND_SHOT if second else ""),
+        b = beats[bi]; nth = sum(1 for s in shots if s["beat"] == bi)      # E5: the second shot of a first line - its own picture of the same scene
+        base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b) + (MORE_SHOTS[min(nth, len(MORE_SHOTS) - 1)] if nth else ""),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
+        if dress and base["figure"]: base["clothes"] = dress
         if i in paid: n = kind_s or CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[stills % len(SEAT.STILL_MOVES)], buy=0, slow=1.0)); stills += 1
     if shots:
@@ -310,11 +318,36 @@ def plan(sc, tl, fmt):
             "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)},      # STAGE 1 D9: a form may name its own place (D)
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
             "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
+            **({"open": {"clips": len(first), "pictures": len(first), "target": OPEN_TARGET, "all": len(paid)}} if moving else {}),      # P1 (beat row 4): what the opening holds beside its target of five - a record, never a gate
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
                if f.get("ending") == "next_day" else {}), **kept_name(sc, f)}      # LOOK G19: the Short's own short name for its kept line (cell on only)
 
 
 SECOND_SHOT = ", seen closer and from another side"      # JOB 30 E5: what the second shot of a long first line adds to its scene's picture words
+MORE_SHOTS = ("", SECOND_SHOT, ", one detail of it filling the frame", ", seen from far away")      # P1: ... and the third and fourth picture of one opening scene
+OPEN_SCENE_S = 4.5               # P1 (P1_RULING, question 6): an opening scene longer than this is shown as two pictures
+OPEN_TARGET = 5                  # P1 (P1_RULING 2.3): the different pictures the best Shorts of the niche show in their first nine seconds - a target on the Short's row, never a gate
+OPEN_SHOT_MIN_S = 1.0            # P1: a picture of the opening is never cut shorter than this to reach a count
+
+def shows(shots, s):
+    """The number of the shot whose PICTURE shot `s` shows: a view's scene (`of`), and where a passed neighbour stands in for a picture that never passed
+    (shorts2._picture_road: `stands`), that neighbour. Two shots with one answer are one picture to a viewer."""
+    k = s.get("of") if s.get("src") == "same" else s.get("i")
+    return next((x["stands"] for x in shots if x.get("i") == k and x.get("stands") is not None), k)
+
+def opening(rows, cover, upto, pics):
+    """P1: the rows (start, end, beat) of a form-D plan with its opening cut into pictures - a scene that starts before `upto` and is longer than
+    OPEN_SCENE_S (or than one clip may cover) becomes two equal rows (more only where two clips cannot cover it); then the longest opening row is
+    halved until `pics` rows start before `upto`. Rows from `upto` on stay as they are."""
+    out = []
+    for a, e, b in rows:
+        n = max(2, math.ceil((e - a) / cover - 1e-6)) if a < upto - 1e-6 and e - a > min(OPEN_SCENE_S, cover) + 1e-6 else 1
+        cuts = [a] + [round(a + (e - a) * q / n, 2) for q in range(1, n)] + [e]; out += [(x, y, b) for x, y in zip(cuts, cuts[1:])]
+    while sum(1 for r in out if r[0] < upto - 1e-6) < pics:
+        can = [i for i, (a, e, _b) in enumerate(out) if (a + e) / 2 < upto - 1e-6 and (e - a) / 2 >= OPEN_SHOT_MIN_S]
+        if not can: break
+        i = max(can, key=lambda q: out[q][1] - out[q][0]); a, e, b = out[i]; mid = round((a + e) / 2, 2); out[i:i + 1] = [(a, mid, b), (mid, e, b)]
+    return out
 VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
 VIEW_ZOOM_MAX = 1.6
 
@@ -350,6 +383,8 @@ def paced(shots, fmt, total):
     """STAGE 1 D6: THE VIEWS OF A FORM WITH A PACE OF ITS OWN (its row's `pace`: form D). The scenes are cut into views (views) at a step taken from
     the top of the pace's median band down, a tenth of a second at a time, and the first plan that meets the pace's numbers (pace_report) is the
     plan; none does = the top step's plan, and the short gate says what is missing before any picture is paid (short_shape). Nothing is bought."""
+    from whatifs import beat as BEAT
+    if BEAT.on(fmt): return BEAT.paced(shots, fmt, total)      # THE BEAT SHEET (22 Dec 2026): the plan nearest the top Shorts' pace, not the first inside the judge's band
     lo, hi = FMT.pace(fmt)["median_s"]; first = None
     for k in range(int(round((hi - lo) * 10)) + 1):
         v = views(shots, step=round(hi - 0.1 * k, 2)); first = first or v
@@ -387,6 +422,10 @@ def pace_report(pl, fmt):
     from whatifs.org import shortseat as SEAT
     slow = max((float(s.get("slow") or 1.0) for s in shots if s.get("type") == "kling"), default=1.0)      # JOB 30 E5: a clip is never slowed past STRETCH_MAX (30%) - held here, before any picture is paid
     if slow > SEAT.STRETCH_MAX + 1e-3: p.append(f"a clip is played {(slow - 1) * 100:.0f}% slower than it was made (never more than {(SEAT.STRETCH_MAX - 1) * 100:.0f}%)")
+    if (pl or {}).get("open"):                                             # P1 (beat row 4, HARD): every shot before SHORT_OPEN_S is a moving clip, never under SHORT_OPEN_FLOOR of them - held here before any picture is paid; the target of five pictures is never read here
+        upto, least = S("SHORT_OPEN_S", float), max(1, S("SHORT_OPEN_FLOOR", int)); early = [s for s in shots if s.get("src") == "picture" and float(s["start"]) < upto - 1e-6]; n = sum(1 for s in early if s.get("type") == "kling")
+        p += [f"the shot at {float(s['start']):g} s is not a moving clip (every shot before {upto:g} s is one)" for s in early if s.get("type") != "kling"]
+        if n < least: p.append(f"the opening has {n} moving clip{'s' if n != 1 else ''} (at least {least})")
     return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p}
 
 
@@ -835,7 +874,10 @@ def ass(tl, path, pl, W, H):
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
     fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
+    from whatifs import beat as BEAT
+    early = BEAT.on(pl.get("format"))                              # THE BEAT SHEET (22 Dec 2026): the first spoken words stand on the very first frame
     for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
+        if early: a, early = 0.0, False
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
@@ -1183,7 +1225,10 @@ def scenes_report(path, pl, fmt):
     one) are the scenes the plan holds, and their count is inside the format's range. SOUND S1: `weakest` = the smallest jump of a cut found at a
     planned scene change (None without one), `floor` = CUT_MIN - how near the pictures come to the floor (reported, never a limit)."""
     sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
-    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part")]      # UPDATE 1 U17: a cut between two views of one scene is no new scene
+    own = [float(s["start"]) for s in sc]
+    first = {}                                                         # BATCH 2: where each scene of the shot list begins - only a LATER picture of the same scene is its second one; a picture of a scene the plan does not hold is a scene too many
+    for s in (pl or {}).get("shots") or []: first.setdefault(s.get("beat"), float(s["start"]))
+    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
     raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
     cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]

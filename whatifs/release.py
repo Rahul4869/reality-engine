@@ -1,6 +1,6 @@
 """The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, re, time
+import hashlib, json, os, re, time, uuid
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text
 
 TAB = "Release_Sheet"
@@ -16,6 +16,10 @@ QUEUED = "QUEUED"                                                               
 OPEN, RETRY = "OPEN", "RETRY"                                                      # up, a row still waits / the upload failed and is tried again
 DONE, FLAWED, FAILED = "DONE", "FLAWED", "FAILED"                                  # every row good / up, a row is bad / never went up
 FINAL = (DONE, FLAWED, FAILED, SKIPPED, OFF)
+SENDING = "SENDING"                                                                # ONE run is sending it now: its time and that run's mark stand in `note` (_stamp); every other run leaves the Short alone (_busy)
+SENDING_H, JOB_H = 1, 6                 # hours a SENDING record is left alone; older = its run died: the upload is looked for on the channel first (_look_for), only then sent again
+CLAIM_WAIT_S, CLAIM_LATE_S = 12, 8      # _claim: seconds between a run's mark and its reading back / the most its own reading and writing may take (always less than the wait)
+PRIVATE_LINE = "a private copy of this Short on Drive could not be cleared up: which one is in the Sheet's Run_Log"      # MEND 4: Actions' log is public, a Drive id is not for it
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
 PROMISE_FRAME_MS = 1000                 # the frame Instagram takes as the cover when no cover image could be handed over: the promise picture with its words
 POLL_S = 15                             # how often the upload job asks YouTube whether processing has finished
@@ -254,10 +258,14 @@ def _js(v, d):
 def records(sid=None):
     try: rs = store().rows(TAB)
     except Exception: return []
-    out = []
+    return _recs(rs, sid)
+
+def _recs(rs, sid=None):
+    out = []; seen = set()
     for r in rs:
-        if sid is not None and r.get("id") != sid: continue
-        r = dict(r); r["receipts"] = _js(r.get("receipts"), {}); out.append(r)
+        k = (r.get("id"), r.get("platform"))
+        if k in seen or (sid is not None and r.get("id") != sid): continue      # two runs may each have appended a first row: the FIRST is the record, the one `_save` writes
+        seen.add(k); r = dict(r); r["receipts"] = _js(r.get("receipts"), {}); out.append(r)
     return out
 
 def _save(sid, platform, now, **kw):
@@ -265,6 +273,72 @@ def _save(sid, platform, now, **kw):
     if not st.update_where(TAB, {"id": sid, "platform": platform}, kw):
         st.append(TAB, [dict({"ts": iso(now), "id": sid, "platform": platform, "kind": "short", "native_id": "", "state": "", "sha": "", "sent": "{}", "got": "{}",
                               "receipts": "{}", "tries": 0, "checked": "", "note": ""}, **kw)])
+
+# ------------------------------------------------------------------ the claim: ONE run sends a Short, never two at once (his Good in one job while a tick runs in another)
+_STAMP_RX = re.compile(r"being sent since (\S+) by run (\S+)$")
+
+def _stamp(mark): return f"being sent since {iso(now_utc())} by run {mark}"
+
+def _stamped(r):
+    """(time, mark) of a SENDING record; (None, "") when its note says neither."""
+    m = _STAMP_RX.match(str((r or {}).get("note") or "").strip())
+    return (parse_iso(m.group(1)), m.group(2)) if m else (None, "")
+
+def _busy(recs, now=None):
+    """Is a run sending one of these records right now (SENDING, its time under SENDING_H old)? `now` = the caller's, read when its job began: a record may be
+    up to JOB_H younger than it (the longest job) - that is a run at work too."""
+    t1 = now or now_utc(); ts = [_stamped(r)[0] for r in recs if r.get("state") == SENDING]
+    return any(t and -JOB_H * 3600 < (t1 - t).total_seconds() < SENDING_H * 3600 for t in ts)
+
+def _fresh(sid):
+    """{platform: record} of a Short as the Sheet holds it NOW, never this run's kept copy of the tab (the tick keeps one up to a minute): `header` reads
+    the whole tab from Google and `rows` serves that very reading. A read that fails raises: nothing is sent on a guess."""
+    st = store(); st.header(TAB)
+    return {r["platform"]: r for r in _recs(st.rows(TAB), sid)}
+
+def _out(r): return bool(str((r or {}).get("native_id") or "").strip())
+
+def _claim_wait():
+    if not FAKE: time.sleep(CLAIM_WAIT_S)
+
+def _ours(sid, platform, mark):
+    r = _fresh(sid).get(platform) or {}; return r.get("state") == SENDING and _stamped(r)[1] == mark
+
+def _claim(sid, digest, now):
+    """(mark, records): this run alone may send what is not out yet - SENDING is on record, with this run's mark, BEFORE the first upload. mark "" = nothing
+    is left to send; None = another run has it, so nothing is sent. Two runs can both read QUEUED before either writes: each writes its mark on the SAME
+    record, waits CLAIM_WAIT_S and reads it back; the last mark written stands and only its run goes on. A run whose own reading and writing took longer
+    than CLAIM_LATE_S may have written after the other had read back: it gives up. `records` = as they stood before the claim."""
+    t0 = time.monotonic(); have = _fresh(sid)
+    if _busy(have.values(), now): return None, have
+    todo = [p for p in PLATFORMS if not _out(have.get(p)) and (have.get(p) or {}).get("state") not in FINAL]
+    if not todo: return "", have
+    mark = f"{os.environ.get('GITHUB_RUN_ID') or 'here'}-{uuid.uuid4().hex[:8]}"
+    _save(sid, todo[0], now, state=SENDING, sha=digest, note=_stamp(mark)); late = time.monotonic() - t0 > CLAIM_LATE_S
+    _claim_wait()
+    if late or not _ours(sid, todo[0], mark): return None, have
+    for p in todo[1:]: _save(sid, p, now, state=SENDING, sha=digest, note=_stamp(mark))      # the winner alone writes them: no second row of a platform
+    return mark, have
+
+def _left_alone(sid, row):
+    log(f"Short {sid} is being sent by another run: left alone, nothing is sent twice", "WARN", sid)
+    return {"id": sid, "waiting": "it is being sent right now by another run of the pipeline, once", "states": {}, "yt_id": str(row.get("yt_id") or "")}
+
+def _look_for(row, rec, now):
+    """The run that was sending this Short died (its SENDING record is older than SENDING_H). BEFORE any rule is asked and anything is sent again its upload is
+    looked for: on the upload ledger (publish.orphan), then among the channel's own newest uploads by its title (publish.on_channel - a job cut off before
+    the ledger's row; that row is written now, with the file the dead run was sending). Found = adopted on its record; the pass then only finishes it. A
+    read that fails raises: nothing is sent this pass."""
+    from whatifs import publish as PUB
+    from whatifs.org import audience as AUD
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = PUB.orphan(said, kind="short", now=now)
+    if not vid:
+        vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0])
+        if vid: PUB._ledger_add(vid, "short", str(rec.get("sha") or ""), said, now)
+    if not vid: return
+    _adopted(sid, vid)
+    _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
+          sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
 
 def _short_row(sid):
     return next((r for r in store().rows("Specials") if r.get("id") == sid and r.get("kind") == "short"), None)
@@ -525,11 +599,11 @@ def _instagram(row, path, digest, cov, tx, rec, now):
         finally:
             for fid in opened:
                 try: PUB.drive_private(fid)                                      # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
-                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
                 if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(fid)
                 except Exception as e: gone = False
-                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"])
+                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
     got = PUB.ig_read(mid)
     want = {"reel": "REELS", "caption": cap, "ai": bool(S("META_AI_LABEL_ON", bool))}
     rc = compare("instagram", {"caption": cap}, got) if got else {"caption": [SENT, "the Reel could not be read back"]}
@@ -555,11 +629,11 @@ def _facebook(row, path, digest, cov, tx, rec, now):
         finally:
             for x in opened:
                 try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
-                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
                 if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(x)
                 except Exception as e: gone = False
-                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"])
+                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
     from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)          # T11 of job 26: the Reel's finish publishes it - the door again
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}
@@ -607,6 +681,13 @@ def _release(sid, path, cov, now):
     st = store(); row = _short_row(sid)
     if not row: raise RuntimeError(f"{sid} is not a standalone Short on record")
     if not str(row.get("made") or "").strip(): raise RuntimeError(f"{sid} was never made: there is nothing to release")
+    recs = _fresh(sid)
+    if _busy(recs.values(), now): return _left_alone(sid, row)
+    if (recs.get("youtube") or {}).get("state") == SENDING and not _out(recs["youtube"]):      # its run died: is it on the channel already?
+        try: _look_for(row, recs["youtube"], now)
+        except Exception as e:
+            log(f"Short {sid} waits: an earlier run died while sending it and YouTube could not be asked whether it went up ({scrub(e)[:160]})", "WARN", sid)
+            return {"id": sid, "waiting": "YouTube could not be asked whether an earlier try went up; it is asked again by itself", "states": {}, "yt_id": str(row.get("yt_id") or "")}
     if not any(str(r.get("native_id") or "").strip() for r in records(sid)):        # LIST D (D2): nothing of it is out yet - the release rule is asked NOW, by every path
         why = rule(sid)                                                    # (a Short already up somewhere went out under the rule: finishing it sends no new Short)
         if why: _refuse(sid, why, now, word=str(row.get("checks") or "").strip().lower().startswith(WORD)); return {"id": sid, "refused": why, "states": {}}
@@ -621,6 +702,7 @@ def _release(sid, path, cov, now):
     have = {r["platform"]: r for r in records(sid)}; states = {}
     try: path, digest = master(row, path)
     except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
+        if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)
         for p in PLATFORMS:
             rec = have.get(p) or {}
             if not str(rec.get("native_id") or "").strip() and rec.get("state") not in FINAL: _save(sid, p, now, state=RETRY, note=str(e)[:300])
@@ -628,6 +710,7 @@ def _release(sid, path, cov, now):
         log(f"Short {sid} waits: {e}", "WARN", sid)
         return {"id": sid, "waiting": "Google Drive could not be read; it is tried again by itself", "states": {p: (have.get(p) or {}).get("state") or RETRY for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     except Exception as e:                                                          # no master, or not THE master: nothing is sent anywhere, and it is on record
+        if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)
         for p in PLATFORMS:
             if not (have.get(p) or {}).get("native_id"): _save(sid, p, now, state=FAILED, note=f"no master to send: {scrub(e)[:200]}")
         st.update("Specials", "id", sid, {"status": "UPLOAD_FAILED (the master file could not be used)"})
@@ -636,8 +719,11 @@ def _release(sid, path, cov, now):
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
+    mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
+    if mark is None: return _left_alone(sid, row)
     for p in PLATFORMS:
         rec = have.get(p)
+        if mark and not _out(rec) and (rec or {}).get("state") not in FINAL and not _ours(sid, p, mark): return _left_alone(sid, row)      # another run took it over (this one hung for more than SENDING_H)
         states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
     was = str(row.get("yt_id") or "")
@@ -802,8 +888,8 @@ def report(sid, now=None):
         stt = r.get("state"); rc = r.get("receipts") or {}
         if stt == OFF and p != "youtube": parts.append(f"{NAMES[p]}: not connected"); continue          # Instagram and Facebook are optional; YouTube is the product
         if stt == SKIPPED and p != "youtube": parts.append(f"{NAMES[p]}: not sent ({str(r.get('note'))[:80]})"); continue
-        if stt in (FAILED, RETRY, SKIPPED, OFF, QUEUED):
-            bad.append(f"{NAMES[p]}: " + ("is up, but its release could not be finished" if r.get("native_id") else "never went up") + f" ({str(r.get('note'))[:100]})"); continue
+        if stt in (FAILED, RETRY, SKIPPED, OFF, QUEUED, SENDING):
+            bad.append(f"{NAMES[p]}: " + ("is up, but its release could not be finished" if r.get("native_id") else "is being sent" if stt == SENDING else "never went up") + f" ({str(r.get('note'))[:100]})"); continue
         miss = [k for k in rows_of(p) if k not in rc]
         wrong = [f"{k} {v[0]} ({v[1][:70]})" for k, v in rc.items() if v[0] in BAD + (WAITING,)]
         if miss: bad.append(f"{NAMES[p]}: no receipt for " + ", ".join(miss))
@@ -900,6 +986,7 @@ def approved(sid, kept_ok=False):
     when only judgements kept it - its record then carries "his word (...)", so a retry of its upload asks the same rule."""
     row = _short_row(sid)
     if not row: return f"{sid} not found"
+    if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)
@@ -937,7 +1024,8 @@ def settle(now=None):
         t0 = parse_iso(row.get("made"))
         if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
         try:
-            if any(r.get("state") in (QUEUED, RETRY) for r in recs.values()):
+            if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
+            if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)
                 if LA.uploads_open(): short(sid, now=now); done.append(sid)
             elif any(r.get("state") == OPEN for r in recs.values()):
                 y = recs.get("youtube") or {}; late = (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600

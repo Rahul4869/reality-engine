@@ -33,7 +33,7 @@ def run():
         if str(r.get("status")) != "READY": continue
         try: dj = json.loads(r.get("demand_json") or "{}")
         except Exception: dj = {}
-        if "search_score" in dj: continue
+        if "search_score" in dj or "search_at" in dj: continue      # searched already (the 21-day purge takes the score, not the date)
         q = str(r.get("headline") or r.get("premise") or "")[:90]
         try: views = _views_for(q)
         except Exception as e: log(f"demand check failed: {scrub(e)[:100]}", "WARN"); break

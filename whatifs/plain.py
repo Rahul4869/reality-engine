@@ -41,8 +41,9 @@ TABLE = {
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
-    "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000, all counted inside it", "Rs 20,000 a month in all", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
-    "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} counts USD 40 a month of Google's own lines from then on", FREE, "{default}"),      # ruling 9 (a)
+    "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000", "Rs 20,000 a month in all. {parts}", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
+    "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
+    "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
     "owed_money": (MONEY, "Money for the videos owed", "{labels} raises this month's money by that figure, from your dashboard", "the figure on the button, this month only", "{default}"),      # P1 follow-up of job 26: the owed-money card (whatifs/makeup.py)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
@@ -135,6 +136,7 @@ def words(row, now=None, **vals):
     lab = labels(row) or list((row.get("verbs") or {}).keys())
     v = {"video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
          "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
+         "parts": str(row.get("text") or "").partition(". ")[2],                       # MONEY SCREEN (his item 1014): the Rs 20,000 card's own parts, after its first sentence
          "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}

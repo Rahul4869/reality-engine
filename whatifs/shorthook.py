@@ -73,7 +73,7 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
                 new = rewrite(keep, ep, fmt, best)
                 if not new or new == _first(keep): continue
                 ch = _with_first(keep, new); was = set(SEAT.script_issues(keep, fmt, hist))
-                if [i for i in SEAT.script_issues(ch, fmt, hist) if i not in was]: continue      # the seat finds it worse: the line is not taken
+                if [i for i in FMT.rota_free(SEAT.script_issues(ch, fmt, hist)) if i not in was]: continue      # the seat finds it worse: the line is not taken - never for its kind of opening alone (the desk, 22 Dec)
                 s = score(ch, ep)
                 if s is not None and s > best: best, keep = s, ch
             except Exception as e:
@@ -102,14 +102,14 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
     from whatifs.manage import paused
     left = S2.time_left_min()
     if left is not None and left < S2.MAKE_MIN: return [("time", f"the job's time ran out before its voice: {left:.0f} minutes were left, {S2.MAKE_MIN} are needed; nothing paid")]
-    if paused(): return [("paused", "the engine was paused while it was written: nothing paid")]
+    if ep not in S2._TRIAL and paused(): return [("paused", "the engine was paused while it was written: nothing paid")]
     probes = [p for fid, stg, p, _w in CON.FEATURES if stg == "short" and fid in TEXT_ONLY]
     g = CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "last": list(hist or ()), "text_only": True}}, ep, write=False, only=probes)
     out = list(g["failed"]) if not g["ok"] else []
     from whatifs.org import shortseat as SEAT
     if SEAT.on() and S("CONTRACT_ON", bool) and CON.enabled("short_open"):            # the gate's own hook rule on the text, with T2's number in place of the voice's clock
-        o = SEAT.open_report(sc); hw = SEAT.hook_words(); p = list(o["problems"])
-        if o["hook"] and o["hook_words"] > hw: p.append(f"the hook has {o['hook_words']} words, more than the {hw} said inside {o['hook_by_s']:g} s at the guide's pace")
+        o = SEAT.open_report(sc); hw = SEAT.hook_words(); p = list(o["problems"])      # the desk, 22 Dec: a slate's judged sentence keeps the gate's own words limit (open_report) but not this estimate - the short gate measures it on the real voice
+        if o["hook"] and o["hook_words"] > hw and not FMT.slate_mark(sc): p.append(f"the hook has {o['hook_words']} words, more than the {hw} said inside {o['hook_by_s']:g} s at the guide's pace")
         if p: out.append(("short_open", "; ".join(p)[:380]))
     return out
 

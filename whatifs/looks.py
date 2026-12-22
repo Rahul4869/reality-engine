@@ -111,15 +111,29 @@ def _cut(text, most):
     if len(text) <= most: return text
     return text[:max(0, most) + 1].rsplit(" ", 1)[0].rstrip(" ,;:-") if most > 0 else ""
 
+def _stop(said):
+    """`said` ended as a sentence: a full stop behind it where it has none ('' stays '')."""
+    return said if not said or said.rstrip("\"')").endswith((".", "!", "?")) else said.rstrip(" ,;:-") + "."
+
+FIGURE_KEEPS = "the same face, hair and build, "      # the figure's sentence (looks.json) up to here is the man himself; what follows is his fixed clothes
+
+def figure_words(shot):
+    """The figure's sentence for this shot: the sample card's, word for word - or, where the shot brings clothes of its own (a launch slate row's:
+    shortab.plan), the same man in THOSE clothes: they replace the fixed ones, his face, hair and build stay the sheet's."""
+    fig = card()["figure"]; own = plain((shot or {}).get("clothes")).rstrip(".")
+    return fig.split(FIGURE_KEEPS)[0] + FIGURE_KEEPS + "wearing " + own + " - these clothes, never those of the reference sheet." if own else fig
+
 def _lead(shot):
-    c = card(); return c["looks"][look()] + " " + (c["figure"] if shows_figure(shot) else c["nobody"])
+    c = card(); return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
 
 def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
     sellers' limit, the shot's words giving way to `tail` (a first picture's light words, a mend's words) down to SHOT_LEAST characters."""
     lead = _lead(shot); tail = plain(tail)
-    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 1 if tail else 0)
-    return _cut(lead + " " + _cut(plain(shot.get("picture")), max(SHOT_LEAST, room)) + (" " + tail if tail else ""), SK.TEXT_MOST)
+    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 2 if tail else 0)
+    said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room))
+    if tail: said = _stop(said)      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
+    return _cut(" ".join(x for x in (lead, said, tail) if x), SK.TEXT_MOST)
 
 MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026): the mean of the 14 measured sample_pic_google rows of the sample runs SMP50242251003 and SMP50246249182 (his Cost_Log, 18 Dec 2026: Rs 69.69 at Rs 99 a dollar, Rs 4.51 to 5.44 each); the maker's bound stays 0.06
 
@@ -147,10 +161,10 @@ def clip_s():
     return float(SL.SECONDS[_clip_row()])
 
 def clip_count():
-    """STAGE 1 D2: the clips one form-D Short is counted with before its plan exists - the clip seconds a Short may buy (governor.short_clip_s_max)
+    """STAGE 1 D2: the clips one form-D Short is counted with before its plan exists - the clip seconds a Short may buy (governor.d_clip_s: P1's share)
     in clips of the kind's own seconds, at least one (as shortseat.clip_count counts the hero model's)."""
     from whatifs import governor as G
-    return max(1, int(float(G.short_clip_s_max()) // clip_s()))
+    return max(1, int(float(G.d_clip_s()) // clip_s()))
 
 def sheet(wd):
     """The figure's sheet as a picture file in the Short's folder (cell SHORT_SHEET_FILE: a file, or 'drive:<its Drive id>'), read BEFORE any
@@ -277,8 +291,17 @@ def buyer(shot, sheet_path):
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
         more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
         return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+    still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 
+
+CLIP_BEGUN = "The movement has already begun in the first frame. The camera holds still."      # P1 part C: how every form-D clip is asked - the thing moves, never the camera (the sample clips of 18 Dec 2026 were bought so)
+
+def clip_words(shot):
+    """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - its movement already begun, the camera still, then what its picture shows (as a
+    sentence of its own) and what must not happen."""
+    from whatifs import anim as ANIM
+    return " ".join(x for x in (CLIP_BEGUN, _stop(plain((shot or {}).get("picture"))), ANIM.AVOID + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture

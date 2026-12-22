@@ -193,7 +193,7 @@ def test_the_winner_decision_is_the_same_with_and_without_the_life_reading(monke
 # ------------------------------------------------------------------ where he reads it
 def test_his_dashboard_says_each_videos_verdict_in_plain_words(monkeypatch, tmp_path):
     _youtube(monkeypatch, daily={"yt_S1": [30, 41, 6]}); now = core.now_utc(); _post("S1", 12, now=now); _post("S2", 0.1, now=now); LIFE.tick(now)
-    vids = DS._videos(); assert {r["id"]: r["life"] for r in vids["recent"]} == {"S1": "Never got a first push in its first 9 days (best day 41 views)", "S2": "Too early to say"}
+    vids = DS._videos(); assert {r["id"]: r["life"] for r in vids["recent"]} == {"S1": "Never got a first push in its first 9 days (best day 41 views). 48 hours: step 1 of 3, did not get the full first test (71 views; its 48-hour mark was missed, so this is from its daily views of days 0 and 1)", "S2": "Too early to say"}      # JOB 56: the 48-hour step beside the verdict; S1 came before any mark, so from days 0 and 1 (30 + 41)
     assert DS.unsourced({"videos": vids}) == []
     if not shutil.which("node"): pytest.skip("node not installed")
     p = tmp_path / "snap.json"; p.write_text(json.dumps({"videos": json.loads(json.dumps(vids, default=str))}), encoding="utf-8")

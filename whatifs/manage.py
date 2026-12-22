@@ -458,6 +458,11 @@ def tick():
             try:                                                       # T28 of job 26: the duties' clocks in a pause too: a duty whose cells changed closes by code
                 from whatifs.org import duties as DUT28; DUT28.sweep()
             except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
+            try:                                                       # MONEY SCREEN A (the desk, 22 Dec): last month's figures stay true in a pause. Only while this month's rollover is done: a paused
+                from whatifs import governor as GVR                    # January writes nothing over December's close, so the first unpaused tick's rollover_month still reads December (it runs once, then, not here)
+                if str(S("BREAKOUT_FUND_MONTH") or "") == now_utc().strftime("%Y-%m"): GVR.record_month_close()
+            except Exception as x: log(f"month records skipped: {scrub(x)}", "WARN")
+            money_screen_fresh()
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -619,6 +624,7 @@ def tick():
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
@@ -1001,6 +1007,8 @@ def learn():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
+    except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
@@ -1011,6 +1019,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
+    except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1049,7 +1059,7 @@ def learn():
         from whatifs import allin as AI; AI.card()
     except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
     try:                                                         # ruling 9 (a): his Google credit's claim card, once, from January
-        from whatifs.org import finance as FIN9; FIN9.google_card()
+        from whatifs.org import finance as FIN9; FIN9.google_card(); FIN9.google_proof_card()      # P1 B: ... and whether Google's own bill shows it, a month
     except Exception as x: log(f"the Google credit card was not sent: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
@@ -1347,6 +1357,21 @@ def v12v2c_upgrade(st):
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
     return done
 
+# THE BEAT SHEET (22 Dec 2026, the desk): the first sentence of a Short says the condition AND its answer - about ten words, over by second 3.6 (none of the six top Shorts
+# watched ended it by 3). Moved once, only where the cell still holds the old default (a value the owner typed is never touched).
+BEAT_FLIPS = (("SHORT_HOOK_BY_S", "3", "3.6"), ("SHORT_HOOK_WORDS_AIM", "8", "10"))
+
+def beat_upgrade(st):
+    """ONE time: a Short's first sentence may end at 3.6 s of the voice (3 before) and its writer is told about ten words (8 before), where the cell still holds the old default."""
+    if str(S("BEAT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in BEAT_FLIPS if have.get(k) in (old, old + ".0")]
+    for k, old, new in BEAT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("BEAT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("THE BEAT SHEET: the first sentence of a Short may now end at 3.6 s of the voice (was 3) and its writer is told about ten words (was 8), as the top Shorts of the niche speak it: " + ", ".join(done))
+    return done
+
 CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
 CLIPPRICE_OLD = {"480p": 0.02, "768p": 0.02, "1080p": 0.06, "2k": 0.06}
 CLIPPRICE_NEW = {"480p": 0.02, "768p": 0.035, "1080p": 0.075, "2k": 0.075}      # fal's page, read by the desk on 17 Dec 2026
@@ -1393,6 +1418,21 @@ def ladderprice_upgrade(st):
     set_setting("LADDERPRICE_FLIPS_DONE", iso() + " " + (",".join(done[:1]) or "none"))
     if done: log(f"JOB 30 E5: the living rung of {CLIPPRICE_ID} is priced at fal's true price (USD {LADDER_LIVING_NEW:g} a 5 s clip, was {LADDER_LIVING_OLD:g})")
     return done[:1]
+
+JOB56_FLIPS = (("COLD_VIEWS_48H", "100", "900"), ("WINNER_FLOOR_VIEWS", "1000", "1500"))      # (cell, old default, new default)
+
+def job56_upgrade(st):
+    """JOB 56 (22 Dec 2026), ONE time, the way v12v2c_upgrade moves a default: his live COLD_VIEWS_48H 100 -> 900 (under it a Short did not get YouTube's full
+    first test) and WINNER_FLOOR_VIEWS 1000 -> 1500 (no paid follow-up on a Short that did not pass it), each only where the cell still holds the old default.
+    A figure he typed is left as it is. Stamped (JOB56_FLIPS_DONE); never runs twice."""
+    if str(S("JOB56_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in JOB56_FLIPS if have.get(k) == old]
+    for k, old, new in JOB56_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
 USDINR_NEW = "117"           # core.DEFAULTS["USD_INR"]: Rs 99 times 1.18, India's GST on a foreign online service (the desk, 18 Dec 2026)
@@ -1570,6 +1610,28 @@ def update1_move(st):
     kept = [f"{k}={have[k]}" for k in UPDATE1_CELLS + tuple(k for k, _o in UPDATE1_FLIPS) if k in have and k not in done]
     set_setting("UPDATE1_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; kept " + ",".join(kept) if kept else ""))
     if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+    return done
+
+DEC_BILL = {"m": "2026-12", "usd": 26.93, "at": "2026-12-22T05:34:11Z"}      # what GitHub's own bill charged for Actions in December, read by the build on that minute (the jobs' tokens may not read it); USD 0.00 a day since the code is public
+
+def money_screen_fresh():
+    """MONEY SCREEN (his item 1014): each tick, paused or not, before the dashboard's snapshot - the one-time move, then his open Rs 20,000 card is kept to
+    today's words and figures. Never raises."""
+    try:
+        money_screen_move(store())
+        from whatifs import allin as AI; AI.fresh()
+    except Exception as x: log(f"MONEY SCREEN step skipped: {scrub(x)}", "WARN")
+
+def money_screen_move(st):
+    """ONE time (MONEY SCREEN, his item 1014; its own done cell MONEY_SCREEN_DONE), paused or not: OWN_PLANS_INR reaches his Sheet as a row of its own,
+    so he can change or end the plan he buys himself, and December's own GitHub bill replaces the count (which priced the public code's free minutes in
+    full). A row he already has is never overwritten; no money cell is touched. The roles' rule row "Money: Rs 20,000 a month" moves by itself in the
+    daily job (palace.ensure_seed). Returns the cells written."""
+    if str(S("MONEY_SCREEN_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    if "OWN_PLANS_INR" not in have: set_setting("OWN_PLANS_INR", DEFAULTS["OWN_PLANS_INR"][0]); done.append("OWN_PLANS_INR")
+    if now_utc().strftime("%Y-%m") == DEC_BILL["m"] and not have.get("GITHUB_BILL"): set_setting("GITHUB_BILL", json.dumps(DEC_BILL)); done.append("GITHUB_BILL")
+    set_setting("MONEY_SCREEN_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 
 UPDATE1_FLIPS = UPDATE1_FLIPS + (("ELEVEN_MONTH_USD", ("6", "6.0")),)      # THE ONE PR V1 (13 Dec): the month's ElevenLabs stop 6 -> 10 on a Sheet still at 6 (a re-take counted on every narration: USD 7.36 to 9.36 a month)
@@ -2291,15 +2353,19 @@ def money_check():
         from whatifs import costguard as CG
         CG.spend_monitor(); CG.weekly_deviation_mail()
     except Exception as x: log(f"cost monitor skipped: {scrub(x)}", "WARN")
+    from whatifs.dash import _balance_rows                       # MONEY SCREEN C2: the mail speaks of a service exactly when his page's row says LOW or EMPTY (dash.balance_word)
+    try: word = {b["id"]: b["state"] for b in _balance_rows()}
+    except Exception as x: word = {}; log(f"the balances could not be read for the top-up reminder: {scrub(x)[:120]}", "WARN")
+    low = lambda k: word.get(k) in ("LOW", "EMPTY")
     try:                                                         # v8.10: prepaid Gemini credit (TTS + writing + checks) and the monthly headroom view
         left = G.gemini_left_usd()
-        if left is not None and left < S("GEMINI_LOW_USD", float):
+        if low("google"):
             due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
                         "If it runs out, the narration uses the free stand-in voice and the checks move to Claude."))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
-            NT.mail("headroom", "Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:.0f} of Rs {h['cap_inr']:.0f}; a full video costs about Rs {h['per_video_inr']:.0f} "
+            NT.mail("headroom", "Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:,.0f} of Rs {h['cap_inr']:,.0f} this month for AI and services; a full video costs about Rs {h['per_video_inr']:.0f} "
                       f"(TTS and thinking included).</p><p>{prop}</p>")
     except Exception as x: log(f"headroom / Gemini credit check skipped: {scrub(x)}", "WARN")
     if S("GREENLIGHT_TIERS_ON", bool):                           # v9: report only - measured savings vs the estimate over the last videos
@@ -2312,8 +2378,8 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = G.runway_days(prov)
-        if days <= S("REFILL_WARN_DAYS", int):
+        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
+        if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; the writing moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
@@ -2390,6 +2456,8 @@ def setup():
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
+    except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
@@ -2400,6 +2468,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
+    except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

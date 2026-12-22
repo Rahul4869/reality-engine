@@ -318,10 +318,12 @@ def held_run(kind, ep):
 def _logged(r, note):
     return dict(verdict(r), session=str(r.get("session_id") or ""), sha=str(r.get("sha") or ""), row=r, fix=str(r.get("fix") or ""), view=str(r.get("view") or ""), notes=[note])
 
-def run(brief, ep, master, out, kind, fixed=""):
+def run(brief, ep, master, out, kind, fixed="", again=False):
     """D13's `look` run (the shape of floor.run): the log first, outside any try - a pass is never asked again; the newest fail stands when it was judged
     after its fix or when no fix is given (the caller fixes, then calls again with `fixed`); LOOK_MAX_VOID void sessions are the last. Then ONE try (any
-    exception = a void result): the month's cap, the kit, the film's pictures, the rejected video's, one session."""
+    exception = a void result): the month's cap, the kit, the film's pictures, the rejected video's, one session.
+    JOB 54 item 1: again=True = a LATER look of a made Short kept only because a look could not run (shorts2.relook, which bounds it: RELOOK_TRIES
+    tries, RELOOK_GAP_H apart, each through the money door) - it is asked again however many sessions were void; LOOK_MAX_VOID binds the making only."""
     from whatifs.org.runner import Out
     from whatifs.org import memos as MEM
     now = now_utc()
@@ -342,7 +344,7 @@ def run(brief, ep, master, out, kind, fixed=""):
                 return Out(output=res, memo_actions=acts, measures=m_run(res))
             break
     voids = [r for r in mine if verdict(r)["status"] == "void"]
-    if len(voids) >= S("LOOK_MAX_VOID", int):
+    if not again and len(voids) >= S("LOOK_MAX_VOID", int):              # JOB 54 item 1: a later look (relook) is not set aside by the voids of the making
         res = _logged(voids[-1], f"{len(voids)} sessions could not judge this film")
         res["why"] = res["why"] + " (not judged again)"
         return Out(output=res, memo_actions=acts, measures=m_run(res))

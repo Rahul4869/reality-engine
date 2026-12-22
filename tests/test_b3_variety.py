@@ -4,17 +4,24 @@ picks turn too: the kind of opening asked for (shorts2.hook_for), the outcome (f
 import datetime as dt
 import json
 import re
+import pytest
 from whatifs import contract as CON, core, fakes as FK, formats as FMT, shorthook as SHH, shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
 NOW = dt.datetime(2026, 12, 21, 6, 0, tzinfo=dt.timezone.utc)
-FIVE = ("if_flip", "if_command", "when", "number", "this_here")
+KINDS = ("if_flip", "if_command", "when", "number")      # the writing ruling, 22 Dec (pin moved BY DESIGN, was five): "this_here" is out
 DAYS, MINUTES = ("Day 1", "Day 3", "Day 9"), ("1 minute", "4 minutes", "9 minutes")
+
+
+@pytest.fixture(autouse=True)
+def _no_slate(monkeypatch, tmp_path):
+    """The desk, 22 Dec: the launch slate ships five rows and goes before the bank; these tests read the bank's order."""
+    (tmp_path / "slate.json").write_text("[]", encoding="utf-8"); monkeypatch.setattr(SH, "SLATE_PATH", str(tmp_path / "slate.json"))
 
 
 def sc(line, stake="home", labels=DAYS, last="The kettle is still warm."):
     """A small form-D script: what the variety check reads of it (the first line, the stake, the labels, the last line)."""
-    return {"title": "Your House", "beats": [{"role": "condition", "line": line, "picture": "p", "stake": stake}]
+    return {"title": "What If Your House Moved?", "beats": [{"role": "condition", "line": line, "picture": "p", "stake": stake}]
             + [{"role": "count", "line": f"Step {i} is here.", "picture": "p", "label": x} for i, x in enumerate(labels)]
             + [{"role": "ending", "line": last, "picture": "p", "label": labels[-1]}]}
 
@@ -45,12 +52,12 @@ def test_the_count_is_read_from_its_labels():
 
 
 # ------------------------------------------------------------------ the brief
-def test_d_has_five_openings_and_the_brief_names_the_one_drawn():
-    assert FMT.short_hooks("D") == FIVE and all(FMT.SHORT_OPENINGS[k] for k in FIVE)
-    for k in FIVE:
+def test_d_has_four_openings_and_the_brief_names_the_one_drawn():
+    assert FMT.short_hooks("D") == KINDS and all(FMT.SHORT_OPENINGS[k] for k in KINDS)
+    for k in KINDS:
         b = FMT.short_brief("D", k)
         assert f"HOOK ARCHETYPE (for the first sentence): {k} - {FMT.SHORT_OPENINGS[k]}" in b and "may come later in the sentence" in FMT.SHORT_OPENINGS[k]
-    assert "IF THIS" not in b and "in at most six words" in b and "NEVER a question: no question mark" in b and "says the condition AND its answer" in b      # the top line is no longer one fixed frame
+    assert "IF THIS" not in b and "in at most six words" in b and "What if ...?" in b and "says the condition AND its answer" in b      # JOB 56: the title is the what-if question (was "NEVER a question"). The top line is no longer one fixed frame
 
 
 def test_the_brief_asks_for_a_stake_and_a_count_the_last_shorts_did_not_have():
@@ -146,7 +153,7 @@ def test_turns_is_written_and_carried_on_a_second_try():
     rec = {}; SHH.before_spend(s, "D", "SV1", [], rec, {"turns": ""}); assert rec["turns"] == "stake=home;count=minutes"
     rec = {}; SHH.before_spend(s, "A", "SV1", [], rec); assert "turns" not in rec
     rec = {}; assert SHH.before_spend("no script", "D", "SV1", [], rec) == "no script" and rec == {}                                # never raises
-    assert core.TABS["Specials"][-1] == "turns" and core.TABS["Specials"][-2] == "steps"
+    assert core.TABS["Specials"][-2] == "turns" and core.TABS["Specials"][-3] == "steps"      # JOB 57 (pin moved BY DESIGN, was [-1] and [-2]): + slate at the end, after turns
 
 
 # ------------------------------------------------------------------ the picks turn
@@ -156,15 +163,15 @@ def test_outcomes_never_twice_running():
     assert not [i for i in range(29) if got[i] == got[i + 1]] and set(got) == set(FMT.OUTCOMES), got
 
 
-def test_the_opening_asked_for_is_none_the_last_two_shorts_said_and_the_five_take_equal_turns():
-    LINE = {"if_flip": "If x, your y.", "if_command": "If x, run.", "when": "When x, y.", "number": "For one day, x.", "this_here": "This x is y."}
+def test_the_opening_asked_for_is_none_the_last_two_shorts_said_and_the_four_take_equal_turns():
+    LINE = {"if_flip": "If x, your y.", "if_command": "If x, run.", "when": "When x, y.", "number": "For one day, x."}
     hist, got = [], []
     for i in range(500):
         k = SH.hook_for("D", hist, f"SV{i}")["level"]; got.append(k)
         assert k not in [FMT.opening_of(h["script"]) for h in hist[:2]], (i, k)
-        said = FIVE[(FIVE.index(k) + 1) % 5] if i % 4 == 3 else k                                                                 # one writer in four does not do what it was asked
+        said = KINDS[(KINDS.index(k) + 1) % 4] if i % 4 == 3 else k                                                                 # one writer in four does not do what it was asked
         hist.insert(0, {"id": f"SV{i}", "format": "D", "hook": k, "script": LINE[said]})
-    assert all(70 <= got.count(k) <= 130 for k in FIVE), {k: got.count(k) for k in FIVE}
+    assert all(95 <= got.count(k) <= 155 for k in KINDS), {k: got.count(k) for k in KINDS}
 
 
 def test_fresh_scene_moves_only_the_top_five(setting):
