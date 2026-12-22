@@ -1691,7 +1691,7 @@ def _first_light(img):
 def first_floor(first):
     """STAGE 1B J3 (DUET/F12_JUDGE_SIDE_19DEC.md gap 3): the grey frame 1's PICTURE must reach before its clip is bought - the higher of the Short's own
     floor (SHORT_FIRST_LUMA_MIN) and the film judge's free gate on the finished frame 1 (filmjudge.GATES["frame0_light"], read, never copied), plus
-    SEAT.FIRST_MARGIN (the measured drift of up to 1.4 grey from the picture to the file). Before: 70 + 3 = 73 passed a picture the judge then failed at 75."""
+    SEAT.FIRST_MARGIN (the measured drift from the picture to the first frame of its clip). Before: 70 + 3 = 73 passed a picture the judge then failed at 75."""
     from whatifs import filmjudge as FJ
     return max(float(first["luma_min"]), float(FJ.GATES["frame0_light"][0] or 0)) + SEAT.FIRST_MARGIN
 
