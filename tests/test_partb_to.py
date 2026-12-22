@@ -239,7 +239,7 @@ def test_to3_every_month_of_a_year_makes_its_12_never_by_a_burst_and_the_push_en
     core.set_setting("PUSH_ON", "TRUE"); core.set_setting("PUSH_UNTIL", "2027-01-31")
     times = _walk(clock, dt.datetime(2026, 12, 12, 0, 7, tzinfo=UTC), dt.datetime(2028, 1, 1, tzinfo=UTC), step_min=60)
     made = _by_month(times); from whatifs import push as PU; w = PU.week_rate(dt.datetime(2027, 1, 15, tzinfo=UTC))      # P4: January's dated rate (6)
-    assert made["2027-01"] == -(-w * 31 // 7), made                                                             # the push's month: its rate over 31 days
+    assert made["2027-01"] == PU.JAN_LOW == 23 and w == 6, made                                                  # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was its rate over 31 days, ceil(6 x 31 / 7) = 27
     assert all(made[f"2027-{m:02d}"] == 12 for m in range(2, 13)), made                                         # every month after the push: its 12, February first
     after = [t for t in times if t >= dt.datetime(2027, 2, 1, tzinfo=UTC)]
     gaps = [(b - a).total_seconds() / 3600 for a, b in zip(after, after[1:])]
@@ -313,9 +313,9 @@ def test_to6_a_short_whose_record_lost_its_pass_is_not_posted_by_silence(ready):
 
 def test_to6_the_first_three_shorts_wait_72_hours_for_his_eye(ready):
     sid, n, card = ready("SHTO603", first_n="3")
-    assert len(card) == 1 and "If you do nothing for 72 hours" in card[0]["text"], card
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert n == NONE and _sp(sid)["status"] == "AWAITING_APPROVAL"
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=73)); assert n == ONE and _sp(sid)["status"] == "POSTED" and _release_rows(sid) == [("release_sheet", "PASS")]
+    assert len(card) == 1 and "If you do nothing for 24 hours" in card[0]["text"], card      # JOB 54 item 2: the first ones wait SHORT_EYE_WAIT_H like the rest (was 72 hours)
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=23)); assert n == NONE and _sp(sid)["status"] == "AWAITING_APPROVAL"
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert n == ONE and _sp(sid)["status"] == "POSTED" and _release_rows(sid) == [("release_sheet", "PASS")]
 
 def test_to6_dont_publish_posts_nothing_anywhere_and_the_month_makes_its_count_without_it(ready, setting):
     from whatifs import release as REL, specials as SP, shorts2 as SH, makeup as MU

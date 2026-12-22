@@ -16,6 +16,11 @@ on:
         required: false
         default: "false"
         type: string
+      rehearse:                         # THE TRIAL SHORT (his item 1021): kind short only, by hand only - no schedule, tick or repair sets it (tests/test_rehearse_22dec.py)
+        description: "kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused"
+        required: false
+        default: "false"
+        type: string
 permissions:
   contents: read
 jobs:
@@ -46,6 +51,7 @@ jobs:
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
       SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
+      SPECIAL_REHEARSE: ${{ inputs.rehearse }}
     outputs:
       due: ${{ steps.check.outputs.due }}
     steps:
@@ -91,6 +97,7 @@ jobs:
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
       SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
+      SPECIAL_REHEARSE: ${{ inputs.rehearse }}
     steps:
       - name: The job's clock (REVIEW1 S2 - no picture of a Short is bought that the 60-minute limit would cut off)
         run: echo "SHORT_T0=$(date +%s)" >> "$GITHUB_ENV"
@@ -128,7 +135,8 @@ jobs:
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: |
-          if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
+          if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind short --rehearse
+          elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
           elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
       - name: A Short whose code crashed makes this job red (desk I1 - its row says FAILED and the maker ends quietly; the Repair Bot hears only a red job)
         if: hashFiles('last_error.txt') != ''

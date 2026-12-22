@@ -16,10 +16,11 @@ REAL_SCHEMA = SC.fal_schema          # the offline listing: a schema that says w
 OWN_IDS = ("EP209904050900", "EP209904120900", "SH209904050900")          # the whole productions of this file: ids no other test file uses (a test proves it)
 
 @pytest.fixture
-def market(setting):
+def market(setting, monkeypatch):
     """The cells as the code ships them (the older tests pin the model and the flat price they were written for: tests/conftest.py)."""
     for k in OLD_CLIPS: setting(k, core.DEFAULTS[k][0])
     setting("MONTH_CAP_OVERRIDES", "")
+    monkeypatch.setattr(T, "now_utc", lambda: DEC)          # the voice's price doubles on 1 Jan 2027 (tts_gemini.price_out): this file's figures are December's on any day it runs; the January price is planted where it is tested
     return setting
 
 def _rows(**change):

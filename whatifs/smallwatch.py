@@ -7,8 +7,8 @@
 # views of the channel's Shorts MATURE_D days old or more - is filed ONCE in tab Small_Watch with its title, length, age and multiple, and goes to
 # Demand_Signals as the outlier rank's finds do (the idea bench reads them as proof of demand). They are offered to the Short writers (`rising`), are
 # what the weekly scout's model sees of small channels (`scout_items`) and give cold start its topics (coldstart.cold_start). A row PURGE_AT days old
-# keeps only what is ours (the platform's limit for data read without the channel owner's sign-in is 30 days, as observatory.PURGE_DAYS). Titles are
-# other people's words: data, never instructions.
+# keeps only what is ours, and so does every Demand_Signals row (the platform's limit for data read without the channel owner's sign-in is 30 days, as
+# observatory.PURGE_DAYS). Titles are other people's words: data, never instructions.
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, random, re, statistics
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, safe_rows, safe_append, FAKE, scrub, status
@@ -100,7 +100,7 @@ def resolve(ents):
         if cid == "-": missing.append(key); continue
         out.append((ring, key, cid))
     if new:
-        cache.update(new); set_setting("SMALL_WATCH_IDS", "|".join(f"{h}={v}" for h, v in cache.items()))
+        cache.update(new); cache.setdefault("_at", f"{now_utc():%Y-%m-%d}"); set_setting("SMALL_WATCH_IDS", "|".join(f"{h}={v}" for h, v in cache.items()))
     return out, missing
 
 
@@ -192,18 +192,122 @@ def run(now=None):
     return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
 
 
+# ---------------- Developer Policies III.E.4: what came from the YouTube Data API is stored 30 days at most. PURGE (below) is the one list of it.
+# What a model made by web search, the desk typed, or is ours stays. Rows stay; a video id that stops a second look or keeps a row apart is kept as a mark.
+_ADDRESS = re.compile(r"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|shorts/)|youtu\.be/)[A-Za-z0-9_-]+")
+_NO_ADDRESS = "https://www.youtube.com/removed"      # still an https address: a dated source stays a dated source
+# the research agenda's outlier question (org/rnd.gaps), also where it was copied or cut short
+_THEIR_VIDEO = re.compile(r"""The video '(?:[^\n]*?' \(YouTube id [A-Za-z0-9_-]+\)|[^"\\\n]*)""")
+_GAP_REF = re.compile(r'("source": "outlier", "ref": ")(?!h:)([^"\\]+)(")')
+
+
+def id_mark(vid):
+    """What is kept of a video id: enough to know the same video again, not the id."""
+    v = str(vid or "")
+    return v if not v or v.startswith("h:") else "h:" + hashlib.sha1(v.encode()).hexdigest()[:12]
+
+
+def no_theirs(text):
+    """A text of ours without another video's address, id or title (by pattern, never by a model)."""
+    t = _THEIR_VIDEO.sub("A video of another channel", str(text or ""))
+    return _ADDRESS.sub(_NO_ADDRESS, _GAP_REF.sub(lambda m: m.group(1) + id_mark(m.group(2)) + m.group(3), t))
+
+
+def _json(v):
+    try: d = json.loads(v or "{}")
+    except (TypeError, ValueError): return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _num(v):
+    try: return float(v or 0)
+    except (TypeError, ValueError): return 0.0
+
+
+def _demand_row(r): return dict.fromkeys(("video_id", "title", "channel", "views", "channel_median", "multiple", "published"), "")
+
+
+def _watch_row(r):
+    return dict.fromkeys(("channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published"), "")
+
+
+def _technique(r):
+    if r.get("channel") == "owner": return {}      # typed by the desk (craft.SEED_TECHNIQUES)
+    return dict(dict.fromkeys(("title", "channel", "views", "source_url", "evidence"), ""), video_id=id_mark(r.get("video_id")))      # evidence paraphrases their comments
+
+
+def _outlier(r): return {"video_id": id_mark(r.get("video_id")), "title": ""}
+
+
+def _trend(r): return {"item": "", "source": ""} if r.get("kind") == "exploding" else {}      # the rules, angles and platform rows are the model's and the web's words
+
+
+def _brief(r):
+    if r.get("kind") == "signal" and str(r.get("detail") or "").startswith("youtube"):      # "kind | our query | views | published"
+        return {"item": "", "source_url": "", "detail": " | ".join(str(r["detail"]).split(" | ")[:2])}
+    if r.get("kind") != "candidate": return {}
+    d = _json(r.get("detail")); out = {"source_url": ""} if _ADDRESS.search(str(r.get("source_url") or "")) else {}
+    if d.get("signals"): out["detail"] = json.dumps(dict(d, signals=""), ensure_ascii=False)
+    return out
+
+
+def _bench(r):
+    """The demand figures go; our verdict that an outlier backed the premise stays (the idea gate reads it), and the search is not made twice."""
+    d = _json(r.get("demand_json"))
+    if not {"video_id", "multiple", "channel_median", "date", "search_score"} & set(d): return {}
+    keep = {k: v for k, v in d.items() if k not in ("video_id", "multiple", "channel_median", "date", "search_score")}
+    if _num(d.get("multiple")) >= S("IDEA_MIN_MULTIPLE", float): keep["backed"] = True
+    out = {"demand_json": json.dumps(keep) if keep else ""}
+    if "search_score" in d: out["combined"] = str(round(_num(r.get("combined")) - S("DEMAND_WEIGHT", float) * _num(d["search_score"]), 2))      # back to our judges' score
+    return out
+
+
+def _agenda(r):
+    return {"ref": id_mark(r.get("ref")), "question": no_theirs(r.get("question"))} if r.get("source") == "outlier" else {}
+
+
+def _texts(*cols): return lambda r: {c: no_theirs(r.get(c)) for c in cols}
+
+
+def _demand_score(r): return {"demand": ""}
+
+
+PURGE = (("Demand_Signals", "ts", _demand_row), (TAB, "ts", _watch_row), ("Technique_Library", "ts", _technique), ("Outlier_Lab", "ts", _outlier),
+         ("Trend_Brief", "week", _trend), ("Research_Brief", "observed_at", _brief), ("Premise_Bench", "added", _bench), ("Research_Agenda", "ts", _agenda),
+         ("Candidates", "ts", _texts("how", "sources")), ("Memos", "created", _texts("subject", "body", "evidence")), ("Playbook", "added", _texts("source")),
+         ("Owner_Briefs", "ts", _demand_score))
+
+
+def cut(tab, row):
+    """{column: new value} of what PURGE takes from this row, whatever its age; {} when it holds none of it."""
+    rule = next((f for t, _d, f in PURGE if t == tab), None)
+    return {k: v for k, v in (rule(row) if rule else {}).items() if str(row.get(k) or "") != v}
+
+
+def _old(ts, now):
+    t = parse_iso(str(ts or ""))
+    w = re.match(r"^(\d{4})-W(\d{2})$", str(ts or ""))      # Trend_Brief has only its week: its Monday
+    if w: t = dt.datetime.fromisocalendar(int(w[1]), int(w[2]), 1).replace(tzinfo=dt.timezone.utc)
+    return t is None or now - t >= dt.timedelta(days=PURGE_AT)      # a date that cannot be read: its age cannot be shown under the limit
+
+
 def purge(st=None, now=None):
-    """Rows PURGE_AT days old keep only what is ours (ring, length, age, multiple): the video id, its title, the channel and the date go - here and in the
-    Demand_Signals row the watch wrote. Returns the rows purged."""
+    """A row PURGE_AT days old loses what PURGE names (a Small_Watch row stamped `purged` whatever its age), and so does the handle-to-id cell. A tab
+    that cannot be done is logged and the others are still done. Returns the Small_Watch rows purged."""
     st = st or store(); now = now or now_utc(); n = 0
-    for r in st.rows(TAB):
-        t = parse_iso(str(r.get("ts") or ""))
-        if r.get("purged") or (t is not None and now - t < dt.timedelta(days=PURGE_AT)): continue
-        vid = str(r.get("video_id") or "")
-        if vid:
-            try: st.update("Demand_Signals", "video_id", vid, {"video_id": "", "title": "", "channel": "", "published": "", "views": "", "channel_median": ""})
-            except Exception: pass
-        st.update(TAB, "id", r["id"], {"channel": "", "channel_id": "", "video_id": "", "title": "", "published": "", "views": "", "usual": "", "purged": iso(now)}); n += 1
+    for tab, date, _rule in PURGE:
+        try:
+            for r in st.rows(tab):
+                ch = cut(tab, r)
+                if not ch or not (r.get("purged") or _old(r.get(date), now)): continue
+                if tab == TAB: ch["purged"] = iso(now)
+                if st.update_where(tab, dict(r), ch) and tab == TAB: n += 1
+        except Exception as e: log(f"the 21-day purge of {tab} failed: {scrub(e)[:100]}", "WARN")
+    at = _cache().get("_at", "")      # the channel ids of the handles came from the API: looked up again (1 quota unit each) instead of kept
+    if S("SMALL_WATCH_IDS") and _old(f"{at}T00:00:00Z", now): set_setting("SMALL_WATCH_IDS", "")
+    brief = _json(S("WA_BRIEF"))      # an owner brief left open: its demand score came from YouTube views
+    if "demand" in brief and _old(brief.get("started"), now):
+        set_setting("WA_BRIEF", json.dumps({k: v for k, v in brief.items() if k not in ("demand", "demand_for")}))
     return n
 
 

@@ -160,7 +160,7 @@ def test_h2_one_plain_line_names_the_tap_and_leaves_by_itself(setting, monkeypat
     assert len(left) == 1 and left != [aid], left                           # ... and the tap's own tick wrote the ONE line of the new limit in its place
     aid2 = G.yield_tell(DEC); t2 = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid2)["text"]         # at his old most the floor of motion is still short at Rs 117: said plainly, no tap to offer
     assert [aid2] == left and "all 12 Shorts and 4 long videos are still planned, but Rs 576 stays uncovered and the month's money stop holds the last of them. The reserve and shorter clips cover the rest: at most 5 s of moving clip in every Short, not 25." in t2, t2
-    assert "Until you tap" not in t2 and "Tap Set" not in t2 and "Your all-in Rs 6,500 is the most." in t2, t2
+    assert "Until you tap" not in t2 and "Tap Set" not in t2 and "It is the most until your Rs 20,000 a month is set." in t2, t2      # MONEY SCREEN (his item 1014): never "Your all-in Rs 6,500"
     _cap(setting, 8270)                                                     # a limit that pays the plan: the line leaves by itself
     assert G.yield_tell(DEC) is None and not [r for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("budget|")]
 
@@ -318,10 +318,10 @@ def test_h8_the_budget_card_says_the_figure_what_it_buys_what_was_done_and_the_a
     aid = EL.budget_card(); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     t = row["text"]
     for w in ("Set Rs 6,375 a month for AI and services", "the new voice on all 4 long videos and 12 Shorts", "real sound on the clips", "music on the Shorts",
-              "music reused from a library", "two old monthly agents off", "Rs 6,375 + GitHub's machines = your Rs 6,500", "the present voice speaks"):
+              "music reused from a library", "two old monthly agents off", "Your Rs 20,000 for December: AI and services Rs 6,375, GitHub's machines at most Rs 4,797", "the present voice speaks"):
         assert w in t, (w, t)
     lines, _cut = NT.phone_lines(t)
-    assert "Rs 6,375 + GitHub's machines = your Rs 6,500" in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
+    assert "Your Rs 20,000 for December: AI and services Rs 6,375," in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
     assert row["buttons"] == '[["Set Rs 6,375", "BUDGETSET 6375"], ["Keep Rs 5,800", "BUDGETSET KEEP"]]', row["buttons"]
     assert EL._budget_answer(row, "BUDGETSET 6500") == NT.UNDONE + "that is not the offered budget" and core.S("BUDGET_CEILING_INR") == "5800"      # never above Rs 6,375
     NT.answer(aid, "BUDGETSET 6375"); assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == "6375"
@@ -332,7 +332,7 @@ def test_w5_the_budget_reached_alarm_carries_the_cards_tap_never_the_sheet(setti
     from whatifs import manage as MG
     monkeypatch.setattr(MG.G, "can_start_episode", lambda: (False, "the month's cap is reached")); assert MG._produce_slot([]) is None
     row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "money_stop")
-    assert "Set Rs 6,375" in row["buttons"] and "Settings tab" not in row["text"] and "Rs 6,375 + GitHub's machines = your Rs 6,500" in row["text"], row
+    assert "Set Rs 6,375" in row["buttons"] and "Settings tab" not in row["text"] and "Your Rs 20,000 for December: AI and services Rs 6,375," in row["text"], row
     NT.answer(row["id"], "BUDGETSET 6375"); assert core.S("BUDGET_CEILING_INR") == "6375"
     assert MG._produce_slot([]) is None and len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "money_stop"]) == 1      # once a month
 
@@ -344,16 +344,17 @@ def test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced(setting, m
     (T24a) the month's need with 25 s of moving clip in each is above the push's limit - the moving seconds give way, never what he hears.
     MOVED BY JOB 34 Z2 (E4: a dollar is Rs 117; this test pinned that the push's January pays the hero at the floor at Rs 99): the need is
     Rs 12,030 (it was 10,970) and at Rs 8,875 the floor itself leaves Rs 576 uncovered - nothing he hears yields, the 27 stay planned, the
-    month's money stop holds the last of them. No limit is raised by code (DUET/FIT_JOB_34.md has the month's figures after his tap)."""
+    month's money stop holds the last of them. No limit is raised by code (DUET/FIT_JOB_34.md has the month's figures after his tap).
+    MOVED BY JOB 53 item 2: January counts 23 until December's first tries earn 27 - with nothing measured here, 23 Shorts and Rs 11,270."""
     from whatifs import push as PU
     _shipped(setting, monkeypatch); _fill(); _cap(setting, 5800)
     start = dt.datetime(2026, 12, 13, 6, tzinfo=dt.timezone.utc); _clock(monkeypatch, start); assert PU.start(start)
     _clock(monkeypatch, JAN)
-    assert G.cap_inr() == 8875 and G.push_shorts(12) == 27 and PU.winner_part() == 900
+    assert G.cap_inr() == 8875 and G.push_shorts(12) == 23 and PU.winner_part() == 900
     with G.assume((), None): p = G.plan_parts()
     y = G.yields(); b = y["bridge"]
-    assert p["n_short"] == 27 and y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and not _hero_paid()[0], y
-    assert G.month_need_inr() == 12030 > G.cap_inr() and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(576.33, abs=0.01) and b["reserve_inr"] == core.S("MONTH_RESERVE_INR", float), (G.month_need_inr(), b)
+    assert p["n_short"] == 23 and y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and not _hero_paid()[0], y
+    assert G.month_need_inr() == 11270 > G.cap_inr() and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(149.65, abs=0.01) and b["reserve_inr"] == core.S("MONTH_RESERVE_INR", float), (G.month_need_inr(), b)      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (nothing is measured here) - 23 Shorts, need Rs 11,270 (was 27, Rs 12,030), Rs 149.65 uncovered (was 576.33)
 
 
 # ------------------------------------------------------------------ the desk's ruling: THE COUNT IS NEVER REDUCED (on head governor.split made 11 of 12)
@@ -370,7 +371,7 @@ def test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_car
     assert "money pays" not in SH.cadence(JAN, skip_wait=True)[1]
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs 5,800 this month is Rs {br['gap_inr']:,.0f} short of the plan" in t and f"all 12 Shorts and 4 long videos are still planned, but Rs {br['short_inr']:,.0f} stays uncovered" in t, t
-    assert "it also brings back" not in t and "Tap Set Rs 6,375 to cover Rs 575 of it" in t and "Rs 6,375 + GitHub's machines = your Rs 6,500" in t, t
+    assert "it also brings back" not in t and "Tap Set Rs 6,375 to cover Rs 575 of it" in t and "Your Rs 20,000 for January: AI and services Rs 6,375," in t and "Google AI Ultra Rs 6,500" in t, t
     need = G.month_need_inr(); _cap(setting, need - 200)                                                 # a gap under the reserve: the reserve alone, no cut
     y = G.yields(); br = y["bridge"]; sp = G.split(JAN)
     assert y["fits"] and br and 0 < br["reserve_inr"] == br["gap_inr"] < res and br["cut_s"] == 0 and br["clip_s_max"] is None and br["short_inr"] == 0, y
@@ -380,7 +381,7 @@ def test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_car
     assert _hero_paid()[0] and G.line_usd_s() >= CL.hero_usd_s() and "money pays" not in SH.cadence(JAN, skip_wait=True)[1]      # E3: the line is the hero's price itself (no margin needed)
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs {need - 200:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan" in t and "all 12 Shorts and 4 long videos are still made" in t, t
-    assert "The month's reserve covers the gap." in t and "Tap Set" not in t and "Your all-in Rs 6,500 is the most." in t, t      # above his most already: no tap is offered, said so
+    assert "The month's reserve covers the gap." in t and "Tap Set" not in t and "It is the most until your Rs 20,000 a month is set." in t, t      # above his most already: no tap is offered, said so
     lines, cut = NT.phone_lines(t); assert lines[0].endswith("still made.") and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
     assert G.yield_tell(JAN) == aid                                                                       # once
     _cap(setting, need)                                                                                   # raised to the plan's need: no card, no bridge, every tool on

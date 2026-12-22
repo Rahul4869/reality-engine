@@ -367,10 +367,10 @@ def test_j8_m_c_the_money_page_shows_the_label_the_all_in_line_and_the_reserve_l
     from tests.test_dash_panel import _render, _rows
     setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
     snap = json.loads(json.dumps(DS.build_snapshot()))
-    snap["money"].update(label="AI and services", all_in_line="Your all-in this month: Rs 6,500, GitHub's machines included",
+    snap["money"].update(label="AI and services", parts_head="Your Rs 20,000 for December", parts=[{"id": "ai", "label": "AI and services", "spent": 120, "most": 15203, "note": "a planted note", "show": "Rs 120 of Rs 15,203"}, {"id": "github", "label": "GitHub's machines", "spent": None, "most": 4797, "note": ""}],
                          reserve_line="Month's reserve: Rs 120 of Rs 300 holds this month's plan until your budget tap")
     page = _render(snap, tmp_path, "joinb_mc")["money"]
-    assert "of the month's money for AI and services" in page and "Your all-in this month: Rs 6,500" in page and "Rs 120 of Rs 300 holds this month" in page, page[:900]
+    assert "of the month's money for AI and services" in page and "Your Rs 20,000 for December" in page and "15,203" in page and "a planted note" in page and "20,000</b>" in page and "Rs 120 of Rs 300 holds this month" in page, page[:900]
     assert len(open("mission_control/mission_control.html", encoding="utf-8").read().encode("utf-8")) < 150_000
 
 

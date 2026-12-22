@@ -30,12 +30,13 @@ def open_films():
             and len(DOOR._rows(fid, FJ.TRIED)) < FJ.LIVE_TRIES and _asked(fid)[0] < STARTS]
 
 
-def here():
-    """The job that made a Short, and the judge's own job: every waiting film judged now. Nothing is asked where it could not be finished. Never raises."""
+def here(trial=""):
+    """The job that made a Short, and the judge's own job: every waiting film judged now. Nothing is asked where it could not be finished. trial = the id of
+    the trial Short this job made in his pause (cli --rehearse): that ONE film is judged although he is paused, the others wait as before. Never raises."""
     from whatifs import manage as MG, publicdoor as DOOR, shorts2 as SH2
     try:
         left = SH2.time_left_min()
-        if can_look() and (left is None or left >= LEFT_MIN): return DOOR.sweep(paused=MG.paused())
+        if can_look() and (left is None or left >= LEFT_MIN): return DOOR.sweep(paused=MG.paused() and not trial, only=trial)
         log("film judge: " + (f"{left:.0f} minutes are left of this job" if can_look() else "no ffmpeg on this machine") + ": the film waits for the next job", "WARN")
     except Exception as x: log(f"film judge: not asked in this job: {scrub(x)[:160]}", "WARN")
     return {"judged": [], "lost": []}

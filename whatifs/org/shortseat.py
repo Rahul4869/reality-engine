@@ -12,7 +12,8 @@ def clip_max():
     """The longest shot ONE paid clip covers: the hero model's longest clip (at most 10 s) while clips are bought by the second, else 5 s played 30% slower."""
     from whatifs import clips as CL
     return CL.longest()
-LEAD_S = 0.35              # the voice job starts speaking this long after the first frame
+LEAD_S = 0.25              # the guide's first word is heard this long after the first frame (THE BEAT SHEET, 22 Dec 2026: beat.head cuts the voice job's silent head to it, cell SHORT_BEAT_ON) ...
+HEAD_S = 0.35              # ... and this long with that cell off: the silence the voice job itself leaves (voice.narrate)
 CAPTION_MIN = 0.30         # captions sit at least this share of the height above the bottom edge (the platform's buttons and title cover the lowest part)
 ANIMATED = ("kling",)      # the one shot type a Short is made of: a made picture animated by the hero model
 SOURCES = ("picture", "chain", "loop")      # a clip starts on its own picture, on the last frame of the clip before, or it is the first clip returning
@@ -128,7 +129,8 @@ def _wps():
 def hook_words(by=None, wps=None):
     """T2 (job 26): THE one hook number - the words a hook may have to end inside SHORT_HOOK_BY_S at the guide's pace, never above the aim or the gate's limit."""
     by = S("SHORT_HOOK_BY_S", float) if by is None else by; wps = _wps() if wps is None else wps
-    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - LEAD_S) * wps)))
+    lead = LEAD_S if S("SHORT_BEAT_ON", bool) else HEAD_S
+    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - lead) * wps)))
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""

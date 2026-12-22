@@ -27,9 +27,9 @@ class Stop(Exception):
     """Raised where make() draws its captions: the pictures and clips are all made by then (the finished file is not needed by most cases)."""
 
 
-def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=False, whole=False, door=None):
+def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=False, whole=False, door=None, ends=None):
     """A fake Short of format S1 (one made picture a sight) made to the end of its pictures and clips (whole: to its file). Returns (events, made
-    shots, log lines, record). Events in order: ('still', i, seed, prompt, tail, mark), ('eye', i, mark), ('clip', i) - i = the shot's index."""
+    shots, log lines, record). Events in order: ('still', i, seed, prompt, tail, mark), ('eye', i, mark), ('clip', i) - i = the shot's index. ends = what make() must raise instead of reaching its captions (MEND 2)."""
     on(setting); setting("SHORT_PICTURE_MEND_ON", cell)
     sc = film(); wd = str(tmp_path / "w"); os.makedirs(wd); v = SH.voice(sc, ep, wd); pl = SH.plan(sc, v["timeline"], "S1")
     made = [s for s in pl["shots"] if s.get("src") == "picture" or not s["i"]]
@@ -55,7 +55,7 @@ def _make(tmp_path, monkeypatch, setting, ep, answer=None, cell="TRUE", dark=Fal
     if whole: return ev, made, lines, SH.make(sc, v, pl, ep, wd)
     stop = lambda *a, **k: (_ for _ in ()).throw(Stop())
     monkeypatch.setattr(SH, "_ass", stop); monkeypatch.setattr(AB, "ass", stop)
-    with pytest.raises(Stop): SH.make(sc, v, pl, ep, wd)
+    with pytest.raises(ends or Stop): SH.make(sc, v, pl, ep, wd)
     return ev, made, lines, None
 
 
@@ -92,6 +92,7 @@ def test_c_never_more_than_two_remakes_then_the_short_stops_before_that_pictures
     """T7 (F13, job 26): still faulty after its 2 re-makes, the picture stops the Short before its clip is bought (before: the clip was bought on it).
     STAGE 1B item 3 (F11 change 5): before it stops, ONE last try in simpler words (one figure, no hands, no lettering) - then the hold."""
     ep = "SHPMC"; k = {}; looks = []
+    monkeypatch.setattr(SH, "_picture_road", lambda *a, **kw: {"ok": False, "bought": 0, "road": ""})      # JOB 54 item 3: both other roads shut - the hold as before (the roads: tests/test_job54_short_mends.py)
     def answer(i, n, mk):
         k["i"] = _kling(mk)["i"]; looks.append(i)
         return {"shows": False, "clean": False, "why": "garbled letters on a sign"} if i == k["i"] else FINE
@@ -136,10 +137,12 @@ def test_d_an_eye_that_could_not_look_keeps_the_picture_and_the_make_goes_on(tmp
 @pytest.mark.parametrize("why", ["cell", "door"])
 def test_e_f_the_cell_false_or_the_money_door_shut_is_todays_make_call_for_call(tmp_path, monkeypatch, setting, why):
     """(e) SHORT_PICTURE_MEND_ON FALSE and (f) the money door shut: the eye is never called and MD.still is called exactly as on 20d5565 (this test
-    passes on that commit too: one picture per made shot, seed <ep>|<i>)."""
+    passes on that commit too: one picture per made shot, seed <ep>|<i>). MOVED BY MEND 2: a month that pays not even the one look over all the pictures,
+    without which the film judge passes no Short, now buys no clip either."""
     ep = "SHPME"
     ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY, cell="FALSE" if why == "cell" else "TRUE",
-                               door=(False, "Rs 0 left after this") if why == "door" else None)
+                               door=(False, "Rs 0 left after this") if why == "door" else None, ends=SH.StillsHeld if why == "door" else None)
+    assert bool([e for e in ev if e[0] == "clip"]) == (why == "cell"), ev
     assert not [e for e in ev if e[0] == "eye"] and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev
     assert not [l for _, l in lines if " pictures looked at as made, " in l or "made again (" in l], lines
     assert len([l for lv, l in lines if lv == "WARN" and "the month's money refused the look" in l]) == (why == "door"), lines      # the shut door said once
@@ -196,15 +199,17 @@ def test_i_a_look_slower_than_picture_look_s_keeps_its_picture_closes_the_eye_an
     assert ("INFO", f"Short {ep}: 0 pictures looked at as made, 0 made again, 0 still faulty; then the eye was closed (no answer in 0.2 s) and the rest kept as made") in lines, lines
 
 
-def test_j_under_picture_eye_left_min_of_the_jobs_clock_no_picture_is_looked_at_and_the_make_goes_on(tmp_path, monkeypatch, setting):
-    """BROKEN (15 Dec): make() read the job's clock once (MAKE_MIN) and then looked at every picture, whatever the job still had."""
+def test_j_under_picture_eye_left_min_of_the_jobs_clock_no_picture_is_looked_at_and_the_short_stops_before_its_clips(tmp_path, monkeypatch, setting):
+    """BROKEN (15 Dec): make() read the job's clock once (MAKE_MIN) and then looked at every picture, whatever the job still had. MOVED BY MEND 2: the make
+    went on to a film the judge can never pass (no look over all its pictures fits either); now it stops here, its place owed."""
     ep = "SHPMJ"; _clock(monkeypatch, 24)
-    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY)
+    ev, made, lines, _ = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: DIRTY, ends=SH.StillsHeld)
     assert not [e for e in ev if e[0] == "eye"] and [e[2] for e in ev if e[0] == "still"] == [f"{ep}|{s['i']}" for s in made], ev      # no look, no re-make
-    assert not {s["i"] for s in made} & {e[1] for e in ev if e[0] == "clip"}, ev                                                       # T7 (DH): no clip bought on a picture nobody read; the make went on to its captions
+    assert not [e for e in ev if e[0] == "clip"], ev                                                                                   # T7 (DH): no clip bought on a picture nobody read - and none on any other
     warn = [l for lv, l in lines if lv == "WARN" and "picture eye" in l]
     assert warn == [f"Short {ep}: 24 minutes of the job are left (the picture eye needs 25) - the remaining pictures are kept as made; the make goes on"], lines
-    assert ("INFO", f"Short {ep}: 0 pictures looked at as made, 0 made again, 0 still faulty; then the eye was closed (too little of the job's time left) and the rest kept as made") in lines, lines
+    from whatifs import publicdoor as PD
+    a, e = PD.stills_answer(ep); assert a == "void" and e["why"].startswith("the job's clock"), (a, e)                                 # why it stopped, on its record
 
 
 @pytest.mark.parametrize("left", [40, None])

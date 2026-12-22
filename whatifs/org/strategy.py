@@ -15,7 +15,7 @@ OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
               "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
               "DASH_ON",
-              "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "PUSH_MONEY", "GOOGLE_CREDIT_MONTH_INR",      # ruling 9: his claim tap alone sets the Google credit      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
+              "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "OWN_PLANS_INR", "PUSH_MONEY", "GOOGLE_CREDIT_MONTH_INR",      # ruling 9: his claim tap alone sets the Google credit      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
               "SHORT_LOOK", "SHORT_CLIP_KIND", "SHORT_VOICE_D")      # STAGE 1 D10: form D's look, clip kind and voice are picked by his eye and ear on the samples - no department and no rule turns one
               # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
 

@@ -40,7 +40,7 @@ KINDS = {
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
-    **_kinds(CARD, "money", "budget", "budget_all", "owed_money", "google_credit"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself; P1 follow-up (job 26): owed_money - the one card with one figure when the month cannot pay for the videos owed (whatifs/makeup.py)
+    **_kinds(CARD, "money", "budget", "budget_all", "owed_money", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself; P1 follow-up (job 26): owed_money - the one card with one figure when the month cannot pay for the videos owed (whatifs/makeup.py)
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
@@ -92,7 +92,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
-    "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit",      # the tools join part B (h2)
+    "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
 }
 
@@ -157,7 +157,7 @@ def stale(row, now=None):
     h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
     return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
 
-AGE_KINDS = ("org_stuck", "strategy", "budget_all")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026)
+AGE_KINDS = ("org_stuck", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026); never "budget_all" (22 Dec 2026): his one money card is sent once - closed by age, every later month would stay at the low caps
 
 def aged(row, now=None):
     """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, a decision's Undo) older than CARD_OLD_DAYS days
@@ -981,6 +981,10 @@ def digest(now=None, force=False):
         lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · Your money this month: Rs {spent:.0f} of Rs {G.cap_inr():.0f}." + (f" Claude credit paid another Rs {cover:.0f}." if cover > 0 else "") + "</p>")
     else: lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · <b>spend this month:</b> Rs {spent:.0f} of Rs {G.cap_inr():.0f}"
                        + (f" (about Rs {cover:.0f} of it covered by free credits)" if cover > 0 else "") + "</p>")
+    try:                                                                                   # MONEY SCREEN (his item 1014): his whole Rs 20,000, part by part
+        from whatifs import allin as AI
+        lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
+    except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
     lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:

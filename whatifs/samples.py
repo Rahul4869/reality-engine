@@ -14,9 +14,10 @@ USD_INR_FLOOR = 117.0                # a row counts at the higher of the live US
 BOUND_USD = {k: v["bound"] for k, v in SK.KINDS.items()}      # the most one call of each kind can cost: main's one table (R13 (2), R14 (3))
 COUNT_AT = {"asked": "bound", "unsettled": "bound", "paid": "usd", "over": "usd", "failed": None, "refused": None, "clock": None, "held": None}
 RUN1 = ("r1s1", "r1s2")
-STEPS = ("r1s1", "r1s2", "r2", "stills")       # in order: a card's prev_runs are runs of an EARLIER step of the same card
-FIRST = ("r1s1", "stills")           # the steps a card may begin with. "stills" (the desk, 22 Dec 2026): the launch slate's first pictures - pictures only, a card of its own, seen by him before a Short is paid
+STEPS = ("r1s1", "r1s2", "r2", "stills", "voices")       # in order: a card's prev_runs are runs of an EARLIER step of the same card
+FIRST = ("r1s1", "stills", "voices") # the steps a card may begin with. "stills" (the desk, 22 Dec 2026): the launch slate's first pictures - pictures only, a card of its own, seen by him before a Short is paid
 STILLS_MOST_INR = 70.0               # every "stills" run of every card together: its own stop, inside BOTH_MOST_INR (five pictures and one retake of each at their bounds)
+VOICES_MOST_INR = 30.0               # step "voices" (the desk, 22 Dec 2026): voice takes only, a card of its own, heard by him before a voice is changed - every "voices" run together, inside BOTH_MOST_INR
 KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
 PAID = ("paid", "over")              # a row whose file was bought
 CARD_MOST_BYTES, MOST_ITEMS, TEXT_MOST, VOICE_TEXT_MOST, MOST_TRIES, WORKFLOW = 24000, 40, 900, 500, 3, "sample.yml"      # a voice's bound holds to 500 characters
@@ -35,9 +36,9 @@ class Refused(Exception):
 
 
 # ------------------------------------------------------------------ the card: the list of purchases (R13 (1), M0 v3 T-A)
-def _item_problems(n, it, seen, known, stills=False):
+def _item_problems(n, it, seen, known, stills=False, voices=False):
     """One item's problems. `seen` = {key: kind} of the card's earlier items; `known` = {key: "<run>/<key>.<ext>"} of the prev runs (None: not checked);
-    stills: the card is of step "stills" (pictures only; its references may name the kept sheet)."""
+    stills: the card is of step "stills" (pictures only; its references may name the kept sheet); voices: of step "voices" (voice takes only)."""
     if not isinstance(it, dict): return [f"item {n}: not an object"]
     key = it.get("key"); q = f"item {n} ({key!r})"; p = [f"{q}: missing: {k}" for k in ("key", "kind", "text") if k not in it]
     p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice"})]
@@ -49,6 +50,7 @@ def _item_problems(n, it, seen, known, stills=False):
     kind = it.get("kind"); k = SK.KINDS.get(kind) if isinstance(kind, str) else None
     if k is None: return p + [f"{q}: kind {kind!r} is not one main buys"]
     if stills and k["ext"] != "png": p.append(f"{q}: step stills buys pictures only")
+    if voices and not k["voice"]: p.append(f"{q}: step voices buys voice takes only")
     most = VOICE_TEXT_MOST if k["voice"] else TEXT_MOST
     if not (isinstance(it.get("text"), str) and 1 <= len(it["text"]) <= most and it["text"].strip()): p.append(f"{q}: text: 1-{most} characters, not only blanks")
     refs, start = it.get("refs", []), it.get("start")
@@ -81,7 +83,7 @@ def check_card(card, known=None):
     except ValueError: return p + ["the card is not JSON"]
     if not isinstance(c, dict): return p + ["the card is not a JSON object"]
     step = c.get("step")
-    if step not in STEPS: return p + [f"step {step!r} is not r1s1, r1s2 or r2 (nor stills)"]
+    if step not in STEPS: return p + [f"step {step!r} is not r1s1, r1s2 or r2 (nor stills, voices)"]
     want = {"card_id", "step", "prev_runs", "items"}
     p += [f"missing: {k}" for k in sorted(want - set(c))] + [f"not a field of the card: {k}" for k in sorted(set(c) - want)]
     if not (isinstance(c.get("card_id"), str) and re.fullmatch(r"[a-z0-9-]{4,40}", c["card_id"])): p.append("card_id: 4-40 of a-z, 0-9, -")
@@ -93,7 +95,7 @@ def check_card(card, known=None):
     if "items" in c and not (isinstance(items, list) and 1 <= len(items) <= MOST_ITEMS): return p + [f"items: 1-{MOST_ITEMS} purchases"]
     seen = {}
     for n, it in enumerate(items or [], 1):
-        p += _item_problems(n, it, seen, known, step == "stills")
+        p += _item_problems(n, it, seen, known, step == "stills", step == "voices")
         if isinstance(it, dict) and isinstance(it.get("key"), str): seen.setdefault(it["key"], it["kind"] if isinstance(it.get("kind"), str) else None)
     return p
 
@@ -215,11 +217,11 @@ def past_spend(api, sheet_rows, this_run):
 
 def ceiling(step, past, room, rate=USD_INR_FLOOR):
     """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
-    BOTH_MOST_INR less all, never past the month's room; never below 0. "stills": at most STILLS_MOST_INR less every stills run, inside the same total."""
+    BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
     return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
-                        + ([STILLS_MOST_INR - sum(v["inr"] for v in past.values() if v["step"] == "stills")] if step == "stills" else [])))
+                        + ([{"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR}[step] - sum(v["inr"] for v in past.values() if v["step"] == step)] if step in ("stills", "voices") else [])))
 
 
 def held(past, card_id, step):

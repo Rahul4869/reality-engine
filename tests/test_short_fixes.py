@@ -166,7 +166,7 @@ def test_f2_a_sheet_without_the_card_tab_reads_no_rule_and_any_other_fault_says_
 # ---------------------------------------------------------------- F3 (desk ruling 6 Dec: the WHOLE normal road a second time, never a splice, never a weaker check)
 MOON = "What if the Moon left tonight?"
 T0 = dt.datetime(2026, 12, 2, 6, 0, tzinfo=dt.timezone.utc)
-LONG = "Tonight your moon quietly changed its mind about you and told nobody."      # 12 words: the word limit holds, the voice ends it after 3 s
+LONG = "Tonight your moon quietly changed its mind about you and told nobody."      # 12 words: the word limit holds, the voice ends it after 3.6 s (the limit since 22 Dec 2026, the beat sheet; 3 s before)
 SHORTER = "Your moon just changed its mind. You reach out, and it answers a moment late."      # the format's own opening line (its hook ends near 2 s)
 
 
@@ -232,7 +232,7 @@ def test_f3_held_for_its_opening_line_alone_the_writer_shortens_it_once_and_the_
     mark = {k: m for k, m, e in spy["asks"] if e == ep}
     assert mark["short_open_line"] == SH.OPEN_RETRY == mark["psyche_tags"] and [m for k, m, _ in spy["asks"] if k == "short_script"] == ["", "", ""]
     assert spy["voices"] == [("voice", LONG + " You reach out, and it answers a moment late.", ""), ("voice_open_retry", SHORTER, SH.OPEN_RETRY)]
-    p = spy["prompt"]; assert "the hook ends at" in p and "(limit 3 s)" in p and "ends by about 2.7 s" in p and LONG in p
+    p = spy["prompt"]; assert "the hook ends at" in p and "(limit 3.6 s)" in p and "ends by about 3.2 s" in p and LONG in p
     core.flush_costs(); tts = [c for c in core.store().rows("Cost_Log") if c.get("item") == "gemini_tts"]          # a Short's voice rows are under "<id>|short" (its seed), as before
     assert [(c["episode_id"], c.get("role") or "") for c in tts] == [(ep + "|short", ""), (ep + "|short", SH.OPEN_RETRY + ":gemini_tts")], tts      # ONE request each; the retry's marked
     ses = [(s["dept"], s["trigger"]) for s in core.store().rows("Sessions") if s.get("episode_id") == ep]
@@ -243,7 +243,7 @@ def test_f3_held_for_its_opening_line_alone_the_writer_shortens_it_once_and_the_
 
 TOO_LONG = ["Tonight your moon slowly changed its whole mind about you and told nobody at all.",
             "Tonight your moon slowly changed its mind about you and told nobody at all.",
-            "Tonight the moon slowly changed its whole mind about you and told no one."]      # three rewrites whose hooks all still end after 3 s
+            "Tonight the moon slowly changed its whole mind about you and told no one."]      # three rewrites whose hooks all still end after 3.6 s
 
 
 def test_f3_a_retry_that_fails_any_line_is_held_exactly_as_today_and_counted_once(monkeypatch):
@@ -268,10 +268,10 @@ def test_m1_the_rewrite_is_told_the_measured_overrun_and_tried_up_to_three_times
     spy = _f3(monkeypatch, retry_line=TOO_LONG[:2] + [SHORTER]); ep = "SH" + T0.strftime("%Y%m%d%H%M")
     r = SH.run(force=True, now=T0)
     assert spy["gates"] == [("short", ["short_open"])] * 3 + [("short", [])], spy["gates"]                          # two rewrites still late, the third passes
-    assert spy["paid"] == ["still"] and r["ok"] is False and "picture paid" in r["why"] and core.S("SHORT_HOOK_BY_S", float) == 3.0
+    assert spy["paid"] == ["still"] and r["ok"] is False and "picture paid" in r["why"] and core.S("SHORT_HOOK_BY_S", float) == 3.6
     assert len(spy["prompts"]) == 3 and SH.OPEN_RETRY_TRIES == 3
     for i, p in enumerate(spy["prompts"]):
-        assert "s over the limit" in p and "drop about" in p and "(limit 3 s)" in p and f"try {i + 1} of 3" in p, p
+        assert "s over the limit" in p and "drop about" in p and "(limit 3.6 s)" in p and f"try {i + 1} of 3" in p, p
     assert LONG in spy["prompts"][0] and TOO_LONG[0] in spy["prompts"][1] and TOO_LONG[1] in spy["prompts"][2]          # each try shortens the NEWEST line
     said = [l for l in spy["log"] if "the whole road ran again" in l]; assert len(said) == 3 and "-> passed" in said[2] and "held: short_open" in said[0], said
     row = _specials(ep); assert len(row) == 1 and row[0]["script"].split("\n")[0] == SHORTER

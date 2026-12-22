@@ -269,7 +269,7 @@ def test_o3_a_ready_short_is_one_message_and_silence_posts_it(monkeypatch, setti
 
 def test_o3_the_first_shorts_keep_their_longer_wait(monkeypatch, setting):
     sid = "SH209912140601"; _SH, _SP, _p, c = _eye(monkeypatch, setting, sid, reviewed=0)
-    assert len(c) == 1 and "If you do nothing for 72 hours" in c[0]["text"] and json.loads(c[0]["buttons"])[1][0] == "Don't publish", c
+    assert len(c) == 1 and "If you do nothing for 24 hours" in c[0]["text"] and json.loads(c[0]["buttons"])[1][0] == "Don't publish", c      # JOB 54 item 2: under his eye the first ones wait SHORT_EYE_WAIT_H like the rest (was 72)
 
 def test_join_his_line_is_asked_once_when_an_eye_short_is_public_by_good_or_silence_never_when_refused(monkeypatch, setting):
     """TOOLS JOIN (the desk's ruling on V1c against O3, his item 557): the eye card makes the Short's verdict row at the card, so verdicts.sync's
@@ -384,7 +384,7 @@ def test_o3a_among_the_first_shorts_a_follow_up_takes_the_smaller_wait(monkeypat
     _SH, _SP, _p, c = _eye(monkeypatch, setting, "BRK209912140601", reviewed=0)
     assert abs(_hours(c[0]) - 3) < 0.05 and "If you do nothing for 3 hours" in c[0]["text"], c
     _SH, _SP, _p, c = _eye(monkeypatch, setting, "SH209912140611", reviewed=0)
-    assert abs(_hours(c[0]) - 72) < 0.05                                                                   # a planned one of the first three: 72 hours
+    assert abs(_hours(c[0]) - 24) < 0.05                                                                   # a planned one of the first three: SHORT_EYE_WAIT_H (JOB 54 item 2; was 72 hours)
 
 def test_o3a_good_and_dont_publish_work_the_same_on_a_follow_up(monkeypatch, setting):
     from whatifs.org import verdicts as VER

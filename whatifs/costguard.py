@@ -117,10 +117,12 @@ HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-li
                                   # candidate in; the scores out WITH the model's thinking, billed as output (models: candidatesTokenCount + thoughtsTokenCount)
 HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) - the lines in, one sentence out
 
+FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a Short's first picture (beat.look) - the picture and the question in; three words out WITH the model's thinking. ESTIMATED, none is measured yet
+
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind == "judge": pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK
+    if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
@@ -198,7 +200,8 @@ def short_shots(fmt):
     if FMT.SHORTS[fmt]["camera"] == "scenes":                             # JOB 3: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest (as S1), a picture for every scene of the most scenes and one remake of frame 1
         if fmt == "D":                                                    # STAGE 1 D2: its clips are of the cell's kind - that kind's seconds, that many clips
             from whatifs import looks as LK
-            return LK.clip_count(), LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
+            from whatifs import governor as G                             # P1: + the pictures its opening's cuts add (governor.open_splits)
+            n = LK.clip_count(); return n, LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1 + G.open_splits(n), sec
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
     if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward
@@ -381,8 +384,11 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
             if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
         if FMT.pace(fmt or FMT.short_current()):                         # JOB 30 E2 (stage 1 D12): a form made to the film judge's own table (formats.pace) is the form the judge is proven for - its looks at the finished Short before it may go public (filmjudge.film_verdict)
             from whatifs import filmjudge as FJ
-            ones, n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN, FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN + FJ.LIVE_PAIRS      # JOB 36 item 3 (d), JOB 35's mend 4: THE PUBLISH GATE buys 13 looks at most - 3 at the finished Short (the proving run's MEASURED price) and 10 pair looks beside the tops (ESTIMATED: none is measured yet); JOB 39 (the M4 caller patch): + the DESIGN looks film_verdict buys at most (FJ.LIVE_DESIGN = 3, priced as one look) = 16; ONE line, its key kept (finance's Google lines read it)
-            _short_L.append(_line("film_judge", f"the film judge's publish gate before the finished Short may go public: at most {FJ.LIVE_LOOKS + FJ.LIVE_THIRD} looks at it, {FJ.LIVE_DESIGN} design looks and {FJ.LIVE_PAIRS} pair looks beside the top Shorts", n, (ones * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()) / n, "ai_writing", "", None, {"video:gem_pro": n}))
+            ones, n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD, FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_PAIRS      # JOB 36 item 3 (d), JOB 35's mend 4: THE PUBLISH GATE buys 13 looks at most - 3 at the finished Short (the proving run's MEASURED price) and 10 pair looks beside the tops (ESTIMATED: none is measured yet); ONE line, its key kept (finance's Google lines read it). JOB 53 item 1: JOB 45 (#38) moved the design looks (M4) to the stills, so film_verdict buys none - 13, not JOB 39's 16
+            _short_L.append(_line("film_judge", f"the film judge's publish gate before the finished Short may go public: at most {FJ.LIVE_LOOKS + FJ.LIVE_THIRD} looks at it and {FJ.LIVE_PAIRS} pair looks beside the top Shorts", n, (ones * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()) / n, "ai_writing", "", None, {"video:gem_pro": n}))
+        from whatifs import beat as BEAT
+        if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
+            _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
@@ -521,7 +527,7 @@ def spend_monitor():
     """One email per threshold per month. Returns the thresholds mailed now."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    cap = G.cap_inr(); spent = month_spend() - FIN.cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
+    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
     out = []
     for p in sorted(int(x) for x in str(S("SPEND_WARN_PCTS") or "70,90").split(",") if x.strip().isdigit()):
         tag = f"{mk}:{p}"
@@ -530,8 +536,9 @@ def spend_monitor():
     if out:
         set_setting("SPEND_WARN_SENT", ",".join(sent.split(",")[-12:]))
         try:
+            from whatifs import allin as AI
             NT.mail("budget_pct", f"Budget: {max(out)}% of this month's cap used",
-                      f"<p>Spent about Rs {spent:.0f} of Rs {cap:.0f} this month. New videos still start only while the month can pay for a complete one "
+                      f"<p>Spent about Rs {spent:,.0f} of Rs {cap:,.0f} this month for AI and services. {AI.month_sum()} New videos still start only while the month can pay for a complete one "
                       "(pictures and clips are never cut to make room). Your dashboard's Money tab shows where the money went.</p>", dedupe_key=f"budget_pct|{max(out)}|{mk}")
         except Exception as e: log(f"spend warning not sent: {str(e)[:120]}", "WARN")
     return out

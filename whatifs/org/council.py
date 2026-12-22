@@ -7,6 +7,7 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
 from whatifs.org import memos as MEM, schemas as SC, palace as PAL, registry as REG, runner as RUN, board as BRD, execute as EXE, strategy as STR
 from whatifs.org.schemas import MemoError
 from whatifs.org.palace import PalaceError
+from whatifs.smallwatch import no_theirs
 from whatifs import models as M, playbook as PB
 from whatifs.org import levers as LV, cite as CITE
 from whatifs.org import DEPARTMENTS
@@ -174,7 +175,7 @@ def _fact_item(rm, am, now, old=None):
     b = rm["body"]
     return {"key": f"reval|{old['id']}|{iso(now)[:10]}" if old else f"rnd|{(rm['links'] or {}).get('agenda') or rm['id']}",
             "kind": old["kind"] if old else {"tool": "tool_fact", "policy": "policy_rule"}.get(b.get("kind"), "tool_fact"),
-            "title": (f"Changed {iso(now)[:10]}: " + old["title"])[:120] if old else (f"Research {rm['created'][:10]}: " + b["question"])[:120],
+            "title": (f"Changed {iso(now)[:10]}: " + old["title"])[:120] if old else (f"Research {rm['created'][:10]}: " + no_theirs(b["question"]))[:120],      # III.E.4: the Palace keeps it past 30 days
             "summary": re.sub(r"\s*\[[^\]]*\]\s*$", "", str(b["findings"][0]))[:PAL.SUMMARY_MAX].ljust(20, "."),
             "body": "\n".join(str(f) for f in b["findings"]),
             "departments": list(old["departments"]) if old else list(b["target_depts"]),

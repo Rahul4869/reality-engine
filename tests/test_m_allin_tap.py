@@ -57,8 +57,8 @@ def test_the_tap_writes_exactly_these_cells(his):
     ov = dict(p.split("=") for p in after["MONTH_CAP_OVERRIDES"].split(","))
     assert ov == {"2026-12": "15203", "2027-03": "5000"}, ov                                  # JOB 34A A1: December 15,203; January's entry is taken out (it reads the cells); his own month is kept
     assert all(before.get(k) == after.get(k) for k in NOT_TOUCHED)
-    assert out == ("Rs 20,000 a month for everything is set: the pipeline has Rs 10,710 a month for AI and services (Rs 15,203 this December); "
-                   "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000."), out
+    assert out == ("Rs 20,000 a month for everything is set. December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797. "
+                   "From January: AI and services Rs 10,710, GitHub's machines at most Rs 2,790, Google AI Ultra Rs 6,500."), out      # MONEY SCREEN (his item 1014): every part is named
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == row["id"])["text"] == out                      # the answered card says what was set
 
 
@@ -154,9 +154,9 @@ def test_the_card_is_sent_once_while_paused_and_goes_by_itself(his):
     assert json.loads(rows[0]["buttons"]) == [["Set Rs 20,000/month", "BUDGETALL 20000"]] and len("Set Rs 20,000/month") <= 20
     assert not rows[0].get("expires_at") and rows[0]["kind"] not in NT.DEFAULTS                  # his silence changes nothing: no clock, no default that acts
     assert rows[0]["dedupe_key"] == "budget_all|20000" and not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "card_rule"]
-    nums = sorted(set(__import__("re").findall(r"[0-9][0-9,]*", rows[0]["text"])))
-    assert nums == ["10,710", "15,203", "20,000"], nums                                            # no other number on the card
-    assert "My Claude credit pays" not in rows[0]["text"] and "January" not in rows[0]["text"]     # JOB 34A A1: one tap - the card names no second one
+    nums = sorted(set(__import__("re").findall(r"[0-9][0-9,]*[0-9]", rows[0]["text"])))
+    assert nums == ["10,710", "15,203", "2,790", "20,000", "4,797", "6,500"] and 15203 + 4797 == 10710 + 2790 + 6500 == 20000, nums      # MONEY SCREEN (his item 1014): every part of the Rs 20,000 and no other number
+    assert "My Claude credit pays" not in rows[0]["text"]                                          # JOB 34A A1: one tap - the card names no second one
     for k, v in SIX.items(): core.set_setting(k, v)
     core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203,2027-01=9260"); AI.card()               # January's own entry still stands: the cells do not say it yet
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == rows[0]["id"])["status"] in ("OPEN", "QUEUED")

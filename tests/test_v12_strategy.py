@@ -1789,7 +1789,7 @@ def test_v4b_tg8_the_six_other_own_spend_readers_say_his_rs_4400_and_never_5300(
         assert (G.month_spend(), FIN.cover(), G.own_spend_inr()) == (5300, 900, 4400)
         assert DSH._money()["month_spend"] == 4400                                                     # the dashboard's money tile
         CT.advisor(now=t); adv = [x for k, x in sent if k == "advisor"]
-        assert len(adv) == 1 and "spend Rs 4400 of Rs 5000" in adv[0], adv
+        assert len(adv) == 1 and "spend Rs 4,400 of Rs 5,000 for AI and services" in adv[0], adv
         assert G.headroom()["spent_inr"] == 4400
         G.record_month_close(); assert core.S("LAST_MONTH_SPEND_INR", float) == 4400
         MG.monthly_brief(); sm = re.findall(r'"spend_month": ([0-9.]+)', prompts[0]) if prompts else []

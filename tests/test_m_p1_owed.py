@@ -85,14 +85,14 @@ def _december_of(made_n, lost=()):
     core.store().append("Specials", rows)
 
 def test_what_a_month_does_not_make_is_carried_until_made(his_plan):
-    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): January's count is its own 27 and the 5. On 15 Jan, 2 of them still owed are still
+    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): January's count is its own 23 (MOVED BY JOB 53: was 27) and the 5. On 15 Jan, 2 of them still owed are still
     owed. RED: only LOST places were carried, and only through the first week."""
     _december_of(13)
     jan = T("2027-01-01 02:00")
     assert MU.turn(jan)[0] == 5 and MU.carried("2027-01")[0] == 5      # P2: this fixture has no long video in December - 19 and 26 Dec are P2's
-    assert MU.month_count("2027-01", jan) == 27 + 5
+    assert MU.month_count("2027-01", jan) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
     core.store().append("Specials", [{"kind": "short", "id": f"J{d}", "ts": iso(T(f"2027-01-{d:02d} 06:00")), "status": "POSTED", "made": iso(T(f"2027-01-{d:02d} 06:40"))} for d in range(1, 4)])
-    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 27 + 5
+    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
 
 def _owed_cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]
 
@@ -100,7 +100,7 @@ def test_a_carried_short_the_money_cannot_hold_waits_with_one_figure_line(his_pl
     """month_fit false: ONE card with ONE figure, one button; the 5 are still owed (carried), nothing dropped. RED: (0, 0) and a log line."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 32      # P2: the long videos of this fixture are P2's
+    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 28      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 32. P2: the long videos of this fixture are P2's
     cards = _owed_cards()
     assert len(cards) == 1, cards
     fig = MU.owed_figure(5)

@@ -303,7 +303,7 @@ def _whole_line():
     except Exception: w = {"measured": False}
     ws9 = f" Their writing is priced on its real bill: Rs {w['inr']:,.0f} a Short." if w.get("measured") else ""
     if n >= m: return f"Whole-story Shorts this month: the money carries all {m}." + ws9
-    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month, everything included, would carry all {m}." if x > 0 else "") + ws9
+    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
 def _money():
     from whatifs import governor as G
@@ -323,23 +323,17 @@ def _money():
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
-    try:                                                      # the tools join part B (h8; REVIEW1_11DEC line 19): the tile reads "AI and services: Rs x of Rs <limit>" and one small line of his all-in
-        from whatifs import push as PU
-        pl = PU.limit_all_in()
-    except Exception: pl = None
-    allin = pl if pl is not None else S("BUDGET_ALL_IN_INR", float); gh = max(0.0, S("GITHUB_MONTH_MOST_INR", float))
-    try:                                                      # ruling 8.3: the run's ONE visibility read, said beside GitHub's most
-        from whatifs import machine_time as MT
-        pub = "; the code is public, its standard machines cost nothing" if MT.repo_public() is True else ""
-    except Exception: pub = ""
+    from whatifs import allin as AI                           # MONEY SCREEN (his item 1014): the tile and the tab say his whole Rs 20,000, part by part, from the one function
+    try: whole = AI.month_parts()
+    except Exception as e: log(f"dashboard: the month's Rs {AI.TOTAL:,} could not be read: {scrub(e)[:120]}", "WARN"); whole = {}
     try:                                                      # the desk's ruling (the count is never reduced): the reserve's read-out shows what of it bridges this month's plan
         br = G.yields().get("bridge")
         res_line = (f"Month's reserve: Rs {br['reserve_inr']:,.0f} of Rs {S('MONTH_RESERVE_INR', float):,.0f} holds this month's plan until your budget tap"
                     + (f"; every Short has at most {br['clip_s_max']:.0f} s of moving clip, not {br['clip_s_was']:.0f}" if br.get("clip_s_max") is not None else "")) if br else None
     except Exception: res_line = None
-    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()), "label": "AI and services", "all_in": round(allin),
-            "all_in_line": (f"Your all-in this month (the push): Rs {allin:,.0f}, GitHub's machines (at most Rs {gh:,.0f}{pub}) included" if pl is not None
-                            else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}{pub}) = your Rs {allin:,.0f}, everything included"),
+    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()), "label": "AI and services", "all_in": AI.TOTAL,
+            "all_in_line": AI.month_sum(), "tile": whole.get("tile", ""), "parts": whole.get("parts", []), "parts_head": f"Your Rs {AI.TOTAL:,} for {whole['month']}" if whole else "",
+            "read_line": whole.get("read", ""),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
@@ -576,7 +570,7 @@ def _plain_plan(now=None):
     """DASH1 P (his word of 13 Dec 2026: the plan read like a log): at most six plain lines read from the rows and cells the page already shows -
     this month's videos made of planned (`_videos`), the next slot and its topic, the next Short's topic (`owner_view.recommendations`, the
     pipeline's own order), the month's money used of its cap (`governor`), the push while it runs (`push.terms`). No markup, no internal counts."""
-    from whatifs import governor as G, owner_view as OV, push as PU
+    from whatifs import allin as AI, governor as G, owner_view as OV, push as PU
     now = now or now_utc(); out = []
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
     out.append(f"This month: {lg.get('done', 0)} of {lg.get('plan', 0)} long videos and {sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
@@ -585,7 +579,7 @@ def _plain_plan(now=None):
     slot = (t.get("next_slot") or {}).get("ist") or ""
     if slot: out.append(f"Next long video: {slot}" + (f" - {idea}." if idea else " - its topic is chosen before it is written."))
     if rec.get("shorts"): out.append(f"Next Short: {rec['shorts'][0].get('topic') or ''}.")
-    out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f}.")
+    out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
         end = dt.date.fromisoformat(PU._until())
@@ -635,7 +629,7 @@ def _owner_money(two, now=None):
     except Exception as e: log(f"dash: the savings line could not be read: {str(e)[:120]}", "WARN"); out["savings"]["line"] = "the savings line could not be read"      # RUL-MU2fix 10
     try:
         from whatifs import machine_time as MT
-        r = MT.reading(); out["machine"] = {"line": r["line"], "tag": r["tag"], "src": r["src"]}      # PR10: the Money tab's machine-time line (snapshot field money.machine)
+        r = MT.shown(); out["machine"] = {"line": r["line"], "tag": r["tag"], "src": r["src"]}      # PR10: the Money tab's machine-time line (snapshot field money.machine)
     except Exception as e: log(f"dash: the machine time could not be read: {str(e)[:120]}", "WARN"); out["machine"]["line"] = "machine time could not be read"
     if two:
         from whatifs import costguard as CG
@@ -1204,20 +1198,31 @@ def github_state(r):
     longer keeps it EMPTY (the once-a-month rule for the messages themselves stays in machine_time)."""
     try: waiting = bool(json.loads(S("MACHINE_HELD_BUILDS") or "[]"))
     except Exception: waiting = False
-    if r["left"] <= 0 or waiting: return "EMPTY"
-    return "LOW" if r["left"] < float(r.get("reserve") or 0.0) else "OK"
+    if waiting: return "EMPTY"
+    wall = r.get("wall"); return balance_word(r["left"], (wall - _ist_today()).days if wall else None, r["left"] < float(r.get("reserve") or 0.0))
+
+def balance_word(v, days, low=False):
+    """MONEY SCREEN C2 (help desk 3, 22 Dec): THE ONE RULE for a balance's word - his page, the top-up mail and WhatsApp's money lines read it here.
+    Nothing left: EMPTY; under the service's own low line, or "enough until" today, past or within REFILL_WARN_DAYS: LOW; else OK. None = not told."""
+    if v is None: return "UNTRACKED"
+    return "EMPTY" if v <= 0 else "LOW" if low or (days is not None and int(days) <= S("REFILL_WARN_DAYS", int)) else "OK"
+
+def google_rupees():
+    """MONEY SCREEN C5: Google's page shows him rupees before the card's fee and tax, USD_INR holds both (core.py: 92.2 became 117): what he divides them by."""
+    return f"Google's rupees divided by {(S('USD_INR', float) or 117.0) * 92.2 / 117.0:.0f}"
+
+def google_word(left, days): return balance_word(left, days, left is not None and left < S("GEMINI_LOW_USD", float))
 
 def _balance_rows():
     from whatifs import governor as G, manage as MG
-    fx = S("USD_INR", float) or 117.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
+    fx = S("USD_INR", float) or 117.0; auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
     def row(k, v, days, state, src, note=""):
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
-                "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note}
-    def state(v, low):
-        if v is None: return "UNTRACKED"
-        return "EMPTY" if v <= 0 else "LOW" if low else "OK"
+                "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note,
+                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "")}
+    ours = lambda k: f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
     out = []
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
         from whatifs.org import finance as FIN
@@ -1227,14 +1232,15 @@ def _balance_rows():
                            "Tap I have recharged and " + FUND_WORDS.format(whose=f"{RECHARGE[k][0]}'s") + ".")); continue
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
-        st = "OK" if auto and bal > 0 else state(bal, days <= warn)
+        if auto and bal > 0: days = None                      # the provider tops it up itself: no day it runs out, so never LOW
+        st = balance_word(bal, days)
         out.append(row(k, bal, days, st, (f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else ""))
-                       if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet"))      # REVIEW1 A2: never a shipped default beside the line
-    left = G.gemini_left_usd()
-    out.insert(1, row("google", left, MG._pace_days("google", left), state(left, left is not None and left < S("GEMINI_LOW_USD", float)), "the recharges recorded for Google, minus its spending in Cost_Log"))
+                       if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet", ours(k)))      # REVIEW1 A2: never a shipped default beside the line
+    left = G.gemini_left_usd(); days = MG._pace_days("google", left)
+    out.insert(1, row("google", left, days, google_word(left, days), "the recharges recorded for Google, minus its spending in Cost_Log", "" if left is None else ours("google")))
     try:
         from whatifs import machine_time as MT
-        r = MT.reading()
+        r = MT.shown()                                                                  # MONEY SCREEN: GitHub's own bill where it was read, else the count
         gst = github_state(r)
         gh = row("github", r["left"] if r["fresh"] else None, None, gst if r["fresh"] else "UNTRACKED", r["src"],
                  (f"USD {r['used']:.2f} of {r['limit']:.2f} used this month." + (f" At this pace the limit is reached on {r['wall'].day} {r['wall']:%b}." if r["wall"] else "")) if r["fresh"] else "Not counted recently.")
@@ -1256,14 +1262,16 @@ def _keys():
 def _balances():
     rows = _section(_balance_rows); rows = rows if isinstance(rows, list) else []
     due = sorted([b for b in rows if b["state"] in ("LOW", "EMPTY")], key=lambda b: (b["state"] != "EMPTY", b["until"] or "9999"))
-    rem = None
+    rem = None; tail = lambda b: "has run out, recharge it now" if b["state"] == "EMPTY" else f"recharge by {_dword(b['until'])}" if b["until"] else "runs low, recharge it"
     if due:
         b = due[0]
         rem = {"id": b["id"], "state": b["state"], "by": b["until"],
                "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
     ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
     from whatifs import costguard as CG
-    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem, "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
+    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+            "reminders": [{"id": b["id"], "state": b["state"], "by": b["until"], "text": f"{b['name']} ({b['what']}): {tail(b)}"} for b in due],      # MONEY SCREEN C3: every one that runs low, the soonest first
+            "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
             "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
             "keys": _section(_keys)}
 

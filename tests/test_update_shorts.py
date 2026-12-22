@@ -85,7 +85,7 @@ def test_a_relative_winner_needs_the_floor_of_public_views_before_a_paid_follow_
     setting("WINNER_FLOOR_VIEWS", "300"); setting("SHORTS_BREAKOUT_X", "3"); setting("BREAKOUT_MIN_HISTORY", "3")
     assert BK.short_winner(30, [10, 10, 10]) == (False, 10) and BK.short_winner(300, [10, 10, 10])[0]
     setting("WINNER_FLOOR_VIEWS", "0"); assert BK.short_winner(30, [10, 10, 10])[0]
-    assert core.DEFAULTS["WINNER_FLOOR_VIEWS"][0] == "1000"                                                 # U8 revised (13 Dec): 1,000, not 300
+    assert core.DEFAULTS["WINNER_FLOOR_VIEWS"][0] == "1500"                                                 # U8 revised (13 Dec): 1,000, not 300; JOB 56 (22 Dec): 1,500 - YouTube's first test passed
 
 
 def test_u8_revised_the_gates_read_retention_once_youtube_gives_it(setting, monkeypatch):
@@ -111,7 +111,7 @@ def test_u8_revised_a_relative_winner_held_back_says_which_gate_on_its_ladder_ro
     monkeypatch.setattr(PUB, "yt_engaged", lambda vid, s: {"yt_SHW": 4000}.get(vid))
     _monitored(monkeypatch, {"yt_SHF": 900, "yt_SHR": 5000, "yt_SHW": 5000})
     assert [f["key"] for f in BK.monitor(NOW)] == ["SHW"] and [q["video_key"] for q in st.rows("Breakout_Queue")] == ["SHW"]
-    assert "under the 1,000 a follow-up needs" in _row("SHF")["note"] and "only 50% of its viewers" in _row("SHR")["note"] and "watched 80% on average" in _row("SHW")["note"]
+    assert "under the 1,500 a follow-up needs" in _row("SHF")["note"] and "only 50% of its viewers" in _row("SHR")["note"] and "watched 80% on average" in _row("SHW")["note"]      # JOB 56: the floor's default is 1,500 (was 1,000)
     assert LAD.row("SHF") and not [q for q in st.rows("Breakout_Queue") if q["video_key"] in ("SHF", "SHR")]
 
 

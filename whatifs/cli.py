@@ -22,6 +22,9 @@ def research_round():
     due (paid, inside the R&D cap; an owner question makes it P0), then the Review Board whenever a research memo waits. A failure here is recorded
     by the department runner and never stops the learning job."""
     from whatifs.org import runner as ORG, rnd as RND, board as BRD
+    from whatifs import smallwatch as SWT
+    try: SWT.purge()                                                            # III.E.4: other channels' figures go at 21 days - first, paused or not, whatever SMALL_WATCH_ON says
+    except Exception as e: log(f"the 21-day purge of other channels' figures failed: {e}", "WARN")
     try: ORG.work("D2", "daily", "", RND.daily)
     except Exception as x: log(f"R&D daily run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
@@ -140,6 +143,8 @@ def research_catch_up():
             log("R&D's round is overdue (the daily learning job missed it): this production job runs it first", "WARN"); research_round()
     except Exception as x: log(f"R&D catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
+PRIVATE = ("path", "file", "cover", "drive")      # MEND 4: what no print of a result carries - Actions' log is public, and these are the addresses of his private files
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"
     JOB["name"] = cmd
@@ -148,12 +153,16 @@ def main():
     except Exception: pass
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
+    rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
+        if rehearse and not (trial and _paused()):
+            print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
+        if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
-    except Exception: pass
+    except Exception:
+        if rehearse: raise                                    # the pause could not be read: no trial
     try:
         if cmd == "setup":
             if "--ask" in sys.argv:                                      # v12 B10 step 12 (d): the settings a buyer must give, asked one by one (or --answers <file>); a missing answer is named
@@ -266,7 +275,7 @@ def main():
         elif cmd == "sheets":                                             # v9: the one-time character sheets (manual workflow only, lifetime image cap)
             from whatifs.core import S as _S
             if str(_S("STYLE_SAMPLES_REQUEST") or "").upper() == "TRUE":      # v10.2: the first run shows the cast in 3 looks; the owner taps one
-                from whatifs.sheets import style_samples as ss; print(json.dumps(ss(), default=str))
+                from whatifs.sheets import style_samples as ss; print(json.dumps({k: v for k, v in (ss() or {}).items() if k not in PRIVATE}, default=str))
             else:
                 from whatifs.sheets import run as sh; print(json.dumps(sh(), default=str))
         elif cmd == "previewdecide":
@@ -304,8 +313,8 @@ def main():
                 from whatifs import judgejob as JJ; print(json.dumps(JJ.here())); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                out_s = SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv)
-                from whatifs import judgejob as JJ; JJ.here()            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
+                out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}))
+                from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
@@ -316,9 +325,9 @@ def main():
                     if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
                         try: from whatifs import eleven as EL11; EL11.budget_card()
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
-                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                print(json.dumps({k: v for k, v in out_s.items() if k not in PRIVATE}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
-            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
+            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print({k: v for k, v in (res10[-1] or {}).items() if k not in PRIVATE})
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
             import os as _os
             from whatifs.wa import handle_inbound; from whatifs.dash import drain; drain(); print(handle_inbound(_os.environ.get("WA_PAYLOAD", "{}")))   # CH-1: the kept ones first, oldest first

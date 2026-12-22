@@ -381,8 +381,15 @@ def turn(now=None):
     took = (sh, took_l)
     set_setting("MAKEUP_CARRY", f"{mk}:{took[0]}:{took[1]}")
     if sh or lg: log(f"make-up: {pm} left {sh} Short(s) ({short_lost(pm)} of its places lost to a held or failed making) and {lg} long video(s) not made; carried into {mk}: {took[0]} and {took[1]}")
-    if sh and not holds: owed_card(sh, now, from_month=pm)
-    told = (sh if holds else 0, took_l)
+    moving = bool(sh) and G.motion_on()      # P1 (the moving opening): the month's money is shared over its own Shorts first - the carried ones come after them, and no card asks for money
+    if sh and not holds and not moving: owed_card(sh, now, from_month=pm)
+    if moving:
+        try:
+            from whatifs import notify as NT
+            NT.send("carry", f"Last month made {sh} Short{'s' if sh != 1 else ''} fewer than its count. {'They come' if sh != 1 else 'It comes'} after this month's own, from the money left then; "
+                    "what it does not pay is carried on. Nothing to do.", tier="week", dedupe_key=f"carry|{mk}|shorts")
+        except Exception as e: log(f"make-up: the carry line was not sent: {scrub(e)[:100]}", "WARN")
+    told = (sh if holds and not moving else 0, took_l)
     if any(told):
         try:
             from whatifs import notify as NT
