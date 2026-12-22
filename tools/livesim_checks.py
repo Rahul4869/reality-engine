@@ -55,7 +55,7 @@ def day(life, d, pr):
     # 4. a Short at least every 4 days, or an alarm with the reason
     last = max([t for t, _f in S_.get("public", [])] + [L.RESUME]); gap = (t1 - last) / 86400
     if gap >= 4:
-        al = [x for t, _r, x in to_him(life, last, t1) if SILENCE.search(x)]
+        al = [x for t, _r, x in to_him(life, max(last, t1 - 4 * 86400), t1) if SILENCE.search(x)]      # an alarm of a week ago says nothing of today
         if not al: life.brk("silence", "no Short public for 4 days and no message to him says that nothing goes out", why=last_held(sp))
         elif gap >= 4 and not S_.get(("gap", last)): S_[("gap", last)] = 1; S_.setdefault("gaps", []).append((D, round(gap, 1), al[-1][:300]))
         S_["longest"] = max(S_.get("longest", 0), gap)

@@ -407,11 +407,21 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
+def place(root):
+    """The folder whose code lives comes first (its whatifs, its tools); this tool's own parts always come from the folder it lies in."""
+    import importlib.util as iu
+    sys.path[:] = [root] + [p for p in sys.path if os.path.abspath(p or ".") not in (root, ROOT, HERE)]; me = sys.modules.get("tools.livesim") or sys.modules["__main__"]
+    for k in [k for k in sys.modules if k == "tools" or k.startswith("tools.")]: del sys.modules[k]
+    import tools; sys.modules["tools.livesim"] = tools.livesim = me
+    for n in ("livesim_world", "livesim_words", "livesim_ready", "livesim_film", "livesim_checks"):
+        sp = iu.spec_from_file_location("tools." + n, os.path.join(HERE, n + ".py")); m = iu.module_from_spec(sp); sys.modules["tools." + n] = m; sp.loader.exec_module(m); setattr(tools, n, m)
+
+
 def load(root, workdir):
     """The pipeline's modules, once, on the life's clock (each job is a fork of this untouched copy: a fresh process as on GitHub)."""
     for k in [k for k in os.environ if k.startswith(("WI_", "GH_", "GITHUB_"))]: os.environ.pop(k)
     os.environ["WI_WORK"] = workdir
-    sys.path.insert(0, root); sys.path.insert(0, ROOT) if root != ROOT else None
+    place(root)
     import numpy, cv2, requests, PIL.Image, soundfile      # noqa: F401 - their clocks are bound before the life's
     install_clock(); import importlib
     for p in sorted(os.listdir(os.path.join(root, "whatifs"))) + ["org/" + x for x in sorted(os.listdir(os.path.join(root, "whatifs", "org")))]:
@@ -428,6 +438,7 @@ def load(root, workdir):
         setattr(mod, name, f)
         try: f()
         except Exception as e: print(f"{name} was not read ahead ({type(e).__name__})")
+    if not os.path.abspath(TR.__file__).startswith(os.path.join(os.path.abspath(root), "")): raise SystemExit(f"the code that lives is not {root}'s but {TR.__file__}")
     once(REG, "entry_issues"); TR.unread_settings()
     for dp, _dn, fn in os.walk(os.path.join(root, "whatifs")):
         for x in fn:

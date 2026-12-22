@@ -49,3 +49,16 @@ def test_a_break_is_seen():
             "C.day(f, 0, {'cap': 100, 'planned': 1, 'usd': 117, 'judge': True})\n")
     r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert "BREAK double two PUBLIC uploads of one film (SH1)" in r.stdout and "BREAK judge public without a judge's yes (SH1)" in r.stdout, r.stdout + r.stderr[-1500:]
+
+
+def test_a_ref_is_lived_on_its_own_code(tmp_path):
+    """--ref: the pipeline's code comes from the ref's folder, the tool's own parts from the folder the tool lies in (a life on a branch once ran the working folder's code)."""
+    ref = tmp_path / "ref"
+    for d in ("whatifs/org", "tools"): (ref / d).mkdir(parents=True)
+    for f in ("whatifs/__init__.py", "whatifs/org/__init__.py", "tools/__init__.py"): (ref / f).write_text("")
+    (ref / "whatifs" / "core.py").write_text("MARK = 'the ref'\n"); (ref / "tools" / "livesim_words.py").write_text("raise SystemExit('the ref own copy was read')\n")
+    code = ("import sys; sys.path.insert(0, '.'); from tools import livesim as L\n"
+            "L.place(sys.argv[1]); from whatifs import core; from tools import livesim_words as W, livesim_world as D\n"
+            "print(core.MARK, L.HERE in W.__file__, L.HERE in D.__file__)\n")
+    r = subprocess.run([sys.executable, "-c", code, str(ref)], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert r.stdout.strip() == "the ref True True", r.stdout + r.stderr[-1500:]
