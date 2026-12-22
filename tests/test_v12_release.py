@@ -312,7 +312,7 @@ def test_with_the_release_sheet_switched_off_a_short_is_made_and_held_and_the_ch
 def test_an_approved_short_waits_when_uploads_are_closed_and_the_real_tick_sends_it(monkeypatch, setting):
     """The hook in the tick is proven by running the real tick job, not by reading its name."""
     n = _count(monkeypatch)
-    r = _short(monkeypatch, setting, "SHREL29", review="3", closed=True); sid = "SHREL29"
+    r = _short(monkeypatch, setting, "SHREL29", review="3", closed=True, now=core.now_utc()); sid = "SHREL29"      # THE CALENDAR (22 Dec 2026): made now, for the real tick reads the real clock - release.settle sends nothing for a Short made more than LADDER_WINDOW_DAYS days ago (red from 16 January 2027)
     said = SP.approve(sid); assert "is approved and waits" in said and n["youtube"] == 0 and _row(sid)["status"].startswith("UPLOAD_WAITING")
     assert _recs(sid)["youtube"]["state"] == REL.QUEUED                                                  # approved = handed to Publishing: on record, so no tick forgets it
     MG.tick(); assert n["youtube"] == 0 and not _row(sid)["yt_id"]                                       # uploads are still closed
