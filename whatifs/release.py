@@ -1008,7 +1008,6 @@ def approved(sid, kept_ok=False):
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
 YT_WAIT = "waiting: YouTube refuses our channel"      # TROUBLES 3 (23 Dec 2026): the note of a film that waits for the sign-in, not for a fault of its own
-LATE_H = 24                             # ... and a film that went public this long after it was made had waited: the next one keeps its distance from it
 
 def _yt_said():
     from whatifs import publicdoor as DOOR
@@ -1038,13 +1037,11 @@ def _yt_turn(now):
     return "" if not q or _yt_said() or _too_near(now) else q[0][1]
 
 def first_out(now=None):
-    """TROUBLES 3: why no new Short is started yet, "" = it may: finished films that waited for YouTube go out first (they are paid), and the next new one keeps its
-    distance from the last of them. Asked by publicdoor.may_start; SHORT_YOUTUBE_HOLD_ON FALSE = never."""
+    """TROUBLES 3: why no new Short is started yet, "" = it may: finished films that waited for YouTube go out first (they are paid). Asked by publicdoor.may_start;
+    SHORT_YOUTUBE_HOLD_ON FALSE = never. A new one goes out a day after it is made at the earliest (his silence), so it keeps its distance by itself."""
     if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
-    now = now or now_utc(); q = _yt_queue(now)
-    if q: return f"{len(q)} finished Short{'s' if len(q) > 1 else ''} waited for YouTube and go{'es' if len(q) == 1 else ''} out first"
-    t, sid = _last_out(); t0 = parse_iso((_short_row(sid) or {}).get("made")) if sid else None
-    return _too_near(now) if t and t0 and (t - t0).total_seconds() >= LATE_H * 3600 else ""
+    q = _yt_queue(now or now_utc())
+    return f"{len(q)} finished Short{'s' if len(q) > 1 else ''} waited for YouTube and go{'es' if len(q) == 1 else ''} out first" if q else ""
 
 def settle(now=None):
     """Every tick: finish what waits. A Short that was HANDED TO PUBLISHING (it has a record - a Short that still waits for the owner's Approve has

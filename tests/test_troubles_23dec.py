@@ -107,11 +107,12 @@ def test_the_films_that_waited_go_out_one_by_one_at_the_normal_distance(world, y
         world.now = now + h * H; REL.settle(world.now)
         if DOOR.may_start("short", world.now)[0]: starts.append(h)
     assert [(s, (t - now) / H) for s, t in went] == [("SHW0", 0.0), ("SHW1", 12.0), ("SHW2", 24.0)], went      # the oldest first, never two at once
-    assert starts and starts[0] == 36, starts[:3]                              # no new film is bought while finished ones wait, and the first one keeps the distance too
+    assert starts and starts[0] == 24, starts[:3]                              # no new film is bought while finished ones wait; a new one goes out a day after it is made at the earliest: the distance is there by itself
 
 def test_a_short_that_went_out_as_always_holds_nothing_back(world, yt):
     from whatifs import publicdoor as DOOR
-    now = T("2027-01-08 10:00"); world.now = now; _film("SHN1", "2027-01-08T08:00:00Z", nid="v1", state="DONE", posted="2027-01-08T09:00:00Z")
+    """Every Short goes out a day after it is made (his 24 hours of silence). Lived 65 days: that was read as "it had waited", and in quiet times each film that went out held the next one back."""
+    now = T("2027-01-08 10:00"); world.now = now; _film("SHN1", "2027-01-07T08:00:00Z", nid="v1", state="DONE", posted="2027-01-08T09:00:00Z")
     assert DOOR.may_start("short", now)[0]
 
 def test_the_normal_distance_is_the_cadences_own(world, setting):
