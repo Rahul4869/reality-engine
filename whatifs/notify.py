@@ -1215,6 +1215,18 @@ def tick():
 
 # ------------------------------------------------------------------ v12 DRIFT S8 step 23: the alarm that must not need Google
 _OOB_SENT = set()          # (kind, day) sent by out_of_band in this process - its once-a-day dedupe when KV is not set up
+OOB_EVERY = {"google_signin_dead": 3}      # TROUBLES 2 (23 Dec 2026): said on the first day and then every third day (a message a day for weeks is one he stops reading); no cell - the Sheet of the cells is what is dead
+
+def _oob_said(kind, day, kv):
+    """This alarm was said today, or within its OOB_EVERY days and its row still stands on the dashboard's last page: a good page takes the row off, so an end after a
+    healing is a new first day and is said at once."""
+    if (kind, day) in _OOB_SENT: return True
+    last = str((kv.get(f"alarm_oob:{kind}") if kv is not None else "") or ""); n = OOB_EVERY.get(kind, 1)
+    if last == day or not last or n <= 1: return last == day
+    try:
+        if (dt.date.fromisoformat(day) - dt.date.fromisoformat(last)).days >= n: return False
+        return any(a.get("id") == f"OOB-{kind}" for a in json.loads(kv.get("snapshot") or "{}").get("alarms") or [])
+    except (ValueError, AttributeError, TypeError): return False
 
 def out_of_band(kind, text, kv=None):
     """The alarm that must not need Google: when the Google sign-in (or the Sheets store itself) is dead, no Sheet row and no Gmail can carry it.
@@ -1222,13 +1234,13 @@ def out_of_band(kind, text, kv=None):
     WA_TEMPLATE_LANG) and the env keys, ALWAYS as the template (the 24-hour window cannot be read without the Sheet), payload OPEN|needs, posted
     through wa.wire_raw - no WA_Outbox row and no Cost_Log row (the Sheet is gone; the next good run bills nothing for it: one template a day at
     Meta's template price, inside the worst-month line). The dashboard: the last snapshot re-published with this alarm on top (dash.alarm_on_top).
-    Once a day per kind: the KV key alarm_oob:<kind> (in this process only, when KV is not set up). Returns {"whatsapp", "dashboard"}, or None
-    when it was sent today already."""
+    Once a day per kind, or as OOB_EVERY says (`_oob_said`): the KV key alarm_oob:<kind> (in this process only, when KV is not set up). Returns
+    {"whatsapp", "dashboard"}, or None when it was said already."""
     from whatifs import core as C, wa as WA, dash as D
     day = now_utc().strftime("%Y-%m-%d"); key = f"alarm_oob:{kind}"
     try: kv = kv if kv is not None else D._kv()
     except Exception: kv = None
-    try: seen = (kind, day) in _OOB_SENT or (kv is not None and kv.get(key) == day)
+    try: seen = _oob_said(kind, day, kv)
     except Exception: seen = (kind, day) in _OOB_SENT
     if seen: return None
     line = whole(one_line(scrub(text)), 700) or "-"                  # TOOLS PART B W1: a template's parameter is one line, no two lines run together

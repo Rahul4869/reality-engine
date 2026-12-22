@@ -78,7 +78,7 @@ SIGNIN_ITEM = "Google sign-in (G_REFRESH)"          # v12 DRIFT S8: its Expiry_C
 
 def _google_signin(add):
     """v12 DRIFT S8 step 23: the Google sign-in check. A dead sign-in (core.GoogleSignInDead: Google answered invalid_grant) is critical AND sends
-    the alarm that needs no Google (notify.out_of_band, once a day) - episode._preflight_mail needs the same dead sign-in, so it is no longer the
+    the alarm that needs no Google (notify.out_of_band: the first day, then every third) - episode._preflight_mail needs the same dead sign-in, so it is no longer the
     only path. Any other failure (Google busy, a 500) is critical as before and is NOT called dead. A good sign-in dates its calendar row."""
     from whatifs import core as C
     try: C.google_access()
@@ -92,7 +92,7 @@ def _google_signin(add):
     except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
 
 def signin_dead(e):
-    """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
+    """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band: the first day, then every third). G2 (22 Dec 2026): called by the pre-flight AND by every job
     that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
     from whatifs import notify as NT, drift as DR
     if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)

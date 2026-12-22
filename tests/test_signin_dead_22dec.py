@@ -52,3 +52,25 @@ def test_a_job_without_the_once_a_day_key_leaves_it_to_the_tick(dead, monkeypatc
     monkeypatch.setattr(sys, "argv", ["cli", "tick"])
     with pytest.raises(core.GoogleSignInDead): cli.main()
     assert len(dead.sent) == 1
+
+
+def _day(monkeypatch, day):
+    """One job that dies on that day, on a machine of its own (nothing remembered in the process)."""
+    import datetime as dt
+    monkeypatch.setattr(NT, "now_utc", lambda: dt.datetime.fromisoformat(f"{day}T09:00:00+00:00")); NT._OOB_SENT.clear()
+    with pytest.raises(core.GoogleSignInDead): cli.main()
+
+
+def test_the_dead_sign_in_is_said_on_the_first_day_and_then_every_third_day(dead, monkeypatch):
+    """TROUBLES 2 (23 Dec 2026): one message a day for weeks is a message he stops reading."""
+    said = []
+    for d in ("2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"):
+        n = len(dead.sent); _day(monkeypatch, d); said += [d] * (len(dead.sent) - n)
+    assert said == ["2026-12-31", "2027-01-03", "2027-01-06"], said
+
+
+def test_a_sign_in_that_healed_and_ended_again_is_said_at_once(dead, monkeypatch):
+    """The dashboard's next good page takes the alarm off: with it gone, a new end is a new first day."""
+    _day(monkeypatch, "2026-12-31"); assert len(dead.sent) == 1
+    dead.kv.d["snapshot"] = json.dumps({"alarms": []})                          # a good job published the page: the sign-in was made again
+    _day(monkeypatch, "2027-01-01"); assert len(dead.sent) == 2
