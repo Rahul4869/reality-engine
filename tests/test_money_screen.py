@@ -379,5 +379,5 @@ def test_the_recharge_box_also_sets_the_count_straight_and_says_how_googles_rupe
     setting("RECHARGE_ADVICE_ON", "TRUE"); FIN.morning(his["now"]); said = next(r["text"] for r in _acts("advice") if str(r["text"]).startswith("Gemini: about $"))
     assert "type the balance its own page shows now, in US dollars (Google's rupees divided by 92)." in said and "_USD" not in said, said          # it told him to ADD the amount to a cell
     snap, page = _page(None, tmp_path, "tax", monkeypatch, setting)
-    assert "USD 3.05 left; rupees with tax" in page["money"] and "own list of costs, with tax." in page["money"]
+    assert "with tax; USD 3.05 left" in page["money"] and "own list of costs, with tax." in page["money"]
     assert "${b.hint ? `" in open("mission_control/mission_control.html", encoding="utf-8").read()                                                # shown under the box when he opens it
