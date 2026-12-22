@@ -43,6 +43,7 @@ def test_due_window_and_one_waiting_draft(monkeypatch, setting):
     setting("PREPROD_ON", "FALSE"); assert PP.run(check_only=True) == "no"
 
 def test_preprod_run_saves_an_approved_draft_without_email_and_production_takes_it(monkeypatch, setting):
+    monkeypatch.setattr("whatifs.publicdoor.may_start", lambda kind: (True, ""))          # C2 (22 Dec): the early writing asks the door first (its own test: tests/test_c2_long_stop.py)
     mails = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: mails.append(a))
     r = PP.run(force=True)
     assert r.get("ok") and r.get("mode") == "preprod" and not M.PREPROD["on"]
@@ -53,6 +54,7 @@ def test_preprod_run_saves_an_approved_draft_without_email_and_production_takes_
     assert took is not None and next(x for x in core.store().rows("Script_Previews") if x["draft_id"] == r["draft"])["status"] == "USED"
 
 def test_preprod_failure_never_raises_and_resets_the_flag(monkeypatch):
+    monkeypatch.setattr("whatifs.publicdoor.may_start", lambda kind: (True, ""))          # C2 (22 Dec): the early writing asks the door first (its own test: tests/test_c2_long_stop.py)
     monkeypatch.setattr(PV, "run", lambda mode="preview": (_ for _ in ()).throw(RuntimeError("boom")))
     r = PP.run(force=True)
     assert r == {"ok": False, "why": "boom"} and M.PREPROD["on"] is False
