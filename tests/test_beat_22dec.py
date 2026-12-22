@@ -206,17 +206,18 @@ SMALL = {"seen": "a thin tornado far away", "moment": "happening", "size": "unde
 
 class Stop(Exception): pass
 
-def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=None, door=None):
+def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=None, door=None, shot=None, stills=False):
     """form D's make() to its captions. looks = the answers of the first picture's own look, in order (the last one repeats); lumas = the grey of picture 1 as it is
-    made, in order; eye(n) = the picture eye's n-th answer on picture 1. Returns (events of picture 1 and of every clip, plan, what stands in f0.png)."""
+    made, in order; eye(n) = the picture eye's n-th answer on picture 1; shot = what picture 1's shot brings of its own; stills = the look over all pictures is on.
+    Returns (events of picture 1 and of every clip, plan - its "asked" = what the first clip was asked with -, what stands in f0.png)."""
     import cv2
     from tests.test_clipstart_22dec import _picture
     from tests.test_s1d_look import _png
     from whatifs import models as M, sellers as SL
-    setting("SHORT_SIGHTS_ON", "TRUE"); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "FALSE"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png"))
+    setting("SHORT_SIGHTS_ON", "TRUE"); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "TRUE" if stills else "FALSE"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png"))
     wd = str(tmp_path / ep); os.makedirs(wd); ev = []; n = {"look": 0, "eye": 0, "pic": 0}; real = SL.buy
     with FMT.short_using("D"): v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
-    pl["premise"] = "What if a tornado reached you in sixty seconds?"
+    pl["premise"] = "What if a tornado reached you in sixty seconds?"; pl["shots"][0].update(shot or {})
     def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
         real(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed)
         if os.path.basename(str(path)) == "f0.png":
@@ -227,10 +228,10 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
             assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
             if isinstance(r, Exception): raise r
             return r
-        if f'show: "{" ".join(SC["beats"][0]["picture"].split())}"' not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
+        if f'this scene: "{" ".join(SC["beats"][0]["line"].split())}"' not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
         n["eye"] += 1; return eye(n["eye"])
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(M, "ask_vision", vision)
-    monkeypatch.setattr("whatifs.looks.clip", lambda img, mo, out, *a, **k: ev.append(("clip", os.path.basename(out))))
+    monkeypatch.setattr("whatifs.looks.clip", lambda img, mo, out, *a, **k: (pl.setdefault("asked", mo), ev.append(("clip", os.path.basename(out)))))
     for cut in ("_sight_still", "_closer", "_reverse"): monkeypatch.setattr(SH, cut, lambda *a, **k: None)                       # the views and the loop are not looked at here (their own tests: tests/test_s1d_clips.py)
     if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)
     monkeypatch.setattr(AB, "ass", lambda *a, **k: (_ for _ in ()).throw(Stop()))
@@ -242,7 +243,7 @@ def _row1(pl): return BEAT.picture_row(pl)
 
 def test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip(tmp_path, monkeypatch, setting):
     pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP1", looks=(CALM, YES), lumas=(100, 110))
-    assert [p[1] for p in pics] == ["SHBP1|0", "SHBP1|0|beat1"] and looks == 2 and luma == 110 and BEAT.FIRST_SHOW.strip() in pics[1][2] and BEAT.FIRST_SHOW.strip() not in pics[0][2]
+    assert [p[1] for p in pics] == ["SHBP1|0", "SHBP1|0|beat1"] and looks == 2 and luma == 110 and SC["beats"][0]["picture"] in pics[0][2] and SC["beats"][0]["picture"] not in pics[1][2]      # with words written anew (tests/test_firstpic_22dec.py)
     r = _row1(pl); assert r["state"] == "pass" and "happening" in r["is"] and "made again" in r["is"], r
 
 @pytest.mark.parametrize("ans", [CALM, SMALL])

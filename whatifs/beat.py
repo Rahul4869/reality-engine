@@ -1,5 +1,6 @@
 """The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
+import re
 from whatifs.core import S, log
 
 # THE NUMBERS (22 Dec 2026, the desk's beat sheet and its ruling: six English hits of the niche watched shot by shot). MEND = the plan is made to it, for free where
@@ -169,7 +170,17 @@ FIRST_LOOK = ('You are shown the FIRST picture of a short vertical video, as a s
               '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
               '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {{"seen": "", "moment": "", "size": ""}}')      # the ruling's words (R4), exact: forced choices, and CODE decides (judged). Not proven yet: until it is, a no makes picture 1 again and never stops a Short
 FIRST_MOMENTS, FIRST_SIZES = ("happening", "before", "after", "absent"), ("under a quarter", "a quarter to a half", "over a half")
-FIRST_SHOW = " The danger or wonder itself is already happening in this picture, in plain sight and large: it fills more than half of the height."      # at the END of the words picture 1 is made again with
+FIRST_SHOW = " The danger or wonder itself is already happening in this picture, in plain sight and large: it fills more than half of the height."      # at the END of the words picture 1 is made again with when none were written anew
+WRITER, WRITE_MOST = "first_picture", 300      # the role of the one small call that writes picture 1's words anew (models.ROUTES: the class of the Short's other small rewrite, hooks), and its longest answer in tokens
+FIRST_PARTS = ("event", "body", "face", "camera")      # the four parts of picture 1's new words, in the order the image maker reads them
+FIRST_WRITE = ('You write what the FIRST picture of a short vertical video shows, for an image maker. A stranger looked at the picture that was made and did not see the video\'s danger or wonder '
+               'happening, large and in plain sight. Write it anew so that the EVENT ITSELF is under way at its strongest moment, right at him. Four parts, each a few plain words that can be drawn in ONE picture: '
+               '1. event - what the danger or wonder is doing to the man right now, both of them large (at most 14 words). 2. body - what his body does in it: arms, legs, weight (at most 8 words). '
+               '3. face - his eyes and mouth: afraid or struggling, never calm (at most 5 words). 4. camera - from where we see it, close (at most 7 words). '
+               'Positive words only: name what to draw. Never a bone, a wound or blood. His looks and his clothes are told elsewhere: leave them out. '
+               'Return ONLY JSON: {"event": "", "body": "", "face": "", "camera": ""}')
+NEVER_DRAWN = re.compile(r"\b(blood\w*|bleed\w*|bones?|skulls?|skeletons?|wound\w*|injur\w*|gore|gory|corpses?)\b", re.I)
+CALM_FACE = re.compile(r"\b(calm\w*|smil\w*|relax\w*|serene\w*|peaceful\w*|neutral|composed|happy|bored|confident\w*)\b", re.I)
 FIRST_LOOKS = 4      # the most looks at picture 1 a Short pays for: as made, after each of two tries, and once more when the all-stills look made it again (shorts2._picture_door counts them)
 
 
@@ -205,40 +216,68 @@ def look(img, premise, ep):
     return r
 
 
+def new_words(premise, say, was, r, shot, tail, ep):
+    """PICTURE 1'S WORDS WRITTEN ANEW after a no of the look (what the desk did by hand on 22 Dec 2026): one small call told the premise, the first sentence, the words the
+    picture was made with and what the look saw (r). They are whole inside the room the shot has at its maker with `tail` behind it (looks.room): the camera gives way as
+    a whole, and words that are still too long, miss a part, show a wound or a calm face are not used. "" = none: the caller goes today's way (FIRST_SHOW)."""
+    from whatifs import looks as LK, models as M, packaging as PK
+    from whatifs.core import scrub
+    if not S("SHORT_FIRST_WORDS_ON", bool): return ""
+    most = LK.room(dict(shot, picture="the man"), tail); said = why = ""
+    try:
+        out = M.ask(WRITER, FIRST_WRITE, f'PREMISE: "{premise}"\nTHE NARRATOR\'S FIRST SENTENCE, SPOKEN OVER IT: "{say}"\nTHE WORDS THE PICTURE WAS MADE WITH: "{was}"\n'
+                    f'WHAT THE STRANGER SAW: "{r["seen"]}" - the danger or wonder is "{r["moment"]}", its size in the picture: "{r["size"] or "none"}"\nROOM: all four parts together at most {most} characters.',
+                    episode=ep, fake_key="short_first_words", max_tokens=WRITE_MOST, temperature=0.9)
+        parts = [LK.plain(out.get(k)).strip(" .,;:") if isinstance(out, dict) else "" for k in FIRST_PARTS]
+        said = ", ".join(parts); said = said if len(said) <= most else ", ".join(parts[:3])
+        why = ("a part of them is missing" if not all(parts) else "his face is calm in them" if CALM_FACE.search(parts[1] + " " + parts[2]) else "they show what is never drawn" if NEVER_DRAWN.search(said) or PK.ad_risk(said)
+               else f"{len(said)} characters, room for {most}" if len(said) > most else "")
+    except Exception as e: why = scrub(e)[:100] or "no answer"
+    if why: log(f"Short {ep}: its first picture's words were not written anew ({why}) - it is made again with its own words", "WARN", ep); return ""
+    said = said[0].upper() + said[1:]; log(f"Short {ep}: its first picture's words written anew - before: '{was}' - now: '{said}'", "INFO", ep); return said
+
+
 def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
     """ROWS 1 AND 6, before picture 1's clip is bought: a stranger's look at it (look) and its light. A calm place, a result, a small danger = made again, inside the tries
-    that exist (PICTURE_FIX_TRIES less `used`, the picture eye's own re-makes of it); a picture under the sheet's light plus the clip's own loss (FIRST_MARGIN) = made again
+    that exist (PICTURE_FIX_TRIES less `used`, the picture eye's own re-makes of it), with its words written anew (new_words; without them FIRST_SHOW behind the old); a picture under the sheet's light plus the clip's own loss (FIRST_MARGIN) = made again
     ONCE in clear light, unless it was already. A new picture takes the place of the old only when the picture eye passes it, its light is over the floor and it
-    is the better one; else the picture that was there is put back. NOTHING HERE STOPS A SHORT: the last word stays with the checks that were there. `words` = what the
+    is the better one; else the picture that was there is put back. New words that stand are the shot's own from then on (s["picture"]: its clip and every later look are asked
+    with them; the caller takes its new buyer). NOTHING HERE STOPS A SHORT: the last word stays with the checks that were there. `words` = what the
     picture was made with. The answer goes on pl["beat"]. Returns (pictures bought, the light of the picture that stands, the words it was made with)."""
     import shutil
-    from whatifs import shorts2 as SH
+    from whatifs import looks as LK, shorts2 as SH
     from whatifs.core import cost_mark, scrub
     from whatifs.org import shortseat as SEAT
     aim = TABLE["light"]["luma"] + SEAT.FIRST_MARGIN; premise = pl.get("premise") or (sc or {}).get("title") or ""; tries = max(0, SH.PICTURE_FIX_TRIES - int(used)); pic, say = SH._scene_words(sc, s)
     def worth(r, f): return ((r["ok"], r["moment"] == "happening", FIRST_SIZES.index(r["size"]) if r["size"] in FIRST_SIZES else -1) if r else ()) + (min(float(f["luma"]), aim),)
-    r = look(img, premise, ep); n = kept = 0; dim = float(first["luma"]) < aim and not first.get("remade"); was = img + ".was"
+    new = ""; told = (pic, r := look(img, premise, ep)); n = kept = 0; dim = float(first["luma"]) < aim and not first.get("remade"); was = img + ".was"
     for k in range(tries):
         no = r is not None and not r["ok"]
         if not no and not (dim and not k): break
         left = SH.time_left_min()
         if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: break
-        said = words + (FIRST_SHOW if no and FIRST_SHOW not in words else "") + (SH.FIRST_LIGHT if float(first["luma"]) < aim and SH.FIRST_LIGHT not in words else ""); shutil.copyfile(img, was)
+        light = SH.FIRST_LIGHT if float(first["luma"]) < aim or SH.FIRST_LIGHT in words else ""; tail = SH._f1l(); r2 = None
+        with cost_mark(SH.PICTURE_MEND): new = new or (new_words(premise, say, *told, s, light + " " + tail.get("tail", ""), ep) if no and hasattr(still, "anew") else "")      # words no look has answered yet are tried once more, not paid again
+        buy, shows = (still.anew(new), new) if new else (still, pic); shutil.copyfile(img, was)
+        said = LK.words(dict(s, picture=new)) + light if new else words + (FIRST_SHOW if no and FIRST_SHOW not in words else "") + (light if SH.FIRST_LIGHT not in words else "")
         try:
-            with cost_mark(SH.PICTURE_MEND): still(said, img, ep, seed=f"{ep}|0|beat{k + 1}", w=w, h=h, **SH._f1l())
+            with cost_mark(SH.PICTURE_MEND): buy(said, img, ep, seed=f"{ep}|0|beat{k + 1}", w=w, h=h, **tail)
             n += 1; f = SH._first_light(img); floor = SH.first_floor(f)
             if f["luma"] < floor: f = SH._lift_first(img, floor, f, ep)
             good = f["ok"] and f["luma"] >= floor and f["contrast"] >= f["contrast_min"] + SEAT.FIRST_MARGIN
             if good:
-                with cost_mark(SH.PICTURE_MEND): e = SH._picture_eye(img, say, pic, ep)
+                with cost_mark(SH.PICTURE_MEND): e = SH._picture_eye(img, say, shows, ep)
                 good = isinstance(e, dict) and e["ok"]
             r2 = look(img, premise, ep) if good and r is not None else None
             good = good and (r is None or r2 is not None) and worth(r2, f) > worth(r, first)
         except Exception as x:
             good = False; log(f"Short {ep}: its first picture could not be made again ({scrub(x)[:100]}) - the one it has stands", "WARN", ep)
-        if good: r, first, words, kept = r2, dict(f, **({"remade": True} if SH.FIRST_LIGHT in said else {})), said, kept + 1
+        if new and r2: told, new = (new, r2), ""      # the look has answered these words: the next ones are written from them
+        if good: r, first, words, kept, still, pic = r2, dict(f, **({"remade": True} if SH.FIRST_LIGHT in said else {})), said, kept + 1, buy, shows
         else: shutil.copyfile(was, img)
-    pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept))
+    anew = pic != SH._scene_words(sc, s)[0]
+    if anew: s["picture"] = pic
+    pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept), **({"words": pic} if anew else {}))
     log(f"Short {ep}: its first picture as a stranger sees it - " + (f"'{r['seen']}', {r['moment']}, {r['size']} of the height" if r else "not measured") + f", mean grey {float(first['luma']):g}"
         + (f"; made again {n} time(s), " + ("the better one stands" if kept else "none better: the first one stands") if n else ""), "INFO", ep)
     return n, first, words

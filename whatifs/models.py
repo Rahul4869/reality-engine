@@ -139,6 +139,8 @@ def _claude_sources(content):
                 cites.append({"url": str(c["url"]), "title": str(c.get("title") or "")[:200], "cited_text": str(c.get("cited_text") or "")[:300]})
     return cites, res
 
+THINK_SMALL = {"first_picture": 4000}      # FIRST PICTURE (22 Dec 2026): a small call's own thinking room where the cell THINK_CAPS names none
+
 def think_cap(task, eff):
     """v9.2: thinking room per role: THINK_CAPS (JSON {role: tokens}) first, else THINK_ROOM_BY_EFFORT capped by THINK_CAP_DEFAULT. Sized so one call
     can never cost more than its share of the writing allowance; a cut reply is retried at LOWER effort, never with more room."""
@@ -147,6 +149,7 @@ def think_cap(task, eff):
     if task in caps:
         try: return int(caps[task])
         except Exception: pass
+    if task in THINK_SMALL: return THINK_SMALL[task]
     return min(THINK_ROOM_BY_EFFORT.get(eff or "medium", THINK_ROOM), S("THINK_CAP_DEFAULT", int) or 10 ** 9)
 OUT_CEILING = 64000
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -188,6 +191,7 @@ ROUTES = {
     "scene_turn": ("board_g", "judge"),      # v12 F305: the same judge's second look at a free-written scene (another slot, a planted picture beside it) - a role of its own, so its cost line is counted apart
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
+    "first_picture": ("sonnet", "edit"),          # FIRST PICTURE (22 Dec 2026): a Short's first picture written anew after a no of the look at it (beat.new_words) - the class of the Short's other small rewrite, hooks
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)

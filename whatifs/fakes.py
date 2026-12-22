@@ -821,6 +821,8 @@ def fake_reply(key, prompt):
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
+    if key == "short_first_words":      # FIRST PICTURE 22 Dec: picture 1's words written anew offline - four parts the code's own check passes
+        return json.dumps({"event": "The danger itself strikes right behind the man and fills the picture", "body": "he is thrown forward, arms flung out", "face": "wide eyes, open mouth, afraid", "camera": "close, from low in front"})
     if key == "memo2":
         return json.dumps({"objections": [{"to": "WRITER", "objection": "The cold open spends the peak image too early.", "request": "Hold the biggest image until beat 4."}]})
     if key == "director_read":

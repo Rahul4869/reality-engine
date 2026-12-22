@@ -1525,6 +1525,9 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     if usd is not None and S("SHORT_BEAT_ON", bool):               # THE BEAT SHEET (22 Dec 2026): a form-D Short's first picture as a stranger sees it (its re-makes are inside the tries counted above)
         from whatifs import beat as BEAT
         est += BEAT.FIRST_LOOKS * look
+        if S("SHORT_FIRST_WORDS_ON", bool):                          # FIRST PICTURE (22 Dec 2026): + its words written anew before each of its tries, at their bound
+            from whatifs import costguard as CG
+            est += PICTURE_FIX_TRIES * CG.hook_call_inr("first_most")
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
     return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": "", "brk": bool(brk), "pic_inr": ((MD.still_usd(w, h) if usd is None else usd) * u), "look_inr": look}      # JOB 54 item 3: what the other road of a faulty picture is priced at, and its door
@@ -1903,7 +1906,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if n and not s["i"] and first and first["luma"] < first_floor(first): first = _lift_first(img, first_floor(first), first, ep)      # CLIP START (22 Dec 2026): ... and held to the floor, as the picture before it was - lifted by code, Rs 0
         said = pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else "")
         if first and not s["i"] and eye and eye["open"] and s["i"] not in eye.get("unread", ()) and BEAT.on(pl.get("format")):      # THE BEAT SHEET (22 Dec 2026), rows 1 and 6: is the danger or wonder itself in plain sight, large and light - made again inside the tries left, never a hold
-            k, first, said = BEAT.first_picture(pl, sc, s, img, said, ep, sw, sh, still, first, n); pics += k
+            old = s.get("picture"); k, first, said = BEAT.first_picture(pl, sc, s, img, said, ep, sw, sh, still, first, n); pics += k
+            if s.get("picture") != old: still = still.anew(s["picture"])      # FIRST PICTURE (22 Dec 2026): its words were written anew and stand - a later look makes it again from them, and its clip is asked with them
         own[s["i"]] = {"img": img, "words": said, "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
     if own and eye and eye["open"] and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once
         n, new = _stills_mend(sc, shots, own, wd, ep, sw, sh, eye); pics += n

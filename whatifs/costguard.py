@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn", "first_picture")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
@@ -119,13 +119,18 @@ HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) 
 
 FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a Short's first picture (beat.look) - the picture and the question in; three words out WITH the model's thinking. ESTIMATED, none is measured yet
 
+FIRST_WRITE_TOK = (700, 900)       # FIRST PICTURE (22 Dec 2026): picture 1's words written anew once (beat.new_words) - the lines in; four short parts out WITH the model's thinking. ESTIMATED, none is measured yet
+
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
     if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
-        p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
+        p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = FIRST_WRITE_TOK if kind.startswith("first") else HOOK_REWRITE_TOK
+        if kind == "first_most":                                     # the bound the money door is asked with: its longest answer and all its thinking room
+            from whatifs import beat as BEAT
+            t = (t[0], BEAT.WRITE_MOST + MDL.think_cap(BEAT.WRITER, "medium"))
     return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 117.0), 4)
 
 def write_inr(fmt):
@@ -389,6 +394,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import beat as BEAT
         if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
             _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
+            if S("SHORT_FIRST_WORDS_ON", bool):                          # FIRST PICTURE (22 Dec 2026): its words written anew on a no, before each try that exists
+                from whatifs import shorts2 as SH2
+                _short_L.append(_line("short_first_words", f"the first picture's words written anew after a no of that look: at most {SH2.PICTURE_FIX_TRIES} (none, when it is right as made)", SH2.PICTURE_FIX_TRIES, hook_call_inr("first"), "ai_writing", "", None,
+                                      {"text:" + BEAT.WRITER: SH2.PICTURE_FIX_TRIES}))
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,

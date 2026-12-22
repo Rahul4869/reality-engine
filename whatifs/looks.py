@@ -122,12 +122,15 @@ def figure_words(shot):
 def _lead(shot):
     c = card(); return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
 
+def room(shot, tail=""):
+    """The characters this shot's own words have in words(): what the look's words, the figure's sentence and `tail` leave of the sellers' limit."""
+    tail = plain(tail); return SK.TEXT_MOST - len(_lead(shot)) - 1 - (len(tail) + 2 if tail else 0)
+
 def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
     sellers' limit, the shot's words giving way to `tail` (a first picture's light words, a mend's words) down to SHOT_LEAST characters."""
     lead = _lead(shot); tail = plain(tail)
-    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 2 if tail else 0)
-    said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room))
+    said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room(shot, tail)))
     if tail and said and not said.rstrip("\"')").endswith((".", "!", "?")): said = said.rstrip(" ,;:-") + "."      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
     return _cut(" ".join(x for x in (lead, said, tail) if x), SK.TEXT_MOST)
 
