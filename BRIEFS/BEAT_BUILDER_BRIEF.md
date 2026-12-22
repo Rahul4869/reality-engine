@@ -1,0 +1,13 @@
+# BUILDER BRIEF: the beat sheet in code (owner desk 4, 22 Dec 2026). Rules: 01_BUILDER_RULES.md.
+FIRST COMMIT, on its own and pushed at once: the dark clip start (ADDED, last section): it must be in main before the trial Short.
+WHY: "beat the competitors" is held by numbers. Every Short's PLAN is made to the numbers of the top Shorts, its misses are mended for free, and each finished file's row is recorded, so we see what our hits have in common.
+WORKTREE: cut from origin/main when batch 1 is in it, else from origin/desk/motion-22dec after pull request A (shortab.plan moves there); branch desk/beat-22dec.
+READ: BEAT_RULING.md whole; then BEAT_BUILD.md whole. The ruling's BUILDER'S LIST replaces the build's text wherever they differ. BEAT_SHEET_22DEC.md section A only for the numbers.
+DECIDED BY THE DESK, so two builders do not write one number twice:
+ - The first sentence's limit is ONE number in ONE place: the cells SHORT_HOOK_BY_S 3 -> 3.6 and the aim 8 -> 10 words (limit 12 stays), core.py about 1492-1493. YOU move the defaults and the live rows once (an upgrade step like v12v2c_upgrade, only where the old default stands). beat.TABLE reads the cell; it holds no second 3.6.
+ - The first sentence says the condition and the one true thing a viewer would NOT guess; it does not tell how the story ends. That meets both rulings: beat row 2 (a surprising answer in sentence one, 6 of the top 10) and the writing ruling's section 6. The words of the brief are changed by the words builder, not by you.
+ - Row 4: hard = every shot starting before 9 s is a clip, never under 3 clips (held by the motion builder's plan and the money door); 5 shots and 3 different pictures = aim, on the record.
+ - The trial Short is a normal Short, number one of the launch slate; it may be the first public one when the film judge passes it. The ruling's "it is a sample" (R7) is struck; its table for his eye stays.
+NO NEW HOLD: nothing you add may hold a Short the film judge and today's short gate would pass. A test says so.
+PROOF: the plan of one Short printed row by row (R8's plan is the target), and the table "how many of the six watched films pass each row" from the banked notes NOTES/STEP1_WHAT_WINS/WATCH1_NOTES_18DEC/.
+ADDED (fault found in FIRST_PICTURES.md): a clip starts 3.6 to 5.4 grey levels DARKER than the picture it is made from (MEASURED on 4 of our banked clips), and the code allows 3. A picture of 79.8 gave a clip of 74.3, under the film gate's 75: the clip is paid and the film then fails. Mend the MARGIN between the picture's floor and the film gate (3 -> 6, one constant, with the four measurements in its comment); the gate's own number does not move. Test: a first picture at 79.8 is remade BEFORE a clip is bought.
