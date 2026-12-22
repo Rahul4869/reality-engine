@@ -561,7 +561,7 @@ def pick_topic(order=None, now=None, fmt=None):
         new = _new_subject(prem, made | dropped) if any(r.get("id") == key for r in _rows()) else None      # C5: a long video's follow-up stays on its topic, as its card says
         return {"premise": new["premise"] if new else prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:],
                 **({"new_subject": True, "bench_id": new.get("bench_id")} if new else {})}
-    slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
+    slate = _slate_topic(fmt, now=now)                                  # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
     if slate: return slate
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
@@ -584,9 +584,9 @@ def pick_topic(order=None, now=None, fmt=None):
             if order_ and str(_demand(order_[0]).get("video_id") or "") in fresh: log(f"Shorts: cold start - the topic answers a small channel's hit ({order_[0].get('bench_id')})")
     else: order_ = FMT.fresh_scene(fmt, order_)                         # DESK B3+: form D - another scene than the last two Shorts', inside the bench's first five
     if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
-    from whatifs import topicgate as TPG
-    for b in TPG.sieve(order_, "short"):                                # JOB 30 E9 (D-TG): only a premise the topic gate passed is picked (JOB 34 Z7: until it is proven it holds nothing - every row, in the bench's order)
-        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
+    from whatifs import topicgate as TPG, topicroad as ROAD
+    for b in ROAD.sift(order_, now) if ROAD.on() else TPG.sieve(order_, "short"):                                # JOB 30 E9 (D-TG): only a premise the topic gate passed is picked (JOB 34 Z7: until it is proven it holds nothing - every row, in the bench's order)
+        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"near": b["near"]} if b.get("near") else {}), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
         if week is None: week = _viewer_week(now)
         if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
         ok, why = _viewer_ok(b)
@@ -730,7 +730,7 @@ def _refusal(r):
     why = " ".join("".join(c for c in why if " " <= c <= "~" or c.isspace()).replace('"', "").split())
     return (why if len(why) <= REFUSED_CHARS else why[:REFUSED_CHARS].rsplit(" ", 1)[0]).rstrip(" .") or "the film judge did not pass it"
 
-def _slate_topic(fmt):
+def _slate_topic(fmt, road=True, now=None):
     """JOB 57: the topic of the first slate row no made Short carries (Specials "slate"); None while the slate is empty or done, and for a form whose brief
     does not take the fixed lines (formats.SLATE_FORMS): the slate waits for the next form-D Short. The desk, 22 Dec (points 6, 4b): a made film the film
     judge refused, or the gate of its own file kept, leaves its row open - the owed Short tells it again, with the reason ("refused"); a row in the making or waiting for its voice is
@@ -761,6 +761,10 @@ def _slate_topic(fmt):
                          + "; ".join(f"{r.get('id')} {str(r.get('status') or '')[:100]}" for r in last) + ". The next row takes its place."); continue
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
+        if road:                                                                         # list 2, row 5 (23 Dec 2026): judged again on the topic road; a no is replaced by the next row or the bench, never burnt
+            from whatifs import topicroad as ROAD
+            good, why = ROAD.slate_ok(row, now)
+            if not good: log(f"Shorts: launch slate row {sid} waits - {why}; another topic is told now, the row stays open", "WARN"); continue
         return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
                 **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(told[-1])} if told else {})}
     return None
@@ -2713,7 +2717,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == (order or hit).get("video_key")), "")) if order or hit else ""
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()) and (brk or est_inr(won) <= est_inr(fmt)): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
-        if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
+        if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt, road=False)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         from whatifs import remake as RMK; topic = RMK.told(topic)

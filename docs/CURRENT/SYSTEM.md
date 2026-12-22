@@ -581,6 +581,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
 | whatifs/topicgate.py | The topic gate: one judge of a topic and of the first words spoken, before any voice is paid, and the run that proves it. |
+| whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge or a live hit of others decides, and no family twice in five. |
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
