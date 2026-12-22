@@ -134,17 +134,86 @@ def beats_of(sc):
     return [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]
 
 
+# ------------------------------------------------------------------ FORM E: the one counter of a counted event, read from what the writer gave each scene
+_READING = re.compile(r"(?<![\w.])([+-]?)(\d[\d,]*(?::\d{1,2})+|\d[\d,]*(?:\.\d+)?)")
+
+def reading(text):
+    """FORM E: what a counter's reading says: {"value", "before", "after", "parts", "digits", "comma", "pad", "signed"} - its number ('23:28' and
+    '17:36:00' as their smallest unit, '4,000', '1.5', '+3', '-6'), the words round it, and how the number is written; None = no number in it."""
+    t = " ".join(str(text or "").split()); m = _READING.search(t)
+    if not m: return None
+    raw = m.group(2); parts = raw.replace(",", "").split(":"); v = float(parts[0])
+    for p in parts[1:]: v = v * 60 + float(p)
+    return {"value": -v if m.group(1) == "-" else v, "signed": m.group(1) == "+", "before": t[:m.start()], "after": t[m.end():], "parts": len(parts), "digits": len(parts[0].split(".")[1]) if "." in parts[0] else 0, "comma": "," in raw, "pad": len(parts) > 1 and len(parts[0]) == 2 and parts[0][0] == "0"}
+
+def _same_count(a, b):
+    """Do two readings count the same thing - the same words and unit, written the same way?"""
+    k = lambda r: (r["before"].strip().upper(), r["after"].strip().upper(), r["parts"])
+    return bool(a and b) and k(a) == k(b)
+
+def counter(sc):
+    """FORM E: THE COUNTER OF A COUNTED EVENT, scene by scene: ([{"from": reading, "to": reading}], problems). A scene's counter starts at its own
+    "count" and runs to the next scene's, or - on the last scene, and where the next scene counts something else - to its own "count_to". It has a
+    reading in every scene, moves one way and never stands still, and changes what it counts at most once: what the writer's order says (formats)."""
+    beats = beats_of(sc); at = [reading(b.get("count")) for b in beats]; out, p = [], []
+    none = [str(i + 1) for i, r in enumerate(at) if r is None]
+    if none: return [], [f"scene(s) {', '.join(none[:6])} have no counter (\"count\": its words and one number with its unit - SOUND ARRIVES IN 23:28)"]
+    long_ = [str(i + 1) for i, r in enumerate(at) if len((r["before"] + " " + r["after"]).split()) > COUNT_WORDS]
+    if long_: p.append(f"scene(s) {', '.join(long_[:6])} have a counter of more than {COUNT_WORDS} words beside its number")
+    turns = 0
+    for i, r in enumerate(at):
+        nxt = at[i + 1] if i + 1 < len(at) else None
+        if _same_count(r, nxt): out.append({"from": r, "to": nxt}); continue
+        turns += nxt is not None; end = reading(beats[i].get("count_to"))
+        if not _same_count(r, end): p.append(f"scene {i + 1} needs \"count_to\": what the same counter reads as " + ("the Short ends" if nxt is None else "it runs out, before the next scene counts something else")); end = r
+        out.append({"from": r, "to": end})
+    if turns > 1: p.append(f"the counter changes what it counts {turns} times (once at most, when it has run out)")
+    way = 0
+    for i, s in enumerate(out):
+        d = s["to"]["value"] - s["from"]["value"]; new = i > 0 and not _same_count(out[i - 1]["from"], s["from"]); way = 0 if new else way
+        if d == 0:
+            if s["to"] is not s["from"]: p.append(f"the counter stands still in scene {i + 1} ({_said(s['from'])} to {_said(s['to'])}): it runs in every scene")
+        elif way and (d > 0) != (way > 0): p.append(f"the counter turns back in scene {i + 1} ({_said(s['from'])} to {_said(s['to'])}): it moves ONE way, up or down"); break
+        else: way = d
+    return out, p
+
+def _said(r): return (r["before"] + shown(r, r["value"]) + r["after"]).strip()
+
+def shown(r, value):
+    """The number `value` written the way the reading `r` writes its own: a clock as a clock, its thousands comma, its decimals, its plus sign."""
+    sign = "-" if round(value, r["digits"]) < 0 else "+" if r["signed"] else ""; value = abs(value)
+    if r["parts"] > 1:
+        v, out = int(value), []
+        for _ in range(r["parts"] - 1): out.insert(0, f"{v % 60:02d}"); v //= 60
+        return sign + ":".join([f"{v:02d}" if r["pad"] else str(v)] + out)
+    return sign + (f"{value:,.{r['digits']}f}" if r["comma"] or value >= 10000 else f"{value:.{r['digits']}f}")
+
+COUNT_WORDS = 4                  # FORM E: the most words beside the counter's number: one line on a phone
+
+def _event_report(sc, beats, ev):
+    """FORM E: what its script must hold beside every scenes Short's rules - exactly what its order says (formats.SHORT_BRIEF["E"], the row's "event"):
+    the title one what-if question that can stand on the screen all film, the one place, the counter, the headlines, sentences one clip can cover."""
+    p = [x for x in FMT.d_title_issues((sc or {}).get("title")) if "speak to the viewer" not in x]
+    if not str((sc or {}).get("place") or "").strip(): p.append("no place: \"place\" says where all of it is seen from and in what light")
+    p += counter(sc)[1]; heads = [(i + 1, str(b.get("label") or "").split()) for i, b in enumerate(beats) if i]
+    n = sum(1 for _i, w in heads if w); long_ = [str(i) for i, w in heads if len(w) > ev["label_words"]]
+    if n < ev["labels"]: p.append(f"{n} headline labels (at least {ev['labels']} scenes after the first carry one)")
+    if long_: p.append(f"scene(s) {', '.join(long_)} have a label of more than {ev['label_words']} words")
+    much = [str(i + 1) for i, b in enumerate(beats) if len(str(b.get("line") or "").split()) > ev["scene_words"]]
+    if much: p.append(f"scene(s) {', '.join(much)} have more than {ev['scene_words']} words: one clip covers one sentence of about five seconds")
+    return p
+
 def story_report(sc, fmt):
     """THE STORY FOLLOWS FROM THE TITLE'S QUESTION (owner's verdict of 10 Dec, point 3): {scenes, subject, labels, verdict, problems} of a script in a
     scenes format - the scene count inside the format's range; the thing the title asks about named (the subject) and in the title; every scene's
     picture showing it; every scene after the first under a label of the time passed, climbing; the verdict two words; the last line unfinished."""
-    f = FMT.SHORTS[fmt]; beats = beats_of(sc); p = []; lo, hi = f["scenes"]
+    f = FMT.SHORTS[fmt]; beats = beats_of(sc); p = []; lo, hi = f["scenes"]; ev = FMT.event(fmt)
     if not lo <= len(beats) <= hi: p.append(f"{len(beats)} scenes (format {fmt}: {lo} to {hi})")
     subj = " ".join(str((sc or {}).get("subject") or "").split()); keys = _content(subj)
     if not keys: p.append("no subject: the thing the title asks about is not named")
     else:
         if not keys & _content((sc or {}).get("title")): p.append(f"the title does not ask about the subject '{subj}'")
-        off = [str(i + 1) for i, b in enumerate(beats) if not keys & _content(b.get("picture")) and not b.get("slate")]      # the desk, 22 Dec: a launch slate's first picture was judged with its title, in its own words - the code keeps it, so a rewrite could never mend it
+        off = [str(i + 1) for i, b in enumerate(beats) if not ev and not keys & _content(b.get("picture")) and not b.get("slate")]      # the desk, 22 Dec: a launch slate's first picture was judged with its title, in its own words - the code keeps it, so a rewrite could never mend it
         if off: p.append(f"scene(s) {', '.join(off[:6])} do not show the subject '{subj}': every scene follows from the title's question")
     labels = [str(b.get("label") or "").strip() for b in beats[1:]]
     if f.get("label") == "clock":
@@ -164,6 +233,7 @@ def story_report(sc, fmt):
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no count as their label (a number with its word or unit: 60 seconds, Day 3, Step 2)")
         elif len(set(nums)) < 2: p.append("the count never moves: every label carries the same number")
         elif any(b < a for a, b in zip(nums, nums[1:])) and any(b > a for a, b in zip(nums, nums[1:])): p.append("the count turns back: " + " -> ".join(labels[:20]) + " (it moves ONE way, up or down)")
+    if ev: p += _event_report(sc, beats, ev)                                # FORM E: every picture is the one place (the code says it: looks.words), so a scene that does not name the subject is no fault
     if f.get("ending") != "next_day":                                       # PART B C (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts: 0 of 35
         no = SERIES_NO.search(" ".join(str((sc or {}).get("title") or "").split()))      # numbered series passed 100,000, 7 of 10 faded); B's title names its day by its own rule
         if no: p.append(f"the title carries a part or day number ('{no.group(0)}'): a numbered series does not break out on a small channel - one title, one whole idea")
@@ -195,6 +265,7 @@ def story_report(sc, fmt):
     # UPDATE 1 U7 / G14 (THE ONE PR, the desk's ruling): the title arm's FORM ('you' or 'your' in its first three words, no question mark, one or two words in
     # CAPITALS) is the writer's instruction only - never a hold and never a rewrite: a title that came out in the other form is kept when it passes the rules
     # above, and the learning records the form it came out as (brain.title_pattern reads the title itself; shorts2.title_form counts made titles by _form_of).
+    if ev: return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": "", "counts": [_said(s["from"]) for s in counter(sc)[0]], "problems": p[:6]}
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
 
 
@@ -238,9 +309,18 @@ def story_issues(sc, fmt):
     if r["problems"]:
         out.append("THE STORY: " + "; ".join(r["problems"]))      # JOB 5: each problem says what to do; a tail of format A's rules told B to leave its last line unfinished
     beats = beats_of(sc); first = str(beats[0].get("line") or "").strip() if beats else ""
+    if FMT.event(fmt): return out + _surprise_words(beats, FMT.event(fmt))      # FORM E: its first sentence need not say 'you' (the five model films do not)
     if first and not HK.stake(first):
         out.append(f"THE FIRST SENTENCE: '{first[:80]}' does not speak to the viewer. Say it to 'you' (your table, you step out), the same picture and the same length")
     return out
+
+
+def _surprise_words(beats, ev):
+    """FORM E: where its two surprises stand, as ONE instruction for the writer's fix - words, never a hold ([] = in their places)."""
+    at = {str(b.get("surprise") or "").strip(): i for i, b in enumerate(beats, 1)}; p = []
+    if at.get("1", 0) > ev["first_by"]: p.append(f"the first is scene {at['1']}: tell it by the third scene (about second 13)")
+    if at.get("2") and (at["2"] - 1) / len(beats) < ev["late"]: p.append(f"the second, the bigger one, is scene {at['2']} of {len(beats)}: keep it for the last third of the scenes")
+    return ["THE SURPRISES: " + "; ".join(p)] if p else []
 
 
 def scene_picture(sc, b):

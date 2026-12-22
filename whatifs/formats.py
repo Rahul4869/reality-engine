@@ -346,7 +346,20 @@ SHORTS = {
           "hooks": ("if_flip", "if_command", "when", "number"), "vary": True,      # DESK B3+: its own kinds of opening (four since the writing ruling of 22 Dec), and no Short like the ones just before it (TURNS below). D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
           "pace": {"explain": 0.25},      # D6: a form with a pace of its own. Its numbers are the film judge's own table, read when asked (pace() below: filmjudge.GATES - no copy is kept here); the row holds only the share of shots that explain, which that table does not
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
+    # FORM E (22 Dec 2026; the design SECOND_FORM.md): the second kind of Short, for the day viewers do not take form D - nobody on screen, one thing everybody knows with the event
+    # already happening, ONE counter that runs from the first frame to the last, each scene one whole bought clip. No "pace": two of its five models are one take, so form D's shot
+    # gates are none of its rules. "event" = the numbers its order and its checks both read (event() below): one place, so a check never asks what the order did not say
+    "E": {"name": "The counted event", "status": "on", "share": "SHORT_SHARE_E", "max_s": "SHORT_MAX_S_E", "min_s": "SHORT_MIN_S_E", "camera": "scenes",
+          "beats": ("event", "arrival", "ending"), "ending": "counted", "figure": False, "label": "counter", "surprises": 2, "scenes": (7, 9), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8,
+          "hooks": ("if_event",), "fits": ("F09_space", "F06_nature", "F03_scale"),
+          "event": {"hook_by_s": 6.5, "hook_aim_s": 3.6, "hook_most": 17,      # the first sentence ends by 6.5 s, aims at 3.6 (WINNING_RULES section 3): 17 words at the slowest pace
+                    "scene_words": 17,      # one clip covers at most 5 s played 30% slower = 6.5 s: a longer sentence is caught before its voice is bought
+                    "words_s": (2.6, 3.0), "labels": 3, "label_words": 5, "first_by": 3, "late": 0.70}},      # surprise 1 by the third scene, surprise 2 in the last three tenths: advice, never a hold
 }
+def event(fmt):
+    """FORM E: the numbers of a form that is one counted event with nobody on screen (its row's "event"), {} for every other form."""
+    return dict((SHORTS.get(str(fmt or "")) or {}).get("event") or {})
+
 def pace(fmt):
     """The pace a plan of this form is held to before any picture is paid (shortab.pace_report), {} for a form without a pace of its own. JOB 30 E2: the
     numbers are the film judge's code gates, read from filmjudge.GATES each time they are asked - the judge measures the finished file by the same
@@ -376,6 +389,7 @@ SHORT_OPENINGS = {
     "if_command": "begin with If: the thing happens, then the one thing you must do or never do" + _KIND_FIRST,
     "when": "begin with When: the moment it happens, and what you feel or miss" + _KIND_FIRST,
     "number": "begin with a time or a measure of this story, not one an earlier Short opened with (At minus 89, For one second), then what it does to you" + _KIND_FIRST,
+    "if_event": "begin with If: the event happens, then the one true thing about it that nobody would guess",      # FORM E: its one way to open
 }
 SHORT_OPENING_OF = {"A": "eyes_move", "B": "pov_words"}
 PLATFORM_MAX_S = 178.0       # PART B C (YouTube Help "Understand three-minute YouTube Shorts", read 12 Dec 2026): a vertical video of up to 3 minutes is a Short - ours never over 178 s
@@ -389,6 +403,28 @@ SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagr
                "A complete story in {lo:g} to {hi:g} seconds of speech (about {wlo} to {whi} words) - never a trailer and never a cut-down of a longer video.\n"
                "PICTURES. Every beat names what the viewer SEES: first person, eye level, his own hands or body where natural, one place, real light; the impossible "
                "thing is already happening in the first frame, and the first picture MOVES as his eyes would (stepping in, looking up, turning toward it). No faces of people, no text or logo in a picture, no courtroom.")
+SHORT_HOUSE_E = (      # FORM E: a house of its own - SHORT_HOUSE's rules that the five model films break ('you' in the first four words and in the title, one spoken number, the first word returning) are not in it
+    "You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: ONE thing everybody knows by name, and ONE event that happens to it, watched from its first "
+    "moment to its last. Nobody is on screen. The viewer is swiping a feed: the first picture, the question on top of it and the running counter are everything.\n"
+    "RULES. ONE voice, the guide, in the present tense. THE FIRST SENTENCE is the whole of scene 1's line: ONE statement, never a question, that says the event and the one true thing about it that nobody "
+    "would guess. It aims to be over by {aim:g} seconds (about {ha} words) and is never longer than {by:g} seconds (at most {hook} words), with no lead-in (never 'Imagine', 'So', 'Have you ever'), no greeting. "
+    "NUMBERS: write them in digits, and speak a number only in the scene where it stands on the screen - in the title, in that scene's \"count\" or in its \"label\"; at most {nums} other number in the whole "
+    "Short. Everyday words only - no expert word a viewer who never studied science would not know: say what a thing does or looks like. No greeting, no channel name, and never an ask (no like, follow, "
+    "subscribe, comment, 'full video', 'link'). HUMAN VOICE: one sharp, warm person talking to a friend - never an announcer, a textbook or an AI. Never use these phrases: {tells}. "
+    "A complete story in {lo:g} to {hi:g} seconds of speech (about {wlo} to {whi} words in all) - never a trailer and never a cut-down of a longer video.")
+SHORT_SCENES_E = (
+    "PICTURES. One picture a SCENE, and nobody in any of them: no person, no face, no hand, no body, no crowd (a street, a house or a car may stand in it, empty). THE FIRST PICTURE is the named thing with the "
+    "event ALREADY under way, so big that it fills at least 40 percent of the frame, in its own light (day, or a lit night sky) - never the calm before it, never only its result. ONE PLACE: give \"place\": where "
+    "all of it is seen from and in what light, in at most 16 words; EVERY picture is that same place in that same light, a little later in the same event (only what the event itself changes may look "
+    "different), and says in its first words what is new in it. The second scene's picture is THE EXPLAINING PICTURE: how far, how fast or how much, drawn into that same place as a shape (a bright ring crossing "
+    "the land, a measure line beside the thing). No text, no number and no logo in a picture: the words on the screen are the code's. Never the same picture twice.\n"
+    "MOVE. Each picture becomes ONE moving clip of about 5 seconds while the camera stands still. Give every scene a \"move\": what moves in ITS picture, one clause of at most 12 words, ONE continuous "
+    "physical motion that is seen within half a second (smoke climbs, water closes in, light spreads) and that goes on from the scene before - never a camera move, never a second action.")
+SHORT_JSON_E = (
+    "JSON only: {{\"title\": \"<= {title} characters, the plain what-if question\", \"subject\": \"the thing the title names, at most four words\", \"place\": \"where all of it is seen from, and its light\", "
+    "\"beats\": [{{\"role\": \"<the beat's name from the format>\", \"line\": \"what the guide says: one sentence\", \"picture\": \"what the scene shows, nobody in it\", \"move\": \"what in that picture moves: "
+    "one motion\", \"count\": \"what the counter reads as this scene begins\", \"count_to\": \"what it reads as this scene ends - on the last scene, and on the scene before the counter changes what it counts\", "
+    "\"label\": \"a headline of at most {lw} words (not on the first scene; at least {ln} scenes have one)\", \"surprise\": \"1 on the first surprise's scene, 2 on the second's; on no other scene\"}}]}}")
 SHORT_BRIEF = {
     "S1": ("FORMAT S1 \"THE SECOND IT CHANGED\". Four beats, in this order, each bigger than the one before: (1) picture - the impossible picture in the viewer's own "
            "room, the second the law changes; (2) consequence - what it does to him in the next minute; (3) consequence - a bigger one, outside his door; (4) question - "
@@ -450,6 +486,18 @@ SHORT_BRIEF = {
           "put the field on no other scene; the second one in the last quarter of the scenes; (3) ending - ONE scene, the last, "
           "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels (the hook "
           "may say one)."),
+    "E": ("FORMAT E \"THE COUNTED EVENT\": ONE event that happens to ONE thing everybody knows by name (a volcano, the Sun, a coast), told while ONE counter runs. THE TITLE is ONE plain question, 'What if ...?', "
+          "at most 60 characters, in everyday words, that names the thing and never gives its answer away (no part or day number in it): it stands on top of the screen from the first frame to the last. Name that "
+          "thing in \"subject\" (at most four words), in the title's own word for it. 7 to 9 SCENES, one beat each, each ONE sentence of 13 to 16 words (about five seconds), never more than 17 words, in this "
+          "order: (1) event - ONE scene: the first sentence, \"If <the event>, <the one true thing nobody would guess>.\"; (2) arrival - one scene for each thing that arrives, each bigger than the one before; "
+          "the first of them is the explaining picture's; (3) ending - ONE scene, the last, and the only one that says how it ends, for 'you' who watched it. "
+          "THE COUNTER: ONE real quantity of this event - the time until something arrives, a distance, a height - that the code draws on the screen, running from the first frame to the last. Give EVERY scene "
+          "\"count\": what it reads as that scene begins, in at most four words and one number with its unit (SOUND ARRIVES IN 23:28, SEA LEVEL +3 M), the SAME words and unit in every scene, moving ONE way, up or "
+          "down, never back and never the same number twice. The last scene also gives \"count_to\": what it reads on the last frame. ONCE, when the counter has run out, it may change what it counts: the scene before "
+          "the change gives \"count_to\" too (SOUND ARRIVES IN 0:00), and the next scene's \"count\" begins the new one. "
+          "THE HEADLINES: at least 3 scenes after the first carry \"label\": what just arrived, or how fast, in at most 5 words (767 MPH, THE GROUND SHAKES FIRST). "
+          "THE SURPRISES: TWO of the scenes after the first are what the viewer would not have guessed: mark the first with \"surprise\": 1 (the second or third scene) and the bigger one with \"surprise\": 2 "
+          "(in the last third of the scenes), and put the field on no other scene."),
 }
 SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
                   "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
@@ -530,6 +578,7 @@ def word_band(key, wps=None, near=(0.9, 0.85)):
     judge passes - its shortest length spoken at the judge's fastest, to its longest spoken at the judge's slowest (lengths that leave no such
     count: both at the middle of the judge's band). Any other format, as before: its seconds at `wps` (SHORT_WPS when None), drawn in by `near`."""
     lo, hi = short_len(key)
+    if event(key): slow, fast = event(key)["words_s"]; return int(math.ceil(lo * fast - 1e-9)), int(hi * slow + 1e-9)      # FORM E: its own words a second, the same rule: inside its seconds at every pace
     if pace(key):
         from whatifs import filmjudge as FJ
         slow, fast = (float(x) for x in FJ.GATES["words_per_s"]); a, b = int(math.ceil(lo * fast - 1e-9)), int(hi * slow + 1e-9)
@@ -544,6 +593,7 @@ def scenes_cells(key):
     if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
     if key == "C": return S("SHORT_SHARE_C", int), S("SHORT_MIN_S_C", float), S("SHORT_MAX_S_C", float)      # PART B C: the whole story
     if key == "D": return S("SHORT_SHARE_D", int), S("SHORT_MIN_S_D", float), S("SHORT_MAX_S_D", float)      # STAGE 1 D1: the counted what-if
+    if key == "E": return S("SHORT_SHARE_E", int), S("SHORT_MIN_S_E", float), S("SHORT_MAX_S_E", float)      # FORM E: the counted event
     return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
 
 WRITE_SCENES = 16            # PART B C: the most scenes the writing allowance of one Short (REPLAN_SHORT_INR) and its 1,500 answer tokens were set for (format B)
@@ -943,6 +993,10 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
     if pin:                                                                 # JOB 57: the first sentence is the slate's - no archetype, no openers to avoid, its own ending
         arch = re.sub(r"\n(?:HOOK ARCHETYPE \(for the first sentence\)|OUTCOME \(the code picked it; keep it\)):[^\n]*", "", arch) + pin      # its facts already carry the end
         away = ""
+    if event(key):                                                          # FORM E: its own house, pictures and JSON - every number in them is the one its check reads (event)
+        ev = event(key); house = channel_text(SHORT_HOUSE_E.format(aim=ev["hook_aim_s"], ha=min(ev["hook_most"], hw), by=ev["hook_by_s"], hook=ev["hook_most"], nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
+                                                                   wlo=wlo, whi=whi, tells=", ".join(AI_TELLS)))
+        return house + "\n" + SHORT_SCENES_E + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON_E.format(title=D_TITLE_MAX, lw=ev["label_words"], ln=ev["labels"])
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)

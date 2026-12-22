@@ -393,6 +393,34 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("ending", "And your street has never been this quiet in its life.", "the man alone in the middle of his silent road under the {w}", "1")])],
 }
 
+_EVENT_FAKE = [      # FORM E (the counted event): the offline writer's two scripts - (title, subject, place, [(line, picture, move, count, count_to, label, surprise)])
+    ("What If a Giant {W} Fell Into the Sea?", "a giant {w}", "from the top of a hill over one empty bay, in clear morning light", [
+        ("If a giant {w} fell into the sea, the water would leave your beach first.", "a giant {w} half sunk in the sea off an empty bay, white water high around it", "white water climbs around the giant {w}", "WAVE ARRIVES IN 40:00", "", "", ""),
+        ("The ring around it runs out in every direction, faster than any train on land.", "a bright ring on the sea spreading from the giant {w} toward the bay", "the bright ring spreads toward the bay", "WAVE ARRIVES IN 35:00", "", "FASTER THAN A TRAIN", 1),
+        ("Then the bay empties, and the boats lie down on wet sand as if they slept.", "the empty bay drained to wet sand, small boats on their sides, the giant {w} far out", "the last water runs out past the boats", "WAVE ARRIVES IN 24:00", "", "THE BAY IS EMPTY", ""),
+        ("Out there the sea stands up in a long dark line, and it makes no sound.", "a long dark line of water standing up behind the giant {w}", "the dark line of water rises", "WAVE ARRIVES IN 10:00", "WAVE ARRIVES IN 0:00", "", ""),
+        ("It climbs the beach road, lifts the parked cars and turns them like leaves.", "brown water pouring over the beach road, parked empty cars floating in it", "brown water lifts the parked cars", "WATER RISES +1 M", "", "THE WAVE IS HERE", ""),
+        ("Street by street it comes up the hill, and the roofs go under without a fight.", "roofs going under brown water below the hill, the giant {w} beyond", "brown water closes over the roofs", "WATER RISES +9 M", "", "ROOFS GO UNDER", ""),
+        ("And here is the strange part: the next wave is bigger than the one before it.", "a far taller wall of water behind the drowned roofs", "the taller wall of water comes closer", "WATER RISES +15 M", "", "THE NEXT WAVE", 2),
+        ("When it stops, you stand on the hill above a brand new bay.", "a wide new bay of calm water below the hill, the giant {w} resting in it", "small waves roll over the new bay", "WATER RISES +24 M", "WATER RISES +30 M", "", "")]),
+    ("What If a {W} Blocked Out the Sun?", "a {w}", "from one empty street of houses, looking up at the sky, under a low sun", [
+        ("If a {w} blocked out the sun, the birds would know it before you do.", "a huge dark {w} covering most of the bright sun over an empty street of houses", "the dark {w} slides across the sun", "OUTSIDE +18 C", "", "", ""),
+        ("Its shadow runs over the land like spilled ink, from one valley to the next.", "the edge of a huge shadow racing over the hills toward the empty street", "the edge of the shadow races over the hills", "OUTSIDE +9 C", "", "THE SHADOW ARRIVES", 1),
+        ("The wind turns around, because the air behind you is suddenly the warmer air.", "leaves blowing down the empty street under the dark {w}", "leaves blow down the empty street", "OUTSIDE +2 C", "", "THE WIND TURNS", ""),
+        ("By the evening every puddle is glass, and the pipes in the walls go tight.", "frozen puddles shining on the empty street under the dark {w}", "frost spreads over the puddles", "OUTSIDE -6 C", "", "EVERY PUDDLE FREEZES", ""),
+        ("The trees crack loudly in the dark, as the water inside them turns to ice.", "a bare tree white with frost beside the empty street", "frost climbs the bare tree", "OUTSIDE -15 C", "", "", ""),
+        ("Far away the sea smokes like a kettle, and then it grows a skin.", "a grey sea steaming in the cold beyond the houses, the dark {w} above", "steam drifts off the sea", "OUTSIDE -30 C", "", "THE SEA SMOKES", ""),
+        ("And the strangest thing is the snow: it falls from a sky without any clouds.", "snow falling out of a clear black sky over the empty street", "snow falls over the empty street", "OUTSIDE -48 C", "", "SNOW WITHOUT CLOUDS", 2),
+        ("You look up, and the only warm light left is in your own window.", "a lit window in the dark frozen street under the {w}", "snow settles under the lit window", "OUTSIDE -70 C", "OUTSIDE -90 C", "", "")]),
+]
+
+def _fake_event(w, before):
+    """FORM E: the offline writer's script about the word `w` - the second one when a Short of form E was made before."""
+    title, subj, place, beats = _EVENT_FAKE[len(before) % len(_EVENT_FAKE)]; g = lambda t: t.replace("{W}", w.title()).replace("{w}", w); last = len(beats) - 1
+    return json.dumps({"title": g(title), "subject": g(subj), "place": g(place), "beats": [
+        dict({"role": "event" if not i else "ending" if i == last else "arrival", "line": g(l), "picture": g(p), "move": g(m), "count": c}, **{k: v for k, v in (("count_to", to), ("label", lb), ("surprise", s)) if v})
+        for i, (l, p, m, c, to, lb, s) in enumerate(beats)]})
+
 def _short_word(premise):
     """One plain word of the premise for the offline Short: a name inside the sentence first, else its first plain word - never a number word and never a
     word the layman test would count as expert."""
@@ -411,9 +439,10 @@ _D_FIRST = {"plain": ("home", "Your house just got a {w}.", "A {w} hangs over yo
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d|A|B|C|D)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B|C|D|E)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE or m.group(1) == "E") else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
+    if fmt == "E": return _fake_event(w, before)
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
         title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]
         g = lambda t: t.replace("{W}", w.title()).replace("{w}", w)

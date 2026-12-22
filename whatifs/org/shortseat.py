@@ -143,11 +143,11 @@ def _hook_end(units, n_words):
     return None
 
 # ------------------------------------------------------------------ the opening: the first frame and the first three seconds
-def open_report(sc, units=None, plan=None):
+def open_report(sc, units=None, plan=None, fmt=""):
     """{hook, hook_words, hook_end_s, problems}: the hook has at most SHORT_HOOK_WORDS_MAX words, is no greeting, and ENDS inside SHORT_HOOK_BY_S
     seconds of the real voice (`units`); the plan (when given) starts at 0.0 on an animated made picture - the promise picture - and the promise
-    text is on screen inside the first second (SHORT_PROMISE_TEXT_ON)."""
-    hk = hook(sc); n = len(hk.split()); mx = S("SHORT_HOOK_WORDS_MAX", int); by = S("SHORT_HOOK_BY_S", float); p = []
+    text is on screen inside the first second (SHORT_PROMISE_TEXT_ON). FORM E (`fmt`): its own two limits (formats.event), and its top line is the title itself."""
+    ev = FMT.event(fmt); hk = hook(sc); n = len(hk.split()); mx = ev.get("hook_most") or S("SHORT_HOOK_WORDS_MAX", int); by = ev.get("hook_by_s") or S("SHORT_HOOK_BY_S", float); p = []
     end = _hook_end(units, n) if units else None
     if not hk: p.append("the Short has no first sentence")
     else:
@@ -165,18 +165,34 @@ def open_report(sc, units=None, plan=None):
         if S("SHORT_PROMISE_TEXT_ON", bool):
             pr = plan.get("promise") or {}; txt = str(pr.get("text") or "").strip(); pw = S("SHORT_PROMISE_WORDS_MAX", int)
             if not txt: p.append("no promise text for the first frame")
-            elif len(txt.split()) > pw: p.append(f"the promise text has {len(txt.split())} words (limit {pw})")
+            elif len(txt.split()) > pw and not ev: p.append(f"the promise text has {len(txt.split())} words (limit {pw})")
             elif float(pr.get("at") or 0) > 1.0: p.append(f"the promise text appears at {float(pr.get('at') or 0):.1f} s (inside the first second)")
     return {"hook": hk, "hook_words": n, "hook_max": mx, "hook_end_s": None if end is None else round(end, 2), "hook_by_s": by, "problems": p}
 
 # ------------------------------------------------------------------ plain: one number at most, no expert word
-def plain_report(sc):
+def _on_screen(sc, b):
+    """FORM E: the numbers a viewer READS while beat `b` is said - in the question on top, in the scene's counter and in its label - as words and
+    digits ('23:28' = 23 and 28, '+66' = 66)."""
+    said = " ".join(str(x or "") for x in ((sc or {}).get("title"), b.get("count"), b.get("count_to"), b.get("label"))).lower().replace(",", "")
+    return set(re.findall(r"\d+(?:\.\d+)?|[a-z]+", said))
+
+def _unread_numbers(sc):
+    """FORM E (WINNING_RULES section 3: a number may be spoken when it is that scene's own label): the numbers a viewer hears that do not stand on the
+    screen at that moment. A number of the title, of the scene's counter or of its label is taken out of the line before the rest are counted."""
+    n = 0
+    for b in ((sc or {}).get("beats") or []):
+        if not isinstance(b, dict): continue
+        on_ = _on_screen(sc, b); n += AUD.count_numbers(re.sub(r"\d[\d,]*(?:\.\d+)?|[A-Za-z]+", lambda m: "" if m.group(0).lower().replace(",", "") in on_ and AUD.count_numbers(m.group(0)) else m.group(0), str(b.get("line") or "")))
+    return n
+
+def plain_report(sc, fmt=""):
     """{numbers, hard, problems}: the numbers a viewer hears (limit SHORT_NUMBERS_MAX) and the expert words a layman would not know (limit
-    SHORT_EXPERT_MAX; the layman measure). Nothing is exempt: a swiping viewer did not choose a title."""
-    text = FMT.short_text(sc); n = AUD.count_numbers(text); nm = S("SHORT_NUMBERS_MAX", int); em = S("SHORT_EXPERT_MAX", int)
+    SHORT_EXPERT_MAX; the layman measure). Nothing is exempt: a swiping viewer did not choose a title. FORM E (`fmt`): a number that stands on the
+    screen while it is said is not counted (_unread_numbers)."""
+    ev = FMT.event(fmt); text = FMT.short_text(sc); n = _unread_numbers(sc) if ev else AUD.count_numbers(text); nm = S("SHORT_NUMBERS_MAX", int); em = S("SHORT_EXPERT_MAX", int)
     hard = list(dict.fromkeys(LAY._key(w) for w, _s, _k in LAY.hard_words(text))) if LAY.on() else []
     p = []
-    if n > nm: p.append(f"{n} numbers heard (limit {nm})")
+    if n > nm: p.append(f"{n} numbers heard that do not stand on the screen in their scene (limit {nm})" if ev else f"{n} numbers heard (limit {nm})")
     if len(hard) > em: p.append(f"{len(hard)} expert word(s) a layman would not know (limit {em}): {', '.join(hard[:6])}")
     return {"numbers": n, "numbers_max": nm, "hard": hard, "hard_max": em, "problems": p}
 
@@ -219,7 +235,7 @@ def shape_report(sc, fmt, units=None, plan=None):
     asks = list(dict.fromkeys(m.group(0).lower() for l in lines for m in ASK_RX.finditer(AUD.spoken(l))))
     if asks: p.append(f"an ask in a Short: {', '.join(repr(a) for a in asks[:4])}")
     back = sorted(content_words(lines[0]) & content_words(lines[-1])) if len(lines) >= 2 else []
-    if len(lines) >= 2 and not back: p.append("the last line does not hand back to the first picture: no word of the opening line returns in it")
+    if len(lines) >= 2 and not back and not FMT.event(fmt): p.append("the last line does not hand back to the first picture: no word of the opening line returns in it")
     if plan is not None:
         shots = plan.get("shots") or []; at = 0.0
         for s in shots:
@@ -244,16 +260,17 @@ def script_issues(sc, fmt, last=()):
     """For the writers' ONE fix of a Short, before the voice is paid: the hook, the numbers, the expert words, the asks, the hand-back, the length by
     its word count, the AI phrases (V4b), the format and the likeness - each as an instruction a rewrite can follow ([] = clean, or the seat is off)."""
     if not on(): return []
-    out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
-    hp = list(o["problems"]); hw = hook_words()
+    ev = FMT.event(fmt)
+    out = []; o = open_report(sc, fmt=fmt) if ev else open_report(sc); pl = plain_report(sc, fmt) if ev else plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
+    hp = list(o["problems"]); hw = ev.get("hook_most") or hook_words()      # FORM E: ten words are its aim, told in its order; only its limit is a fault
     if o["hook"] and o["hook_words"] > hw: hp.append(f"the hook has {o['hook_words']} words, too many to be said inside {o['hook_by_s']:g} s (at most {hw})")
     if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {hw} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
-                                  "say what a thing DOES or looks like instead of its expert name")
+                                  "say what a thing DOES or looks like instead of its expert name" + (". A number may be said in the scene whose count or label shows it, or where the title has it" if ev else ""))
     sp = list(sh["problems"]); wlo, whi = FMT.word_band(fmt, wps, (0.8, 1.0)) if fmt in FMT.SHORTS else (int(lo * wps * 0.8), int(hi * wps))      # JOB 30 E5: form D - the film judge's words a second
     if sh["words"] < wlo or sh["words"] > whi: sp.append(f"the Short has {sh['words']} words, about {sh['words'] / wps:.0f} s of speech (format {fmt}: {lo:g} to {hi:g} s, about {wlo} to {whi} words)")
-    if sp: out.append("THE SHAPE: " + "; ".join(sp) + ". No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length")
+    if sp: out.append("THE SHAPE: " + "; ".join(sp) + (". No ask of any kind; keep the length" if ev else ". No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length"))
     if sights_on(fmt):                                                                                                   # PR14
         sp2 = sight_issues(sc)
         if sp2: out.append("THE SIGHTS: " + "; ".join(sp2) + ". Give every sentence its own sight - what the viewer's eyes see while it is said - the first one the most "

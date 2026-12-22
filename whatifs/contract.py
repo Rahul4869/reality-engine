@@ -1201,7 +1201,7 @@ def p_short_open(ctx):
     from whatifs.org import shortseat as SEAT
     s, out = _short_seat(ctx)
     if s is None: return out
-    r = SEAT.open_report(s["script"], s["units"], s["plan"])
+    r = SEAT.open_report(s["script"], s["units"], s["plan"], str(s.get("format") or ""))      # FORM E has its own two limits; every other form as before
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
     pr = str((s["plan"].get("promise") or {}).get("text") or "")
     return PASS, (f"the hook '{r['hook'][:60]}' has {r['hook_words']} words (limit {r['hook_max']}) and ends at {r['hook_end_s']} s of the voice (limit {r['hook_by_s']:g} s); "
@@ -1213,7 +1213,7 @@ def p_short_plain(ctx):
     from whatifs.org import shortseat as SEAT
     s, out = _short_seat(ctx)
     if s is None: return out
-    r = SEAT.plain_report(s["script"]); t = SEAT.tells_report(s["script"])
+    r = SEAT.plain_report(s["script"], str(s.get("format") or "")); t = SEAT.tells_report(s["script"])
     if r["problems"] or t["problems"]: return FAIL, "; ".join(r["problems"] + t["problems"])[:380]
     return PASS, f"{r['numbers']} number(s) heard (limit {r['numbers_max']}); {len(r['hard'])} expert word(s) a layman would not know (limit {r['hard_max']}); {len(t['found'])} AI phrase(s) (limit {t['max']})"
 
@@ -1240,6 +1240,7 @@ def p_short_story(ctx):
     if not AB.on(fmt): return off(AB.not_part(fmt))          # K2 (a): not a check of this format
     r = AB.story_report(s["script"], fmt)
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    if r.get("counts"): return PASS, (f"{r['scenes']} scenes of one event: '{r['subject']}'; its counter runs one way " + " -> ".join(r["counts"]))[:380]      # FORM E
     return PASS, (f"{r['scenes']} scenes, every one showing '{r['subject']}'; the time passed climbs " + " -> ".join(r["labels"][:10]) + f"; the verdict '{r['verdict']}'")[:380]
 
 def p_short_sights(ctx):
