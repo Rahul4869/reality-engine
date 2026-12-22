@@ -70,12 +70,10 @@ def test_his_live_bound_moves_once_from_100_to_70_and_a_typed_figure_is_left(mon
 
 
 def test_the_run_moves_his_bound_before_it_reads_it(monkeypatch, tmp_path):
-    """A live cell still at 100, never moved: the run makes every one-time move before it reads its bound. (Desk 22 Dec: the last one ends at 100 again, so the run needs Rs 100 of room.)"""
+    """A live cell still at 100 and Rs 88 of room: the cell is moved, step by step, before it is read, and the run is held to the room it has."""
     yes = {k: "yes" for k in SH.stills_asked()}
     core.set_setting("STILLS_PROOF_MOST_INR", "100"); core.set_setting("STILLSCAP_FLIPS_DONE", "")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=107.0)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 and all(core.S(k) for k in ("STILLSCAP_FLIPS_DONE", "STILLSCAP51_DONE", "STILLSCAP55_DONE", "STILLSCAP100_DONE")) and seen and "room is under" not in json.loads(row["evidence"]).get("why", ""), row          # JOB 52, JOB 55, desk 22 Dec: 100 -> 70 -> 51 -> 55 -> 100
-    monkeypatch.setattr(MG, "stillscap_upgrade", lambda st: [])                              # a room under the bound refuses at Rs 0
-    core.set_setting("STILLS_PROOF_MOST_INR", "100")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=88.0)
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=88.0)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 and seen and "room is under" not in json.loads(row["evidence"]).get("why", ""), row          # JOB 52, JOB 55, the owner 22 Dec: 100 -> 70 -> 51 -> 55 -> 100
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=48.0)          # a room the whole set does not fit (Rs 48.19): refused at Rs 0
     assert row["status"] == "fail" and "room is under" in json.loads(row["evidence"])["why"] and seen == []

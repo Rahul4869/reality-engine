@@ -8,7 +8,7 @@ from tests.test_k2_losses import _proven
 from tests.test_models_22dec import world, _google, _sec, _st, _tested, BETTER, PRO, FLASH, HELIUM, NEON, CARBON, D, G      # noqa: F401 (world is a fixture)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LITHIUM, H = G + "lithium", dt.timedelta(hours=1)      # a cheaper line: its stills proof fits the bound of Rs 55 (at Helium's price it does not)
+LITHIUM, H = G + "lithium", dt.timedelta(hours=1)      # a cheaper line: its stills proof fits Rs 55 (at Helium's price it does not)
 ROLE_OF = {"door": "gem_pro", "stills": "gem_flash"}
 
 
@@ -164,6 +164,19 @@ def test_a_run_that_never_wrote_its_row_counts_as_failed_and_one_that_refused_to
     desk.tick(); assert len(desk.sent) == 1; desk.day += D + H; desk.tick(); assert [s[1]["model"] for s in desk.sent] == [HELIUM, HELIUM]      # Rs 0: no film was looked at
     desk.day += 3 * H; desk.tick(); assert len(desk.sent) == 2; desk.day += 2 * H; desk.tick()             # five hours, no row
     assert [s[1]["model"] for s in desk.sent] == [HELIUM, HELIUM, NEON]
+
+
+def test_helium_may_take_the_look_at_the_pictures_too(desk, monkeypatch):
+    """The owner's yes, 22 Dec 2026: Rs 100. RED at 55: "the proof does not fit the money it may use", and a retired Flash left the channel without its look."""
+    desk.see([PRO, FLASH, HELIUM, NEON]); _public(5); assert DR.price_known(HELIUM) and DR.price_known(NEON); M._models = None
+    assert desk.RP.may_upgrade("gem_flash", HELIUM, desk.day)[0] is True and desk.RP.fits("gem_flash", NEON, desk.RP.bound("gem_flash")) is False
+    desk.day = dt.datetime(2027, 1, 12, 6, 0, tzinfo=dt.timezone.utc); _gone(desk, monkeypatch, [PRO, HELIUM], dead=(FLASH,), role="gem_flash"); desk.tick()
+    assert desk.sent == [("calibrate.yml", {"form": "D", "mode": "stills", "model": HELIUM})] and not _cards("model_dead")
+    _run(desk, "pass", rupees=75.0); desk.tick(); assert _models_tab()["gem_flash"] == HELIUM and DOOR.stills_proven()[0]
+
+
+def test_a_stills_proof_starts_on_the_room_it_needs_not_on_its_whole_bound(desk, monkeypatch):
+    desk.see([PRO, FLASH, HELIUM, LITHIUM]); assert DR.price_known(LITHIUM); monkeypatch.setattr(FJ, "run_bound", lambda: 60.0); assert desk.RP.money_says("gem_flash", LITHIUM)[0] is True and desk.RP.money_says("gem_flash", HELIUM)[0] is False
 
 
 def test_a_stills_model_that_is_gone_with_no_other_the_bound_can_prove_is_told_once(desk, monkeypatch):

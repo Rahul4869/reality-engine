@@ -69,14 +69,12 @@ def test_his_live_bound_moves_once_from_70_to_51_and_a_typed_figure_is_left(monk
     src = open(MG.__file__, encoding="utf-8").read(); assert src.count("try: stillscap51_upgrade(st)") == src.count("try: stillscap_upgrade(st)") == 2      # at both call sites
 
 
-def test_the_run_moves_his_70_to_51_to_55_to_100_before_it_reads_it(monkeypatch, tmp_path):
+def test_the_run_moves_his_70_step_by_step_to_100_before_it_reads_it_and_runs_on_a_room_of_57(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     core.set_setting("STILLSCAP_FLIPS_DONE", "stamped"); core.set_setting("STILLS_PROOF_MOST_INR", "70"); core.set_setting("STILLSCAP51_DONE", "")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=107.0)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 and row["status"] == "pass" and len(seen) == 18, (row, seen)          # JOB 55: 51 -> 55, our own three sets in; desk 22 Dec: 55 -> 100, and Rs 100 of room with it (was 57)
-    monkeypatch.setattr(MG, "stillscap51_upgrade", lambda st: [])                            # the move left out: Rs 70 over a room of Rs 57 refuses at Rs 0
-    core.set_setting("STILLS_PROOF_MOST_INR", "70")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=57.0)
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=57.0)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 and row["status"] == "pass" and len(seen) == 18, (row, seen)          # JOB 55: 51 -> 55, our own three sets in; desk 22 Dec, the owner's yes: 55 -> 100
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=48.0)          # a room the whole set does not fit (Rs 48.19): refused at Rs 0
     assert row["status"] == "fail" and "room is under" in json.loads(row["evidence"])["why"] and seen == []
 
 

@@ -1,6 +1,6 @@
 """The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, shutil, sys, tempfile, time
+import hashlib, json, os, re, shutil, sys, tempfile, time
 from whatifs.core import S, DEFAULTS, COST_TAPS, log, set_setting, store, iso, scrub, cost_mark
 
 # JOB 45 (desk, 20 Dec): THE RULE is shorts2.STILLS_RULE - the SAME figure drawn the same in every shot where it appears; deliberate inserts (diagrams, thermal or
@@ -214,7 +214,7 @@ def write_row(status, marks, rupees, why="", **extra):
 
 
 def _stop(why, rupees=0.0, **extra):
-    log(f"stills proof: stopped - {why}", "WARN"); return write_row("fail", {}, rupees, why, **extra)
+    log(f"stills proof: stopped - {why}", "WARN", public="stills proof: stopped - " + re.sub(r"Rs [\d.,]+", "Rs ..", str(why))); return write_row("fail", {}, rupees, why, **extra)
 
 
 def _tell(row, looked=0):
@@ -256,9 +256,15 @@ def bounds_up(st):
     return bound_upgrade(st) + _bound_move(st, 55.0, DEFAULTS["STILLS_PROOF_MOST_INR"][0], "STILLSCAP100_DONE")
 
 
+def stand_ins():
+    """The set's shape before any film is made ready (free; nothing is read): enough for size()."""
+    from whatifs import filmjudge as FJ
+    return {**{v: v for v in POSITIVES + NEGATIVES}, **{f"plant {i}": [""] * FJ.DESIGN_SHOTS for i in range(len(FJ.DESIGN_PLANTS))}, **{n: [""] * 6 for n, _r, _s in OWN_SETS}}
+
+
 def calibrate(work=None, look=None):
     """THE RUN (calibrate.yml, mode stills; the desk starts it). Free stops first, each a row 'fail' with its why and Rs 0: fewer than MIN_NEGATIVES negatives on the
-    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR; the money door says no; a plant that cannot
+    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR and the whole set does not fit it (else the run is held to the room); the money door says no; a plant that cannot
     be cut into frames; a picture of our own sets missing or changed; the priced set and the worst one more look do not fit the bound. The room and the bound are in
     the run log on every one of these roads. Then every film is looked at PASSES times (the whole first pass first): their films by their public address
     (address_look - nothing downloaded), our plants' frames and our own sets by the live stills look itself (shorts2._stills_eye); before every
@@ -275,7 +281,8 @@ def calibrate(work=None, look=None):
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
     if {n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell(_stop("bases: a banked clip a design plant is made on is missing"))
-    if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only
+    if room < most and size(stand_ins(), room) is not None: most = room      # desk 22 Dec (January's price needs Rs 96.40): a room the whole set fits is enough, and the run is held to THAT
+    if room < most:          # the run starts only on a room that covers its whole set (as the design run does); the month's figure: the private log only
         log(f"stills proof: the room is Rs {room:.0f}, under its bound of Rs {most:.0f}: nothing is asked or bought", "WARN", public="stills proof: the room is under the run's bound (the figures are in the run log)")
         return _tell(_stop("money: the room is under the run's bound"))
     ok, why = G.extras_allowed(most, kind="precondition")      # JOB 49: production's own precondition while nothing can publish (governor.extras_allowed)
