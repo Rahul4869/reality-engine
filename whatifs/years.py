@@ -196,10 +196,13 @@ def line(now=None):
     if r.get("phase") == "BARS" and r.get("unit"):
         bar = {"subs": "subscribers", "road": "watch hours or Shorts views"}[r["unit"]]
         out.append(f"The furthest bar is {bar}: " + ("not in reach at this pace." if r.get("days") is None else f"about {int(r['days']):,} days at this pace."))
-    out.append(f"In {name(m1)} " + (f"Rs {sum(e.values()):,.0f} was earned" + (" " + MARK if any(_ours(x) for x in _rows(m1)) else "") if e else "nothing was read as earned") + f" and Rs {_spent_in(m1):,.0f} was spent.")
-    n = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(0, S("SHORTS_PER_MONTH", int)))[1]; L = G.max_long_videos()
+    early = not e and now.day < KEEP_FROM_DAY and S("INCOME_READ_ON", bool) and bool(earned(back(now, 2)))      # a channel that earned: its last month is not read yet
+    out.append((f"The income of {name(m1)} is read from the {KEEP_FROM_DAY}th," if early else f"In {name(m1)} " + (f"Rs {sum(e.values()):,.0f} was earned" + (" " + MARK if any(_ours(x) for x in _rows(m1)) else "") if e else "nothing was read as earned"))
+               + f" and Rs {_spent_in(m1):,.0f} was spent.")
+    n = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(0, S("SHORTS_PER_MONTH", int)))[1]; L = G.max_long_videos(); sp = G.split(now)
+    pays = f" (its money pays {sp['fit']})" if not sp["fits"] and sp["fit"] < n else ""      # his cadence stands; the money of this month may not reach it
     long_ = "no long video (none may start until its judge is proven)" if G._long_shut() else f"{L} long video{'' if L == 1 else 's'}"
-    out.append(f"This month plans {n} Shorts and {long_}" + (f": {r['why']}." if r.get("why") else "."))
+    out.append(f"This month plans {n} Shorts{pays} and {long_}" + (f": {r['why']}." if r.get("why") else "."))
     out.append(f"{ORD.line(now)} Subjects used so far: {subjects():,}.")
     from whatifs import occasions as OC
     gone = OC.missing(now.year) if now.month == 1 else []

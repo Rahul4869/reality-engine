@@ -1,7 +1,7 @@
 """YEARS (22 Dec 2026): the one line on his page, new every month - where the channel stands, what it earned and spent, what the month makes and why. It asks nothing."""
 import datetime as dt, json, pathlib
 import pytest
-from whatifs import core, dash as D, publicdoor as PD, years as Y
+from whatifs import core, dash as D, governor as G, publicdoor as PD, years as Y
 from tests.years_kit import DAYS, make, z, T
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -32,6 +32,19 @@ def test_the_line_says_what_was_earned_and_spent_what_is_planned_and_why(year, m
     t = Y.line_keep(now)
     assert t.startswith("June 2027: earning. In May 2027 Rs 740 was earned (YouTube's estimate) and Rs 5,219 was spent.") and "long videos bring 5 times the income per rupee over 90 days" in t, t
     assert "This month plans 12 Shorts and 4 long videos" in t and "Subjects used so far: 2." in t and "10% of the long videos' views came from the Shorts feed." in t, t
+
+
+def test_the_line_never_plans_more_shorts_than_the_months_money_pays(year, monkeypatch):
+    """Found by the planted year: on his untapped money four long videos leave room for a few Shorts, and the line still said 12."""
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long")); now = year.at("2027-06-10"); fit = G.split(now)["fit"]; assert fit < 12 and not G.split(now)["fits"]
+    assert f"This month plans 12 Shorts (its money pays {fit}) and 4 long videos" in Y.line_keep(now)
+    year.tapped(); year.fresh(); now = year.at("2027-06-10"); assert G.split(now)["fits"] and "its money pays" not in Y.line_keep(now)
+
+
+def test_before_the_month_is_read_the_line_does_not_say_it_earned_nothing(year):
+    row("2027-04", "short", 40, 9000); assert "The income of May 2027 is read from the 5th, and Rs 0 was spent." in Y.line_keep(year.at("2027-06-01"))
+    assert "In May 2027 nothing was read as earned" in Y.line_keep(year.at("2027-06-05"))
+    core.set_setting("INCOME_READ_ON", "FALSE"); year.fresh(); assert "nothing was read as earned" in Y.line_keep(year.at("2027-07-01"))
 
 
 def test_the_furthest_bar_stands_in_the_line(year):
