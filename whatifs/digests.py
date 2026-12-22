@@ -98,6 +98,39 @@ def community_post(now=None):
         return POST_HEAD + "\n" + f"What would you do first if {what}?"
     except Exception as e: log(f"the weekly community post was not built: {scrub(e)[:120]}", "WARN"); return ""
 
+def _because(sid):
+    """MENDS 8: the ONE thing the pipeline changed by itself because of the week's views, as the rows say it: a second Short on the best one (tab
+    Breakout_Queue), else what cold start changes now (coldstart.mode); "nothing" when nothing was - never a change that is not on record."""
+    q = [r for r in store().rows("Breakout_Queue") if str(r.get("video_key") or "") == str(sid)]; s = str(q[-1].get("status") or "").upper() if q else ""
+    if s == "DONE": return "a second Short on it was made"
+    if s in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1"): return "a second Short on it is ordered"
+    from whatifs import coldstart as CS, formats as FMT
+    w = CS.mode(); ow = CS._opening_words() if w == "opening" else ""
+    if w == "topic": return "the next topics come from what wins on small what-if channels"
+    if w == "pace" and set(FMT.short_shares()) - {"D"}: return "the next Shorts move and speak a little faster"      # form D keeps the pace its judge measures (shortab.views)
+    return f"the next Shorts get {ow}" if ow else "nothing"
+
+def week_line(now=None):
+    """MENDS 22 Dec 2026 point 8 (RULINGS R5): ONE line of quality a week, in the weekly message (`head`) and on his page (dash._videos): the Shorts
+    out in the last 7 days; of those whose 48-hour mark fell in them the best one with its views at that mark (tab Monitor48) beside our usual (the
+    median of the earlier Shorts, from BREAKOUT_MIN_HISTORY of them); and the one thing changed because of these views. Rows only read; '' when
+    no Short is out or read, or a read fails. Never raises."""
+    try:
+        import statistics
+        from whatifs import ladder as LAD
+        now = now or now_utc(); week, two = dt.timedelta(days=7), dt.timedelta(hours=48); pub = LAD.posted_at(); mon = {str(m.get("yt_id")): m for m in store().rows("Monitor48")}; out = []
+        for r in store().rows("Specials"):
+            if str(r.get("kind") or "").lower() != "short" or not r.get("yt_id") or not str(r.get("status") or "").upper().startswith("POSTED"): continue
+            m = mon.get(str(r["yt_id"])) or {}; at = parse_iso(pub.get(r.get("id")) or m.get("published") or r.get("ts"))
+            if at and at <= now: out.append((at, float(m["v48"]) if str(m.get("v48") if m.get("v48") is not None else "").strip() else None, r))
+        n = sum(1 for at, _v, _r in out if now - at < week); read = [x for x in out if x[1] is not None and dt.timedelta(0) <= now - (x[0] + two) < week]
+        if not read: return f"Shorts this week: {n} out; no 48-hour views yet." if n else ""
+        _at, v, r = max(read, key=lambda x: (x[1], x[0])); old = [x[1] for x in out if x[1] is not None and now - (x[0] + two) >= week]
+        usual = f"our usual: {statistics.median(old):,.0f}" if len(old) >= max(1, S("BREAKOUT_MIN_HISTORY", int)) else "too few Shorts yet for a usual"
+        title = " ".join(str(r.get("title") or "untitled").split()); title = title if len(title) <= 45 else title[:44].rsplit(" ", 1)[0] + "..."
+        return f'Shorts this week: {n} out. Best: "{title}", {v:,.0f} views at 48 hours ({usual}). Changed because of these views: {_because(r.get("id"))}.'
+    except Exception as e: log(f"the week's line of quality was not built: {scrub(e)[:120]}", "WARN"); return ""
+
 def head(kind="daily", now=None):
     """The morning message's head: numbers and facts, at most 8 lines and 700 characters, no greeting and no filler - a line appears only when it
     has something to say. Sunday's is the weekly message, with the week's numbers. UPDATE2 G11: the weekly message carries its community
@@ -128,6 +161,9 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # MENDS 8 (R5): the week's one line of quality - after the alarms, "Needs you" and the money, never in their place
+        wl = week_line(now)
+        if wl: lines.append(wl)
     if kind == "weekly":                                                              # REST W7: his 15-day yardstick - the dashboard's own line (dash._yardstick), word for word
         try:
             from whatifs import dash as DS

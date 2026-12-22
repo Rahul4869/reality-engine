@@ -261,6 +261,10 @@ def _judge_line():
     p = num("M5") if ev.get("picking") == "pass" else None                         # picking is claimed only on the row's own word, with the row's own numbers
     return line + (f" It also ranked {p.group(1)} of {p.group(2)} top Shorts above the weaker Shorts of their own channels." if p else "")
 
+def _week_line(now=None):
+    from whatifs import digests as DG
+    return DG.week_line(now)
+
 PASS_STEPS = (("text", "script checks"), ("gate", "short gate"), ("stills", "pictures"), ("file", "finished file"), ("judge", "film judge"))      # STAGE 1B J8: shorts2.STEP_NAMES in his words
 
 def _pass_line(now=None):
@@ -1189,6 +1193,7 @@ def _videos():
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
             "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
+            "week": _week_line(now),     # MENDS 8 (R5): the week's one line of quality, word for word the weekly mail's
             "passes": _pass_line(now),   # STAGE 1B J8: the month's pass rate per step
             "figure": _sheet_line()}     # JOB 30 E6: the figure's sheet, while it is not set - and why
 
