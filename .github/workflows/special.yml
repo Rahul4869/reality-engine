@@ -89,6 +89,7 @@ jobs:
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
       SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
+      HAS_MODAL: ${{ secrets.MODAL_TOKEN_ID != '' }}              # FREE MOTION (22 Dec 2026): only whether the key is there, never the key
     steps:
       - name: The job's clock (REVIEW1 S2 - no picture of a Short is bought that the 60-minute limit would cut off)
         run: echo "SHORT_T0=$(date +%s)" >> "$GITHUB_ENV"
@@ -120,11 +121,18 @@ jobs:
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
+      - name: "FREE MOTION: the free machine's client, in a folder of its own (it touches none of the packages above; without it every clip is bought as before)"
+        if: env.HAS_MODAL == 'true' && inputs.kind == 'short'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}              # FREE MOTION (22 Dec 2026): on this step only; read by whatifs/freemotion.py and handed to its own process, never printed
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
           if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
           elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
