@@ -73,7 +73,7 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
                 new = rewrite(keep, ep, fmt, best)
                 if not new or new == _first(keep): continue
                 ch = _with_first(keep, new); was = set(SEAT.script_issues(keep, fmt, hist))
-                if [i for i in SEAT.script_issues(ch, fmt, hist) if i not in was]: continue      # the seat finds it worse: the line is not taken
+                if [i for i in FMT.rota_free(SEAT.script_issues(ch, fmt, hist)) if i not in was]: continue      # the seat finds it worse: the line is not taken - never for its kind of opening alone (the desk, 22 Dec)
                 s = score(ch, ep)
                 if s is not None and s > best: best, keep = s, ch
             except Exception as e:

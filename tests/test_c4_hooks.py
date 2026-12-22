@@ -1,0 +1,85 @@
+"""THE WORDS OF A SHORT (the desk's writing ruling, 22 Dec 2026, points 3 and 4 of its list): the stronger first line wins over the rota of openings, the
+first sentence never tells the ending, three scripts take three openings, and a Short's row says the opening it really had. Advice in the brief or a
+choice between lines already written: nothing here holds a Short, and no call or round of the writer is added. Fake mode."""
+import json
+import pytest
+from tests.test_b3_variety import made, sc
+from whatifs import fakes as FK, formats as FMT, models as M, room2 as R2, shorthook as SHH, shorts2 as SH
+from whatifs.org import shortseat as SEAT
+
+STORM = {"premise": "What if a storm moved in?", "origin": "bench"}
+OWN, IF, WHEN = "One storm now fills your house.", "If storms visit, your house bends.", "When storms visit, your house bends."
+
+
+@pytest.fixture(autouse=True)
+def _no_slate(monkeypatch, tmp_path):
+    (tmp_path / "slate.json").write_text("[]", encoding="utf-8"); monkeypatch.setattr(SH, "SLATE_PATH", str(tmp_path / "slate.json"))
+
+
+def script(line=OWN, stake="home"):
+    """The offline writer's form-D script (clean in the viewer's seat) with this first line and stake."""
+    s = json.loads(FK.fake_reply("short_script", "PREMISE: What if a storm moved in?\nSHORT FORMAT: D\n")); s["beats"][0].update(line=line, stake=stake); return s
+
+
+def two_before():
+    """The last two Shorts, newest first: one opened with If, the one before it with When - both kinds rest."""
+    a = made("SV1", sc("When x, y.", "life", ("1 minute", "9 minutes"), "One quiet road.")); return [made("SV2", sc("If x, y.", "body", ("1 step", "9 steps"), "One quiet roof."), n=1), a]
+
+
+def names(s, hist): return [i.split(":", 1)[0] for i in SEAT.script_issues(s, "D", hist)]
+
+
+@pytest.fixture
+def desk(monkeypatch):
+    """shorts2.write with every model call counted: `outs` = the three scripts that come back, `pick(items, stage)` = the blind jury, `line` = the
+    challenger's first line (None = not drawn). d["rounds"] = the prompts of the writer's fix rounds."""
+    d = {"outs": [script()] * 3, "pick": lambda items, stage: 0, "line": None, "rounds": [], "jury": [], "jobs": [], "calls": [], "notes": {}}
+    def ask_many(jobs, **k): d["jobs"] += jobs; d["calls"] += [j["role"] for j in jobs]; return [json.loads(json.dumps(o)) for o in d["outs"][:len(jobs)]]
+    def ask(role, system, prompt, **k):
+        d["calls"].append(role)
+        if role == "short_writer": d["rounds"].append((system, prompt)); return json.loads(json.dumps(d.get("fix") or d["last"]))
+        return {"line": d["line"]}
+    def jury(items, rubric, ctx, ep, stage, **k):
+        d["jury"].append((stage, list(items))); w = d["pick"](items, stage)
+        if stage == "short": d["last"] = next(o for o in d["outs"] if "\n".join(FMT.short_lines(o)) == items[w])
+        return w, {"notes": {w: list(d["notes"].get(stage, []))}}
+    monkeypatch.setattr(M, "ask_many", ask_many); monkeypatch.setattr(M, "ask", ask); monkeypatch.setattr(R2, "jury", jury)
+    monkeypatch.setattr(M, "challenger", lambda card, key, now=None: d["line"] is not None)
+    return d
+
+
+# ------------------------------------------------------------------ fault 1b: the stronger first line wins over the rota
+def test_a_better_first_line_is_never_refused_for_its_kind(setting, monkeypatch, desk):
+    hist = two_before(); own = script(); assert names(own, hist) == [] and names(script(IF), hist) == ["SAME OPENING AGAIN"]
+    setting("SHORT_HOOK_SCORE_ON", "TRUE"); setting("SHORT_HOOK_TRIES", "1")
+    monkeypatch.setattr(SHH, "score", lambda s, ep: {OWN: 5.0}.get(SHH._first(s), 6.5)); new = [IF]
+    monkeypatch.setattr(SHH, "rewrite", lambda s, ep, fmt, was: new[0])
+    assert SHH._first(SHH.before_spend(own, "D", "SV3", hist, {})) == IF                                  # the hook lab's rewrite, scored higher
+    desk.update(line=IF, pick=lambda items, stage: 1)
+    assert SH._first_line_contest(own, "D", hist, STORM, "SV3")["beats"][0]["line"] == IF                 # the challenger's line, the jury's pick
+    new[0] = desk["line"] = "Welcome back, a storm fills your house."                                     # a line with a fault of its own is refused as before
+    assert "THE HOOK" in names(script(new[0]), hist)
+    assert SHH._first(SHH.before_spend(own, "D", "SV3", hist, {})) == OWN and SH._first_line_contest(own, "D", hist, STORM, "SV3")["beats"][0]["line"] == OWN
+
+
+def test_the_three_together_is_the_rotas_word_too(desk):
+    """Opening + stake + count of an earlier Short: a line that only changes the KIND can bring the three together - never a reason to refuse it."""
+    hist = [made(f"SV{i}", sc(l, k, c, f"The end number {w} is near."), n=i) for i, (l, k, c, w) in enumerate((("If x, y.", "home", ("Day 1", "Day 2"), "one"), ("Your x is y.", "life", ("1 step",), "two"), ("When x, y.", "body", ("1 minute",), "three")))][::-1]
+    assert names(script(), hist) == [] and names(script(IF), hist) == ["SAME THREE AGAIN"]
+    desk.update(line=IF, pick=lambda items, stage: 1); assert SH._first_line_contest(script(), "D", hist, STORM, "SV9")["beats"][0]["line"] == IF
+
+
+def test_the_line_that_won_is_not_sent_back_for_its_kind(desk):
+    """The value followed: a line the contest chose is not handed to the writer's rounds as SAME OPENING AGAIN (that would undo it, and pay for it)."""
+    hist = two_before(); desk.update(line=IF, pick=lambda items, stage: 1 if stage == "short_line" else 0)
+    out = SH.write(STORM, "D", "number", "SV3", hist)
+    assert out["beats"][0]["line"] == IF and desk["rounds"] == [], [p[-400:] for _s, p in desk["rounds"]]
+
+
+def test_a_script_whose_only_fault_is_its_kind_reaches_the_jury(desk):
+    hist = two_before(); desk["outs"] = [script(), script(WHEN), script("One storm hangs in your house.")]
+    desk["pick"] = lambda items, stage: next((i for i, t in enumerate(items) if t.startswith(WHEN)), 0)
+    out = SH.write(STORM, "D", "number", "SV3", hist)
+    assert len(desk["jury"][0][1]) == 3 and out["beats"][0]["line"] == WHEN and desk["rounds"] == []
+    desk["outs"][1] = script("Welcome back, a storm fills your house."); desk["jury"].clear(); SH.write(STORM, "D", "number", "SV3", hist)
+    assert len(desk["jury"][0][1]) == 2                                                                  # a script with a fault of its own stays out while clean ones stand
