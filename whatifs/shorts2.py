@@ -606,7 +606,7 @@ def _owner_topic(made, dropped):
 
 # JOB 57 (22 Dec 2026): THE LAUNCH SLATE - the first Shorts after the restart are ideas judged beforehand, each with its own title, first picture and
 # first sentence (and, where given, where its count starts and ends), not the next premise of the bench. The file is text only; a used row never comes
-# back (its id is on the Short's row, Specials "slate") - but the row of a film the FILM JUDGE refused is open once more -, a row a judge refused SLATE_TRIES
+# back (its id is on the Short's row, Specials "slate") - but the row of a film the FILM JUDGE refused, or its own file gate kept, is open once more -, a row a judge refused SLATE_TRIES
 # times or whose job broke off SLATE_CRASHES times is passed over, and the other guards
 # (the money door, the look-alike guards, the stills look, the film judge, the topic gate at the voice) treat a slate Short like any other.
 SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
@@ -614,9 +614,9 @@ SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_t
 SLATE_MORE = ("facts", "clothes", "seen")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones); RFT-1: the words of its first picture that say where the camera stands (';' between two), left out of a further picture of that scene
 SLATE_FILE = ("kept_picture", "kept_sha256")      # ... and its first picture as he approved it: a file of SLATE_PICTURES and that file's sha256 (slate_picture)
 SLATE_PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slate")
-SLATE_TRIES = 2              # a row a judge refused this many times is passed over (one log line and its alarm), never blocking the rows behind it: the short gate's hold before a film, the film judge's fail on a made one (the desk, 22 Dec: only a judge's no is a try)
+SLATE_TRIES = 2              # a row a judge refused this many times is passed over (one log line and its alarm), never blocking the rows behind it: the short gate's hold, the no on all its pictures together, the file gate's hold and the film judge's fail on a made one (the desk, 22 Dec: only a judge's no is a try)
 SLATE_CRASHES = 4            # ... and a row whose job broke off this many times: no try, but the stop after SHORT_STOP_AFTER in a row (cadence) only lets such a row wait SHORT_STOP_WAIT_H hours between tries, it never ends it
-REFUSED_CHARS = 160          # the film judge's reason, as the writer of the row's second film reads it, is at most this long
+REFUSED_CHARS = 160          # the judge's reason, as the writer of the row's second film reads it, is at most this long
 
 def launch_slate(path=None):
     """JOB 57: the slate's rows, in order ([] = none). A missing or broken file is an empty slate and one WARN line; never raises."""
@@ -695,23 +695,43 @@ def _film_no(r):
     from whatifs import publicdoor as DOOR
     return _file_held(r) and DOOR.verdict(r.get("id"))[0] == "fail"
 
+NO_FILE_GATE = ("FILE_HELD (film_verdict)", "FILE_HELD (no film verdict)")      # a FILE_HELD that is not its file gate's: the film judge's no, and a film lost because no verdict ever came
+def _file_no(r):
+    """The desk's ruling, 22 Dec: was this made Short kept by the gate of its own finished FILE (_file_hold: a check failed, after its mends) and never judged?
+    Nobody saw it, so it is a no like the film judge's. A film lost for want of a verdict is none (it may be good), nor one HE stopped."""
+    from whatifs import publicdoor as DOOR
+    return _file_held(r) and str(r.get("status") or "") not in NO_FILE_GATE and DOOR.verdict(r.get("id"))[0] == "void"
+
+def _row_no(r): return _film_no(r) or _file_no(r)      # a made film nobody saw, stopped by a no: its launch row is open once more
+
+STILLS_NO = "pictures not one set ("      # how a Short's stop begins when the judge of all its pictures together said NO (StillsHeld on a "fail"); a look that gave no answer ends in other words
+def _stills_no(r):
+    """The desk's ruling, 22 Dec: did the judge that LOOKED at all this Short's pictures together say no? The job stopped there (_failed), but it is a judge's
+    no about the row, as the film judge's is. A void look, the money or the clock is none."""
+    return _failed(r) and str(r.get("status") or "").startswith("FAILED (" + STILLS_NO)
+
 def _refused_films(sid):
-    """The ids of the films of launch slate row `sid` the film judge refused: nobody saw them, so the row's second film is held against every other Short, never against them."""
+    """The ids of the films of launch slate row `sid` the film judge refused or its file's gate kept: nobody saw them, so the row's second film is held against every other Short, never against them."""
     sid = str(sid or "").strip()
-    return {str(r.get("id")) for r in _rows() if str(r.get("slate") or "").strip() == sid and _film_no(r)} if sid else set()      # no launch row: nothing is read
+    return {str(r.get("id")) for r in _rows() if str(r.get("slate") or "").strip() == sid and _row_no(r)} if sid else set()      # no launch row: nothing is read
 
 def _refusal(r):
-    """The film judge's own reason (its verdict row's `why`) in one short plain line for the writer of the row's second film."""
-    from whatifs import publicdoor as DOOR
-    rs = DOOR._rows(r.get("id"), DOOR.VERDICT); why = scrub(str(DOOR._ev(rs[-1]).get("why") or "")) if rs else ""
+    """The judge's own reason in one short plain line for the writer of the row's second film: the film judge's (its verdict row's `why`), what the look at all its
+    pictures together said no to, or the checks its finished file failed (specials.held_words; a name the row's status cut off is left out)."""
+    if _stills_no(r): return "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k, said in STILLS_SAYS.items() if said in str(r.get("status")))
+    from whatifs import publicdoor as DOOR, specials as SP
+    if _file_no(r):
+        names = str(r["status"]).split("(", 1)[-1]; why = SP.held_words("(" + (names.rstrip(")") if names.endswith(")") else names.rpartition(",")[0] or names) + ")")
+    else: rs = DOOR._rows(r.get("id"), DOOR.VERDICT); why = scrub(str(DOOR._ev(rs[-1]).get("why") or "")) if rs else ""
     why = " ".join("".join(c for c in why if " " <= c <= "~" or c.isspace()).replace('"', "").split())
     return (why if len(why) <= REFUSED_CHARS else why[:REFUSED_CHARS].rsplit(" ", 1)[0]).rstrip(" .") or "the film judge did not pass it"
 
 def _slate_topic(fmt):
     """JOB 57: the topic of the first slate row no made Short carries (Specials "slate"); None while the slate is empty or done, and for a form whose brief
     does not take the fixed lines (formats.SLATE_FORMS): the slate waits for the next form-D Short. The desk, 22 Dec (points 6, 4b): a made film the film
-    judge refused leaves its row open - the owed Short tells it again, with the judge's reason ("refused"); a row in the making or waiting for its voice is
-    not started a second time; given up after SLATE_TRIES noes of a judge (the short gate's holds and the film judge's fails together) or SLATE_CRASHES jobs that broke off."""
+    judge refused, or the gate of its own file kept, leaves its row open - the owed Short tells it again, with the reason ("refused"); a row in the making or waiting for its voice is
+    not started a second time; given up after SLATE_TRIES noes of a judge (the short gate's holds, the no on its
+    pictures together, the file gate's holds and the film judge's fails, all counted as one) or SLATE_CRASHES jobs that broke off."""
     rows = launch_slate()
     if not rows: return None
     tries = {}
@@ -720,7 +740,7 @@ def _slate_topic(fmt):
         if k: tries.setdefault(k, []).append(r)
     for row in rows:
         sid = str(row.get("id") or "").strip(); had = tries.get(sid, [])
-        no = [r for r in had if _film_no(r)]
+        no = [r for r in had if _row_no(r)]
         if any(_made(r) and r not in no for r in had): continue                         # used: never again, also after a restart (it is on the Sheet)
         if any(not _made(r) and not _held(r) and not _failed(r) for r in had): continue      # in the making, or its voice is waited for (voice_waiting goes on with it)
         bad = slate_issues(row)
@@ -728,7 +748,8 @@ def _slate_topic(fmt):
             log(f"Shorts: launch slate row {sid or '?'} is passed over ({'; '.join(bad)[:160]})", "WARN")
             _slate_alarm(sid or "?", f"The launch Short '{str(row.get('title') or '')[:80]}' (row {sid or '?'} of the launch list) is not made: {'; '.join(bad)[:400]}. "
                          "Nothing was paid for it; the next row takes its place."); continue
-        noes = [r for r in had if r in no or _held(r)]; broke = [r for r in had if _failed(r)]
+        told = [r for r in had if r in no or _stills_no(r)]                              # the noes with a reason the writer can use
+        noes = [r for r in had if r in told or _held(r)]; broke = [r for r in had if _failed(r) and r not in told]
         if len(noes) >= SLATE_TRIES or len(broke) >= SLATE_CRASHES:
             last, how = (noes, "was refused by a judge") if len(noes) >= SLATE_TRIES else (broke, "broke off")
             log(f"Shorts: launch slate row {sid} is passed over - its Short {how} {len(last)} times ({', '.join(str(r.get('id')) for r in last)})", "WARN")
@@ -737,7 +758,7 @@ def _slate_topic(fmt):
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
         return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
-                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(no[-1])} if no else {})}
+                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(told[-1])} if told else {})}
     return None
 
 def owner_day(k=0, now=None):
@@ -2139,7 +2160,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                              next((said for k, said in STILLS_VOID_SAYS if a["why"].startswith(k)), "the check of all its pictures together gave no answer, even when it was asked once more"))
         if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it
             step(ep, "stills", "h")                # STAGE 1B J8
-            raise StillsHeld(f"pictures not one set ({' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
+            raise StillsHeld(f"{STILLS_NO}{' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
                              "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k in a["noes"]) + (", even after some of them were drawn again" if a.get("remade") else ""))
     if pl.get("open") and (redo is not None or any("stands" in s for s in shots)):      # BATCH 2 (P1 beside job 54): the opening on the Short's row counts the DIFFERENT pictures it shows - a neighbour's picture seen closer is no second one
         from whatifs import shortab as AB
@@ -2325,7 +2346,9 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     retry asks the same money door as the Short itself (with what it costs plus the pictures still to buy); its paid calls are Cost_Log rows of the
     Short marked OPEN_RETRY. Returns (sc, v, pl, g): the new ones when the road ran again, else the given ones - and the caller holds the Short exactly as
     before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried. A launch slate's sentence that comes back refused (_slate_shorter) is a try used
-    up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short)."""
+    up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short).
+    The desk's ruling, 22 Dec: that sentence stands on the slate, so when it ends late but goes on anyway (_late_goes_on) no rewrite and no new voice is bought for it."""
+    if FMT.slate_mark(sc): g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)
     if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
     no = []                                       # the replies refused for a slate's sentence, each with its why
     for i in range(1, OPEN_RETRY_TRIES + 1):      # LIVE_AUDIT M1 (A5/C2): up to OPEN_RETRY_TRIES rewrites, each on the NEWEST line and its newest measure, then the hold
