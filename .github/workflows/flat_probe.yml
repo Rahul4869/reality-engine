@@ -1,0 +1,45 @@
+name: Flat probe
+# LONG_RULING 1.1 (22 Dec 2026): can GitHub's machine draw the long video's flat 2D look in time. No key, no model call, nothing of the pipeline runs:
+# the 20-second sample is drawn twice (every core, then two) and the numbers are printed on the run's page.
+on:
+  pull_request:
+    paths:
+      - "tools/flat_probe/**"
+      - ".github/workflows/flat_probe.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install -q --only-binary :all: "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "skia-python>=144,<145"
+      - name: Does it import on the machine as it is
+        run: python tools/flat_probe/probe.py look
+      - name: Install ffmpeg and the graphics libraries skia names (bounded)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+        with:
+          extra: libegl1 libgl1 fontconfig
+      - name: Does it import with the libraries
+        run: python tools/flat_probe/probe.py look
+      - name: The house fonts (the render job's own step; a font that cannot be fetched fails the probe)
+        run: |
+          mkdir -p fonts
+          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - name: Draw the sample on every core, then on two
+        run: python tools/flat_probe/probe.py "$RUNNER_TEMP/flat"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: flat-sample
+          path: ${{ runner.temp }}/flat/sun_at_noon_20s.mp4
+          retention-days: 3
