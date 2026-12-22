@@ -66,7 +66,7 @@ class Kit:
     def clip(self, key, sec, w=768, h=1376):
         n = int(h01(key) * 6); name = f"c{n}_{sec:g}_{w}x{h}.mp4"
         def make():
-            q = os.path.join(self.d, name + ".tmp.mp4"); src = os.path.join(self.d, f"p{n}.png"); self.picture_n(n)
+            q = os.path.join(self.d, f"{name}.{os.getpid()}.tmp.mp4"); src = os.path.join(self.d, f"p{n}.png"); self.picture_n(n)
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-i", src, "-f", "lavfi", "-i", "anoisesrc=a=0.35:c=pink:r=48000", "-t", str(sec), "-vf",
                             f"scale={int(w * 1.2)}:{int(h * 1.2)},crop={w}:{h}:'(iw-ow)*t/{sec}':'(ih-oh)*t/{sec}',format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-c:a", "aac", "-shortest", q], check=True)
             with open(q, "rb") as f: b = f.read()
