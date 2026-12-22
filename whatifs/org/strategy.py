@@ -223,7 +223,12 @@ def arm_targets(rule, prefix, items, p1, omin, noun, now=None, st=None):
     return out
 
 def _short_arms_target(now):
-    return arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
+    """YEARS section 8: a Short format whose film judge is not proven (publicdoor.judge_ready) keeps the share it has - a share given to it makes no Short at all."""
+    from whatifs import publicdoor as PD
+    out = arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
+    for key in out:
+        if not PD.judge_ready(key[len("SHORT_SHARE_"):])[0]: out[key] = {"target": _cell(key), "why": f"format {key[len('SHORT_SHARE_'):]} has no proven judge: its share stays", "numbers": {}, "evidence": "ok", "count": ""}
+    return out
 
 def _arms_target(now):
     return arm_targets("ARMS", "FORMAT_SHARE_", long_items(), S("ARM_MIN_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now)

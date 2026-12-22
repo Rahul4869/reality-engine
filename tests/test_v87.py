@@ -303,7 +303,8 @@ def test_judge_promotes_retires_waits_and_fills_free_slots():
     assert ch["UP"] == "active" and ch["DOWN"] == "retired" and "FLAT" not in ch and ch["OFF15"] == "active" and ch["Q1"] == "trial"
     assert any(r["action"] in ("kept", "rolled_back") for r in st.rows("Strategy_Log"))
 
-def test_research_failure_never_raises_and_trend_scout_completes():
+def test_research_failure_never_raises_and_trend_scout_completes(setting):
+    setting("PLAYBOOK_RESEARCH_ON", "TRUE")      # YEARS section 8 (a pin moved BY DESIGN): the weekly search is off by default
     def boom(*a, **k): raise RuntimeError("search quota exhausted")
     assert PB.research(ask_fn=boom)["status"] == "failed"
     MG.trend_scout()        # fake mode: the weekly job still finishes, the vetted rule is queued, the bad ones refused

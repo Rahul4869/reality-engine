@@ -635,6 +635,7 @@ DEFAULTS = {
  "SOUND_DESIGN_ON": ("TRUE", "TRUE = original code-made sound textures under the shots that show them, a music bed that changes by section, falls silent before each peak and hushes under [close] lines"),
  "NEXT_LINK_ON": ("TRUE", "TRUE = the description and the channel comment end with a link to the best related earlier video ('next simulation')"),
  "PLAYBOOK_ON": ("TRUE", "TRUE = weekly research proposes source-linked rules; they are tested on half the episodes and kept only if they move their metric (Playbook tab)"),
+ "PLAYBOOK_RESEARCH_ON": ("FALSE", "YEARS (22 Dec 2026): FALSE = the weekly paid search for new rules is not made: five videos a side can only tell a gap of about 8.5 times, so its rules were kept or closed by chance. The rules that stand are still read, and a rule the Council or Strategy sends is still tried and judged [TRUE = the weekly search as before]"),
  "PLAYBOOK_EVAL_PLAYS": ("5", "videos needed on EACH side (with / without a trial rule) before it is judged"),
  # v8.9: cinematic visual layer, rotating guest voices, next-episode tease, change-ready emails (all free: no paid call added)
  "STYLE_LOCK": (__import__("whatifs.data", fromlist=["STYLE_LOCK"]).STYLE_LOCK, "style words appended to EVERY in-video picture and clip prompt (thumbnails get a brighter variant so they stay readable on phones)"),

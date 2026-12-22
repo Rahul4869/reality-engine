@@ -161,7 +161,7 @@ def close(rid, why, st=None):
 
 def research(ask_fn=None):
     """The weekly research call (maintenance budget, inside the cap). Never raises: a failed search simply means no new rules this week."""
-    if not S("PLAYBOOK_ON", bool): return {"status": "off"}
+    if not S("PLAYBOOK_ON", bool) or not S("PLAYBOOK_RESEARCH_ON", bool): return {"status": "off"}      # YEARS section 8: five videos a side tell only a gap of about 8.5 times, so what it brings is kept or closed by chance
     try:
         from whatifs import prompts as P
         ask_fn = ask_fn or __import__("whatifs.models", fromlist=["ask"]).ask
