@@ -1,0 +1,51 @@
+"""The short life of tools/livesim.py in the ordinary checks: ten days of the pipeline's real jobs against the simulated world, with two troubles; what must hold every day holds."""
+import os
+import pickle
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@pytest.fixture(scope="module")
+def life(tmp_path_factory):
+    if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
+    d = tmp_path_factory.mktemp("life"); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
+    return dict(w, table=(d / "life.md").read_text(encoding="ascii"))
+
+
+def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
+
+
+def test_the_life_runs_to_its_last_day_and_makes_shorts(life):
+    assert len(life["lines"]) == 10 and sum(x["made"] for x in life["lines"]) >= 2 and sum(x["public"] for x in life["lines"]) >= 1
+    assert len([x for x in life["table"].splitlines() if re.match(r"\| !?20\d\d-", x)]) == 10 and len(life["table"].splitlines()) <= 80
+    assert [n for _t, n, how in life["seen"]["troubles"] if how == "on"] == ["the clip maker answers 404", "a job is killed in the middle of a make"]
+
+
+def test_what_must_hold_every_day_holds_in_the_short_life(life):
+    assert not kinds(life, "double"), kinds(life, "double")          # never two uploads of one film
+    assert not kinds(life, "judge"), kinds(life, "judge")            # never public without the judge's yes
+    assert not kinds(life, "money"), kinds(life, "money")            # never over the month's cap
+    assert not kinds(life, "job"), kinds(life, "job")                # no job red but the one the life itself killed
+    assert not kinds(life, "observer"), kinds(life, "observer")      # every day's figures were read
+
+
+def test_a_break_is_seen():
+    """The checks are no decoration: a second public copy of a film and a public film without a yes are both named."""
+    code = ("import sys; sys.path.insert(0, '.'); from tools import livesim as L, livesim_checks as C\n"
+            "class W: tabs = {}; mails = []; wa = []; paid = {}\n"
+            "w = W(); t = L.START + 3600; v = lambda at: {'film': 'SH1', 'sha': 'x', 'at': at, 'snippet': {'title': 'T'}, 'status': {'privacyStatus': 'public'}}\n"
+            "w.videos = {'A': v(t), 'B': v(t + 60)}; w.public_log = [(t, 'A'), (t + 60, 'B')]; w.rows = lambda tab: []\n"
+            "class F: world = w; seen = {}; lines = []; breaks = {}\n"
+            "f = F(); f.brk = lambda kind, what, job=None, why='', own=False: print('BREAK', kind, what)\n"
+            "C.day(f, 0, {'cap': 100, 'planned': 1, 'usd': 117, 'judge': True})\n")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert "BREAK double two PUBLIC uploads of one film (SH1)" in r.stdout and "BREAK judge public without a judge's yes (SH1)" in r.stdout, r.stdout + r.stderr[-1500:]
