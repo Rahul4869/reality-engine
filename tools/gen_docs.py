@@ -1,6 +1,6 @@
 """Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import ast, datetime as dt, os, re, sys, types
+import ast, contextlib, datetime as dt, os, re, sys, types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
@@ -262,13 +262,18 @@ class _PaperClock(dt.datetime):
     @classmethod
     def now(cls, tz=None): return PAPER_CLOCK.astimezone(tz)
 
+@contextlib.contextmanager
+def paper_day():
+    """The code asked on PAPER_CLOCK's day: core.now_utc is the one clock every module reads."""
+    from whatifs import core
+    old, core.dt = core.dt, types.SimpleNamespace(**dict(vars(dt), datetime=_PaperClock))
+    try: yield
+    finally: core.dt = old
+
 def render():
     """The full text of docs/CURRENT/SYSTEM.md. Deterministic: the same code always gives the same text, whatever day it is made (PAPER_CLOCK stands in
     for the machine's clock behind core.now_utc, the one clock every module reads) and wherever (no environment)."""
-    from whatifs import core
-    old, core.dt = core.dt, types.SimpleNamespace(**dict(vars(dt), datetime=_PaperClock))
-    try: return _render()
-    finally: core.dt = old
+    with paper_day(): return _render()
 
 def _render():
     from whatifs import core, contract as CON
