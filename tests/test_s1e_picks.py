@@ -161,6 +161,7 @@ def _stretched(tl, first_s):
 
 
 def test_a_first_line_longer_than_its_clip_takes_a_second_shot(tmp_path, setting):
+    setting("SHORT_MOTION_ON", "FALSE")      # MOVED BY P1 (22 Dec): E5's own cut stands with the switch off; with it on every long opening scene is cut (tests/test_p1_open.py)
     setting("SHORT_SIGHTS_ON", "TRUE"); wd = str(tmp_path / "p"); os.makedirs(wd)
     assert SEAT.STRETCH_MAX == 1.3 and LK.clip_s() == 5.0
     with FMT.short_using("D"):

@@ -200,7 +200,8 @@ def short_shots(fmt):
     if FMT.SHORTS[fmt]["camera"] == "scenes":                             # JOB 3: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest (as S1), a picture for every scene of the most scenes and one remake of frame 1
         if fmt == "D":                                                    # STAGE 1 D2: its clips are of the cell's kind - that kind's seconds, that many clips
             from whatifs import looks as LK
-            return LK.clip_count(), LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
+            from whatifs import governor as G                             # P1: + the pictures its opening's cuts add (governor.open_splits)
+            n = LK.clip_count(); return n, LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1 + G.open_splits(n), sec
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
     if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward

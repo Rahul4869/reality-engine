@@ -155,10 +155,10 @@ def clip_s():
     return float(SL.SECONDS[_clip_row()])
 
 def clip_count():
-    """STAGE 1 D2: the clips one form-D Short is counted with before its plan exists - the clip seconds a Short may buy (governor.short_clip_s_max)
+    """STAGE 1 D2: the clips one form-D Short is counted with before its plan exists - the clip seconds a Short may buy (governor.d_clip_s: P1's share)
     in clips of the kind's own seconds, at least one (as shortseat.clip_count counts the hero model's)."""
     from whatifs import governor as G
-    return max(1, int(float(G.short_clip_s_max()) // clip_s()))
+    return max(1, int(float(G.d_clip_s()) // clip_s()))
 
 def sheet(wd):
     """The figure's sheet as a picture file in the Short's folder (cell SHORT_SHEET_FILE: a file, or 'drive:<its Drive id>'), read BEFORE any

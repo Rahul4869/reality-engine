@@ -103,6 +103,11 @@ def step(ep, name, code):
     the earlier one. On its row at its next _put; dash._pass_line counts the month's rows. Never raises: bookkeeping never stops a Short."""
     if name in STEP_NAMES and code in STEP_CODES: _STEPS_SEEN.setdefault(str(ep), {})[name] = code
 
+def _note_open(ep, pl):
+    """P1 (beat row 4): a form-D Short's opening as planned - its clips, its pictures, the target of five - on its row (column steps, key "open"): a
+    record to read our own numbers from, never a gate."""
+    if (pl or {}).get("open"): _STEPS_SEEN.setdefault(str(ep), {})["open"] = dict(pl["open"])
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -175,7 +180,7 @@ def cadence(now=None, skip_wait=False):
         sp = G.split(now)
         if not sp["fits"]:
             if month >= sp["fit"]:
-                if MU.on():                                  # P1 (D-P1): the split never cuts the count - the Shorts owed wait for his word on ONE figure
+                if MU.on() and not G.motion_on():            # P1 (the moving opening, 22 Dec): no card asks for money (governor.opening_tell says it once) | P1 (D-P1): the split never cuts the count - the Shorts owed wait for his word on ONE figure
                     MU.owed_card(per_m - month, now)
                     return False, f"{per_m - month} Shorts owed this month wait for your word on the money (one card: Add Rs {MU.owed_figure(per_m - month):,})"
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
@@ -330,7 +335,7 @@ def _budget_ok(est, now=None):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected. now = the run's own day (None = the
     governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec)."""
     from whatifs import governor as G
-    left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
+    left = G.long_kept(now)
     room = G.production_room_inr() - est
     return (room >= left * G.full_episode_inr(), f"Rs {room:.0f} left after this, Rs {left * G.full_episode_inr():.0f} kept for {left} long slot(s)")
 
@@ -1794,6 +1799,10 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             step(ep, "stills", "h")                # STAGE 1B J8
             raise StillsHeld(f"pictures not one set ({' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
                              "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k in a["noes"]) + (", even after some of them were drawn again" if a.get("remade") else ""))
+    dead = [s["i"] + 1 for s in shots if pl.get("open") and s["i"] in (eye or {}).get("unread", ()) and s.get("type") == "kling" and s.get("src") == "picture" and float(s["start"]) < S("SHORT_OPEN_S", float)]
+    if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
+        step(ep, "stills", "h")
+        raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -2319,6 +2328,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
+            _note_open(ep, pl)                               # P1: the opening as planned, on the Short's row
             from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11

@@ -68,6 +68,8 @@ JAN, JAN_FROM = "2027-01", "2026-12"                                   # the mon
 JAN_AT = dt.datetime(2026, 12, 31, 18, 30, tzinfo=dt.timezone.utc)      # 1 Jan 00:00 IST: the first tick on or after it decides (item 630: no Claude session waits for it)
 JAN_LOW, JAN_HIGH, JAN_MIN_SHORTS = 23, 27, 4                           # his order (item 873): 23 at least; 27 only when earned, over at least 4 measured Shorts
 JAN_LINE = (("stills", "pictures", 0.67), ("clips", "clips", 0.75))     # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'clips': a look at each bought clip; the finished file's gate, step 'file', looks at no clip - until something writes 'clips' it is "too few measured" and January stays at JAN_LOW)
+JAN_MORE_CLIPS = 2                                                     # P1 (22 Dec): 27 also needs the opening's clips and at least two after them in every Short
+_DECIDING = []                                                         # not empty while jan_decide prices January (jan_count then answers JAN_LOW)
 JAN_STAGE, JAN_FEATURE, JAN_EP = "push", "jan_count", "PUSH-2027-01"    # its ONE row on Feature_Ledger, the evidence in it
 
 def first_tries(month):
@@ -89,6 +91,7 @@ def jan_decision():
 def jan_count():
     """January's Shorts while the push runs: the decision's count, JAN_LOW until it is made (never JAN_HIGH by default). Its first call at or after
     JAN_AT (the tick's own clock, never a planned month's date) makes the decision - a failure only leaves JAN_LOW and the next tick tries again."""
+    if _DECIDING: return JAN_LOW                                         # P1: jan_decide prices the month (governor.motion_share), and a price asks the push's count
     try: r = jan_decide() or jan_decision()
     except Exception as e: log(f"push: January's count could not be decided or read ({type(e).__name__}) - it counts {JAN_LOW}", "WARN"); return JAN_LOW
     try: return int(json.loads(r.get("evidence") or "{}").get("count")) if r else JAN_LOW
@@ -97,7 +100,9 @@ def jan_count():
 def jan_decide(now=None):
     """JOB 53 item 2: ONCE, at the first tick on or after JAN_AT while the push runs, his PUSH_MONTH_SHORTS holds no January entry and no rate he
     typed stands in PUSH_SHORTS_PER_WEEK (his cells decide January then, as before): JAN_HIGH when
-    December's first-try rate is at or above the line for pictures AND clips over at least JAN_MIN_SHORTS measured Shorts each, else JAN_LOW. One row
+    December's first-try rate is at or above the line for pictures AND clips over at least JAN_MIN_SHORTS measured Shorts each - and (P1, P1_RULING 1.2:
+    27 is no gain when each moves less) the month's money, shared over JAN_HIGH, gives each form-D Short SHORT_OPEN_FLOOR + JAN_MORE_CLIPS clips or
+    more (governor.motion_share; asked once January's own books are open) - else JAN_LOW. One row
     on Feature_Ledger (both rates and the count) and ONE plain line to him. Returns the new row; None when nothing was decided now."""
     now = now or now_utc()
     if now < JAN_AT or not on(now) or JAN in month_shorts() or not _desks_rate() or jan_decision(): return None
@@ -106,10 +111,20 @@ def jan_decide(now=None):
         a, n = ft[k]; ev[name] = {"step": k, "first": a, "measured": n, "rate": round(a / n, 4) if n else None, "line": line}
     few = [name for k, name, _l in JAN_LINE if ev[name]["measured"] < JAN_MIN_SHORTS]
     under = [name for k, name, line in JAN_LINE if not few and ev[name]["rate"] < line]
-    ev["count"] = JAN_HIGH if not few and not under else JAN_LOW
+    ev["count"] = JAN_HIGH if not few and not under else JAN_LOW; poor = ""
+    if ev["count"] == JAN_HIGH:
+        from whatifs import governor as G
+        if G.motion_on():
+            if _month(now) != JAN: return None                          # P1: 1 Jan in India is still 31 Dec in the books (UTC) - December's last rupees never decide January
+            _DECIDING.append(1)
+            try: sh = G.motion_share(now, JAN_HIGH)
+            finally: _DECIDING.clear()
+            need = max(1, S("SHORT_OPEN_FLOOR", int)) + JAN_MORE_CLIPS; ev["clips_at_27"] = sh["clips"]
+            if sh["clips"] < need: ev["count"] = JAN_LOW; poor = f"at {JAN_HIGH} the month's money gives each Short {sh['clips']} moving clips, and {need} are wanted"
     pct = lambda name: f"{name} {ev[name]['rate'] * 100:.0f}%"
     if few: why = "too few of December's Shorts were measured to judge (" + ", ".join(f"{name} {ev[name]['measured']}" for name in few) + f"; {JAN_MIN_SHORTS} are needed)"
     elif under: why = "December's first-try rate stayed under the plan's line (" + ", ".join(f"{pct(name)} of {line * 100:.0f}%" for k, name, line in JAN_LINE if name in under) + ")"
+    elif poor: why = poor
     else: why = "December's Shorts passed at the first try often enough (" + " and ".join(pct(name) for k, name, _l in JAN_LINE) + f", over at least {JAN_MIN_SHORTS} Shorts)"
     ev["why"] = why
     row = {"ts": iso(now), "episode_id": JAN_EP, "stage": JAN_STAGE, "feature": JAN_FEATURE, "status": str(ev["count"]), "evidence": json.dumps(ev, sort_keys=True), "promise": ""}

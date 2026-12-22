@@ -23,7 +23,7 @@ def test_the_month_plan_prices_a_d_short_as_made(monkeypatch, tmp_path, setting)
     setting("STAGE1_FORM_D_ON", "TRUE"); setting("SHORT_SHEET_FILE", "sheet.png"); MG.stage1_form_d(st)      # the move waits until form D can be made (its sheet filed)
     assert FMT.plan_shares() == {"D": 100} and G.short_inr() == pytest.approx(CG.total(CG.lines("short", fmt="D")))      # the month's plan: every Short a form-D Short
     kind = LK.clip_kind(); k = SK.KINDS[kind]; n0 = LK.clip_count(); h0 = _lines()["hero_clips"]
-    assert kind == "clip_heygen_768_5s" and n0 == max(1, int(G.short_clip_s_max() // SL.SECONDS[kind])) and 1 <= n0 <= 5      # the clip seconds the month lets a Short buy (25 at most), in clips of 5
+    assert kind == "clip_heygen_768_5s" and n0 == max(1, int(G.d_clip_s() // SL.SECONDS[kind])) == G.motion_clips() and 3 <= n0 <= 12      # MOVED BY P1 (22 Dec): the Short's share of the month (governor.motion_share), 3 to 12 clips of 5 s - was the cell's 25 s at most
     assert h0["n"] == n0 * SL.SECONDS[kind] and h0["inr"] == pytest.approx(n0 * k["bound"] * u, abs=0.01) and h0["calls"] == {"sell:" + kind: n0}      # each at USD 0.175
     # as made: the Short is made offline through the sellers' door, and what it booked agrees with the lines of its own plan
     setting("SHORT_PICTURE_MEND_ON", "FALSE")
