@@ -1055,6 +1055,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: creditahead_upgrade(st)                                 # MENDS 22 Dec 2026: the plan counts what the open Claude credit line still pays (FALSE -> TRUE), once
+    except Exception as x: log(f"credit-ahead settings upgrade skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: from whatifs import stillsproof as SPF; SPF.bounds_up(st)      # JOB 55 and desk 22 Dec: then 51 -> 55 -> 100 (the owner's yes), each once
@@ -1480,6 +1482,14 @@ def ladderprice_upgrade(st):
     return done[:1]
 
 JOB56_FLIPS = (("COLD_VIEWS_48H", "100", "900"), ("WINNER_FLOOR_VIEWS", "1000", "1500"))      # (cell, old default, new default)
+
+def creditahead_upgrade(st):
+    """MENDS 22 Dec 2026 point 6 (his standing order 811), ONE time: CREDIT_AHEAD_ON FALSE -> TRUE on his Sheet where the cell still holds the old default."""
+    if str(S("CREDIT_AHEAD_MOVED") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip().upper() for r in st.rows("Settings")}
+    done = ["CREDIT_AHEAD_ON"] if have.get("CREDIT_AHEAD_ON") == "FALSE" else []
+    if done: set_setting("CREDIT_AHEAD_ON", "TRUE"); log("the month's plan now counts what the open Claude credit line still pays; it ends by itself with the line")
+    set_setting("CREDIT_AHEAD_MOVED", iso() + " " + (",".join(done) or "none")); return done
 
 def job56_upgrade(st):
     """JOB 56 (22 Dec 2026), ONE time, the way v12v2c_upgrade moves a default: his live COLD_VIEWS_48H 100 -> 900 (under it a Short did not get YouTube's full
@@ -2549,6 +2559,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try: creditahead_upgrade(st)                                 # MENDS 22 Dec 2026: the plan counts what the open Claude credit line still pays (FALSE -> TRUE), once
+    except Exception as x: log(f"credit-ahead settings upgrade skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: from whatifs import stillsproof as SPF; SPF.bounds_up(st)      # JOB 55 and desk 22 Dec: then 51 -> 55 -> 100 (the owner's yes), each once
