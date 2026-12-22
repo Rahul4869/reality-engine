@@ -189,8 +189,8 @@ def miss_inr(seconds, psyche=True, fmt=None):
     """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again.
     THE ONE PR D9 (review 20D 7): the writer's call at the format's real size (formats.short_scale, as costguard's writing line) - C's rewrite is longer."""
     from whatifs import costguard as CG
-    from whatifs import formats as FMT
-    return round(S("SHORT_VARIANT_EST_INR", float) * (FMT.short_scale(fmt) if fmt else 1.0) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
+    from whatifs import formats as FMT, shortfacts as SF      # LESSONS 2: the rewrite is looked up again before it is voiced
+    return round(SF.road_inr() + S("SHORT_VARIANT_EST_INR", float) * (FMT.short_scale(fmt) if fmt else 1.0) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars

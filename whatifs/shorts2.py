@@ -56,6 +56,7 @@ def voice_waiting(now=None, slate=False):
     wait since its last try (VOICE_WAIT_H) is over - the next run voices it first; None when there is none. slate = only a launch slate's Short, its hours not asked (the trial, started by hand)."""
     now = now or now_utc()
     def due_(r):
+        if FACTS_AGAIN in str(r.get("status")): return True              # LESSONS 2: it waits for a look at a source, not for a voice - the next tick
         t = parse_iso(r.get("ts")); return not t or (now - t).total_seconds() >= 3600 * VOICE_WAIT_H[min(_voice_tries(r), len(VOICE_WAIT_H)) - 1]
     w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and (str(r.get("slate") or "").strip() if slate else due_(r))]
     return min(w, key=lambda r: str(r.get("ts") or "")) if w else None
@@ -65,6 +66,25 @@ def _resumed(row):
     d = json.loads(row["draft"])
     return bool(d.get("brk")), str(row["id"]), history(but=_refused_films(d["topic"].get("slate_id"))), str(row.get("format") or d.get("fmt")), dict(d["topic"]), dict(d.get("choice") or {"level": row.get("hook"), "holdout": False})
 
+FACTS = "short_facts"                    # LESSONS 2 (22 Dec 2026): the check's name on a Short a source refused (HELD) ...
+FACTS_AGAIN = "its science could not be looked up, asked again at the next tick"      # ... the words of one that waits for a look (VOICE_WAITING: its script is kept) ...
+NO_LOOK = "its science could not be looked up at a source, asked three times"         # ... and of one that waited shortfacts.WAITS times (FAILED)
+
+def _facts_out():
+    """LESSONS 2: the topic the newest Short stopped at (a source refused it, or nobody could look) is never the next one's: {"premises", "slates"}, {} = none."""
+    r = (_rows() or [{}])[-1]; st = str(r.get("status") or "")
+    if st != f"HELD ({FACTS})" and NO_LOOK not in st: return {}
+    return {"premises": {str(r.get("premise") or "").strip().lower()} - {""}, "slates": {str(r.get("slate") or "").strip()} - {""}}
+
+def _draft_of(ep, sc, topic, choice, brk, fallback=None):
+    """The draft a waiting Short keeps on its row (_resumed reads it)."""
+    draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
+                        "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
+                        "fallback": fallback},      # JOB 26 D2: the ear rewrite's passing first version
+                       ensure_ascii=True, default=str)
+    if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
+    return draft
+
 DRAFT_MAX = 45000                       # a Sheet cell holds 50,000 characters: a longer draft is not kept (the Short fails as before)
 
 def _voice_wait(rec, sc, topic, choice, brk, e, now):
@@ -73,11 +93,7 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
     record, or None when the draft could not be kept (the Short then fails as before)."""
     ep = rec["id"]; tries = _voice_tries(rec); h = VOICE_WAIT_H[tries - 1]
     try:
-        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
-                            "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
-                            "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
-                           ensure_ascii=True, default=str)
-        if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
+        draft = _draft_of(ep, sc, topic, choice, brk, getattr(e, "fallback", None))
         _put(dict(rec, status=VOICE_WAITING + f" (voiced again in {h} h)", voice_tries=tries, draft=draft))
     except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
     if topic.get("follow_of"):
@@ -563,6 +579,7 @@ def pick_topic(order=None, now=None, fmt=None):
                 **({"new_subject": True, "bench_id": new.get("bench_id")} if new else {})}
     slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
     if slate: return slate
+    dropped = dropped | _facts_out().get("premises", set())             # LESSONS 2: the topic the newest Short's facts stopped waits one Short
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
@@ -714,7 +731,7 @@ def _slate_topic(fmt):
     not started a second time; given up after SLATE_TRIES noes of a judge (the short gate's holds and the film judge's fails together) or SLATE_CRASHES jobs that broke off."""
     rows = launch_slate()
     if not rows: return None
-    tries = {}
+    tries = {}; off = _facts_out()
     for r in _rows():
         k = str(r.get("slate") or "").strip()
         if k: tries.setdefault(k, []).append(r)
@@ -736,6 +753,7 @@ def _slate_topic(fmt):
                          + "; ".join(f"{r.get('id')} {str(r.get('status') or '')[:100]}" for r in last) + ". The next row takes its place."); continue
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
+        if off and (sid in off["slates"] or row["premise"].strip().lower() in off["premises"]): continue      # LESSONS 2: the row the newest Short's facts stopped waits one Short
         return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
                 **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(no[-1])} if no else {})}
     return None
@@ -2409,7 +2427,8 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=No
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
     if not first: return None
-    psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0), short=True)      # DUET 20 (18): the Short's voice line
+    from whatifs import shortfacts as SF
+    psy = PSY.on(); est = SF.road_inr() + S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0), short=True)      # DUET 20 (18): the Short's voice line
     rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
     from whatifs import push as PU
     ok, why = G.extras_allowed(est + rest, kind=PU.kind(ep)) if brk else _budget_ok(est + rest)      # ROLES B5: a push Short's retry is paid from the winner's part too
@@ -2512,6 +2531,52 @@ def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
             + ("passed" if not held else "held: " + "; ".join(f"{f}: {' '.join(str(e).split())[:90]}" for f, e in held[:4])), episode=ep)
     return sc, held
 
+FACTS_FIX = "short_facts_fix"           # LESSONS 2: the Cost_Log mark of the one rewrite from a source's fact
+
+def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):
+    """LESSONS 2 (22 Dec 2026, NO_HANDS row 3): the science of the Short is looked up at a source (shortfacts.look), on its last text and before its tags and
+    its voice are paid. A wrong or unfounded line is written again ONCE with the source's fact, checked free again and looked up again; still wrong = HELD,
+    the next topic. Nobody could look = the script is kept and the next tick asks again, at most shortfacts.WAITS times, then the next topic: never a yes.
+    Returns (sc, None) to go on, or (sc, the run's record) when the Short stops here."""
+    from whatifs import shortfacts as SF, ladder as LAD, shorthook as SHH
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    b = SF.start(ep, wait)
+    if not SF.on(): return sc, None
+    def stop(status, why, **out):
+        rec.update(title=sc.get("title", ""), script="\n".join(FMT.short_lines(sc)), facts=SF.cell(ep)); _put(dict(rec, status=status[:120], **out.pop("row", {})))
+        if brk: LAD.order_tried(topic["follow_of"], why, now)
+        log(f"Short {ep}: {why}", "WARN", ep); return dict({"ok": False, "id": ep, "why": why}, **out)
+    while not SF.seen(ep, sc):
+        r = SF.look(sc, topic, ep)
+        if r["ok"] is None:
+            b["waits"] += 1
+            if b["waits"] <= SF.WAITS:
+                try: return sc, stop(f"{VOICE_WAITING} ({FACTS_AGAIN})", f"{FACTS_AGAIN} ({r['why']})", skipped="facts", row={"draft": _draft_of(ep, sc, topic, choice, brk), "voice_tries": (wait or {}).get("voice_tries") or ""})
+                except Exception as e: log(f"Short {ep}: its script was not kept for the next look ({scrub(e)[:100]})", "WARN", ep)
+            return sc, stop(f"FAILED ({NO_LOOK})", f"{NO_LOOK}: not made, the next topic takes its place", skipped="facts")
+        if not r["bad"] or (r["ok"] and b["fixed"]): SF.passed(ep, sc); break
+        fx = None
+        if not b["fixed"]:
+            b["fixed"] = 1; system, base = _brief_of(ep, fmt, arch, topic)
+            try:
+                with cost_mark(FACTS_FIX):
+                    fx = _carried(sc, ask("short_writer", system, base + "THE SCIENCE OF THIS SHORT WAS LOOKED UP AT ITS SOURCES, AND THESE LINES DO NOT STAND. Write each of them again, once, so that it says "
+                                          "what the source says; change no other line:\n" + "\n".join(f'- "{x["claim"]}" ({x["is"]}) -> {x["fact"]}' for x in r["bad"][:6]) + "\nThe Short:\n" + _shown(sc),
+                                          episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt)))
+                if valid(fx, fmt): log(f"Short {ep}: the rewrite from its sources had not the shape asked for ({', '.join(valid(fx, fmt))[:120]})", "WARN", ep); fx = None
+            except Exception as e: log(f"Short {ep}: the rewrite from its sources failed ({scrub(e)[:120]})", "WARN", ep); fx = None
+        if fx is None:
+            if r["ok"]: SF.passed(ep, sc); break                         # nothing in it is wrong; a line no source was found for could not be written again
+            return sc, stop(f"HELD ({FACTS})", f"a line of it is wrong by its sources ({r['why'][:200]}): not made, the next topic takes its place", held=True, kind="short", format=fmt, failed=[FACTS], premise=topic["premise"])
+        for k_ in ("day", "title_form"):
+            if sc.get(k_): fx[k_] = sc[k_]
+        sc, held = _free_mend(fx, SHH.free_text(fx, fmt, ep, hist, arch) or SHH.topic_held(fx, ep, topic), ep, fmt, arch, hist, topic, brk, fm_)
+        rec["facts"] = SF.cell(ep)
+        if held: return sc, _free_stop(held, rec, sc, ep, fmt, topic, brk, now)
+    rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch), facts=SF.cell(ep))
+    return sc, None
+
 def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
     tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
@@ -2520,6 +2585,7 @@ def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
     from whatifs import shorthook as SHH
     SHH.pre_voice(sc2, fmt, ep, hist, arch, topic)                    # T10 (job 26): every new script is checked free before its tags and its voice - a fail raises, nothing paid; JOB 30 E9: its first line goes back through the topic gate
+    from whatifs import shortfacts as SF; SF.again(sc2, topic, ep)     # LESSONS 2: and its science at a source - a text not looked up yet is looked up before it is voiced; a no raises too
     t_road = time.monotonic()                                         # JOB 24 A2: a later road's time counts too (the longest is the clock)
     if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
     v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
@@ -2743,7 +2809,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if rehearse:
         _TRIAL.add(ep); left = G.trial_starts()                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's
         if left <= 0: log("Shorts: the trial's Rs 594 are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
-    if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=_voice_tries(wait) + 1)      # its next try
+    if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=(wait.get("voice_tries") or "") if FACTS_AGAIN in str(wait.get("status")) else _voice_tries(wait) + 1)      # its next try (LESSONS 2: a wait for its facts was no try of its voice)
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
@@ -2765,8 +2831,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))
             stop = _free_stop(held_, rec, sc, ep, fmt, topic, brk, now)      # T10 (F17, F72): after the LAST text change, before the tags and the voice - the line voiced is the line checked; JOB 30 E9: and judged by the topic gate
             if stop: return stop
+            sc, stop = _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait)      # LESSONS 2: the science of the last text, looked up at a source before anything is bought on it
+            if stop: return stop
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
-            if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
+            if PSY.on() and (not wait or "_drives" not in sc): sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
             t_road = time.monotonic()                                # JOB 24 A2: the first road's time is the clock every repair road asks
             v = ORG.work("D7", "short_voice", ep, lambda b: voice(sc, ep, wd), measure=m_voice)
             pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
@@ -2783,6 +2851,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)     # ruling b (22 Dec 2026): the rewrites are over - a late end alone no longer stops a form-D Short
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
+            from whatifs import shortfacts as SF
+            if SF.on(): rec["facts"] = SF.cell(ep)                   # LESSONS 2: with what a later rewrite's look found
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")

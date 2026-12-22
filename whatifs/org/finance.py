@@ -245,7 +245,7 @@ def cover(now=None):
 
 # ------------------------------------------------------------------ ruling 9 (help desk 3, 19 Dec 2026): THE GOOGLE CREDIT LINE
 GOOGLE_USD = 40                       # his Gemini Ultra's Google developer credit a month (developers.google.com/profile/help/benefits: "Google AI Ultra 5x: $40 USD per month"; NOTES/GEMINI_ULTRA/FACTS.md 3a)
-GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
+GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "short_facts", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
 GOOGLE_CHOICE = "GCREDIT 40"
 GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
 

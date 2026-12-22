@@ -401,6 +401,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import beat as BEAT
         if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
             _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
+        from whatifs import shortfacts as SF
+        if SF.on():                                                      # LESSONS 2 (22 Dec 2026): its science looked up at a source before its voice is bought
+            _short_L += [_line("short_facts", f"its science looked up at a source before its voice is bought: at most {SF.LOOKS} looks (one, when every line stands)", SF.LOOKS, SF.look_inr(), "ai_writing", "", None, {"text:research": SF.LOOKS}),
+                         _line("short_facts_fix", "a line its source refuses, written again once", 1, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": 1})]
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
