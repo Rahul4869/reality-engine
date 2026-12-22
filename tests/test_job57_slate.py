@@ -182,6 +182,7 @@ def test_the_rows_of_this_test_differ_as_the_shipped_check_asks():
 # ------------------------------------------------------------------ the row keeps its id; four jobs that broke off through the real run
 def test_the_shorts_row_keeps_the_slate_id_and_the_fourth_crash_moves_on(slate, setting, monkeypatch):
     from whatifs import launch as LA, looks as LK, publicdoor as DOOR, notify as NT
+    setting("SHORT_NEXT_BEST_ON", "FALSE")          # the open rows, row 4 (23 Dec 2026): this test is about crashes; the offline writer's stand-in counts "1 minute, Day 2 ..." between this row's two ends, which the hard rules now rightly refuse before any voice
     monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(LA, "lock_state", lambda: "off")
     monkeypatch.setattr(FMT, "short_pick", lambda *a, **k: "D"); monkeypatch.setattr(LK, "ready", lambda *a, **k: "")
     monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, ""))

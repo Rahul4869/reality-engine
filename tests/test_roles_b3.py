@@ -73,7 +73,7 @@ def test_the_carry_waits_for_nothing_when_the_new_months_money_does_not_hold_it(
     plan["fits"] = False
     assert MU.turn(T("2027-01-01 12:00")) == (7, 0) and core.S("MAKEUP_CARRY") == "2027-01:7:0"      # P1 (job 26): carried (12 less 5 made), never dropped ...
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]
-    assert len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]) == 1      # ... they wait for his word on one figure
+    assert len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]) == 0      # ... they wait for the money; nobody is asked (the open rows, row 9)
 
 # ------------------------------------------------------------------ long videos
 def eps(*rows):
