@@ -2,8 +2,8 @@
 bound, absent for a video outside it, and at the share's expected value where no video is named (the month's split, a draft). Each rule both
 ways. No keys, no network."""
 import datetime as dt
-import pytest
-from whatifs import core, costguard as CG, governor as G, episode as EP, scenes as SCN
+import pytest, time_machine
+from whatifs import allin as AI, core, costguard as CG, governor as G, episode as EP, scenes as SCN
 from tests.conftest import OLD_CLIPS, OLD_MOTION
 
 DEC = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)
@@ -49,7 +49,13 @@ def test_the_months_split_holds_the_expected_value(setting, monkeypatch):
     assert whole - quarter == pytest.approx(4 * 28.5 * 1.10, abs=1), (whole, quarter)
 
 
-def test_an_arm_video_plans_with_its_own_bound(setting, monkeypatch):
+@pytest.mark.parametrize("day, tap", [("2026-12-16", False), ("2027-01-16", True)])      # THE CALENDAR (22 Dec 2026): Google's Flash costs twice as much from 1 January 2027 (manage.N3_PRICES, "then"): at the seed limit the larger estimate then costs every Short one clip (governor.bridge_of), so MORE money is left with it - from that day the bound is asked at the limit his own tap writes (the smaller of its two)
+def test_an_arm_video_plans_with_its_own_bound(setting, monkeypatch, day, tap):
+    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR") if tap else (): setting(k, dict(AI.cells(False))[k])
+    with time_machine.travel(core.parse_iso(day + "T12:00:00Z"), tick=False): _its_own_bound(setting, monkeypatch)
+
+
+def _its_own_bound(setting, monkeypatch):
     _market(setting, monkeypatch, motion=True); _drawn(setting); inside, outside = _ids(); m = core.S("BUDGET_SAFETY_MARGIN", float)
     a = G.moving_plan("ladder", mine=True, now=DEC, ep=inside); b = G.moving_plan("ladder", mine=True, now=DEC, ep=outside)
     assert a["on"] and b["free_inr"] - a["free_inr"] == pytest.approx(38 * m, abs=1), (a["free_inr"], b["free_inr"])
