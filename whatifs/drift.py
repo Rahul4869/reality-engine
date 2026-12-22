@@ -1311,7 +1311,8 @@ def advance(now=None, ask=None, discover=None):
 # ---------------- v12 DRIFT S6 (steps 17-19): Claude API facts - the version header, the web-search tool type, the request settings (sweep V1, V2, V3, P1)
 PROBE_Q = "Which city is the capital of France? Search the web once and answer in one short sentence."      # the search probe's one question (step 18)
 FELL = {"per_msg_effort": "effort set inside the conversation (its beta header)", "cache": "prompt caching (cache_control)", "effort": "the effort setting",
-        "sampling": "the temperature setting", "max_tokens": "the full output room", "search_tool": "the web-search tool type in use (the next type answered)"}
+        "sampling": "the temperature setting", "max_tokens": "the full output room", "search_tool": "the web-search tool type in use (the next type answered)",
+        "thinking_level": "the thinking level (thinkingLevel; its default level answers)"}
 _ALARM_DEFAULT = {"api_drift": "every job falls back by itself; the move is a build", "search_lost": "answers go on without web search and carry no sources",
                   "yt_quota": "the upload waits for the reset and goes up by itself; research reads are skipped"}
 MOVE_TEXT = {"ANTH_VERSION": "A newer Claude API version is served: {nxt} (in use: {cur}). The move is a build: a version can change how replies come back, "
