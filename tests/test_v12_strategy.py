@@ -1261,7 +1261,7 @@ def test_every_card_v4_sends_names_its_default_and_a_deadline_unless_the_memo_ke
             assert "default=" in c or is_taken or kind == "idea", (rel, kind)
             assert ("expires_h=" in c) == (kind not in OPEN_BY_DESIGN), (rel, kind)            # CA5-8 (R1-128): a row the memo keeps open names no expiry, nor may one be added
     assert taken == 1 and ideas == 1, (taken, ideas)                                   # an exception that no send uses any more fails here: the rule cannot rot (CA5-8: ONE idea send)
-    assert sorted(set(seen)) == ["dept_line", "desk", "desk_late", "drift", "idea", "risk_gone", "risk_lock", "strategy"], seen      # RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline; v12 B9 step 2: + desk_late (the late notice, a list row with its expiry)
+    assert sorted(set(seen)) == ["dept_line", "desk", "desk_late", "drift", "film_changed", "idea", "risk_gone", "risk_lock", "strategy"], seen      # the open rows, row 11 (23 Dec 2026): + film_changed; RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline; v12 B9 step 2: + desk_late (the late notice, a list row with its expiry)
 
 def test_the_second_point_takes_a_format_still_below_to_0(setting):
     """V4's finish C19 (test-gap reader): no test reached a format's second judgement point."""

@@ -186,6 +186,34 @@ def backup(now=None):
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     log(f"Sheet backup saved ({name})"); return name
 
+# ------------------------------------------------------------------ Ends that nobody sees (the open rows, row 13, 23 Dec 2026)
+SHEET_MOST, SHEET_WARN = 20_000_000, 8_000_000      # Google's own limit for one Sheet: 20 million cells or 100 MB, whichever comes first (support.google.com/drive/answer/37603, read 22 Dec 2026); 8 million cells of our words are near the 100 MB
+
+def sheet_room(now=None):
+    """Once a month, free: how many cells the Sheet holds. From SHEET_WARN one card names the fullest tab; it leaves by itself once there is room. A failed read is asked again the next day."""
+    from whatifs import notify as NT
+    now = now or now_utc(); month = now.strftime("%Y-%m")
+    if S("SHEET_ROOM_MONTH") == month: return 0
+    try: tabs = store().cell_counts(); n = sum(tabs.values())
+    except Exception as e: log(f"the Sheet's size could not be read: {scrub(e)[:100]}", "WARN"); return 0
+    set_setting("SHEET_ROOM_MONTH", month)
+    if n < SHEET_WARN: NT.close_key("sheet_full|", "the Sheet has room", prefix=True); return n
+    big = max(tabs, key=tabs.get)
+    NT.send("sheet_full", f"Your Google Sheet holds {n / 1e6:.1f} million cells. Google stops it at {SHEET_MOST // 1_000_000} million cells or 100 MB, and then nothing can be written any more. The fullest tab is {big} ({tabs[big] / 1e6:.1f} million): "
+            "make a copy of the Sheet for your records, then delete the oldest rows of that tab.", [("Done", "OK")], tier="week", default="you are reminded next month", expires_h=24 * 28, dedupe_key=f"sheet_full|{month}")
+    return n
+
+def yearly_look(now=None):
+    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it."""
+    from whatifs import notify as NT
+    from whatifs.manage import paused
+    now = now or now_utc(); y = now.strftime("%Y")
+    if S("YEARLY_LOOK_YEAR") == y or paused(): return ""
+    text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
+            "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+    r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
+    set_setting("YEARLY_LOOK_YEAR", y); return r
+
 # ------------------------------------------------------------------ Advisor (weekly money + growth card)
 def advisor(now=None):
     from whatifs import governor as G, notify as NT

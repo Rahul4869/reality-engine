@@ -254,6 +254,7 @@ class LocalStore:
         for t in TABS: self.d.setdefault(t, [])
         self.save()
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
+    def cell_counts(self): return {t: len(r) * len(TABS.get(t, [])) for t, r in self.d.items()}      # the open rows, row 13: how full it is, tab by tab
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
     def hold(self, tabs, keep_s): return 0      # JOB 2B N1: the tick's one batch read - this store reads its own file, it keeps nothing
     def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
@@ -343,6 +344,10 @@ class SheetStore:
                 if missing:
                     self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW",
                               json={"values": [header + missing]})
+    def cell_counts(self):
+        """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 10 million is the most one Sheet may hold."""
+        g = {p["title"]: p.get("gridProperties") or {} for p in (s["properties"] for s in self._req("GET", self.API + self.id + "?fields=sheets.properties(title,gridProperties)").get("sheets", []))}
+        return {t: int(x.get("rowCount") or 0) * int(x.get("columnCount") or 0) for t, x in g.items()}
     def widen(self, tab, ncols):
         """v8.9.1 (fix): a tab created with the default 26 columns (A-Z) cannot take a header or row wider than that (Episodes has 28 columns, AA-AB):
         the write fails with 'exceeds grid limits'. Columns are appended until the tab is wide enough. Returns the number of columns added."""
@@ -1629,6 +1634,9 @@ DEFAULTS = {
  "V12V2C_FLIPS_DONE": ("", "v12 V2c: set once SHORTS_NEED_MASTERS moved from TRUE to FALSE where the cell still held the old default; never runs twice"),
  "CLIPPRICE_FLIPS_DONE": ("", "T24a of job 26: set once the hero clip row of CLIP_MODELS and the two PRICE cells moved to fal's true price where they still held the old figures; never runs twice"),
  "LADDERPRICE_FLIPS_DONE": ("", "JOB 30 E5: set once the living HeyGen rung of his live MODEL_LADDERS cell was looked at (0.10 moved to 0.175, any other figure left and named in the log); never runs twice"),
+ "DOLLAR_DAILY_ON": ("TRUE", "The open rows, row 14 (23 Dec 2026): TRUE = USD_INR is written once a day from the European Central Bank's free file (its rate x 117 / 92.2: the card's fee, both taxes and the margin the desk measured on 18 Dec 2026), never under DOLLAR_LEAST_INR; a day without an answer counts the last figure and 3%; a higher figure typed by hand stays. FALSE = USD_INR stays as it stands"),
+ "DOLLAR_LEAST_INR": ("113.3", "the last bill's own rupees for a dollar, all taxes in (92.2 x 1.0413 x 1.18, 18 Dec 2026): a dollar is never counted under it; type the newer bill's figure when one is read"),
+ "DOLLAR_READ": ("", "auto - the last look at the dollar: day | the bank's rate | what was written into USD_INR | read or missed"),
  "USDINR_FLIPS_DONE": ("", "JOB 30 E4: set once USD_INR moved from 99 to 117 (the rupees his card really pays for a dollar) where the cell still held 99; any other figure is left and named in one WARN line; never runs twice"),
  "V12DRAWN_FLIPS_DONE": ("", "v12 DRAWN (P19): set once LIVING_CHARACTERS_ON moved from TRUE to FALSE where the cell still held the old default; never runs twice"),
  "V12DRAWNB_FLIPS_DONE": ("", "v12 DRAWN-b (F-2): set once LIVING_CHARACTERS_ON moved from FALSE back to TRUE where DRAWN's own move had written the FALSE (a FALSE typed by hand is never touched); never runs twice"),
@@ -1844,6 +1852,8 @@ DEFAULTS = {
  "HD_LONG_LEAD_MIN": ("90", "v12 B-OWNER (PART 9, R22 (3)): minutes before a long video's slot from which the HD gate reads YouTube at every tick and moves its public time (one tick of the working clock always falls inside it)"),
  "HD_STEP_MIN": ("15", "v12 B-OWNER (PART 9): the steps, in minutes after the slot, on which the HD gate sets a long video's public time"),
  "HD_GUARD_MIN": ("75", "v12 B-OWNER (PART 9, R22 (3)): a long video YouTube does not show in HD is set to go public at least this many minutes after the tick that saw it, until its cap - above the working clock's longest gap (56 minutes), so the next tick looks before YouTube publishes it"),
+ "SHEET_ROOM_MONTH": ("", "auto - the month in which the size of this Sheet was last counted (the open rows, row 13, 23 Dec 2026: Google stops a Sheet at 20 million cells or 100 MB; one card from 8 million)"),
+ "YEARLY_LOOK_YEAR": ("", "auto - the year whose one mail about the three things only the owner can look at was sent (the open rows, row 13, 23 Dec 2026)"),
  "EXPIRY_CHECK_DAY": ("", "auto - the UTC date of the last key-expiry check (R22 (12): it runs at the first tick at or after 08:00 UTC, once a UTC day)"),
  "OCCASION_DAY": ("", "auto - the UTC date of the last occasion heads-up (R22 (12): the first tick at or after 09:00 UTC, once a UTC day)"),
  "HD_LONG_CAP_MIN": ("120","v12 B-OWNER (PART 9): minutes past its slot after which a long video goes public whatever YouTube shows (YouTube's own schedule publishes it; the miss is logged)"),
