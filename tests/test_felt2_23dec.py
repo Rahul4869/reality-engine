@@ -50,6 +50,12 @@ def test_the_order_says_the_shape_and_shows_the_scene_he_felt(felt_on):
     assert "60 to 75%" not in b and "never a cut-open view" not in b and json.dumps(FELT.scene()) in b and b.index("AN EXAMPLE") > b.index("JSON only:")
 
 
+def test_no_channels_name_stands_in_the_order(monkeypatch, felt_on):
+    """The same mend as on desk/felt-23dec (4b464495): tests/test_v12_b10.py finds a channel's name in the code."""
+    assert "[CHANNEL]" in FELT.ORDER and "Reality" not in FELT.ORDER and "[CHANNEL]" not in FELT.brief() and f"for the channel {core.channel_name()}." in FELT.brief()
+    monkeypatch.setattr(core, "channel_name", lambda: "Another Name"); assert "for the channel Another Name." in FELT.brief()
+
+
 def test_the_scene_he_felt_keeps_its_own_shape_and_is_one_file():
     a, b = (open(os.path.join(ROOT, *p), "rb").read() for p in (("whatifs", "data", "felt_scene.json"), ("DUET", "felt", "ten_second_scene.json"))); assert a == b and a.isascii() and b"\r" not in a
     sc = FELT.scene(); assert FELT.opening(sc) == [] and FELT.inside_misses(sc) == [] and all(FELT.names(sc, s) for s in FELT.shots(sc) if s["view"] not in ("inside",)) and 9 <= FELT.times(sc)[-1][1] <= 12

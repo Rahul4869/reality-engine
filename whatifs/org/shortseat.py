@@ -311,7 +311,7 @@ def script_issues(sc, fmt, last=()):
         if pi: out.append("THE PAYOFF: " + "; ".join(pi) + f". Give a payoff of at most {S('SHORT_PAYOFF_WORDS_MAX', int)} words - the answer in the viewer's terms, with the number "
                           "when there is one, not the promise again - and payoff_at, the number of the sentence that says it (not the first)")
     from whatifs import felt as FELT
-    if FELT.on(fmt):                                                                                                      # FELT (23 Dec 2026): what its writer's answer misses, in the place of the list's own rules (the picture words' length, the scenes, the stake and the count)
+    if FELT.on(fmt):                                                                                                      # FELT (23 Dec 2026): what its writer's answer misses, in the place of the list's own rules (the picture words' length, the scenes and the count)
         ms = FELT.misses(sc); tr = tells_report(sc)
         return out + (["THE FILM: " + "; ".join(ms) + ". Change what is named and nothing that works: the same event, the same place, the same ladder"] if ms else []) + (["HUMAN VOICE: " + "; ".join(tr["problems"])] if tr["problems"] else []) \
             + [f"THE FORM: {x}" for x in FMT.short_kept_report(sc, fmt, "", last)["problems"]]
