@@ -101,7 +101,9 @@ def test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day(se
 def test_the_old_cave_short_is_not_the_next_long_video_and_one_is_still_made(setting):
     """His two live rows, 2 January: the rejected cave Short won on 5 engaged viewers, and the room was told PROVEN WITH REAL VIEWERS."""
     setting("LADDER_ON", "TRUE"); setting("SHORTS_TRACK_ON", "TRUE"); setting("JUDGE_FROM", "2026-12-26T05:30:00Z")
-    short("CAVE", 20, v48=14, views=14, engaged=5); short("NEW", 5, v48=300, views=310, engaged=120)
+    short("CAVE", 20, v48=14, views=14, engaged=5)
+    ok, why, row = LAD.gate(NOW); assert not ok and row is None and not LAD.waiting_override(), (ok, why, row)          # the films of before his Resume open nothing either: as with no Short at all, it waits for the new ones
+    short("NEW", 5, v48=300, views=310, engaged=120)
     ok, why, row = LAD.gate(NOW)
     assert ok and row["state"] == "OVERRIDE" and row["by"] == "untested" and LAD.pitch() is None and LAD.claim() == row["id"], (ok, why, row)      # as his own "Make it anyway": the bench's topic, the hook lab run
     assert {r["id"]: r["state"] for r in LAD.rows() if r["id"] in ("CAVE", "NEW")} == {"CAVE": "READ", "NEW": "READ"} and LAD.runner_ups() == []

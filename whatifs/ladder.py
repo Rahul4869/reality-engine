@@ -219,9 +219,10 @@ def judged(r):
     return LIFE.judged(known(r), r.get("posted")) in LIFE.COUNTS
 
 def _open(rs):
-    """The Shorts with a reading whose TOPIC has no long video and is not waiting for one."""
+    """The Shorts with a reading whose TOPIC has no long video and is not waiting for one; a film of before his first Resume is none of them."""
+    from whatifs import lifetime as LIFE
     used = {r.get("topic") for r in rs if r.get("state") in TAKEN}
-    return [r for r in rs if r.get("state") == "READ" and r.get("topic") not in used]
+    return [r for r in rs if r.get("state") == "READ" and r.get("topic") not in used and LIFE.judged(known(r), r.get("posted")) != "old"]
 
 def candidates(rs=None):
     """The Shorts that can be promoted now: they have a reading, YouTube has tested them (judged), and their TOPIC has no long video and is not waiting for one."""

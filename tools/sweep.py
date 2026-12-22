@@ -41,7 +41,7 @@ def climb(core, ep):
     h = int(__import__("hashlib").sha1(ep.encode()).hexdigest(), 16)
     core.store().append("Premise_Bench", [{"bench_id": f"SW{i}", "premise": SHORT_PREMISES[(h + i * 5) % len(SHORT_PREMISES)], "headline": "", "family": "", "ptype": "collective",
                                            "status": "READY", "claude_score": 9.6 - i / 10, "gemini_score": 9.4 - i / 10, "combined": 9.5 - i / 10, "added": core.iso()} for i in range(3)])
-    core.set_setting("SHORTS_REVIEW_FIRST_N", "0")
+    core.set_setting("SHORTS_REVIEW_FIRST_N", "0"); core.set_setting("JUDGE_FROM", core.iso(core.now_utc() - dt.timedelta(days=10)))      # G3: his Resume was before this Short of a week ago (lifetime.judged)
     t = core.now_utc() - dt.timedelta(days=7); r = SH.run(force=True, publish=True, now=t, episode_id="SH" + ep[2:])
     if not r.get("ok"): raise AssertionError("the Short of this id was not made: " + json.dumps({k: v for k, v in r.items() if k != "script"}, default=str)[:240])
     from tools.rehearsal import eye_good                                            # PART O O3 (the desk's ruling at the tools join): with SHORT_EYE_ON it waits for his eye -

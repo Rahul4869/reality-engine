@@ -227,6 +227,7 @@ def run(ep_id=None):
         # nine asks and nine "act now" places (NAMED test settings), so that both Shorts have their rows before a line is typed.
         t0_10 = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")                              # v12 B10: the chain is of THIS run
         set_setting("OWNER_VERDICT_SINCE", (now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        set_setting("JUDGE_FROM", (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))      # G3: the first tick wrote now as his Resume; the Shorts of "a week ago" and the month's twelve (nine days) are made after it (lifetime.judged: older films count for nothing)
         set_setting("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); set_setting("NOTIFY_NOW_MAX_PER_DAY", "9")
         slot = (now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
         epid = episode_id(ep_id)
