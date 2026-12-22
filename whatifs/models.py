@@ -57,11 +57,14 @@ def discover_models(write=True, dead=()) -> dict:
         if DR.on() and found: dead = tuple(dead) + tuple(k for k in sorted(old) if k not in dead and DR.not_found(k, old[k].get("model")))      # JOB 2B N3: a role left on such an id is walked now
         for k in (dead if DR.on() and found else ()):               # for (the listed-but-not-served case): the newest id of its own tier that ANSWERS one token
             was = (old.get(k) or {}).get("model")
+            if was and DR.proofs_on(k) and DR.still_served(k, was):  # K2: a paid proof stands on it and it still answers: one stray 'not found' never moves it
+                DR.hold(k, chosen.get(k) or "", "one call answered 'not found', and it answers again now"); chosen[k] = was; done.add(k); continue
             if k in DR.TEXT_ROLES and was: DR.mark_not_found(k, was)      # JOB 2B N3 (LIVE_AUDIT C9): remembered, so no later refresh picks it again
             if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
             chosen[k] = DR.revive(k, was, found) or was; done.add(k)
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
             if not v or k in done: continue
+            if old.get(k) and old[k]["model"] != v and not DR.on() and k not in dead and DR.proofs_on(k): chosen[k] = old[k]["model"]; continue      # K2: the silent switch of DRIFT_ON FALSE
             if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
