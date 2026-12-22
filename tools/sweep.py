@@ -257,7 +257,7 @@ def screens_of(core, ids=()):
     from whatifs import notify as NT, digests as DG, wa as WA
     ep = str((list(ids) or [""])[0] or "")
     sent = lambda: {k: sum(1 for r in core.store().rows("WA_Outbox") if r.get("kind") == k and r.get("wamid")) for k in ("morning", "needs")}
-    NT.send("bakeoff", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
+    NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
             default="A is used", expires_h=72, dedupe_key=f"sweep|planted|{ep}")
     day = (core.now_utc().astimezone(NT.IST) + dt.timedelta(days=1)).date(); before = sent()
     stamped = all(str(core.S(k) or "")[:10] == day.isoformat() for k in ("DIGEST_DAILY_SENT", "NEEDS_SENT"))      # RUL-U1g 3: read BEFORE the ticks - a tick that stamps and sends nothing never vouches for itself

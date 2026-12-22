@@ -358,6 +358,9 @@ def test_only_a_hand_start_of_special_yml_can_ask_for_it():
         assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, re_, sw, out.stdout, out.stderr)
     files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
     names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
-    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/shorts2.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/shorts2.py", "tools/livesim.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    # G2 (22 Dec 2026): tools/livesim.py plays special.yml against a pretend world, so it reads the same input: its one sender is replaced, a raw socket is refused - and nothing that runs live starts it
+    world = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "requests.sessions.Session.send = send" in world and "socket.socket.connect = refuse" in world
+    assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]
     calls = [l for f in files if f.endswith(".py") for l in open(f, encoding="utf-8").read().splitlines() if "dispatch(" in l and "special.yml" in l]
     assert calls and not [l for l in calls if "rehearse" in l], calls

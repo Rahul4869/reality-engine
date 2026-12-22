@@ -80,19 +80,24 @@ def _google_signin(add):
     """v12 DRIFT S8 step 23: the Google sign-in check. A dead sign-in (core.GoogleSignInDead: Google answered invalid_grant) is critical AND sends
     the alarm that needs no Google (notify.out_of_band, once a day) - episode._preflight_mail needs the same dead sign-in, so it is no longer the
     only path. Any other failure (Google busy, a 500) is critical as before and is NOT called dead. A good sign-in dates its calendar row."""
-    from whatifs import core as C, notify as NT, drift as DR
+    from whatifs import core as C
     try: C.google_access()
     except C.GoogleSignInDead as e:
-        add("google sign-in", False, scrub(e)[:120])
-        why = f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail and no upload works until G_REFRESH is made again with Google Sign-in link 1"
-        if DR.on_cached("DRIFT_ON"):                     # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
-            NT.out_of_band("google_signin_dead", why)
+        add("google sign-in", False, scrub(e)[:120]); signin_dead(e)
         return
     except Exception as e: add("google sign-in", False, scrub(e)[:120]); return
     add("google sign-in", True, "token refreshed")
     if not C.S("DRIFT_ON", bool): return                  # DRIFT_ON FALSE: the older check - nothing dated, nothing said
     try: signin_dated(C._gtok["main"].get("rt_exp"))
     except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
+
+def signin_dead(e):
+    """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
+    that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
+    from whatifs import notify as NT, drift as DR
+    if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
+        NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. Once: in GitHub's "
+                       "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")
 
 def signin_dated(rt_exp):
     """v12 DRIFT S8 step 23 (b): a time-limited sign-in (Google sends refresh_token_expires_in only for a project in Testing) writes / updates its

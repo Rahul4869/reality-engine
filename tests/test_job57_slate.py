@@ -1,7 +1,7 @@
 """JOB 57 (22 Dec 2026): THE LAUNCH SLATE. The first Shorts after the restart are ideas judged beforehand, each with its own title, first picture and
 first sentence (whatifs/data/launch_slate.json; these tests use rows of their own). shorts2.pick_topic takes the slate's next row after a
 winner's follow-up and before his own topic and the bench; the writer is told the fixed lines and the code puts them back where a script differs; the
-row's id is kept on the Short's row (Specials "slate"), so a used row never comes back and a row held or failed twice is passed over. Fake mode."""
+row's id is kept on the Short's row (Specials "slate"), so a used row never comes back and a row a judge refused twice is passed over. Fake mode."""
 import datetime as dt
 import json
 import os
@@ -70,13 +70,14 @@ def test_a_used_row_never_returns_also_after_a_restart(slate):
     _short("SH3", "L3", n=2); assert SH.pick_topic(None, NOW, "D") is None or SH.pick_topic(None, NOW, "D").get("origin") != "slate"
 
 
-def test_a_row_held_or_failed_is_tried_once_more_then_passed_over_with_one_line(slate, monkeypatch):
+def test_a_row_the_gate_held_is_tried_once_more_then_passed_over_with_one_line(slate, monkeypatch):
     said = []; monkeypatch.setattr(SH, "log", lambda m, *a, **k: said.append(m))
     _short("SH1", "L1", made=False, status="HELD (short_open)")
     assert SH.pick_topic(None, NOW, "D")["slate_id"] == "L1" and not said                                                  # once more
-    _short("SH2", "L1", made=False, status="FAILED (the voice broke)", n=1)
+    _short("SHX", "L1", made=False, status="FAILED (the voice broke)", n=1); assert SH.pick_topic(None, NOW, "D")["slate_id"] == "L1" and not said      # a job that broke off is no try (the desk, 22 Dec, 4b; BY DESIGN)
+    _short("SH2", "L1", made=False, status="HELD (short_shape)", n=2)
     assert SH.pick_topic(None, NOW, "D")["slate_id"] == "L2"                                                                # twice: the next row, never blocked
-    assert len([m for m in said if "L1" in m]) == 1 and "held or failed 2 times" in said[0], said
+    assert len([m for m in said if "L1" in m]) == 1 and "refused by a judge 2 times (SH1, SH2)" in said[0], said
 
 
 def test_a_bad_row_is_passed_over_never_a_stop(slate, monkeypatch):
@@ -178,8 +179,8 @@ def test_the_rows_of_this_test_differ_as_the_shipped_check_asks():
     assert [SEAT.hook({"beats": [{"line": r["first_sentence"]}]}) for r in ROWS] == [r["first_sentence"] for r in ROWS]
 
 
-# ------------------------------------------------------------------ the row keeps its id; two fails through the real run
-def test_the_shorts_row_keeps_the_slate_id_and_two_fails_move_on(slate, setting, monkeypatch):
+# ------------------------------------------------------------------ the row keeps its id; four jobs that broke off through the real run
+def test_the_shorts_row_keeps_the_slate_id_and_the_fourth_crash_moves_on(slate, setting, monkeypatch):
     from whatifs import launch as LA, looks as LK, publicdoor as DOOR, notify as NT
     monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(LA, "lock_state", lambda: "off")
     monkeypatch.setattr(FMT, "short_pick", lambda *a, **k: "D"); monkeypatch.setattr(LK, "ready", lambda *a, **k: "")
@@ -187,11 +188,11 @@ def test_the_shorts_row_keeps_the_slate_id_and_two_fails_move_on(slate, setting,
     def voice(*a, **k): raise RuntimeError("the test stops at the first spend")
     monkeypatch.setattr(SH, "voice", voice)
     seen = []
-    for i in range(3):
+    for i in range(5):
         SH.run(force=True, publish=False, now=NOW + dt.timedelta(hours=i))
         row = [r for r in core.store().rows("Specials") if r.get("kind") == "short"][-1]; seen.append((row["slate"], row["premise"], row["status"][:6]))
-    assert [s[0] for s in seen] == ["L1", "L1", "L2"] and seen[0][1] == ROWS[0]["premise"] and seen[2][1] == ROWS[1]["premise"], seen
-    assert all(s[2] in ("FAILED", "HELD (") for s in seen), seen
+    assert [s[0] for s in seen] == ["L1"] * 4 + ["L2"] and seen[0][1] == ROWS[0]["premise"] and seen[4][1] == ROWS[1]["premise"], seen      # SLATE_CRASHES (BY DESIGN; was two of any end)
+    assert all(s[2] == "FAILED" for s in seen), seen
 
 
 def test_origin_slate_is_an_ordinary_topic_for_its_readers():
@@ -205,7 +206,7 @@ def test_origin_slate_is_an_ordinary_topic_for_its_readers():
     assert SEED.hints(t) == ""
     assert 'topic.get("origin") in ("bench", "viewer", "slate")' in inspect.getsource(SH.run)                              # a slate premise that also waits on the bench is marked USED
     assert SHH.topic_held({"title": t["title"], "beats": [{"line": t["first_sentence"]}]}, "SHL9", t) == []                  # the topic gate (unproven here: its word only)
-    assert core.TABS["Specials"][-1] == "slate"
+    assert core.TABS["Specials"][-2:] == ["slate", "follow_of"]      # the hit join (pin moved BY DESIGN): + follow_of at the end
 
 
 def test_no_writers_round_is_paid_for_what_the_code_puts_back(monkeypatch):

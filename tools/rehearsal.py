@@ -35,6 +35,7 @@ def stand_in_judge(stack=None, hold=()):
     from whatifs import stillsproof as SPF_R; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_R.version(), "marks": "test", "rupees": 0, "run": "rehearsal"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
     kinds = D.JUDGED_KINDS; D.JUDGED_KINDS = kinds + tuple(k for k in ("long", "compilation", "casefiles") if k not in kinds)      # C2: the stand-in passes every kind at the door, so every kind may start here
     if stack is not None: stack.callback(setattr, D, "JUDGED_KINDS", kinds)
+    C.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): the offline Sheet has told Google's balance; the door with an empty one has its own tests (tests/test_google_balance_22dec.py)
     real = D.may_go_public
     def door(film_id, road, path=None, kind="short", now=None, vid=""):
         fid = str(film_id or "")

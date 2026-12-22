@@ -1,10 +1,11 @@
 """Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import ast, os, re, sys
+import ast, contextlib, datetime as dt, os, re, sys, types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md")
+PAPER_CLOCK = dt.datetime(2027, 1, 1, 6, 0, tzinfo=dt.timezone.utc)      # the one day every figure of the paper is worked out for, whatever day it is made: the last price step the code knows (tests/test_docs_current.py says when a later one is written)
 
 # The settings a build or setup chat must know (group -> keys). Value and note are read from core.DEFAULTS, never typed here.
 KEY_SETTINGS = [
@@ -257,8 +258,24 @@ def _cards(A):
         silence = "it waits on your list" if k in N.WAITS else ("what the card itself says will happen" if k in answered else N.CARD_FALLBACK)
         A(f"| {_cell(name)} | {k} | {N.klass(k)} | {N.group(k)} | {silence} |")
 
+class _PaperClock(dt.datetime):
+    @classmethod
+    def now(cls, tz=None): return PAPER_CLOCK.astimezone(tz)
+
+@contextlib.contextmanager
+def paper_day():
+    """The code asked on PAPER_CLOCK's day: core.now_utc is the one clock every module reads."""
+    from whatifs import core
+    old, core.dt = core.dt, types.SimpleNamespace(**dict(vars(dt), datetime=_PaperClock))
+    try: yield
+    finally: core.dt = old
+
 def render():
-    """The full text of docs/CURRENT/SYSTEM.md. Deterministic: the same code always gives the same text (no dates, no environment)."""
+    """The full text of docs/CURRENT/SYSTEM.md. Deterministic: the same code always gives the same text, whatever day it is made (PAPER_CLOCK stands in
+    for the machine's clock behind core.now_utc, the one clock every module reads) and wherever (no environment)."""
+    with paper_day(): return _render()
+
+def _render():
     from whatifs import core, contract as CON
     from whatifs import truth as TRU
     D = core.DEFAULTS
@@ -354,6 +371,8 @@ def render():
     try:
         from whatifs import costguard as CG, governor as G
         A(""); A("## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)")
+        A(f"Every figure here is worked out for one day, {PAPER_CLOCK:%Y-%m-%d}, whatever day this paper is made. Google's narration has a dated price, in USD a million tokens (sound out, text in): "
+          f"{val('PRICE_GEM_TTS_OUT')} and {val('PRICE_GEM_TTS_IN')} until 2026-12-31, {val('PRICE_GEM_TTS_OUT_2027')} and {val('PRICE_GEM_TTS_IN_2027')} from 2027-01-01; before that day the narration lines below are half.")
         for kind, fmt in (("long", None), ("ladder", None), ("short", "S1"), ("short", "S2"), ("short", "S3")):
             T14 = CG.lines(kind, fmt=fmt)
             A(f"### {kind}{' ' + fmt if fmt else ''}"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")

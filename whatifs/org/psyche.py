@@ -97,11 +97,19 @@ def _prompt(items):
 
 def _ask(ep, items, again=False):
     from whatifs.models import ask
-    try:
-        return ask("psyche", TAG_SYS, _prompt(items) + ("\nLAST TIME SOME ITEMS HAD NO DRIVE OR ONE OUTSIDE THE LIST: give EVERY item one key of the list." if again else ""),
-                   episode=ep, fake_key="psyche_tags", max_tokens=600, temperature=0.2)
-    except Exception as e:                                     # the gate holds an untagged video: the failure is said, never hidden
-        log(f"psyche: the tag call failed ({type(e).__name__}: {str(e)[:120]})", "WARN", ep); return {}
+    for role in ("psyche", "psyche_g"):                        # G2 (22 Dec 2026): Claude's account refuses (its money or its key is gone) - the OTHER strong family is asked, once; before, no Short was ever made again
+        try:
+            return ask(role, TAG_SYS, _prompt(items) + ("\nLAST TIME SOME ITEMS HAD NO DRIVE OR ONE OUTSIDE THE LIST: give EVERY item one key of the list." if again else ""),
+                       episode=ep, fake_key="psyche_tags", max_tokens=600, temperature=0.2)
+        except Exception as e:                                 # the gate holds an untagged video: the failure is said, never hidden
+            log(f"psyche: the tag call failed ({type(e).__name__}: {str(e)[:120]})", "WARN", ep)
+            if not _account(e): break
+    return {}
+
+def _account(e):
+    """G2: did the provider's ACCOUNT refuse (its balance, its key, its month's limit; models._held's own words) - not the model? ACCOUNT_FAULT_ON FALSE: never."""
+    from whatifs import steward as STW
+    return S("ACCOUNT_FAULT_ON", bool) and bool(STW.account_fault(e) or re.search(r"refused earlier in this job|usage limits", str(e)))
 
 
 def tag(ep, items):

@@ -162,6 +162,6 @@ def test_the_stop_button_stays_as_long_as_the_daily_ones_run(box, setting):
     def card(k): return next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"breakout|yt{k}")
     def open_h(k): return round((core.parse_iso(card(k)["expires_at"]) - core.parse_iso(card(k)["created"])).total_seconds() / 3600)
     LAD.order_followup("SHW", "ytSHW", 9000, 1000, 24, FOUND)
-    assert open_h("SHW") == 7 * 24 and "on any of those days" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
+    assert open_h("SHW") == 9 * 24 and "on any of those days" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
     setting("PUSH_ON", "FALSE"); LAD.order_followup("SHV", "ytSHV", 9000, 1000, 24, FOUND)
-    assert open_h("SHV") == 24 and "means no follow-up is made" in card("SHV")["text"]      # one follow-up only: as before
+    assert open_h("SHV") == 9 * 24 and "on any of those days" in card("SHV")["text"]      # the hit join (22 Dec, BY DESIGN; was one follow-up only, 24 h): push on or off, the planned Shorts of its 7 days (2 more to catch up) tell its follow-ups

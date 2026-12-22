@@ -74,7 +74,7 @@ def test_a_refused_row_is_an_alarm_that_names_the_row_and_the_reason(slate):
 def test_a_row_given_up_after_two_tries_and_an_unreadable_file_are_alarms_too(slate):
     core.set_setting("TWO_SCREENS_ON", "TRUE")                                                # the live default
     _short("SH1", "T1", made=False, status="HELD (short_open)"); SH.pick_topic(None, NOW, "D"); assert not _alarms()      # once: tried again, no word
-    _short("SH2", "T1", made=False, status="FAILED (the voice broke)", n=1); SH.pick_topic(None, NOW, "D")
+    _short("SH2", "T1", made=False, status="HELD (short_shape)", n=1); SH.pick_topic(None, NOW, "D")      # a judge's second no (4b: a crash is no try; BY DESIGN)
     assert len(_alarms()) == 1 and "T1" in _alarms()[0]["text"] and "2 times" in _alarms()[0]["text"] and "HELD (short_open)" in _alarms()[0]["text"], _alarms()
     slate("[{"); SH.pick_topic(None, NOW, "D"); assert len(_alarms()) == 2 and "could not be read" in _alarms()[1]["text"]
 

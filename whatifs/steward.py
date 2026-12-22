@@ -37,7 +37,7 @@ _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
            "claude": "The writing and checking move to Google's models until it is topped up.",
-           "google": "The narration uses the free stand-in voice until it is topped up."}
+           "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
 
 def account_fault(err):
     """"money" (the provider says the balance or credit ran out, or HTTP 402), "key" (HTTP 401 or 403, or a refused key) or None (anything else:
@@ -76,6 +76,7 @@ def account_ok(provider):
     Owner_Actions tab is read once a process for a provider, and again only after `tell_account` sent its card. Returns the cards closed; never raises."""
     if provider in _ANSWERED: return 0
     _ANSWERED.add(provider)
+    if provider == "google" and _google_short(): return 0          # G2: one answer of a cheap model does not make the balance hold a Short: the card stays while it is true
     if provider == "google":                                       # ruling 9 (b): a Google call works - the prepaid is above 0 and the credit counts again
         try:
             from whatifs.org import finance as FIN; FIN.google_unpause()
@@ -86,6 +87,13 @@ def account_ok(provider):
         return NT.close_key(f"recharge|{provider}", f"{RECHARGE[provider][0]} answers again")
     except Exception as e:
         log(f"the recharge card was not closed: {scrub(e)[:120]}", "WARN"); return 0
+
+def _google_short():
+    """G2: does Google's counted balance not hold one Short (publicdoor.google_short)? An unread answer = no: the card leaves as before."""
+    try:
+        from whatifs import publicdoor as DOOR
+        return bool(DOOR.google_short())
+    except Exception as e: log(f"Google's balance was not asked for its card: {scrub(e)[:120]}", "WARN"); return False
 
 def price_of(role, mid):
     for e in ladders().get(role, []):

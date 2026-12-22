@@ -1,6 +1,6 @@
 """The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, math, os, zipfile
+import datetime as dt, json, math, os, re, zipfile
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
 
 TAB = "Ladder"
@@ -59,14 +59,15 @@ def keep(ep, wd, sc, pl, tl):
         log(f"the footage of Short {ep} was not kept ({scrub(e)[:120]}): its long video would have to open with new pictures", "WARN", ep); return ""
 
 def enter(rec, topic=None, footage="", hook_line=""):
-    """A Short that was made takes its step on the ladder (once per Short). A follow-up belongs to the topic of the Short it follows. v12 V2b (issue 129):
+    """A Short that was made takes its step on the ladder (once per Short). A follow-up belongs to the topic of the Short it follows - C5: not one
+    that told a judged premise of its own (`new_subject`): its numbers speak for that premise. v12 V2b (issue 129):
     `hook_line` = the Short's SPOKEN first line (`opening.hook_of`), kept on the row - `hook` holds the name of its hook archetype."""
     st = store(); sid = str((rec or {}).get("id") or "")
     if not sid or any(r.get("id") == sid for r in st.rows(TAB)): return False
     parent = row(str((topic or {}).get("follow_of") or "")); yt = str(rec.get("yt_id") or "")
     note = (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept")
     if (topic or {}).get("origin") == "viewer": note += ("; " if note else "") + f"viewer question {topic.get('comment_id') or ''}"      # v12 PK3: the anchor a later reply needs and the source of shorts2._viewer_week
-    st.append(TAB, [{"id": sid, "topic": (parent or {}).get("topic") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
+    st.append(TAB, [{"id": sid, "topic": ((parent or {}).get("topic") if not (topic or {}).get("new_subject") else "") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
                      "format": rec.get("format", ""), "hook": rec.get("hook", ""), "yt_id": yt, "posted": (rec.get("ts") or iso()) if yt else "", "state": "POSTED" if yt else "MADE",
                      "footage": footage, "by": "D14", "note": note,
                      "hook_line": str(hook_line or "")}])
@@ -424,17 +425,19 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "body": {"window": "breakout", "video": str(key)[:60], "metrics": {"views": int(views), "usual": int(base or 0), "multiple": mult, "mark_h": int(mark)},
                                 "changes": [f"one follow-up Short is due by {iso(due)}"]},
                        "dedupe_key": f"ladder|winner|{key}",
-                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
+                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"Snapshots:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
-        from whatifs import notify as NT, push as PU
-        days = S("PUSH_WINNER_DAYS", int) if short and PU.on(now) else 0
-        daily = f", then one a day for {days} days in all as far as the month's money pays them" if days else ""
+        from whatifs import notify as NT, push as PU, shorts2 as SH
+        days = S("PUSH_WINNER_DAYS", int) if short else 0; last = days + SH.HIT_SLACK_DAYS if days else 0
+        pot = "the push's winner part, the breakout fund or the reserve" if short and PU.on(now) else "the breakout fund or the reserve"
+        pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
+        daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
+                f"({pays}){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * days), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
+                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
@@ -445,9 +448,16 @@ def open_orders(rs=None):
     closed = {q.get("video_key") for q in rs if q.get("status") in ("DONE", "DECLINED", "LAPSED")}
     return [q for q in rs if q.get("status") in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1") and q.get("video_key") not in closed]
 
+def held_tries(q):
+    """C5: how many tries of this order a check held (`order_tried` counts them in the plan's words)."""
+    m = re.search(r"; held (\d+)x", str((q or {}).get("plan") or "")); return int(m.group(1)) if m else 0
+
 def order_tried(key, why, now=None):
-    """A try to make the follow-up did not end in a Short: the order keeps when and why (the next try waits, the overdue memo names the reason)."""
-    try: store().update(QUEUE, "video_key", key, {"plan": f"1 follow-up Short; last try {iso(now or now_utc())}: {str(why)[:160]}"})
+    """A try to make the follow-up did not end in a Short: the order keeps when and why (the next try waits, the overdue memo names the reason), and
+    how many of its tries a check held (C5: `why` starts with "held")."""
+    try:
+        n = held_tries(next((q for q in store().rows(QUEUE) if q.get("video_key") == key), None)) + str(why).startswith("held")
+        store().update(QUEUE, "video_key", key, {"plan": "1 follow-up Short" + (f"; held {n}x" if n else "") + f"; last try {iso(now or now_utc())}: {str(why)[:160]}"})
     except Exception as e: log(f"order note not written: {scrub(e)[:80]}", "WARN")
 
 def order_done(key, short_id, now=None, kept=""):

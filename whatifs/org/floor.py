@@ -141,8 +141,8 @@ def fetch(src, dst):
     return dst
 
 def make_kit(path, yt=""):
-    """File the canary's kit once: a viewing of the given file, uploaded privately to Drive, its id and SHA-256 written into VIEW_FLOOR_CANARY. Prints the id
-    and the hash, never the link. Returns the hash."""
+    """File the canary's kit once: a viewing of the given file, uploaded privately to Drive, its id and SHA-256 written into VIEW_FLOOR_CANARY. Prints the
+    hash, never the id or the link (G2: the run's log is public; the id is in the cell and the Sheet's Run_Log). Returns the hash."""
     from whatifs import publish as PUB, release as REL
     d = os.path.join(WORK, "floor_kit"); os.makedirs(d, exist_ok=True)
     v = view(path, os.path.join(d, "canary"), watch_s(path))
@@ -157,7 +157,7 @@ def make_kit(path, yt=""):
         except Exception as e: print(f"floor kit: the second minute was not filed ({type(e).__name__}) - the pilot will use the same minute twice")
     set_setting("VIEW_FLOOR_CANARY", json.dumps(k))
     set_setting("VIEW_FLOOR_FAIL_HOLDS", "FALSE")                  # code review C18 (12): the jury is not measured on a NEW kit - REPORT until floor.pilot measures this one
-    print(f"floor kit filed: Drive id {fid}, SHA-256 {sha}")
+    log(f"floor kit filed: Drive id {fid}, SHA-256 {sha}", public=f"floor kit filed: SHA-256 {sha} (its Drive id is in the Sheet: VIEW_FLOOR_CANARY)")      # G2: Actions' log is public
     return sha
 
 def kit(out):

@@ -104,9 +104,11 @@ def _demo_dump():
     import os
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        js, snap = os.path.join(d, "demo.mjs"), os.path.join(d, "none.json")
+        js, snap, page = os.path.join(d, "demo.mjs"), os.path.join(d, "none.json"), os.path.join(d, "page.html")
+        text = open(PAGE, encoding="utf-8").read(); assert text.count("</body>") == 1
+        open(page, "w", encoding="utf-8").write(text.replace("</body>", "<script>" + open("mission_control/sample.js", encoding="utf-8").read() + "</script></body>"))      # G2: the script the page adds by itself in a browser (this stand-in document loads none)
         open(js, "w", encoding="utf-8").write(harness); open(snap, "w", encoding="utf-8").write("{}")
-        out = subprocess.run(["node", js, os.path.abspath(PAGE), snap, "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
+        out = subprocess.run(["node", js, page, snap, "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
     lines = out.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", out[-600:]
     return json.loads(lines[-1])
 

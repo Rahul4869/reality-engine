@@ -197,10 +197,11 @@ def _by_month(key):
 
 def order_due(now=None):
     """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
-    days, no follow-up Short of any winner tried in the last 24 hours, the month's count of push Shorts not reached (PUSH_WINNER_SHORTS_MONTH, never
+    days, no follow-up Short of any winner tried in the last 24 hours (a planned Short that told one counts), fewer than PUSH_WINNER_DAYS follow-ups of
+    that hit since its order (shorts2.hit_made: seven in all, planned Shorts counted), the month's count of push Shorts not reached (PUSH_WINNER_SHORTS_MONTH, never
     under one winner's PUSH_WINNER_DAYS: item 640, seven daily Shorts), and its topic not given up (held twice). An order dict like ladder's, with
     push=True and the winner's format. The money (kind 'push') is asked HERE as well as in the run: an order it refuses is told once and is not due,
-    so it never stands before the planned Shorts."""
+    so it never stands before the planned Shorts. Asked by shorts2.extra_due, on a day with no planned Short due only."""
     now = now or now_utc()
     if not on(now): return None
     from whatifs import shorts2 as SH, ladder as LAD
@@ -208,7 +209,7 @@ def order_due(now=None):
     def t(r): return parse_iso(r.get("ts"))
     most = max(S("PUSH_WINNER_SHORTS_MONTH", int), S("PUSH_WINNER_DAYS", int))
     if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= most: return None
-    if any(SH._followup(r) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
+    if any((SH._followup(r) or str(r.get("follow_of") or "")) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
     shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
     off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # his "Stop it" holds for the whole hit: after the first follow-up it is a row of its own
     for q in reversed(store().rows(LAD.QUEUE)):
@@ -217,12 +218,11 @@ def order_due(now=None):
         if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
         prem = str(SH._order_premise(q)).strip().lower()
-        if prem in dropped: continue
+        if SH.given_up(q) or prem in dropped or SH.hit_made(q, rows) >= days: continue      # the hit join: seven in all for ONE hit, planned Shorts counted, also when the month turns
         from whatifs import formats as FMT, governor as G
         fmt = str(w.get("format") or ""); ok, why = G.extras_allowed(SH.est_inr(fmt) if fmt in FMT.SHORTS else G.short_inr(), kind="push")
         if ok: return dict(q, push=True, format=fmt)
-        made = sum(1 for r in rows if SH._followup(r) and not SH._failed(r) and str(r.get("ts") or "") >= str(q.get("ts") or "") and str(r.get("premise") or "").strip().lower() == prem)
-        _tell_fit(w, made, why); return None
+        _tell_fit(w, SH.hit_made(q, rows), why); return None
     return None
 
 def _tell_fit(w, made, why):
@@ -233,7 +233,7 @@ def _tell_fit(w, made, why):
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
         log(f"push: the winner {w.get('id')} gets {made} follow-up Short(s) - {why}")
         NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} of its {S('PUSH_WINNER_DAYS', int)} daily follow-up Shorts are made. The month's money pays its planned "
-                "Shorts and long videos first and does not reach the next one. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
+                "Shorts and long videos first and does not reach an extra one today; the planned Shorts due in its days go on with its follow-ups. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
     except Exception as e: log(f"push: the winner's count that fits was not told ({type(e).__name__})", "WARN")
 
 def kind(ep):

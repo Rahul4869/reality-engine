@@ -19,7 +19,7 @@ def _run_at(monkeypatch, setting, hh, mm):
     T = dt.datetime(2026, 11, 18, hh, mm, tzinfo=NT.IST)
     monkeypatch.setattr(core, "now_utc", lambda: T.astimezone(dt.timezone.utc))      # the clock the sweep reads to plant the next India day
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
-    NT.send("bakeoff", "A decision of the run.", [("Pick A", "PICK A")], episode="EP234", default="A is used", expires_h=72, dedupe_key="run|EP234")
+    NT.send("budget", "A decision of the run.", [("Pick A", "PICK A")], episode="EP234", default="A is used", expires_h=72, dedupe_key="run|EP234")
     DG.tick(now=T); DG.needs_tick(now=T)
     return bodies
 

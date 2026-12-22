@@ -61,6 +61,7 @@ T0 = dt.datetime(2026, 11, 20, 5, 0, tzinfo=dt.timezone.utc)
 
 def test_the_second_inform_is_not_swallowed(monkeypatch, setting):
     """R17 (4): an inform row has no button and no expiry, so its key kept it OPEN for ever and the next week's digest reached no screen."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): one matter is one row across weeks now, its words the newest (CARDS 5, tests/test_asks_22dec.py); this pins a row a day
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(NT, "now_utc", lambda: T0)
     a = NT.send("comments_digest", "Weekly comments digest: 12 questions")
     assert NT.send("comments_digest", "Weekly comments digest, sent twice") == a                               # twice on one India day = one row
@@ -80,7 +81,7 @@ def test_needs_you_is_one_list(monkeypatch, setting):
     monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append((subj, html)) or True)
     unk = NT.send("zz_never_registered", "A message of a kind nobody registered")                               # no button: still never silent
     hold = NT.send("contract_hold", "Video held: the final check failed", episode="EP1")
-    card = NT.send("bakeoff", "Pick the clip model", [("Pick A", "PICK A"), ("Pick B", "PICK B")], default="A is used", expires_h=48)
+    card = NT.send("budget", "Pick the clip model", [("Pick A", "PICK A"), ("Pick B", "PICK B")], default="A is used", expires_h=48)
     NT.send("budget_pct", "Budget: 80% of the cap"); NT.send("strategy", "Strategy moved one lever")
     NT.send("voice_pick", "Voice samples are in your e-mail", [("Noted", "NOTED")], default="voice A is used", expires_h=72)      # a card that asks nothing
     assert _ids(NT.needs()) == {unk, hold, card}
@@ -357,6 +358,7 @@ def test_every_row_of_the_table(site, monkeypatch, setting):
     """PART 2, ONE ROAD (item 149: e-mail is only the copy): with the switch on, each mail site of the table, driven by the smallest call that reaches
     it, leaves ONE mail (the copy, his storage) AND one Owner_Actions row of its kind with the mail's words - or, where the table says copy, one mail
     and no new row. A site put back to PUB.email leaves no row; `screens` forced False in notify.mail leaves none either."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this pins one mail a site; what the pipeline decides itself sends none now - the next test drives the same table with the rule on
     from whatifs import publish as PUB
     n, place, kind, subject, how, key, want, drive = site
     setting("TWO_SCREENS_ON", "TRUE"); box = []
@@ -381,6 +383,19 @@ def test_every_row_of_the_table(site, monkeypatch, setting):
         if f == "buttons": assert json.loads(mine[0]["buttons"]) == v, (place, mine[0]["buttons"])
         elif f not in ("level", "others"): assert mine[0][f] == v, (place, f, mine[0][f])
     if "text" in want: assert subject.strip() not in mine[0]["text"], (place, mine[0]["text"])      # rows 32, 38: the mail's words (a script, an unreleased premise) never reach a screen
+
+
+@pytest.mark.parametrize("site", ROAD, ids=[f"row{r[0]}" for r in ROAD])
+def test_every_row_of_the_table_with_the_one_rule_on(site, monkeypatch, setting):
+    """G2 (22 Dec 2026): the same table as it ships (CARDS_RULE_ON): the row always stands; a mail of its own goes only where the pipeline does not decide the matter itself."""
+    from whatifs import publish as PUB
+    n, place, kind, subject, how, key, want, drive = site
+    setting("TWO_SCREENS_ON", "TRUE"); assert core.S("CARDS_RULE_ON", bool); box = []
+    monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append(str(subj)) or True)
+    before = _ids(core.store().rows("Owner_Actions")); drive(monkeypatch, setting)
+    new = [r for r in core.store().rows("Owner_Actions") if r["id"] not in before and r["kind"] == kind]; mails = [m for m in box if m.startswith(subject)]
+    assert new or how == "copy", place
+    assert len(mails) == (0 if new and NT.own(new[-1]) else 1), (place, kind, new and NT.reason(new[-1]), box)      # "copy": the card beside the mail says whose matter it is
 
 # ------------------------------------------------------------------ step 2b: THE MAIL SCAN and THE CARD SCAN (the build refuses what the run time would only repair)
 MAIL_FILES = ("whatifs/notify.py", "whatifs/digests.py", "whatifs/publish.py")      # the copy of the morning message and of a row, and the definition
@@ -452,11 +467,12 @@ def test_three_days_three_kinds(open_, monkeypatch, setting):
     """PART 4 (item 150): over three days (Saturday, the Sunday, Monday) of half-hourly ticks, with five decisions and twenty inform rows open and no
     alarm, WhatsApp starts exactly ONE morning message and ONE "Needs you" list a day - Sunday's morning message is the weekly one, never a second -
     and nothing else: outside the window every one is the template, inside it none is. With nothing open the evening list is not sent at all."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this pins the evening list sent every day; now it goes only on a day with a reason (CARDS 5, digests._due_again: tests/test_asks_22dec.py)
     from whatifs import publish as PUB
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     start = dt.datetime(2026, 11, 20, 18, 30, tzinfo=dt.timezone.utc)                                   # Sat 21 Nov 2026, 00:00 India time
     assert DG.needs_tick(start + dt.timedelta(hours=19)) is False and not core.S("NEEDS_SENT") and bodies == []      # 19:00 India time, no decision open
-    for i in range(5): NT.send("bakeoff", f"Decision {i}", [("Pick A", f"PICK A{i}")], default="A is used", expires_h=200 + i, dedupe_key=f"bake|{i}")
+    for i in range(5): NT.send("budget", f"Decision {i}", [("Pick A", f"PICK A{i}")], default="A is used", expires_h=200 + i, dedupe_key=f"bake|{i}")
     for i in range(20): NT.send(("budget_pct", "region", "comments_digest", "scheduled")[i % 4], f"Inform row {i}", episode=f"EPI{i}")
     for k in range(144):
         now = start + dt.timedelta(minutes=30 * k); _window(open_, now); DG.tick(now)
@@ -957,7 +973,7 @@ def test_a_planted_secret_and_a_planted_script_do_not_show(monkeypatch, setting)
     """PART 6 (dash.py's own rule: no secrets, scripts or unreleased premises; the experiment found a special's script in the docket). PLANTED: a row
     holding a key and a `special_ready` row holding its script - neither string is in the snapshot; the special shows as its plain name with its button."""
     setting("TWO_SCREENS_ON", "TRUE"); _mailbox(monkeypatch); key = "fal-PLANTED-0123456789abcdef"; monkeypatch.setenv("FAL_KEY", key)
-    a = NT.send("bakeoff", f"The clip test failed with {key} in the reply", [("Pick A", "PICK A")], default="A is used", expires_h=48)
+    a = NT.send("budget", f"The clip test failed with {key} in the reply", [("Pick A", "PICK A")], default="A is used", expires_h=48)
     b = NT.send("special_ready", "Script: GRIMM: the jar opens at midnight and the moon falls in", [("Approve", "APPROVE S1")],
                 default="posted after 72 hours when its checks passed", expires_h=72)
     assert key in _row(a)["text"] and "GRIMM: the jar opens" in _row(b)["text"]                          # the rows hold them: the dashboard must not show them
@@ -974,9 +990,12 @@ def test_the_card_of_a_short_says_short_and_approve(monkeypatch, setting):
     c = NT.send("special_ready", "New short ready for your review (nothing is posted yet). Watch: https://drive.google.com/file/d/F1/view  Script: GRIMM: the jar opens",
                 [("Approve", "SPECIAL APPROVE SH1"), ("Remake", "SPECIAL REMAKE short")], tier="now", urgent=True, episode="SH1",
                 default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SH1")
-    snap = DS.build_snapshot(); card = next(x for x in snap["docket"] if x["id"] == c)
-    assert card["title"].startswith("Your new Short waits for your Approve.") and list(card["verbs"]) == ["Approve", "Remake"], card
-    assert next(x for x in snap["groups"]["needs"] if x["id"] == c)["text"].startswith("Your new Short waits for your Approve.")
+    snap = DS.build_snapshot(); card = next(x for x in DS._optional_list(True) if x["id"] == c)      # G2 (22 Dec 2026): it posts itself, so its taps are on its own row (CARDS 6), not in "Needs you"
+    assert card["text"].startswith("Your new Short waits for your Approve.") and list(card["verbs"]) == ["Approve", "Remake"], card
+    assert c in json.dumps(snap) and c not in [x["id"] for x in snap["docket"]]
+    setting("CARDS_RULE_ON", "FALSE"); old = DS.build_snapshot(); was = next(x for x in old["docket"] if x["id"] == c)      # the older road: both lists, the same first words
+    assert was["title"].startswith("Your new Short waits for your Approve.") and list(was["verbs"]) == ["Approve", "Remake"], was
+    assert next(x for x in old["groups"]["needs"] if x["id"] == c)["text"].startswith("Your new Short waits for your Approve.") and "GRIMM: the jar opens" not in json.dumps(old)
     assert "GRIMM: the jar opens" not in json.dumps(snap) and card["links"] == []
 
 # ------------------------------------------------------------------ FINISHED BY FABLE: the corrections of the finishing pass (steps 0 to 3)
@@ -1346,7 +1365,7 @@ def test_the_sweep_judges_his_two_screens_on_a_planted_clock(fault, monkeypatch,
     assert ok and words == "the owner's road held: 1 rows, all registered; WhatsApp, by the two planted ticks: 1 morning, 1 needs; 0 alarm in the run", words      # U1 J 234: the planted ticks' own counts
     out = core.store().rows("WA_Outbox"); card = core.store().rows("Owner_Actions")[0]
     assert sorted(r["kind"] for r in out) == ["morning", "needs"] and len(bodies) == 2 and all(b["type"] == "template" for b in bodies)      # outside the window: the one template
-    assert card["kind"] == "bakeoff" and card["status"] == "OPEN" and card["episode_id"] == "EPS9B" and card["id"] in {r["id"] for r in NT.needs()}
+    assert card["kind"] == "budget" and card["status"] == "OPEN" and card["episode_id"] == "EPS9B" and card["id"] in {r["id"] for r in NT.needs()}
     assert SW.screens_of(core, ["EPS9B"]) == (True, words) and len(bodies) == 2 and len(core.store().rows("Owner_Actions")) == 1      # walked twice: nothing sent twice
     s = SW.summary([{"id": "a", "outcome": "ok", "screens": words}, {"id": "b", "outcome": "odd", "screens": words}, {"id": "c", "outcome": "ok"}])
     assert s["owner_road_ok"] == 1 and s["bad_ids"] == ["b"]
@@ -1398,7 +1417,7 @@ def test_the_sparse_clock_loses_nothing(monkeypatch, setting):
     monkeypatch.setitem(PUB8.FAKE_FAULTS, "youtube", {"sd": True})                                              # nothing ever reads HD
     step, sched, real = [-1], [], PUB8.yt_schedule
     monkeypatch.setattr(PUB8, "yt_schedule", lambda vid, at: sched.append((vid, at, step[0])) or real(vid, at))
-    cards = [NT.send("bakeoff", f"Decision {i}", [("Pick A", f"PICK S{i}")], default="A is used", expires_h=h, dedupe_key=f"sparse|{i}")
+    cards = [NT.send("budget", f"Decision {i}", [("Pick A", f"PICK S{i}")], default="A is used", expires_h=h, dedupe_key=f"sparse|{i}")
              for i, h in enumerate((12, 20, 29, 47.5, 72))]      # closing day 1 12:00 and 20:00, day 2 05:00 and 23:30, day 4 00:00 (India time)
     ticks = [ist(d, h, m) for d in (16, 17, 18) for h, m in ((2, 10), (9, 40), (16, 50), (23, 20))]
     out, seen, svid, vid, review, short_at_cap = [], {}, "", "", "", None

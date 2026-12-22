@@ -127,7 +127,8 @@ def test_ws8_the_programmes_odds_are_on_his_goal_card_in_plain_words():
     g = DS._goal(); o = g["odds"]
     assert o == DS.PROGRAMME_ODDS and "about 1 in 10" in o and "4 reached 10 million" in o and "never a promise" in o and "39 small channels" in o
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
-    assert "${g.odds ? `<p class=\"small muted\" style=\"margin-top:12px\">${esc(g.odds)}</p>` : \"\"}" in page and "odds: \"Of 39 small channels" in page
+    assert "${g.odds ? `<p class=\"small muted\" style=\"margin-top:12px\">${esc(g.odds)}</p>` : \"\"}" in page
+    assert "odds: \"Of 39 small channels" in open(os.path.join(ROOT, "mission_control", "sample.js"), encoding="utf-8").read()      # G2 (22 Dec 2026): the sample snapshot stands beside the page
 
 
 # ------------------------------------------------------------------ WS9 and C-b: the writing estimate follows the measured bill, by itself

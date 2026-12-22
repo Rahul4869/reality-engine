@@ -109,7 +109,7 @@ def test_a_stuck_memo_card_leaves_when_its_memo_is_resolved_by_the_department(mo
     st = core.store()
     aid = NT.send("org_stuck", "A department is stuck on memo M9. Drop or keep?", [("Keep", "KEEP M9"), ("Drop", "DROP M9")], tier="week",
                   default="nothing changes; the organisation works around it", dedupe_key="org_stuck|M9|0")
-    assert "whatsapp: needs list" in faces(aid)
+    assert "dashboard: group plan (open, with buttons)" in faces(aid)      # G2 (22 Dec 2026): a stuck department is the pipeline's own matter (memos.watchdog): the row stands, on no "Needs you" list
     monkeypatch.setattr(MEM, "rows", lambda st=None: [{"id": "M9", "status": "RESOLVED"}])
     assert MEM.owner_sweep(st) == 1 and faces(aid) == []
 

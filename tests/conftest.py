@@ -54,6 +54,8 @@ OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Sh
 OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
 
+# CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
+
 class NetworkBlocked(OSError):
     """T0 (F51): a test tried to connect to an address that is not this machine."""
 
@@ -127,7 +129,7 @@ def fresh_store(tmp_path):
     with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
     with core._lock: core._logbuf.clear()          # ... and an EMPTY log buffer: core.log keeps up to 40 lines in memory, so a line of one test was flushed into a LATER test's Sheet (found by the six-part run of the Checks: tests/test_v12_v5_9.py saw an earlier test's 'owner action' line); a line of one test never reaches the next test's Run_Log
     core._last_cost_flush[0] = __import__("time").time()          # v12 V2d: ... and with a FRESH flush clock - the cost log sends its rows by itself when its last sending is over 45 s old, which emptied the buffer under a test that reads it whenever a slow test had run before in the same process
-    core._base["v"] = None
+    core._base["v"] = None; core._UNRELEASED.clear()          # G2: one test's Short never cuts the words of another test's lines
     from whatifs.org import finance as _fin; _fin.forget()          # v12 V4: Finance's cached read of Cost_Log never leaks between tests
     from whatifs import models as _m, fakes as _f          # v8.11: cache bookkeeping and the fake cache server start empty in every test
     _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
@@ -144,6 +146,7 @@ def fresh_store(tmp_path):
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
     core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)
     core.set_setting("RND_STANDING_TOPICS", "")      # DUET JOB 42: the older tests run without R&D's standing monthly topics (they pin the agenda and the Board's memos as written); its own tests: tests/test_job42_rnd_topics.py
+    core.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): the older tests' Sheet has told Google's balance, so the door stays ON for them; a blank, zero or short one has its own tests (tests/test_google_balance_22dec.py)
     core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
     core.set_setting("SCENE_FELT_OK", "TRUE")      # his lock (item 1081): no Short before he felt a scene; every test that makes one says he did - the lock's own tests: tests/test_rehearse_22dec.py
     core.set_setting("SHORT_HOOK_WORDS_AIM", "12")      # UPDATE2 E2: the older tests' briefs keep the hook of 12 words they were written to; the aim of 8 has its own tests (tests/test_update2_e2.py)

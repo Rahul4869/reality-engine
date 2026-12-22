@@ -18,7 +18,7 @@ def test_a_tap_on_localizations_sets_the_cell(setting):
     assert out[0] is True and "not allowed" not in str(out[1]) and core.S("LOCALIZATIONS_ON") == "TRUE", out
 
 def test_the_demo_cap_is_the_cells_default():
-    html = open("mission_control/mission_control.html", encoding="utf-8").read()
+    html = open("mission_control/sample.js", encoding="utf-8").read()
     m = re.search(r"month_spend: \d+, cap: (\d+),", html)
     assert m and int(m.group(1)) == round(G.cap_inr()) == int(float(core.DEFAULTS["BUDGET_CEILING_INR"][0])), (m and m.group(1), G.cap_inr())
 

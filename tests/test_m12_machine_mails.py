@@ -22,6 +22,7 @@ def _mails(monkeypatch, setting):
 def _key(k): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == k]
 
 def test_no_machine_mail_tells_him_to_tap_plus_five_for_a_raise(monkeypatch, setting):
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this mail is one of the pipeline's own matters now and is not sent (notify.OWN_BY: machine_time); its words are kept true for the day the rule is off
     got = _mails(monkeypatch, setting)
     day = {"base": 0.3, "prod": 0.5, "test": 0.2}
     _plant(setting, T20, 5.0, {"2026-12-17": day, "2026-12-18": day, "2026-12-19": day}); assert MT.watch(T20) == ["2026-12:pace"]      # 1.00 a day: 7.00 lasts to 27 Dec

@@ -83,6 +83,7 @@ def _full(monkeypatch, setting):
     NT.send("visual_idea", "Visual idea: <b>Speed ramps</b>", [("Discuss", "DISCUSS motion_ramps"), ("Switch on", "VISUAL motion_ramps"), ("Park", "PARK")],
             tier="week", default="parked", expires_h=168)
     BD.build_ready("41", "tweak")
+    NT.send("budget", "The month's money: raise it or keep it?", [("Keep it", "BUDGET KEEP"), ("Raise it", "BUDGETSET 1000")], tier="week", default="it stays as it is", expires_h=168)      # G2 (22 Dec 2026): a kind that still asks him - an idea, a change of the code and the portraits are the pipeline's own now (notify.REASONS)
     NT.send("pipeline_stop", "Production paused: a health check failed.", dedupe_key="pipeline_stop|face")
     NT.send("budget_pct", "Budget: 40% of the cap is used.")
     st = core.store(); slot = (core.now_utc() + __import__("datetime").timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")

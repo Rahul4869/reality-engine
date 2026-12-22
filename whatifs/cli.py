@@ -144,6 +144,11 @@ def research_catch_up():
     except Exception as x: log(f"R&D catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
 PRIVATE = ("path", "file", "cover", "drive")      # MEND 4: what no print of a result carries - Actions' log is public, and these are the addresses of his private files
+WORDS = ("title", "premise", "script", "line_map", "stranger", "draft")      # G2 (22 Dec 2026): nor the words of a film that is not out yet: they are on its row of his Sheet
+def _shown(res):
+    """A result as this job may print it: no address of his files (PRIVATE), no word of the film (WORDS; core.hushed in what is left)."""
+    from whatifs.core import hushed
+    return {k: hushed(v) if isinstance(v, str) else v for k, v in (res or {}).items() if k not in PRIVATE + WORDS}
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"
@@ -328,9 +333,9 @@ def main():
                     if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
                         try: from whatifs import eleven as EL11; EL11.budget_card()
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
-                print(json.dumps({k: v for k, v in out_s.items() if k not in PRIVATE}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                print(json.dumps(_shown(out_s), default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
-            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print({k: v for k, v in (res10[-1] or {}).items() if k not in PRIVATE})
+            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(_shown(res10[-1]))
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
             import os as _os
             from whatifs.wa import handle_inbound; from whatifs.dash import drain; drain(); print(handle_inbound(_os.environ.get("WA_PAYLOAD", "{}")))   # CH-1: the kept ones first, oldest first
@@ -367,6 +372,12 @@ def main():
         try:                                                             # v12 B10 (issues 110, 266): the record leaves the tree, and writing it can never hide the first error
             with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
         except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
+        try:                                                             # G2 (22 Dec 2026): the Google sign-in ended - the job dies here, before any pre-flight: the alarm that needs no Google, once a day
+            from whatifs.core import GoogleSignInDead
+            if isinstance(e, GoogleSignInDead):
+                from whatifs import dash as _dash, preflight as _pf
+                if cmd == "tick" or _dash._kv() is not None: _pf.signin_dead(e)      # a job without the once-a-day key (preprod.yml, brief.yml) leaves it to the tick
+        except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
         flush_log(); raise
     try:
         from whatifs.core import flush_costs; flush_costs()

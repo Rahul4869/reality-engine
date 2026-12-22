@@ -123,7 +123,7 @@ for scenario in SCEN:
             from whatifs import filmjudge as FJ_D; D._put("JUDGE-JOBS-design", FJ_D.DESIGN_FEATURE, "pass", {"form": "JOBS", "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_job_imports"})      # JOB 39: the M4 caller patch - the door also needs a passing design row beside it (filmjudge.design_ready)
             from whatifs import stillsproof as SPF_J; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
         if scenario == "short_due":
-            for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", ""), ("SCENE_FELT_OK", "TRUE")): core.set_setting(k, v)
+            for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", ""), ("SCENE_FELT_OK", "TRUE"), ("GEMINI_FUNDED_USD", "1000")): core.set_setting(k, v)      # G2 (22 Dec 2026): Google's balance is told, else no Short starts
             from whatifs import shorts2 as SH2
             SH2.due = lambda now=None: True                 # a Short is due (its own rules have their tests); the tick starts it
         if scenario == "snapshot": snapshot(); continue

@@ -89,12 +89,12 @@ def _low_master(ch):
 DEAD = ("KILLED", "DROPPED", "FAILED")      # FACE2 F9: the statuses of a film that never goes out
 
 def _docket():
-    from whatifs import packaging as PK, notify as NT
+    from whatifs import notify as NT
     st = store(); cards = []; two = _two()
     from whatifs.notify import INFORM_KINDS
     for r in (NT.needs(st.rows("Owner_Actions")) if two else st.rows("Owner_Actions")):      # v12 B-OWNER: with the switch on the docket IS "Needs you" (PART 1), of any tier
         if two:
-            if r.get("kind") in ("title_pick", "sheets_review"): continue      # PART 2: the dashboard builds these two cards itself, from Packaging_Tests and Character_Sheets (below)
+            if r.get("kind") in ("title_pick", "sheets_review") and not NT.cards_on(): continue      # PART 2: the dashboard builds these two cards itself, from Packaging_Tests and Character_Sheets (below)
         elif r.get("status") not in ("OPEN", "QUEUED") or r.get("tier") == "fyi" or r.get("kind") in INFORM_KINDS: continue      # v12 V4: what was done for him is not waiting
         btns = json.loads(r.get("buttons") or "[]")
         kind = r.get("kind"); verbs = {}
@@ -112,6 +112,12 @@ def _docket():
                       "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
                       **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
+    return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
+
+def _own_cards(st, two):
+    """The two cards the dashboard builds itself: a film's cover pick, from Packaging_Tests, and a character's portraits, from Character_Sheets."""
+    from whatifs import packaging as PK, notify as NT
+    cards = []
     # title/thumbnail picks still open (before the 2-hour freeze)
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
@@ -421,6 +427,7 @@ def asks_him(r):
     """JOB 23 (the entry rule of "Needs you"): an open row, not settled (not past its lapse), of a kind that is his to decide (never the pipeline's own
     decisions or the desk's memos), that carries a tap that changes something or the one link he must act on."""
     from whatifs import notify as NT, plain as PL
+    if NT.cards_on(): return NT.asks_him(r)                                  # CARDS 1: one rule on every screen
     k = r.get("kind")
     if r.get("status") not in ("OPEN", "QUEUED") or NT.stale(r) or NT.klass(k) == NT.INFORM or k in ("title_pick", "sheets_review"): return False
     if NT.tap_gone(r): return False
@@ -432,6 +439,47 @@ def _need_row(r):
     w = PL.words(r)
     return {"id": r["id"], "kind": kind, **w, "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
 
+def recharge_key(r):
+    """The key a provider's balance goes by on both screens: "bal:<its id on the page>", of a "recharge" row or of a balance row."""
+    p = str(r.get("dedupe_key") or "").split("|", 1)[-1]
+    return "bal:" + {"anthropic": "claude"}.get(p, p)
+
+def low_rows():
+    """CARDS 1: each balance that is EMPTY or LOW as a row of "Needs you", shaped as a row of Owner_Actions, so WhatsApp, the 18:00 list and the morning
+    message count what the dashboard shows. It is no row of the Sheet: it is there while the balance is low and leaves with it. Never raises."""
+    from whatifs import plain as PL
+    rows = _section(_balance_rows); out = []
+    for b in rows if isinstance(rows, list) else []:
+        if b.get("state") not in ("EMPTY", "LOW"): continue
+        day = parse_iso(f"{str(b.get('until') or '')[:10]}T00:00:00Z"); said = f"{day.day} {day:%b}" if day else ""      # his words for a day, never its code form
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=said, until_line=_until_line({"until": said}))
+        out.append({"id": "bal:" + b["id"], "created": "", "tier": "week", "kind": "balance_" + b["state"].lower(), "episode_id": "", "text": f"{w['title']}. {w['tap'][:1].upper() + w['tap'][1:]}. {b.get('url') or ''}".strip(),
+                    "buttons": "[]", "default_action": w["leave"], "expires_at": "", "status": "OPEN", "dedupe_key": "bal:" + b["id"], "until": b.get("until") or "", "links": [b["url"]] if b.get("url") else []})
+    return out
+
+def _until_line(b):
+    """What an empty or low balance does if it is left, in his words."""
+    return f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait"
+
+def _optional_list(two):
+    """CARDS 6: his optional taps (`notify.optional`), each with the video or topic it belongs to: `of` = the id its row has in the list of videos ("" =
+    no video), `title` = that video's title, else what it is about. The film's cover and the portraits are the two cards built here (`_own_cards`).
+    None with the one rule off: the page then draws nothing of it."""
+    from whatifs import notify as NT
+    if not (two and NT.cards_on()): return None
+    st = store(); own = _own_cards(st, two)
+    titles = {str(r.get(k)): (str(r.get(k0) or ""), str(r.get("title") or "")) for tab, k0 in (("Episodes", "episode_id"), ("Specials", "id")) for r in st.rows(tab) for k in (k0, "yt_id") if r.get(k)}
+    out = []; built = {c["id"] for c in own}; faces = any(c["kind"] == "sheets" for c in own)
+    for r in sorted(NT.open_rows(), key=lambda r: str(r.get("created") or "")):
+        if not NT.optional(r) or f"pick-{r.get('episode_id')}" in built and r.get("kind") == "title_pick" or faces and r.get("kind") == "sheets_review": continue      # their own card is drawn in their place
+        ref, title = titles.get(str(r.get("episode_id") or ""), ("", ""))
+        out.append({"id": r["id"], "kind": r.get("kind"), "of": ref, "title": title or NT.name(r.get("kind")), "name": NT.name(r.get("kind")), "text": _text(r, 300), "leave": str(r.get("default_action") or ""),
+                    "at": r.get("expires_at") or "", "verbs": _verbs(r), "links": _links(r)})
+    for c in own:
+        out.append({"id": c["id"], "kind": c["kind"], "of": c["id"][len("pick-"):] if c["kind"] == "pick" else "", "title": c["title"], "name": c["title"], "text": c["why"], "leave": c["default_label"], "at": c["default_at"],
+                    "verbs": c["verbs"] if c["kind"] == "sheets" else {}, "links": [], "card": c if c["kind"] == "pick" else None})
+    return out
+
 def _needs_list(two):
     """JOB 23 (PART 1): the ONE "Needs you" list - every row `asks_him` lets in, the dashboard's own cover and portrait cards, and a balance that is
     EMPTY or LOW - each with its plain words (whatifs/plain.py) and its buttons, in his order: what stops videos now, a made video waiting for his
@@ -441,8 +489,12 @@ def _needs_list(two):
     out = []
     rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
     shown = {b["id"] for b in bal}
-    for r in store().rows("Owner_Actions"):
-        if not asks_him(r): continue
+    from whatifs import notify as NT
+    one_rule = NT.cards_on(); listed = [r for r in NT.waiting() if r.get("kind") not in ("balance_empty", "balance_low")] if one_rule else store().rows("Owner_Actions")      # CARDS 1 and 7: the list every screen shows
+    for r in listed:
+        if one_rule and r.get("rows"):                                     # CARDS 7: a busy week's decisions in one row, each with its own taps
+            out.append({"id": r["id"], "kind": r["kind"], **PL.words(r, n=len(r["rows"])), "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": {}, "links": [], "text": "", "rows": [_need_row(x) for x in r["rows"]]}); continue
+        if not one_rule and not asks_him(r): continue
         if r.get("kind") == "recharge" and {"anthropic": "claude"}.get(str(r.get("dedupe_key") or "").split("|", 1)[-1], str(r.get("dedupe_key") or "").split("|", 1)[-1]) in shown: continue      # its balance row says it, with the recharge link
         out.append(_need_row(r))
     for c in _docket():
@@ -451,7 +503,7 @@ def _needs_list(two):
         if c["kind"] == "sheets": w["title"] = c["title"]
         out.append({"id": c["id"], "kind": c["kind"], **w, "due": c.get("default_at") or "", "created": "", "verbs": c.get("verbs") or {}, "links": [], "card": c})
     for b in bal:
-        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait")
+        w = PL.words({"kind": "balance_" + b["state"].lower()}, name=b["name"], until=b.get("until") or "", until_line=_until_line(b))
         out.append({"id": "bal:" + b["id"], "kind": "balance", **w, "due": b.get("until") or "", "created": "", "verbs": {}, "links": [b["url"]] if b.get("url") else [], "fund": b["id"], "state": b["state"]})
     return sorted(out, key=lambda x: (x["rank"], x["due"] or "9999", x["created"]))
 
@@ -465,6 +517,7 @@ def _info_list(two, needs):
         k = r.get("kind")
         if r.get("status") not in ("OPEN", "QUEUED") or r["id"] in ids or NT.stale(r) or k in NT.STANDING_KINDS or k in ("title_pick", "sheets_review"): continue
         if NT.klass(k) == NT.INFORM and NT.group(k) in ("decided", "inputs"): continue
+        if NT.cards_on() and NT.optional(r): continue                               # CARDS 6: it has a tap, and stands on its video's own row
         if r.get("kind") == "recharge" and asks_him(r): continue                    # its balance row is in the list
         rows.append(r)
     rows.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
@@ -711,6 +764,7 @@ def build_snapshot():
     needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)
     info, older = _info_list(on, needs)
     snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
+    opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)

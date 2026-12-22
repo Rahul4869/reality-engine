@@ -305,7 +305,7 @@ def test_headroom_and_fourth_kling_only_when_it_fits(monkeypatch, setting):
     setting("KLING_CLIPS", "4"); monkeypatch.setattr(G, "episodes_left_this_month", lambda: 1); assert G.kling4_proposal() is None
 
 def test_gemini_credit_tracking_and_low_balance_email(monkeypatch, setting):
-    assert G.gemini_left_usd() is None                                 # 0 = not tracked
+    setting("GEMINI_FUNDED_USD", "0"); assert G.gemini_left_usd() is None                                 # 0 = not tracked (G2: the older tests' Sheet has told an amount, conftest)
     setting("GEMINI_FUNDED_USD", "5"); core.cost("gemini_tts", "google", 1000, 3.0); assert G.gemini_left_usd() == pytest.approx(2.0, abs=0.01)
     sent = []; from whatifs import publish as PUB; monkeypatch.setattr(PUB, "email", lambda s, h, kind="essential": sent.append((s, h)))
     MG.money_check(); assert any("Gemini" in h for s, h in sent)
