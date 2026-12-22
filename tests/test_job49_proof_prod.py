@@ -2,8 +2,17 @@
 proof row, so while it is missing no Short goes public: the money door must not protect production by blocking production's own precondition. extras_allowed
 kind="precondition" = the checks of "extra" (the 90% guard, the growth allowance) EXCEPT _production_kept, and only while judge_ready() is False; once the judge
 is ready it is "extra" again. Offline (WI_FAKE=1)."""
-import pytest
+import datetime as dt
+import pytest, time_machine
 from whatifs import core, governor as G, publicdoor as PD
+
+def _on(day): return time_machine.travel(core.parse_iso(day + "T12:00:00Z"), tick=False)
+
+@pytest.fixture(autouse=True)
+def _mid_month():
+    """THE CALENDAR (22 Dec 2026): these money tests have a day of their own, the middle of a month. On the real clock they turned red on every month's last
+    LONG_RELEASE_DAYS days, when the long video's kept money is let go (governor.long_kept) and production is no longer short."""
+    with _on("2026-12-16"): yield
 
 
 def _short(setting):
@@ -19,6 +28,13 @@ def test_judge_not_ready_and_production_short_the_precondition_is_allowed_and_th
     _short(setting); _judge(monkeypatch, False)
     ok, why = G.extras_allowed(50, kind="precondition"); assert ok is True and "precondition" in why, why
     ok, why = G.extras_allowed(50, kind="extra"); assert ok is False and "protect production" in why, why
+
+
+@pytest.mark.parametrize("day,kept", [("2026-12-26", True), ("2026-12-27", False), ("2026-12-31", False), ("2027-02-23", True), ("2027-02-24", False)])
+def test_in_a_months_last_five_days_the_long_videos_money_no_longer_stops_an_extra(monkeypatch, setting, day, kept):
+    """P1's rule at the money door: while no long video may start, one long video's money is kept up to the sixth day before a month's end; then it is there for the rest."""
+    _short(setting); _judge(monkeypatch, True); assert core.DEFAULTS["LONG_RELEASE_DAYS"][0] == "5" and PD.JUDGED_KINDS == ("short",)
+    with _on(day): assert G.long_kept() == int(kept) and G.extras_allowed(50, kind="extra")[0] is not kept, day
 
 
 def test_the_real_judge_with_no_calibration_row_is_not_ready_so_the_precondition_passes(monkeypatch, setting):
