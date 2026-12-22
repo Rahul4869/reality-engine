@@ -153,6 +153,10 @@ def test_a_price_row_of_one_model_is_read_again_too(setting):
     setting("MODEL_PRICES", json.dumps({mid: row, FAMILY["opus"]: {"in": 4, "out": 20, "at": "2027-02-01", "url": PB.ANTH}})); PB.probe(now=LATE, fetch=net(google=GOOGLE.replace("$7.50 starting", "$9.00 starting")))
     r = json.loads(core.S("MODEL_PRICES")); assert r[mid]["at"][:10] == "2027-02-08" and DR._row_of(mid)["out"] == 9.0 and DR._row_of(mid)["in"] == 1.5 and r[FAMILY["opus"]]["at"] == "2027-02-01"
 
+def test_a_row_three_times_away_is_neither_followed_nor_called_read(setting):
+    mid = MODELS["gem_pro"]; setting("MODEL_PRICES", json.dumps({mid: {"in": 2.0, "out": 12.0, "at": "2026-12-10", "url": PB.GOOGLE}})); far = GOOGLE.replace("$12.00, prompts", "$50.00, prompts")
+    PB.probe(now=LATE, fetch=net(google=far)); r = json.loads(core.S("MODEL_PRICES"))[mid]; assert r["out"] == 12.0 and r["at"] == "2026-12-10"
+
 def test_a_dearer_machine_minute_is_counted():
     PB.probe(now=LATE, fetch=net(hub=HUB.replace("actions_linux $0.006", "actions_linux $0.008"))); assert core.S("MACHINE_RATES") == "std=0.008,slim=0.002" and len(_cards()) == 1 and "GitHub" in _cards()[0]["text"]
 
