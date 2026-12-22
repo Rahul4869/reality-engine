@@ -9,8 +9,8 @@ from tests.test_s1d_look import _rows, calibrated
 
 @pytest.fixture
 def e_run(monkeypatch, tmp_path, setting):
-    """The shares as the turn of the second form leaves them for one Short: form E alone, its own judge ready; no sheet of a figure is filed."""
-    _d_run(monkeypatch, tmp_path, setting); setting("SHORT_SHEET_FILE", ""); setting("SHORT_SHARE_D", "0"); setting("SHORT_SHARE_E", "100"); calibrated("E")
+    """The shares as the turn of the second form finds them (coldstart.form_turn moves the pick, never a share): form D has all, form E 0, its own judge ready; no sheet of a figure is filed."""
+    _d_run(monkeypatch, tmp_path, setting); setting("SHORT_SHEET_FILE", ""); setting("SHORT_SHARE_D", "100"); setting("SHORT_SHARE_E", "0"); calibrated("E")
     monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(), premise=None: "E"); monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": "What if the Moon fell into the sea?", "follow_of": "", "family": "F09_space"})
     return setting
 
