@@ -31,7 +31,10 @@ TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[l
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
              "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
         "B": "Beat-led tense instrumental underscore: a dry ticking pulse of drums, plucked notes and short bass notes, calm at first, then tightening "
-             "steadily; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals"}      # UPDATE 1 U13: hits are drier (a held-note bed under 5 of 20 hits, 15 of 24 non-hits)
+             "steadily; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
+        "D": "Beat-led instrumental underscore for a counted what-if: a dry pulse, very quiet at first, a muted tick and short plucked notes; every few "
+             "seconds one more dry layer of drums and short bass notes, tightening toward each surprise and tightest at the last one; minor key; no sustained "
+             "pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals"}      # UPDATE 1 U13: hits are drier (a held-note bed under 5 of 20 hits, 15 of 24 non-hits) | MENDS 22 Dec 2026 7 (RULINGS R2): form D's own mood
 KEEPS = {"C": "A"}      # PART B C (the desk's ruling 2, 12 Dec): a format that never buys a sound - the whole story takes the pieces kept for A's mood
 SOUND = {"rise": "A cinematic riser that swells and builds tension upward into an impact; no music, no voices",
          "hit": "A deep cinematic boom hit with a heavy wooden gavel strike and a short ringing tail; no music, no voices"}
@@ -793,6 +796,7 @@ def bed_pieces(total, sounds, seed, sr=48000):
     for kind, b in _need(total, sounds):
         a = piece(kind, fmt, b, seed, sr) if fmt in MOOD else kept_piece(kind, mood, b, seed, sr)      # PART B C: a whole story buys nothing
         if a is not None and kind == "music" and fmt not in MOOD: a = repeat(_lead(a, sr), int(float(total) * sr) + sr, sr)      # ... its music is the kept piece repeated
+        if a is None and kind == "music" and fmt in MOOD: a = kept_piece(kind, fmt, max(music_buckets(fmt, total)), seed, sr)      # MENDS 7: a longer piece kept of this mood carries a Short nothing more is bought for (too short a one: the code's, below)
         if a is None and fmt not in MOOD:
             log(f"Short {seed}: no {kind} kept for format {mood}'s mood - the whole story takes the code-made sound, whole (it never buys one)", "INFO"); return None
         if a is None or (kind == "music" and len(_lead(a, sr)) < int(float(total) * sr)):

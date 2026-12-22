@@ -723,7 +723,7 @@ DEFAULTS = {
  "PRICE_ELEVEN_TURBO_USD_1K": ("0.04", "tools V1: USD per 1,000 characters, elevenlabs/tts/eleven-v4-turbo on fal (fal's model page, read 11 Dec 2026)"),
  "PRICE_ELEVEN_SFX_USD_S": ("0.002", "tools V3: USD per second of sound, elevenlabs/sound-effects/v3 on fal (fal's model page, read 11 Dec 2026)"),
  "PRICE_ELEVEN_MUSIC_USD_MIN": ("0.6", "tools V3: USD per output minute of music, elevenlabs/music/v2.5 on fal, rounded UP to the whole minute (fal's model page, read 11 Dec 2026)"),
- "ELEVEN_SOUND_ON": ("TRUE", "tools V3: TRUE = a scenes Short (A, B) has an ElevenLabs music bed, rise and hit from the library (bought once, re-used), with FAL_KEY present; any piece missing = the code-made sound, whole [FALSE]"),
+ "ELEVEN_SOUND_ON": ("TRUE", "tools V3: TRUE = a scenes Short (A, B and, since 22 Dec 2026, the counted what-if D) has an ElevenLabs music bed, rise and hit from the library (bought once, re-used), with FAL_KEY present; any piece missing = the code-made sound, whole [FALSE]"),
  "ELEVEN_SOUND_USD_MONTH": ("1.5", "tools V3: most USD of ElevenLabs sound (music, rise, hit) bought in a calendar month; the voice has first call on the month's ElevenLabs money"),
  "ELEVEN_SOUND_VARIANTS": ("3", "tools V3: pieces the library keeps of one kind, format and length before it only re-uses them (the Short's id picks one)"),
  "ELEVEN_TRIAL_AT": ("", "auto - when the blind voice card (tools V2) was sent; it is sent once"),
