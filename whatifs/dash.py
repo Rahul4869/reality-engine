@@ -484,8 +484,12 @@ def _needs_list(two):
     out = []
     rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
     shown = {b["id"] for b in bal}
-    for r in store().rows("Owner_Actions"):
-        if not asks_him(r): continue
+    from whatifs import notify as NT
+    one_rule = NT.cards_on(); listed = [r for r in NT.waiting() if r.get("kind") not in ("balance_empty", "balance_low")] if one_rule else store().rows("Owner_Actions")      # CARDS 1 and 7: the list every screen shows
+    for r in listed:
+        if one_rule and r.get("rows"):                                     # CARDS 7: a busy week's decisions in one row, each with its own taps
+            out.append({"id": r["id"], "kind": r["kind"], **PL.words(r, n=len(r["rows"])), "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": {}, "links": [], "text": "", "rows": [_need_row(x) for x in r["rows"]]}); continue
+        if not one_rule and not asks_him(r): continue
         if r.get("kind") == "recharge" and {"anthropic": "claude"}.get(str(r.get("dedupe_key") or "").split("|", 1)[-1], str(r.get("dedupe_key") or "").split("|", 1)[-1]) in shown: continue      # its balance row says it, with the recharge link
         out.append(_need_row(r))
     for c in _docket():

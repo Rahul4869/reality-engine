@@ -332,3 +332,71 @@ def test_the_covers_pick_is_on_its_films_row_and_its_tap_finds_it(on, tmp_path):
     page = open("mission_control/mission_control.html", encoding="utf-8").read()
     line = next(l for l in page.splitlines() if "t.dataset.rule" in l and "find(" in l)
     assert "S.optional" in line                                                                     # else "Confirm" does nothing
+
+# ------------------------------------------------------------------ 7. the guard: a week with too many decisions
+def _busy():
+    """Eight rows that ask him in one week: two of each reason."""
+    return {"eye": [_card("contract_hold", GO, hours=None, text="A check held the film A."), _card("creative_review", GO, text="Film B waits for your eye.")],
+            "money": [_card("budget", GO, text="A budget for you."), _card("owed_money", GO, text="Money for the lost Shorts.")],
+            "he": [_card("api_audit", GO, hours=None), _card("duty", GO, hours=None)],
+            "stop": [_card("shorts_kept", GO), _card("model_dead", [("Discuss", "DISCUSS x")], text="It stopped working; please choose a model (Discuss).")],
+            "alarm": [_card("risk_lock", [("Undo", "UNLOCK")], hours=None)], "his20": [_card("budget_all", GO, hours=None)]}
+
+def test_a_week_over_the_aim_joins_his_eye_and_his_money_into_one_row(on, sent):
+    ids = _busy(); on("NEEDS_WEEK_AIM", "5"); together = sorted(ids["eye"] + ids["money"]); alone = sorted(ids["he"] + ids["stop"] + ids["alarm"] + ids["his20"])
+    assert NT.asked_in_week() == 10
+    page = D._needs_list(True); one = [r for r in page if r.get("rows")]
+    assert len(one) == 1 and sorted(x["id"] for x in one[0]["rows"]) == together and sorted(r["id"] for r in page if not r.get("rows")) == alone      # joined, never dropped; the others are never held back
+    assert all(x["verbs"] for x in one[0]["rows"])                                                  # each keeps its own taps
+    phone = WA._decisions(); assert _flat(phone) == _flat(page) and len(phone) == len(page) == len(alone) + 1
+    assert f"Needs you: {len(alone) + 1}" in NT.group_rows("needs") or f"Needs you: {len(alone) + 1}" in "\n".join(DG.head("daily", EVENING).splitlines())
+    assert DG.needs_tick(now=EVENING) is True and all(t in sent["mails"][0][1] for t in ("A check held the film A.", "Film B waits for your eye.", "A budget for you.", "Money for the lost Shorts."))
+    WA.send_card("joined"); assert sorted(sent["lists"][-1][1]) == sorted(f"CARD|{i}" for i in together)      # his tap on the joined row opens its rows
+    assert sorted(c["id"] for c in D._docket()) == sorted(together + alone)                          # a tap on a joined row's own button still finds its card
+
+def test_a_week_at_the_aim_or_with_the_guard_off_joins_nothing(on):
+    ids = _busy(); everything = sorted(sum(ids.values(), []))
+    for aim in ("10", "0"):
+        on("NEEDS_WEEK_AIM", aim); assert not any(r.get("rows") for r in NT.waiting()) and sorted(r["id"] for r in NT.waiting()) == everything
+    on("NEEDS_WEEK_AIM", "5")
+    for r in core.store().rows("Owner_Actions"): core.store().update("Owner_Actions", "id", r["id"], {"created": _iso(NOW - dt.timedelta(days=8))})
+    assert NT.asked_in_week() == 0 and not any(r.get("rows") for r in NT.waiting())                 # last week's rows count no more; open ones still stand
+
+def test_one_decision_alone_is_never_wrapped(on):
+    for _ in range(6): _card("duty", GO, hours=None)
+    one = _card("budget", GO); on("NEEDS_WEEK_AIM", "5")
+    assert one in [r["id"] for r in NT.waiting()] and not any(r.get("rows") for r in NT.waiting())
+
+def test_the_page_draws_the_joined_rows_with_their_taps(on, tmp_path):
+    from tests.test_v12_owner_face import _render
+    ids = _busy(); on("NEEDS_WEEK_AIM", "5"); snap = json.loads(json.dumps(D.build_snapshot(), default=str)); home = _render(snap, tmp_path, "joined")["home"]
+    for i in ids["eye"] + ids["money"]: assert f'data-case="{i}"' in home, i
+    assert f'<span class="nd-count">{len(snap["needs"])}</span>' in home and len(snap["needs"]) == 7
+
+# ------------------------------------------------------------------ never quieten
+LOUD = {"kids_flag": ("now", True), "policy": ("now", True), "risk_lock": ("now", True), "risk_gone": ("now", True), "uploads_private": ("now", True), "money_stop": ("now", True), "pipeline_stop": ("now", True), "org_watchdog": ("now", True), "input_unread": ("now", True),
+        "recharge": ("now", True), "expiry": ("now", True), "google_signin_dead": ("now", True), "google_testing": ("now", False), "budget_all": ("now", False), "google_credit": ("now", False)}
+
+def _loud(kind, setting, monkeypatch, rule):
+    """What leaves at once in the quiet hours when this kind is sent, and whether both screens list it - with the one rule on or off."""
+    core._store.d["Owner_Actions"] = []
+    setting("CARDS_RULE_ON", rule); out = []; tier, urgent = LOUD[kind]
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: True); monkeypatch.setattr(PUB, "email", lambda subject, html, **k: out.append(("mail", subject)) or True)
+    monkeypatch.setattr(WA, "push", lambda k, row=None, now=None, text="": out.append(("push", k)) or "wamid.9")
+    aid = NT.send(kind, f"{NT.name(kind)}: read https://studio.youtube.com/ now.", GO, tier=tier, urgent=urgent, default="it waits", dedupe_key=f"loud|{kind}|{rule}")
+    return aid, out, aid in _flat(D._needs_list(True)) and aid in _flat(WA._decisions())
+
+def _heard(kind, setting, monkeypatch):
+    aid, new, listed = _loud(kind, setting, monkeypatch, "TRUE"); _aid, old, _l = _loud(kind, setting, monkeypatch, "FALSE")
+    return new == old and listed
+
+@pytest.mark.parametrize("kind", sorted(LOUD))
+def test_what_must_reach_him_reaches_him_in_the_quiet_hours_as_before(on, monkeypatch, kind):
+    assert _heard(kind, on, monkeypatch)
+
+def test_and_the_check_hears_a_kind_that_was_quietened(on, monkeypatch):
+    monkeypatch.setitem(NT.REASONS, "expiry", "own"); assert not _heard("expiry", on, monkeypatch)
+
+def test_the_loud_kinds_stand_alone_in_a_busy_week(on):
+    on("NEEDS_WEEK_AIM", "5"); ids = [_card(k, GO, hours=None, text=f"{NT.name(k)} https://studio.youtube.com/") for k in LOUD]; more = [_card("budget", GO), _card("contract_hold", GO, hours=None)]
+    top = [r["id"] for r in NT.waiting()]; assert set(ids) <= set(top) and "joined" in top and not set(more) & set(top)

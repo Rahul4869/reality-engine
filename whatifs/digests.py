@@ -215,7 +215,8 @@ def needs_tick(now=None):
     if not go: return False
     try: WA.push("needs", now=now)
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
-    try: PUB.email(f"Reality Engine: {len(rows)} decision{'s' if len(rows) != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
+    n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
+    try: PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
                    + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
     set_setting("NEEDS_SENT", loc.date().isoformat()); return True
