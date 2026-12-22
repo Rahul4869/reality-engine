@@ -231,6 +231,7 @@ SAME, BETTER = (lambda role: _rows_of(role, *["same"] * 4)), (lambda role: _rows
 
 def test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more(world, monkeypatch):
     """Helium costs twice the Flash in use until 31 Dec 2026 and the same from 1 January 2027. The test is paid for once."""
+    core.set_setting("ONE_CHANGE_ON", "FALSE")      # moved by design (SAFECHANGE 2): two changes within four weeks is not this test's matter; the second waits: tests/test_safechange_book.py
     ran = []; _tested(monkeypatch, SAME, ran); world.see([FLASH, PRO, HELIUM]); DR.advance(DEC)
     assert _models_tab()["gem_flash"] == FLASH and HELIUM not in (_st("gem_flash").get("rejected") or []), _st("gem_flash")      # RED: taken at twice the price for the same work
     why = [r for r in core.store().rows("Model_Changes") if r["kind"] == "dearer" and r["role"] == "gem_flash"]; assert len(why) == 1 and "costs more" in why[0]["why"]
@@ -240,6 +241,7 @@ def test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more
 
 
 def test_a_dearer_model_that_is_better_is_taken_while_the_plan_carries_it(world, monkeypatch):
+    core.set_setting("ONE_CHANGE_ON", "FALSE")      # moved by design (SAFECHANGE 2): two changes within four weeks is not this test's matter; the second waits: tests/test_safechange_book.py
     _tested(monkeypatch, BETTER); holds = [True]; monkeypatch.setattr(DR, "plan_holds", lambda role, cur, cand: holds[0])
     world.see([FLASH, PRO, HELIUM]); holds[0] = False; DR.advance(DEC)
     assert _models_tab()["gem_flash"] == FLASH and _st("gem_flash")["state"] == "as_good"                 # better, but the month's plan no longer carries it

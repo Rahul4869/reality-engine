@@ -112,6 +112,7 @@ def test_an_offer_github_refuses_is_told_once_a_year(tree, monkeypatch):
     tree["runs"] = [ran("2027-02-09T02:00:00Z", "success")]; real = NW._api
     monkeypatch.setattr(NW, "_api", lambda m, p, b=None: real(m, p, b) if m == "GET" else (_ for _ in ()).throw(RuntimeError("GitHub said 403 to POST git/trees: Resource not accessible")))
     r = offer(tree); offer(tree); assert not r["pr"] and "403" in r["why"]; c, = K.cards(); assert c["kind"] == "platform_change" and "403" in c["text"] and "nothing changed" in c["text"].lower()
+    core.store().update("Owner_Actions", "id", c["id"], {"status": "DEFAULTED"}); offer(tree); assert len(K.cards()) == 1                                  # its card is closed after a week: not told again next month
 
 
 def test_a_red_or_missing_month_starts_the_count_again(tree):

@@ -289,7 +289,8 @@ def short_results(now=None, st=None):
 
 def _act_short(f, now, st):
     from whatifs import changes as CH
-    CH.take_back(f["change"], f["said"], now, st)
+    if f.get("change"): CH.take_back(f["change"], f["said"], now, st)
+    else: CH.tell_fall(f, now)
 
 # ------------------------------------------------------------------ the department line (D1): five departments, ONE viewer number each (V4c step 9, owner's item 139)
 # (name, what the number is, the Analytics column). Every read is from tab `Analytics`; a number is compared only with its OWN kind, never a proxy [R4-32].
