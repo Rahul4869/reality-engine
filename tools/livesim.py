@@ -175,7 +175,7 @@ class Life:
         self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_4")); self.world = W.World(self, self.kit, f"{seed}{name[0]}"); self.path = os.environ.get("PATH", "")
         self.workdir = os.path.join(self.dir, "base", "work"); os.makedirs(self.workdir, exist_ok=True)
         self.heap, self.seq, self.procs, self.busy, self.wait = [], 0, [], {}, {}; self.breaks = collections.OrderedDict(); self.lines = []; self.jobs_run = collections.Counter(); self.red = []; self.end = START + days * 86400
-        self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
+        self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.money = self.special.get("money", money); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
 
     # --- views and troubles of this life
     def total(self, world, v, t): return self.special["views"](self, world, v, t)
@@ -410,6 +410,9 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},
          "c": {"said": "no Short over 300 views", "views": lambda *a: steady(20, 300)(*a)},
          "d": {"said": "every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "troubles": TROUBLES},
+         # the open rows, row 19 (23 Dec 2026): he is away. "taps": the days on which he answers every card that waits, with its first button; the older lives name none and he answers nothing in them after his Rs 20,000 tap
+         "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before"},
+         "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
@@ -483,10 +486,21 @@ def resume():
     print(CT._policy_answer({}, "RESUME"))
 
 
+def tap_all():
+    """He answers every card that waits for him with its first button that is no link, through the dashboard's own answer (row 19)."""
+    from whatifs import notify as NT
+    for r in NT.needs():
+        v = next((b[1] for b in json.loads(r.get("buttons") or "[]") if not str(b[1]).startswith("http")), "")
+        if v: print("he taps", r.get("kind"), v, "->", NT.answer(r["id"], v, who="dash"))
+
+def his_days(life, put):
+    """His evenings of a life with "taps": 21:30 India time, from the day of his Resume to the day before he is away."""
+    for d in range(life.special.get("taps", 0)): put(START + d * 86400 + 16 * 3600, "setup.yml", "his taps", tap_all)
+
 def begin(life):
     """Setup, the seed, two learning runs without a clock (his Sheet has had December's monthly work), his Resume: in order, before the first scheduled minute counts."""
     mk = lambda t, wf, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": wf, "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
-    mk(at("2026-12-24T10:00"), "setup.yml", "setup", ["setup"]); mk(at("2026-12-24T11:30"), "setup.yml", "seed", lambda: seed_sheet(life.money)); mk(at("2026-12-24T15:00"), "learn.yml", "warm-up", ["learn"]); mk(at("2026-12-25T15:00"), "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume)
+    mk(at("2026-12-24T10:00"), "setup.yml", "setup", ["setup"]); mk(at("2026-12-24T11:30"), "setup.yml", "seed", lambda: seed_sheet(life.money)); mk(at("2026-12-24T15:00"), "learn.yml", "warm-up", ["learn"]); mk(at("2026-12-25T15:00"), "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
     return life
 
 
@@ -509,7 +523,7 @@ def show(life):
     for b in life.breaks.values(): print(f"{b['at']} | {b['n']} times, last {b['last']} | {b['kind']} | {b['what']} | {b['why']} | {b['log']}" + (" | (the life's own trouble)" if b["own"] else ""))
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
+    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
     ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); a = ap.parse_args(argv)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + (argv or sys.argv[1:]))
