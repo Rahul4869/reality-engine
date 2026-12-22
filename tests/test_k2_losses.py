@@ -50,6 +50,47 @@ def _passed_but_away(short, sid):
     short(sid, waits=False); DOOR.record(sid, "pass", {}, _row(sid)["sha"], "j1"); assert LA.upload_check() == "passed"
 
 
+# ------------------------------------------------------------------ 4. the 72-hour stop
+def _runs_on(setting):
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")
+    setting("SPLIT_ON", "FALSE")
+
+
+def _row_of(sid, t, status, made=""): core.store().append("Specials", [{"ts": core.iso(t), "id": sid, "kind": "short", "status": status, "made": made, "file": f"drive:{sid}"}])
+
+
+def _stop_lines(): return [r for r in _acts() if str(r.get("dedupe_key") or "").startswith("shortstop|")]
+
+
+def test_holds_from_before_his_resume_do_not_stop_the_shorts(monkeypatch, setting):
+    _runs_on(setting); _quiet(monkeypatch)
+    for i in range(3): _row_of(f"SHK23{i}", NOW - (8 - i) * D, "HELD (short_plain)")
+    monkeypatch.setattr(CT, "now_utc", lambda: NOW - 26 * H); setting("PAUSED", "TRUE"); assert CT._policy_answer({}, "RESUME") == "resumed"
+    _row_of("SHK233", NOW - 25 * H, "FAILED (a crash)")                        # the first failure after Resume (a try is 24 hours after it, as ever)
+    assert SH.cadence(NOW) == (True, "") and not _stop_lines()                 # RED: "4 Shorts in a row were held or crashed: the next try waits 72 hours"
+    _row_of("SHK234", NOW - H, "FAILED (a crash)"); _row_of("SHK235", NOW - H / 2, "HELD (short_plain)")
+    assert SH.cadence(NOW)[1].startswith("3 Shorts in a row")                  # three after Resume still stop
+
+
+def test_a_stop_is_told_once_in_plain_words_with_what_happens_next(monkeypatch, setting):
+    _runs_on(setting); _quiet(monkeypatch)
+    for i, s in enumerate(("FAILED (a crash)", "HELD (short_plain)", "FAILED (a crash)")): _row_of(f"SHK24{i}", NOW - (3 - i) * H, s)
+    for h in (0, 1, 30, 70): assert SH.cadence(NOW + h * H)[0] is False
+    lines = _stop_lines(); assert len(lines) == 1, lines                       # RED: none - three silent days
+    t = lines[0]["text"]; assert NT.his_time(NOW - H + 72 * H) in t and "2 broke off while being made" in t and "1 did not pass its checks" in t and "by itself" in t and "Nothing for you to do" in t, t
+    core.store().update("Owner_Actions", "id", lines[0]["id"], {"status": "EXPIRED"}); SH.cadence(NOW + 71 * H - H); assert len(_stop_lines()) == 1      # closed: still told once
+    assert SH.cadence(NOW + 72 * H)[0] is True and len(_stop_lines()) == 1
+    _row_of("SHK243", NOW + 73 * H, "FAILED (a crash)"); SH.cadence(NOW + 74 * H); assert len(_stop_lines()) == 2      # the next try failed too: a new stop, told once
+
+
+def test_a_stop_of_kept_shorts_keeps_its_one_card_and_no_card_comes_after_the_stop(monkeypatch, setting):
+    _runs_on(setting); _quiet(monkeypatch)
+    for i in range(3): _row_of(f"SHK25{i}", NOW - (3 - i) * H, "FILE_HELD (short_moving)", made=core.iso(NOW))
+    SH.cadence(NOW); SH.cadence(NOW + H); cards = _acts(kind=SH.BREAKER); assert len(cards) == 1 and not _stop_lines()
+    core.store().update("Owner_Actions", "id", cards[0]["id"], {"status": "EXPIRED"})
+    assert SH.cadence(NOW + 72 * H)[0] is True and len(_acts(kind=SH.BREAKER)) == 1      # RED: a second card, "made after a 72-hour wait", once the wait was over
+
+
 # ------------------------------------------------------------------ 5. a model a paid proof stands on
 OLD_ID, NEW_ID = "old-", "new-"
 

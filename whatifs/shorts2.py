@@ -183,13 +183,15 @@ def cadence(now=None, skip_wait=False):
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    fresh = parse_iso(S("RESUMED_AT"))
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
-        _breaker([r for t, r in run_rows if t in run_])
-        if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
+        if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
+            rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
+            return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
     if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""
@@ -246,6 +248,21 @@ def _breaker(rows):
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
                        dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
+
+def _stop_told(rows, last):
+    """K2 (D1): the stop fell and no card of kept Shorts tells it (`_breaker`): ONE line to him for each stop (its key: the newest Short of the run), open or
+    closed - what stopped, until when, and what the pipeline does next by itself. Never raises."""
+    try:
+        from whatifs import notify as NT
+        key = f"shortstop|{rows[-1].get('id')}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+        broke = sum(1 for r in rows if str(r.get("status") or "").startswith("FAILED")); held = len(rows) - broke
+        how = " and ".join(x for x in (f"{broke} broke off while being made" if broke else "", f"{held} did not pass {'its' if held == 1 else 'their'} checks" if held else "") if x)
+        at = NT.his_time(last + dt.timedelta(hours=S("SHORT_STOP_WAIT_H", float)))
+        return NT.send("slot_skipped", f"No new Short is started before {at}: the last {len(rows)} could not be posted ({how}), and the wait keeps money from going into the same fault again. "
+                       "After it the pipeline makes the next Short by itself; the places of these Shorts are still owed this month if the money holds. Nothing for you to do.",
+                       tier="now", dedupe_key=key)
+    except Exception as e: log(f"the line about the Shorts' stop was not sent: {scrub(e)[:120]}", "WARN"); return None
 
 def made_this_month(now=None):
     """How many Shorts of the cadence were MADE this calendar month (a follow-up of a winner is outside the cadence)."""

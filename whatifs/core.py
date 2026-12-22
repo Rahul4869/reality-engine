@@ -473,6 +473,7 @@ DEFAULTS = {
  # schedule
  "PAUSED": ("FALSE", "TRUE stops everything"),
  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+ "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
  "PUBLISH_DAYS": ("Sat", "US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),
  "PUBLISH_JITTER_MIN": ("90", "+/- minutes"),
