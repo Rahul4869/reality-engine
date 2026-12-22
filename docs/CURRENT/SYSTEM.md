@@ -1140,7 +1140,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
-| Google's monthly cap is used up | google_cap | card | money | nothing changes; it is reported in the morning message |
+| Google's cap is reached | google_cap | card | money | nothing changes; it is reported in the morning message |
 | A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
