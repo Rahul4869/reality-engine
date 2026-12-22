@@ -437,12 +437,12 @@ SHORT_BRIEF = {
           "'follow' or 'stay tuned'. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what it does at YOUR scale - your body, your room or your street; the wrong / right pair is the twist "
           "the viewer did not expect, before the peak; the verdict's scenes are the biggest picture of the Short, its peak. The numbers live in the labels "
           "(the hook may say one)."),
-    "D": ("FORMAT D \"THE COUNTED WHAT-IF\": ONE what-if that happens to the viewer, told along a COUNT, inside this one Short. The title says the premise as "
-          "ONE plain statement spoken to the viewer - 'you' or 'your' in it - in everyday words, and it is NEVER a question: no question mark. Name the thing "
-          "the title is about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
+    "D": ("FORMAT D \"THE COUNTED WHAT-IF\": ONE what-if that happens to the viewer, told along a COUNT, inside this one Short. The title asks the premise as "
+          "ONE plain question, 'What if ...?', in everyday words, spoken to the viewer - 'you' or 'your' in it - that names the thing and never gives its answer "
+          "away. Name the thing the title asks about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
           "words (about four seconds; the hook shorter), in this order: (1) condition - ONE scene: the what-if already happening to the viewer at second 0, its "
           "sentence spoken to 'you'; that FIRST sentence says the condition AND its answer - what happens, and how it ends for you - so that a viewer who hears "
-          "nothing else knows both; the promise on top of the screen names the thing and what it does, in at most six words; (2) count - one scene "
+          "nothing else knows both: the title asks, the first SPOKEN sentence is a statement, never a question; the promise on top of the screen names the thing and what it does, in at most six words; (2) count - one scene "
           "for each step of what follows, each bigger than the one before; every one carries \"label\": where the count stands - a number with its word or unit "
           "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
           "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
@@ -794,7 +794,15 @@ def variety_issues(sc, fmt, last=()):
     if any(_ends(lines[-1]) & _ends(p["last"]) for p in past): out.append("SAME LAST LINE AGAIN: the last line begins or ends with the same three words as an earlier Short's. Close in other words")
     if stake and stake != "life" and _DEATH.search(lines[0] + "\n" + lines[-1]):
         out.append(f"NOT THE STAKE IT NAMES: the stake is '{stake}', but the first or the last line is about the viewer's own death or survival. Say there what becomes of that stake")
+    first = _first_sentence(lines[0]).rstrip(" \"')")      # JOB 56: the title asks the what-if; the first SPOKEN sentence answers it (advice for the fix rounds, never a gate)
+    if first.endswith("?"):
+        out.append(f"THE FIRST SENTENCE IS A QUESTION: '{first[:80]}'. The title asks the question; the first spoken sentence is a statement that says the condition and how it ends for you, with a full stop")
     return out
+
+def _first_sentence(line):
+    """The first spoken sentence of a line (shortseat.hook)."""
+    from whatifs.org import shortseat as SEAT
+    return SEAT.hook({"beats": [{"line": line}]})
 
 def _unit_words(count): return "bare numbers" if count == "countdown" else count
 
@@ -848,9 +856,9 @@ def short_brief(key, hook="", avoid=(), title="", outcome=""):
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
-        if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - a statement for a title, no verdict stamp, and which scenes show no person
-            j = (j.replace("the plain question", "the plain statement, no question mark").replace("the thing the title asks about", "the thing the title is about")
-                 .replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
+        if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
+            # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
+            j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)

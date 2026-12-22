@@ -50,7 +50,7 @@ def test_d_has_five_openings_and_the_brief_names_the_one_drawn():
     for k in FIVE:
         b = FMT.short_brief("D", k)
         assert f"HOOK ARCHETYPE (for the first sentence): {k} - {FMT.SHORT_OPENINGS[k]}" in b and "may come later in the sentence" in FMT.SHORT_OPENINGS[k]
-    assert "IF THIS" not in b and "in at most six words" in b and "NEVER a question: no question mark" in b and "says the condition AND its answer" in b      # the top line is no longer one fixed frame
+    assert "IF THIS" not in b and "in at most six words" in b and "What if ...?" in b and "says the condition AND its answer" in b      # JOB 56: the title is the what-if question (was "NEVER a question"). The top line is no longer one fixed frame
 
 
 def test_the_brief_asks_for_a_stake_and_a_count_the_last_shorts_did_not_have():
