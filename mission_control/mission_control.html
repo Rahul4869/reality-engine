@@ -1076,6 +1076,21 @@ function partHome() {
 }
 
 /* ------------------------------------------------------------------ Videos */
+function optRow(o) {         // CARDS 6: one optional tap of his, on its video's or topic's own row - never counted as "Needs you"
+  if (o.card && expanded.has(o.id)) return `<div class="opened">${caseCard(o.card, false)}${less(o.id)}</div>`;
+  const done = ruled[o.id], c = { id: o.id, kind: o.kind, verbs: o.verbs || {} };
+  const links = (o.links || []).filter(u => /^https:\/\//.test(u)).slice(0, 3).map(u => `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("");
+  return `<article class="case ${done ? "done" : ""}" id="case-${esc(o.id)}"><p class="why"><b>Optional - ${esc(o.name)}</b><br>${esc(o.text)}</p>
+    ${o.leave ? `<p class="small muted">If you leave it: ${esc(o.leave)}</p>` : ""}
+    ${done ? `<p class="done-note">${esc(done.note)}</p>` : `<div class="actions">${links}${o.card ? `<button class="btn primary" data-expand="${esc(o.id)}" aria-expanded="false">Pick a cover</button>` : verbButtons(c)}</div>`}</article>`;
+}
+const OPT = () => Array.isArray(S.optional) ? S.optional : [];
+const optOf = id => id ? OPT().filter(o => o.of === id).map(optRow).join("") : "";
+function optRest(shown) {    // those of a video not listed yet (made, waiting for its hour) or of a topic: one block, a title each
+  const rest = OPT().filter(o => !o.of || !shown.includes(o.of)), by = {};
+  rest.forEach(o => (by[o.of || o.title] ||= []).push(o));
+  return rest.length ? `<div class="blk"><div class="card" id="optional"><p class="sub" style="margin:0 0 16px">Coming up - your taps here are optional</p>${Object.values(by).map(a => `<h3>${esc(a[0].title)}</h3>${a.map(optRow).join("")}`).join("")}</div></div>` : "";
+}
 function partVideos() {
   const v = S.videos || {}, m = v.month || {}, nx = v.next || null, e = S.engine || {}, nr = e.next_release || {}, rec = Array.isArray(v.recent) ? v.recent : [], P = S.plan || {};
   const mbar = (label, x) => {
@@ -1090,7 +1105,7 @@ function partVideos() {
   const thumb = r => `<div class="vthumb ${r.kind === "short" ? "short" : ""}">${r.kind === "short" ? "SHORT" : "VIDEO"}${r.thumb && /^api\/thumb\/[A-Z0-9]+\/[ABC]$/.test(r.thumb) ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-thumb="1">` : ""}</div>`;
   const vtag = w => ({ Strong: "high", Good: "high", Usual: "", Below: "med", Waiting: "" }[w] ?? "");
   const rows = rec.slice(0, 5).map(r => `<div class="vrow">${thumb(r)}<p>${esc(r.title || "Untitled")}<small class="muted">${r.kind === "short" ? "Short" : "Long video"}${r.at ? DOT + esc(ago(r.at)) : ""}</small>${r.life ? `<small class="muted">${esc(r.life)}</small>` : ""}</p>
-      <div class="views"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vtag(r.verdict)}">${esc(r.verdict)}</span>` : ""}</div></div>`).join("");
+      <div class="views"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vtag(r.verdict)}">${esc(r.verdict)}</span>` : ""}</div></div>${optOf(r.id)}`).join("");
   const cost = v.cost || {};
   return `<div class="blk"><div class="sec-head"><h2>Videos</h2><span>this month</span></div>
     <div class="card">${mbar("Long videos", m.long)}${mbar("Shorts", m.shorts)}
@@ -1100,9 +1115,10 @@ function partVideos() {
       ${v.figure ? `<p class="small" style="margin-top:6px">${esc(v.figure)}</p>` : ""}</div>
     <div class="card" id="nextup"><div class="case-top"><span class="tag info">Next up</span>${n && n.slot ? `<small>in ${esc(left(n.slot))}</small>` : ""}</div>
       ${n ? `<h3>${esc(n.title || "The next video")}</h3><p class="small muted">${n.kind === "short" ? "Short" : "Long video"}${n.slot ? DOT + esc(when(n.slot)) : ""}</p>${steps}
-        ${n.held ? `<p class="small" style="margin-top:8px">${esc(n.held)}</p>` : ""}`
+        ${n.held ? `<p class="small" style="margin-top:8px">${esc(n.held)}</p>` : ""}${optOf(n.episode)}`
         : `<p class="empty">Nothing is scheduled yet. The pipeline plans the next slot at its next run.</p>`}
       ${slots.length ? `<p class="small muted" style="margin:16px 0 0">Then</p><div class="chips">${slots.map(s => `<span class="chip">${esc(when(s.at))}</span>`).join("")}</div>` : ""}</div></div>
+    ${optRest(rec.slice(0, 5).map(r => r.id).concat(n && n.episode ? [n.episode] : []))}
     <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
       ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
     ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;      // JOB 23 Part 2: the plan here; goal and channel in Growth
@@ -1412,7 +1428,7 @@ async function rule(caseId, label, verb, note) {
   render();
 }
 async function tapVerb(caseId, verb, label) {
-  const g = S.groups || {}, c = (S.docket || []).concat(S.decided || [], S.alarms || [], (g.inputs || []).concat(g.money || [], g.plan || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);      // finish-7dec 14: the money and plan rows' taps too
+  const g = S.groups || {}, c = (S.docket || []).concat(S.optional || [], S.decided || [], S.alarms || [], (g.inputs || []).concat(g.money || [], g.plan || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);      // finish-7dec 14: the money and plan rows' taps too
   if (!c) return;
   if (/^DISCUSS\|/.test(verb)) {
     if (S.whatsapp) window.open("https://wa.me/" + encodeURIComponent(S.whatsapp) + "?text=" + encodeURIComponent("Discuss: " + c.title), "_blank", "noopener");
@@ -1473,7 +1489,7 @@ document.addEventListener("click", async ev => {
   if (t.dataset.fundGo) return fund(t.dataset.fundGo);
   if (t.dataset.pick) { picked[t.dataset.pick] = t.dataset.key; return render(); }
   if (t.dataset.rule) {
-    const c = (S.docket || []).find(x => x.id === t.dataset.rule), key = c && picked[c.id]; if (!key) return;
+    const c = (S.docket || []).concat((S.optional || []).map(o => o.card).filter(Boolean)).find(x => x.id === t.dataset.rule), key = c && picked[c.id]; if (!key) return;
     const verb = c.verbs.pick.replace("{key}", key);
     return rule(c.id, "Cover " + key, verb, key === "A" ? "A stays live." : `Cover ${key} goes live before release.`);
   }

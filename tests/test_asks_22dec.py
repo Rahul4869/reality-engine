@@ -278,3 +278,57 @@ def test_the_top_up_mail_is_no_daily_mail(on, sent):
 def test_a_broken_memory_of_what_was_said_never_silences_the_list(on, sent):
     _card("budget", GO, hours=None); core.set_setting("NEEDS_SAID", "x=yesterday,,A=2026-99-99," + ",".join(f"{r['id']}=soon" for r in _rows()))
     assert DG.needs_tick(now=EVENING) is True and len(sent["mails"]) == 1
+
+# ------------------------------------------------------------------ 6. his optional taps sit on the video's or the topic's own row
+def _taps():
+    """The optional taps of the brief, one of each: a Short's Good, a reply, a Short's other title, the coming topics, a film's A/B pick, and a step in Studio."""
+    st = core.store(); st.append("Specials", [{"id": "S9", "ts": _iso(NOW - dt.timedelta(hours=2)), "kind": "short", "title": "What if snow was warm?", "status": "AWAITING_APPROVAL"},
+                                              {"id": "S8", "ts": _iso(NOW - dt.timedelta(hours=30)), "kind": "short", "title": "What if rain fell up?", "status": "POSTED", "yt_id": "abcdefghijk"}])
+    return {"good": _card("special_ready", [("Good", "SPECIAL GOOD S9"), ("Don't publish", "SPECIAL STOP S9")], ep="S9", default="posted after 6 hours when its checks passed"),
+            "title": _card("short_title", [("Use it", "STITLE S8 1")], ep="S8", default="the first title stays"),
+            "reply": _card("comment_reply", [("Send this reply", "REPLY c1"), ("Leave it", "OK")], ep="S8"),
+            "topic": _card("week_pick", [("Not this one", "WEEKNO t1"), ("Keep it", "OK")], text="Next week: what if the wind stopped for a day?"),
+            "link": _card("linkpack", [("Done", "LINKED")], text="This week's Shorts: set each one's Related video in Studio: https://studio.youtube.com/video/abcdefghijk/edit")}
+
+def test_an_optional_tap_is_on_its_videos_row_and_never_counted_as_needs_you(on, sent):
+    ids = _taps(); snap = json.loads(json.dumps(D.build_snapshot(), default=str))
+    got = {o["id"]: o for o in snap["optional"]}
+    assert set(ids.values()) <= set(got) and snap["needs"] == [] and snap["docket"] == [] and NT.waiting() == []
+    assert got[ids["good"]]["of"] == "S9" and "snow" in got[ids["good"]]["title"] and got[ids["good"]]["verbs"] == {"Good": f"ACT|{ids['good']}|0", "Don't publish": f"ACT|{ids['good']}|1"}
+    assert not {i["id"] for i in snap["info"]} & set(ids.values())                                   # never under "no tap": it has one
+    assert "Needs you: 0" in DG.head("daily", EVENING) and [DG.needs_tick(now=_evening(d)) for d in range(3)] == [False] * 3 and sent["mails"] == []      # never counted, never reminded
+    posted = {r["id"] for r in NT.group_rows("posted", limit=50)}
+    assert set(ids.values()) - {ids["topic"]} <= posted                                             # on WhatsApp: under "Posted and next"
+
+def test_his_answer_takes_the_optional_tap_away(on):
+    ids = _taps(); core.store().update("Owner_Actions", "id", ids["good"], {"status": "ANSWERED", "answer": "SPECIAL GOOD S9"})
+    assert ids["good"] not in {o["id"] for o in D.build_snapshot()["optional"]}
+
+def test_the_page_draws_each_optional_tap_on_its_videos_row(on, tmp_path):
+    from tests.test_v12_owner_face import _render
+    ids = _taps(); snap = json.loads(json.dumps(D.build_snapshot(), default=str)); d = _render(snap, tmp_path, "optional")
+    videos = d["videos"]
+    for i in ids.values(): assert f'id="case-{i}"' in videos and f'id="case-{i}"' not in d["home"], i
+    assert "Nothing needs you" in d["home"] and videos.count('data-verb="ACT|' + ids["good"]) >= 2
+    row = videos[videos.index("What if rain fell up?"):]
+    assert row.index(f'id="case-{ids["title"]}"') < row.index('id="nextup"') if 'id="nextup"' in row else True      # on the Short's own row, above the next block
+    assert videos.count(f'id="case-{ids["title"]}"') == d["videos"].count(f'id="case-{ids["reply"]}"')      # each once a drawing
+    assert "optional" in videos.lower()
+
+def test_a_tap_on_an_optional_row_finds_its_row():
+    page = open("mission_control/mission_control.html", encoding="utf-8").read()
+    body = page[page.index("async function tapVerb"):]; body = body[:body.index("\n}")]
+    assert "S.optional" in body                                                                     # else the tap does nothing
+
+def test_the_covers_pick_is_on_its_films_row_and_its_tap_finds_it(on, tmp_path):
+    from tests.test_v12_owner_face import _render
+    st = core.store(); st.append("Episodes", [{"episode_id": "EP1", "yt_id": "v1", "slot_et": _iso(NOW + dt.timedelta(hours=30)), "status": "SCHEDULED", "title": "Your Phone Weighs 400 Kilos"}])
+    st.append("Packaging_Tests", [{"episode_id": "EP1", "variant": k, "title": f"Title {k}", "thumb_text": "9 SECONDS", "status": "LIVE" if k == "A" else "READY"} for k in "ABC"])
+    row = _card("title_pick", [("A", "PICK A"), ("B", "PICK B")], ep="EP1")
+    snap = json.loads(json.dumps(D.build_snapshot(), default=str)); got = [o for o in snap["optional"] if o["of"] == "EP1"]
+    assert [o["id"] for o in got] == ["pick-EP1"] and snap["needs"] == [] and snap["docket"] == [] and row not in {o["id"] for o in snap["optional"]}      # one card a cover, never two
+    v = _render(snap, tmp_path, "pick")["videos"]
+    assert v.index('id="nextup"') < v.index('data-expand="pick-EP1"') < v.index('id="recent"')
+    page = open("mission_control/mission_control.html", encoding="utf-8").read()
+    line = next(l for l in page.splitlines() if "t.dataset.rule" in l and "find(" in l)
+    assert "S.optional" in line                                                                     # else "Confirm" does nothing
