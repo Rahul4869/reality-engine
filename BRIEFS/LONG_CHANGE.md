@@ -1,0 +1,13 @@
+# LONG_CHANGE (22 Dec 2026): the long videos come first now, and what they still lack
+For the builder of desk/long-22dec. Same rules (00_ONLINE_RULES.md), same branch. Rs 0, no paid call, no pull request, no merge. Everything stays OFF until LONG_LOOK says flat2d, and every film waits for the owner's Approve.
+WHY IT MOVES UP: a study of 437 what-if channels: young channels that reached the Partner Programme's bar did it mostly by long videos; a long video wins about 2.7 subscribers per 1,000 views, a Short about 1. So this joins right after the first Shorts run, not last.
+Your six frames were looked at: the LOOK is right, clean and steady. The TELLING is not yet: the figure smiles while the Sun goes out, the thermometer in the ice is nearly full, nothing is wrong with the car, "a boat stands still in the ice" is a boat on a sunny beach, day comes back after the Sun is gone.
+## BUILD, in this order, each test seen red first
+1. THE FIGURE ANSWERS THE LINE. Face and body follow what happens to it: afraid, cold, pushed, falling, amazed. Never a smile in a danger. Said by the Director's list as closed words; when the list says nothing, the code reads the line's danger and picks a worried face, never the smile.
+2. THE FILM REMEMBERS ITS STATE. One small state carried from picture to picture (light, cold, water, damage, time passed): once the Sun is out every later outdoor picture is dark until the script says else; once it freezes it stays frozen. A picture that breaks the state is refused by code before the eye is paid.
+3. THE SITUATION, NOT THE NOUN. A picture shows what its line SAYS IS HAPPENING (the boat is locked in ice under a black sky). The Director's order holds subject, what happens to it, where, state; a list entry that is only a noun is sent back once, then drawn by the code from the line's verb and state.
+4. THUMBNAILS in the same flat look: one figure, one strange fact, at most three words, readable at 120 pixels wide.
+5. ONE OF THE FIRST FOUR FILMS MAY RUN 10 TO 12 MINUTES (cell, default off; today 8:10 to 9:00). Its extra cost by the plan's own sum in the report. No stretching: only a story that has the steps.
+6. THE FRAME PROOF AS ONE BUTTON-FREE MODE the desk can start by hand: twelve frames of one film from a REAL Director's list and a real eye, no voice, no film; its price before it starts, a hard stop in rupees; frames kept where the desk can look at them.
+## THEN
+Take in the newest origin/desk/g2online-22dec, run the whole-film test again, draw the same six moments again plus six more to DUET/long_frames2/, look at each one yourself against its line and say honestly which fail. Report: DUET/REPORT_LONG2.md, at most 7,000 bytes, line 1 "built to LONG_CHANGE".
