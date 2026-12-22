@@ -456,6 +456,25 @@ def _until_line(b):
     """What an empty or low balance does if it is left, in his words."""
     return f"it runs out about {b['until']}; then new videos wait" if b.get("until") else "when it runs out, new videos wait"
 
+def _optional_list(two):
+    """CARDS 6: his optional taps (`notify.optional`), each with the video or topic it belongs to: `of` = the id its row has in the list of videos ("" =
+    no video), `title` = that video's title, else what it is about. The film's cover and the portraits are the two cards built here (`_own_cards`).
+    None with the one rule off: the page then draws nothing of it."""
+    from whatifs import notify as NT
+    if not (two and NT.cards_on()): return None
+    st = store(); own = _own_cards(st, two)
+    titles = {str(r.get(k)): (str(r.get(k0) or ""), str(r.get("title") or "")) for tab, k0 in (("Episodes", "episode_id"), ("Specials", "id")) for r in st.rows(tab) for k in (k0, "yt_id") if r.get(k)}
+    out = []; built = {c["id"] for c in own}; faces = any(c["kind"] == "sheets" for c in own)
+    for r in sorted(NT.open_rows(), key=lambda r: str(r.get("created") or "")):
+        if not NT.optional(r) or f"pick-{r.get('episode_id')}" in built and r.get("kind") == "title_pick" or faces and r.get("kind") == "sheets_review": continue      # their own card is drawn in their place
+        ref, title = titles.get(str(r.get("episode_id") or ""), ("", ""))
+        out.append({"id": r["id"], "kind": r.get("kind"), "of": ref, "title": title or NT.name(r.get("kind")), "name": NT.name(r.get("kind")), "text": _text(r, 300), "leave": str(r.get("default_action") or ""),
+                    "at": r.get("expires_at") or "", "verbs": _verbs(r), "links": _links(r)})
+    for c in own:
+        out.append({"id": c["id"], "kind": c["kind"], "of": c["id"][len("pick-"):] if c["kind"] == "pick" else "", "title": c["title"], "name": c["title"], "text": c["why"], "leave": c["default_label"], "at": c["default_at"],
+                    "verbs": c["verbs"] if c["kind"] == "sheets" else {}, "links": [], "card": c if c["kind"] == "pick" else None})
+    return out
+
 def _needs_list(two):
     """JOB 23 (PART 1): the ONE "Needs you" list - every row `asks_him` lets in, the dashboard's own cover and portrait cards, and a balance that is
     EMPTY or LOW - each with its plain words (whatifs/plain.py) and its buttons, in his order: what stops videos now, a made video waiting for his
@@ -489,6 +508,7 @@ def _info_list(two, needs):
         k = r.get("kind")
         if r.get("status") not in ("OPEN", "QUEUED") or r["id"] in ids or NT.stale(r) or k in NT.STANDING_KINDS or k in ("title_pick", "sheets_review"): continue
         if NT.klass(k) == NT.INFORM and NT.group(k) in ("decided", "inputs"): continue
+        if NT.cards_on() and NT.optional(r): continue                               # CARDS 6: it has a tap, and stands on its video's own row
         if r.get("kind") == "recharge" and asks_him(r): continue                    # its balance row is in the list
         rows.append(r)
     rows.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
@@ -735,6 +755,7 @@ def build_snapshot():
     needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)
     info, older = _info_list(on, needs)
     snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
+    opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)

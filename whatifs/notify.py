@@ -118,9 +118,10 @@ def group_rows(g, now=None, limit=20):
     if g == "needs": rows = waiting()
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        left = {r.get("id") for r in waiting()} if cards_on() and g == "plan" else None      # CARDS 4: a row of the group "Needs you" that does not ask him is read under "Plan and changes"
+        left = {r.get("id") for r in waiting()} if cards_on() and g in ("plan", "posted") else None      # CARDS 4 and 6: a row of the group "Needs you" that does not ask him is read under "Plan and changes", a video's own optional tap under "Posted and next"
         rows = [r for r in store().rows("Owner_Actions")
-                if (left is not None and group(r.get("kind")) == "needs" and klass(r.get("kind")) != ALARM and r.get("status") in ("OPEN", "QUEUED") and r.get("id") not in left and not stale(r, now))
+                if (left is not None and group(r.get("kind")) == "needs" and klass(r.get("kind")) != ALARM and r.get("status") in ("OPEN", "QUEUED") and r.get("id") not in left and not stale(r, now)
+                 and (g == "posted") == (r.get("kind") in OPTIONAL))
                 or (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
                 or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
                 or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
@@ -220,6 +221,16 @@ def done_by_itself(now=None, most=5):
         got.setdefault(k, []).append(r)
     said = lambda k, rs: (f"A small change of the pipeline went in after its checks: {rs[0]['answer']}" if k == "build_ready" else subject(rs[0].get("text"), 110)).rstrip(" .") + (f" (and {len(rs) - 1} more)" if len(rs) > 1 else "") + "."
     return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
+
+OPTIONAL = ("special_ready", "short_title", "title_pick", "ab_ready", "comment_reply", "short_why", "week_pick", "maker_line", "owner_verdict", "script_preview", "sheets_review", "style_pick", "voice_pick", "voice_trial",
+            "linkpack", "pin_comment", "prepublic", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
+
+def optional(row, now=None):
+    """CARDS 6: is this open row an optional tap of his - Good, Don't publish, a title, a topic, a ready reply, a step in Studio? It is shown on the
+    video's or the topic's own row (`dash._optional_list`), never counted as "Needs you", never said again."""
+    from whatifs import dash as D, plain as PL
+    return (row.get("kind") in OPTIONAL and own(row) and row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now)
+            and (PL.changes(row) or (row.get("kind") in NOBODY and bool(D._links(row)))))
 
 AGAIN_DAYS = 3        # CARDS 5: an open matter that stops his videos or his money is said again once in this many days; nothing else is
 STOPS = ("recharge", "balance_empty", "balance_low", "google_cap", "money_stop", "risk_lock", "uploads_private", "google_signin_dead", "api_audit")      # ... beside every row whose reason is "stopped"
