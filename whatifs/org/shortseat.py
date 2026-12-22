@@ -287,7 +287,7 @@ def script_issues(sc, fmt, last=()):
         if pi: out.append("THE PAYOFF: " + "; ".join(pi) + f". Give a payoff of at most {S('SHORT_PAYOFF_WORDS_MAX', int)} words - the answer in the viewer's terms, with the number "
                           "when there is one, not the promise again - and payoff_at, the number of the sentence that says it (not the first)")
     long_ = picture_issues(sc, fmt)                                                                                      # RFT-1: form D
-    if long_: out.append("THE PICTURES: " + "; ".join(long_) + ". What is over is cut off the end of the order and never drawn. Say it in fewer words: what happens, his body and face, where the camera stands")
+    if long_: out.append("THE PICTURES: " + "; ".join(long_) + ". What is over is cut off the end of the order and never drawn. Say it in fewer words: what happens, his body and face; where the camera stands only in \"seen\"")
     from whatifs import shortab as AB
     out += AB.story_issues(sc, fmt)                                                                                      # JOB 3: a format of scenes
     tr = tells_report(sc)
@@ -296,14 +296,14 @@ def script_issues(sc, fmt, last=()):
 
 def picture_issues(sc, fmt):
     """RFT-1 (22 Dec 2026): the scenes whose picture words are longer than their order holds (looks.picture_most, the number the brief told), measured as they are
-    sent (shortab.scene_picture) - for the writer's rounds, never a hold: what is left at the end is cut and logged (looks.buyer). [] = none, or a form whose
+    sent, the camera's place behind them (shortab.shot_picture) - for the writer's rounds, never a hold: what is left at the end is cut and logged (looks.buyer). [] = none, or a form whose
     pictures are not ordered with the man's sentence. A slate's fixed first picture is left out: the code would put it back."""
     if not (FMT.SHORTS.get(str(fmt)) or {}).get("figure"): return []
     from whatifs import looks as LK, shortab as AB
     out = []; beats = AB.beats_of(sc); dress = str((beats[0] if beats else {}).get("clothes") or "")
     for i, b in enumerate(beats):
-        shot = dict(b, picture=AB.scene_picture(sc, b)); n, most = len(LK.plain(shot["picture"])), LK.picture_most(LK.shows_figure(shot), dress)
-        if n > most and not b.get("slate"): out.append(f"scene {i + 1} has {n} characters of picture (at most {most} characters)")
+        shot = dict(b, picture=AB.shot_picture(sc, b)); n, most = len(LK.plain(shot["picture"])), LK.picture_most(LK.shows_figure(shot), dress)
+        if n > most and not b.get("slate"): out.append(f"scene {i + 1} has {n} characters of picture and camera place (at most {most} characters)")
     return out
 
 VIEWS = ("close", "unseen", "eyes")      # PR14 step 3 (owner's item 606): close = an outside camera close on the thing; unseen = inside it or a cutaway; eyes = the viewer's own eyes

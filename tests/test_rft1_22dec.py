@@ -35,6 +35,7 @@ def test_the_offline_writer_gives_him_a_body_and_a_face_in_every_picture_of_him(
     for sc in (_script(), _script("D: your house just")):
         his = [b["picture"] for b in sc["beats"] if b.get("figure") is not False]; assert len(his) >= 6
         for p in his: assert "the man" in p and FACE.search(p), p
+        assert all(str(b.get("seen") or "").startswith("from ") and "seen from" not in b["picture"] for b in sc["beats"])      # and where the camera stands, in its own field
         for b in sc["beats"]: assert b in [x for x in sc["beats"] if x["picture"] in his] or not LK.PERSON.search(b["picture"]), b      # the others: nobody in them
 
 
@@ -43,7 +44,7 @@ def _long(n, start="the man falling past the {w} with his arms flung out, mouth 
     """Picture words of exactly `n` characters that name the offline Short's subject."""
     s = start.replace("{w}", "rain") + "grey roofs and bent road signs far below him " * 20; s = s[:n]; return s if s[-1] != " " else s[:-1] + "s"
 
-def _with(sc, i, picture, **kw): return dict(sc, beats=[dict(b, picture=picture, **kw) if k == i else b for k, b in enumerate(sc["beats"])])
+def _with(sc, i, picture, **kw): return dict(sc, beats=[dict(b, **{"picture": picture, "seen": "", **kw}) if k == i else b for k, b in enumerate(sc["beats"])])
 
 def _pictures(sc, fmt="D"): return [x for x in SEAT.script_issues(sc, fmt) if x.startswith("THE PICTURES:")]
 
@@ -70,13 +71,12 @@ def test_the_words_the_subject_is_put_before_count_too():
 def test_the_writer_is_told_the_number_his_script_is_asked_for(setting):
     def told(**kw): return int(re.search(r'"picture": "<= (\d+) characters', FMT.short_brief("D", "if_flip", **kw)).group(1))
     first = LK.picture_most(); assert told() == first == 235
-    d = FMT.short_brief("D", "if_flip"); assert "where the camera stands" in d.split("\nPICTURES.")[1].split("\nMOVE.")[0]
     row = next(r for r in SH.launch_slate() if r.get("clothes")); pin = SH.slate_fixed(dict(row, origin="slate", slate_id=row["id"]))
     assert told(fixed=pin) == LK.picture_most(clothes=row["clothes"]) < first                              # a Short with its own clothes has less room
     sc = _script(); sc["beats"][0].update(slate=row["id"], clothes=row["clothes"]); assert _pictures(_with(sc, 4, _long(first))) and not _pictures(_with(sc, 4, _long(told(fixed=pin))))
     setting("SHORT_LOOK", "A"); assert told() == LK.picture_most() > first; setting("SHORT_LOOK", "B")     # read from what the order holds, never typed
     setting("SHORT_FIRST_LIGHT", ""); assert told() == LK.picture_most() > first
-    for f in OTHERS: assert "where the camera stands" not in FMT.short_brief(f) and "characters, about" not in FMT.short_brief(f), f
+    for f in OTHERS: assert "where the camera stands" not in FMT.short_brief(f) and " characters" not in FMT.short_brief(f).rsplit('"picture"', 1)[1].split('", "')[0], f
 
 
 @pytest.mark.parametrize("figure, clothes", [(True, ""), (True, "a white space suit with ONE orange band"), (False, "")])
@@ -110,6 +110,77 @@ def test_what_is_cut_is_said_in_the_log_with_the_lost_words(monkeypatch):
     small = {"picture": "the man falling, arms flung out, mouth open, his tent and his bag and his lamp falling beside him, seen from slightly below", "figure": True}
     twice = SH.PICTURE_NOT_SHOWN.format(picture=small["picture"]); assert buy(small, twice) == [] and small["picture"] in sent[0]      # said twice, its first saying cut: nothing is lost
     got = buy(small, twice, light); assert len(got) == 1 and "over the subject" in got[0] and "slightly below" not in got[0], got      # ... and with the light words behind it, their end is
+
+
+# ------------------------------------------------------------------ 2b. ONE camera place in every order (the desk's reading, 22 Dec)
+WHERE = re.compile(r"\bseen (?:slightly |steeply )?(?:from|at|close|closer|far)\b|\bsteeply from above\b|\bone detail of it filling the frame\b", re.I)
+
+def _slate_script(row):
+    sc = _script(); SH._pin_slate(sc, SH.slate_fixed(dict(row, origin="slate", slate_id=row["id"])), "SHRFT2B", "the test's script"); return sc
+
+def _asked(sc, first=5.0):
+    """The shots whose pictures a whole plan orders, its first sentence `first` seconds long: from 4.5 s on it is cut in two pictures (shortab.OPEN_SCENE_S), from 6.5 s on in more."""
+    from tests.test_p1_open import _tl
+    with FMT.short_using("D"): return [s for s in SH.plan(sc, _tl([first] + [4.0] * (len(sc["beats"]) - 1)), "D")["shots"] if s.get("src") == "picture"]
+
+
+@pytest.mark.parametrize("first, pics, cut", [(3.3, 3, 1), (5.0, 3, 2), (3.6, 5, 2), (14.0, 5, 6)], ids=["short", "long", "five", "very_long"])
+def test_no_order_of_a_whole_plan_holds_two_camera_places(setting, monkeypatch, first, pics, cut):
+    """An opening scene that is cut in two pictures ordered its second as "..., seen from slightly below, seen closer and from another side"."""
+    from whatifs import governor as G
+    setting("SHORT_OPEN_PICS", str(pics)); monkeypatch.setattr(G, "d_clip_s", lambda now=None: 40.0); bad = []
+    for sc in [_script(), _script("D: your house just")] + [_slate_script(r) for r in SH.launch_slate()]:
+        asked = _asked(sc, first); assert sum(1 for s in asked if s["beat"] == 0) == cut, [s["start"] for s in asked[:4]]
+        bad += [(s["i"], s["picture"]) for s in asked if len(WHERE.findall(s["picture"])) > 1]
+    assert not bad, bad[:3]
+
+
+def test_a_scenes_own_place_stands_behind_its_first_picture_and_the_further_ones_get_theirs():
+    b = {"line": "x y z", "picture": "the man falling past the rain, mouth open", "seen": "from slightly below"}; sc = {"subject": "the rain", "beats": [b]}
+    assert AB.shot_picture(sc, b) == "the man falling past the rain, mouth open, seen from slightly below"
+    assert [AB.shot_picture(sc, b, n) for n in (1, 2, 3, 9)] == [b["picture"] + AB.MORE_SHOTS[n] for n in (1, 2, 3, 3)]
+    assert AB.shot_picture(sc, dict(b, seen="seen from slightly below.")) == AB.shot_picture(sc, b)           # however he writes it
+    twice = dict(b, picture=b["picture"] + ", seen from slightly below"); assert [AB.shot_picture(sc, twice, n) for n in (0, 1)] == [AB.shot_picture(sc, b, n) for n in (0, 1)]      # said in both fields: once
+    for none in ({}, {"seen": ""}, {"seen": None}, {"seen": 3}):                                              # a scene without it: ordered as before, never held
+        old = {k: v for k, v in b.items() if k != "seen"} | none; assert [AB.shot_picture(sc, old, n) for n in range(4)] == [b["picture"] + x for x in AB.MORE_SHOTS]
+        s2 = _script(); s2["beats"][4] = dict({k: v for k, v in s2["beats"][4].items() if k != "seen"}, **none); assert SH.valid(s2, "D") == [] and SEAT.script_issues(s2, "D") == []
+
+
+def test_a_slates_judged_picture_is_ordered_word_for_word_and_its_place_is_left_out_of_the_further_ones():
+    for r in SH.launch_slate():
+        sc = _slate_script(r); first, second = _asked(sc)[:2]
+        assert first["picture"] == r["first_picture"] and second["beat"] == 0, r["id"]                        # frame 1: the judged words, nothing behind them
+        for x in [x.strip() for x in str(r.get("seen") or "").split(";") if x.strip()]: assert r["first_picture"].count(x) == 1 and x not in second["picture"], (r["id"], x)
+        kept = second["picture"].removesuffix(AB.MORE_SHOTS[1]); words = r["first_picture"].replace(",", "").replace(":", "").split(); it = iter(words)
+        assert all(w in it for w in kept.replace(",", "").replace(":", "").split()), (r["id"], kept)          # nothing new, nothing moved: only words left out
+    assert [bool(r.get("seen")) for r in SH.launch_slate()] == [True, False, True, False, True]
+
+
+def test_the_writers_place_never_reaches_a_slates_first_picture_nor_is_it_lost_in_a_rewrite():
+    row = SH.launch_slate()[1]; sc = _script(); sc["beats"][0]["seen"] = "from far away"; SH._pin_slate(sc, SH.slate_fixed(dict(row, origin="slate", slate_id=row["id"])), "SHRFT2B", "x")
+    assert _asked(sc)[0]["picture"] == row["first_picture"] and "far away" not in _asked(sc)[1]["picture"]
+    fx = _script(); fx["beats"][0]["seen"] = "from far away"; assert "far away" not in _asked(SH._carried(sc, fx))[1]["picture"]
+    old = _script(); new = _script(); [b.pop("seen") for b in new["beats"]]; assert [b.get("seen") for b in SH._carried(old, new)["beats"]] == [b["seen"] for b in old["beats"]]      # by its picture, as the move
+    new["beats"][3]["picture"] = "the man under a wholly new rain, eyes wide"; assert not SH._carried(old, new)["beats"][3].get("seen")
+
+
+def test_the_place_is_counted_with_the_picture_and_the_writer_has_a_field_for_it():
+    d = FMT.short_brief("D", "if_flip"); pics = d.split("\nPICTURES.")[1].split("\nMOVE.")[0]; j = d.rsplit("JSON only:", 1)[1]
+    assert '"seen": "where the camera stands' in j and '"seen"' in pics and "End every picture on" not in d
+    sc = _script(); most = LK.picture_most(); b = dict(sc["beats"][4], picture=_long(most - len(", seen from slightly below")), seen="from slightly below")
+    assert len(AB.shot_picture(sc, b)) == most and not _pictures(_with(sc, 4, b["picture"], seen=b["seen"])) and _pictures(_with(sc, 4, b["picture"] + "s", seen=b["seen"]))
+    r = next(r for r in SH.launch_slate() if r.get("seen")); t = FMT.short_brief("D", "if_flip", fixed=SH.slate_fixed(dict(r, origin="slate", slate_id=r["id"]))); assert 'it takes no "seen"' in t
+
+
+def test_the_place_is_no_reason_to_think_a_picture_explains_its_line():
+    """No check looser: the words of the camera's place are the code's, not what the picture shows (shortab.explains)."""
+    sc = _script(); sc["beats"][4].update(line="Everything below you is gone now.", picture="the man gripping a fence, teeth clenched, in the rain", seen="from slightly below")
+    s = next(s for s in _asked(sc) if s["beat"] == 4); assert s["picture"].endswith("seen from slightly below") and not AB.explains(s)
+
+
+def test_a_place_that_names_him_makes_the_picture_one_of_him_in_the_plan_too():
+    sc = _script(); i = next(i for i, b in enumerate(sc["beats"]) if b.get("figure") is False); sc["beats"][i]["seen"] = "from over his shoulder"
+    s = next(s for s in _asked(sc) if s["beat"] == i); assert s["figure"] is LK.shows_figure(s) is True      # the plan (its price) and the buyer say the same
 
 
 # ------------------------------------------------------------------ 3. the seconds of the first sentence, before a voice is bought
