@@ -912,7 +912,7 @@ def morning(now=None, fuel=False):
     except Exception as e: g_left = g_days = None; log(f"finance: the Gemini line could not read the credit: {scrub(e)[:100]}", "WARN")
     if D.google_word(g_left, g_days) in ("LOW", "EMPTY"):              # MONEY SCREEN C2: the page's own word
         why = f"under ${S('GEMINI_LOW_USD', float):.2f}" if g_left < S("GEMINI_LOW_USD", float) else f"enough for about {g_days:.0f} days"
-        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then add the amount to the GEMINI_FUNDED_USD cell."
+        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then tap I have recharged on your dashboard and {D.FUND_WORDS.format(whose='its')} ({D.google_rupees()})."
         NT.send("advice", g, tier="week", dedupe_key=f"gemini_low|{iw[0]}-W{iw[1]:02d}"); told.append(g)
     for e in expiring(now):
         NT.send("credit_expiry", e["text"], tier="week", dedupe_key=e["dedupe_key"]); told.append(e["text"])

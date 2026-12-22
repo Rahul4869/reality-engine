@@ -368,3 +368,16 @@ def test_every_figure_of_the_parts_stays_on_one_line(his, tmp_path, monkeypatch,
     AI.card(); page = _page(None, tmp_path, "line", monkeypatch, setting)[1]["money"]; card = page[page.index('id="allin"'):]; card = card[:card.index("Balances</p>")]
     figures = re.findall(r'<b class="num"[^>]*>', card); assert len(figures) == 5 and all("white-space:nowrap" in f for f in figures), figures
     big = re.findall(r'<div class="big"[^>]*>', page); assert big and all("white-space:nowrap" in f for f in big), big      # seen at 390 px: "Rs 2,29 / 3"
+
+
+def test_the_recharge_box_also_sets_the_count_straight_and_says_how_googles_rupees_are_typed(his, tmp_path, monkeypatch, setting):
+    from whatifs import dash as DS
+    from whatifs.org import finance as FIN
+    _google(his, 2.2, 0.5); b = _bals(); assert DS.google_rupees() == "Google's rupees divided by 92"
+    assert b["google"]["hint"] == "Right without a recharge too: it sets the count straight. In US dollars: Google's rupees divided by 92." and "divided" not in b["fal"]["hint"] and not b["github"]["hint"]
+    assert DS.route("FUNDED|google|3.05")[0] and _bals()["google"]["v"] == 3.05                                                                    # set to what he read, never added
+    setting("RECHARGE_ADVICE_ON", "TRUE"); FIN.morning(his["now"]); said = next(r["text"] for r in _acts("advice") if str(r["text"]).startswith("Gemini: about $"))
+    assert "type the balance its own page shows now, in US dollars (Google's rupees divided by 92)." in said and "_USD" not in said, said          # it told him to ADD the amount to a cell
+    snap, page = _page(None, tmp_path, "tax", monkeypatch, setting)
+    assert "USD 3.05 left; rupees with tax" in page["money"] and "own list of costs, with tax." in page["money"]
+    assert "${b.hint ? `" in open("mission_control/mission_control.html", encoding="utf-8").read()                                                # shown under the box when he opens it

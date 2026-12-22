@@ -1207,6 +1207,10 @@ def balance_word(v, days, low=False):
     if v is None: return "UNTRACKED"
     return "EMPTY" if v <= 0 else "LOW" if low or (days is not None and int(days) <= S("REFILL_WARN_DAYS", int)) else "OK"
 
+def google_rupees():
+    """MONEY SCREEN C5: Google's page shows him rupees before the card's fee and tax, USD_INR holds both (core.py: 92.2 became 117): what he divides them by."""
+    return f"Google's rupees divided by {(S('USD_INR', float) or 117.0) * 92.2 / 117.0:.0f}"
+
 def google_word(left, days): return balance_word(left, days, left is not None and left < S("GEMINI_LOW_USD", float))
 
 def _balance_rows():
@@ -1216,7 +1220,8 @@ def _balance_rows():
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
-                "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note}
+                "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note,
+                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "")}
     ours = lambda k: f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
     out = []
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
