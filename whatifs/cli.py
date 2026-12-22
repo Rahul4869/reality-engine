@@ -22,6 +22,9 @@ def research_round():
     due (paid, inside the R&D cap; an owner question makes it P0), then the Review Board whenever a research memo waits. A failure here is recorded
     by the department runner and never stops the learning job."""
     from whatifs.org import runner as ORG, rnd as RND, board as BRD
+    from whatifs import smallwatch as SWT
+    try: SWT.purge()                                                            # III.E.4: other channels' figures go at 21 days - first, paused or not, whatever SMALL_WATCH_ON says
+    except Exception as e: log(f"the 21-day purge of other channels' figures failed: {e}", "WARN")
     try: ORG.work("D2", "daily", "", RND.daily)
     except Exception as x: log(f"R&D daily run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:

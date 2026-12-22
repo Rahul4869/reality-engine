@@ -56,7 +56,7 @@ def premise_evidence(row):
     return best
 
 def demand_data_exists():
-    return len([r for r in store().rows("Demand_Signals") if r.get("multiple")]) >= S("IDEA_MIN_SIGNALS", int)
+    return len(store().rows("Demand_Signals")) >= S("IDEA_MIN_SIGNALS", int)      # rows, not their multiple: the 21-day purge empties that (III.E.4), the outlier was still collected
 
 # ---------------------------------------------------------------- script measures
 def script_seconds(text):
