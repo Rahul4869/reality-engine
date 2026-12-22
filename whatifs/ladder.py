@@ -424,7 +424,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "body": {"window": "breakout", "video": str(key)[:60], "metrics": {"views": int(views), "usual": int(base or 0), "multiple": mult, "mark_h": int(mark)},
                                 "changes": [f"one follow-up Short is due by {iso(due)}"]},
                        "dedupe_key": f"ladder|winner|{key}",
-                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
+                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"Snapshots:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT, push as PU
