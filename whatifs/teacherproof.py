@@ -129,7 +129,7 @@ def exam_verdict(trusted):
 def exam(now=None):
     """THE EXAM: FILMS of our own finished Shorts, each watched twice as a breakout is (the same words, seconds and pictures a second; sent inside the request, never uploaded), graded
     against what is kept of them. Every watch is filed (tab Teach, kind exam) as it is paid. One row on Feature_Ledger: pass, fail, void (films or answers are missing: start it again) or
-    stopped (EXAM_INR, the AI cap, the clock). It switches nothing on: the line to paste into teacher.TRUSTED is said in the log."""
+    stopped (EXAM_INR, the AI cap, the clock). It switches nothing on: after a pass, and only then, the log says the line to paste into teacher.TRUSTED."""
     now = now or now_utc(); have = _exam_rows(); work = tempfile.mkdtemp(prefix="teacher_exam_"); stop = ""; made = 0
     try:
         with T.till(EXAM, EXAM_INR):
@@ -150,7 +150,7 @@ def exam(now=None):
             if stop: return _done(EXAM, "stopped", stop + f" ({2 * FILMS - gone} of {2 * FILMS} watches are on file; a new start goes on from there)", rupees=rupees)
             if gone: return _done(EXAM, "void", f"{gone} watch{'es' if gone > 1 else ''} gave no answer: start it again, the others are on file", rupees=rupees)
             ok, alone = graded(got); st, why = exam_verdict(ok); row = _done(EXAM, st, why, trusted=ok, alone=alone, rupees=rupees)
-            log("the teacher's exam: the line to paste into whatifs/teacher.py: TRUSTED = (" + ", ".join(f'"{q}"' for q in ok) + ("," if len(ok) == 1 else "") + ")"); return row
+            if st == "pass": log("the teacher's exam: the line to paste into whatifs/teacher.py: TRUSTED = (" + ", ".join(f'"{q}"' for q in ok) + ("," if len(ok) == 1 else "") + ")"); return row
     finally: shutil.rmtree(work, ignore_errors=True)
 
 

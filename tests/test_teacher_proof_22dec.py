@@ -49,6 +49,7 @@ def _off(**kw): return dict(SEEN, **kw)
 def test_planted_wrong_answers_fail_a_question(ours):
     ours["ans"] = {"SHX1": _off(w3=SEEN["w3"] + 2), "SHX2": _off(w3=SEEN["w3"] + 2), "SHX3": _off(c4=SEEN["c4"] + 5), "SHX4": _off(e2=SEEN["e2"] + 1)}
     row = P.exam(NOW); e = ev(row); assert row["status"] == "fail" and "w3" not in e["trusted"] and {"c4", "e2"} <= set(e["trusted"]) and "w3" in e["why"]          # wrong on 2 of 8 fails; on 1 it stays; one second off is right
+    assert "TRUSTED = (" not in "\n".join(ours["said"])                                                          # a failed exam hands nobody a line to paste
 
 
 def test_an_answer_that_changes_between_the_two_watches_is_not_trusted(ours):
