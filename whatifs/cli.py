@@ -28,7 +28,9 @@ def research_round():
     try: ORG.work("D2", "daily", "", RND.daily)
     except Exception as x: log(f"R&D daily run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
-        if RND.deep_due(): ORG.run("D2", "weekly", RND.deep, budget="org", urgency="P0" if RND.p0_waiting() else "P1")
+        from whatifs import machine_time as MT; ok, why = MT.room("research")      # BATTLE A5: at USD 10 of the 12 the weekly research waits - never so long that a video would be held for it
+        if not ok and not RND.round_overdue(): log("R&D weekly research waits: " + why)
+        elif RND.deep_due(): ORG.run("D2", "weekly", RND.deep, budget="org", urgency="P0" if RND.p0_waiting() else "P1")
     except ORG.CapReached as x: log(f"R&D weekly research waits: {x}", "WARN")
     except Exception as x: log(f"R&D weekly research failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     from whatifs import observatory as OBS                                      # v12 V5 step 6: after the weekly block, before the Board's
@@ -212,11 +214,15 @@ def main():
         elif cmd == "release1":                                         # the long video's release step (v12 V2c-b2b: one step - no cut-down reels follow)
             from whatifs.manage import release; release(sys.argv[2], cmd)
         elif cmd == "trends":
+            from whatifs import machine_time as MT; why = MT.held_run("trends", 1)      # BATTLE A5: at USD 10 of the 12 it waits, one week at most
+            if why: log("the trend scout waits: " + why); flush_log(); return
             from whatifs.manage import trend_scout, m_trends; from whatifs.org import runner as ORG10; ORG10.work("D2", "trends", "", lambda b: trend_scout(), measure=m_trends)
         elif cmd == "learn":
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
             from whatifs import core as _core
+            from whatifs import machine_time as MT; why = MT.held_run("learn", 2)      # BATTLE A5: at USD 10 of the 12 it waits, two days in a row at most
+            if why: log("the learning run waits: " + why); flush_log(); return
             try: _core.store().hold((), _core.TICK_READ_KEEP_S)         # BATTLE A1: a tab read once is reused for a minute, as in the clock (this run asked Google for the same tabs again every ten seconds, at 50 reads a minute); its own writes still forget their tab
             except Exception as x: log(f"the learning run's reads are not kept: {x}", "WARN")
             research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council

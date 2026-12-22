@@ -997,6 +997,10 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
         _note_call("claude", fam, mid, usd)      # CR-2C F3: last_call() names the model that answered a batch too (the audit's K2 reads it)
         return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
+    from whatifs import machine_time as MT                                    # BATTLE A3: on a paid machine a wait is worth no more than what it saves
+    save = claude_usd(fam, {"input_tokens": len(str(system) + str(prompt)) // 4, "output_tokens": max_tokens // 2})[0] * (1 - S("PRICE_BATCH_DISCOUNT", float)); most = MT.wait_most_min(save)
+    if most is not None and most < MT.WAIT_LEAST_MIN:
+        return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     try:
         body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
         from whatifs import drift as DR
@@ -1004,6 +1008,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
         bid = r.json()["id"]; t0 = time.time(); end_ = t0 + float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60
+        if most is not None: end_ = min(end_, t0 + most * 60)
         if PREPROD["on"] and PREPROD["deadline"]: end_ = min(end_, PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S)      # LONG L4 (G1, B4): never past the job's own guard - the close (and the direct call, the save) fit before it
         while time.time() < end_:
             time.sleep(max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())))

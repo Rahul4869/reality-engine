@@ -42,7 +42,7 @@ def test_the_nearly_used_alarm_names_the_limit_it_rests_on(monkeypatch, setting)
     setting("MACHINE_LIMIT_USD", "33"); _plant(setting, T25, 32.0); assert "2026-12:base" in MT.watch(T25)
     base = [h for s, h in got if s == "Machine time is nearly used"]
     assert len(base) == 1 and "counts with USD 33" in base[0] and "cannot read GitHub's budget" in base[0], base
-    assert "every job stops on about 29 Dec" in base[0], base                                       # 1.00 / 0.25 = 4 days from the 25th, as before
+    assert "every job stops on about 30 Dec" in base[0], base                                       # 1.00 / 0.19 = 5 days from the 25th (MOVED BY BATTLE A4: the quiet day is counted anew)
 
 def test_a_told_raise_withdraws_the_nearly_used_alarm(monkeypatch, setting):
     _mails(monkeypatch, setting); monkeypatch.setattr(DS, "now_utc", lambda: T25)

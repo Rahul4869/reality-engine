@@ -1,6 +1,6 @@
 """Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math, datetime as dt
+import json, math, os, datetime as dt
 from whatifs.core import S, set_setting, env, log, now_utc, iso, parse_iso, FAKE, scrub
 
 API = "https://api.github.com"
@@ -9,7 +9,7 @@ CAP = 30               # job-list calls in one pass at most; the rest waits for 
 FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
-WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
+WORDS = {"produce": "The next long video", "build": "A change you ordered", "repair": "A code repair"}
 RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
           "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
 OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
@@ -257,10 +257,49 @@ def shown(now=None):
                 line=f"Machine time (GitHub): USD {used:.2f} of {r['limit']:.2f} used this month. The clock and your taps need about USD {r['reserve']:.2f} more until {_day(r['renew'])}.",
                 src=f"GitHub's own bill, read {_when(c['at'])}" + (", and the days counted since" if c["since"] else ""))
 
+SPARE = ("learn", "trends", "research", "repair_small")      # BATTLE A5: what waits first when little of the month's machine time is left
+
+def _spare(now=None):
+    """BATTLE A5: why the jobs of SPARE wait now, or "": the code is private and no more than MACHINE_HOLD_LEFT_USD of the USD 12 his plan includes is left (at 10 of the
+    12) - past the 12 too, whatever budget he gave GitHub: then the minutes are his own money. An old or half-made count holds nothing."""
+    keep = S("MACHINE_HOLD_LEFT_USD", float); r = reading(now); used = r["used"] + r["live"]
+    if keep <= 0 or not r["fresh"] or used < INCLUDED - keep or repo_public() is True: return ""
+    return f"USD {used:.2f} of the {INCLUDED:g} of machine time GitHub includes a month is used: the Shorts and the clock come first until {_day(r['renew'])}"
+
+def held_run(kind, most):
+    """BATTLE A5: why this scheduled run of `kind` waits, or "" (it runs). At most `most` runs in a row wait (cell MACHINE_HELD_RUNS), so the keys, backups and rules
+    the learning run keeps never wait longer; a run he started by hand always runs. No card: he has nothing to do."""
+    why = room(kind)[1] if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else ""
+    try: n = json.loads(S("MACHINE_HELD_RUNS") or "{}")
+    except ValueError: n = {}
+    n = n if isinstance(n, dict) else {}; was = int(n.get(kind) or 0)
+    if why and was >= most: log(f"{kind}: held {was} time(s) in a row for machine time - it runs now all the same"); why = ""
+    if why or was: n[kind] = was + 1 if why else 0; set_setting("MACHINE_HELD_RUNS", json.dumps(n, sort_keys=True))
+    return why
+
+WAIT_LEAST_MIN = 2.0      # BATTLE A3: a wait worth less than this is not begun: no batch was ever back sooner
+
+def wait_most_min(save_usd):
+    """BATTLE A3: the minutes a job may wait for an answer that saves `save_usd`: None = as long as its own cell says (free or unread code, or no machine of GitHub's), else
+    the minutes that cost half of the saving on this machine - the other half stays saved, and a wait that ends without an answer has cost no more than it could have won."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or repo_public() is not False: return None
+    return max(0.0, float(save_usd)) / 2 / _pairs("MACHINE_RATES")["slim" if (os.cpu_count() or 2) == 1 else "std"]
+
+def plan(shorts, longs, repairs, days=31):
+    """BATTLE A4: a private month in USD, part by part, from the counted minutes in MACHINE_EST_USD: the clock on quiet days and on days with a Short or a long video, the
+    learning run, the daily and weekly looks, his taps, the Shorts, the long videos, and the repairs with their tests. allin.GH_MOST is set from it (a test holds the two together)."""
+    e = _pairs("MACHINE_EST_USD"); live = min(days, shorts + 2 * longs)
+    parts = {"clock": days * e["clock_day"] + live * e["live_day"], "learning": days * e["learn_day"], "looks": days * e["looks_day"], "taps": days * e["taps_day"],
+             "shorts": shorts * e["short"], "long": longs * e["produce"], "repairs": repairs * (e["build"] + e["checks"])}
+    return {"parts": {k: round(v, 2) for k, v in parts.items()}, "usd": round(sum(parts.values()), 2)}
+
 def room(kind, now=None):
-    """(ok, why) before a big job starts - kind produce | short | build | repair. Open whenever the count is not fresh (no count, an old one, one still
+    """(ok, why) before a big job starts - kind produce | build | repair | one of SPARE. Open whenever the count is not fresh (no count, an old one, one still
     catching up) or more is used than the limit (GitHub then plainly does not block); shut only when what is left cannot carry the job AND keep the
-    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held."""
+    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps, releases and (BATTLE A5) a Short are never held; the jobs of
+    SPARE wait first."""
+    if kind == "short": return True, ""
+    if kind in SPARE: why = _spare(now); return not why, why
     r = reading(now)
     if not r["fresh"] or r["used"] > r["limit"] + 0.5: return True, ""
     need = r["need"]["build" if kind == "repair" else kind]; keep = r["reserve"] + (r["prod_left"] if kind == "build" else 0.0)
@@ -270,7 +309,7 @@ def room(kind, now=None):
 
 def held(kind, why, keep=None):
     """A job held for machine time: an order of his (`keep`) is kept in MACHINE_HELD_BUILDS (newest 5) for the tick to start when room is back; he is
-    told once a month a kind - a long video or a Short first by the alarm (e-mail, WhatsApp and dashboard at once). Never raises."""
+    told once a month a kind - a long video first by the alarm (e-mail, WhatsApp and dashboard at once). Never raises."""
     try:
         now = now_utc(); m = now.strftime("%Y-%m")
         if keep is not None:
@@ -282,10 +321,10 @@ def held(kind, why, keep=None):
         if tag in sent: return
         from whatifs import notify as NT
         words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
-        again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
+        again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind == "produce" or keep is not None
                  else f"It is asked for again by itself once there is room, on {renew} at the latest.")
         html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY + TAPS
-        if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
+        if kind == "produce": NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
         NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
         set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
     except Exception as x: log(f"machine time: a hold was not told ({scrub(x)[:160]}); it is told at the next hold", "WARN")
@@ -310,7 +349,7 @@ def watch(now=None):
         return new
     html = f"<p>{r['line']}</p>"
     for p in sorted(int(x) for x in str(S("MACHINE_WARN_PCTS") or "").split(",") if x.strip().isdigit()):
-        if r["used"] >= r["limit"] * p / 100:
+        if r["used"] >= r["limit"] * p / 100 and (r["wall"] or r["left"] < r["reserve"]):      # BATTLE A5: a card only when he must act - the month will not last by itself
             tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
     if r["wall"]:
         tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY + TAPS, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))

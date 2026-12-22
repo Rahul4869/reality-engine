@@ -12,8 +12,8 @@ from tools import tree_seen as TS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINCE = dt.datetime(2026, 12, 5, 3, 39, 36, tzinfo=dt.timezone.utc)          # the shipped MACHINE_COUNT_FROM: the repo went private
 NOW = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
-T20 = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)                # 12 days left (20 to 31 December): the clock keeps 12 x 0.25 + 0.30 = 3.30
-T25 = dt.datetime(2026, 12, 25, 12, 0, tzinfo=dt.timezone.utc)                # 7 days left: the clock keeps 7 x 0.25 + 0.30 = 2.05
+T20 = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)                # 12 days left (20 to 31 December): the clock keeps 12 x 0.19 + 0.30 = 2.58 (MOVED BY BATTLE A4: the measured base_day)
+T25 = dt.datetime(2026, 12, 25, 12, 0, tzinfo=dt.timezone.utc)                # 7 days left: the clock keeps 7 x 0.19 + 0.30 = 1.63
 
 
 def _wf(name): return yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8"))
@@ -71,12 +71,12 @@ def test_t2_a_finished_run_is_counted_once_and_a_running_one_is_kept_apart(monke
     calls = _github(monkeypatch, setting); jobs_calls = lambda: [p for p in calls if p.endswith("/jobs")]
     st = MT.count(NOW)
     assert jobs_calls() == ["/actions/runs/101/jobs", "/actions/runs/103/jobs"]                     # the skipped run made no job call
-    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
+    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0} and st["live"] == pytest.approx(1.40) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.40, not in usd
     del calls[:]; st2 = MT.count(NOW + dt.timedelta(minutes=30))
     assert jobs_calls() == ["/actions/runs/103/jobs"] and st2["usd"] == st["usd"], st2                # counted once over two passes; the running one is asked again
     assert st2["day"] == "2026-12-10" and set(st2["done"]) == {"101:1", "102:1"} and st2["behind"] is False
     r = MT.reading(NOW + dt.timedelta(minutes=30))
-    assert r["fresh"] and r["used"] == pytest.approx(0.602) and r["live"] == pytest.approx(1.59) and r["left"] == pytest.approx(12 - 0.602 - 1.59)
+    assert r["fresh"] and r["used"] == pytest.approx(0.602) and r["live"] == pytest.approx(1.40) and r["left"] == pytest.approx(12 - 0.602 - 1.40)
 
 def test_t2_the_cap_stops_a_pass_and_a_new_month_starts_again(monkeypatch, setting):
     calls = _github(monkeypatch, setting); monkeypatch.setattr(MT, "CAP", 1)
@@ -99,15 +99,15 @@ def test_t3_room_is_open_unless_a_fresh_whole_count_says_the_month_cannot_carry_
     _plant(setting, T20, 8.0, at_h=4); assert MT.room("produce", T20) == (True, "")                # a count older than 3 hours
     _plant(setting, T20, 8.0, behind=True); assert MT.room("produce", T20) == (True, "")           # a count still catching up
     _plant(setting, T20, 12.6); assert MT.room("produce", T20) == (True, "")                       # past the limit + 0.5: GitHub does not block, nothing is held
-    _plant(setting, T20, 8.0)                                                                      # 4.00 left; 1.44 for a long video; the clock keeps 12 x 0.25 + 0.30
+    _plant(setting, T20, 8.0)                                                                      # 4.00 left; 1.44 for a long video; the clock keeps 12 x 0.19 + 0.30
     ok, why = MT.room("produce", T20)
-    assert ok is False and why == "USD 4.00 of machine time is left this month; this needs about USD 1.44 and the clock needs USD 3.30 until 1 Jan", why
-    assert MT.room("short", T20) == (True, "")                                                      # a Short (USD 0.12) still fits
-    assert MT.reading(T20)["line"] == "Machine time (GitHub): USD 8.00 of 12.00 used this month. The clock and your taps need about USD 3.30 more until 1 Jan."
-    _plant(setting, T20, 6.0)
-    assert MT.room("produce", T20)[0] is True and MT.room("repair", T20)[0] is True                # 6.00 - (0.54 + 1.59) = 3.87 >= 3.30
+    assert ok is False and why == "USD 4.00 of machine time is left this month; this needs about USD 1.44 and the clock needs USD 2.58 until 1 Jan", why
+    assert MT.room("short", T20) == (True, "")                                                      # a Short is never held (BATTLE A5)
+    assert MT.reading(T20)["line"] == "Machine time (GitHub): USD 8.00 of 12.00 used this month. The clock and your taps need about USD 2.58 more until 1 Jan."
+    _plant(setting, T20, 6.2)
+    assert MT.room("produce", T20)[0] is True and MT.room("repair", T20)[0] is True                # 5.80 - (0.30 + 1.40) = 4.10 >= 2.58
     ok, why = MT.room("build", T20)
-    assert ok is False and "the clock and this month's videos need USD 6.47" in why, why           # a change also leaves the month's videos their share: 12/31 x 8.2
+    assert ok is False and "the clock and this month's videos need USD 4.21" in why, why           # a change also leaves the month's videos their share: 12/31 x 4.2
 
 
 # ------------------------------------------------------------------ T4: the gates
@@ -123,14 +123,12 @@ def test_t4_a_long_video_is_held_with_one_alarm_a_month(monkeypatch, setting):
     monkeypatch.setattr(MG, "next_slots", reached)
     with pytest.raises(RuntimeError, match="the slots were read"): MG._produce_slot([])            # with room the gate lets it through
 
-def test_t4_no_short_is_started_while_the_month_is_shut(monkeypatch, setting):
+def test_t4_a_short_is_started_even_while_the_month_is_shut(monkeypatch, setting):
     from whatifs import manage as MG, shorts2 as SH2, builds as BLD
     _screens(monkeypatch, setting); went = []
     monkeypatch.setattr(SH2, "due", lambda *a, **k: True); monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": went.append((wf, inputs)) or True)
-    _shut(setting); MG.tick()
-    assert ("special.yml", {"kind": "short"}) not in went and [r for r in _rows("machine_time") if "|held|short" in r["dedupe_key"]], went
-    _open(setting); MG.tick()
-    assert ("special.yml", {"kind": "short"}) in went
+    _shut(setting); MG.tick()                                                                      # MOVED BY BATTLE A5 (the owner's order, 22 Dec): learning, trends, research and small repairs wait first, a Short never
+    assert ("special.yml", {"kind": "short"}) in went and not [r for r in _rows("machine_time") if "|held|short" in r["dedupe_key"]], went
 
 def test_t4_an_order_of_his_waits_and_starts_when_room_is_back(monkeypatch, setting):
     from whatifs import builds as BLD
@@ -149,13 +147,15 @@ def test_t4_an_order_of_his_waits_and_starts_when_room_is_back(monkeypatch, sett
 # ------------------------------------------------------------------ T5: the warnings and his two taps
 def test_t5_each_message_once_a_month_and_his_two_taps(monkeypatch, setting):
     _screens(monkeypatch, setting)
-    _plant(setting, T25, 9.5)                                                                      # 79% of 12; 2.50 left, the clock needs 2.05
-    assert MT.watch(T25) == ["2026-12:50", "2026-12:75"] and MT.watch(T25) == []
+    _plant(setting, T25, 9.5)                                                                      # 79% of 12; 2.50 left, the clock needs 1.63: the month lasts, so he is told nothing (BATTLE A5)
+    assert MT.watch(T25) == [] and _rows() == []
+    _plant(setting, T25, 10.5)                                                                     # 1.50 left while the clock needs 1.63
+    assert MT.watch(T25) == ["2026-12:50", "2026-12:75", "2026-12:base"] and MT.watch(T25) == []
     assert [r["dedupe_key"] for r in _rows("machine_time")] == ["machine_time|2026-12|50", "machine_time|2026-12|75"]
-    _plant(setting, T25, 11.0)                                                                     # 92%; 1.00 left while the clock needs 2.05
-    assert MT.watch(T25) == ["2026-12:90", "2026-12:base"] and MT.watch(T25) == []
+    _plant(setting, T25, 11.0)                                                                     # 92%
+    assert MT.watch(T25) == ["2026-12:90"] and MT.watch(T25) == []
     base = [r for r in _rows("pipeline_stop") if r["dedupe_key"] == "pipeline_stop|machine_base|2026-12"]
-    assert len(base) == 1 and "every job stops on about 29 Dec" in base[0]["text"], base           # 1.00 / 0.25 = 4 days from the 25th
+    assert len(base) == 1 and "every job stops on about 31 Dec" in base[0]["text"], base           # 1.50 / 0.19 = 7 days from the 25th
     assert all(r["kind"] in NT.KINDS for r in _rows()) and NT.klass("machine_time") == NT.INFORM and NT.group("machine_time") == "money"
     row = _rows("machine_time")[0]
     assert NT.answer(row["id"], "RAISE5") == "The pipeline now counts with USD 17 a month." and core.S("MACHINE_LIMIT_USD") == "17"
@@ -187,7 +187,7 @@ def test_t6_the_workflows():
     assert len(ag["steps"]) == 3 and all(s.get("if") == MAIN_ONLY for s in ag["steps"]) and "secrets." not in json.dumps(ag)
     assert ag["outputs"] == {"seen": "${{ steps.seen.outputs.seen }}"} and ag["steps"][-1]["run"] == "python tools/tree_seen.py || true"
     g = ck["jobs"]["guard_and_rehearsal"]
-    assert g["needs"] == "already_green" and g["if"] == "${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}"
+    assert g["needs"] == ["already_green", "touched_first"] and g["if"] == "${{ !cancelled() && needs.already_green.outputs.seen != 'yes' && needs.touched_first.result != 'failure' }}"      # BATTLE A2 (a pin moved BY DESIGN): behind the first look at what the change touches
     reh = [s for s in g["steps"] if s.get("name") == "Free rehearsal (fake AI, fake images, full pipeline)"]
     assert len(reh) == 1 and reh[0].get("if") == "matrix.shard == 1"                                 # one rehearsal a run, in part 1
     for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),

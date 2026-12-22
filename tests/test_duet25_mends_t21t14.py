@@ -115,10 +115,10 @@ def test_a_told_raise_leaves_the_held_alarm_and_the_pace_card_open(monkeypatch, 
     _screens(monkeypatch, setting, T20)
     day = {"base": 0.3, "prod": 0.5, "test": 0.2}
     _plant(setting, T20, 5.0, {"2026-12-17": day, "2026-12-18": day, "2026-12-19": day}); assert MT.watch(T20) == ["2026-12:pace"]      # 7.00 left at 1.00 a day: 27 Dec
-    MT.held("short", "USD 0.50 of machine time is left this month")
-    assert _key("pipeline_stop|machine|2026-12")[0]["status"] == "OPEN" and _key("machine_time|2026-12|held|short")[0]["status"] == "OPEN"
+    MT.held("produce", "USD 0.50 of machine time is left this month")      # MOVED BY BATTLE A5: a Short is never held for machine time; the long video still is
+    assert _key("pipeline_stop|machine|2026-12")[0]["status"] == "OPEN" and _key("machine_time|2026-12|held|produce")[0]["status"] == "OPEN"
     assert DS.funded("github", "8")[0] and core.S("MACHINE_LIMIT_USD", float) == 20.0                  # 15.00 left at 1.00 a day: past 1 Jan
-    assert MT.reading(T20)["wall"] is None and MT.room("short", T20)[0]                                # nothing runs out, the Short has room
+    assert MT.reading(T20)["wall"] is None and MT.room("produce", T20)[0]                              # nothing runs out, the long video has room
     MT.watch(T20)
-    still = {k: _key(k)[0]["status"] for k in ("pipeline_stop|machine|2026-12", "machine_time|2026-12|held|short", "machine_time|2026-12|pace")}
+    still = {k: _key(k)[0]["status"] for k in ("pipeline_stop|machine|2026-12", "machine_time|2026-12|held|produce", "machine_time|2026-12|pace")}
     assert still == {k: "ANSWERED" for k in still} and MT.reading(T20)["tag"] != "Held", (still, MT.reading(T20)["tag"])

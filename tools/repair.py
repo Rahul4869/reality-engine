@@ -118,6 +118,12 @@ def _paused():
         return "the pipeline is paused, so no repair is paid for now; if the fault is still there after your Resume, it is repaired then" if manage.paused() else ""
     except Exception as e: print("the pause was not read:", str(e)[:120]); return "it could not be read whether the pipeline is paused, so no repair is paid for now"
 
+STOPS_NOTHING = ("Learning Loop", "Trend Scout", "Monthly Brief", "Keep Alive")      # BATTLE A5: jobs whose failure stops no Short, no long video and no tap of his
+
+def _what():
+    """The kind of repair machine_time.room is asked for: one that stops nothing waits first when the month's machine time is nearly used."""
+    return "repair_small" if os.environ.get("WF_NAME", "") in STOPS_NOTHING else "repair"
+
 def _red_before():
     """desk I1: was the run of the same job before this one red too? Unread = no."""
     try:
@@ -153,9 +159,13 @@ def main():
     held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
     if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
     src = open(rel).read()
-    try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
+    what = _what()
+    try: ok_m, why_m = (lambda a: a if not a[0] else MT.room("repair"))(MT.room(what))          # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
-    if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
+    if not ok_m:
+        print("no machine time for a repair this month:", why_m)
+        if what == "repair": MT.held("repair", why_m)                                           # BATTLE A5: a fault that stops nothing waits without a card - its next failure asks again
+        return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
         from whatifs.builds import request_build
         spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "

@@ -39,8 +39,8 @@ def test_the_one_tap_sets_the_floor_and_the_cover_while_the_lane_is_open(cred):
     assert {k for k in set(before) | set(after) if before.get(k) != after.get(k)} == set(SIX) | {"MONTH_CAP_OVERRIDES", "BUDGET_ALL_TAP_AT"} | set(CREDIT)
     assert after["CREDIT_FLOOR_INR"] == "990" and after["MONTH_CAP_OVERRIDES"] == "2026-12=15203"
     assert G.cap_inr() == 15203                                                                   # no cover held out of December's cap
-    _at(cred, "2027-01-05 06:00"); assert G.cap_inr() == 10710                                    # January reads the cells
-    _at(cred, "2027-02-10 06:00"); assert G.cap_inr() == 10710
+    _at(cred, "2027-01-05 06:00"); assert G.cap_inr() == 12820                                    # January reads the cells
+    _at(cred, "2027-02-10 06:00"); assert G.cap_inr() == 12820
 
 
 def test_the_cover_is_the_credits_usable_rest_and_never_past_the_line_less_the_floor(cred):
@@ -56,7 +56,7 @@ def test_after_the_lanes_last_day_the_tap_leaves_the_credits_cells(cred):
     row = _card(); _at(cred, "2027-01-11 06:00"); before = _cells()
     out = _tap(row); after = _cells()
     assert not out.startswith(NT.UNDONE) and all(after.get(k) == before.get(k) for k in CREDIT), (out, {k: after.get(k) for k in CREDIT})
-    assert all(after[k] == v for k, v in SIX.items()) and G.cap_inr() == 10710                    # the money cells are written all the same
+    assert all(after[k] == v for k, v in SIX.items()) and G.cap_inr() == 12820                    # the money cells are written all the same
 
 
 def test_with_no_lane_the_tap_leaves_the_credits_cells(his):

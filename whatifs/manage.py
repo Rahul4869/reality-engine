@@ -1042,6 +1042,8 @@ def learn():
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: observatory_on_move(st)                                 # STAGE 1B item 4: the Observatory on and its watch list on his Sheet (once)
     except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
+    try: battle_move(st)                                         # BATTLE A4: the measured machine-time estimates on his Sheet (once)
+    except Exception as x: log(f"BATTLE A4 move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
@@ -1647,6 +1649,18 @@ def money_screen_move(st):
     if "OWN_PLANS_INR" not in have: set_setting("OWN_PLANS_INR", DEFAULTS["OWN_PLANS_INR"][0]); done.append("OWN_PLANS_INR")
     if now_utc().strftime("%Y-%m") == DEC_BILL["m"] and not have.get("GITHUB_BILL"): set_setting("GITHUB_BILL", json.dumps(DEC_BILL)); done.append("GITHUB_BILL")
     set_setting("MONEY_SCREEN_DONE", iso() + " wrote " + (",".join(done) or "none"))
+    return done
+
+BATTLE_FLIPS = (("MACHINE_EST_USD", ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59",)),)      # BATTLE A4: moved only while left at the old default
+
+def battle_move(st):
+    """BATTLE A4, ONE time (its own done cell BATTLE_MOVE_DONE): the machine-time estimates measured on 22 Dec 2026 reach his Sheet - only where it still holds the
+    figures shipped before. Returns the cells written."""
+    if str(S("BATTLE_MOVE_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    for k, olds in BATTLE_FLIPS:
+        if have.get(k) in olds: set_setting(k, DEFAULTS[k][0]); done.append(k)
+    set_setting("BATTLE_MOVE_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 
 UPDATE1_FLIPS = UPDATE1_FLIPS + (("ELEVEN_MONTH_USD", ("6", "6.0")),)      # THE ONE PR V1 (13 Dec): the month's ElevenLabs stop 6 -> 10 on a Sheet still at 6 (a re-take counted on every narration: USD 7.36 to 9.36 a month)
