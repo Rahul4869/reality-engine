@@ -127,3 +127,41 @@ def test_what_he_reads_is_true_and_his_stop_ends_the_daily_ones_too(box):
     from whatifs import breakout as BRK
     assert PU.order_due(FOUND + dt.timedelta(hours=1)); BRK._answer({}, "BREAKOUT NO SHW")
     assert PU.order_due(FOUND + dt.timedelta(hours=1)) is None and SH.order_due(FOUND + dt.timedelta(hours=1)) is None
+
+
+# ------------------------------------------------------------------ one owner of a hit at a time (ONE_OWNER_OF_A_HIT, 22 Dec)
+def day(d, h=1): return FOUND + dt.timedelta(days=d, hours=h)
+
+
+def test_his_stop_after_the_first_follow_up_ends_every_road(box):
+    winner(); assert PU.order_due(day(1))["video_key"] == "SHW"                       # the first is made, the order is DONE: a daily one is due
+    from whatifs import breakout as BRK
+    BRK._answer({}, "BREAKOUT NO SHW")                                                # his Stop is a row of its own now; the old DONE row stays
+    assert [q["status"] for q in core.store().rows(LAD.QUEUE)] == ["DONE", "DECLINED"]
+    for d in range(1, 7): assert PU.order_due(day(d)) is None and SH.order_due(day(d)) is None, d
+    winner("SHX", FOUND + dt.timedelta(hours=3), "another"); assert PU.order_due(day(2))["video_key"] == "SHX"      # another hit keeps its own
+
+
+def test_an_order_of_more_than_one_short_is_the_ladders_alone(box):
+    winner(); core.store().update(LAD.QUEUE, "video_key", "SHW", {"plan": "5 follow-up Shorts", "left": 4, "status": "ORDERED"})
+    for d in range(1, 7): assert PU.order_due(day(d)) is None, d
+    assert SH.order_due(day(1))["video_key"] == "SHW"                                 # its one road is still there
+
+
+def test_an_order_of_one_is_followed_as_before_the_ladder_first_then_the_push(box):
+    core.store().append("Specials", [{"ts": iso(FOUND), "id": "SHW", "kind": "short", "format": "S2", "premise": "a winner", "title": "T", "status": "POSTED"}])
+    LAD.order_followup("SHW", "yt", 9000, 1000, 24, FOUND); LAD.order_tried("SHW", "a try", FOUND - dt.timedelta(hours=9))
+    assert SH.order_due(FOUND)["video_key"] == "SHW"                                  # the first: the ladder's
+    core.store().append("Specials", [{"ts": iso(FOUND), "id": "BRK1", "kind": "short", "format": "S2", "premise": "a winner", "status": "POSTED"}]); LAD.order_done("SHW", "BRK1", FOUND)
+    assert SH.order_due(day(1)) is None and PU.order_due(FOUND + dt.timedelta(hours=5)) is None and PU.order_due(day(1))["video_key"] == "SHW"      # then one a day: the push's
+
+
+def test_the_stop_button_stays_as_long_as_the_daily_ones_run(box, setting):
+    from whatifs import notify as NT
+    core.store().append("Specials", [{"ts": iso(FOUND), "id": k, "kind": "short", "format": "S2", "premise": k, "title": k, "status": "POSTED"} for k in ("SHW", "SHV")])
+    def card(k): return next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"breakout|yt{k}")
+    def open_h(k): return round((core.parse_iso(card(k)["expires_at"]) - core.parse_iso(card(k)["created"])).total_seconds() / 3600)
+    LAD.order_followup("SHW", "ytSHW", 9000, 1000, 24, FOUND)
+    assert open_h("SHW") == 7 * 24 and "on any of those days" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
+    setting("PUSH_ON", "FALSE"); LAD.order_followup("SHV", "ytSHV", 9000, 1000, 24, FOUND)
+    assert open_h("SHV") == 24 and "means no follow-up is made" in card("SHV")["text"]      # one follow-up only: as before

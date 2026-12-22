@@ -100,9 +100,11 @@ def order_due(now=None):
     if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= most: return None
     if any(SH._followup(r) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
     shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
+    off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # his "Stop it" holds for the whole hit: after the first follow-up it is a row of its own
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
-        if q.get("status") == "DECLINED": continue          # his "Stop it" on the winner's message: no follow-up is made, the daily ones included
+        if q.get("video_key") in off: continue
+        if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
         prem = str(SH._order_premise(q)).strip().lower()
         if prem in dropped: continue

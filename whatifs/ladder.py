@@ -428,12 +428,13 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT, push as PU
-        daily = f", then one a day for {S('PUSH_WINNER_DAYS', int)} days in all as far as the month's money pays them" if short and PU.on(now) else ""
+        days = S("PUSH_WINNER_DAYS", int) if short and PU.on(now) else 0
+        daily = f", then one a day for {days} days in all as far as the month's money pays them" if days else ""
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve){daily}. Nothing to do; Stop it means no follow-up is made. "
+                f"(paid from the breakout fund or the reserve){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
+                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * days), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
