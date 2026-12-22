@@ -2022,7 +2022,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     STAGE 1B J4/J5: two passes - first EVERY picture the Short buys (frame 1's light, the picture eye), then ONE look over all of them together
     (_stills_mend, cell SHORT_STILLS_LOOK_ON), and only then the clips: no clip is bought before its Short's pictures were judged.
     DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought. MEND 2: so does a
-    look that gave no answer, asked once more - the film judge would never pass the Short (with SHORT_STILLS_LOOK_ON FALSE nobody asks: as before)."""
+    look that gave no answer, asked once more - the film judge would never pass the Short (with SHORT_STILLS_LOOK_ON FALSE nobody asks: as before - but on form D, whose one look
+    is asked whatever the two cells say: HANGS 2)."""
     from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
@@ -2060,14 +2061,17 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         if first and not s["i"] and eye and eye["open"] and s["i"] not in eye.get("unread", ()) and BEAT.on(pl.get("format")):      # THE BEAT SHEET (22 Dec 2026), rows 1 and 6: is the danger or wonder itself in plain sight, large and light - made again inside the tries left, never a hold
             k, first, said = BEAT.first_picture(pl, sc, s, img, said, ep, sw, sh, still, first, n); pics += k
         own[s["i"]] = {"img": img, "words": said, "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
-    if own and eye and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once | MEND 2: a closed eye too (_stills_once_more: its own door)
+    asked = bool(eye) and S("SHORT_STILLS_LOOK_ON", bool)
+    if own and sheet and not asked:                          # HANGS 2 (22 Dec): form D with one of the two cells at FALSE - the look the film judge waits for is asked all the same, alone (as for a closed eye, MEND 2): one look, nothing made again
+        eye = dict(eye or {"closed": ""}, brk=bool(brk)); one = dict(eye, open=False); _stills_mend(sc, shots, own, wd, ep, sw, sh, one); eye.setdefault("open", False); eye["stills"] = one["stills"]
+    if own and asked:      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once | MEND 2: a closed eye too (_stills_once_more: its own door)
         eye.setdefault("brk", bool(brk))
         n, new = _stills_mend(sc, shots, own, wd, ep, sw, sh, eye); pics += n
         if 0 in new and first: first = dict(_first_light(own[0]["img"]), **({"remade": True} if first.get("remade") else {}))      # frame 1's light read again on the picture its clip is bought from
         if 0 in new and (pl.get("beat") or {}).get("first_picture"): pl["beat"]["first_picture"] = dict(BEAT.look(own[0]["img"], pl.get("premise") or sc.get("title"), ep) or {}, tries=pl["beat"]["first_picture"]["tries"], new=True)      # THE BEAT SHEET, row 1: the record says what the picture that stands shows
     if own:
         a = _stills_record(ep, eye, redo)          # JOB 45 item 1: the same figure / one style answer (pass / fail / void) on the Short's record - the door reads it (filmjudge.film_verdict)
-        if a["answer"] == "void" and eye and S("SHORT_STILLS_LOOK_ON", bool):      # MEND 2: no answer, asked once more - the film judge would wait on it until the Short is lost: stopped here as on a no, its place owed
+        if a["answer"] == "void" and (asked or sheet):      # HANGS 2: form D always | MEND 2: no answer, asked once more - the film judge would wait on it until the Short is lost: stopped here as on a no, its place owed
             step(ep, "stills", "h")
             raise StillsHeld(f"pictures not looked at together ({a['why']}): held before its clips were bought",
                              next((said for k, said in STILLS_VOID_SAYS if a["why"].startswith(k)), "the check of all its pictures together gave no answer, even when it was asked once more"))
