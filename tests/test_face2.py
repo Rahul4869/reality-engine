@@ -256,7 +256,7 @@ def test_t5_the_landed_parts_speak_as_landed_without_a_batch_name(setting):
     a, t = s["learning"]["appetite"]["note"], s["money"]["treasury"]["note"]
     assert "first 48 hours" in a and "V4b" not in a and "batch" not in a, a
     assert t.startswith("The savings line is below.") and "after the launch" not in t and "batch" not in t, t
-    page = open("mission_control/mission_control.html", encoding="utf-8").read()
+    page = open("mission_control/mission_control.html", encoding="utf-8").read() + open("mission_control/sample.js", encoding="utf-8").read()
     assert "batch V4b" not in page and "the treasury batch after the launch" not in page                             # the page's own sample says the same
     setting("APPETITE_ON", "FALSE"); setting("RECHARGE_ADVICE_ON", "FALSE"); s = DS.build_snapshot()
     assert s["learning"]["appetite"]["note"] == DS.NOTES["appetite_off"] and s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"]

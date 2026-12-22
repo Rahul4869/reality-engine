@@ -412,7 +412,7 @@ def test_t11_the_money_tab_carries_the_machine_line(monkeypatch, setting):
     snap = DS.build_snapshot()
     assert snap["money"]["machine"]["line"] == "machine time could not be read" and "savings" in snap["money"] and "alarms" in snap
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
-    assert "m.machine && m.machine.line" in page and "DEMO.money.machine = " in page
+    assert "m.machine && m.machine.line" in page and "DEMO.money.machine = " in open(os.path.join(ROOT, "mission_control", "sample.js"), encoding="utf-8").read()
 
 
 # ------------------------------------------------------------------ ROUND 2 (NOTES/PR10_MACHINE_TIME/RULINGS_FOR_TYPIST.md)

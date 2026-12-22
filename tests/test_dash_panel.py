@@ -121,7 +121,7 @@ def test_the_views_tile_and_daily_line_are_drawn_only_when_the_snapshot_carries_
         assert "Views" not in d["home"] and "Views" not in d["videos"] and "no data yet" not in d["videos"]
 
 def test_the_sample_snapshot_carries_its_28_day_views():
-    assert re.search(r'\{ id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" \}', _page())
+    assert re.search(r'\{ id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" \}', open("mission_control/sample.js", encoding="utf-8").read())      # G2: the sample is a file of its own
 
 def test_no_later_row_anywhere_on_the_page():
     """R-B (6 Dec): a control is shown when it works - no "Later" rows, no Monthly Sleep Session row."""
@@ -362,7 +362,7 @@ def _measure(tmp_path, width, views):
     exe = _browser()
     if not exe or not shutil.which("node"): pytest.skip("no headless Chrome or Edge, or no node")
     prof = tmp_path / tempfile.mkdtemp(prefix=f"prof{width}_", dir=tmp_path); js = tmp_path / "cdp.mjs"; js.write_text(CDP_JS, encoding="utf-8")   # a fresh profile each call: an earlier browser's DevToolsActivePort (a dead port) is never read
-    page = tmp_path / "page.html"; shutil.copy(PAGE, page)                                                                  # file:// = the sample snapshot (DEMO)
+    page = tmp_path / "page.html"; shutil.copy(PAGE, page); shutil.copy("mission_control/sample.js", tmp_path / "sample.js")      # file:// = the sample snapshot (DEMO), the file beside the page
     proc = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
                              f"--user-data-dir={prof}", "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
