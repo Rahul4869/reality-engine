@@ -253,3 +253,44 @@ def test_the_card_about_kept_shorts_says_it_too_and_never_calls_it_a_fault_of_th
     assert "nobody could look at it" in c["text"] and "did not pass" not in c["text"] and "fault the pipeline found" not in c["text"], c["text"]
     store().update("Feature_Ledger", "episode_id", "SH1", {"status": "FAIL", "evidence": "A stranger ... never understood"}); store().update("Owner_Actions", "id", c["id"], {"status": "ANSWERED", "dedupe_key": "old"})
     SH._breaker(store().rows("Specials")); assert "did not pass" in rows("shorts_kept")[-1]["text"], "a stranger who looked and did not understand it is said as before"
+
+
+# ------------------------------------------------------------------ trouble 12: Google's own word is the last one on its balance
+def test_the_card_of_an_empty_google_stands_while_google_says_so_whatever_our_own_count_says(world, setting, monkeypatch):
+    from whatifs import settle as SE, steward as STW, dash as D, publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "google_short", lambda *a: ""); monkeypatch.setattr(D, "_balance_rows", lambda: [{"id": "google", "name": "Google", "state": "OK"}])
+    STW.tell_account("google", "Gemini 429: Your prepayment credits are depleted"); (c,) = rows("recharge", "recharge|google")
+    assert SE.balance_settled(c) == "", "the life closed it and sent it anew 30 times in ten days"
+    assert "No new Short is made until it is topped up" in c["text"]
+    setting("GOOGLE_STOP_AT", ""); assert SE.balance_settled(c) == "Google reads enough again"
+
+
+# ------------------------------------------------------------------ trouble 15: words that were untrue or of no use
+def test_the_price_duty_the_code_does_by_itself_is_never_asked_and_an_old_one_closes(world, setting):
+    from whatifs.org import duties as DU
+    setting("DUTIES_ON", "TRUE"); now = at("2026-12-28"); DU.seed(store(), now); assert not [r for r in store().rows("Duties") if "Flash text price" in r["what"]]
+    old = DU.GONE[0]; store().append("Duties", [{"date": "2027-01-01", "what": old, "where": "", "cells": "PRICE_GEM_FLASH_IN", "done": "", "told": core.iso(now), "late": "", "was": "{}", "every": ""}])
+    NT.send("duty", "x", [("Done", "x")], dedupe_key=f"duty|2027-01-01|{old}"); DU.sweep(now=at("2027-01-05"))
+    assert str(next(r for r in store().rows("Duties") if r["what"] == old)["done"]).endswith("(the code does it by itself)") and not [r for r in rows("duty") + rows("duty_late") if r["status"] == "OPEN"]
+
+def test_his_answer_to_the_kept_shorts_card_promises_no_moment(world, monkeypatch):
+    from whatifs import shorts2 as SH, specials as SP
+    monkeypatch.setattr(SH, "judged_only", lambda r: True); SH._breaker([{"id": "SH1", "ts": core.iso(), "made": core.iso(), "status": "FILE_HELD (short_stranger)", "file": "drive:abc"}])
+    (c,) = rows("shorts_kept"); assert "at once" not in c["text"] and "at its normal time" in c["text"] and "with no answer the next Short is made after a 72-hour wait" in c["text"], c["text"]
+    assert "at once" not in SP._kept_answer({}, "SHORTS KEPT KEEP SH1")
+
+@pytest.mark.parametrize("shut,n", [(True, 0), (False, 1)])
+def test_his_last_words_are_asked_only_while_a_long_video_can_be_made(world, setting, monkeypatch, shut, n):
+    from whatifs import governor as G
+    from whatifs.org import verdicts as VER
+    now = core.now_utc(); day = dt.timedelta(days=1); setting("MAKER_LINE_ON", "TRUE"); setting("OWNER_VERDICT_ON", "TRUE"); setting("OWNER_VERDICT_SINCE", core.iso(now - 20 * day)); monkeypatch.setattr(G, "_long_shut", lambda: shut)
+    store().append("Ladder", [{"id": "SHA", "yt_id": "v1", "state": "PUBLIC", "posted": core.iso(now - day / 2), "topic": "x", "title": "A"}, {"id": "SHB", "yt_id": "v2", "state": "PUBLIC", "posted": core.iso(now - 15 * day), "topic": "y", "title": "B"}])
+    store().append("Owner_Actions", [{"id": f"A{i}", "kind": "special_ready", "episode_id": s, "status": "ANSWERED", "created": core.iso(now)} for i, s in enumerate(("SHA", "SHB"))])
+    store().append("Owner_Verdicts", [dict(VER.EMPTY, ref=s, kind="short", title=s, via="eye", action_id=f"A{i}") for i, s in enumerate(("SHA", "SHB"))])
+    VER.sync(now); assert [r["episode_id"] for r in rows("maker_line")] == ["SHA"] * n, "and never for a Short of two weeks ago the day the door opens"
+
+def test_the_ready_card_says_that_the_film_judge_has_the_last_word(world, monkeypatch):
+    from whatifs import touches as TO, publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "LEGACY", False); TO.eye_card("SH1", "A", 24, ""); (c,) = rows("special_ready")
+    assert "posted by your silence" in c["text"] and "The film judge has not passed it yet: it goes out only once it does" in c["text"], c["text"]
+    DOOR.record("SH2", "pass", {}, "d", "j"); TO.eye_card("SH2", "B", 24, ""); assert "film judge" not in rows("special_ready")[-1]["text"]

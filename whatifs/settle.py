@@ -47,7 +47,7 @@ def balance_settled(row):
     ids = {"anthropic": "claude"}.get(p, p)
     if ids == "google":                                          # G2: the card stands while the counted balance does not hold one Short
         from whatifs import publicdoor as DOOR
-        if DOOR.google_short(): return ""
+        if str(S("GOOGLE_STOP_AT") or "").strip() or DOOR.google_short(): return ""      # TROUBLES 12: Google itself said its balance is empty (steward.google_answers takes that back) - our own count never closes the card
     b = next((b for b in D._balance_rows() if b.get("id") == ids), None)
     return f"{b['name']} reads enough again" if b and b.get("state") == "OK" else ""
 

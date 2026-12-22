@@ -14,6 +14,11 @@ _QUOTES = "\"'“”‘’„«»"
 ASK_WHY = ("your line asks the viewer to subscribe, like, share or comment, or points to another video: the film's last words carry neither - type your "
            "answer to the question")
 
+def asks():
+    """TROUBLES 15: is he asked for his last words? Only while a long video can be made at all (governor._long_shut): his words would end one."""
+    from whatifs import governor as G
+    return on() and not G._long_shut()
+
 def on():
     """Is his line asked, taken and spoken? It lives in the verdict's row, so his verdict must be on too."""
     return S("MAKER_LINE_ON", bool) and S("OWNER_VERDICT_ON", bool)

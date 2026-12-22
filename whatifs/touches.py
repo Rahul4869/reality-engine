@@ -306,9 +306,10 @@ def eye_card(ep, title, h, tail, seen="", fmt=""):
     JOB 30 E8: one of the first three form-D Shorts (`fmt`) also carries first_films' words."""
     from whatifs import notify as NT
     from whatifs.manage import paused
+    from whatifs.publicdoor import judge_word
     rest = " The pipeline is paused: nothing is posted before your Resume, also after your Good. Once you resume, your Good or the end of the hours below posts it." if paused() else ""      # THE TRIAL SHORT (his item 1021): the one card sent in a pause
     head = f"Your new Short '{title}' is ready, nothing is posted yet: Good posts it, Don't publish keeps it off every platform." + rest + (f" {seen}" if seen else "") + idea_line(ep) + first_films(ep, fmt, h)
-    aid = NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
+    aid = NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + judge_word(ep) + tail,
                   [("Good", f"SPECIAL GOOD {ep}"), ("Don't publish", f"SPECIAL STOP {ep}")], tier="now", urgent=True, episode=ep,
                   default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{ep}")
     from whatifs.org import verdicts as VER

@@ -12,6 +12,9 @@ _AFTER = re.compile(r"^after:([a-z_]+)\+(\w+)$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed", "duties.json")
 
+# TROUBLES 15: duties the code took over: never seeded, and one that still stands in his Sheet is closed at the next tick (models._flash_cells: the 2027 price cells work from their day)
+GONE = ("re-read Google's price page and set both Flash text price cells (the voice's price doubles on that day by itself; these two cells do not)",)
+
 def on(): return S("DUTIES_ON", bool)
 
 def _utc(now): return now if now is not None else now_utc()
@@ -108,6 +111,7 @@ def sweep(now=None, st=None):
     passed undone is told again, urgent, ONCE (`late`). With DUTIES_ON FALSE nothing is written or sent. Returns how many messages were sent."""
     if not on(): return 0
     st = st or store(); now = _utc(now); today = now.date(); sent = 0
+    for r in [x for x in st.rows(TAB) if x.get("what") in GONE and not str(x.get("done") or "").strip()]: _close(st, r["date"], r["what"], now, "the code does it by itself")
     from whatifs import notify as NT
     _resolve(st)
     for r in due(now, AHEAD_DAYS, st):

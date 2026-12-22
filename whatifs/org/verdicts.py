@@ -163,7 +163,7 @@ def sync(now=None):
         aid = _ask(base["ref"], kind, base["title"], base["url"])
         row = dict(EMPTY, **base, asked=iso(now), action_id=aid); st.append(TAB, [row])
         asked += 1; n += 1; log(f"owner verdicts: asked about the {kind} '{row['title'][:60]}' ({row['ref']})")
-        if kind == "short" and MAKER.on(): MAKER.ask(row["ref"], row["title"])      # v12 V1c (3.3): the second message - his own last words for this topic
+        if kind == "short" and MAKER.asks(): MAKER.ask(row["ref"], row["title"])      # v12 V1c (3.3): the second message - his own last words for this topic
     if MAKER.on():                                                  # TOOLS JOIN (the desk's ruling on V1c against O3, his item 557): a Short his eye saw (touches.eye_card made its
         eye = {x.get("id") for x in st.rows("Owner_Actions") if x.get("kind") == "special_ready"}      # row at the card, so the ask above never comes) gets its public url and topic
         pub = {str(x.get("id")): x for x in st.rows("Ladder") if x.get("yt_id") and x.get("state") != "MADE"}      # (his line is found by topic) and his line is asked ONCE once it is
@@ -173,7 +173,8 @@ def sync(now=None):
             if r.get("kind") != "short" or not src or not (r.get("via") == "eye" or r.get("action_id") in eye): continue
             base = _short_row(src); fill = {k: base[k] for k in ("url", "topic") if not str(r.get(k) or "").strip() and base[k]}
             if fill: st.update(TAB, "ref", r["ref"], fill)
-            if str(r["ref"]) not in sent: MAKER.ask(r["ref"], r.get("title") or base["title"]); sent.add(str(r["ref"]))
+            t = parse_iso(src.get("posted"))                          # TROUBLES 15: not for a Short of weeks ago the day a long video can be made
+            if str(r["ref"]) not in sent and MAKER.asks() and (not t or now - t < dt.timedelta(hours=S("OWNER_VERDICT_EXPIRES_H", float))): MAKER.ask(r["ref"], r.get("title") or base["title"]); sent.add(str(r["ref"]))
     for r in st.rows(TAB):                                          # (3) a verdict he typed in the Sheet
         if r.get("seen") or not str(r.get("verdict") or "").strip(): continue
         v = read(r["verdict"])

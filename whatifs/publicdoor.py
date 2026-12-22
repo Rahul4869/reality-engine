@@ -44,6 +44,11 @@ def verdict(film_id):
     return (s if s in STATES else "void"), str(_ev(r).get("digest") or "")
 
 
+def judge_word(film_id):
+    """TROUBLES 15: what a ready card adds while the film judge has not passed its film - neither his Good nor his silence sends it out before."""
+    return "" if LEGACY or verdict(film_id)[0] == "pass" else " The film judge has not passed it yet: it goes out only once it does."
+
+
 def record(film_id, status, evidence=None, digest="", judge_version=""):
     """The film judge's verdict on ONE cut of a film (its digest). Only "pass", "fail" or "void"; a pass without a digest passes no cut."""
     s = str(status or "").strip().lower()

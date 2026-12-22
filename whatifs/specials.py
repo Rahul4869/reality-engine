@@ -510,9 +510,9 @@ def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None
                 btn, tier="now", urgent=True, episode=episode, default="not posted", expires_h=72, dedupe_key=f"special|{episode}")
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
         h = max(1.0, float(wait_h or 0) or S("CREATIVE_REVIEW_WAIT_H", float))      # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says); PART O O3: a Short past the first ones waits SHORT_EYE_WAIT_H
-        from whatifs import touches as TO
+        from whatifs import touches as TO, publicdoor as DOOR15
         if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen, fmt=str(c.get("format") or ""))      # JOB 30 E8: the first form-D films say their hour and a top Short; PART O O3: the same ONE row, reworked to Good / Don't publish
-        else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence, and Remake makes a new one instead; once it is public, only your own hand in each app takes it down." + tail,
+        else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence, and Remake makes a new one instead; once it is public, only your own hand in each app takes it down." + (DOOR15.judge_word(episode) if kind == "short" else "") + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
         return keep_short(None, episode, checks, fid=fid)
@@ -624,12 +624,12 @@ def _kept_answer(row, choice):
     if len(p) >= 4 and p[0].upper() == "SHORTS" and p[1].upper() == "KEPT" and p[2].upper() == "POST":
         from whatifs import shorts2 as SH2                          # REVIEW1 S3: his word overrules a JUDGEMENT only - never a measured fault or a check that did not run
         row = next((r for r in store().rows("Specials") if r.get("id") == p[3]), None)
-        if not row or not SH2.judged_only(row): return "kept: it has a fault the pipeline found, so it is not posted; the next Short is made at once"
+        if not row or not SH2.judged_only(row): return "kept: it has a fault the pipeline found, so it is not posted; the next Short comes at its normal time"
         out = str(approve(p[3], kept=True))
         if out.startswith("posted ") or " is approved and waits" in out:      # REVIEW1 S11: posted on his word - its "kept, not posted" row leaves his list
             from whatifs import notify as NT; NT.close_key(f"special|{p[3]}", "you posted it")
         return out
-    return "kept: nothing is posted; the next Short is made at once"
+    return "kept: nothing is posted; the next Short comes at its normal time"
 
 def approve(sid, replace=False, kept=False):
     """v12 B10 (REV1 6): an approved SHORT goes out through the release sheet (`release.approved`). Code posts no special, and no Short by the
