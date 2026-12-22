@@ -38,9 +38,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/tree_seen.py || true
+  touched_first:
+    # BATTLE A2: what the change touches first, on one machine, in minutes (tools/touched.py): the whole suite starts only behind a green first look. Red = this check is
+    # red, so the change is red (builds.commit_state, merge.yml) and the suite's six machines are not paid for it.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Main, to compare with (the key only for this one read, for private code gives nothing without it)
+        env:
+          T: ${{ github.token }}
+        run: |
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$T" | base64 -w0)" fetch -q --depth=1 origin main:refs/remotes/origin/main
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - name: The tests that speak of the changed files
+        run: python tools/touched.py
   guard_and_rehearsal:
-    needs: already_green
-    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}
+    needs: [already_green, touched_first]
+    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' && needs.touched_first.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -91,8 +113,14 @@ jobs:
           WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)
         run: |
           set +e
-          python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+          # BATTLE A2: the part in two halves side by side, each in its own process and work folder (tests/_shard.py RE_HALF) - one process left the second core idle, and a private machine is paid by the minute
+          RE_HALF=2 WI_WORK="$RUNNER_TEMP/half2" python -m pytest tests -q > "$RUNNER_TEMP/unit2.log" 2>&1 &
+          second=$!
+          RE_HALF=1 WI_WORK="$RUNNER_TEMP/half1" python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+          wait "$second"; rc2=$?; cat "$RUNNER_TEMP/unit2.log"
           python tools/ci_report.py unit "$RUNNER_TEMP/unit.log" "$rc"          # v12 B0b: the cause (or the totals) as an annotation on the run page, readable without a sign-in
+          python tools/ci_report.py unit "$RUNNER_TEMP/unit2.log" "$rc2"
+          [ "$rc" -ne 0 ] || rc=$rc2
           exit "$rc"
       - name: L1 renderer trial
         if: always()

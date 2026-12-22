@@ -32,9 +32,13 @@ def in_shard(nodeid, i, n):
 
 
 def from_env(environ):
-    """(i, N) from RE_SHARD; None when it is unset or empty (the whole suite)."""
-    text = environ.get("RE_SHARD", "")
-    return None if text == "" else parse_shard(text)
+    """(i, N) from RE_SHARD; None when it is unset or empty (the whole suite). RE_HALF (1 or 2; BATTLE A2) keeps half of that part: of part i of N it is
+    part i or i + N of 2N, so the two halves a machine runs side by side are together exactly the part."""
+    text, half = environ.get("RE_SHARD", ""), environ.get("RE_HALF", "")
+    if half == "": return None if text == "" else parse_shard(text)
+    if half not in ("1", "2"): raise UsageError(f"RE_HALF={half!r} is not 1 or 2, so the run stops: no half of the suite may be missed silently.")
+    i, n = parse_shard(text) if text else (1, 1)
+    return i + (int(half) - 1) * n, 2 * n
 
 
 def split(items, part):

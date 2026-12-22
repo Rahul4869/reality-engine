@@ -32,7 +32,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
-NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+NOT_RUN = {("checks.yml", "touched_first"): "it runs unit tests under this line: every test it runs is its proof",
+           ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
