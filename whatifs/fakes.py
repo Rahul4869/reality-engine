@@ -362,7 +362,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("verdict", "Maps are redrawn, and the oceans settle into new shapes.", "a new map with the {w} mountain and new coastlines", "40 years"),
             ("verdict", "Children learn its name in school before they learn to swim.", "a school classroom window showing the {w} mountain", "40 years"),
             ("verdict", "And it all began with the small {w} in your garden.", "the small {w} in your garden again, glowing in morning light", "40 years")])],
-    "D": [("A {W} Just Moved Into Your House", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - a statement for a title, the count in the labels, no verdict
+    "D": [("What If a {W} Moved Into Your House?", "If this moved into your house", "a {w}", "",      # STAGE 1 D1: the counted what-if - the plain what-if question for a title (JOB 56), the count in the labels, no verdict
            [("condition", "Your house just got a {w}.", "the man standing in his living room beside a {w}", ""),
             ("count", "That morning you only stare at it over your breakfast.", "a {w} glowing on a kitchen table beside a bowl", "Day 1"),
             ("count", "By evening the whole room feels warmer when you walk past it.", "the man walking past the {w} in a warm living room", "Day 2"),
@@ -377,7 +377,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("count", "Then it goes quiet, and that is worse than all the noise.", "the man standing still in a silent hallway, looking at the {w}", "Day 11"),
             ("count", "You open the door slowly and see how much it has grown.", "the {w} filling a whole living room, seen from the door", "Day 12"),
             ("ending", "And the house you woke up in now belongs to it.", "the man standing outside, looking back at his home and the {w}", "Day 13")]),
-          ("A {W} Hangs Over Your Street", "If this hung over your street", "a {w}", "",
+          ("What If a {W} Hung Over Your Street?", "If this hung over your street", "a {w}", "",
            [("condition", "A {w} hangs over your street.", "the man looking up at a {w} hanging over his road", ""),
             ("count", "Every dog on the road starts barking up at it at once.", "dogs barking up at the {w} from a quiet road", "12"),
             ("count", "You step outside in your socks to see what they can all see.", "the man stepping out of his front door under the {w}", "11"),
