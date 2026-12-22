@@ -74,7 +74,7 @@ def _short(monkeypatch, first, fixes=(), mends=(), on="TRUE", money=None, fmt="A
     monkeypatch.setattr(MD, "still", lambda *a, **k: (spy["paid"].append("still"), (_ for _ in ()).throw(RuntimeError("picture paid")))[1])
     monkeypatch.setattr(MD, "animate", lambda *a, **k: (spy["paid"].append("clip"), (_ for _ in ()).throw(RuntimeError("clip paid")))[1])
     if money is not None:
-        tries = []; monkeypatch.setattr(SH, "_budget_ok", lambda est: (tries.append(est), money(len(tries)))[1]); spy["money"] = tries
+        tries = []; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (tries.append(est), money(len(tries)))[1]); spy["money"] = tries      # desk A3: the stand-in takes the run's day
     lines = []; real_log = SH.log
     monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1]); spy["log"] = lines
     return spy
@@ -213,7 +213,7 @@ def test_7_a_hold_that_includes_short_contract_is_never_mended(monkeypatch):
     asked, nothing is paid, not even the money door."""
     from whatifs import shorts2 as SH
     core.set_setting("SHORT_GATE_MEND_ON", "TRUE"); monkeypatch.setattr(SH, "_GATE_MENDED", set(), raising=False)
-    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est: asked.append(est) or (True, ""))
+    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: asked.append(est) or (True, ""))      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(M, "ask", lambda *a, **k: asked.append(k.get("fake_key")))
     for failed in ([("short_story", "x"), ("short_contract", "y")], [("short_contract", "y")]):
         g = {"ok": False, "failed": failed}

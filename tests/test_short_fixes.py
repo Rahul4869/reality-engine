@@ -209,7 +209,7 @@ def _f3(monkeypatch, retry_line=SHORTER, on="TRUE", money=None):
     monkeypatch.setattr(MD, "animate", lambda *a, **k: (spy["paid"].append("clip"), (_ for _ in ()).throw(RuntimeError("clip paid")))[1])
     if money is not None:
         tries = []
-        monkeypatch.setattr(SH, "_budget_ok", lambda est: (tries.append(est), money(len(tries)))[1]); spy["money"] = tries
+        monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (tries.append(est), money(len(tries)))[1]); spy["money"] = tries      # desk A3: the stand-in takes the run's day
     lines = []; real_log = SH.log
     monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1]); spy["log"] = lines
     return spy
@@ -363,7 +363,7 @@ def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots
     monkeypatch.setattr(LA, "due_check", lambda: False); monkeypatch.setattr(LA, "lock_state", lambda: "on")
     assert SH.run(now=NOW4, skip_wait=True) == {"ok": False, "skipped": "upload_lock"}
     monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": MOON, "origin": "ai"})
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 5 left after this, Rs 900 kept for 1 long slot(s)"))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 5 left after this, Rs 900 kept for 1 long slot(s)"))      # desk A3: the stand-in takes the run's day
     r = SH.run(now=NOW4, skip_wait=True); assert r["skipped"] == "budget" and "kept for 1 long slot" in r["why"]
 
 

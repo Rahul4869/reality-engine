@@ -34,7 +34,7 @@ def test_a_file_held_for_one_jump_inside_scene_k_has_scene_k_made_again_once(mon
     from whatifs import shorts2 as SH
     spy = _made_short(monkeypatch, setting, [PASS]); n = _scenes_once(monkeypatch, [JUMP]); _judge_calibrated()
     asked = []; real_ok = SH._budget_ok; seen = []; real_redo = SH._file_redo
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (asked.append(est), real_ok(est))[1])
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), real_ok(est, now))[1])      # desk A3: the stand-in takes the run's day
     monkeypatch.setattr(SH, "_file_redo", lambda gf, sg, pl: (lambda r: (seen.append((pl, r)), r)[1])(real_redo(gf, sg, pl)))
     r = SH.run(force=True, publish=False, now=T0); ep = r["id"]
     row = _specials(ep)[0]

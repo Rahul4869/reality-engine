@@ -38,7 +38,7 @@ def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
 
 def _december(monkeypatch, left=4):
-    monkeypatch.setattr(G, "now_utc", lambda: DEC); monkeypatch.setattr(G, "episodes_left_this_month", lambda: left)
+    monkeypatch.setattr(G, "now_utc", lambda: DEC); monkeypatch.setattr(G, "episodes_left_this_month", lambda now=None: left)      # desk A3: the stand-in takes the run's day
 
 def _units(durs, speaker="DIRECTOR"):
     out = []; t = 0.0

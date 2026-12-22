@@ -9,7 +9,7 @@ def test_the_retry_asks_the_shorts_voice_line(monkeypatch):
     monkeypatch.setattr(CG, "voice_inr", lambda seconds, short=False, google=False: seen.append(short) or 0.0)
     monkeypatch.setattr(CG, "lines", lambda *a, **k: [])
     monkeypatch.setattr(SH.SEAT, "open_report", lambda *a, **k: {"hook_end_s": 3.0, "hook_by_s": 1.5, "hook_words": 12, "hook_max": 8})
-    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "refused here"))
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "refused here"))      # desk A3: the stand-in takes the run's day
     out = SH._open_retry_once({"beats": [{"line": "A first line that runs far too long for its moment."}]}, {"timeline": {"units": []}, "seconds": 20.0},
                               {"shots": [], "seconds": 20.0}, {}, "SHX", "S1", "", [], "", "", False, 0)
     assert out is None and seen == [True], seen
