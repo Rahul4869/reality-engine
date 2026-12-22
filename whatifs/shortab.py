@@ -443,12 +443,13 @@ def pace_report(pl, fmt):
     cuts = [float(b["start"]) for a, b in zip(shots, shots[1:]) if 0.05 < float(b["start"]) < dur - 0.05 and cut_seen(a, b)]; edges = [0.0] + cuts + [dur]; ln = [b - a for a, b in zip(edges, edges[1:])]
     third = dur / 3.0; rates = [round(10.0 * sum(1 for c in cuts if i * third <= c < (i + 1) * third) / third, 2) for i in range(3)]
     med, longest, first, last = (round(x, 2) for x in (statistics.median(ln), max(ln), cuts[0] if cuts else dur, ln[-1])); (lo, hi), p = pc["median_s"], []
-    if not lo <= med <= hi: p.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
-    if longest > pc["longest_s"]: p.append(f"one shot stays {longest:g} s (at most {pc['longest_s']:g} s)")
+    holds = S("FILM_PACE_HOLDS", bool); note = p if holds else []      # list 2, row 1 (23 Dec 2026): the three pace numbers are measured (in_pace) and hold no plan
+    if not lo <= med <= hi: note.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
+    if longest > pc["longest_s"]: note.append(f"one shot stays {longest:g} s (at most {pc['longest_s']:g} s)")
     if first > pc["first_s"]: p.append(f"the first change comes at {first:g} s (by {pc['first_s']:g} s)")
     if last > pc["last_s"]: p.append(f"the last shot is {last:g} s long (at most {pc['last_s']:g} s)")
-    if min(rates) < pc["third_per_10s"]: p.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
-    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
+    if min(rates) < pc["third_per_10s"]: note.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
+    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p and not note
     if told and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):
         p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
     from whatifs.org import shortseat as SEAT

@@ -11,7 +11,7 @@ CRASHES = 2                          # jobs that broke off before the topic's se
 STEPS_S = [round(0.9 + 0.05 * k, 2) for k in range(35)]      # the lengths of one view that are tried, 0.9 to 2.6 s
 HARD = re.compile(r"its length|words a second|fade")         # shorts2.FILM_PACE_SAYS: what no cut mends
 SAID = {"median": re.compile(r"its usual shot ([\d.]+) s \(([\d.]+) to ([\d.]+)\)"), "third": re.compile(r"its cuts in each third ([\d., ]+) per 10 s \(at least ([\d.]+)\)"),
-        "most": re.compile(r"its (?:longest shot|first cut at|last shot) ([\d.]+) s \(at most ([\d.]+)\)")}
+        "still": re.compile(r"([\d.]+)% of it stands still \(at most ([\d.]+)\)"), "most": re.compile(r"its (?:longest shot|first cut at|last shot) ([\d.]+) s \(at most ([\d.]+)\)")}
 
 
 def on(): return S("SHORT_REMAKE_ON", bool)
@@ -37,6 +37,8 @@ def factor(words):
     m = SAID["third"].search(words)
     if m: ks.append(min(float(x) for x in m[1].split(", ")) / float(m[2]) * 0.95)
     ks += [float(b) / float(a) * 0.95 for a, b in SAID["most"].findall(words)]
+    m = SAID["still"].search(words)
+    if m: ks.append(max(0.6, float(m[2]) / float(m[1])))      # list 2, row 1: shorter views - the camera's move over a picture runs its whole way in less time, so it moves faster; never cut to flicker
     if not ks or min(ks) < 1 < max(ks) or min(ks) <= 0: return None
     return min(ks) if min(ks) < 1 else max(ks)
 
