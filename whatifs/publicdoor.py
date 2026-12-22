@@ -136,8 +136,22 @@ def record_sent(film_id, digest, vid=""):
     _put(film_id, SENT, "sent", {"digest": str(digest or ""), "vid": str(vid or "")})
 
 
-def sent_digest(film_id):
-    rs = _rows(film_id, SENT)
+def record_adopted(film_id, vid):
+    """K2: the sent row of a video that a job uploaded and was cut off before recording (publish.orphan found it on tab Upload_Hashes): the hash of the
+    file that REALLY went up, read from that very row - never the file at hand, which may be another cut. No hash on file: nothing is recorded, so the
+    door stays shut, and he is told once. A read that fails raises (the caller decides): never a guess."""
+    from whatifs import publish as PUB, notify as NT
+    sha = next((str(r.get("file_sha") or "").strip() for r in reversed(store().rows(PUB.LEDGER)) if str(r.get("yt_id") or "") == str(vid)), "")
+    if sha: return record_sent(film_id, sha, vid)
+    key = f"adopted|{vid}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+    NT.send("ledger_miss", f"The video {vid} reached YouTube, but the job ended before it was written down and no record says which cut it is. It stays private: the pipeline "
+            f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
+
+
+def sent_digest(film_id, vid=""):
+    """The digest of the newest cut sent; with `vid`, no row that names ANOTHER video is read (K2: Instagram's and Facebook's own rows never vouch for what is on YouTube)."""
+    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") in ("", str(vid))]
     return str(_ev(rs[-1]).get("digest") or "") if rs else ""
 
 
@@ -242,9 +256,9 @@ def _long_public(ep):
     return str(e.get("status") or "").upper() in ("LIVE", "LIVE1") and bool(str(e.get("yt_id") or "").strip())
 
 
-def may_go_public(film_id, road, path=None, kind="short", now=None):
+def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     """(ok, why) - THE question every road to the public asks first. ok only when the film judge's newest verdict on this film is "pass" AND that
-    verdict's digest is the digest of the cut about to go out (`path`, else the newest one sent) AND the film is not one HE refused AND the month's
+    verdict's digest is the digest of the cut about to go out (`path`, else the newest one sent - as the video `vid`, when it is named) AND the film is not one HE refused AND the month's
     public count for its kind is not reached. A sample film never passes. A carousel asks the long video's verdict and that the long is public."""
     from whatifs import release as REL
     fid = str(film_id or ""); where = ROADS.get(road, road)
@@ -256,7 +270,7 @@ def may_go_public(film_id, road, path=None, kind="short", now=None):
     if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
     if kind == "carousel":
         return (True, "the long video passed and is public") if _long_public(fid) else (False, f"{where}: the long video is not public")
-    try: have = REL.sha(path) if path else sent_digest(fid)
+    try: have = REL.sha(path) if path else sent_digest(fid, vid)
     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
     if not digest or have != digest: return False, f"{where}: the pass is for another cut"
     full = month_full(kind, fid, now)

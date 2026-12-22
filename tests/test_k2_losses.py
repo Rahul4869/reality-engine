@@ -314,3 +314,73 @@ def test_a_model_no_proof_stands_on_moves_as_before(judged, monkeypatch):
     assert _tab()[JUDGE] == "gone-" + JUDGE
 
 
+# ------------------------------------------------------------------ 6. an upload whose job was cut off before its record (the desk's sixth item)
+class _JobEnded(BaseException):
+    """The machine is gone: nothing after this line runs, no except clause included."""
+
+
+def _cut_off_after_the_upload(monkeypatch, setting, short, sid, others, on_file=None):
+    """YouTube takes the upload (private: his HD gate is on), its row stands on Upload_Hashes, and the job ends before the Short's own record. The next
+    passes adopt it. `others`: Instagram and Facebook are connected, so they are sent after it - each writes a sent row of its own. `on_file`: the hash the
+    ledger's row holds instead of the real one."""
+    from whatifs import launch as LA
+    setting("HD_GATE_ON", "TRUE"); setting("ANTI_MYTH_ON", "TRUE"); n = _count(monkeypatch); real = DOOR.record_sent; cut = []
+    if not others: monkeypatch.setattr(REL, "connected", lambda p: "" if p == "youtube" else "not connected")
+    short(sid, waits=False); core.store().update("Specials", "id", sid, {"script": json.dumps([{"who": "N", "line": f"The Moon is gone, says {sid}."}])})
+    DOOR.record(sid, "pass", {}, _row(sid)["sha"], "j1"); assert LA.upload_check() == "passed"
+    def ends(fid, digest, vid=""): cut.append(vid); raise _JobEnded()
+    monkeypatch.setattr(DOOR, "record_sent", ends)
+    with pytest.raises(_JobEnded): REL.settle(NOW + H)
+    monkeypatch.setattr(DOOR, "record_sent", real)
+    led = [r for r in core.store().rows(PUB.LEDGER) if r["yt_id"] == cut[0]]; assert len(cut) == 1 and [r["file_sha"] for r in led] == [_row(sid)["sha"]] and not _recs(sid)["youtube"]["native_id"]
+    if on_file is not None: core.store().update(PUB.LEDGER, "yt_id", cut[0], {"file_sha": on_file})
+    for h in (2, 3, 4): REL.settle(NOW + h * H)
+    assert n["youtube"] == 1 and _recs(sid)["youtube"]["native_id"] == cut[0] and n["instagram"] == n["facebook"] == int(others), n      # adopted, never a second copy
+    return cut[0]
+
+
+def _opened(vid):
+    from whatifs import hdgate as HG
+    why = HG.go_public(vid, NOW + 5 * H)[1]; return PUB.yt_read(vid).get("privacy") == "public", why
+
+
+def _adopted_lines(vid): return _acts(dedupe_key=f"adopted|{vid}")
+
+
+@pytest.mark.parametrize("others", (False, True))
+def test_a_passed_short_whose_job_was_cut_off_after_the_upload_is_opened(monkeypatch, setting, short, others):
+    vid = _cut_off_after_the_upload(monkeypatch, setting, short, "SHK261", others)
+    opened, why = _opened(vid); assert opened, why                             # RED with YouTube alone: private for good, "the pass is for another cut"
+    assert DOOR.sent_digest("SHK261", vid) == _row("SHK261")["sha"] and not _adopted_lines(vid)
+
+
+@pytest.mark.parametrize("others", (False, True))
+def test_an_adopted_upload_of_another_cut_stays_private(monkeypatch, setting, short, others):
+    vid = _cut_off_after_the_upload(monkeypatch, setting, short, "SHK262", others, on_file="f" * 64)
+    opened, why = _opened(vid); assert not opened and "another cut" in why, why      # RED with the others on: opened, on the word of Instagram's and Facebook's own rows
+
+
+@pytest.mark.parametrize("others", (False, True))
+def test_an_adopted_upload_with_no_hash_on_file_stays_private_and_he_is_told_once(monkeypatch, setting, short, others):
+    vid = _cut_off_after_the_upload(monkeypatch, setting, short, "SHK263", others, on_file="")
+    opened, why = _opened(vid); assert not opened, why                         # RED with the others on: opened on a guess
+    lines = _adopted_lines(vid); assert len(lines) == 1 and "stays private" in lines[0]["text"], lines      # RED: no word to him
+
+
+def _the_sent_line_of_a_long_video():
+    """The one statement of episode._finish that writes which cut of a long video went up."""
+    from whatifs import episode
+    tree = ast.parse(open(episode.__file__, encoding="utf-8").read())
+    hit = [n for n in ast.walk(tree) if isinstance(n, ast.Try) and len(n.body) == 1 and "record_sent" in ast.dump(n.body[0])]
+    assert len(hit) == 1; return compile(ast.Module(body=hit, type_ignores=[]), "episode.py", "exec")
+
+
+@pytest.mark.parametrize("on_file,opens", (("the judged cut", True), ("another cut", False), ("", False)))
+def test_an_adopted_long_video_is_known_by_the_cut_that_went_up_never_by_todays_master(setting, clip, on_file, opens):
+    ep, vid, judged = "EPK264", "VK264", REL.sha(clip); up = {"the judged cut": judged, "another cut": "f" * 64}.get(on_file, "")
+    core.store().append("Episodes", [{"episode_id": ep, "title": "Case 9", "status": "AWAITING_APPROVAL", "yt_id": vid}])
+    core.store().append(PUB.LEDGER, [{"ts": core.iso(NOW), "yt_id": vid, "kind": "long", "file_sha": up, "script_sha": "s", "public_at": ""}])
+    DOOR.record(ep, "pass", {}, judged, "j1")
+    for _ in range(2): exec(_the_sent_line_of_a_long_video(), {"DOOR": DOOR, "REL_": REL, "ep": ep, "vid": vid, "master": clip, "_adopted": True, "log": lambda *a, **k: None, "scrub": str})
+    ok, why = DOOR.may_go_public(ep, "R6", None, "long", NOW); assert ok is opens and (opens or "another cut" in why), (ok, why)      # RED: today's master was written, so another cut could go public
+    assert len(_adopted_lines(vid)) == (1 if not up else 0)
