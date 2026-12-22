@@ -847,6 +847,7 @@ def trend_scout():
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
     try: DR.run("weekly")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
+    finds = []                                                    # FOREVER 8 (C4): whose videos the searches found
     found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
     if not FAKE:
         try:
@@ -864,6 +865,7 @@ def trend_scout():
                     for x in v.get("items", []):
                         found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
                                       "len": x["contentDetails"]["duration"]})
+                        finds.append({"channel_id": x["snippet"].get("channelId", ""), "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount") or 0), "length_s": x["contentDetails"]["duration"]})
             ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
             for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
@@ -878,6 +880,9 @@ def trend_scout():
         if S("SMALL_WATCH_ON", bool):
             from whatifs import smallwatch as SW; small = SW.scout_items()
     except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
+    try:                                                         # FOREVER 8 (C4): once a month the growing channels behind the finds join the daily watch
+        from whatifs import smallwatch as SW; SW.grow([dict(f, length_s=SW.dur_s(f["length_s"])) for f in finds])
+    except Exception as e: log(f"the small channels' list was not renewed: {scrub(e)[:120]}", "WARN")
     api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
     rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
               search=True, fake_key="research", temperature=0.3)
