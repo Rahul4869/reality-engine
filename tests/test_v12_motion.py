@@ -3,7 +3,7 @@ places them and the renderer shows a paid clip whole, the finished file is measu
 character is drawn or absent, real footage is a short anchor with a record, and a Short sounds from its first frame. Each rule both ways. No keys, no network."""
 import datetime as dt, inspect, json, os, shutil, subprocess
 import numpy as np
-import pytest
+import pytest, time_machine
 from whatifs import core, clips as CL, costguard as CG, governor as G, media as MD, steward as STW, scout as SC, shorts2 as SH, manage as MG, episode as EP, contract as CON
 from whatifs import motion as MOT, stock as STK, sound as SD, specials as SP, living as LV, shotplan as SPL, render as RN, anim as AN, notify as NT, publish as PUB, ladder as LAD, release as REL
 from whatifs import opening as OPEN, format_engine as FE, truth as TR, preflight as PF
@@ -173,8 +173,12 @@ def test_the_floor_of_a_long_video_is_seconds_every_estimate_counts(ladder, sett
     setting("MOTION_LADDER_ON", "FALSE"); off = G.moving_floor("ladder"); assert off["on"] is False and off["living_s"] == 0
     old = next(l for l in CG.lines("ladder") if l["key"] == "living_clips"); assert (old["n"], old["unit"], old["calls"]) == (8, "", {"clip": 8})      # the older way: eight flat-priced clips
 
-def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, monkeypatch):
-    _december(monkeypatch); setting("SHORTS_PER_MONTH", "9"); assert G.yields()["bridge"] is None      # JOB 30 E4 (a dollar is Rs 117, not 99): the line is read in a month that needs no bridge - 9 Shorts (at 12 the reserve bridges the hero's price in, and the line the bridge reports is the hero's own price)
+@pytest.mark.parametrize("day, shorts", [("2026-12-16", "9"), ("2027-01-16", "8")])      # THE CALENDAR (22 Dec 2026): Google's Flash costs twice as much from 1 January 2027 (manage.N3_PRICES, "then"; read on the day itself) - the month that needs no bridge holds 9 Shorts before that day and 8 after it
+def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, monkeypatch, day, shorts):
+    with time_machine.travel(core.parse_iso(day + "T12:00:00Z"), tick=False): _the_line_pays_the_floor(setting, monkeypatch, shorts)
+
+def _the_line_pays_the_floor(setting, monkeypatch, shorts):
+    _december(monkeypatch); setting("SHORTS_PER_MONTH", shorts); assert G.yields()["bridge"] is None      # JOB 30 E4 (a dollar is Rs 117, not 99): the line is read in a month that needs no bridge - 9 Shorts (at 12 the reserve bridges the hero's price in, and the line the bridge reports is the hero's own price)
     with_floor = G.line_usd_s()
     setting("MOVING_SHARE_MIN_LONG", "5"); low = G.line_usd_s(); setting("MOVING_SHARE_MIN_LONG", "20")
     assert 0.02 < with_floor < low and CL.choice()["row"]["id"] == HEY and CL.choice()["fits"]                    # more seconds to pay = a lower line; today's pick still fits
@@ -196,6 +200,9 @@ def test_third_t9_a_floor_the_even_cut_cannot_bridge_is_said_and_its_pick_does_n
     assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still planned" in t and "money stop holds the last of them" in t, t      # the count kept
 
 def test_what_the_split_leaves_free_buys_more_seconds_up_to_the_target(ladder, setting, monkeypatch):
+    with time_machine.travel(DEC): _more_seconds_up_to_the_target(setting, monkeypatch)      # THE CALENDAR (22 Dec 2026): every figure below is worked out for DEC, at December's price of Google's Flash (it doubles on 1 January 2027: the line's own test above asks on both sides of that day)
+
+def _more_seconds_up_to_the_target(setting, monkeypatch):
     setting("BUDGET_FLOOR_INR", "6370"); setting("BUDGET_CEILING_INR", "6370"); setting("SHORTS_PER_MONTH", "8")      # JOB 30 E3 (with T24a's true clip price, USD 0.035 a second; pins moved BY DESIGN, each worked out again by the same formulas): the seed limit and the 8 Shorts this arithmetic was written at. At its old cap Rs 5,350 the true price leaves nothing free (asserted below: the floor, never less)
     _december(monkeypatch); sp = G.split(DEC); f = G.moving_floor("ladder"); m = core.S("BUDGET_SAFETY_MARGIN", float)
     p = G.moving_plan("ladder", now=DEC); extra = int(sp["free_inr"] // (sp["long_left"] * m * f["inr_s"]))

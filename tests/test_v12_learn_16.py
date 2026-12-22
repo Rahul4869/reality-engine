@@ -6,8 +6,8 @@ unseeded randomness."""
 import copy, json, os
 import numpy as np
 import cv2
-import pytest
-from whatifs import core, drawn as DRAWN, scenes as SCN, media as MD, models as MDL, costguard as CG, governor as G, clips as CL
+import pytest, time_machine
+from whatifs import allin as AI, core, drawn as DRAWN, scenes as SCN, media as MD, models as MDL, costguard as CG, governor as G, clips as CL
 from tests import conftest as CF, paid_calls as PC
 
 G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8_000_000_000, "unit": ""}
@@ -204,7 +204,10 @@ def test_the_judge_has_its_line_and_the_month_still_fits(setting):
     setting("DRAWN_SHARE_PCT", "25")                                  # shipped: the month's plan counts the share's expected value, as drawn_scenes does
     ln = [l for l in CG.lines("long") if l["key"] == "drawn_judge"]
     assert len(ln) == 1 and (ln[0]["n"], ln[0]["unit_inr"], ln[0]["inr"], ln[0]["stage"]) == (1.5, 10.0, 15.0, "ai_writing") and ln[0]["calls"] == {"watch:scene_judge": 6}
-    pk = CL.choice(); assert pk and pk["fits"] and G.line_usd_s() >= CL.usd_s(pk["row"]) and G.split()["fits"], G.split()      # the month still fits (governor.split with the line on)
+    for day, most in (("2026-12-16", ""), ("2027-01-16", dict(AI.cells(False))["BUDGET_CEILING_INR"])):      # THE CALENDAR (22 Dec 2026): Google's Flash costs twice as much from 1 January 2027 (manage.N3_PRICES, "then"): before that day the month fits at the seed limit, after it at the limit his own tap writes (the smaller of its two)
+        if most: setting("BUDGET_FLOOR_INR", most); setting("BUDGET_CEILING_INR", most)
+        with time_machine.travel(core.parse_iso(day + "T12:00:00Z"), tick=False):
+            pk = CL.choice(); assert pk and pk["fits"] and G.line_usd_s() >= CL.usd_s(pk["row"]) and G.split()["fits"], (day, G.split())      # the month still fits (governor.split with the line on)
     for L in (CG.lines("long", drawn=True), (setting("DRAWN_SHARE_PCT", "100"), CG.lines("long"))[1]):      # a video of the arm: every judged moment of the cap, a ceiling
         ln = [l for l in L if l["key"] == "drawn_judge"]; assert [(l["n"], l["inr"], l["calls"]) for l in ln] == [(6, 60.0, {"watch:scene_judge": 6})]
     setting("DRAWN_SHARE_PCT", "25"); assert not [l for l in CG.lines("long", drawn=False) if l["key"] == "drawn_judge"]      # a video outside the arm: no look, no line

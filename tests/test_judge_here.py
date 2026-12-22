@@ -153,7 +153,8 @@ def test_the_whole_road_from_the_made_short_to_the_publish_call(monkeypatch, tmp
     monkeypatch.setattr(PUB, "yt_upload", lambda path, *a, **k: up.append((k.get("short"), __import__("whatifs.release", fromlist=["sha"]).sha(path))) or real(path, *a, **k))
     def made(sid):
         _made(sid, film, status="MADE"); row = next(r for r in core.store().rows("Specials") if r["id"] == sid)
-        core.store().update("Specials", "id", sid, {"title": "What if the wind stopped for a day?", "premise": "What if the wind stopped?"}); row = dict(row, title="What if the wind stopped for a day?")
+        core.store().update("Specials", "id", sid, {"title": "What if the wind stopped for a day?", "premise": "What if the wind stopped?", "ts": core.iso(), "made": core.iso()})      # THE CALENDAR (22 Dec 2026): made at this very moment, never on a fixed day - a Short older than 14 days is not posted by his silence
+        row = dict(row, title="What if the wind stopped for a day?")
         for stage in ("short", "short_file"): core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": "short_shape", "status": "PASS", "evidence": "", "promise": ""}])
         return SH._route(row, row["title"], ["The wind stops."], None, None, 9, core.now_utc())      # the hand-over of a fully checked Short (shorts2._hand_over)
     monkeypatch.setattr(SH, "run", lambda **k: dict(made("SHJHR"), ok=True, id="SHJHR"))
