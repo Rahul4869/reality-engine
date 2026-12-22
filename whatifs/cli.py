@@ -148,12 +148,16 @@ def main():
     except Exception: pass
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
+    rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
+        if rehearse and not (trial and _paused()):
+            print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
+        if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
-    except Exception: pass
+    except Exception:
+        if rehearse: raise                                    # the pause could not be read: no trial
     try:
         if cmd == "setup":
             if "--ask" in sys.argv:                                      # v12 B10 step 12 (d): the settings a buyer must give, asked one by one (or --answers <file>); a missing answer is named
@@ -304,8 +308,8 @@ def main():
                 from whatifs import judgejob as JJ; print(json.dumps(JJ.here())); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                out_s = SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv)
-                from whatifs import judgejob as JJ; JJ.here()            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
+                out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}))
+                from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
