@@ -374,7 +374,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 31 | ts, id, kind, title, format, ask ... |  |
+| Specials | 32 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -420,6 +420,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Scoreboard | 8 | date, subs, hours, shorts_90, src, views_28 ... |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
 | Snapshots | 6 | ts, yt_id, video_key, kind, age_min, views |  |
+| Forms | 11 | id, form, telling, state, started, ended ... |  |
 | Lifetime | 13 | yt_id, video_key, kind, published, marks, days ... |  |
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
 | Traffic | 7 | yt_id, kind, window, source, views, share ... |  |
@@ -519,6 +520,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/occasions.py | Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. |
 | whatifs/opening.py | The opening (Visual Production, D6): a long video about a promoted Short opens on that Short's kept footage - fetched from its archive, laid by code under the first sentences, shown through one window whose width follows the clip's real sharpness, and proven on the shot list and on the finished film. |
 | whatifs/orchestra.py | Time-window rule so heavy optional jobs never run inside a release window or a production run. |
+| whatifs/orders.py | The story orders of the Shorts: when the running order stops being tested by YouTube, one other order of telling inside the same form is tried beside it, and its own views keep or rest it. |
 | whatifs/outlier_lab.py | Outlier Lab: daily, videos doing unusually well in the wider space are analysed and their techniques stored for the writers. |
 | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
 | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
@@ -1081,8 +1083,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5618.78 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 336.59 |
+| one month | | | 5625.38 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

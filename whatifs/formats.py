@@ -919,10 +919,13 @@ def slate_text(fixed):
     if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
     return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and only the ending scene tells how it ends, never against scene 1's sentence."])
 
-def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
+TELLING = "THE ORDER OF THE TELLING (this Short's own; every rule here still holds, first the beats, the labels that move one way and the two surprises):"      # YEARS part 5: the ONE marked place an order of whatifs/orders.py stands in
+
+def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None, telling=""):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
     picked, the openers of the last Shorts to stay away from, and the JSON shape. JOB 57: `fixed` (a launch slate topic's texts, form D only) replaces
-    the hook archetype, the openers to stay away from and the outcome with the slate's fixed lines (their facts carry the end)."""
+    the hook archetype, the openers to stay away from and the outcome with the slate's fixed lines (their facts carry the end). YEARS part 5: `telling` = the
+    story order this Short is told in (orders.telling), "" = the form's own; a form in scenes only, and never beside a slate's fixed lines."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
     from whatifs.org.shortseat import _wps, hook_words
@@ -953,7 +956,7 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
                  .replace('"picture": "what the scene shows"', '"picture": "what the scene shows", "move": "who or what in that picture does what: one motion"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
-        return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
+        return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + (f"\n{TELLING} {telling}" if telling and not pin else "") + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
         if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')

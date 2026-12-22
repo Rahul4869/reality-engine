@@ -189,6 +189,7 @@ ROUTES = {
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
+    "story_order": ("opus", "creative"),          # YEARS part 5: at most one call in FORM_TRY_DAYS days - another order of telling for the Shorts' form (orders._ask)
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)
     "drift_judge_g": ("board_g", "judge"), "drift_judge_c": ("board_c", "judge"),      # v12 DRIFT S4: the canary's blind judge of the OTHER family (the Board's one-family chains; the class of board_gemini)

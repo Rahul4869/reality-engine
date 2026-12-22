@@ -334,6 +334,24 @@ Return JSON: {"script":"## BEAT 1\n[calm] ...","changes":"one line"}"""
 
 
 # ---------------- v8.7: the weekly playbook research (proactive, evidence-graded; code vets every rule before any prompt sees it) ----------------
+# YEARS part 5 (orders.py): the one call that proposes another order of telling. Everything it is given is ours: the form's own brief, our own orders, our own counts
+STORY_ORDER = """You plan how a short vertical 'what if' video tells its story. One form of video is made again and again; viewers have begun to pass it by. You propose other ORDERS OF
+TELLING inside the same form: what the labels count, and what each scene adds to the one before, so that a viewer wants the next scene. You never change anything else: how the video
+looks, moves and sounds, its length, its number of scenes, its words on screen and its way of opening are fixed, and code refuses a proposal that touches them. Never name a real
+person, a maker of videos or another video."""
+STORY_ORDER_ASK = """THE FORM AS ITS WRITER IS TOLD IT (it stays, word for word):
+@@FORM@@
+
+WHY A NEW ORDER IS WANTED (our own counts; 'tested' = 900 views or more after two days): @@WHY@@
+
+ORDERS THIS FORM HAS HAD (told = its own tested Shorts, beside = those of the order it ran beside; propose none of these again):
+@@HAD@@
+
+Propose exactly 3 different orders, the one you believe in most FIRST. Kinds of order that may help you think: a ranking, two choices, one single hour, before and after, one thing followed
+through many places. "beats" and "label" are given back exactly as here: @@BEATS@@ and "@@LABEL@@". "telling" is ONE plain paragraph of 40 to 110 words to the writer, without quotation
+marks, links or lists: what the label counts and which way it moves, what every scene adds, where the two surprises fall, and what the last scene is. It must work for any what-if.
+JSON only: {"orders": [{"beats": @@BEATS@@, "label": "@@LABEL@@", "telling": "..."}]}"""
+
 PLAYBOOK_RESEARCH = """You are a YouTube growth researcher for REALITY ENGINE, a faceless science 'what if' channel (8-10 minute videos + Shorts that send viewers to them).
 Use Google Search. Find up to 5 NEW or CHANGED, verifiable practices from roughly the last 120 days about: click-through (titles, thumbnails), the first 30 seconds,
 full-video retention, Shorts that bring viewers to long videos, and turning viewers into subscribers.

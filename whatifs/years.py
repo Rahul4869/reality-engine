@@ -190,7 +190,7 @@ def subjects():
 
 def line(now=None):
     """The month in one paragraph: the phase, the furthest bar, the month before's income and spend, what this month makes and why, what the income watch saw."""
-    from whatifs import push as PU, formats as FMT
+    from whatifs import push as PU, orders as ORD
     now = now or now_utc(); r = lead_read(now); m1 = back(now); e = earned(m1); out = []
     out.append(f"{now:%B %Y}: " + ("earning." if phase(now) == "EARNING" else "working toward the Partner Programme."))
     if r.get("phase") == "BARS" and r.get("unit"):
@@ -200,7 +200,7 @@ def line(now=None):
     n = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(0, S("SHORTS_PER_MONTH", int)))[1]; L = G.max_long_videos()
     long_ = "no long video (none may start until its judge is proven)" if G._long_shut() else f"{L} long video{'' if L == 1 else 's'}"
     out.append(f"This month plans {n} Shorts and {long_}" + (f": {r['why']}." if r.get("why") else "."))
-    out.append(f"Story orders alive: {len(FMT.short_shares())}. Subjects used so far: {subjects():,}.")
+    out.append(f"{ORD.line(now)} Subjects used so far: {subjects():,}.")
     from whatifs import occasions as OC
     gone = OC.missing(now.year) if now.month == 1 else []
     if gone: out.append("No date is known this year for " + (" and ".join([", ".join(gone[:-1]), gone[-1]]) if len(gone) > 1 else gone[0]) + ", so nothing is planned for them.")

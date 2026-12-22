@@ -68,6 +68,17 @@ def cold_hits(now=None):
     from whatifs import smallwatch as SW
     return SW.recent(COLD_HIT_DAYS, now)
 
+TIRED_N = 20                # YEARS part 5: the newest Shorts of the running story order, set against as many before them
+
+def form_tired(tested):
+    """{"on", "now", "before", "n", "p"} of one order's Shorts, oldest first (True = YouTube tested it: 900 public views at 48 hours, lifetime.step). on = of the newest TIRED_N
+    so many fewer were tested than of the TIRED_N before that chance alone gives it at most FORM_TIRED_P of the time (the exact one-sided count test: the tested ones dealt
+    out at random over both halves). 10 of 20 -> 4 of 20 is a fall, 10 of 20 -> 7 of 20 is not. Under two full halves nothing is said; a FORM_TIRED_P of 0 is off."""
+    from math import comb
+    n = TIRED_N; rs = list(tested)[-2 * n:]; now, before = sum(rs[-n:]), sum(rs[:-n]); k = now + before
+    p = sum(comb(n, i) * comb(n, k - i) for i in range(max(0, k - n), now + 1)) / comb(2 * n, k) if len(rs) == 2 * n else 1.0
+    return {"on": now < before and p <= S("FORM_TIRED_P", float), "now": now, "before": before, "n": n, "p": round(p, 4)}
+
 def cold_text(line, hits, why="topic", read=True):
     """His words (three sentences, each whole on his phone): what the near-zero views mean, WHICH of the three it found and what changes by itself,
     the one hand check."""

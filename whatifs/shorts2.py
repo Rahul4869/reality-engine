@@ -890,7 +890,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs import room2 as R2
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
     pin = slate_fixed(topic)                                            # JOB 57: a slate topic's title, first sentence, first picture and count - told, and put back below
-    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome, fixed=pin)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
+    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome, fixed=pin, telling=str(topic.get("telling") or ""))      # YEARS part 5: the story order whose turn it is; UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
@@ -2469,6 +2469,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {})}      # JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
+    if not wait and not rehearse and not topic.get("slate_id"):      # YEARS part 5: the story order whose turn it is, on its record; a winner's follow-up is told as its winner was
+        from whatifs import orders as ORD
+        tid = ORD.of(topic.get("follow_of")) if brk else ORD.turn(fmt); told = ORD.telling(tid, fmt)
+        if told: rec["telling"] = tid; topic = dict(topic, telling=told)
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if rehearse: _TRIAL.add(ep)
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=_voice_tries(wait) + 1)      # its next try

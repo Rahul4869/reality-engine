@@ -618,6 +618,12 @@ def fake_reply(key, prompt):
                                                           "suggested": "check the maintenance reserve against the daily roles"}]})      # v12 V4c step 13: one finding whose evidence resolves
     if key == "features":                                               # v12 V4c step 16: one change of the week, class D, nothing to do (the tests plant their own answers)
         return json.dumps({"changes": [{"i": i, "class": "D", "what": "a small wording change on the page", "source_date": "", "claim": "", "lever": ""} for i in range(prompt.count("CHANGE "))]})
+    if key == "story_order":                                            # YEARS part 5: two orders form_ok passes; each month's ask gets another first one
+        out = ["Tell it as a ranking counted down. Name five places the change reaches, from the one hurt least to the one hurt most, and let the label be the place in the ranking. Every scene is one "
+               "place and what happens to it there. The last scene is the viewer's own place, which nobody expected on the list.",
+               "Tell only the first hour. The label is the minute, and every scene comes a few minutes after the one before. Begin with what is touched first, then what stops working, then what people "
+               "decide to do. The last scene is minute sixty and says what the hour has left behind for the viewer."]
+        return json.dumps({"orders": [{"beats": ["condition", "count", "ending"], "label": "count", "telling": t} for t in (out if "T1 (" not in prompt else out[::-1])]})
     if key == "rnd_research": return _fake_research(prompt)
     if key == "board": return _fake_board(prompt)
     if key == "board_screen": return json.dumps({"weakens": False, "rule": "", "why": "the offline screen: no pinned rule is weakened"})      # v12 V4c step 7: the Palace's screen of a new knowledge item
