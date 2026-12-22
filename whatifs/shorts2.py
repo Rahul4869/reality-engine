@@ -2538,7 +2538,7 @@ def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):
     its voice are paid. A wrong or unfounded line is written again ONCE with the source's fact, checked free again and looked up again; still wrong = HELD,
     the next topic. Nobody could look = the script is kept and the next tick asks again, at most shortfacts.WAITS times, then the next topic: never a yes.
     Returns (sc, None) to go on, or (sc, the run's record) when the Short stops here."""
-    from whatifs import shortfacts as SF, ladder as LAD, shorthook as SHH
+    from whatifs import shortfacts as SF, ladder as LAD, shorthook as SHH, governor as G, costguard as CG, push as PU
     from whatifs.core import cost_mark
     from whatifs.models import ask
     b = SF.start(ep, wait)
@@ -2556,8 +2556,11 @@ def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):
                 except Exception as e: log(f"Short {ep}: its script was not kept for the next look ({scrub(e)[:100]})", "WARN", ep)
             return sc, stop(f"FAILED ({NO_LOOK})", f"{NO_LOOK}: not made, the next topic takes its place", skipped="facts")
         if not r["bad"] or (r["ok"] and b["fixed"]): SF.passed(ep, sc); break
-        fx = None
-        if not b["fixed"]:
+        fx = None; ok = False
+        if not b["fixed"]:                                               # the money door is the free mend's: the rewrite plus the Short's whole road still to buy
+            est = S("SHORT_VARIANT_EST_INR", float) + sum(l["inr"] for l in CG.lines("short", fmt=fmt)); ok, w = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+            if not ok: log(f"Short {ep}: a line its sources refuse was not written again - the month's money refused it (Rs {est:.0f} with the road after it; {w})", "WARN", ep)
+        if ok:
             b["fixed"] = 1; system, base = _brief_of(ep, fmt, arch, topic)
             try:
                 with cost_mark(FACTS_FIX):
