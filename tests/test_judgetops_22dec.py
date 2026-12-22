@@ -57,7 +57,7 @@ def test_the_look_is_one_free_request_for_the_public_state_alone(monkeypatch):
     monkeypatch.setattr(JT, "FAKE", False); monkeypatch.setattr(JT, "gheaders", lambda: {"Authorization": "x"})
     monkeypatch.setattr(requests, "get", lambda url, **k: got.append((url, k["params"])) or R())
     assert JT._public(["a", "b", "c"]) == {"a": True, "b": False, "c": False}                         # not in the answer = gone
-    assert got == [("https://www.googleapis.com/youtube/v3/videos", {"part": "status", "id": "a,b,c", "maxResults": 50})]      # no count, no title is asked for
+    assert got == [("https://www.googleapis.com/youtube/v3/videos", {"part": "status", "id": "a,b,c"})]      # maxResults is not supported beside id (Google); no count, no title is asked for
     monkeypatch.setattr(R, "json", lambda self: {"items": []}); assert JT._public(["a", "b"]) is None      # an answer that knows none of them is no answer
     monkeypatch.setattr(requests, "get", lambda url, **k: (_ for _ in ()).throw(OSError("no line"))); assert JT._public(["a"]) is None
 

@@ -46,7 +46,7 @@ def _public(ids):
     if FAKE: return {i: True for i in ids}
     try:
         import requests
-        r = requests.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "status", "id": ",".join(ids), "maxResults": 50}, headers=gheaders(), timeout=30); r.raise_for_status()
+        r = requests.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "status", "id": ",".join(ids)}, headers=gheaders(), timeout=30); r.raise_for_status()
         got = {str(it.get("id")): (it.get("status") or {}).get("privacyStatus") for it in (r.json() or {}).get("items") or []}
         return {i: got.get(i) == "public" for i in ids} if got else None
     except Exception as e: log(f"film judge: YouTube did not say which tops are still public ({scrub(e)[:120]}): nothing changes", "WARN"); return None
