@@ -97,7 +97,7 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
-        self.ids = {}; self.born = self.aired = 0
+        self.ids = {}; self.born = self.aired = 0; self.young = {}
 
     # --- names of models: built, never typed (Plan Guard); the newest of each family, and the older one it follows
     def anthropic_models(self):
@@ -509,10 +509,18 @@ class World:
         v = self.videos[k]
         if not v.get("public_at"): v["public_at"] = t; v["total"] = self.life.total(self, v, t)
         self.public_log.append((t, k))
+    def found(self, q, t):
+        """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it."""
+        n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []; since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
+        for i in range(min(n, 10)):
+            v = hashlib.md5(f"{q.get('q')}{i}{day}".encode()).hexdigest()[:11]; at = since + 0.9 * (t - since) * h01("y", v) if since else t - 86400 * 9
+            if since: self.young.setdefault(v, at)
+            out.append({"id": {"kind": "youtube#video", "videoId": v}, "snippet": {"title": f"What if {q.get('q', 'x')[:30]} {i}?", "channelId": f"UCo{i}", "channelTitle": "o", "publishedAt": dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "description": ""}})
+        return out
     def others(self, vid, t):
         """A video of somebody else: steady numbers by its id."""
         if vid in self.f("gone", ()): return None
-        a = h01("o", vid); at = t - 86400 * (20 + 300 * a); return {"id": vid, "snippet": {"title": f"What if {vid[:5]} happened?", "description": "", "channelId": "UCother" + vid[:4], "channelTitle": "other", "publishedAt": dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tags": [], "categoryId": "28"},
+        a = h01("o", vid); at = self.young.get(vid) or t - 86400 * (20 + 300 * a); return {"id": vid, "snippet": {"title": f"What if {vid[:5]} happened?", "description": "", "channelId": "UCother" + vid[:4], "channelTitle": "other", "publishedAt": dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tags": [], "categoryId": "28"},
                 "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
                 "contentDetails": {"duration": "PT%dS" % (30 + 29 * a), "definition": "hd"}, "processingDetails": {"processingStatus": "succeeded"}}
     def item(self, k, t):
@@ -572,7 +580,7 @@ class World:
             if m == "POST": n = json.loads(b)["snippet"]["title"]; self.playlists[n] = f"PL{len(self.playlists)}"; return js({"id": self.playlists[n]})
             return js({"items": [{"id": i, "snippet": {"title": n}, "contentDetails": {"itemCount": 1}} for n, i in self.playlists.items()]})
         if p.endswith("/search"):
-            n = int(q.get("maxResults") or 5); day = int(t // 86400); return js({"items": [{"id": {"kind": "youtube#video", "videoId": hashlib.md5(f"{q.get('q')}{i}{day}".encode()).hexdigest()[:11]}, "snippet": {"title": f"What if {q.get('q', 'x')[:30]} {i}?", "channelId": f"UCo{i}", "channelTitle": "o", "publishedAt": dt.datetime.fromtimestamp(t - 86400 * 9, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "description": ""}} for i in range(min(n, 10))], "pageInfo": {"totalResults": 10}})
+            return js({"items": self.found(q, t), "pageInfo": {"totalResults": 10}})
         if p.endswith("/commentThreads") or p.endswith("/comments"):
             if m == "POST": return js({"id": f"cm{self.n}", "snippet": {"topLevelComment": {"id": f"cm{self.n}"}}})
             return js({"items": [], "pageInfo": {"totalResults": 0}})

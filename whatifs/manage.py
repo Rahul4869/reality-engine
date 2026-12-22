@@ -1077,9 +1077,6 @@ def learn():
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
-    try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready
-        from whatifs import topicroad as ROAD; ROAD.first_proof()
-    except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
     try:                                                         # the open rows, row 9 (23 Dec 2026): a card of before that asked him for more money leaves by itself
         from whatifs import makeup as MU; MU.close_old()
     except Exception as x: log(f"the old money card was not closed: {scrub(x)}", "WARN")
@@ -1283,6 +1280,9 @@ def learn():
     try:                                                        # SEED (12 Dec): the 30 measured-pattern topics are added once (SEED_DONE), then judged by the bench's two blind judges
         from whatifs import seedbook as SEED; SEED.daily()
     except Exception as x: log(f"seed step skipped: {scrub(x)}", "WARN")
+    try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready - after the bench work, on a day with room
+        from whatifs import topicroad as ROAD; ROAD.first_proof()
+    except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
     flush_log()
 
 def v810_upgrade(st):

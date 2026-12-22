@@ -1,0 +1,63 @@
+"""The open rows, row 19 (23 Dec 2026), what the two away lives showed: a Short that waits for a topic was waiting without a word to him, and the topic judge's proof ran the daily job over its
+hour. Offline."""
+import datetime as dt, re, time
+
+import pytest
+
+from whatifs import core, manage as MG, shorts2 as SH, topicgate as TPG, topicroad as ROAD
+
+NOW = dt.datetime(2027, 1, 20, 9, tzinfo=dt.timezone.utc)
+
+
+def _told(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("no_topic|")]
+
+
+@pytest.fixture
+def quiet(setting, monkeypatch):
+    core.store().replace("Owner_Actions", []); setting("TOPIC_ROAD_ON", "TRUE"); setting("JUDGE_FROM", "2027-01-10T05:30:00Z"); monkeypatch.setattr(SH, "_rows", lambda: [])
+
+
+def test_a_short_without_a_topic_says_so_once_in_four_days(quiet, setting):
+    setting("JUDGE_FROM", "2027-01-19T05:30:00Z"); SH._no_topic_told(NOW); assert not _told()      # a day is no alarm
+    setting("JUDGE_FROM", "2027-01-10T05:30:00Z")
+    for h in (0, 6, 20): SH._no_topic_told(NOW + dt.timedelta(hours=h))
+    one = _told(); assert len(one) == 1 and one[0]["text"].startswith("No new Short is started") and "over a million views" in one[0]["text"] and "60 days" in one[0]["text"] and "topic of your own" in one[0]["text"]
+    SH._no_topic_told(NOW + dt.timedelta(days=4)); assert len(_told()) == 2                         # it still waits: told again after four days
+
+
+def test_the_reason_is_the_one_that_holds(monkeypatch, setting):
+    setting("TOPIC_ROAD_ON", "TRUE")
+    monkeypatch.setattr(ROAD, "holds", lambda: False); monkeypatch.setattr(ROAD, "first_five", lambda now=None: True); assert "over a million views" in ROAD.why_none(NOW)
+    monkeypatch.setattr(ROAD, "first_five", lambda now=None: False); assert "over a million" not in ROAD.why_none(NOW) and "doing well" in ROAD.why_none(NOW)
+    monkeypatch.setattr(ROAD, "holds", lambda: True); assert "topic check" in ROAD.why_none(NOW)
+
+
+def test_the_live_run_tells_it(quiet, monkeypatch, setting):
+    from tests.test_s1d_clips import _d_run
+    import pathlib, tempfile
+    _d_run(monkeypatch, pathlib.Path(tempfile.mkdtemp()), setting); monkeypatch.setattr(SH, "pick_topic", lambda *a, **k: None); r = SH.run(force=True, publish=False, now=NOW, episode_id="SHQUIET1"); assert r["skipped"] == "no topic" and len(_told()) == 1
+
+
+def test_the_topic_judges_proof_waits_for_a_day_with_room(monkeypatch, setting):
+    from whatifs import publicdoor as PD, governor as G
+    n = []; monkeypatch.setattr(TPG, "calibrate", lambda *a, **k: n.append(1)); monkeypatch.setattr(TPG, "_rows", lambda f: []); setting("TOPIC_ROAD_ON", "TRUE"); setting("PAUSED", "FALSE")
+    monkeypatch.setattr(PD, "judge_ready", lambda f=None: (True, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
+    monkeypatch.setenv("WI_JOB_T0", str(time.time() - 45 * 60)); ROAD.first_proof(); assert not n      # a quarter of an hour left of its hour: tomorrow
+    monkeypatch.setenv("WI_JOB_T0", str(time.time() - 20 * 60)); ROAD.first_proof(); assert n == [1]
+    yml = open(".github/workflows/learn.yml", encoding="utf-8").read(); assert int(re.search(r"timeout-minutes: (\d+)", yml).group(1)) == ROAD.LEARN_JOB_MIN and ROAD.PROOF_MIN * 60 > TPG.CLOCK_STOP_S + ROAD.HELD_CLOCK_S
+
+
+def test_it_is_the_last_paid_step_of_the_learning_job_and_the_job_writes_its_start():
+    import inspect
+    from whatifs import cli
+    src = inspect.getsource(MG.learn); assert src.count("first_proof()") == 1 and src.index("PR.refill_bench()") < src.index("SEED.daily()") < src.index("first_proof()") and "WI_JOB_T0" in inspect.getsource(cli.main)
+
+
+def test_the_test_worlds_search_answers_inside_its_window():
+    """tools/livesim_world.py: YouTube's search keeps to publishedAfter; the world's did not, so no film of others was ever young there and no Short could start."""
+    import inspect
+    from tools import livesim_world as W
+    w = W.World.__new__(W.World); w.young = {}; w.f = lambda k, d=None: d; t = NOW.timestamp(); after = "2027-01-06T00:00:00Z"
+    ids = [x["id"]["videoId"] for x in w.found({"q": "what if", "publishedAfter": after, "maxResults": "5"}, t)]; assert len(ids) == 5
+    for v in ids: assert after <= w.others(v, t)["snippet"]["publishedAt"] <= core.iso(NOW)
+    assert w.others("someoldfilm", t)["snippet"]["publishedAt"] < "2027-01-01" and "self.found(q, t)" in inspect.getsource(W.World)
