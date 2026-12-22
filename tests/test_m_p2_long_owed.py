@@ -1,6 +1,6 @@
 """JOB 26 P2 (the desk's ruling of 18 Dec): a long video's day that passed in a pause, or that machine time held, is owed like a lost one; December
 counts its publishing days from the owner's start (LONG_OWED_FROM); a long video carried into a month is kept until it is made (not its first week
-only); a long video the month's money cannot hold waits for his word on the same ONE figure card as the Shorts (makeup.owed_card). Fake mode, no keys."""
+only); a long video the month's money cannot hold waits, and asks him for nothing (LONG_BRIEF point 5). Fake mode, no keys."""
 import pytest
 from tests.test_roles_b3 import T, eps, SUN, plan      # noqa: F401 - plan is the make-up's fixture
 from whatifs import core, makeup as MU, governor as G, manage as MG
@@ -65,14 +65,21 @@ def test_a_long_not_made_up_is_carried_to_the_next_months_first_free_weekday_unt
     assert MU.long_slots(now=late) == []                                                 # made: no more owed
 
 
-def test_a_long_the_money_cannot_hold_waits_with_one_figure_line(plan, monkeypatch):
+def test_a_long_the_money_cannot_hold_waits_and_asks_him_for_nothing(plan, monkeypatch):
+    """MOVED BY LONG_BRIEF point 5 (his items 814, 830): no raise of the month is ever asked of him - the "Add Rs" card for a long video is gone for good.
+    The video waits as before: no slot, no money spent, still owed and carried. (Until 22 Dec: one card with one figure.)"""
     for m in (G, MU): monkeypatch.setattr(m, "now_utc", lambda: SUN)
     eps(("2026-12-12T15:00:00Z", "LIVE", "y2"))
     plan["fits"] = False
-    assert MU.long_slots(now=SUN) == []                                                  # it waits: no slot, no money spent
-    cards = _cards(MU.OWED_KIND)
-    assert len(cards) == 1                                                               # RED before P2: a log line only
-    fig = int(round(G.full_episode_inr() * core.S("BUDGET_SAFETY_MARGIN", float)))
-    assert "1 long video" in cards[0]["text"] and f"Rs {fig:,}" in cards[0]["text"] and f"OWEDMONEY 2026-12 {fig}" in cards[0]["buttons"]
-    assert MU.long_slots(now=SUN) == [] and len(_cards(MU.OWED_KIND)) == 1              # one card, never a second
+    for _ in range(3): assert MU.long_slots(now=SUN) == []                               # it waits: no slot, no money spent
+    assert _cards(MU.OWED_KIND) == [] and not any("Add Rs" in str(r) for r in core.store().rows("Owner_Actions"))
     assert MU.long_missed("2026-12", now=SUN) == 1                                       # still owed: nothing dropped
+
+
+def test_an_old_card_for_a_long_video_raises_nothing(plan, monkeypatch):
+    """A card sent before the change can still be open on his screens: a tap on it moves no money and says why. The Shorts' own card is as before."""
+    from whatifs import notify as NT
+    for m in (G, MU): monkeypatch.setattr(m, "now_utc", lambda: SUN)
+    before = core.S("MONTH_CAP_OVERRIDES"), core.S("OWED_MONEY_TAPS")
+    aid = NT.send("owed_money", "1 long video owed this month costs Rs 700 more than this month's money holds; it is made when you say so.", [("Add Rs 700", "OWEDMONEY 2026-12 700")], default="they wait", expires_h=100, dedupe_key="owed_money|2026-12")
+    assert "nothing was raised" in NT.answer(aid, "OWEDMONEY 2026-12 700", who="dash") and (core.S("MONTH_CAP_OVERRIDES"), core.S("OWED_MONEY_TAPS")) == before

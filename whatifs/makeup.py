@@ -116,23 +116,14 @@ def owed_figure(n):
     from whatifs import governor as G
     return int(round(max(0, n) * G.short_inr()))
 
-def long_figure(n):
-    """P2 (job 26): n long videos at what the month's money check counts for one (governor.full_episode_inr x BUDGET_SAFETY_MARGIN), in whole rupees."""
-    from whatifs import governor as G
-    return int(round(max(0, n) * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)))
-
-def owed_card(n, now=None, from_month=None, longs=0):
-    """D-P1: ONE card a month, ONE figure, ONE button: the Shorts (P2: or long videos) owed that the month's money cannot hold wait for his word (nothing
-    is dropped). Returns the card's id, or '' (nothing owed, or the line could not be sent)."""
-    now = now or now_utc(); mk = _mk(now); n, longs = max(0, n), max(0, longs)
-    if n <= 0 and longs <= 0: return ""
-    fig = owed_figure(n) + long_figure(longs)
+def owed_card(n, now=None, from_month=None):
+    """D-P1: ONE card a month, ONE figure, ONE button: the Shorts owed that the month's money cannot hold wait for his word (nothing is dropped). Never
+    for a long video (LONG_BRIEF point 5, his items 814 and 830). Returns the card's id, or '' (nothing owed, or the line could not be sent)."""
+    now = now or now_utc(); mk = _mk(now); n = max(0, n)
+    if n <= 0: return ""
+    fig = owed_figure(n)
     where = f"from {calendar.month_name[int(from_month[5:7])]}" if from_month else "this month"
-    if not longs: text = f"{n} Short{'s' if n != 1 else ''} owed {where} cost Rs {fig:,} more than this month's money holds; they are made when you say so."
-    else:
-        what = " and ".join(x for x in (f"{n} Short{'s' if n != 1 else ''}" if n else "", f"{longs} long video{'s' if longs != 1 else ''}") if x)
-        one = n + longs == 1
-        text = f"{what} owed {where} {'costs' if one else 'cost'} Rs {fig:,} more than this month's money holds; {'it is' if one else 'they are'} made when you say so."
+    text = f"{n} Short{'s' if n != 1 else ''} owed {where} cost Rs {fig:,} more than this month's money holds; they are made when you say so."
     try:
         from whatifs import notify as NT
         return NT.send("owed_money", text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", expires_h=24 * _ist_days_left(now), dedupe_key=f"{OWED_KIND}|{mk}")      # P1 follow-up (job 26): the kind is written as a word, so the register can see it (tests/test_v12_owner.py); its clock is the month it is for (_answer takes the tap only in its month)
@@ -160,6 +151,7 @@ def _answer(row, choice):
         return NT.UNDONE + why
     mk = str(cur.get("dedupe_key") or "").partition("|")[2]
     want = next((b[1] for b in _buttons(cur)), "")
+    if "long video" in str(cur.get("text") or ""): return "nothing was raised: no long video asks for more money now. It waits until a month's own money holds it"      # LONG_BRIEF point 5: a card sent before it
     if tapped(mk) is not None: return "this month's money was already raised for the Shorts owed"
     if not want or str(choice).strip() != want: return reopen("that is not the offered tap")
     if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
@@ -343,8 +335,8 @@ def long_slots(eps=None, now=None):
     try: fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), extra_inr=G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float), now=now)
     except Exception as e: log(f"make-up: the month's money could not be read ({scrub(e)[:100]}) - no make-up slot", "WARN"); return []
     if not fit["fits"]:
-        log(f"make-up: {owed} long video(s) owed, but the month's money does not hold them (Rs {fit['free_inr']:.0f} free) - they wait for his word on one figure", "WARN")
-        owed_card(0, now, longs=owed); return []      # P2 (job 26): the same ONE figure card as the Shorts; nothing is dropped
+        log(f"make-up: {owed} long video(s) owed, but the month's money does not hold them (Rs {fit['free_inr']:.0f} free) - they wait; nothing is dropped and he is asked for no money", "WARN")
+        return []                                     # LONG_BRIEF point 5 (his items 814, 830): no raise of the month is ever asked of him for a long video
     day = (now + dt.timedelta(hours=LEAD_H)).astimezone(ET).date()
     while day.month == month:
         t = _slot_time(day)
