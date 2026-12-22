@@ -37,11 +37,13 @@ Branch `desk/g2online-22dec`, cut from `desk/hitjoin-c-22dec` (0fbf9608). Paths 
 - OPEN, each still harms if it happens: 6 the judge's model withdrawn = nothing made until a new proof passes; 7 a top Short gone = films paid, none public (desk/judgetops); 8 a maker gone and 13 the GitHub key refused (desk/forever); 5 the 72-hour wait after a healed trouble; 15, 16, 17 words, number of messages, small things. A tick is cut by its 15-minute clock about once in 5 weeks; the next one goes on.
 
 ## TESTS (this machine, offline)
-- 173 files that send or read messages, side by side: 2,080 passed, 8 failed; all 8 mended and green. Then the files the steps touch, one by one: still running when this was pushed.
-- `tests/test_beat_22dec.py` was RED ON THE BASE (11 tests: a look form D always asks had no answer in them); mended in the test, 58 green. `tests/test_job3_short_formats.py` has 1 red here AND on the base (form B, one still second in the offline film): not mended, cause not traced.
-- Rehearsal GREEN. Plan Guard GREEN. gen_docs: no difference. The ten-day life as a test: 6 passed. The page's worker: 17 passed.
+- Every one of the 576 test files ran at least once on the joined code, in parts, while it was being mended - never all in one run on the last commit. What was red was mended and run again, green. MEASURED.
+- What the joins had broken and only these runs showed: older tests that plant kinds which no longer ask (read one by one); set-ups that open a second Sheet without Google's balance; the test life against three house rules (who may read the trial's flag, the address list, the proofs' runner). The trial's flag test now also proves that nothing live starts the life.
+- `tests/test_beat_22dec.py` was RED ON THE BASE (11 tests: a look form D always asks had no answer in them); mended in the test, 58 green.
+- STILL RED HERE, AND RED ON THE BASE TOO on this machine, not mended: 1 in `tests/test_job3_short_formats.py` (form B, one still second in the offline film; cause not traced), 1 in `tests/test_onepr_g.py` (a mark 135 pixels wide, 134.4 allowed: INFERRED, this machine's letters).
+- Rehearsal GREEN (8b92cf44). The desk's sweep, 2 Shorts: 2 ok. The ten-day life as a test: 6 passed. The page's worker: 17 passed. Plan Guard GREEN, gen_docs no difference (last commit).
 
 ## NOT DONE, NOT CHECKED
-- The whole suite in one run (UNRUN); GitHub runs it with the desk's pull request. The calendar sweep and the pull request are the desk's.
+- The whole suite in ONE run on the last commit: NOT DONE; GitHub does it with the desk's pull request. The calendar sweep and the pull request are the desk's.
 - Real services: whether YouTube, Google and Meta answer as the pretend ones do. No key, no paid call, no workflow was used.
 - Protected files changed (tools/repair.py): core, governor, models, publish, costguard, org/look and others of its list - for the desk to read.
