@@ -14,6 +14,7 @@ def _card(kind, days, window_h, default):
 def _words(aid): return NT.overdue_words(next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid))
 
 def test_a_paused_tick_with_no_handlers_loaded_says_the_card_waits_again(monkeypatch, setting):
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): with the one rule a card past its deadline leaves the list (notify.asks_him); this pins the words the older list shows on it
     setting("PAUSED", "TRUE"); setting("TWO_SCREENS_ON", "TRUE")
     aid = _card("special_ready", 3.5, 72, "posted after 72 hours when its checks passed")
     from whatifs import dash as DS
