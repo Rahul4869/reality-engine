@@ -12,7 +12,7 @@ def test_there_are_nine_kinds_each_with_every_field_of_the_ruling():
     assert tuple(KIN.names()) == NINE
     for n in NINE:
         k = KIN.get(n); assert k["id"] == n
-        lack = [f for f in ("name", "view", "opener", "by", "start", "frames", "speed", "cut", "zoom", "look", "shake", "roll", "blur", "sound", "tries", "proven", "words", "says") if f not in k]
+        lack = [f for f in ("name", "view", "say", "opener", "by", "start", "frames", "speed", "cut", "zoom", "look", "shake", "roll", "blur", "sound", "tries", "proven", "words", "says") if f not in k]
         assert not lack, (n, lack)
         assert set(k["cut"]) == {"head", "tail"} and len(k["zoom"]) == 2 and all(1.0 <= z <= 1.6 for z in k["zoom"]) and 0 <= k["shake"] <= 3.5 and 0 <= k["blur"] <= 200, (n, k)
         assert isinstance(k["proven"], bool) and k["sound"].strip() and k["start"] in ("picture", "last_frames", "code"), (n, k["start"])
@@ -63,9 +63,9 @@ def test_the_words_that_worked_by_hand_stand_in_every_move():
 
 def test_the_afflictions_are_a_closed_list_and_each_is_found_by_its_own_words():
     a = {x["id"]: x for x in KIN.afflictions()}; assert {"cold", "heat", "current", "blows", "no-air", "weight", "poison", "bites"} <= set(a)
-    for words, who in (("frost climbs over his cheek", "cold"), ("his skin blisters", "heat"), ("lightning jumps into his arm", "current"), ("hail hits his shoulders", "blows"), ("water fills his lungs and he drowns", "no-air"), ("the weight crushes his ribs", "weight")):
+    for words, who in (("frost climbs over his cheek", "cold"), ("his skin blisters", "heat"), ("lightning jumps into his arm", "current"), ("hail hits his shoulders", "blows"), ("water fills his lungs and he drowns", "no-air"), ("the weight crushes his ribs", "weight"), ("water fills your lungs", "no-air"), ("it squeezes your chest", "weight"), ("the sand swallows you", "sinking")):
         assert KIN.found(words) == {who}, (words, KIN.found(words))
-    assert KIN.found("he claws at the edge, his fingers slip, he gasps and screams") == set()      # what a body does under any of them is none of them
+    assert KIN.found("he claws at the edge, his fingers slip, he gasps and screams, his eyes squeeze shut, his mouth stretches wide") == set()      # what a body does under any of them is none of them
 
 
 def test_the_library_is_one_file_of_plain_letters():

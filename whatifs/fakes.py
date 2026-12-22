@@ -417,7 +417,7 @@ def _fake_short(prompt):
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
     from whatifs import felt as FELT
     if FELT.on(fmt):                                                          # FELT (23 Dec 2026): two of the films the order's fresh helpers wrote (DUET/felt), in turn
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "felt_offline.json"), encoding="ascii") as fh: films = json.load(fh)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ordeal_offline.json" if FELT.ordeal() else "felt_offline.json"), encoding="ascii") as fh: films = json.load(fh)      # FELTK: the two films of one ordeal
         return json.dumps(films[len(before) % len(films)])
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
         title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]

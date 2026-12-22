@@ -54,6 +54,13 @@ def on(fmt="D"):
     """Is this Short made in the felt form? Only form D, only with the cell FELT_FORM_ON (ships FALSE)."""
     return str(fmt or "") == "D" and S("FELT_FORM_ON", bool)
 
+def ordeal(sc=None):
+    """The felt form as ONE ORDEAL (FELTK, 23 Dec 2026: whatifs/ordeal.py)? A script says so itself; before there is one (sc None): what the writer is asked for now, unless FELT_LONG_ON asks for the older film."""
+    return isinstance(sc.get("ordeal"), dict) if isinstance(sc, dict) else on() and not S("FELT_LONG_ON", bool)
+def _ord():
+    from whatifs import ordeal as ORD
+    return ORD
+
 def rungs(sc): return [r for r in (sc or {}).get("rungs") or [] if isinstance(r, dict)]
 def shots(sc): return [s for s in (sc or {}).get("shots") or [] if isinstance(s, dict)]
 def said(s): return " ".join(str(s.get("say") or "").split())
@@ -79,6 +86,7 @@ def names(sc, s):
     return bool(w and re.search(rf"\b{w}(?:s|es)?\b", f"{s.get('seen') or ''} {s.get('move') or ''}", re.I))
 def flip_at(sc):
     """The place (from 0) of the shot in which what his body does turns round, or None: shot 2 or 3 of the writer's count."""
+    if ordeal(sc or {}): return 1 if len(shots(sc)) > 1 else None      # FELTK: the hit is shot 2
     n = _int(_dict((sc or {}).get("flip")).get("shot")); return n - 1 if 2 <= n <= min(3, len(shots(sc))) else None
 def goes_in(ss, i):
     """Is shot i the look inside that the shot before it runs into without a cut (both of one rung, that one from outside)?"""
@@ -86,9 +94,9 @@ def goes_in(ss, i):
 
 def times(sc):
     """[(start, end)] of the shots before there is a voice: each shot's words at the guide's pace, the held breath BREATH_S; the hush before the flip belongs to the shot before it, the hit to the flip."""
-    out, t, w, f = [], 0.0, wps(), flip_at(sc)
+    out, t, w, f = [], 0.0, wps(), flip_at(sc); held = worst(sc) - 2 if ordeal(sc or {}) else None      # FELTK: the breath is held over the end of the shot before the worst
     for i, s in enumerate(shots(sc)):
-        n = len(said(s).split()); e = t + (n / w if n else BREATH_S) + (HUSH_S if f is not None and i == f - 1 else HIT_S if i == f else 0.0); out.append((round(t, 3), round(e, 3))); t = e
+        n = len(said(s).split()); e = t + (n / w if n else BREATH_S) + (BREATH_S if i == held and n else 0.0) + (HUSH_S if f is not None and i == f - 1 else HIT_S if i == f else 0.0); out.append((round(t, 3), round(e, 3))); t = e
     return out
 
 def for_the_eye(sc, tm):
@@ -161,6 +169,9 @@ RUBRIC = ("Rank these films for a vertical Short, best first, as a tired viewer 
           "(1) is something being done to a body in the first frame, and does it turn round completely by second 2; (2) is it ONE event that grows, every picture worse BECAUSE of the one before, or a list; (3) at which second would your thumb move - later is better, never is best; "
           "(4) does the worst moment turn your stomach; (5) do the words say what it means for you, or teach; (6) is it true. The films are anonymous; never guess who wrote them.")
 
+def rubric(): return _ord().RUBRIC if ordeal() else RUBRIC
+def kept(sc): return _ord().KEPT if ordeal(sc or {}) else KEPT
+
 def inside_on():
     """May a felt Short look inside him or the thing (cell FELT_INSIDE_ON, read only with the form itself on)?"""
     return S("FELT_INSIDE_ON", bool)
@@ -173,6 +184,7 @@ def scene():
 
 def brief(avoid=()):
     """The system prompt of a felt Short's writer: ORDER, the phrases an AI is known by, and the openers of the last Shorts."""
+    if ordeal(): return _ord().brief(avoid)
     from whatifs import core
     from whatifs.data import AI_TELLS
     away = [a for a in avoid if a]; o = ORDER.replace("[INSIDE]", INSIDE_ORDER if inside_on() else "").replace("[INSIDEKEY]", INSIDE_KEY if inside_on() else "")
@@ -183,6 +195,7 @@ def brief(avoid=()):
 def faults(sc):
     """Has the answer the SHAPE that was asked for? [] = yes (shorts2.valid)."""
     if not isinstance(sc, dict): return ["not an object"]
+    if ordeal(sc) or ordeal(): return _ord().faults(sc)
     p = [] if str(sc.get("title") or "").strip() else ["no title"]
     if len(rungs(sc)) < 3 or len(shots(sc)) < 8: return p + [f"{len(rungs(sc))} rungs, {len(shots(sc))} shots"]
     bare = [str(i) for i, s in enumerate(shots(sc), 1) if not str(s.get("seen") or "").strip() or not _int(s.get("rung"))]
@@ -191,6 +204,7 @@ def faults(sc):
 def carry(sc):
     """The answer with `beats`, the lines every step after the writer reads (the voice, the gates, the record): one a rung, its shots' words in the order they are said. The shots stay the script."""
     if not isinstance(sc, dict) or not shots(sc): return sc
+    if ordeal(sc) or ordeal(): return _ord().carry(sc)
     from whatifs.formats import SHORTS
     b = []
     for n in range(1, len(rungs(sc)) + 1):
@@ -202,14 +216,17 @@ def carry(sc):
 
 def asked(sc):
     """The answer as its one rewrite is shown it: what the writer wrote, nothing of the code's."""
+    if ordeal(sc or {}): return _ord().asked(sc)
     return json.dumps({k: sc[k] for k in KEPT if k in sc}, ensure_ascii=False)
 
 def shown(sc):
     """The film as the blind jury sees it: every shot's picture and motion with its words."""
+    if ordeal(sc or {}): return _ord().shown(sc)
     return "\n".join(f"{i}. [{s.get('view')}] {str(s.get('seen') or '').strip()} ({str(s.get('move') or '').strip()}) - \"{said(s)}\"" for i, s in enumerate(shots(sc), 1))
 
 def says(sc):
     """The kept counts in one line, for the short gate's row."""
+    if ordeal(sc or {}): return _ord().says(sc)
     v = [s.get("view") for s in shots(sc)]; tm = times(sc); i = max((k for k, s in enumerate(shots(sc)) if _int(s.get("rung")) == worst(sc)), default=0); f = flip_at(sc)
     return (f"one event in {len(rungs(sc))} rungs and {len(v)} shots: {sum(x in OWN_EYES for x in v)} through his own eyes, {v.count('extreme-close')} extreme close; it turns round at {tm[f][0] if f else 0:.1f} s; the worst rung ({worst(sc)}) "
             f"on screen to {tm[i][1] / tm[-1][1]:.0%}; '{thing(sc)['name']}' in {sum(names(sc, s) for s in shots(sc))} shots; " + (f"{v.count('inside')} from inside; " if "inside" in v else "") + "every picture shows what the force does to his body")
@@ -261,6 +278,7 @@ def inside_misses(sc):
 
 def misses(sc):
     """What the writer's answer misses of the felt form, each in words its one rewrite can follow ([] = every count kept). Pure: the answer alone, no model."""
+    if ordeal(sc or {}) or ordeal(): return _ord().misses(sc or {})
     rs, ss = rungs(sc), shots(sc); p = []; W = worst(sc)
     if not RUNGS[0] <= len(rs) <= RUNGS[1]: p.append(f"the ladder has {len(rs)} rungs ({RUNGS[0]} to {RUNGS[1]})")
     if not SHOTS[0] <= len(ss) <= SHOTS[1]: p.append(f"the film has {len(ss)} shots ({SHOTS[0]} to {SHOTS[1]})")
@@ -398,6 +416,7 @@ def quick(sc, tl):
 
 def breath_at(sc):
     """How many words are said before the one shot without words, the held breath (None: there is none)."""
+    if ordeal(sc or {}): return sum(len(said(s).split()) for s in shots(sc)[:max(0, worst(sc) - 1)]) or None      # FELTK: right before the worst shot
     n = 0
     for s in shots(sc):
         if not said(s): return n

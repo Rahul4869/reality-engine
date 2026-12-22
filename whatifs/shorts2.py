@@ -1069,7 +1069,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not FMT.rota_free(_slate_free(SEAT.script_issues(g, fmt, hist), pin))]; pool = clean or good      # the desk, 22 Dec: a repeated kind of opening alone never keeps a script from the jury
-    win, _info = R2.jury([FELT.shown(g) if felt else "\n".join(FMT.short_lines(g)) for g in pool], FELT.RUBRIC if felt else FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
+    win, _info = R2.jury([FELT.shown(g) if felt else "\n".join(FMT.short_lines(g)) for g in pool], FELT.rubric() if felt else FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
         from whatifs.models import ROUTES as RT14
@@ -1200,7 +1200,7 @@ def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
     from whatifs import felt as FELT
-    if FELT.on("D") and FELT.shots(old): return FELT.carry(dict({k: old[k] for k in FELT.KEPT if k in old}, **fx))      # FELT: its shots are the script; the road's lines are read from them again
+    if FELT.on("D") and FELT.shots(old): return FELT.carry(dict({k: old[k] for k in FELT.kept(old) if k in old}, **fx))      # FELT: its shots are the script; the road's lines are read from them again
     out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
     if FMT.slate_mark(old): out = _slate_kept(old, out)
     out = _moves_kept(old, out)

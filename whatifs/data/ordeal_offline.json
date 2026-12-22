@@ -1,0 +1,290 @@
+[
+ {
+  "title": "What If You Fell Through Lake Ice?",
+  "promise": "The cold takes your hands first",
+  "ordeal": {
+   "affliction": "cold",
+   "what": "water at freezing point pulls the heat out of his skin, his hands and then his arms",
+   "want": "the edge of the hole, an arm away",
+   "line": "below ten degrees the nerves of his hands fall silent and the fingers stay as they are, whatever he orders",
+   "mark": "frost"
+  },
+  "thing": {
+   "name": "ice",
+   "look": "thick clear blue-white lake ice with sharp broken edges around black water"
+  },
+  "flip": {
+   "from": "down",
+   "to": "up",
+   "sound": "water bursting out of the hole"
+  },
+  "place": "one jagged hole in a wide frozen lake, black water, snow hills far away",
+  "light": "hard white winter noon sun, sharp shadows",
+  "gear": "orange wool sweater with one broad white band, navy trousers",
+  "gauge": {
+   "name": "Hands",
+   "unit": "C"
+  },
+  "worst": 8,
+  "shots": [
+   {
+    "kind": "face-weather",
+    "part": "face",
+    "seen": "The man's face drops down between breaking plates of ice, black water bursting up over his chin, his eyes wide, his jaw open, his hair flung up",
+    "last": "",
+    "move": "He drops down, black water slams over his chin and mouth, his eyes squeeze shut",
+    "mark": "",
+    "from": 31,
+    "to": 30,
+    "sound": "ice splitting under weight",
+    "say": "You fall through ice,"
+   },
+   {
+    "kind": "face-weather",
+    "part": "mouth",
+    "seen": "The man's face shoots up out of the black hole in the ice, water flung upward off his hair, his mouth torn open for air, his eyes huge",
+    "last": "",
+    "move": "He bursts upward out of the water, his mouth tears open and gulps again and again, his head jerks back",
+    "mark": "white frost on the tips of his wet hair",
+    "from": 30,
+    "to": 28,
+    "sound": "one huge gasp",
+    "say": "and cannot stop gasping."
+   },
+   {
+    "kind": "goes-on",
+    "part": "chest",
+    "seen": "His face and his chest above the water at the edge of the ice, his mouth gaping, his shoulders pulled up to his ears",
+    "last": "",
+    "move": "His chest heaves, his mouth snaps open and shut, his shoulders jerk, frost whitens his brows",
+    "mark": "frost in his brows and lashes",
+    "from": 28,
+    "to": 25,
+    "sound": "ragged gasps over water",
+    "say": "Your skin orders every breath now. Your wet hair is already freezing."
+   },
+   {
+    "kind": "first-last",
+    "part": "both hands",
+    "seen": "The man's two bare hands pressed flat on the wet ice, fingers spread, the skin red and dripping, orange sleeves behind them",
+    "last": "both hands are chalk white and stiff, the fingers bent into hooks, frost over every knuckle and over the wet orange sleeves",
+    "move": "The red drains out of his fingers, frost crawls over the knuckles, the fingers jerk and bend into hooks",
+    "mark": "frost over his knuckles and both orange sleeves",
+    "from": 25,
+    "to": 18,
+    "sound": "frost ticking over skin",
+    "say": "Blood leaves your hands to save your heart. Watch your fingers go white and bend."
+   },
+   {
+    "kind": "breaks",
+    "part": "arms",
+    "seen": "The man heaved up on the edge of the ice to his ribs, both stiff arms stretched toward us, his teeth bared, the edge under him still whole",
+    "last": "the edge of the ice under his chest is broken into plates that tip up, he drops back into the black water",
+    "move": "The edge of the ice bends, breaks apart under his chest and tips, he drops back, his arms jerk up",
+    "mark": "frost down his neck and over the white band of his sweater",
+    "from": 18,
+    "to": 15,
+    "sound": "a plate of ice snapping",
+    "say": "You heave your ribs out. The edge breaks off."
+   },
+   {
+    "kind": "goes-on",
+    "part": "fingers",
+    "seen": "The man in the black water to his armpits, his hooked white fingers scraping over the ice toward us and finding no hold",
+    "last": "",
+    "move": "His hooked fingers scrape back over the ice, slip, claw again, his arms shake harder and harder",
+    "mark": "frost sealing his fingers together",
+    "from": 15,
+    "to": 12,
+    "sound": "nails scraping over ice",
+    "say": "You claw at the next piece. Your fingers hear nothing you say."
+   },
+   {
+    "kind": "goes-on",
+    "part": "arms",
+    "seen": "The man in the black water to his chin, both frosted forearms lying dead on the ice, his eyes fixed on his own hands",
+    "last": "",
+    "move": "He sinks to his chin, his forearms slide back over the ice, his jaw shakes, his eyes dart to his hands",
+    "mark": "frost grown thick over his cheeks",
+    "from": 12,
+    "to": 9,
+    "sound": "wet wool dragging over ice",
+    "say": "You are awake. You are strong. Your arms slide back anyway."
+   },
+   {
+    "kind": "goes-on",
+    "part": "face",
+    "seen": "The black water stands over the man's mouth, his wide open eyes under white lashes above it, his stiff white hands slipping off the ice",
+    "last": "",
+    "move": "The water climbs over his mouth and nose, his eyes tear open, his stiff hands slip off the ice",
+    "mark": "frost locking his lashes open",
+    "from": 9,
+    "to": 6,
+    "sound": "water closing over his mouth",
+    "say": "Your eyes still obey. They watch your own hands let you go."
+   }
+  ],
+  "facts": [
+   {
+    "said": "and cannot stop gasping",
+    "basis": "Cold shock: sudden cooling of the skin sets off a gasp and very fast breathing that the will cannot stop for the first one to three minutes."
+   },
+   {
+    "said": "Your skin orders every breath now",
+    "basis": "The cold shock response is a reflex that starts at the cold receptors of the skin."
+   },
+   {
+    "said": "Blood leaves your hands to save your heart",
+    "basis": "In the cold the vessels of the hands narrow, so that warm blood stays around the organs of the trunk."
+   },
+   {
+    "said": "Your fingers hear nothing you say",
+    "basis": "Cooled nerves and muscles of the forearm stop working within about ten minutes in water near freezing, long before the mind goes."
+   },
+   {
+    "said": "You are awake. Your arms slide back anyway",
+    "basis": "Swimming failure comes before general hypothermia: core temperature is still nearly normal when the arms give out."
+   }
+  ]
+ },
+ {
+  "title": "What If Lightning Chose You in the Air?",
+  "promise": "One cloud, and it keeps choosing you",
+  "ordeal": {
+   "affliction": "current",
+   "what": "lightning runs over his skin and through his muscles again and again while he hangs inside the cloud",
+   "want": "the hole of blue sky under his feet",
+   "line": "each strike locks every muscle and stops the beat of his heart for a moment, and each time it starts later",
+   "mark": "fern"
+  },
+  "thing": {
+   "name": "cloud",
+   "look": "a towering dark blue-grey thundercloud with bright boiling edges"
+  },
+  "flip": {
+   "from": "down",
+   "to": "up",
+   "sound": "one huge blow of wind"
+  },
+  "place": "the open air at the foot of a thundercloud, farmland far below",
+  "light": "brilliant hard daylight, sharp shadows",
+  "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers",
+  "gauge": {
+   "name": "Strikes",
+   "unit": ""
+  },
+  "worst": 8,
+  "shots": [
+   {
+    "kind": "own-legs",
+    "part": "both legs",
+    "seen": "Green and yellow fields, a silver river with one wide bend, small roads, far below, the bright edge of the cloud beside his legs",
+    "last": "",
+    "move": "The fields rush up, his legs drop and kick, the cloth of his shorts snaps",
+    "mark": "",
+    "from": 0,
+    "to": 0,
+    "sound": "wind roaring past him",
+    "say": "You pass a thundercloud,"
+   },
+   {
+    "kind": "thrown",
+    "part": "face",
+    "seen": "The man very close to the lens, seen from below, ripped upward into the dark cloud, his hands clawing at the air, his mouth torn open, his eyes huge",
+    "last": "",
+    "move": "He shoots upward past the lens into the cloud, his arms claw, his legs kick past us",
+    "mark": "every hair on his head standing straight up",
+    "from": 0,
+    "to": 0,
+    "sound": "one huge blow of wind",
+    "say": "and it takes you."
+   },
+   {
+    "kind": "twin-flash",
+    "part": "chest",
+    "seen": "The man from the waist up inside the dark cloud, a white bolt of lightning entering his raised hand, every muscle locked, his fingers spread, his mouth torn open",
+    "last": "",
+    "move": "The lightning jumps into his hand, his whole body locks and shakes, his head jerks back",
+    "mark": "a red fern mark branching over his right hand",
+    "from": 0,
+    "to": 1,
+    "sound": "a hard electric snap",
+    "say": "Every hair stands up. That is your only warning before it hits you."
+   },
+   {
+    "kind": "goes-on",
+    "part": "arm",
+    "seen": "The man in the dark cloud holding his right arm against his chest, the arm jerking, his jaw shaking, his eyes on the arm",
+    "last": "",
+    "move": "His arm jerks by itself, the fern mark branches up to his elbow, his jaw shakes, his eyes dart up",
+    "mark": "the red fern mark grown up to his elbow",
+    "from": 1,
+    "to": 2,
+    "sound": "his breath, ragged",
+    "say": "Your arm keeps jerking. It is not you who moves it now."
+   },
+   {
+    "kind": "goes-on",
+    "part": "chest",
+    "seen": "The man in the dark cloud, his back bent, both arms flung out, white lightning between his hands",
+    "last": "",
+    "move": "Lightning jumps between his hands, his back bends, his arms jerk out, his fingers claw",
+    "mark": "red fern marks over his chest and neck",
+    "from": 2,
+    "to": 3,
+    "sound": "a hard electric snap",
+    "say": "The cloud has found its way. Every strike uses the same road."
+   },
+   {
+    "kind": "black-gauge",
+    "part": "eyes",
+    "seen": "",
+    "last": "",
+    "move": "",
+    "mark": "",
+    "from": 3,
+    "to": 4,
+    "sound": "one slow heartbeat",
+    "say": "Your eyes go first."
+   },
+   {
+    "kind": "goes-on",
+    "part": "face",
+    "seen": "The man in the dark cloud, his head thrown back, his eyes wide open and white, every hair rising again",
+    "last": "",
+    "move": "His head jerks back, his blind eyes dart, every hair rises again, the fern marks climb over his jaw",
+    "mark": "red fern marks over his jaw and both cheeks",
+    "from": 4,
+    "to": 5,
+    "sound": "a rising electric hum",
+    "say": "You cannot see it. You feel your hair rise again."
+   },
+   {
+    "kind": "cut-open",
+    "part": "heart",
+    "seen": "his heart behind the breastbone, both lungs beside it, white lightning branching down the arm bones into the heart, the cloud dark around him",
+    "last": "",
+    "move": "White branches of current run down the arm into the heart, the heart clenches, stands still, kicks once and stands still again",
+    "mark": "red fern marks around both eyes",
+    "from": 5,
+    "to": 6,
+    "sound": "a heartbeat that stumbles",
+    "say": "Each strike stops your heart. Each time, it waits longer to start again."
+   }
+  ],
+  "facts": [
+   {
+    "said": "Every hair stands up",
+    "basis": "Charge gathers on the body before a strike: standing hair is the known last sign."
+   },
+   {
+    "said": "Each strike stops your heart",
+    "basis": "Lightning can depolarise the whole heart at once and stop it for a moment; it often starts again by itself."
+   },
+   {
+    "said": "It is not you who moves it now",
+    "basis": "Current makes muscles contract without any order from the brain."
+   }
+  ]
+ }
+]
