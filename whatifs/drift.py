@@ -26,7 +26,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("V3", "The Claude web-search tool type", ("api.anthropic.com",), "fn:whatifs.models._claude", "weekly", "S6"),
     ("V4", "The Gemini v1beta base for text, pictures and voice", ("generativelanguage.googleapis.com", "ai.google.dev"), "fn:whatifs.facts_watch.run", "weekly", "guard"),
     ("V5", "Gemini voice on the interactions endpoint and its reply shapes", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "step 26"),
-    ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),
+    ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com", "i.ytimg.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),      # BATTLE B1: + the public thumbnails' host (the picker's exam, winparts._thumb)
     ("V7", "YouTube Analytics v2 metrics and Reporting v1", ("youtubeanalytics.googleapis.com", "youtubereporting.googleapis.com"), "fn:whatifs.facts_watch.run", "weekly", "none"),
     ("V8", "The Meta Graph version for Facebook and Instagram", ("graph.facebook.com", "rupload.facebook.com"), "fn:whatifs.publish.graph_version", "weekly", "S8"),
     ("V9", "The Meta Graph version for WhatsApp", ("graph.facebook.com",), "fn:whatifs.preflight.run", "weekly", "S8"),

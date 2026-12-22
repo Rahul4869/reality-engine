@@ -148,7 +148,7 @@ def test_the_weekly_line_says_each_lanes_share(setting, monkeypatch):
     setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test reads its sweep, its report or its curve
     _open(setting, monkeypatch); _plant_lanes(); setting("EXPLORE_ROUNDS_WEEK", "2")
     ls = [x for x in FIN.line_state(NOW) if x["open"]][0]
-    assert ls["by_lane"] == {"base": 500.0, "lanes_v4b": 0.0, "doctor": 100.0, "gold": 50.0, "exam": 20.0, "explore": 30.0}
+    assert ls["by_lane"] == {"base": 500.0, "lanes_v4b": 0.0, "doctor": 100.0, "gold": 50.0, "exam": 20.0, "explore": 30.0, "win": 0.0}      # BATTLE B0: + the credit's work before 10 January (win.py), a pin moved BY DESIGN
     assert isinstance(ls["bought"], str)
     st = core.store(); st.append("Premise_Bench", [])  # no-op: the tab exists
     w = SG.weekly(NOW, st)
