@@ -1087,7 +1087,6 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
-| Your films and money | joined | card | needs | nothing changes; it is reported in the morning message |
 | Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
 | Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
 | Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |

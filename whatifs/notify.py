@@ -75,7 +75,6 @@ def group(kind):
     return KINDS.get(kind, (CARD, "needs"))[1]
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
-    "joined": "Your films and money",      # CARDS 7
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
@@ -276,6 +275,7 @@ def may_ask(row):
     if not why: return True                                                  # a kind nobody described
     if why == OWN: return False                                              # CARDS 2: the pipeline decides it itself
     if PL.changes(row): return True
+    if klass(k) == HOLD or why == ONLY_HE and klass(k) != INFORM: return True      # a step only he can take, or a film held for him, asks though its words hold no address and its one button is "Done"
     return klass(k) != INFORM and (why != REASONS.get(k) or (k in PL.BY_LINK and bool(D._links(row))) or k not in KINDS)      # the row's own words say his hand is needed; or one link he must act on
 
 def asks_him(row, now=None):
@@ -291,7 +291,7 @@ def waiting(now=None):
     low = D.low_rows(); said = {r["dedupe_key"] for r in low}
     return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
 
-JOINED = "joined"      # CARDS 7: the id and the kind of the one row a busy week's decisions stand in
+JOINED, TOGETHER = "joined", "films_and_money"      # CARDS 7: the id and the kind ("Films and money") of the one row a busy week's decisions stand in
 ALONE = ("budget_all",)      # his Rs 20,000 tap is never joined
 
 def asked_in_week(now=None):
@@ -306,7 +306,7 @@ def joined(rows, now=None):
     if aim <= 0 or len(both) < 2 or asked_in_week(now) <= aim: return rows
     both.sort(key=lambda r: str(r.get("expires_at") or "9999")); first = next((r for r in both if r.get("expires_at") and not overdue(r)), {})
     text = f"{len(both)} decisions about your films and your money, together: " + " ".join(f"({i + 1}) {subject(r.get('text'), 90)}" for i, r in enumerate(both))
-    return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": JOINED, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
+    return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": TOGETHER, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
                                                   "default_action": "each one does what it says itself", "expires_at": first.get("expires_at") or "", "dedupe_key": JOINED, "rows": both}]
 
 def needs(rows=None):

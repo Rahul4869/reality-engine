@@ -424,3 +424,32 @@ def test_his_old_rows_close_once_as_handled_by_the_pipeline_and_silently(on, sen
 
 def test_with_the_rule_off_no_old_row_is_closed(on):
     own, _keep = _old_rows(); on("CARDS_RULE_ON", "FALSE"); assert NT.close_old() == 0 and all(_row(i)["status"] == "OPEN" for i in own)
+
+HAND = {      # the real words and taps of the senders that ask for his hand with no address and no tap that changes something
+    "kids_flag": ("YouTube marked video v1 as made for kids (comments and notifications off). Check the audience setting in Studio; appeal if wrong.", ()),
+    "ypp_tier": ("You may now qualify for YouTube's 500-subscriber tier (620 subs, ~3100 long-form hours). Open Studio > Earn: if it says eligible, apply.", ()),
+    "api_audit": ("Reminder: send the YouTube API audit form. The form is not sent yet.", ()),
+    "input_unread": ("One tap or message you gave 30 hours ago was kept while the pipeline could not run. Give it again if you still want it.", ()),
+    "token_undated": ("These keys have no end date on record, so no reminder can come before one stops: a key.", ()),
+    "recharge": ("The account ran out of credit: add some in its billing page.", [("Seen", "SEEN")]),
+    "google_testing": ("The Google sign-in is still in testing mode: it ends in a few days. Publish the app.", ()),
+    "contract_hold": ("The Moon Film is still on YouTube's schedule and its pair is not ready. Set it to Private in Studio: https://studio.youtube.com/video/v1/edit", ()),
+    "hd_blocked": ("The film is still not HD after 48 hours. It stays private.", ())}
+
+@pytest.mark.parametrize("kind", sorted(HAND))
+def test_a_step_only_he_can_do_asks_him_with_no_address_and_no_button_too(on, monkeypatch, kind):
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(WA, "push", lambda *a, **k: "wamid.1")
+    text, buttons = HAND[kind]; aid = NT.send(kind, text, buttons, dedupe_key=f"hand|{kind}")
+    assert aid in _flat(D._needs_list(True)) and aid in _flat(WA._decisions()) and aid in _flat(NT.waiting())
+
+def test_a_stop_with_nothing_to_tap_is_pushed_and_heads_the_dashboard(on, monkeypatch):
+    out = []; monkeypatch.setattr(PUB, "email", lambda s, *a, **k: out.append("mail") or True); monkeypatch.setattr(WA, "push", lambda k, *a, **kw: out.append(k) or "wamid.1")
+    aid = NT.send("pipeline_stop", "Production paused: a health check failed.", dedupe_key="hand|stop")
+    assert out == ["mail", "alarm"] and aid in {a["id"] for a in D.build_snapshot()["alarms"]}      # as today: at once, and in the alarms; no decision to take
+
+def test_the_sweep_walks_his_two_screens_with_the_one_rule_on(setting, monkeypatch):
+    """tools/sweep.py plants ONE decision and wants an evening list: the planted kind must be one that asks him."""
+    from tests.test_v12_owner import _mailbox, _window, _wire
+    from tools import sweep as SW
+    setting("TWO_SCREENS_ON", "TRUE"); setting("CARDS_RULE_ON", "TRUE"); _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
+    ok, words = SW.screens_of(core, ["EPONE"]); assert ok and "1 morning, 1 needs" in words, words
