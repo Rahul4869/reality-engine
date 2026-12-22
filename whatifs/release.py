@@ -269,6 +269,9 @@ def _save(sid, platform, now, **kw):
 def _short_row(sid):
     return next((r for r in store().rows("Specials") if r.get("id") == sid and r.get("kind") == "short"), None)
 
+class Unread(RuntimeError):
+    """K2 (S1): the master could not be READ from Drive just now - it is not wrong and not gone, so the Short waits and is sent at a later tick."""
+
 def _fetch(ref, path):
     """A kept file (the master, the cover) from the owner's Drive back onto this machine."""
     from whatifs import publish as PUB
@@ -281,7 +284,10 @@ def master(row, path=None):
     the one on the Short's record. Anything else is refused before a platform sees it."""
     sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
     if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
-    p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    from whatifs import publish as PUB
+    try: p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    except PUB.DriveGone: raise
+    except Exception as e: raise Unread(f"Google Drive could not be read: {scrub(e)[:160]}") from e
     have, want = sha(p), str(row.get("sha") or "")
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
@@ -611,6 +617,13 @@ def _release(sid, path, cov, now):
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
     try: path, digest = master(row, path)
+    except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
+        for p in PLATFORMS:
+            rec = have.get(p) or {}
+            if not str(rec.get("native_id") or "").strip() and rec.get("state") not in FINAL: _save(sid, p, now, state=RETRY, note=str(e)[:300])
+        if not any(str(r.get("native_id") or "").strip() for r in have.values()): st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (Google Drive could not be read)"})
+        log(f"Short {sid} waits: {e}", "WARN", sid)
+        return {"id": sid, "waiting": "Google Drive could not be read; it is tried again by itself", "states": {p: (have.get(p) or {}).get("state") or RETRY for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     except Exception as e:                                                          # no master, or not THE master: nothing is sent anywhere, and it is on record
         for p in PLATFORMS:
             if not (have.get(p) or {}).get("native_id"): _save(sid, p, now, state=FAILED, note=f"no master to send: {scrub(e)[:200]}")

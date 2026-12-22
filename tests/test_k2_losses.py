@@ -50,6 +50,69 @@ def _passed_but_away(short, sid):
     short(sid, waits=False); DOOR.record(sid, "pass", {}, _row(sid)["sha"], "j1"); assert LA.upload_check() == "passed"
 
 
+# ------------------------------------------------------------------ 1. Drive
+class _Answer:
+    def __init__(self, code, body=b""): self.status_code, self.body = code, body
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def raise_for_status(self):
+        if self.status_code >= 400: raise requests.HTTPError(f"{self.status_code} for url: drive", response=self)
+    def iter_content(self, n):
+        for part in self.body if isinstance(self.body, list) else [self.body]:
+            if isinstance(part, Exception): raise part
+            yield part
+
+
+def _drive(monkeypatch, *answers):
+    asked = []; left = list(answers)
+    def get(url, **k): asked.append(url); a = left.pop(0) if len(left) > 1 else left[0]; return a if not isinstance(a, Exception) else (_ for _ in ()).throw(a)
+    monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gdrive_headers", lambda: {}); monkeypatch.setattr(PUB.requests, "get", get)
+    monkeypatch.setattr(core.time, "sleep", lambda s: None); return asked
+
+
+def test_a_drive_that_stumbles_is_asked_again_and_a_cut_copy_never_stays(monkeypatch, tmp_path):
+    p = str(tmp_path / "f.mp4")
+    asked = _drive(monkeypatch, _Answer(503), requests.ConnectionError("reset"), _Answer(200, b"film")); assert PUB.drive_download("F1", p) == p
+    assert open(p, "rb").read() == b"film" and len(asked) == 3
+    q = str(tmp_path / "g.mp4"); asked = _drive(monkeypatch, _Answer(200, [b"half", requests.ConnectionError("cut")]))
+    with pytest.raises(requests.ConnectionError): PUB.drive_download("F1", q)
+    assert len(asked) == 3 and not os.path.exists(q)                      # a half copy left here would read as a changed master at the next pass
+
+
+def test_a_file_drive_does_not_have_is_asked_once(monkeypatch, tmp_path):
+    asked = _drive(monkeypatch, _Answer(404))
+    with pytest.raises(PUB.DriveGone): PUB.drive_download("F1", str(tmp_path / "x"))
+    assert len(asked) == 1
+
+
+def test_a_drive_error_at_sending_costs_no_platform_and_the_short_goes_out_once_drive_is_well(monkeypatch, short):
+    n = _count(monkeypatch); sid = "SHK201"; _passed_but_away(short, sid); real = PUB.drive_download
+    def down(*a, **k): raise requests.HTTPError("503 Server Error")
+    monkeypatch.setattr(PUB, "drive_download", down); REL.settle(NOW + H)
+    recs = _recs(sid); assert all(r["state"] in (REL.QUEUED, REL.RETRY) and not int(float(r["tries"] or 0)) for r in recs.values()), recs      # RED: FAILED on all three
+    assert _row(sid)["status"].startswith("UPLOAD_WAITING") and n == {"youtube": 0, "instagram": 0, "facebook": 0} and not REL.missing(sid)
+    monkeypatch.setattr(PUB, "drive_download", real); REL.settle(NOW + 2 * H)
+    assert _row(sid)["status"] == "POSTED" and n == {"youtube": 1, "instagram": 1, "facebook": 1}
+    REL.settle(NOW + 3 * H); assert n == {"youtube": 1, "instagram": 1, "facebook": 1}      # never twice
+
+
+def test_a_short_already_on_youtube_stays_posted_when_drive_is_down_for_the_rest(monkeypatch, short):
+    n = _count(monkeypatch); sid = "SHK202"; _passed_but_away(short, sid); PUB.FAKE_FAULTS["instagram"] = {"fail": True}
+    REL.settle(NOW + H); assert _recs(sid)["instagram"]["state"] == REL.RETRY and _row(sid)["status"] == "POSTED" and n["youtube"] == 1
+    PUB.FAKE_FAULTS.clear(); real = PUB.drive_download; import shutil
+    shutil.rmtree(os.path.join(core.WORK, sid), ignore_errors=True)                         # the next tick is another machine
+    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError("down"))); REL.settle(NOW + 2 * H)
+    assert _recs(sid)["youtube"]["state"] == REL.DONE and _recs(sid)["instagram"]["state"] == REL.RETRY and _row(sid)["status"] == "POSTED"
+    monkeypatch.setattr(PUB, "drive_download", real); REL.settle(NOW + 3 * H)
+    assert _recs(sid)["instagram"]["state"] == REL.DONE and n["youtube"] == 1
+
+
+def test_a_master_that_left_drive_is_still_said_to_be_gone(monkeypatch, short):
+    n = _count(monkeypatch); sid = "SHK203"; _passed_but_away(short, sid)
+    os.remove(os.path.join(PUB._fake_drive(), f"{sid}.mp4")); REL.settle(NOW + H)
+    assert all(r["state"] == REL.FAILED for r in _recs(sid).values()) and n["youtube"] == 0
+
+
 # ------------------------------------------------------------------ 4. the 72-hour stop
 def _runs_on(setting):
     for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")
