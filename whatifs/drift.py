@@ -1229,6 +1229,50 @@ def plan_holds(role, cur, cand):
     try: return extra_month_inr(role, cur, cand) <= float(GV.split()["free_inr"])
     except Exception as e: log(f"drift: the month's plan could not be read for {cand} ({scrub(e)[:100]}) - it is not offered", "WARN"); return False
 
+def _call_inr(role, mid, t):
+    """The most ONE direct call of the shadow test can cost, in rupees: its frozen words in, its whole answer room out (a WATCHING task: the pictures and the thinking room too)."""
+    from whatifs import models as M
+    from whatifs.org import floor as FL
+    w = bool(t.get("watch")); pi, po = _usd_m(role, mid)
+    tin = M.est_tokens(str(t.get("system", "")) + str(t.get("prompt", ""))) + (S("TEXT_CANARY_WATCH_TOKENS", int) if w else 0)
+    return (tin * pi + (int(t.get("max_tokens", 2000)) + (FL.THINK if w else 0)) * po) / 1e6 * S("USD_INR", float)
+
+def canary_tasks(role, cur, cand):
+    """Desk 22 Dec (models), point 4: the golden tasks this shadow test is made on. The whole set where its worst case fits TEXT_CANARY_CAP_INR; else the TWO
+    text tasks with the shortest answers (two are the least canary_verdict takes; every look must then be won or level: _bar) and the watching ones, where
+    their direct calls fit at their worst - the run is then held to the cap call by call (_purse). [] = not even those: no test. The cap is never raised."""
+    g = golden(role); cap = S("TEXT_CANARY_CAP_INR", float)
+    if canary_cost(role, cur, cand) <= cap: return g
+    text = sorted((t for t in g if not t.get("watch")), key=lambda t: int(t.get("max_tokens", 2000)))[:2]; short = text + [t for t in g if t.get("watch")]
+    most = sum(_call_inr(role, mid, t) for t in short for mid in ((cand,) if t.get("watch") else (cur, cand)))
+    return short if len(text) == 2 and most <= cap else []
+
+@contextlib.contextmanager
+def _purse():
+    """The money of ONE shadow test as it is booked (core.COST_TAPS). Yields room(inr): True while the money so far and `inr` more stay inside TEXT_CANARY_CAP_INR;
+    after the first no it stays no, so a test that ran out of money has no planted look: VOID, never a verdict on the model."""
+    spent, shut = [], []; tap = lambda inr, *_a: spent.append(float(inr)); core.COST_TAPS.append(tap)
+    def room(inr):
+        if shut or sum(spent) + inr > S("TEXT_CANARY_CAP_INR", float): shut.append(1)
+        return not shut
+    try: yield room
+    finally: core.COST_TAPS.remove(tap)
+
+def _short_test(role, cur, cand, tasks, ask):
+    """The shadow test on canary_tasks' short list: (current rows, candidate rows, look rows), every paid call asked of the purse first."""
+    from whatifs import models as M
+    base = ask or (lambda *a, **k: M.ask(*a, _direct=True, **k)); jr = "gem_pro" if role in M.CLAUDE_FAMILIES else "sonnet"; ji, jo = _usd_m(jr, M.model(jr)); mc, mk = [], []
+    with _purse() as room:
+        def held(judge, system, prompt, **k):
+            if not room((M.est_tokens(str(system) + str(prompt)) * ji + JUDGE_MAX * jo) / 1e6 * S("USD_INR", float)): raise RuntimeError("the shadow test is at its cap (TEXT_CANARY_CAP_INR)")
+            return base(judge, system, prompt, **k)
+        for t in tasks:
+            for mid, rows in ((cur, mc), (cand, mk)):
+                if t.get("watch") and mid == cur: continue
+                if not room(_call_inr(role, mid, t)): return mc, mk, []
+                rows += run_mechanical(role, mid, tasks=[t])
+        return mc, mk, looks(role, mc, mk, held)
+
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
     system and prompt, out = the task's answer room) + the 7 looks at the judge's row (in = the task and both answers, out = JUDGE_MAX), x USD_INR.
@@ -1260,8 +1304,9 @@ def canary_allowed(role, cur, cand, now=None):
     from whatifs.manage import paused
     if not S("TEXT_CANARY_ON", bool): return False, "TEXT_CANARY_ON is FALSE"
     if paused(): return False, "the channel is paused"
-    cost = canary_cost(role, cur, cand); month = governor.month_spend_of(list(CANARY_ITEMS))
-    if cost > S("TEXT_CANARY_CAP_INR", float) or month + cost > S("TEXT_CANARY_MONTH_INR", float): return False, "above the canary cap"
+    cost = canary_cost(role, cur, cand); month = governor.month_spend_of(list(CANARY_ITEMS)); cap = S("TEXT_CANARY_CAP_INR", float)
+    if cost > cap and canary_tasks(role, cur, cand): cost = cap                  # desk 22 Dec (models): the short test, held to the cap call by call
+    if cost > cap or month + cost > S("TEXT_CANARY_MONTH_INR", float): return False, "above the canary cap"
     ok, why = governor.extras_allowed(cost)
     if not ok: return False, why
     last = _last_canary(role); now = now or now_utc()
@@ -1285,9 +1330,12 @@ def canary(role, cur, cand, ask=None):
     ok, why = canary_allowed(role, cur, cand)
     if not ok:
         _wait(role, cur, cand, f"the canary of {cand} waits: {why}"); return None
-    mc, mk = run_mechanical(role, cur, tasks=[t for t in golden(role) if not t.get("watch")]), run_mechanical(role, cand)      # RULINGS_U2h 4.6: the current model is not asked to watch
+    if canary_cost(role, cur, cand) > S("TEXT_CANARY_CAP_INR", float): mc, mk, lk = _short_test(role, cur, cand, canary_tasks(role, cur, cand), ask)      # desk 22 Dec (models), point 4
+    else:
+        mc, mk = run_mechanical(role, cur, tasks=[t for t in golden(role) if not t.get("watch")]), run_mechanical(role, cand)      # RULINGS_U2h 4.6: the current model is not asked to watch
+        lk = looks(role, mc, mk, ask)
     bare = lambda r, **k: dict({x: v for x, v in r.items() if x != "text"}, **k)
-    rows = looks(role, mc, mk, ask) + [bare(r) for r in mk] + [bare(r, kind="cur") for r in mc]
+    rows = lk + [bare(r) for r in mk] + [bare(r, kind="cur") for r in mc]
     log_change(role, cur, cand, "canary", f"the shadow test of {cand} for {role}; its verdict is computed from this row", json.dumps(rows, sort_keys=True), limit=40000)
     mine = [r for r in store().rows("Model_Changes") if r.get("kind") == "canary" and r.get("role") == role and r.get("to") == cand]
     return verdict_of(mine[-1]) if mine else "VOID"
