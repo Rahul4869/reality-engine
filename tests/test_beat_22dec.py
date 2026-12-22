@@ -361,7 +361,9 @@ def test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today(mon
     """NO NEW HOLD: the whole live road (shorts2.run) with a sheet that says no nine times - the Short passes the same gates and reaches his card, with the line on it."""
     from tests.test_s1d_clips import _d_run
     from whatifs import notify as NT, specials as SP
-    _d_run(monkeypatch, tmp_path, setting); cards = []; done = []
+    from whatifs import filmjudge as FJ
+    from tests.s1j_kit import GOOD as MEASURED
+    _d_run(monkeypatch, tmp_path, setting); cards = []; done = []; monkeypatch.setattr(FJ, "measures", lambda path, script="": dict(MEASURED))      # BATCH 2: as in tests/test_s1d_whole.py - the offline pictures are plain, so batch 1's free pace gate (film_pace) cannot see their cuts
     monkeypatch.setattr(BEAT, "file_rows", lambda *a: [BEAT._row(k, "planted", ["planted miss"]) for k in ROWS]); monkeypatch.setattr(BEAT, "look", lambda *a: BEAT.judged(CALM))
     monkeypatch.setattr(SP, "_await_review", lambda *a, **k: (cards.append(k["seen"]), {"status": "WAITING"})[1]); real = SH._route; monkeypatch.setattr(SH, "_route", lambda *a, **k: (done.append(1), real(*a, **k))[1])
     monkeypatch.setattr(SH, "_not_checked", lambda gates: "" if all(g["ok"] for g in gates) else "a gate failed"); setting("SHORTS_REVIEW_FIRST_N", "99")
@@ -380,7 +382,7 @@ def test_the_kept_shorts_row_carries_the_line_too_and_no_gate_door_or_judge_read
 
 def test_what_the_proofs_were_given_for_has_not_moved():
     from whatifs import filmjudge as FJ, stillsproof as SPF, topicgate as TPG
-    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "6531934f93dd", "fd6dc0647683")      # printed on main before this build: a changed hash would void a paid proof
+    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "08c469298573", "fd6dc0647683")      # printed before this build: a changed hash would void a paid proof (BATCH 2: the middle one is batch 1's - pull request 54 moved the stills proof on purpose, 6531934f93dd before)
 
 def _led(ep): return [r for r in core.store().rows("Feature_Ledger") if r["episode_id"] == ep and r["stage"] == BEAT.STAGE]
 
