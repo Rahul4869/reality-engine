@@ -229,7 +229,7 @@ def second_try(now=None, waits=None):
     """{"row": the Short the film judge refused while a writing or picture model was on trial, "change": that change} - its topic is made once more with the old one;
     {} = nothing to make again. A Short whose clips stood still counts too, while the CLIP maker is the new one. `waits` = a Short that waited for its voice: was it such a second try? A change that went back meanwhile needs no older model."""
     if not S("OLD_MODEL_RETRY_ON", bool): return {}
-    st = store(); now = now or now_utc(); mine = [c for c in reversed(on_trial(now, st)) if c.get("kind") not in ("lever", "trial") and c["role"] != "living" and can_go_back(c, st)]
+    st = store(); now = now or now_utc(); mine = [c for c in reversed(on_trial(now, st)) if c.get("kind") not in ("lever", "trial") and c["role"] != "living" and c["role"] not in VOICES and can_go_back(c, st)]
     if waits:
         s = _js(waits.get("steps")); c = next((c for c in mine if c["role"] == s.get("old")), None)
         return {"row": {"id": s["again_of"]}, "change": c, "old": s.get("old")} if s.get("again_of") else {}
@@ -295,7 +295,7 @@ def tell_fall(f, now):
     """The one line about it, once a month at most."""
     from whatifs import notify as NT
     key = f"fall|{now.strftime('%Y-%m')}"
-    if not NT.told(key): NT.send("drift", f"The Shorts got worse and no change of ours explains it: {f['said']}. A maker may have changed a model under its old name. Nothing worse is posted, each Short still has to pass; there is nothing to put back.", [], tier="week",
+    if not NT.told(key): NT.send("drift", f"The Shorts got worse while no change of ours is on trial: {f['said']}. A maker may have changed a model under its old name. Nothing worse is posted, each Short still has to pass; there is nothing to put back.", [], tier="week",
             default="nothing changes", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
 
 def watch(now=None, st=None):

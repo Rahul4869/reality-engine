@@ -110,9 +110,10 @@ def _newer(kind, ids):
     """SAFECHANGE 7 (desk, 22 Dec 2026): which model speaks, of the active ones on fal's listing (newest first). A newer version never speaks by itself while the one in
     use is there: no code can hear whether it says the numbers rightly, and its fault would be in every Short - ONE card asks for his ear, as for Google's voice
     (drift.mechanical_only). One that fal no longer offers is followed at once."""
-    cur = in_use(kind)
+    cur = in_use(kind); v = lambda mid: float(re.search(r"-v(\d+(?:\.\d+)?)", mid).group(1))
     if not ids or ids[0] == cur: return cur
     if cur in ids or listed(cur):
+        if v(ids[0]) <= v(cur): return cur                       # the one in use is only missing on this page of the listing
         from whatifs import notify as NT
         key = f"drift|avnew|eleven_{kind}|{ids[0]}"
         if not NT.told(key): NT.send("model_new", f"A newer version of the ElevenLabs voice is there: {ids[0]} (in use: {cur}). Nobody has heard it on our Shorts, and its price was not read. Nothing changes without your tap: 'Use the new one' lets it speak, "

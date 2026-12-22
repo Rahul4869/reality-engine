@@ -114,7 +114,7 @@ def test_the_topic_of_a_short_that_stood_still_is_made_again_by_the_old_maker(ro
 def fal(fresh_store, monkeypatch):
     from whatifs import scout as SC
     live = {"ids": ["elevenlabs/tts/eleven-v4", "elevenlabs/tts/eleven-v5"]}; monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "active" if i in live["ids"] else "missing" for i in ids}); monkeypatch.setattr(EL, "FAKE", False); monkeypatch.setattr(EL, "_LIVE", {}); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
-    monkeypatch.setattr(SC, "_get", lambda *a, **k: {"models": [{"endpoint_id": i, "metadata": {"status": "active"}} for i in live["ids"]]}); return live
+    monkeypatch.setattr(SC, "_get", lambda *a, **k: {"models": [{"endpoint_id": i, "metadata": {"status": "active"}} for i in live.get("seen", live["ids"])]}); return live
 def voice(): EL._LIVE.clear(); return EL.model_id("v4")
 
 
@@ -132,6 +132,16 @@ def test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused(fal, monk
 
 def test_a_voice_the_maker_took_away_is_followed_at_once_and_stands_in_the_book(fal):
     fal["ids"] = ["elevenlabs/tts/eleven-v5"]; assert voice() == "elevenlabs/tts/eleven-v5" == voice(); r, = K.changes("eleven_v4"); assert "no longer" in r["why"] and not CH.can_go_back(r) and CH.name("eleven_v4") == "The voice of the Shorts"
+
+
+def test_an_older_voice_is_never_offered_as_a_newer_one(fal):
+    """fal's listing is read by the page: the one in use can be missing on it and still be there."""
+    EL.use("v4", "elevenlabs/tts/eleven-v5"); fal["seen"] = ["elevenlabs/tts/eleven-v4"]; assert voice() == "elevenlabs/tts/eleven-v5" and K.cards() == [] and K.changes() == []
+
+
+def test_a_refused_topic_is_not_said_to_have_the_old_voice(fal, road, monkeypatch):
+    """The second try is for writers and the makers of pictures and clips: a Short is not marked as made with the old voice when the new one speaks it."""
+    K.before(); monkeypatch.setattr(EL, "now_utc", lambda: T0); EL.take("v4", "elevenlabs/tts/eleven-v5", "his tap"); refused(); assert CH.second_try(T0 + 3 * D) == {}
 
 
 # ---- 8. a package whose new version changes the picture size
