@@ -410,6 +410,7 @@ def as_still(shots, s):
 
 def cut_seen(a, b):
     """Is the change from planned shot `a` to `b` one the finished file shows? A clip's later view only in a clearly other framing (VIEW_SEEN); every other change yes."""
+    if b.get("inside") and b.get("src") == "picture": return False      # FELT2: the shot before drains into the look inside, no cut (felt.drain)
     if b.get("src") != "same" or b.get("type") != "kling" or (b.get("cam") and a.get("cam") != b.get("cam")): return True      # FELT: between two cameras every change is one
     x, y = (float(s.get("zoom") or 1.0) for s in (a, b)); return max(x, y) / min(x, y) >= VIEW_SEEN - 1e-6
 
@@ -458,7 +459,7 @@ def pace_report(pl, fmt):
     slow = max((float(s.get("slow") or 1.0) for s in shots if s.get("type") == "kling"), default=1.0)      # JOB 30 E5: a clip is never slowed past STRETCH_MAX (30%) - held here, before any picture is paid
     if slow > SEAT.STRETCH_MAX + 1e-3: p.append(f"a clip is played {(slow - 1) * 100:.0f}% slower than it was made (never more than {(SEAT.STRETCH_MAX - 1) * 100:.0f}%)")
     if (pl or {}).get("open"):                                             # P1 (beat row 4, HARD): every shot before SHORT_OPEN_S is a moving clip, never under SHORT_OPEN_FLOOR of them - held here before any picture is paid; the target of five pictures is never read here
-        upto, least = S("SHORT_OPEN_S", float), max(1, S("SHORT_OPEN_FLOOR", int)); early = [s for s in shots if s.get("src") == "picture" and float(s["start"]) < upto - 1e-6]; n = sum(1 for s in early if s.get("type") == "kling")
+        upto, least = S("SHORT_OPEN_S", float), max(1, S("SHORT_OPEN_FLOOR", int)); early = [s for s in shots if s.get("src") == "picture" and not s.get("inside") and float(s["start"]) < upto - 1e-6]; n = sum(1 for s in early if s.get("type") == "kling")
         p += [f"the shot at {float(s['start']):g} s is not a moving clip (every shot before {upto:g} s is one)" for s in early if s.get("type") != "kling"]
         if n < least: p.append(f"the opening has {n} moving clip{'s' if n != 1 else ''} (at least {least})")
     return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p}
@@ -497,10 +498,11 @@ def moments(shots, fmt, total, subject=""):
 def hush(n, sounds, sr=48000):
     """TOOLS S1: the gain of the short silence before each of the plan's hits (the same shape _layers gives the music: HUSH_GAIN for HUSH_S before
     the hit), for the clips' own sounds; None when the plan has no hit."""
-    hits = (sounds or {}).get("hits") or []; hole = (sounds or {}).get("hole")
-    if not hits and not hole: return None
+    hits = (sounds or {}).get("hits") or []; hole = (sounds or {}).get("hole"); low = (sounds or {}).get("hush")
+    if not hits and not hole and not low: return None
     t = np.arange(n) / sr; g = np.ones(n)
     if hole: g *= np.interp(t, [hole[0], hole[0] + 0.05, hole[1] - 0.005, hole[1]], [1.0, 0.0, 0.0, 1.0])      # FELT (23 Dec 2026): the held breath is silent, the clips' own sound too
+    if low: g *= np.interp(t, [low[0], low[0] + 0.05, low[1] - 0.005, low[1]], [1.0, low[2], low[2], 1.0])      # FELT2: the near silence before the flip
     for h in hits:
         at = float(h["at"]); g *= np.interp(t, [at - HUSH_S - 0.05, at - HUSH_S, at - 0.01, at], [1.0, HUSH_GAIN, HUSH_GAIN, 1.0])
     return g
@@ -869,6 +871,11 @@ def ass(tl, path, pl, W, H):
             e = top_s if j == len(pages) - 1 else t + top_s * len(" ".join(pg)) / max(1, n_all)
             blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
             if pl.get("felt"): blk = [(blk[0][0], "\\N".join(ln for _y, ln in blk))]      # FELT (23 Dec 2026): one text event, whatever its lines
+            if pl.get("felt"):                                 # FELT2 (23 Dec 2026): never over his face - the top line leaves when a face comes under it, and is not shown at all when that is at once
+                from whatifs import felt as FELT
+                w_ = max(_width(ln, s, W, H, m) for ln in pg); hit = FELT.on_face(pl, t, e, (x - w_ / 2, ink(H * 0.035, TOP_FS), x + w_ / 2, end), W, H)
+                if hit is not None: e = hit if hit >= FELT.TOP_LEAST else 0.0; pl["felt"]["top_end"] = e
+                if not e: blk = []
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
@@ -922,10 +929,19 @@ def ass(tl, path, pl, W, H):
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
     fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
     from whatifs import beat as BEAT
+    under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
+    cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS))))); gone = []
     early = BEAT.on(pl.get("format"))                              # THE BEAT SHEET (22 Dec 2026): the first spoken words stand on the very first frame
     for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
         if early: a, early = 0.0, False
-        s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
+        s = _fit(words, cap, avail, W, H, m)
+        if pl.get("felt"):                                          # FELT2 (23 Dec 2026): never over his face - lower, down to the platform's buttons; no room there either: no caption for these words (as in the ten seconds he felt)
+            from whatifs import felt as FELT
+            w_ = _width(words, s, W, H, m); foot = lambda y: (x - w_ / 2, y - (under + float(m["ratio"])) * s - edge(s), x + w_ / 2, y - under * s + edge(s)); y_ = int(H * BADGE_LOW + under * s - edge(s))
+            if FELT.on_face(pl, a, e, foot(H - cap_mv), W, H) is not None:
+                if FELT.on_face(pl, a, e, foot(y_), W, H) is not None: gone.append([round(a, 3), round(e, 3)]); continue
+                ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{{\\an2\\pos({x},{y_})}}{_fs(s, cap)}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(w_); continue
+        fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
     felt = bool(pl.get("felt"))                                    # FELT (23 Dec 2026): one caption line and one gauge, nothing kept and no name over them
@@ -956,10 +972,17 @@ def ass(tl, path, pl, W, H):
         from whatifs import felt as FELT
         gs = FELT.gauge(pl)
         if gs:
-            s = _fit(max((g[2] for g in gs), key=lambda q: _width(q, lab, W, H, m)), lab, avail, W, H, m); y = _block(["0"], s, ink(H * 0.035, TOP_FS), H, m)[0][0][0]      # one size for the whole run, at the top line's own place
-            ev += [f"Dialogue: 2,{_ts(a)},{_ts(e)},Gauge,,0,0,0,,{{\\an8\\pos({x},{y})}}{_clean(q)}" for a, e, q in gs]; kp_style += style % ("Gauge", FONT, s, "&H00FFFFFF", edge(s), 3, 8, int(H * 0.035))
-    under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
-    cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
+            two = [(a, e) + FELT.two(_clean(q)) for a, e, q in gs]; low_ = lambda z: max(8, int(z * FELT.GAUGE_LINE)); x0 = int(W * FELT.GAUGE_AT[0])      # FELT2 (23 Dec 2026): small, in the upper left corner, its name in a small line over its figure ...
+            wide = lambda z, rows: max(max(_width(n_, low_(z), W, H, m), _width(v_, z, W, H, m)) for _a, _e, n_, v_ in rows)
+            s = max(8, int(lab * FELT.GAUGE_K))                     # ... one size for the whole run, never into the middle of the picture
+            while s > 8 and wide(s, two) > W * FELT.GAUGE_W: s -= 1
+            y = int(round(FELT.GAUGE_AT[1] * H - float(m["top"]) * low_(s))); top_, end = FELT.GAUGE_AT[1] * H - edge(s), y + low_(s) + (float(m["top"]) + float(m["ratio"])) * s + edge(s)
+            for n_, z in enumerate(pl["shots"]):                    # a face there: the upper right corner for that shot; there too: left out of it
+                a0, e0 = float(z["start"]), float(pl["shots"][n_ + 1]["start"]) if n_ + 1 < len(pl["shots"]) else 1e9; mine = [(max(a, a0), min(e, e0), n1, v1) for a, e, n1, v1 in two if min(e, e0) - max(a, a0) > 0.02]
+                if not mine: continue
+                w_ = wide(s, mine); k_ = next((k1 for k1, a1 in ((7, x0), (9, W - x0 - w_)) if FELT.on_face(pl, a0, float(z["end"]), (a1, top_, a1 + w_, end), W, H) is None), 0)
+                ev += [f"Dialogue: 2,{_ts(a)},{_ts(e)},Gauge,,0,0,0,,{{\\an{k_}\\pos({x0 if k_ == 7 else W - x0},{y})}}{{\\fs{low_(s)}\\bord{edge(low_(s))}}}{n1}\\N{{\\fs{s}\\bord{edge(s)}}}{v1}" for a, e, n1, v1 in mine if k_]
+            kp_style += style % ("Gauge", FONT, s, "&H00FFFFFF", edge(s), 3, 8, int(H * 0.035))
     bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
     badge_y = max(int(H * BADGE_TOP), H - cap_mv + edge(cap) + 3 + 2 * bo)      # its box's top at least `bo` under the captions' last line, their edge and shadow
     bgs = max(least_size(H, m), min(bgs, int(H * BADGE_LOW) - bo - badge_y))     # a very short font's aim past BADGE_LOW: set smaller, never under least_size
@@ -981,7 +1004,7 @@ def ass(tl, path, pl, W, H):
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty, **({"cap_gone": gone} if gone else {}), **({"top_gone": True} if felt and pl["felt"].get("top_end") == 0.0 else {}))      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -1203,12 +1226,12 @@ def type_report(path, pl, units):
     m = ty or measure(h)
     top_s = float((pl or {}).get("top_s") or 3.0)
     top = text_height(_frame(path, min(1.0, top_s / 2), w, h), int(h * TYPE_TOP[0]), int(h * TYPE_TOP[1]))
-    gs = caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1), _fits(w, h, m)); pick = gs[1:6] if len(gs) > 2 else gs
+    gs = [g for g in caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1), _fits(w, h, m)) if not any(abs(g[0] - a) < 0.3 and abs(g[1] - e) < 0.05 for a, e in m.get("cap_gone") or [])]; pick = gs[1:6] if len(gs) > 2 else gs
     bb = (m.get("badge_band") or [None, None])[:2]                   # W11: format B's badge stands under the captions - their band ends where its box starts
     caps = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * TYPE_CAP[0]), int(h * min(TYPE_CAP[1], float(bb[0] or TYPE_CAP[1])))) for a, e, _ in pick)
     cap = caps[len(caps) // 2] if caps else 0
     tp, cp = round(100.0 * top / h, 1), round(100.0 * cap / h, 1)
-    if tp < mn - 1e-9: p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
+    if tp < mn - 1e-9 and not m.get("top_gone"): p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
     if cp < mn - 1e-9: p.append(f"the captions are {cp:g}% of the frame height (at least {mn:g}%)")
     out = {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p,
            "type": {k: m.get(k) for k in ("font", "ratio", "adv", "k", "measured", "why") if m.get(k) is not None}}

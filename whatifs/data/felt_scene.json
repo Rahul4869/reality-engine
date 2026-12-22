@@ -1,0 +1,36 @@
+{
+ "title": "What If You Jumped Into a Thundercloud?",
+ "promise": "The cloud that drops you up",
+ "event": {
+  "force": "The updraft in the middle of a growing storm cloud: air that rises faster than a parachute sinks, so it carries him up.",
+  "want": "The green field under his shoes, in sight until the cloud shuts below him.",
+  "trap": "The parachute that should save him is the sail the storm lifts him by.",
+  "line": "Above nine kilometres the air is too thin to keep him awake and so cold that his skin freezes."
+ },
+ "thing": {"name": "cloud", "look": "a towering storm cloud, bright white on top, blue-black underneath"},
+ "flip": {"shot": 2, "from": "down", "to": "up", "sound": "one huge blow of wind"},
+ "place": "The air over green farm fields, right under a towering storm cloud, afternoon.",
+ "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers, black harness, orange parachute",
+ "gauge": {"name": "Height", "unit": "m"},
+ "worst": 2,
+ "rungs": [
+  {"n": 1, "force": "The updraft catches the parachute and rips him upward.", "part": "the stomach", "seen": "He falls, stops dead and is torn upward, his legs left hanging.", "fight": "", "worse": "", "light": "bright afternoon sun on green fields",
+   "inside": "Ribs, lungs and pelvis are thrown up with the harness; the stomach and the gut are loose, lag behind, then slam into the pelvis.", "gear": "parachute snapped open, T-shirt flattened by wind", "from": 109, "to": 4200, "fx": "none", "sound": "one huge blow of wind"},
+  {"n": 2, "force": "The updraft carries him into the cloud and the cloud closes around him.", "part": "the sight of the ground, then of the sky", "seen": "Grey shuts under his shoes, then over his head.", "fight": "", "worse": "because of the rung before: what tore him upward does not let go.",
+   "light": "white daylight going out", "gear": "wet through", "from": 4200, "to": 9800, "fx": "darken", "sound": "thunder rolling all around"}
+ ],
+ "shots": [
+  {"rung": 1, "cam": "1a", "view": "own-eyes-down", "seen": "My bare legs and white sneakers falling straight at green fields and one red barn, very close, the edge of a cloud's shadow racing over them.", "move": "The ground rushes up; my legs drop toward it.", "worse": "", "long": false, "say": "Jump into a thundercloud,"},
+  {"rung": 1, "cam": "1b", "view": "own-eyes-down", "seen": "My legs flung up in front of me, sneakers kicking, the red barn already tiny below, torn cloud streaming past both knees.", "move": "I am ripped upward; barn and fields shrink fast.", "worse": "the ground is torn away", "long": false, "say": "and you fall up."},
+  {"rung": 1, "cam": "1c", "view": "medium", "seen": "The man's face screaming, eyes wide open, brows high, neck cords tight, hair and T-shirt blasted upward, harness straps biting his chest, orange parachute and black cloud above.", "move": "Wind tears at his hair and cheeks; his body jerks up.", "worse": "his own face has lost control", "long": false, "say": "But your stomach"},
+  {"rung": 1, "cam": "1d", "view": "inside", "seen": "Ribs and both lungs high in the chest, the heart behind the breastbone, the liver under the right ribs, stomach and gut hanging low above the pelvis, grey cloud behind.", "move": "The gut flies up, slams down into the pelvis and bounces.", "worse": "his insides come loose", "long": false, "say": "stays down there."},
+  {"rung": 1, "cam": "1e", "view": "extreme-close", "seen": "The man's face filling the frame, cheeks pressed down, eyes streaming, mouth gasping, cloud behind him turning grey.", "move": "His cheeks shake; his eyes dart down to his shoes.", "worse": "he has no breath left to scream", "long": false, "say": "It slams back."},
+  {"rung": 2, "cam": "2a", "view": "own-eyes-down", "seen": "My white sneakers over a last round hole in the grey cloud, one green field deep below it.", "move": "The cloud closes under my shoes until the field is gone.", "worse": "the ground is gone", "long": false, "say": "The cloud shuts below."},
+  {"rung": 2, "cam": "2b", "view": "tiny-in-wide", "seen": "The man tiny under his orange parachute, pulled up into the huge blue-black belly of the storm cloud, lightning inside it.", "move": "The cloud's belly swallows him from the head down.", "worse": "nobody can see him any more", "long": false, "say": "Its dark belly swallows you."},
+  {"rung": 2, "cam": "2c", "view": "own-eyes-up", "seen": "My hands on the straps, the orange parachute above, the last white gap of daylight closing in black cloud behind it.", "move": "The black cloud closes over the gap; the light goes out.", "worse": "the daylight is gone", "long": false, "say": "Then the daylight dies."}
+ ],
+ "facts": [
+  {"said": "you fall up", "basis": "Storm updrafts of over 20 m/s lift a canopy that sinks at 1 to 6 m/s; a paraglider pilot was carried to about 9,900 m in Australia in 2007 and lived."},
+  {"said": "your stomach stays down there", "basis": "The loosely hung stomach and gut lag behind a skeleton that is suddenly accelerated upward; the stretch is what a lift or a drop feels like."}
+ ]
+}

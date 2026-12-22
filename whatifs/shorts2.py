@@ -1702,19 +1702,22 @@ def _picture_eye(img, say, picture, ep, shot=None):
     try:
         with open(img, "rb") as f: raw = f.read()
         mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"      # PICTURE MEND 15 Dec: the type the picture's bytes are, whatever its name says
-        got, mk = {}, getattr(COST_MARK, "name", "")
+        got, mk = {}, getattr(COST_MARK, "name", ""); pics = [(mime, base64.b64encode(raw).decode())]; inside = felt and bool(shot.get("inside"))
+        if inside:                                                                                      # FELT2 (23 Dec 2026): a look inside is judged beside the picture it was drawn from
+            with open(shot["outside"], "rb") as f: b0 = f.read()
+            pics.insert(0, ("image/jpeg" if b0[:3] == b"\xff\xd8\xff" else "image/webp" if b0[8:12] == b"WEBP" else "image/png", base64.b64encode(b0).decode()))
         def look():
             try:
                 with cost_mark(mk):
                     got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                                          FELT.eye_asks(dict(shot, picture=picture)) if felt else PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+                                          FELT.inside_asks(shot) if inside else FELT.eye_asks(dict(shot, picture=picture)) if felt else PICTURE_EYE.format(say=q(say), picture=q(picture)), pics, episode=ep)
             except Exception as e: got["e"] = e
         t = threading.Thread(target=look, name=f"picture-eye-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
         if t.is_alive(): return PICTURE_SLOW                                                           # PICTURE CLOCK 15 Dec: no answer in time - the picture kept, the eye closed by the caller
         if "e" in got: raise got["e"]
         r = got.get("r")
     except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
-    if felt: return FELT.eye_says(r, shot)
+    if felt: return FELT.inside_says(r) if shot.get("inside") else FELT.eye_says(r, shot)
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given",
             "show": _show(r.get("show"))}      # STAGE 1B item 3: what to draw instead - never the fault's own words (the why goes to the log only)
@@ -2056,7 +2059,7 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
     import shutil
     from whatifs.core import cost_mark
     from whatifs.org import look as LOOK
-    shown = [s["i"] for s in shots if s.get("src") not in ("loop", "same") and (s["i"] in own or s.get("src") == "picture" or not s["i"]) and os.path.isfile(os.path.join(wd, f"f{s['i']}.png"))]
+    shown = [s["i"] for s in shots if not s.get("inside") and s.get("src") not in ("loop", "same") and (s["i"] in own or s.get("src") == "picture" or not s["i"]) and os.path.isfile(os.path.join(wd, f"f{s['i']}.png"))]
     if len(shown) < 2: eye["stills"] = dict(stills_answer({"noes": [], "inserts": []}), why="one picture: no set to differ"); return 0, set()      # one picture is no set (JOB 45: one figure, one style by itself)
     head = f"Short {ep}: its {len(shown)} pictures looked at together before any clip - "
     if not eye["open"] or not set(own) - set(eye.get("unread", ())):      # MEND 2: pictures nobody read get no clip (T7), but the film judge asks for this answer all the same
@@ -2121,7 +2124,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     own = {}                                                    # STAGE 1B J4/J5: THE STILLS PASS - every picture the Short buys is made, measured and looked at by the picture eye BEFORE any clip is bought
     for s in shots:
         again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
-        if s.get("src") in ("loop", "same") or s["i"] in kept or not (s.get("src") == "picture" or not s["i"] or again): continue      # a view, the loop, a paid shot, or a shot that starts on the frame the clip before ends on: the clips pass
+        if s.get("inside") or s.get("src") in ("loop", "same") or s["i"] in kept or not (s.get("src") == "picture" or not s["i"] or again): continue      # a view, the loop, a paid shot, or a shot that starts on the frame the clip before ends on: the clips pass
         img = os.path.join(wd, f"f{s['i']}.png")
         pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
         still = MD.still
@@ -2179,6 +2182,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    if any(s.get("inside") for s in shots):                     # FELT2 (23 Dec 2026): the looks inside, drawn from the outside pictures that were judged
+        from whatifs import felt as FELT
+        pics += FELT.insides(pl, own, wd, ep, sw, sh, eye, redo, kept)
     if ep in _TRIAL: _trial_clips(ep, pl, shots, kept)            # his item 1057: counted before the first clip is paid, so that the film is judged inside his Rs 594
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
@@ -2199,6 +2205,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                 p = _clip_shot(shots, s); mo = LK.clip_words(p) if sheet else _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))      # CLIP WORDS (22 Dec 2026): form D - the thing moves, the camera holds still
                 if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
+                if s.get("inside"): from whatifs import felt as FELT; FELT.drain(clip, _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img + ".before.png"))      # FELT2: the shot before runs into it without a cut
                 paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
@@ -2209,6 +2216,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     from whatifs import shortab as AB
+    if pl.get("felt"): from whatifs import felt as FELT; FELT.faces(pl, clips, W, H)      # FELT2 (23 Dec 2026): where his face is in every shot, before a word is laid
     if pl.get("scenes"): ass = AB.ass(tl, os.path.join(wd, "captions.ass"), pl, W, H)      # JOB 3: the top line, the scene's label, the verdict, big captions
     else: ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
                      lead=str(vw.get("lead") or ""), payoff=pl.get("payoff"))
@@ -2360,6 +2368,8 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried. A launch slate's sentence that comes back refused (_slate_shorter) is a try used
     up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short)."""
     if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
+    from whatifs import felt as FELT
+    if FELT.on(fmt): return sc, v, pl, g          # FELT2 (23 Dec 2026): its first sentence lies over the pictures of shots 1 and 2 - a new line alone would leave them speaking of another (SEEN offline); a late end goes on by ruling b
     no = []                                       # the replies refused for a slate's sentence, each with its why
     for i in range(1, OPEN_RETRY_TRIES + 1):      # LIVE_AUDIT M1 (A5/C2): up to OPEN_RETRY_TRIES rewrites, each on the NEWEST line and its newest measure, then the hold
         if g["ok"] or [f for f, _ in g["failed"]] != ["short_open"]: break      # passed, or held for another check too: the hold as the short gate said
@@ -2603,6 +2613,8 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     res = STRG.hear(v.get("wav"), topic["premise"], sc.get("title", ""), ep)
     rec["stranger"] = STRG.record(rec.get("stranger"), "ear", res)
     if res["status"] != "fail": return sc, v, pl, g          # passed, or could not hear (logged by the judge): the making goes on
+    from whatifs import felt as FELT
+    if FELT.on(fmt): log(f"Short {ep}: a stranger who only heard its voice missed it ({res.get('why')}) - recorded; a felt film's voice is made for its pictures, no rewrite", "INFO", ep); return sc, v, pl, g      # FELT2 (23 Dec 2026)
     from whatifs.voice import NewVoiceOnce
     try:
         from whatifs import contract as CON, governor as G, costguard as CG

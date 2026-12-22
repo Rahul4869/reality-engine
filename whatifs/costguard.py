@@ -167,7 +167,17 @@ def _picture_lines(fmt, shots, pics, u):
     return [_line("pictures", "the picture of each scene that shows the figure, bought with his sheet" if shots is not None else "the picture of each scene, counted at the dearer maker until the plan says which show the figure",
                   fig, (LK.plan_usd() if shots is not None else max(LK.plan_usd(), LK.plan_usd(False))) * u, "visuals", "", "image", {"sell:" + LK.FIGURE_KIND: fig})] + (      # F5: the measured price
            [_line("pictures_plain", "the picture of each scene without the figure, from the maker the cell SHORT_PLAIN_KIND names", free, LK.plan_usd(False) * u, "visuals", "", "image",
-                  {"sell:" + LK.plain_kind(): free})] if free else [])
+                  {"sell:" + LK.plain_kind(): free})] if free else []) + _inside_lines(shots, u)
+
+def _inside_lines(shots, u):
+    """FELT2 (23 Dec 2026): what the looks inside of a felt Short may cost beyond its pictures: every one made a second time after a no, and the two looks at it. Before the plan exists the most a film may
+    use (felt.INSIDE_MOST) is counted; its first making and its clip are among the film's cameras (short_shots). Not a felt Short, or FELT_INSIDE_ON FALSE: no line."""
+    from whatifs import felt as FELT, looks as LK
+    n = (FELT.INSIDE_MOST if FELT.on("D") and FELT.inside_on() else 0) if shots is None else sum(1 for s in shots if s.get("inside") and s.get("src") == "picture")
+    if not n: return []
+    return [_line("pictures_inside", "the look inside him made once more after a no (worst case)", n * (FELT.INSIDE_TRIES - 1), LK.plan_usd() * u, "visuals", "", "image", {"sell:" + LK.FIGURE_KIND: n * (FELT.INSIDE_TRIES - 1)}),
+            _line("inside_look", "each look inside seen beside the picture it was drawn from: does it read as anatomy, is everything in its place, is it the same man", n * FELT.INSIDE_TRIES, hook_call_inr("look") * 1.5, "ai_writing", "", None,
+                  {"vision": n * FELT.INSIDE_TRIES})]      # two pictures in one look: a third to a half more tokens in (ESTIMATED)
 
 def _voice_line(fmt, sec):
     """The guide's voice of one Short as a line. STAGE 1 D8: a form-D Short is priced with the engine and model its own cell SHORT_VOICE_D names

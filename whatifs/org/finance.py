@@ -275,7 +275,7 @@ def google_line_inr(L):
         return all(SK.KINDS.get(k, {}).get("provider") == "google" for k in sell) and (l["key"] != "pictures" or bool(sell))
     return round(sum(l["inr"] for l in L if g(l)), 2)
 
-GOOGLE_ALSO = ("writing", "psyche_tags", "short_first_look", "topic_gate")      # G2 (22 Dec 2026): lines Google is asked for too: a blind jury's half of the writing (all of it when Claude has no money), the tags (psyche_g), the first picture's looks, the topic gate
+GOOGLE_ALSO = ("writing", "psyche_tags", "short_first_look", "topic_gate", "pictures_inside", "inside_look")      # G2 (22 Dec 2026): lines Google is asked for too: a blind jury's half of the writing (all of it when Claude has no money), the tags (psyche_g), the first picture's looks, the topic gate
 
 def google_part_inr(L):
     """G2 (22 Dec 2026): the most the lines of ONE Short may take from Google's balance, the looks at the finished film included: google_line_inr, GOOGLE_ALSO and

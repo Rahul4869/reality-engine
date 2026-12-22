@@ -1,0 +1,446 @@
+{
+ "title": "What If You Jumped Into a Thundercloud?",
+ "promise": "The cloud that drops you up",
+ "event": {
+  "force": "The updraft in the heart of a growing storm cloud: air rising faster than his parachute sinks, so every second carries him higher, into colder and thinner air.",
+  "want": "The green field below his shoes, in sight until the cloud shuts.",
+  "trap": "The parachute that should save him is the sail the storm lifts him by; pulling it open or shut only gives the wind more to grab.",
+  "line": "At nine kilometres each breath brings his brain too little oxygen: his eyes stay open and see nothing, while ice closes his face."
+ },
+ "thing": {
+  "name": "cloud",
+  "look": "a towering storm cloud, bright white on top, blue-black underneath"
+ },
+ "flip": {
+  "shot": 2,
+  "from": "down",
+  "to": "up",
+  "sound": "one huge blow of wind"
+ },
+ "place": "The air over green farm fields, right under and then inside a towering storm cloud, afternoon.",
+ "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers, black harness, orange parachute",
+ "gauge": {
+  "name": "Height",
+  "unit": "m"
+ },
+ "worst": 6,
+ "rungs": [
+  {
+   "n": 1,
+   "force": "The updraft catches his parachute and rips him upward.",
+   "part": "his legs and his balance",
+   "seen": "He falls at the field, stops dead and is torn upward with his legs flung out.",
+   "fight": "",
+   "worse": "",
+   "light": "bright afternoon sun on green fields",
+   "gear": "parachute snapped open, T-shirt flattened by wind",
+   "from": 400,
+   "to": 1500,
+   "fx": "none",
+   "sound": "one huge blow of wind"
+  },
+  {
+   "n": 2,
+   "force": "The jerk throws his skeleton up and leaves what hangs loose inside him behind.",
+   "part": "the stomach",
+   "seen": "His ribs jerk upward, his belly drops, his mouth gapes without a sound.",
+   "fight": "",
+   "worse": "because of the rung before: the harness pulls only on his bones, so everything soft in him comes late.",
+   "light": "bright grey daylight under the cloud",
+   "inside": "Ribs, lungs and pelvis are thrown up with the harness; the stomach and the gut hang loose, lag behind, then slam into the pelvis.",
+   "gear": "harness straps cutting into the T-shirt",
+   "from": 1500,
+   "to": 2600,
+   "fx": "shake",
+   "sound": "a deep thud and a groan of straps"
+  },
+  {
+   "n": 3,
+   "force": "The updraft carries him into the cloud and the cloud closes below him.",
+   "part": "the sight of the ground",
+   "seen": "The last round hole of green field shuts under his sneakers.",
+   "fight": "He pulls both brake handles down to sink; the slowed parachute catches more wind and rises faster.",
+   "worse": "because of the rung before: what tore him up has not let go for a second.",
+   "light": "white daylight from below going out",
+   "gear": "sneakers wet, T-shirt dark with water",
+   "from": 2600,
+   "to": 4400,
+   "fx": "darken",
+   "sound": "wet wind closing in"
+  },
+  {
+   "n": 4,
+   "force": "The updraft slams into the cloth he has just let loose.",
+   "part": "the air in his chest",
+   "seen": "He folds the parachute and drops, then it bursts open and the straps crush his ribs.",
+   "fight": "He drags the parachute shut with his whole weight and it works, until the wind fills the loose cloth again.",
+   "worse": "because of the rung before: steering only lifts him, so he takes the wing itself away.",
+   "light": "cold blue-grey light with lightning behind the cloud",
+   "gear": "harness twisted, straps biting his chest",
+   "from": 4400,
+   "to": 6300,
+   "fx": "flash",
+   "sound": "cloth cracking open"
+  },
+  {
+   "n": 5,
+   "force": "The wet cloud freezes on him as he rises.",
+   "part": "both hands",
+   "seen": "Clear ice runs up his forearms and his fingers stand open and stiff.",
+   "fight": "He tries to grip the lines again; the fingers do not close.",
+   "worse": "because of the rung before: the last pull threw him above the height where rain stays water.",
+   "light": "dim steel-blue light",
+   "gear": "T-shirt stiff with ice, frost on the harness",
+   "from": 6300,
+   "to": 8200,
+   "fx": "none",
+   "sound": "ice crackling on skin"
+  },
+  {
+   "n": 6,
+   "force": "The air is too thin to keep him awake and the cloud's ice closes his face.",
+   "part": "the sight, then the mind",
+   "seen": "Ice grows over his lashes and lips; his open eyes stop looking.",
+   "fight": "He pumps his chest as fast as he can; there is nothing in the air to take.",
+   "worse": "because of the rung before: his hands are gone, so nothing he does can stop the climb.",
+   "light": "last pale light through ice",
+   "gear": "frozen white all over",
+   "from": 8200,
+   "to": 9900,
+   "fx": "tunnel",
+   "sound": "his own breath, then nothing"
+  },
+  {
+   "n": 7,
+   "force": "The storm's breath turns and drops him out of the cloud.",
+   "part": "nothing more; it lets go",
+   "seen": "He falls out below the cloud, crusted white, coughing and shaking, the field under him again.",
+   "fight": "",
+   "worse": "because of the rung before: hanging without a hand on the lines he drifts to the edge, where the cloud's air falls instead of rising.",
+   "light": "full afternoon sun again",
+   "gear": "ice breaking off the T-shirt, parachute torn at one end",
+   "from": 9900,
+   "to": 900,
+   "fx": "none",
+   "sound": "ice shattering, wind falling away"
+  }
+ ],
+ "shots": [
+  {
+   "rung": 1,
+   "cam": "1a",
+   "view": "own-eyes-down",
+   "seen": "My bare legs and white sneakers falling straight at green fields and one red barn, very close, a cloud's shadow racing over them, bright sun.",
+   "move": "The ground rushes up; my legs drop toward it.",
+   "worse": "",
+   "long": false,
+   "say": "Jump into a thundercloud,"
+  },
+  {
+   "rung": 1,
+   "cam": "1b",
+   "view": "own-eyes-down",
+   "seen": "My legs flung up in front of me, sneakers kicking, the red barn already tiny far below, torn white cloud streaming past both knees.",
+   "move": "I am ripped upward; barn and fields shrink fast.",
+   "worse": "the ground is torn away",
+   "long": false,
+   "say": "and you fall up."
+  },
+  {
+   "rung": 1,
+   "cam": "1c",
+   "view": "medium",
+   "seen": "The man's face screaming, eyes wide open, brows high, neck cords tight, hair blasted upward, harness straps biting his chest, orange parachute and black cloud above.",
+   "move": "Wind tears at his hair and cheeks; his body jerks up.",
+   "worse": "his own face is out of control",
+   "long": false,
+   "say": "The whole storm is breathing in,"
+  },
+  {
+   "rung": 1,
+   "cam": "1b",
+   "view": "own-eyes-down",
+   "seen": "My legs swinging wild above tiny fields, both sneakers thrown sideways, grey cloud wrapping my shins.",
+   "move": "My legs whip sideways as the cloud streams past them.",
+   "worse": "his feet find nothing to push on",
+   "long": false,
+   "say": "and you hang"
+  },
+  {
+   "rung": 1,
+   "cam": "1c",
+   "view": "medium",
+   "seen": "The man bent back in the harness, mouth wide, both hands clawing at the straps, the black cloud right over his hair.",
+   "move": "The cloud's black edge drops around his head.",
+   "worse": "the cloud has reached his head",
+   "long": false,
+   "say": "in its wide open throat."
+  },
+  {
+   "rung": 2,
+   "cam": "2a",
+   "view": "medium",
+   "seen": "The man hanging upright in the black harness, chest jerked high, belly pulled long, eyes bulging, orange T-shirt tight over his ribs, grey cloud all around him.",
+   "move": "The straps yank his chest up; his belly stays low.",
+   "worse": "the pull has got into his chest",
+   "long": false,
+   "say": "Your ribs go up first."
+  },
+  {
+   "rung": 2,
+   "cam": "2b",
+   "view": "inside",
+   "seen": "Ribs and both lungs high in the chest, the heart behind the breastbone, the liver under the right ribs, stomach and gut hanging low above the pelvis, grey cloud behind.",
+   "move": "The gut flies up, slams down into the pelvis and bounces again.",
+   "worse": "his insides come loose",
+   "long": false,
+   "say": "Your stomach stays far behind,"
+  },
+  {
+   "rung": 2,
+   "cam": "2b",
+   "view": "inside",
+   "seen": "The gut and the stomach pressed flat into the bowl of the pelvis, the lungs squeezed above them, grey cloud behind.",
+   "move": "The gut bounces up and slams down once more.",
+   "worse": "it all crashes back at once",
+   "long": false,
+   "say": "then slams down hard into your hips."
+  },
+  {
+   "rung": 2,
+   "cam": "2a",
+   "view": "extreme-close",
+   "seen": "The man's gaping mouth and streaming eyes fill the frame, cheeks dragged down, lips pulled off his teeth, cloud drops flying past.",
+   "move": "His jaw works; no breath comes; his cheeks shake.",
+   "worse": "the scream is knocked out of him",
+   "long": false,
+   "say": "Now you try to scream and nothing comes."
+  },
+  {
+   "rung": 3,
+   "cam": "3a",
+   "view": "own-eyes-down",
+   "seen": "My white sneakers over one last round hole in the grey cloud, a single green field deep below it, my two fists beside my thighs on the handles.",
+   "move": "The cloud closes in under my shoes until the field is gone.",
+   "worse": "the ground is gone from sight",
+   "long": false,
+   "say": "Below your shoes, the cloud shuts."
+  },
+  {
+   "rung": 3,
+   "cam": "3a",
+   "view": "own-eyes-down",
+   "seen": "My two fists dragging the handles down past my hips, knuckles white, knees drawn up, only grey cloud under my sneakers.",
+   "move": "My fists haul down hard; my knees jerk higher.",
+   "worse": "pulling makes it climb faster",
+   "long": false,
+   "say": "You pull to sink."
+  },
+  {
+   "rung": 3,
+   "cam": "3a",
+   "view": "own-eyes-down",
+   "seen": "My knees thrown up to my chest, fists still down at my hips, cloud streaming downward past my sneakers.",
+   "move": "The cloud races down past my legs, faster and faster.",
+   "worse": "he is rising twice as fast",
+   "long": false,
+   "say": "It lifts you harder."
+  },
+  {
+   "rung": 4,
+   "cam": "4a",
+   "view": "own-eyes-up",
+   "seen": "My two hands hauling a bundle of lines down in front of my face, one half of the orange parachute above folding in, dark cloud behind it.",
+   "move": "My hands drag the lines down; the parachute folds in half.",
+   "worse": "he gives up his only wing",
+   "long": false,
+   "say": "So you pull the whole parachute shut,"
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "medium",
+   "seen": "The man falling through dark cloud, legs kicking, arms wrapped around a mass of loose orange parachute, hair streaming up, eyes wide with hope.",
+   "move": "He drops through the cloud; the cloth flutters over him.",
+   "worse": "nothing holds him up now",
+   "long": false,
+   "say": "and it works: you are dropping."
+  },
+  {
+   "rung": 4,
+   "cam": "4a",
+   "view": "own-eyes-up",
+   "seen": "My hands losing the lines, loose orange cloth ballooning above them, lightning white inside the cloud behind it.",
+   "move": "The cloth bursts open and rips the lines out of my hands.",
+   "worse": "the wing tears itself free",
+   "long": false,
+   "say": "Then the cloud grabs all the loose cloth,"
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "medium",
+   "seen": "The man snapped double in the harness, black straps sunk into his chest and thighs, head thrown down, dark cloud streaming past him.",
+   "move": "The straps jerk him up; his body folds over them.",
+   "worse": "the jerk folds him in two",
+   "long": false,
+   "say": "and the straps crush"
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "extreme-close",
+   "seen": "The man's chest squeezed between two black straps, his mouth above it blowing out mist, cords standing in his neck, cloud behind.",
+   "move": "His ribs cave; the last breath bursts out as mist.",
+   "worse": "his lungs are emptied",
+   "long": false,
+   "say": "all your air out."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "own-hands",
+   "seen": "My two forearms stretched up before me, clear ice running along the skin from the wrists down, frozen cloud drops stuck in the hair.",
+   "move": "Ice spreads from my wrists down to my elbows.",
+   "worse": "ice is growing on his skin",
+   "long": false,
+   "say": "The rain freezes on your arms."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "extreme-close",
+   "seen": "My fingers blue and stiff around a frozen line, a glassy skin of cloud ice over the knuckles.",
+   "move": "The fingers shiver and slip along the line.",
+   "worse": "his grip is going",
+   "long": false,
+   "say": "Your fingers will not"
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "extreme-close",
+   "seen": "My open hand, fingers spread and rigid, ice between them, the line sliding away through the cloud behind it.",
+   "move": "The line slides out of my open fingers.",
+   "worse": "both hands are dead",
+   "long": false,
+   "say": "close again."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "own-hands",
+   "seen": "My two iced hands hanging useless in front of me, all the cloud beyond them turning black.",
+   "move": "My hands sink; the cloud goes dark behind them.",
+   "worse": "he has nothing left to try",
+   "long": false,
+   "say": ""
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The man's face crusted with frost, mouth wide open to the sky, blue lips, thin cloud blowing between his teeth.",
+   "move": "His mouth gulps again and again; frost flies off his lips.",
+   "worse": "he breathes and gets no air",
+   "long": false,
+   "say": "Nine kilometres up, the air"
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The man's blue lips stretched wide, throat straining, frost on his tongue, pale cloud behind his cheek.",
+   "move": "His throat jerks; his head starts to roll.",
+   "worse": "his head is too heavy to hold",
+   "long": false,
+   "say": "is too thin."
+  },
+  {
+   "rung": 6,
+   "cam": "6b",
+   "view": "extreme-close",
+   "seen": "The man's whole face close before us, wet, frost starting at his lashes and the corners of his mouth, dark cloud blowing across it.",
+   "move": "Cloud ice creeps over his lashes, then across both cheeks, then seals his lips to a small dark gap that puffs mist, slower and slower.",
+   "worse": "his face is freezing shut",
+   "long": true,
+   "say": "Ice seals your lashes, then your lips, while you breathe and your brain starves."
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "One eye of the man fills the frame, wide open, lashes white with ice, the black cloud mirrored in it.",
+   "move": "The pupil spreads wide; the eye stops moving.",
+   "worse": "he no longer blinks",
+   "long": false,
+   "say": "Your eyes stay open,"
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The same eye of the man, all pupil, a crust of ice around it, no light left in the mirrored cloud.",
+   "move": "The last light in the eye goes out.",
+   "worse": "he cannot see at all",
+   "long": false,
+   "say": "and go dark."
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "medium",
+   "seen": "The man dropping out of the black belly of the cloud, frozen white, arms loose, head hanging, sunlight hitting his face.",
+   "move": "He falls out of the cloud into sunlight; ice flies off him.",
+   "worse": "",
+   "long": false,
+   "say": "Then the storm breathes out."
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "extreme-close",
+   "seen": "The man's eyes snapping open under broken ice, mouth sucking in air, wet cheeks in full sun, white cloud above.",
+   "move": "He sucks in air and coughs; ice breaks from his cheeks.",
+   "worse": "",
+   "long": false,
+   "say": "You wake up falling,"
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "medium",
+   "seen": "The man shaking in the harness, red marks where the straps were, staring down past his icy knees, the shadow of the cloud on green fields below.",
+   "move": "He drops; the fields come up under his knees.",
+   "worse": "",
+   "long": false,
+   "say": "toward the same field."
+  }
+ ],
+ "facts": [
+  {
+   "said": "you fall up",
+   "basis": "Storm updrafts of over 20 m/s lift a wing that sinks at 1 to 6 m/s; a paraglider pilot was carried to about 9,900 m in Australia in 2007 and lived."
+  },
+  {
+   "said": "Your stomach stays far behind, then slams down hard into your hips",
+   "basis": "Loosely hung organs lag behind a skeleton that is suddenly accelerated upward: the feeling of a lift or a drop, here far stronger."
+  },
+  {
+   "said": "It lifts you harder",
+   "basis": "Pulling both brakes slows the wing's own sinking, so the same updraft carries it up faster."
+  },
+  {
+   "said": "The rain freezes on your arms",
+   "basis": "Supercooled drops freeze on contact in a storm above the freezing level, at about 4,000 m in summer."
+  },
+  {
+   "said": "Nine kilometres up, the air is too thin",
+   "basis": "At 9,000 m the pressure is about 30% of sea level; without oxygen useful consciousness lasts about 30 to 60 seconds."
+  },
+  {
+   "said": "You wake up falling",
+   "basis": "The 2007 pilot was unconscious for more than half an hour, came to iced over at about 6,900 m and landed alive."
+  }
+ ]
+}

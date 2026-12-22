@@ -1,0 +1,451 @@
+{
+ "title": "What If You Fell Through Lake Ice?",
+ "promise": "The lake that shuts above you",
+ "event": {
+  "force": "Water just above freezing: it takes the breath first, then the hands, then the mind, one after the other.",
+  "want": "The edge of the hole, an arm away, with thick ice behind it.",
+  "trap": "The ice that could carry him breaks wherever he puts his weight, and every try costs him warmth his hands need.",
+  "line": "When the blood has left his arms the fingers open by themselves, and a man who can still think slides under with his eyes open."
+ },
+ "thing": {
+  "name": "ice",
+  "look": "clear blue-white lake ice, thick as a hand, with sharp broken edges"
+ },
+ "flip": {
+  "shot": 2,
+  "from": "down",
+  "to": "up",
+  "sound": "a dull crack of ice on bone"
+ },
+ "place": "A frozen lake in a wide white valley, one jagged hole in the ice, black water, bright winter noon.",
+ "gear": "orange wool sweater with one broad white band, navy trousers, white boots",
+ "gauge": {
+  "name": "Hands",
+  "unit": "C"
+ },
+ "worst": 6,
+ "rungs": [
+  {
+   "n": 1,
+   "force": "The ice breaks under him, the water takes him down and throws him up against the ice from below.",
+   "part": "the breath",
+   "seen": "He drops through, then his palms and face hit clear ice from underneath.",
+   "fight": "",
+   "worse": "",
+   "light": "hard white noon sun, green light through the ice",
+   "gear": "sweater floating up, trousers black with water",
+   "from": 31,
+   "to": 27,
+   "fx": "none",
+   "sound": "a dull crack of ice on bone"
+  },
+  {
+   "n": 2,
+   "force": "The cold on his skin fires his chest: he gasps and cannot stop.",
+   "part": "the chest",
+   "seen": "His head breaks out of the hole, mouth gaping again and again.",
+   "fight": "",
+   "worse": "because of the rung before: his whole skin met the water at once, and the breath he held is thrown out.",
+   "light": "hard white noon sun",
+   "gear": "sweater soaked dark",
+   "from": 27,
+   "to": 22,
+   "fx": "shake",
+   "sound": "ragged gasps over water"
+  },
+  {
+   "n": 3,
+   "force": "The edge breaks under his weight.",
+   "part": "the strength of his arms",
+   "seen": "He heaves his chest out on the ice and the edge snaps off under him.",
+   "fight": "He throws his arms on the ice and heaves himself out to the ribs; the edge snaps and he drops back.",
+   "worse": "because of the rung before: he cannot hold his breath, so he must get out now, with all his weight at once.",
+   "light": "hard sun, glittering ice splinters",
+   "gear": "both sleeves wet and flat on the ice",
+   "from": 22,
+   "to": 17,
+   "fx": "none",
+   "sound": "ice snapping"
+  },
+  {
+   "n": 4,
+   "force": "The whole sheet he has slid onto tips and pours him back in.",
+   "part": "the way out",
+   "seen": "He lies flat on the ice, out, until the sheet tips up behind him.",
+   "fight": "He kicks his legs up and slides out flat, and it works, until the sheet he lies on breaks loose.",
+   "worse": "because of the rung before: the edge breaks under weight, so he spreads it over a whole sheet.",
+   "light": "hard sun, long blue shadows",
+   "gear": "sweater streaming water, one boot gone under",
+   "from": 17,
+   "to": 12,
+   "fx": "flash",
+   "sound": "a long groan of ice"
+  },
+  {
+   "n": 5,
+   "force": "His body pulls the blood out of his arms to save the heart.",
+   "part": "both hands",
+   "seen": "White fingers lie on the ice and open one after the other.",
+   "fight": "He orders his fingers to hold; they do not answer.",
+   "worse": "because of the rung before: the second plunge took the last warmth his arms had.",
+   "light": "sun lower and yellow",
+   "gear": "frost growing on both orange sleeves where they touch the ice",
+   "from": 12,
+   "to": 8,
+   "fx": "none",
+   "sound": "wind and slow dripping"
+  },
+  {
+   "n": 6,
+   "force": "The water takes him under the ice with his eyes open.",
+   "part": "the mouth, then the light",
+   "seen": "The water climbs over chin and mouth and the hole shrinks above him.",
+   "fight": "He scrapes at the ice with dead hands and finds nothing to hold.",
+   "worse": "because of the rung before: open fingers hold nothing.",
+   "light": "green light through ice, going grey",
+   "gear": "sweater pulling him down, one sleeve still up on the ice",
+   "from": 8,
+   "to": 5,
+   "fx": "tunnel",
+   "sound": "water closing, then muffled"
+  },
+  {
+   "n": 7,
+   "force": "One frozen sleeve holds him.",
+   "part": "nothing more; it holds him",
+   "seen": "He hangs from one arm, face out of the water, coughing, blue and shaking.",
+   "fight": "",
+   "worse": "because of the rung before: while his arm lay still, the wet wool froze to the ice.",
+   "light": "low golden sun",
+   "gear": "one orange sleeve frozen white to the ice",
+   "from": 5,
+   "to": 6,
+   "fx": "none",
+   "sound": "wool creaking, one long breath"
+  }
+ ],
+ "shots": [
+  {
+   "rung": 1,
+   "cam": "1a",
+   "view": "own-eyes-down",
+   "seen": "My white boots and shins dropping through a bursting hole in the ice, black water jumping up around my knees, splinters flying, bright sun.",
+   "move": "The ice bursts; my legs drop into black water.",
+   "worse": "",
+   "long": false,
+   "say": "Fall through ice,"
+  },
+  {
+   "rung": 1,
+   "cam": "1b",
+   "view": "own-eyes-up",
+   "seen": "My two palms slammed flat up against clear ice from below, bubbles bursting around my wrists, the white sun blurred behind it.",
+   "move": "I shoot up; my palms hit the ice and bend back.",
+   "worse": "the way he came is shut",
+   "long": false,
+   "say": "and the sky turns solid."
+  },
+  {
+   "rung": 1,
+   "cam": "1c",
+   "view": "extreme-close",
+   "seen": "The man's face pressed up under clear ice, eyes stretched wide, brows high, cheeks white, a stream of bubbles tearing out of his mouth.",
+   "move": "Bubbles burst from his mouth; his eyes jump from side to side.",
+   "worse": "his held breath is leaving",
+   "long": false,
+   "say": "The cold pulls your mouth open,"
+  },
+  {
+   "rung": 1,
+   "cam": "1b",
+   "view": "own-eyes-up",
+   "seen": "My fists beating the underside of the ice, one crack of light far to the left, my orange sleeves floating.",
+   "move": "My fists hit the ice; it does not give.",
+   "worse": "hitting it does nothing",
+   "long": false,
+   "say": "and your whole chest wants air right now."
+  },
+  {
+   "rung": 2,
+   "cam": "2a",
+   "view": "medium",
+   "seen": "The man bursting out of the hole to his shoulders, water pouring off his hair, mouth torn open, both elbows hitting the ice edge.",
+   "move": "He shoots up out of the water; his elbows crash onto ice.",
+   "worse": "his arms already shake",
+   "long": false,
+   "say": "You punch through the hole."
+  },
+  {
+   "rung": 2,
+   "cam": "2a",
+   "view": "extreme-close",
+   "seen": "The man's open mouth and staring eyes fill the frame, water running over his lips, breath smoking, ice edge under his chin.",
+   "move": "His mouth snaps open again and again, mist bursting out.",
+   "worse": "his breath runs without him",
+   "long": false,
+   "say": "You gasp, and gasp again,"
+  },
+  {
+   "rung": 2,
+   "cam": "2a",
+   "view": "extreme-close",
+   "seen": "The man's throat and jaw jerking above the ice edge, cords standing out, lips turning blue.",
+   "move": "His whole throat jumps with each gasp; water slaps in.",
+   "worse": "water slaps into his open mouth",
+   "long": false,
+   "say": "and nothing can stop it."
+  },
+  {
+   "rung": 3,
+   "cam": "3a",
+   "view": "own-hands",
+   "seen": "My two orange sleeves stretched out flat over white ice, fingers clawing, wet streaks behind my nails.",
+   "move": "My arms slap down on the ice and claw forward.",
+   "worse": "the ice is too smooth to hold",
+   "long": false,
+   "say": "You throw both arms"
+  },
+  {
+   "rung": 3,
+   "cam": "3b",
+   "view": "medium",
+   "seen": "The man in the hole, chest against the ice edge, arms flat ahead of him, teeth bared, black water around his ribs.",
+   "move": "He digs in his elbows and strains upward.",
+   "worse": "the water drags at his legs",
+   "long": false,
+   "say": "onto the ice,"
+  },
+  {
+   "rung": 3,
+   "cam": "3b",
+   "view": "medium",
+   "seen": "The man heaved half out of the hole, belly on the edge of the ice, neck straining, water pouring from the orange sweater.",
+   "move": "His chest slides up over the edge; water pours off.",
+   "worse": "all his weight is on the edge",
+   "long": false,
+   "say": "and heave your ribs out."
+  },
+  {
+   "rung": 3,
+   "cam": "3a",
+   "view": "own-hands",
+   "seen": "My hands on a slab of ice that has cracked straight across in front of my wrists, black water shooting through the crack.",
+   "move": "The crack runs across; the slab drops under my hands.",
+   "worse": "the edge itself is gone",
+   "long": false,
+   "say": "The edge snaps off under you."
+  },
+  {
+   "rung": 3,
+   "cam": "3b",
+   "view": "medium",
+   "seen": "The man falling backward into the hole with a slab of ice in his arms, mouth wide, water closing on his chest.",
+   "move": "He drops; the slab of ice rolls over his arms.",
+   "worse": "he is deeper than before",
+   "long": false,
+   "say": "You drop back,"
+  },
+  {
+   "rung": 3,
+   "cam": "3b",
+   "view": "extreme-close",
+   "seen": "The man's chin at the water, ice splinters against his lips, wet lashes, eyes wide and fixed on the edge.",
+   "move": "Water swings up over his chin and off again.",
+   "worse": "only his head is out",
+   "long": false,
+   "say": "up to your neck."
+  },
+  {
+   "rung": 4,
+   "cam": "4a",
+   "view": "own-eyes-down",
+   "seen": "My legs kicking up flat behind the water's surface, one white boot breaking out, my chest low on the ice edge.",
+   "move": "My legs thrash up until they float level.",
+   "worse": "he has one try left in him",
+   "long": false,
+   "say": "So you kick your legs up"
+  },
+  {
+   "rung": 4,
+   "cam": "4a",
+   "view": "own-eyes-down",
+   "seen": "My belly and thighs sliding onto the ice, water running off them, the hole behind my boots.",
+   "move": "My body slides forward over the wet ice, foot by foot.",
+   "worse": "his legs are heavy as stone",
+   "long": false,
+   "say": "until you lie flat,"
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "tiny-in-wide",
+   "seen": "The man tiny, lying flat on his belly on a wide sheet of ice beside the black hole, arms spread, bright sun.",
+   "move": "He drags himself one arm's length away from the hole.",
+   "worse": "the whole sheet carries him alone",
+   "long": false,
+   "say": "and you slide out."
+  },
+  {
+   "rung": 4,
+   "cam": "4a",
+   "view": "own-eyes-down",
+   "seen": "My legs sliding back toward black water as the sheet of ice under my belly rises in front, cracks around it.",
+   "move": "The ice tilts; my body slides backward.",
+   "worse": "the ground under him moves",
+   "long": false,
+   "say": "Then the whole sheet tips,"
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "tiny-in-wide",
+   "seen": "The man tiny on a sheet of ice standing up steep out of the water, his body sliding down it, arms grabbing.",
+   "move": "The sheet of ice rears up; he slides down into the water.",
+   "worse": "his way out is destroyed",
+   "long": false,
+   "say": "and pours you back in."
+  },
+  {
+   "rung": 4,
+   "cam": "4b",
+   "view": "tiny-in-wide",
+   "seen": "Only the man's hair and one arm above black water, broken ice closing around them.",
+   "move": "His arm sinks between rocking pieces of ice.",
+   "worse": "he goes all the way under",
+   "long": false,
+   "say": "This time you go deeper."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "own-hands",
+   "seen": "My two hands lying on the ice before my eyes, fingers waxy white to the second joint, frost on both orange sleeves.",
+   "move": "The colour drains from my fingers down to the wrists.",
+   "worse": "his hands turn to wax",
+   "long": false,
+   "say": "Blood leaves your arms"
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "own-hands",
+   "seen": "My white hands on the ice, blue nails, frost creeping over the wool at my wrists.",
+   "move": "Frost creeps over the wool; the hands lie still.",
+   "worse": "his own body gives them up",
+   "long": false,
+   "say": "to warm your heart."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "extreme-close",
+   "seen": "My fingers opening one by one on the edge of the ice, white and stiff, a drop frozen on each nail.",
+   "move": "The fingers open one after the other and slide.",
+   "worse": "the grip opens by itself",
+   "long": false,
+   "say": "Your fingers let go."
+  },
+  {
+   "rung": 5,
+   "cam": "5a",
+   "view": "extreme-close",
+   "seen": "My open white hand lying on the ice, water pulling at the wrist.",
+   "move": "The hand starts to slide back.",
+   "worse": "nothing holds him any more",
+   "long": false,
+   "say": ""
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The man's stiff white fingers dragging four thin lines across the ice, his wet face sinking behind them.",
+   "move": "The fingers slide back to the edge, scratching lines.",
+   "worse": "he is sliding and feels it",
+   "long": false,
+   "say": "Your nails scrape across the ice."
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The man's face at the broken ice edge, black water over his chin, eyes huge, nostrils wide.",
+   "move": "The water climbs over his lower lip.",
+   "worse": "the water is at his lips",
+   "long": false,
+   "say": "The water takes your chin,"
+  },
+  {
+   "rung": 6,
+   "cam": "6a",
+   "view": "extreme-close",
+   "seen": "The man's eyes and nose above black water, ice splinters against his cheek, bubbles where his mouth was.",
+   "move": "The water shuts over his mouth and nose.",
+   "worse": "he has breathed for the last time",
+   "long": false,
+   "say": "then your open mouth."
+  },
+  {
+   "rung": 6,
+   "cam": "6b",
+   "view": "own-eyes-up",
+   "seen": "My one bare hand reaching up through green water toward a bright jagged hole in the ice, my other orange sleeve stretched toward its edge.",
+   "move": "The hole in the ice drifts off and shrinks, its light turns grey, then dark ice closes over it while bubbles pour past me.",
+   "worse": "the last light goes out",
+   "long": true,
+   "say": "The hole slides away, smaller, grey, then only ice, while your chest still pulls."
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "medium",
+   "seen": "The man jerked to a stop, hanging from one arm at the ice edge, face breaking out of the water, mouth wide, eyes red.",
+   "move": "His arm snaps tight; his face jerks up into the air.",
+   "worse": "",
+   "long": false,
+   "say": "Then you stop."
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "extreme-close",
+   "seen": "The orange sleeve frozen white to the ice from wrist to elbow, his blue face hanging beside it, gasping.",
+   "move": "The wool creaks and stretches; it holds.",
+   "worse": "",
+   "long": false,
+   "say": "Your wet sleeve froze on."
+  },
+  {
+   "rung": 7,
+   "cam": "7a",
+   "view": "medium",
+   "seen": "The man hanging by his frozen sleeve, shaking, coughing water, one thin crack in the ice running toward his arm.",
+   "move": "He shakes and coughs; the crack creeps toward his arm.",
+   "worse": "",
+   "long": false,
+   "say": "Now pray the ice holds."
+  }
+ ],
+ "facts": [
+  {
+   "said": "The cold pulls your mouth open",
+   "basis": "Cold shock: sudden cooling of the skin triggers a gasp of 2 to 3 litres and breathing up to four times faster in the first minute."
+  },
+  {
+   "said": "nothing can stop it",
+   "basis": "The cold shock response is a reflex; it fades by itself after one to three minutes."
+  },
+  {
+   "said": "Blood leaves your arms to warm your heart",
+   "basis": "Vessels in skin and limbs narrow in the cold so that warm blood stays around the organs."
+  },
+  {
+   "said": "Your fingers let go",
+   "basis": "Swim failure: after about 10 minutes in near-freezing water cooled nerves and muscles stop gripping, long before the mind goes."
+  },
+  {
+   "said": "Your wet sleeve froze on",
+   "basis": "Rescue advice: lay wet arms flat on the ice and keep still; the sleeves freeze to it and hold the head up."
+  }
+ ]
+}

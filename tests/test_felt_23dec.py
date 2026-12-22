@@ -14,14 +14,16 @@ def _script():
     rungs = [{"n": i + 1, "force": f"the corn takes his {p}", "part": p, "seen": f"corn packed around his {p}", "fight": "he pulls and it packs tighter" if i in (1, 3, 5) else "", "worse": f"because rung {i} let the corn close in" if i else "",
               "light": "bright noon light from the hatch" if i < 3 else "one shaft of light in grey dust", "gear": "dusty", "from": i * 10, "to": i * 10 + 9, "fx": "none", "sound": "dry corn pouring"} for i, p in enumerate(parts)]
     views = ["own-eyes-down", "extreme-close", "own-hands", "medium"]
-    says = ["If you fall into corn,", "it swallows you standing up.", "Both your feet are gone", "before you can turn around.", "You pull one knee,", "and the other sinks deeper.", "The corn fills every gap", "your leg leaves behind it.",
-            "Your thighs are locked now.", "Ten men could not", "pull you out of here.", "The ladder is right there.", "One arm too far away from you.", "You throw all your weight at it,", "and the corn answers with", "a hand's width of you.",
-            "Now it reaches your ribs.", "Breathe out, and it moves in.", "Breathe in, and nothing moves.", "", "The corn is at your mouth.", "You shut your lips tight,", "and the dust finds your nose.", "Your chest cannot open again.", "Your eyes go dark first, and",
-            "then one hand feels cold air.", "They cut the steel wall open,", "and the corn lets go of you."]
+    says = ["Fall into dry corn,", "and it throws you.", "Both your feet are already gone", "before you can even turn around.", "You pull one knee,", "and the other sinks deeper.", "The corn fills every gap", "your leg leaves behind it.",
+            "Both your thighs are locked now.", "Ten men could not", "pull you out of here.", "The ladder is still right there.", "One arm too far away from you.", "You throw all your weight at it,", "and the corn answers with", "a hand's width of you.",
+            "Now it reaches your ribs.", "Breathe out, and it moves in.", "Breathe in, and nothing moves.", "", "Now the corn is at your mouth.", "You shut your lips tight,", "and the dust finds your nose.", "Your chest cannot ever open again.", "Your eyes go dark first,",
+            "then one hand feels air.", "They cut the wall open,", "and the corn lets you go."]
     rung_of = [1] * 4 + [2] * 4 + [3] * 4 + [4] * 4 + [5] * 4 + [6] * 4 + [7] * 4
     shots = [{"rung": r, "cam": f"{r}{'ab'[i % 2]}", "view": views[i % 4], "seen": f"my legs in corn, dry corn pressing hard on both my {parts[r - 1]}" if i % 4 in (0, 2) else f"the man's {parts[r - 1]} pressed by corn, jaw tight, eyes wide",
-              "move": "corn pours in around him", "say": s} for i, (r, s) in enumerate(zip(rung_of, says))]
-    return {"title": "What if you fell into a corn silo?", "promise": "Corn swallows you standing up", "event": {"force": "the weight of the corn", "want": "the ladder", "trap": "every pull packs it tighter", "line": "at the chest he cannot breathe"},
+              "move": "corn pours in around him", "worse": f"the corn stands {i} fingers higher" if i else "", "say": s} for i, (r, s) in enumerate(zip(rung_of, says))]
+    for s, (cam, view, seen, move) in zip(shots, [("1a", "own-eyes-down", "my bare legs falling at dry corn, my feet about to hit it", "my legs drop into the corn"), ("1b", "medium", "the man thrown upward out of bursting corn, arms wide, eyes wide", "his body flies up with the corn"),
+                                                  ("1b", "extreme-close", "the man's face, eyes wide, mouth torn open, corn flying past it", "corn hits his cheeks"), ("1a", "own-hands", "my hands and knees sinking in corn, both feet gone", "corn pours in over my knees")]): s.update(cam=cam, view=view, seen=seen, move=move)      # FELT2: the fall, the flip, his face
+    return {"title": "What if you fell into a corn silo?", "promise": "Corn swallows you standing up", "event": {"force": "the weight of the corn", "want": "the ladder", "trap": "every pull packs it tighter", "line": "at the chest he cannot breathe"}, "thing": {"name": "corn", "look": "dry golden corn"}, "flip": {"shot": 2, "from": "down", "to": "up", "sound": "a dull burst of corn"},
             "place": "inside a tall corn silo", "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers", "gauge": {"name": "CORN", "unit": "cm"}, "worst": 6, "rungs": rungs, "shots": shots,
             "facts": [{"said": "Ten men could not pull you out of here.", "basis": "the pull on a man buried to the waist is several times his weight"}]}
 
@@ -47,7 +49,7 @@ def _views(sc, old, new):
 @pytest.mark.parametrize("name, do, word", [
     ("five rungs", lambda sc: (sc.update(rungs=sc["rungs"][:5], worst=4), [s.update(rung=min(5, s["rung"])) for s in sc["shots"]]), "5 rungs"),
     ("a rung without its cause", lambda sc: sc["rungs"][3].update(worse=""), "rung 4 does not say why"),
-    ("danger comes late", lambda sc: [s.update(seen="a wide green field under the sun", move="grass bends") for s in sc["shots"][:2]], "shot 1 or 2"),
+    ("danger comes late", lambda sc: [s.update(seen="a wide green field under the sun", move="grass bends") for s in sc["shots"][:2]], "shot 1 does not show his body"),
     ("too few own eyes", lambda sc: _views(sc, ("own-eyes-down", "own-hands"), "medium"), "own-eyes"),
     ("too few extreme closes", lambda sc: _views(sc, ("extreme-close",), "medium"), "extreme-close"),
     ("three shots without a body", lambda sc: [sc["shots"][i].update(seen="grain pouring from a steel spout") for i in (5, 9, 13)], "without a body"),
@@ -55,7 +57,7 @@ def _views(sc, old, new):
     ("other clothes", lambda sc: sc["shots"][9].update(seen="the man in a grey raincoat, corn at his thighs"), "raincoat"),
     ("too few words", lambda sc: [s.update(say=" ".join(s["say"].split()[:2])) for s in sc["shots"]], "words"),
     ("no held breath before the worst", lambda sc: sc["shots"][19].update(say="and it takes"), "without words"),
-    ("the worst comes too early", lambda sc: sc.update(worst=3), "60 to 75%"),
+    ("the worst comes too early", lambda sc: sc.update(worst=3), "at most 15%"),
     ("no release", lambda sc: (sc.update(worst=7), sc["shots"][19].update(say="hold on"), sc["shots"][23].update(say="")), "release"),
     ("nine words in a shot", lambda sc: sc["shots"][6].update(say="The corn fills every single gap that you leave"), "9 words"),
     ("21 shots", lambda sc: sc.update(shots=sc["shots"][:21]), "21 shots"),
@@ -125,7 +127,7 @@ def test_a_miss_is_sent_back_once_named_and_then_the_short_is_held(monkeypatch, 
 
 def test_the_jury_sees_the_pictures_beside_the_words(monkeypatch, setting, felt_on):
     setting("SHORTS_VARIANTS", "2"); _sc, asked = _written(monkeypatch, [_script(), _script()]); j = next(a for a in asked if "jury" in a)
-    assert "my legs in corn" in j["jury"][0] and "If you fall into corn," in j["jury"][0] and "body" in j["rubric"]
+    assert "my legs in corn" in j["jury"][0] and "Fall into dry corn," in j["jury"][0] and "body" in j["rubric"]
 
 
 def test_the_held_road_is_not_walked_again_by_a_mend(monkeypatch, setting, felt_on):
@@ -156,18 +158,20 @@ def test_the_order_and_the_count_know_how_many_cameras_the_month_pays(monkeypatc
 
 def test_a_month_that_cannot_pay_the_clips_makes_no_felt_short(monkeypatch, tmp_path, setting, felt_on):
     """Money short = fewer rungs, and under the fewest no film: never a man slid about as a still. Said before anything is paid."""
-    setting("SHORT_SHEET_FILE", str(tmp_path / "sheet.png")); monkeypatch.setattr(G, "d_clip_s", lambda now=None: 9 * LK.clip_s()); why = LK.ready(); assert "9 clips" in why and "10" in why, why
+    setting("SHORT_SHEET_FILE", str(tmp_path / "sheet.png")); monkeypatch.setattr(FELT, "unchecked", lambda: ""); monkeypatch.setattr(G, "d_clip_s", lambda now=None: 9 * LK.clip_s()); why = LK.ready(); assert "9 clips" in why and "10" in why, why
     monkeypatch.setattr(G, "d_clip_s", lambda now=None: 10 * LK.clip_s()); assert LK.ready() == ""
     monkeypatch.setattr(G, "d_clip_s", lambda now=None: 1 * LK.clip_s()); setting("FELT_FORM_ON", "FALSE"); assert LK.ready() == ""
 
 
 # ------------------------------------------------------------------ 3. the plan: a clip a camera, its shots cut from other seconds of it
 def _voice(sc, pause=0.15, word=0.32):
-    """A real-looking voice timeline of a carried script: a unit a sentence, a time a word."""
-    units, t = [], 0.25
+    """A real-looking voice timeline of a carried script: a unit a sentence, a time a word, the hush before the flip and the held breath as FELT.breathe makes them."""
+    units, t, n = [], 0.25, 0; f = FELT.flip_at(sc); k = sum(len(FELT.said(s).split()) for s in FELT.shots(sc)[:f]) if f else -1
     for x in FELT.sentences(sc):
         ws = []
-        for w in x.split(): ws.append({"w": w, "s": round(t, 3), "e": round(t + word - 0.01, 3)}); t += word
+        for w in x.split():
+            if n == k: t += FELT.HUSH_S + FELT.HIT_S
+            n += 1; ws.append({"w": w, "s": round(t, 3), "e": round(t + word - 0.01, 3)}); t += word
         units.append({"text": x, "start": ws[0]["s"], "end": ws[-1]["e"], "words": ws}); t += pause
         if sum(len(u["words"]) for u in units) == FELT.breath_at(sc): t += FELT.BREATH_S - pause      # the held breath, as FELT.breathe makes it
     return {"units": units, "duration": round(t + 0.45, 2)}
@@ -184,7 +188,7 @@ def test_every_shot_stands_where_its_words_are_said(plan):
     k = 0
     for s, shot in zip(FELT.shots(sc), sh):
         n = len(FELT.said(s).split())
-        if n and k: assert abs(shot["start"] - words[k]["s"]) <= 0.2, (s["say"], shot["start"], words[k])
+        if n and k: assert abs(shot["start"] + (FELT.HIT_S if s is FELT.shots(sc)[1] else 0) - words[k]["s"]) <= 0.2, (s["say"], shot["start"], words[k])      # FELT2: the flip is seen before its first word
         k += n
 
 
@@ -277,7 +281,7 @@ def test_the_held_breath_is_made_in_the_voice_before_the_worst_rung(tmp_path, fe
     wav = str(tmp_path / "v.wav"); sf.write(wav, a, sr, subtype="PCM_16"); v = {"wav": wav, "timeline": {"units": units, "duration": d}, "seconds": d}
     got = FELT.breathe(dict(v), sc); us = got["timeline"]["units"]; k = next(i for i, u in enumerate(us) if u["text"].endswith("nothing moves.")); hole = us[k + 1]["start"] - us[k]["end"]
     assert sc["shots"][19]["say"] == "" and abs(hole - FELT.BREATH_S) < 0.01 and hole < 1, (hole, us[k])
-    b, _ = sf.read(got["wav"]); assert abs(len(b) / sr - got["seconds"]) < 0.01 and abs(got["seconds"] - d - (FELT.BREATH_S - 0.15)) < 0.01 and got["timeline"]["duration"] == got["seconds"]
+    b, _ = sf.read(got["wav"]); assert abs(len(b) / sr - got["seconds"]) < 0.01 and abs(got["seconds"] - d - (FELT.BREATH_S - 0.15) - (FELT.HUSH_S + FELT.HIT_S - 0.01)) < 0.01 and got["timeline"]["duration"] == got["seconds"]
     assert np.abs(b[int((us[k]["end"] + .02) * sr):int((us[k + 1]["start"] - .02) * sr)]).max() < 0.01 and np.abs(b[int((us[k + 1]["start"] + .02) * sr)]) > 0.2 and us[k + 1]["words"][0]["s"] == us[k + 1]["start"]
     assert FELT.breathe(got, sc) == got and FELT.breathe(dict(v), {"beats": []})["seconds"] == d      # made once; no felt script: nothing
 
@@ -299,7 +303,7 @@ def test_the_screen_holds_one_caption_and_one_gauge_and_nothing_else(tmp_path, p
     sc, pl = plan; ev = _events(AB.ass(_voice(sc), str(tmp_path / "c.ass"), pl, 1080, 1920)); styles = {e[2] for e in ev}
     assert styles == {"Top", "Cap", "Gauge"} and max(e[1] for e in ev if e[2] == "Top") <= 2.8 + 1e-6 and min(e[0] for e in ev if e[2] == "Gauge") >= 2.8 - 1e-6, styles
     for k in range(int(pl["seconds"] * 20)): live = [e for e in ev if e[0] - 1e-6 <= k / 20 + 0.01 < e[1] - 1e-6]; assert len(live) <= 2 and len({e[2] for e in live}) == len(live), (k / 20, live)
-    name = sc["gauge"]["name"].upper(); g = [e for e in ev if e[2] == "Gauge"]; assert all(e[3].startswith(name + " ") for e in g), g[:3]
+    name = sc["gauge"]["name"].upper(); g = [e for e in ev if e[2] == "Gauge"]; assert all(e[3].startswith(name + "\\N") for e in g), g[:3]      # FELT2: its name in a small line over its figure
     for n, r in enumerate(sc["rungs"]):
         a, b = min(s["start"] for s in pl["shots"][:-1] if s["beat"] == n), max(s["end"] for s in pl["shots"][:-1] if s["beat"] == n); lo, hi = sorted((float(r["from"]), float(r["to"])))
         v = [float(re.search(r"(-?[\d,.]+)", e[3][len(name):]).group(1).replace(",", "")) for e in g if a - 1e-6 <= e[0] and e[1] <= b + 0.02]; assert (v or n == 0) and all(lo - 1e-6 <= x <= hi + 1e-6 for x in v), (n + 1, v, lo, hi)
@@ -352,8 +356,8 @@ def test_each_rung_has_its_cue_the_voice_gives_way_and_the_hole_is_silent(tmp_pa
     bed, voice = str(tmp_path / "bed.wav"), str(tmp_path / "v.wav"); sf.write(bed, AB.BED_RMS * rng.standard_normal(n), sr); sf.write(voice, v, sr)
     b2, v2 = FELT.score(bed, voice, pl, str(tmp_path)); B, V = sf.read(b2)[0], sf.read(v2)[0]; assert b2 != bed and v2 != voice and len(B) == n
     def rms(x, a, b): return float(np.sqrt(np.mean(x[int(a * sr):int(b * sr)] ** 2))) + 1e-9
-    starts = [x["start"] for x in pl["scenes"]]; assert [c["at"] for c in FELT.cues(pl)] == starts[1:]
-    for c in FELT.cues(pl):      # on its own layer every cue second stands 6 dB over the two before it, and the voice gives way under it
+    starts = [x["start"] for x in pl["scenes"]]; assert [c["at"] for c in FELT.cues(pl)] == [pl["shots"][1]["start"]] + starts[1:]      # FELT2: the hit of the flip, then a cue a rung
+    for c in FELT.cues(pl)[1:]:      # on its own layer every cue second stands 6 dB over the two before it, and the voice gives way under it
         at = c["at"]; assert 20 * np.log10(rms(B, at, at + 1) / rms(B, at - 2, at)) >= 6, c
         assert rms(V, at + .02, at + .3) < 0.6 * max(1e-3, rms(v, at + .02, at + .3)) or rms(v, at + .02, at + .3) < 1e-3
     a, b = FELT.hole(pl); assert 0.5 < b - a < 1.0 and abs(b - starts[pl["felt"]["worst"] - 1]) < 0.25 and rms(B, a + .06, b - .02) < 0.02 * AB.BED_RMS
