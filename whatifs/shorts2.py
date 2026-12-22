@@ -1363,7 +1363,8 @@ STILLS_LOOK_MOST = 3                 # the most pictures ONE all-stills look has
 STILLS_LOOK_SIDE = 768               # the long side of the copy of each picture the look is shown: all of a Short's pictures travel in ONE request
 STILLS_POINTS = ("frame", "light", "colour", "alive", "same", "depth")      # the look bar's points a still picture shows (look.RUBRIC, read - never copied); its lettering points come with the captions
 STILLS_RULE = ("THE RULE: the SAME figure is drawn the same in every picture where it appears - the same face, hair, build, clothes and colours. DELIBERATE INSERTS are allowed: "
-               "a diagram, a thermal or camera view, a graphic, a stand-in. Name every such picture under \"inserts\" and never answer no because of one.")      # JOB 45 (desk, 20 Dec): the rule of the stills look AND of the stills proof (stillsproof.py asks it word for word)
+               "a diagram, a thermal or camera view, a graphic, a stand-in. Name every such picture under \"inserts\" and never answer no because of one. "
+               "A picture that shows the main figure is never an insert: its face and style must match the others.")      # JOB 45 (desk, 20 Dec): the rule of the stills look AND of the stills proof (stillsproof.py asks it word for word); JOB 52 (his ruling, 21 Dec): the last sentence - run 50899700572 named the redrawn face of yFdXrZv39fs an insert and passed it
 STILLS_OWN = (("figure", "Where a person or a figure is shown: is it drawn the SAME in every picture that shows it - the same face, hair, build, clothes and colours? " + STILLS_RULE + " When no picture shows one, answer yes."),
               ("style", "Are all the pictures made in ONE style - the same kind of drawing or rendering and the same finish?"))
 STILLS_SAYS = {"figure": "the same figure", "style": "one style"}
@@ -1420,7 +1421,8 @@ def stills_verdict(r, n):
 def stills_answer(v, why=""):
     """JOB 45 item 1: the stills look's SAME FIGURE / ONE STYLE answer, as recorded with the Short: {"answer": "pass" | "fail" | "void", "noes", "inserts", "why"}.
     v = stills_verdict's word (None = the look could not be read: void). pass = both questions of STILLS_ONE answered yes (the look bar's still points are
-    not part of it: they mend pictures, they never hold); fail = either answered no; an insert the look named is never a no."""
+    not part of it: they mend pictures, they never hold); fail = either answered no; an insert the look named is never a no (JOB 52: a picture that shows the main
+    figure is never an insert - STILLS_RULE)."""
     if v is None: return {"answer": "void", "noes": [], "inserts": [], "why": str(why or "the look could not be read")[:160]}
     noes = [k for k in STILLS_ONE if k in v["noes"]]
     return {"answer": "fail" if noes else "pass", "noes": noes, "inserts": list(v.get("inserts") or []), "why": str(why or "")[:160]}
@@ -1441,10 +1443,11 @@ def _stills_record(ep, eye, redo):
     except Exception as e: log(f"Short {ep}: its stills answer ({a['answer']}) was not written to its record ({scrub(e)[:100]}) - the door reads it as void", "WARN", ep)
     return a
 
-def _stills_eye(paths, ep):
+def _stills_eye(paths, ep, roles=None):
     """ONE look at all the pictures of a Short together (models.ask_vision; a small copy of each, STILLS_LOOK_SIDE): the same figure, one style, and
     the look bar's own questions about still pictures. Returns the answer as it came, None when it could not look, or PICTURE_SLOW when it did not
-    answer within PICTURE_LOOK_S (the look runs on its own thread and carries the cost mark, as the picture eye's does)."""
+    answer within PICTURE_LOOK_S (the look runs on its own thread and carries the cost mark, as the picture eye's does). roles = the models asked in order
+    (None: ask_vision's own, Flash then Pro - the live gate; JOB 52: the stills proof asks Flash alone, stillsproof.PLANT_ROLES)."""
     import base64, io, threading
     from PIL import Image
     from whatifs.core import cost_mark, COST_MARK
@@ -1460,7 +1463,7 @@ def _stills_eye(paths, ep):
         def look():
             try:
                 with cost_mark(mk):
-                    got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep)
+                    got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep, **({"roles": tuple(roles)} if roles else {}))
             except Exception as e: got["e"] = e
         t = threading.Thread(target=look, name=f"stills-look-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
         if t.is_alive(): return PICTURE_SLOW

@@ -1065,15 +1065,18 @@ def _batch_close(bid, headers, episode=None):
     except Exception as e:
         log(f"batch {bid}: ended, results not read ({str(e)[:120]})", "WARN", episode); return None
 
-def ask_vision(system, prompt, images, episode=None):
+VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
+
+def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
-    (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass)."""
+    (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
+    (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model)."""
     if FAKE:
         from whatifs.fakes import fake_reply
         return parse_json(fake_reply("vision", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
-    for role in ("gem_flash", "gem_pro", "gem_flash"):
+    for role in roles:
         try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode))
         except Exception as e: log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
     return None

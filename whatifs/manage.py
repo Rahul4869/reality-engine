@@ -979,6 +979,8 @@ def learn():
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
+    try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
+    except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1400,6 +1402,26 @@ def stillscap_upgrade(st):
         elif v != float(STILLSCAP_NEW): log(f"JOB 51: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 100 nor the new {STILLSCAP_NEW}: left as it is - the stills proof is bound at that figure until it is changed", "WARN")
     set_setting("STILLSCAP_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"JOB 51: the stills proof is bound at Rs {STILLSCAP_NEW} from now on (was 100): its worst case at high detail")
+    return done
+
+STILLSCAP51_OLD = 70.0        # JOB 51's STILLS_PROOF_MOST_INR (a plant look could fall back to Pro: Rs 30 the worst one more look)
+STILLSCAP51_NEW = "51"        # core.DEFAULTS["STILLS_PROOF_MOST_INR"]: JOB 52's worst case, our plants looked at by Flash alone (Rs 50.67, rounded up)
+
+def stillscap51_upgrade(st):
+    """JOB 52 (his ruling, 21 Dec), ONE time, after stillscap_upgrade: his live STILLS_PROOF_MOST_INR moves from 70 to 51 - the stills proof's worst case once our
+    plants are looked at by Flash alone (stillsproof.PLANT_ROLES) - only where it still holds 70. Any other figure (one he typed) is left as it is and named in ONE
+    WARN line. Stamped (STILLSCAP51_DONE); never runs twice. Called by setup, the daily upgrade AND stillsproof.calibrate itself, before it reads its bound."""
+    if str(S("STILLSCAP51_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")) for r in st.rows("Settings")}
+    done = []
+    if "STILLS_PROOF_MOST_INR" in have:
+        raw = have["STILLS_PROOF_MOST_INR"].strip()
+        try: v = float(raw)
+        except ValueError: v = None
+        if v == STILLSCAP51_OLD: set_setting("STILLS_PROOF_MOST_INR", STILLSCAP51_NEW); done.append("STILLS_PROOF_MOST_INR")
+        elif v != float(STILLSCAP51_NEW): log(f"JOB 52: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 70 nor the new {STILLSCAP51_NEW}: left as it is - the stills proof is bound at that figure until it is changed", "WARN")
+    set_setting("STILLSCAP51_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"JOB 52: the stills proof is bound at Rs {STILLSCAP51_NEW} from now on (was 70): its worst case with our plants looked at by Flash alone")
     return done
 
 # v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
@@ -2346,6 +2368,8 @@ def setup():
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
+    try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
+    except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
