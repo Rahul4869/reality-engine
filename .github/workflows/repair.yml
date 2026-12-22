@@ -1,7 +1,10 @@
 name: Repair Bot
 on:
   workflow_run:
-    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief]
+    # desk I1 (22 Dec 2026): + the Shorts' job, the early writers' room and his Fix (each uploads error-<run id>), and Keep Alive (red twice in a row, GitHub would switch
+    # every schedule off after 60 quiet days: he is told). Not here: Repair Bot and Claude build (a loop; each tells him itself), Checks and Calibrate (red is a verdict),
+    # the taps' jobs (their input is kept and done again by Pipeline's owner_inbox, heard there), and what a person starts by hand and watches.
+    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive]
     types: [completed]
 permissions:
   contents: write
@@ -30,6 +33,8 @@ jobs:
       OWNER_WA: ${{ secrets.OWNER_WA }}
       WI_WORK: rh
       MAX_REPAIRS: "3"
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      WF_NAME: ${{ github.event.workflow_run.name }}      # desk I1: the words of a message name the job that failed
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -41,7 +46,6 @@ jobs:
       - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
       - name: Get the error
         env:
-          RUN_ID: ${{ github.event.workflow_run.id }}
           REPO: ${{ github.repository }}
         run: |
           gh run download "$RUN_ID" --repo "$REPO" --name "error-$RUN_ID" --dir err || gh run download "$RUN_ID" --repo "$REPO" --dir err || true
@@ -56,3 +60,8 @@ jobs:
       - name: Repair with Claude
         if: steps.k.outputs.skip != '1'
         run: python tools/repair.py
+      - name: He is told once when the repair job itself stopped (desk I1 - it is never repaired by itself)
+        if: failure()
+        run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
+          python tools/repair.py --failed "the repair job itself stopped before it could finish"

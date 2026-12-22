@@ -78,6 +78,11 @@ jobs:
           echo "BUILD_T0=$(date +%s)" >> "$GITHUB_ENV"
           echo "t0=$(date +%s)" >> "$GITHUB_OUTPUT"
           M=${BUILD_MAX_MINUTES:-90}; echo "builder_minutes=$(( M > 4 ? M - 3 : 1 ))" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: What tools/gen_docs.py, Plan Guard and the builder's own tests import (desk I1 - the machine's own Python has none of it)
+        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
       - name: Branch
         run: |
           git config user.name "reality-engine-build"
@@ -90,6 +95,10 @@ jobs:
         env:
           ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
         with:
+          # desk I1 (the action's v1 source, read 22 Dec 2026): it refuses a start by a bot it is not told of, and the Repair Bot starts this file with its own token
+          # (actor github-actions[bot]; only a write right on the repository can start it); this job's token, so no Claude app has to be installed on the repository
+          allowed_bots: github-actions
+          github_token: ${{ github.token }}
           anthropic_api_key: ${{ env.ANTHROPIC_KEY }}
           prompt: |
             You are building ONE change in the Reality Engine repository, on the current branch (already checked out; do not change branches).
@@ -101,9 +110,11 @@ jobs:
             ${{ inputs.spec }}
             SPEC>>>
             Steps: make the change; add or adjust tests; run `python tools/gen_docs.py` (it rewrites docs/CURRENT/SYSTEM.md from the code), then
-            `python tools/plan_guard.py` and the tests that cover what you touched (always tests/test_docs_current.py); commit with a clear message. Then open the pull request with
+            `python tools/plan_guard.py` and the tests that cover what you touched (always tests/test_docs_current.py); commit with a clear message and push this branch
+            (`git push -u origin HEAD`). Then open the pull request with
             `gh pr create --title "[${{ inputs.kind }}] <one line>" --body "<what changed, cost, risk, how to undo>"` and stop. Do not merge.
-          claude_args: "--max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}"
+          # desk I1: with a bot named the action leaves its auto mode, and a tool no rule allows is denied (nobody is there to say yes) - so the tools are named
+          claude_args: "--allowedTools Bash,Edit,Write,Read,Glob,Grep --max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}"
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
@@ -150,7 +161,7 @@ jobs:
           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
-          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" || true
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
           python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"

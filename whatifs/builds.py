@@ -405,6 +405,7 @@ def sweep():
             try:
                 s = pr_state(n)
                 seen[n] = "merged on GitHub" if s.get("merged") else "closed on GitHub" if str(s.get("state") or "").lower() == "closed" else ""
+                if not seen[n] and s.get("checks") == "red" and "Not merged yet:" not in str(r.get("text") or ""): _keep_open(r, _plain("checks are red"))      # desk I1: a change whose tests failed says so on its card, before he taps
             except Exception as e:                                       # JOB 23: check runs refused (403) must not keep a merged change's card for ever
                 log(f"#{n}: GitHub's full read failed ({scrub(e)[:100]}) - the pull request's own record is read", "WARN"); seen[n] = pr_settled(n)
         if seen[n]: _close(r, seen[n]); n_ += 1
