@@ -147,11 +147,53 @@ def test_no_trial_is_bought_before_he_felt_the_ten_second_scene(topic, monkeypat
         assert said.startswith("refused: ") and "ten-second scene" in said and "SCENE_FELT_OK" in said and "nothing was paid" in said, said
         r = SH.run(force=True, rehearse=True); assert r["skipped"] == "scene_not_felt" and "ten-second scene" in r["why"], r
     assert topic == [] and looks == [] and not _shorts() and not _paid()
-    setting("PAUSED", "FALSE"); SH.run(force=True); assert len(topic) == 1      # an ordinary Short after his Resume never meets this lock
+
+
+def _felt_rows(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "scene_wait"]
+
+def test_no_short_of_any_kind_is_paid_before_he_felt_the_scene_and_he_reads_one_line_why(topic, monkeypatch, setting):
+    """The same rule after his Resume (order of 22 Dec): an ordinary Short, a winner's follow-up, the push's daily one, a Short whose voice waits, his own start and a
+    special reel are refused before anything paid. He reads ONE line why, once for the whole wait, and his page says it as long as it is so."""
+    from whatifs import dash as DS, push as PU, specials as SP
+    setting("PAUSED", "FALSE"); setting("SHORTS_TRACK_ON", "TRUE"); setting("SPECIALS_ON", "TRUE"); setting("SCENE_FELT_OK", "FALSE")
+    monkeypatch.setattr(SP, "concept", lambda *a, **k: pytest.fail("a special reel was begun"))
+    refused = lambda r: r["ok"] is False and r["skipped"] == "scene_not_felt" and "ten-second scene" in r["why"]
+    assert refused(SH.run(force=True)) and refused(SH.run(force=True, skip_wait=True)) and refused(SH.run(episode_id="SHX1", force=True))
+    monkeypatch.setattr(SH, "due", lambda *a, **k: True)
+    for name, at in (("order_due", SH), ("order_due", PU), ("voice_waiting", SH)):
+        with monkeypatch.context() as m: m.setattr(at, name, lambda *a, **k: {"video_key": "V", "id": "V"}); assert refused(SH.run()), name
+    r = SP.run("special", force=True); assert r["ok"] is False and "ten-second scene" in r["why"], r
+    assert topic == [] and not _shorts() and not _paid()
+    rows = _felt_rows(); assert len(rows) == 1 and "No Short is made or paid for" in rows[0]["text"] and "SCENE_FELT_OK" in rows[0]["text"], rows
+    assert "No Short is made or paid for" in DS._videos()["figure"]
+    core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "EXPIRED"}); SH.run(force=True); assert len(_felt_rows()) == 1      # read and gone: never sent a second time
+    core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "OPEN"})
+    setting("SCENE_FELT_OK", "TRUE"); SH.run(force=True); assert len(topic) == 1      # he felt one: Shorts are made as before, the line leaves both screens
+    assert _felt_rows()[0]["status"] == "ANSWERED" and "No Short is made or paid for" not in DS._videos()["figure"]
+
+
+def test_the_tick_starts_no_short_before_he_felt_the_scene_and_the_rest_goes_on(ready, monkeypatch, setting):
+    """The half-hourly tick after his Resume: no Short's job is started; the films already made are still judged and released."""
+    from whatifs import builds as BLD, judgejob as JJ, machine_time as MT, release as REL
+    sent, went = [], []; monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs=None, **k: sent.append((inputs or {}).get("kind")) or True)
+    monkeypatch.setattr(MT, "room", lambda kind: (True, "")); monkeypatch.setattr(SH, "due", lambda *a, **k: True)
+    monkeypatch.setattr(JJ, "start", lambda *a, **k: went.append("judge")); real = REL.settle; monkeypatch.setattr(REL, "settle", lambda *a, **k: went.append("release") or real(*a, **k))
+    setting("PAUSED", "FALSE"); setting("SHORTS_TRACK_ON", "TRUE"); setting("SHORTS_LAST_DISPATCH", ""); setting("SCENE_FELT_OK", "FALSE")
+    MG.tick(); assert "short" not in sent and "judge" in went and "release" in went and len(_felt_rows()) == 1 and not core.S("SHORTS_LAST_DISPATCH"), (sent, went)
+    MG.tick(); assert "short" not in sent and len(_felt_rows()) == 1
+    setting("SCENE_FELT_OK", "TRUE"); MG.tick(); assert sent.count("short") == 1
+
+
+def test_a_new_short_he_asks_for_by_tap_is_refused_in_true_words(ready, monkeypatch, setting):
+    from whatifs import builds as BLD, notify as NT, specials as SP
+    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: pytest.fail("a job was started")); setting("PAUSED", "FALSE"); setting("SCENE_FELT_OK", "FALSE")
+    core.store().append("Specials", [{"ts": core.iso(), "id": "SHR1", "kind": "short", "status": "AWAITING_APPROVAL"}])
+    said = SP._answer({"id": "", "episode_id": "SHR1", "kind": "special_review"}, "SPECIAL REMAKE short")
+    assert said.startswith("nothing was started") and "ten-second scene" in said and "kept, not posted" in said, said
 
 def test_the_daily_job_puts_the_cell_on_his_sheet_once_and_never_touches_it_again(setting):
     st = core.store(); rows = lambda: [r for r in st.rows("Settings") if r.get("key") == "SCENE_FELT_OK"]
-    if not st.rows("Settings"): st.append("Settings", [{"key": "PAUSED", "value": "TRUE", "note": ""}])
+    st.replace("Settings", [r for r in st.rows("Settings") if r.get("key") != "SCENE_FELT_OK"] or [{"key": "PAUSED", "value": "TRUE", "note": ""}])      # a Sheet of before the lock
     assert not rows(); MG._top_up(st); assert [r["value"] for r in rows()] == ["FALSE"]
     st.update("Settings", "key", "SCENE_FELT_OK", {"value": "TRUE"}); MG._top_up(st); assert [r["value"] for r in rows()] == ["TRUE"]
 

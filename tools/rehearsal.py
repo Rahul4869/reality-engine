@@ -210,6 +210,8 @@ def run(ep_id=None):
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
         MG.setup(); print("setup ok")
+        from whatifs import publicdoor as PD81; assert PD81.felt_lock(), "a new Sheet lets a Short be paid before he felt a scene"
+        set_setting("SCENE_FELT_OK", "TRUE"); assert not PD81.felt_lock()      # his own act (item 1081): the rehearsal's owner felt one, or it would make no Short
         DOOR_REAL[0] = stand_in_judge(replay); print("stand-in film judge ok")             # JOB 26 T11/T12: no start without a calibrated judge, nothing public without its pass
         for k, v in (("A", "50"), ("B", "50"), ("C", "0")): set_setting("SHORT_SHARE_" + k, v)      # PART B C: the rehearsal's Shorts as proven, A and B turn by turn (setup's first-run move now writes the decided mix A 42 / B 25 / C 33, proven by tests/test_format_c.py; a whole story in the rehearsal is described, not built - the desk's ruling)
         from whatifs import allin as AI34, notify as NT34, governor as G34      # JOB 34 Z2 (the desk, 19 Dec 2026): at Rs 117 a dollar the seed limit no longer carries the month's plan, so the rehearsal's month runs on the figures AFTER his Rs 20,000 tap - made here as a tap is made (the one card, then his answer on the dashboard). Before the tap the pipeline plans inside the old cells and makes what fits: tests/test_s1z_fit.py

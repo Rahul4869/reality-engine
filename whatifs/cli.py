@@ -164,7 +164,7 @@ def main():
         if rehearse and not (trial and _paused()):
             print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
-            from whatifs.shorts2 import trial_lock; why_t = trial_lock()
+            from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: print(f"refused: {why_t} - nothing was made, nothing was paid"); return
         if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force

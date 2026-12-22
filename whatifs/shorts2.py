@@ -2739,10 +2739,6 @@ def _judged_form(fmt):
     if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
     return to or fmt
 
-def trial_lock():
-    """Why no paid trial Short may start now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
-    return "" if S("SCENE_FELT_OK", bool) else "the trial Short waits until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
-
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
@@ -2753,7 +2749,6 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
-    if rehearse and trial_lock(): return {"ok": False, "skipped": "scene_not_felt", "why": trial_lock()}
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too

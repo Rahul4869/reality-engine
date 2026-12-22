@@ -28,7 +28,7 @@ def own_sheet() -> None:
     makes the whole story; the owner's own Sheet keeps its share."""
     from whatifs.core import set_setting
     from whatifs import manage as MG
-    MG.setup(); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
+    MG.setup(); set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
 
 def run(out: str) -> dict:
     """Make ONE long video and ONE Short (the paths the rehearsal walks, on a Sheet of their own in fake mode), copy them to `out`, print their two paths and
