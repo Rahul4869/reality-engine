@@ -2,7 +2,7 @@
 # Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 # call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
-import base64, io, os, re, time, wave
+import base64, io, os, time, wave
 from urllib.parse import urlsplit
 import requests
 
@@ -35,11 +35,21 @@ _sleep, _clock = time.sleep, time.monotonic      # tests hand their own
 
 
 GONE = "the seller no longer has this model"      # FOREVER 2: the one refusal the next fitting maker answers (whatifs/makers.py); every other 4xx is about the request, the key or the balance
-_GONE_RX = re.compile(r"\b(models?|endpoint|application|app)\b.{0,160}?\b(is not found|does not exist|is no longer (available|supported)|(is|was|has been) (deprecated|retired|discontinued|shut down|removed))\b", re.I | re.S)
+_GONE_WORDS = ("is not found", "does not exist", "is no longer available", "is no longer supported") + tuple(f"{a} {b}" for a in ("is", "was", "has been") for b in ("deprecated", "retired", "discontinued", "shut down", "removed"))
+
+def _says_gone(text):
+    """True when a refusal's words say that a model, an endpoint or an app (named at most 160 characters before) is missing or retired."""
+    t = " ".join(str(text or "")[:2000].lower().split())
+    for w in _GONE_WORDS:
+        i = t.find(w)
+        while i >= 0:
+            if any(n in t[max(0, i - 170):i] for n in ("model", "endpoint", "application", "app ")): return True
+            i = t.find(w, i + 1)
+    return False
 
 def _gone(r):
     """': <GONE>' when a refusal says that the model itself is missing or retired, else ''."""
-    return ": " + GONE if r.status_code in (404, 410) or (r.status_code in (400, 422) and _GONE_RX.search(str(getattr(r, "text", "") or "")[:2000])) else ""
+    return ": " + GONE if r.status_code in (404, 410) or (r.status_code in (400, 422) and _says_gone(getattr(r, "text", ""))) else ""
 
 
 def _key(provider):
