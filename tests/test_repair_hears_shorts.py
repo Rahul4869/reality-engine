@@ -18,7 +18,7 @@ def _told(): return [r for r in core.store().rows("Owner_Actions") if r.get("kin
 def test_the_repair_bot_hears_the_shorts_job_and_every_name_it_listens_to_exists():
     heard = _wf("repair.yml")[True]["workflow_run"]["workflows"]
     names = {_wf(f)["name"] for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml")}
-    assert {"Pipeline", "Setup", "Learning Loop", "Trend Scout", "Monthly Brief", "Special reel", "Pre-production", "Fix held video", "Keep Alive"} == set(heard), heard
+    assert {"Pipeline", "Setup", "Learning Loop", "Trend Scout", "Monthly Brief", "Special reel", "Pre-production", "Fix held video", "Keep Alive", "Look Ahead"} == set(heard), heard
     assert set(heard) <= names, set(heard) - names                                                    # a renamed workflow is never unheard in silence
     assert not {"Repair Bot", "Claude build", "Checks", "Calibrate the film judge"} & set(heard)      # never itself (a loop), never a verdict that ends red
 

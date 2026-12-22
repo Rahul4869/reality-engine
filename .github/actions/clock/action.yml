@@ -1,0 +1,53 @@
+name: Set the clock
+description: "The calendar sweep (22 Dec 2026): from this step on, python and node of this job - and every program they start - read a set date that keeps running. Installs, downloads and caches keep the true clock."
+inputs:
+  at:
+    description: "the date to run on: 'YYYY-MM-DD HH:MM' in UTC; '+60' = that many days from now; 'edge' = the last day of next month, 19:00 UTC (00:30 India time on the 1st)"
+    required: true
+outputs:
+  day:
+    description: "the day this job now lives on (UTC); empty when the clock was not set"
+    value: ${{ steps.set.outputs.day }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/ffmpeg
+      with:
+        extra: faketime
+    - name: Set the clock, and prove that it is set
+      id: set
+      shell: bash
+      env:
+        AT: ${{ inputs.at }}
+      run: |
+        # libfaketime (Ubuntu's own package). An OFFSET, never a start date: every program started later then reads the same moved clock (its README 4c and 4d).
+        # FAKETIME_DONT_FAKE_MONOTONIC: time-outs and waits are measured on the true, steady clock. A file's own time stays the TRUE one (seen on 22 Dec 2026: this build
+        # of the library does not reach python's stat; so the writing of such times is left true too): a test that sets a file's time against the clock is wrong here only.
+        now=$(date +%s); [ "$AT" != edge ] || AT=$(date -u -d "$(date -u +%Y-%m-01) +2 months -5 hours" "+%Y-%m-%d %H:%M")
+        if [[ "$AT" =~ ^\+([0-9]{1,4})$ ]]; then off=$((BASH_REMATCH[1] * 86400)); else t=$(date -u -d "$AT" +%s) || { echo "::error title=The clock was not set::'$AT' is no date"; exit 1; }; off=$((t - now)); fi
+        lib=$(ls /usr/lib/*/faketime/libfaketimeMT.so.1 | head -1); [ -s "$lib" ] || { echo "::error title=The clock was not set::libfaketime is not on this machine"; exit 1; }
+        d="$RUNNER_TEMP/clock"; mkdir -p "$d"
+        for p in python python3 node; do
+          real=$(command -v "$p") || continue
+          printf '#!/bin/bash\nexport LD_PRELOAD=%q FAKETIME=%q FAKETIME_DONT_FAKE_MONOTONIC=1 NO_FAKE_STAT=1 FAKE_UTIME=0\nexec %q "$@"\n' "$lib" "$(printf '%+d' "$off")" "$real" > "$d/$p"; chmod +x "$d/$p"
+        done
+        echo "the true clock, for this shell, pip and every download: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+        "$d/python" - "$((now + off))" <<'EOF'
+        import subprocess, sys, tempfile, os, time, threading
+        want = float(sys.argv[1]); here = time.time(); bad = []
+        if not 0 <= here - want < 300: bad.append(f"python reads {here:.0f}, wanted {want:.0f}")
+        child = float(subprocess.run([sys.executable, "-c", "import time; print(time.time())"], capture_output=True, text=True, check=True).stdout)
+        if not 0 <= child - here < 60: bad.append(f"a program python starts reads {child:.0f}, python {here:.0f}")
+        a = time.monotonic(); threading.Event().wait(1.0); time.sleep(1.0); b = time.monotonic() - a
+        if not 1.9 < b < 10: bad.append(f"two waits of one second took {b:.1f} s")
+        with tempfile.TemporaryDirectory() as d:          # ffmpeg writes the day it sees into the picture's name
+            r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=1", "-frames:v", "1", "-f", "image2", "-strftime", "1", os.path.join(d, "%Y-%m-%d.png")], timeout=60)
+            seen = os.listdir(d)
+            if r.returncode or not {time.strftime("%Y-%m-%d.png", time.gmtime(t)) for t in (here, time.time())} & set(seen): bad.append(f"ffmpeg (exit {r.returncode}) wrote {seen}")
+        say = lambda t: time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(t))
+        print(f"python sees {say(here)}; a program it starts sees {say(child)}; ffmpeg wrote {seen}; two waits of one second took {b:.2f} s")
+        print("::error title=The clock was not set::" + "; ".join(bad) if bad else "::notice title=This run lives on another day::" + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
+        sys.exit(1 if bad else 0)
+        EOF
+        echo "the true clock after it: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+        echo "$d" >> "$GITHUB_PATH"; echo "day=$(date -u -d "@$((now + off))" +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
