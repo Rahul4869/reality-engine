@@ -45,7 +45,7 @@ def _rows(monkeypatch):
 
 # ---------------- each section is built from its rows
 def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
-    setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
+    setting("TWO_SCREENS_ON", "TRUE"); setting("JUDGE_FROM", "2026-01-01T00:00:00Z"); _rows(monkeypatch)
     snap = DS.build_snapshot()
     tiles = {t["id"]: t for t in snap["channel"]["tiles"]}
     assert list(tiles) == ["subs", "hours", "best"] and "views_series" not in snap["channel"]      # R-A: no tile for a number the pipeline does not read
@@ -58,7 +58,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     v = snap["videos"]
     assert v["next"]["episode"] == "EP2" and [s["name"] for s in v["next"]["steps"]] == list(DS._STEPS)
     assert [s["state"] for s in v["next"]["steps"]] == ["done", "now", "", "", "", ""]                                      # VOICING: written, now voiced
-    assert [(r["id"], r["kind"], r["views"], r["verdict"]) for r in v["recent"]] == [("EP1", "long", 5200.0, ""), ("S1", "short", None, "Waiting")]
+    assert [(r["id"], r["kind"], r["views"], r["verdict"]) for r in v["recent"]] == [("EP1", "long", 5200.0, "Too early"), ("S1", "short", None, "Waiting")]      # item 1073: EP1 is a minute old
     assert "Glass that bends" not in json.dumps(snap)                                                                       # a Short not public is not shown
     assert set(v["month"]) == {"long", "shorts", "src"} and all(isinstance(v["month"][k][n], int) for k in ("long", "shorts") for n in ("done", "plan"))
     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
@@ -66,10 +66,12 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
                                                            "The regular check ran fine."]      # FACE2 T6 (moved): the tick is not half-hourly on GitHub
     assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
 
-def test_three_readings_make_a_verdict_against_his_own_usual():
-    assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word
-    peers = [100, 200, 300, None]
-    assert [DS._verdict(x, peers) for x in (300, 200, 140, 139)] == ["Strong", "Good", "Usual", "Below"]
+def test_the_word_never_stands_on_his_other_videos():
+    """Moved by his item 1073 (22 Dec 2026): it was "against his own usual" - Strong, Good, Usual, Below; the niche's lines alone now (tests/test_tiny_numbers.py)."""
+    o = lambda judged, views, newest: {"judged": judged, "views": views, "newest": newest}
+    assert DS._verdict("short", o("untested", None, None)) == "Waiting" and DS._verdict("short", o("untested", None, 700)) == "Too early" and DS._verdict("short", o("old", 90000, 90000)) == ""
+    assert [DS._verdict("short", o(*x)) for x in (("untested", 6, 6), ("tested", 900, 900), ("passed", 1500, 19999), ("tested", 950, 20000))] == ["Not tested yet", "Tested", "Passed the first test", "Hit"]
+    assert DS._verdict("long", o("tested", 90000, 90000)) == "Tested"
 
 def test_a_section_that_fails_says_so_and_the_snapshot_still_builds(monkeypatch, setting):
     _rows(monkeypatch)
@@ -329,6 +331,7 @@ const LOOK = `(v) => { const root = document.querySelector("#" + v), bad = [];
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
     const fs = parseFloat(getComputedStyle(e).fontSize), title = /^H[1-4]$/.test(e.tagName) || e.tagName === "SUMMARY";
     if (fs < (title ? 15 : 13) - 0.01) bad.push((title ? "title " : "line ") + fs + " " + e.textContent.trim().slice(0, 40)); }
+  for (const e of root.querySelectorAll(".vrow p, .prow .pt")) { const r = e.getBoundingClientRect(); if (r.width && r.width < 100) bad.push("title squeezed to " + Math.round(r.width) + " " + e.textContent.trim().slice(0, 40)); }      // item 1073: beside "Passed the first test"
   const row = root.querySelector(".nd-row"), nav = document.querySelector("nav.tabs");
   return { bad: bad.slice(0, 20), row: row ? Math.round(row.getBoundingClientRect().bottom) : null, bar: nav ? Math.round(nav.getBoundingClientRect().top) : null }; }`;
 for (const v of views.split(",")) {

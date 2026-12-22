@@ -2,7 +2,7 @@
 from __future__ import annotations
 import datetime as dt, json, statistics
 from whatifs import core
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, set_setting
 
 TAB = "Lifetime"                                  # ONE row a video, never a row a reading: it grows by the videos made, not by the ticks. Its own tab: a later row on
                                                   # Snapshots would feed learning.early, a later cell on Monitor48 the winner's clock (breakout.monitor) - neither is touched here
@@ -14,6 +14,7 @@ READS_TICK = 6                                    # videos read in one tick (two
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
 LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
 STEP_TESTED, STEP_PASSED = 900, 1500              # JOB 56: a Short's public views at 48 hours - under 900 it did not get YouTube's full first test, from 1,500 it passed it
+#                                                   the ONE pair in the code (his item 1073): judged() below, the digest, the research questions and his dashboard all stand on it
 STEP_WORDS = {1: "did not get the full first test", 2: "tested, not passed", 3: "passed"}
 
 def _js(v):
@@ -90,6 +91,44 @@ def step(marks, days, covered, age, kind="short"):
     n = 1 if v < STEP_TESTED else 2 if v < STEP_PASSED else 3
     said = f"48 hours: step {n} of 3, {STEP_WORDS[n]} ({v:,} views" + ("; its 48-hour mark was missed, so this is from its daily views of days 0 and 1" if frm == "daily" else "") + ")"
     return {"step": n, "views": v, "from": frm, "words": said}
+
+def judged(views, published, kind="short"):
+    """His item 1073 (22 Dec 2026): what may be said of ONE video of ours, by the niche's lines and never against our own small numbers -> "old" (public before
+    the cell JUDGE_FROM, or that cell is empty), "untested" (a Short under STEP_TESTED), "tested", "passed" (STEP_PASSED or more). A long video has no researched
+    line: "untested" under BREAKOUT_MIN_VIEWS, else "tested", never "passed". `views` = own()'s, None = not read. Untested = never good, bad, a usual or an example."""
+    since, t, v = parse_iso(S("JUDGE_FROM")), parse_iso(published), _n(views)
+    if since is None or t is None or t < since: return "old"
+    if kind != "short": return "untested" if v < S("BREAKOUT_MIN_VIEWS", float) else "tested"
+    return "untested" if v < STEP_TESTED else "tested" if v < STEP_PASSED else "passed"
+
+def own(vids, now=None):
+    """judged() for a list of our videos, each (its id, when it was made, kind, the count its reader holds or None): [{judged, views, newest}]. `views` = the
+    48-hour step of its Lifetime row when it was read, else its newest public count once it is 48 hours old, else None; `newest` = the highest count known at any
+    age. A Short that was not tested at 48 hours and got there LATER is "tested", never "passed": "not tested yet" beside 15,000 views would be untrue."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); by, went, out = {}, {}, []
+    try: by = {str(r.get("video_key")): r for r in store().rows(TAB)}; went = LAD.posted_at()
+    except Exception as e: log(f"lifetime: the 48-hour counts were not read, only the counts held are used: {scrub(e)[:120]}", "WARN")
+    for ref, made, kind, held in vids:
+        r = by.get(str(ref)) or {}; at = went.get(ref) or made; t = parse_iso(at); age = (now - t).total_seconds() / 86400 if t else 0.0; marks = _js(r.get("marks"))
+        known = [int(m[1]) for m in marks.values() if m[1] is not None] + ([int(_n(held))] if held not in (None, "") else []); newest = max(known, default=None)
+        s = step(marks, _js(r.get("days") or "[]"), int(_n(r.get("covered"))), age, kind); v = s["views"] if s["step"] else newest if age >= 2 else None
+        word = judged(v, at, kind)
+        if s["step"] and word == "untested" and newest >= STEP_TESTED: v, word = newest, "tested"
+        out.append({"judged": word, "views": v, "newest": newest})
+    return out
+
+def judge_from(now=None):
+    """Writes the cell JUDGE_FROM, ONCE: `now`, or the first public form-D Short's own time when that is earlier (a late merge makes no new Short "old").
+    Called by every tick that is not paused (manage.tick), so his button, his cell and a timed pause that ends are all covered; a later pause never moves it.
+    The digest the writers read is renewed with it: the next Short can be written before the next daily job. Returns what it wrote, "" = it stood already."""
+    if str(S("JUDGE_FROM") or "").strip(): return ""
+    now = now or now_utc(); form = {str(r.get("id")): r.get("format") for r in store().rows("Specials")}
+    at = iso(min([now] + [t for key, _y, pub, _k in _public() if form.get(str(key)) == "D" for t in [parse_iso(pub)] if t])); set_setting("JUDGE_FROM", at)
+    log(f"our films are judged from {at} on: one from before is never an example again")
+    try: from whatifs.org import learning as LRN; LRN.results_refresh(now=now)
+    except Exception as e: log(f"the results digest was not renewed: {scrub(e)[:120]}", "WARN")
+    return at
 
 def _fold(rows):
     """[[day, number, ...]] with the days from FOLD_FROM on added up by week (each week under its first day)."""

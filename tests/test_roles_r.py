@@ -15,6 +15,7 @@ def st(): return core.store()
 def _on():
     core.set_setting("ORG_SINCE", "2026-01-01T00:00:00Z")
     core.set_setting("RESULTS_DIGEST_CHARS", "800"); core.set_setting("RESULTS_DIGEST_N", "6")
+    core.set_setting("JUDGE_FROM", "2026-01-01T00:00:00Z")      # his item 1073 (22 Dec 2026): the digest holds no film from before this cell; these tests' films are the new ones
     yield
 
 def _short(i, fmt, line, yt="", ts=None):

@@ -470,6 +470,9 @@ def tick():
             from whatifs import lifetime as LIFE; LIFE.tick()
         except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
         log(f"paused - nothing to do ({n} scheduled video(s) held)"); return {"action": "paused"}
+    try:                                                        # his item 1073 (22 Dec 2026): from the first tick that is not paused, once - no film from before it is an example again
+        from whatifs import lifetime as LIFE1; LIFE1.judge_from()
+    except Exception as x: log(f"the day our films are judged from was not written, tried again at the next tick: {scrub(x)}", "WARN")
     try:                                                        # v12 V4b step 6a (memo 1003): the launch pair FIRST in every tick, before resume_held - a held pair video with an open plan is never handed a time when a pause ends
         from whatifs.org import salvo as SAL_
         SAL_.pair(now_utc())

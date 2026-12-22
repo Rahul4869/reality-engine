@@ -474,6 +474,7 @@ DEFAULTS = {
  # schedule
  "PAUSED": ("FALSE", "TRUE stops everything"),
  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+ "JUDGE_FROM": ("", "auto - his item 1073 (22 Dec 2026): the first tick that ran after his Resume (or the first public form-D Short's own time, when that came first); a film of ours from before it is never an example, a best, a worst or a word on the dashboard again. Written once, never moved by a later pause; while it is empty every film of ours is an old one"),
  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
  "PUBLISH_DAYS": ("Sat", "US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),

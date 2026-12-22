@@ -1156,15 +1156,14 @@ def _released_shorts():
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
 
-def _verdict(v, peers):
-    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet."""
-    if v is None: return "Waiting"
-    read = [p for p in peers if p is not None]
-    if len(read) < 3: return ""
-    med = statistics.median(read)
-    if med <= 0: return ""
-    r = v / med
-    return "Strong" if r >= 1.5 else "Good" if r >= 1.0 else "Usual" if r >= 0.7 else "Below"
+def _verdict(kind, o):
+    """His item 1073: one word on a video of ours by the niche's lines (`o` = its row of lifetime.own), never against our other videos - "Waiting" (no count read
+    yet), "Too early" (under 48 hours), "Not tested yet", "Tested", "Passed the first test" and, for a Short at HIT_VIEWS at any hour, "Hit"; "" = an old film. A
+    long video has no researched line: "Not tested yet" under its floor, "Tested" above it, never a word of praise."""
+    if o["judged"] == "old": return ""
+    if o["newest"] is None: return "Waiting"
+    if kind == "short" and 0 < S("HIT_VIEWS", float) <= o["newest"]: return "Hit"
+    return "Too early" if o["views"] is None else {"untested": "Not tested yet", "tested": "Tested", "passed": "Passed the first test"}[o["judged"]]
 
 def _channel():
     from whatifs.core import channel_name
@@ -1223,7 +1222,7 @@ def _life(vid):
     except Exception as e: log(f"dashboard: a video's life was not read: {scrub(e)[:120]}", "WARN"); return ""
 
 def _videos():
-    from whatifs import governor as G
+    from whatifs import governor as G, lifetime as LIFE
     now = now_utc(); longs, shorts = _released_long(now), _released_shorts()
     eps = sorted([e for e in store().rows("Episodes") if parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) > now], key=lambda e: str(e.get("slot_et")))
     nxt = None
@@ -1233,7 +1232,8 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
+    for x, o in zip(recent, LIFE.own([(x["id"], x["at"], x["kind"], x["views"]) for x in recent], now)):
+        x.update(verdict=_verdict(x["kind"], o), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)
