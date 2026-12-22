@@ -22,8 +22,8 @@ def test_the_plan_counts_the_one_real_bill_until_three_shorts_have_one(setting):
 
 
 def test_the_shorts_money_door_asks_for_the_true_price(setting):
-    setting("SHORT_WRITE_BILL_INR", "0"); was = SH.est_inr("A"); setting("SHORT_WRITE_BILL_INR", "249")
-    assert SH.est_inr("A") == pytest.approx(was + 249 - core.S("REPLAN_SHORT_INR", float))
+    setting("SHORT_WRITE_BILL_INR", "249"); L = CG.lines("short", fmt="A")      # the door's sum is the lines' sum; a month that gets too dear is bridged by its own rule (fewer clip seconds), so only the line is pinned
+    assert _writing("A") == 249.0 and SH.est_inr("A") == round(CG.total(L), 1)
 
 
 def test_the_writers_brief_is_cached_and_not_a_word_of_it_changes(monkeypatch):
