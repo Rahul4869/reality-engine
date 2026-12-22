@@ -1054,6 +1054,9 @@ def learn():
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
+    try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready
+        from whatifs import topicroad as ROAD; ROAD.first_proof()
+    except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

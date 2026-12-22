@@ -412,6 +412,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
                                   {"text:" + TPG.JUDGE_ROLE: TPG.RUNS, "text:" + TPG.CLAIM_ROLE: 1}))
+        from whatifs import topicroad as ROAD
+        if ROAD.on() and ROAD.holds():                                   # list 2, row 4: the proven judge reads the topics kept for this Short (one judged before is never paid twice: at most this)
+            _short_L.append(_line("topic_road", f"the topic judge reads {ROAD.ASKED} topics {TPG.RUNS} times each and one is made", ROAD.ASKED, TPG.EST_INR, "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: ROAD.ASKED * TPG.RUNS}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
