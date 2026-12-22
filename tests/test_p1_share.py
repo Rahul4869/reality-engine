@@ -246,3 +246,19 @@ def test_jan_27_when_the_rate_and_the_money_are_there(month):
 def test_jan_is_not_decided_on_decembers_last_rupees(month):
     _december_good(); month.at("2026-12-31 19:00"); month.room(900000); month.fresh()                       # 1 Jan in India, still December in the books
     assert PU.jan_decide(month.now) is None and PU.jan_decision() is None
+
+
+def test_a_wait_the_split_makes_is_said_too(month):
+    """G2 (22 Dec 2026), the 70-day test life before his tap: the share's door was open ("pays 4") while the split let no Short start from 9 to 24 February - 15 days, not one word."""
+    month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-09 12:00"); month.made(12); month.room(1690)
+    sh, sp = G.share_now(), G.split(); assert sh["door"] and sh["pays"] >= sh["owed"] > 0 and not sp["fits"] and sp["made"] >= sp["fit"]      # the two readings of one month
+    assert not SH.cadence(core.now_utc())[0]; G.split_tell(); G.split_tell()
+    assert month.told("split") == ["Shorts wait: the rest of this month's money is kept for one long video until 24 February. It then pays 4 more Shorts with a moving opening."]
+
+
+def test_shorts_spread_far_apart_are_said_and_a_near_one_is_not(month):
+    """One more fits: the cadence makes it at the end of the days left (312 hours apart in the life) - said. A Short due in a day or two is no wait."""
+    month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-08 12:00"); month.made(12); month.room(1950); month.at("2027-02-16 12:00")
+    sp = G.split(); assert sp["fit"] == 13 and "hours apart" in SH.cadence(core.now_utc())[1], (sp, SH.cadence(core.now_utc()))
+    G.split_tell(); assert len(month.told("split")) == 1 and month.told("split")[0].startswith("Shorts wait: ")
+    core.store().d["Owner_Actions"] = []; month.room(90000); month.fresh(); G.split_tell(); assert month.told("split") == [], month.told("split")
