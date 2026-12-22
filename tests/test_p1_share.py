@@ -40,7 +40,7 @@ def _price(k):
 
 def _reserve(now): return core.S("MONTH_RESERVE_INR", float) * (31 - now.day + 1) / 31
 
-def _room_for(per, owed, now, kept=0, full=1108.0): return per * owed + kept * full * core.S("BUDGET_SAFETY_MARGIN", float) + _reserve(now)      # the room that leaves `per` rupees for each Short owed
+def _room_for(per, owed, now, kept=1, full=1108.0): return per * owed + kept * full * core.S("BUDGET_SAFETY_MARGIN", float) + _reserve(now)      # the room that leaves `per` rupees for each Short owed
 
 
 # ------------------------------------------------------------------ the share itself
@@ -147,6 +147,15 @@ def test_an_open_door_keeps_only_the_long_videos_the_money_can_still_start(month
     for room, n in ((one * 9, 4), (one * 2.5, 2), (one - 1, 0), (-50, 0)):
         month.room(room); assert G.long_kept() == n == G.split()["long_left"] and f"kept for {n} long slot(s)" in SH._budget_ok(1)[1], (room, n, G.long_kept())
     month.room(one - 1); assert G.month_fit(4, 0)["long_left"] == 4, "a plan for other counts is asked what they cost, never what is left"
+
+
+def test_the_money_a_long_video_cannot_use_pays_more_shorts_never_dearer_ones(month):
+    """TROUBLES 9, lived 70 days: the freed money went into longer clips (Rs 198 a Short, not 156) - 64 Shorts made where the same money had made 71."""
+    now = month.at("2027-01-10 12:00"); f = _price(3); month.room(_room_for(_price(5) + 1, 23, now, kept=1)); a = G.motion_share()
+    assert a["kept"] == 0 and a["clips"] == 5, a                                                       # the clips of a Short beside the long video's money, as before
+    month.mp.setattr(PD, "JUDGED_KINDS", ("short", "long")); month.room(f * 9 + 1108.0); month.fresh(); b = G.motion_share()
+    month.mp.setattr(PD, "JUDGED_KINDS", ("short",)); month.fresh(); c = G.motion_share(); assert b["pays"] < c["pays"] == int((f * 9 + 1108.0) // f) and b["clips"] == c["clips"] == 3, (b, c)
+    month.at("2027-01-28 12:00"); month.room(900000); month.fresh(); assert G.motion_share()["clips"] == 12      # the month's last days hold nothing back
 
 
 def test_an_extra_never_gets_the_money_a_long_video_cannot_use(month):

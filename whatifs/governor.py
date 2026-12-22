@@ -301,7 +301,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
 def _production_kept(est_inr):
     """After this spend the remaining slots' production (the long videos and, with the Shorts guard, the Shorts the month still pays) still fits
     production's room: (ok, why). Ruling 7.3: the push's winner Shorts meet it too for what they draw past their own part."""
-    left_slots = long_kept(extras=True)                        # TROUBLES 9: what a long video cannot use is the Shorts', never an extra's
+    left_slots = long_kept(held=True)                        # TROUBLES 9: what a long video cannot use is the Shorts', never an extra's
     need = left_slots * full_episode_inr()
     sh_left = 0
     if S("SHORTS_GUARD_ON", bool) and S("SHORTS_TRACK_ON", bool) and S("SPLIT_ON", bool):              # PR11 G1: the Shorts the month's money still pays are kept as the long slots are
@@ -448,21 +448,21 @@ def _long_shut():
         return "long" not in getattr(PD, "JUDGED_KINDS", ("long",)) and not PD.LEGACY
     except Exception as e: log(f"the long videos' door was not read ({str(e)[:100]}) - their money is kept as before", "WARN"); return False
 
-def long_kept(now=None, left=None, paid=True, extras=False):
+def long_kept(now=None, left=None, paid=True, held=False):
     """P1 (P1_RULING section 3) | TROUBLES 9 (the desk's brief of 22 Dec 2026): how many long videos the month's money sums keep money for - only those that can
     really START this month, else it is the Shorts'. `left` = those still to come as the reader counts them (None: the publishing days left, at most the month's
     count less those made). While no long video may start (_long_shut): 0. A door opened inside a month (LONG_SHUT_MONTH holds it) keeps LONG_KEPT_SHUT, less what
     was made since, 0 in its last LONG_RELEASE_DAYS days. Never more than the room left can start (can_start_episode's own price); `paid` False = a plan for other
-    counts (month_fit) asks what they cost, not what is left. `extras` = asked for an extra (_production_kept): that money stop is as strict as it was - shut, it
-    still holds LONG_KEPT_SHUT back, whatever is left. The publishing calendar itself (episodes_left_this_month) is not changed."""
+    counts (month_fit) asks what they cost, not what is left. `held` = asked for anything but one more Short - an extra (_production_kept), dearer clips
+    (motion_share): as strict as it was - shut, it still holds LONG_KEPT_SHUT back until the last LONG_RELEASE_DAYS days, whatever is left. The publishing calendar itself (episodes_left_this_month) is not changed."""
     now = now or now_utc(); shut = _long_shut()
-    if shut and not extras: return 0
+    if shut and not held: return 0
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     if shut or str(S("LONG_SHUT_MONTH") or "").strip() == now.strftime("%Y-%m"):
         import calendar
         days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
         left = min(left, 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now))))
-    return min(left, max(0, int(production_room_inr() // max(1.0, min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float))))) if paid and not extras and left > 0 else left
+    return min(left, max(0, int(production_room_inr() // max(1.0, min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float))))) if paid and not held and left > 0 else left
 
 def long_shut_note(now=None):
     """P1: the tick writes the month in which long videos were last shut (LONG_SHUT_MONTH), once a month; a read never writes."""
@@ -921,8 +921,8 @@ def _shorts_owed(now, made, count=None):
     return max(0, min(own, can))
 
 def motion_share(now=None, count=None):
-    """P1 THE SHARE (P1_RULING section 3), asked anew at each Short from what is really left: free = production's room less the long videos' kept money
-    (long_kept, with the safety margin) and the reserve of the days left, plus what the proven Google credit still pays of the lines to come (as
+    """P1 THE SHARE (P1_RULING section 3), asked anew at each Short from what is really left: free = production's room less the long videos' held money
+    (long_kept(held=True), with the safety margin) and the reserve of the days left, plus what the proven Google credit still pays of the lines to come (as
     split() adds it); the Short gets the most clips whose whole price fits free / owed AND the money door (shorts2._budget_ok), between
     SHORT_OPEN_FLOOR and SHORT_CLIPS_MOST. Nothing fits: the floor - and the door refuses the Short. `pays` = the owed Shorts the month's whole room
     still pays at the floor (the shut long videos' money is theirs in the last days). Every price is read inside `assume`, so the share never asks yields() for itself. `count` = the share as if the month made that many (push.jan_decide). None while it does not decide."""
@@ -938,7 +938,8 @@ def motion_share(now=None, count=None):
         kept = long_kept(now); long_ = kept * full_episode_inr(); room = production_room_inr()
         left_g = max(0.0, FIN.google_credit_inr(now) - FIN.google_cover(now)); ahead = 0.0
         if left_g > 0: gs, gl = google_parts(); ahead = min(left_g, owed * gs + kept * gl)
-        free = room - long_ * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
+        more_ = long_kept(now, held=True) * full_episode_inr()      # TROUBLES 9: what a long video cannot use pays MORE Shorts (`door`, `pays`), never dearer ones (lived: 64 made, not 71)
+        free = room - more_ * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
         door = room - long_; floor = price(lo); most = min(free / max(1, owed), door); k = lo
         for n in range(hi, lo, -1):
             if price(n) <= most + 1e-6: k = n; break
