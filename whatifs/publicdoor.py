@@ -199,7 +199,9 @@ def his_back(film_id):
 
 def _shorts_public(mk, but=""):
     """The Shorts SEEN public in month mk: a gated one when the HD gate made it public (state PUBLIC or CAP, public_at), an ungated one when its
-    YouTube copy was sent public (its record's privacy). The word POSTED is never read: the gate keeps a POSTED Short private until it goes public."""
+    YouTube copy was sent public (its record's privacy). The word POSTED is never read: the gate keeps a POSTED Short private until it goes public. A hit's
+    EXTRA follow-up (BRK, PSH) is outside the month's planned count here as it is where Shorts are made (makeup.month_count, shorts2.made_this_month)."""
+    from whatifs import shorts2 as SH
     st = store(); n = set()
     try: gate = {str(r.get("vid") or ""): r for r in st.rows("HD_Wait")}
     except Exception: gate = {}
@@ -209,7 +211,7 @@ def _shorts_public(mk, but=""):
     except Exception: born = {}
     for r in recs:
         sid, vid = str(r.get("id") or ""), str(r.get("native_id") or "")
-        if sid == but or sid.startswith(SAMPLE) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
+        if sid == but or sid.startswith(SAMPLE) or SH._followup({"id": sid}) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
         g = gate.get(vid)
         if g is not None:
             if g.get("state") in ("PUBLIC", "CAP") and str(g.get("public_at") or "").startswith(mk): n.add(sid)
@@ -240,7 +242,9 @@ def _comps_public(mk, kind, but=""):
 def month_full(kind, film_id, now=None):
     """"" while the month's PUBLIC count for this kind is not reached (the film itself left out), else why not."""
     from whatifs import makeup as MU, governor as G
+    from whatifs import shorts2 as SH
     now = now or now_utc(); mk = now.strftime("%Y-%m")
+    if kind == "short" and SH._followup({"id": film_id}): return ""      # ONE COUNT (the desk, 22 Dec, point 7): what was made outside the planned count goes out outside it - seven for a hit and the winner's part bounded it where it was made
     if kind == "short":
         have, most = _shorts_public(mk, film_id), MU.month_count(mk, now)
     elif kind == "long":

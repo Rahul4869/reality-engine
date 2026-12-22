@@ -177,3 +177,20 @@ def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(wor
     first = [i for i, (_s, f) in enumerate(got) if f]; assert got[0] == ("row1", False) and first[0] == 1 and not any(s for s, _f in got[first[0]:first[-1] + 1]), got
     assert [s for s, f in got if not f][1:5] == ["row1", "row2", "row3", "row4"] and not alarms(), got
 
+# ------------------------------------------------------------------ point 7: one count for what is made and what goes out
+@pytest.mark.parametrize("extra", [3, 7])
+def test_in_a_hit_month_every_passed_film_goes_out_and_one_over_the_plan_does_not(world, extra):
+    """The month's planned Shorts and the hit's seven, both kinds: `extra` the winner's part paid, the rest told by planned Shorts. What may be made may also go out."""
+    from whatifs import push as PU
+    PU.start(JAN); world.now = now = JAN + dt.timedelta(days=30, hours=9); n = MU.month_count("2027-01", now); assert n >= 20
+    def film(sid, k, **more):
+        """One film: made, passed by the judge, asked at the door, then seen public on YouTube."""
+        t = core.iso(JAN + dt.timedelta(hours=20 * k + 1)); core.store().append("Specials", [dict({"ts": t, "id": sid, "kind": "short", "format": "D", "status": "POSTED", "made": t, "premise": sid}, **more)])
+        DOOR.record(sid, "pass", {}, "d" + sid, "j1"); DOOR.record_sent(sid, "d" + sid); ok, why = DOOR.may_go_public(sid, "youtube", now=now)
+        if ok: core.store().append("Release_Sheet", [{"ts": t, "id": sid, "platform": "youtube", "kind": "short", "native_id": "yt" + sid, "state": "DONE", "sent": "{}"}])
+        return ok, why
+    films = [(f"{'BRK' if i == 0 else 'PSH'}{i}", {"follow_of": "SHP0"}) for i in range(extra)] + [(f"SHP{i}", {"follow_of": "SHX"} if i < 7 - extra else {}) for i in range(n)]
+    got = [(sid, film(sid, k, **more)) for k, (sid, more) in enumerate(films)]; assert all(ok for _s, (ok, _w) in got), [(s, w) for s, (ok, w) in got if not ok]      # RED before: the last planned ones are "all out"
+    assert MU.short_made("2027-01") == DOOR._shorts_public("2027-01") == n
+    ok, why = film("SHP99", 36); assert not ok and f"({n} of {n} public in 2027-01)" in why                       # one planned Short too many is still refused
+    ok, why = film("PSH99", 36, follow_of="SHP0"); assert ok, why                                             # an extra one never takes a planned Short's place, nor waits for one
