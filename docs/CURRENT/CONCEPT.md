@@ -46,7 +46,7 @@ Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU - f
 - **S1 "The second it changed"**: the impossible picture, two consequences, a question that hands back to the first picture (20 to 35 seconds).
 - **S2 "What would you do?"**: you gain or lose one power, it turns personal, the price, your own choice (20 to 45 seconds).
 - **S3 "The whole thing in 30 seconds"**: one big idea as one continuous camera move that returns to where it started (20 to 35 seconds).
-- Before any picture is paid the viewer's seat for a Short measures it: a hook that ends inside 3 seconds of the real voice, one number at most, no expert word,
+- Before any picture is paid the viewer's seat for a Short measures it: a hook that ends inside 3.6 seconds of the real voice, one number at most, no expert word,
   no ask, unlike the last ten Shorts (checks `short_open`, `short_plain`, `short_shape`, `short_kept`). A Short that fails is not made.
 
 ## Every topic starts as a Short (`whatifs/ladder.py`, Growth and Learning D10)

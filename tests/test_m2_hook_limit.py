@@ -11,20 +11,20 @@ def _script(fmt, premise="What if the Moon left tonight?", before=""):
 
 
 def _pace(setting):
-    setting("SHORT_WPS", "3.0"); setting("SHORT_HOOK_WORDS_AIM", "8"); setting("COLD_WHY", "")
+    setting("SHORT_WPS", "3.0"); setting("SHORT_HOOK_WORDS_AIM", "10"); setting("COLD_WHY", "")
 
 
 def test_the_writer_the_lint_and_the_gate_share_one_number(setting):
     _pace(setting)
     br = FMT.short_brief("A")
-    assert "at most 7 words" in br and "(about 7 words" in br, br[br.index("hook"):][:300]
-    assert SEAT.hook_words() == 7 == min(8, 12, int((3.0 - SEAT.LEAD_S) * 3.0))
+    assert "at most 10 words" in br and "(about 10 words" in br, br[br.index("hook"):][:300]      # THE BEAT SHEET (22 Dec 2026): 7 words by 3 s before; the aim is 10 and the voice may take 3.6 s from its start at 0.25
+    assert SEAT.hook_words() == 10 == min(10, 12, int((3.6 - SEAT.LEAD_S) * 3.0))
 
 
 def test_a_hook_sentence_one_word_over_is_caught_before_the_voice(setting):
     _pace(setting)
-    sc = _script("A"); sc["beats"][0]["line"] = "A tiny moon landed on your kitchen table. The cups slide."
-    assert len(SEAT.hook(sc).split()) == 8
+    sc = _script("A"); sc["beats"][0]["line"] = "A tiny moon landed on your kitchen table and hummed quietly. The cups slide."
+    assert len(SEAT.hook(sc).split()) == 11
     assert [x for x in SEAT.script_issues(sc, "A") if x.startswith("THE HOOK")], SEAT.script_issues(sc, "A")
 
 
