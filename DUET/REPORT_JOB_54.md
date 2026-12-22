@@ -12,6 +12,9 @@ Every line the job names was read first and matched main ad9bcee1's text.
 - 5a63a365 one more test that pinned the old 72 hours (tests/test_partb_to.py test_to6_the_first_three_shorts_wait_72_hours_for_his_eye:
   now 24 hours; its name is kept, its comment says why).
 - the commit that adds this report.
+- tools/sweep.py, one line (a test harness that pinned the old wait; outside the job's file list, so said here): PR 55's Checks part 1 was
+  red on tests/test_patch2_shipped_s2.py - the sweep's child asked the first Shorts' eye card for CREATIVE_REVIEW_WAIT_H (72). It now asks the
+  default, SHORT_EYE_WAIT_H. Red before the fix here too (the same failure), green after; the five tests that read tools/sweep.py's text pass.
 - d42c474a origin/main (2e11ff7e, 11 commits newer than ad9bcee1) merged in. One conflict, tests/test_stage1b.py: main's stand-in of _budget_ok
   now takes the run's day (desk A3) and this job's stand-in of look.run takes `again` - both kept. `python tools/gen_docs.py` then changed nothing.
 
