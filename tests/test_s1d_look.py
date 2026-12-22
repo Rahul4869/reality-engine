@@ -204,6 +204,7 @@ def test_an_unknown_plain_kind_fails_before_any_paid_call(monkeypatch, tmp_path,
 
 
 def test_est_inr_of_d_counts_the_plain_kind_cell(setting):
+    setting("SHORT_PLAIN_BY_MONTH", "{}")      # the cell alone, as above: January 2027 has its own entry
     u = core.S("USD_INR", float); g, p = LK.MEASURED_USD["pic_google"], SK.KINDS["pic_plain"]["bound"]      # MOVED BY F5: the plan counts the Google maker at its measured mean (looks.plan_usd); the money doors keep the bound
     with FMT.short_using("D"): pl = SH.plan(SC, tl_of(SC), "D")
     made = [s for s in pl["shots"] if s.get("src") == "picture"]; free = [s for s in made if s["figure"] is False]
