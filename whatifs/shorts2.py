@@ -95,6 +95,11 @@ def _left_made(r, now=None):
     """HANGS 3 (22 Dec): a Short made whose row still says so when its job's hour is over - cut off before its hand-over ended."""
     return _made(r) and str(r.get("status") or "") == "MADE" and _cut(dict(r, status=MAKING), now)
 
+def failed_as(e):
+    """TROUBLES 5: the status of a Short whose job broke off - with its cause first when that came from outside (steward.outside), so `cadence` can let it go once it is over."""
+    from whatifs import steward as STW
+    why = STW.outside(e); return ("FAILED (" + (f"outside, {why}: " if why else "") + scrub(e)[:90] + ")")[:120]
+
 def _failed(r): return not _made(r) and (str(r.get("status") or "").startswith("FAILED") or _cut(r))      # its job crashed (or was cut off) before the file was finished
 
 SHORT_JOB_MIN = 60                      # REVIEW1 S2: special.yml's timeout-minutes - the whole job, counted from its first step (SHORT_T0)
@@ -210,6 +215,9 @@ def cadence(now=None, skip_wait=False):
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
+    if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
+        from whatifs import steward as STW                  # TROUBLES 5: a failure from outside whose cause is over no longer counts (the day's wait below stands: one try a day at most)
+        over = {t for t, r in run_rows if STW.outside_over(r, now)}; run_ = [t for t in run_ if t not in over]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
@@ -2883,7 +2891,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
-        try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
+        try: _put(dict(rec, status=failed_as(e)))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words
             try:

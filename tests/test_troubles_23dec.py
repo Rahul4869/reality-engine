@@ -118,3 +118,88 @@ def test_the_normal_distance_is_the_cadences_own(world, setting):
     from whatifs import makeup as MU, shorts2 as SH
     setting("MAKEUP_ON", "FALSE"); assert MU.apart_h(T("2027-01-08 10:00")) == SH.gap_h()
     setting("MAKEUP_ON", "TRUE"); assert MU.OWED_GAP_MIN_H <= MU.apart_h(T("2027-01-08 10:00")) <= SH.gap_h()
+
+
+# ------------------------------------------------------------------ trouble 5: a healed trouble no longer costs three days
+GONE = "pic_google: Google refused the request (404) - nothing billed"
+
+@pytest.fixture
+def cadence(setting, monkeypatch):
+    """The cadence with room in the week, the month and the money: only the failed tries decide."""
+    from whatifs import shorts2 as SH, makeup as MU
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")
+    setting("SPLIT_ON", "FALSE"); setting("SHORTS_PER_WEEK", "7"); setting("SHORTS_PER_MONTH", "30"); setting("RESUMED_AT", ""); monkeypatch.setattr(MU, "on", lambda: False)
+    def failed(*tries):
+        store().append("Specials", [{"ts": core.iso(t), "id": f"SHX{i}", "kind": "short", "title": "x", "status": s} for i, (t, s) in enumerate(tries)])
+    return SH, failed
+
+def _maker(monkeypatch, alive):
+    from whatifs import steward as STW
+    monkeypatch.setattr(STW, "maker_alive", lambda kind: alive["is"])
+
+def _status(err):
+    from whatifs import shorts2 as SH
+    return SH.failed_as(err)
+
+def test_a_failure_the_maker_caused_is_marked_and_no_longer_counts_once_the_maker_is_back(cadence, monkeypatch):
+    SH, failed = cadence; alive = {"is": False}; _maker(monkeypatch, alive); s = _status(RuntimeError(GONE)); now = at("2027-01-08")
+    assert s.startswith("FAILED (outside, maker: pic_google: Google refused"), s
+    failed(*[(now - dt.timedelta(hours=h), s) for h in (72, 50, 26)])
+    ok, why = SH.cadence(now); assert not ok and "72 hours" in why, "the maker is still gone: the wait stands, no try is paid"
+    alive["is"] = True
+    assert SH.cadence(now) == (True, ""), "back: the next Short is due 24 hours after the last try, never three days"
+
+def test_the_days_wait_after_a_failed_try_stands_so_a_maker_that_only_looks_alive_costs_one_try_a_day(cadence, monkeypatch):
+    SH, failed = cadence; alive = {"is": False}; _maker(monkeypatch, alive); s = _status(RuntimeError(GONE)); now = at("2027-01-08")
+    failed(*[(now - dt.timedelta(hours=h), s) for h in (60, 40, 10)]); alive["is"] = True
+    ok, why = SH.cadence(now); assert not ok and "24 hours after it" in why, why
+
+def test_a_failure_of_quality_and_one_whose_maker_answers_count_as_before(cadence, monkeypatch):
+    SH, failed = cadence; _maker(monkeypatch, {"is": True}); now = at("2027-01-08")
+    s = _status(RuntimeError("pic_plain: fal result 422 - booked at its bound, USD 0.003")); assert s.startswith("FAILED (pic_plain: fal result 422"), s
+    failed((now - dt.timedelta(hours=72), "HELD (short_plain)"), (now - dt.timedelta(hours=50), "FILE_HELD (short_moving)"), (now - dt.timedelta(hours=26), s))
+    ok, why = SH.cadence(now); assert not ok and "72 hours" in why, why
+
+def test_a_read_that_did_not_answer_heals_nothing_and_marks_nothing(cadence, monkeypatch):
+    SH, failed = cadence; alive = {"is": None}; _maker(monkeypatch, alive); now = at("2027-01-08")
+    assert _status(RuntimeError(GONE)).startswith("FAILED (pic_google")
+    failed(*[(now - dt.timedelta(hours=h), f"FAILED (outside, maker: {GONE})") for h in (72, 50, 26)])
+    assert "72 hours" in SH.cadence(now)[1]
+
+def test_the_sheet_and_the_sign_in_are_healed_the_moment_the_cadence_reads_the_row(cadence):
+    SH, failed = cadence; now = at("2027-01-08")
+    a, b = _status(RuntimeError("Sheets busy after retries")), _status(core.GoogleSignInDead("Google sign-in failed (400): invalid_grant"))
+    assert a.startswith("FAILED (outside, sheet: ") and b.startswith("FAILED (outside, sign-in: "), (a, b)
+    assert _status(RuntimeError("Sheets 400: a cell of ours is too long")).startswith("FAILED (Sheets 400"), "our own fault is not an outside one"
+    failed((now - dt.timedelta(hours=72), a), (now - dt.timedelta(hours=50), b), (now - dt.timedelta(hours=26), a))
+    assert SH.cadence(now) == (True, "")
+
+def test_an_empty_balance_is_healed_when_he_told_his_recharge_or_the_service_answered(cadence, setting):
+    from whatifs import dash as D, steward as STW
+    SH, failed = cadence; now = core.now_utc(); err = RuntimeError("fal result 403: User is locked. Reason: Exhausted balance. Top up your balance")
+    s = _status(err); assert s.startswith("FAILED (outside, money fal: "), s
+    failed(*[(now - dt.timedelta(hours=h), s) for h in (72, 50, 26)]); STW.tell_account("fal", err)
+    assert "72 hours" in SH.cadence(now)[1]
+    D.funded("fal", "20"); assert not [r for r in rows("recharge", "recharge|fal") if r["status"] == "OPEN"], "his word closes the card that asked for it"
+    assert SH.cadence(now) == (True, "")
+
+def test_googles_own_money_is_healed_when_google_answers_again(cadence, setting):
+    SH, failed = cadence; now = core.now_utc(); s = _status(RuntimeError("Gemini 429: Your project has exceeded its monthly spending cap"))
+    assert s.startswith("FAILED (outside, money google: "), s
+    failed(*[(now - dt.timedelta(hours=h), s) for h in (72, 50, 26)]); setting("GOOGLE_STOP_AT", core.iso(now))
+    assert "72 hours" in SH.cadence(now)[1]
+    setting("GOOGLE_STOP_AT", ""); assert SH.cadence(now) == (True, "")
+
+def test_a_makers_life_is_one_free_read_of_its_own_page(monkeypatch):
+    """The free reads: Google's model by its name, fal's own listing. No answer = None (nothing is known)."""
+    import requests
+    from whatifs import steward as STW, scout as SC
+    monkeypatch.setattr(STW, "FAKE", False); asked = []
+    class A:
+        def __init__(self, c): self.status_code = c
+    monkeypatch.setattr(requests, "get", lambda url, **k: asked.append(url) or A(404)); assert STW.maker_alive("pic_google") is False and asked[0].endswith("/v1beta/models/gemini-nano-banana-3")
+    monkeypatch.setattr(requests, "get", lambda url, **k: A(200)); assert STW.maker_alive("pic_google") is True
+    monkeypatch.setattr(requests, "get", lambda url, **k: A(503)); assert STW.maker_alive("pic_google") is None
+    monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "missing" for i in ids}); assert STW.maker_alive("clip_heygen_768_5s") is False
+    def off(ids): raise RuntimeError("no connection")
+    monkeypatch.setattr(SC, "fal_status", off); assert STW.maker_alive("clip_heygen_768_5s") is None

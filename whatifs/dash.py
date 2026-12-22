@@ -1396,7 +1396,7 @@ def _close_topups(svc):
     from whatifs import notify as NT
     word = re.compile(r"\b" + re.escape(RECHARGE[svc][0]) + r"\b", re.I); n = 0
     for r in NT.open_rows():
-        if (r.get("kind") == "topup" or str(r.get("dedupe_key") or "").startswith("credit_end|") and svc == "claude") and word.search(str(r.get("text") or "")):      # TROUBLES 1: and the card of a credit that ends
+        if (r.get("kind") == "topup" or r.get("dedupe_key") == f"recharge|{svc}" or str(r.get("dedupe_key") or "").startswith("credit_end|") and svc == "claude") and word.search(str(r.get("text") or "")):      # TROUBLES 1: and the card of a credit that ends
             store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: you recorded a {RECHARGE[svc][0]} recharge"}); n += 1
     return n
 

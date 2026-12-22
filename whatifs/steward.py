@@ -114,6 +114,48 @@ def tell_account(provider, err):
     except Exception as e:
         log(f"the recharge card was not written: {scrub(e)[:120]}", "WARN"); return False
 
+# TROUBLES 5 (23 Dec 2026): A FAILURE FROM OUTSIDE IS MARKED WITH ITS CAUSE, and once the cause is over it no longer counts toward the stop after failed
+# Shorts in a row (shorts2.cadence). A maker counts as gone only when its own free page says so at the moment of the failure: words alone prove nothing.
+_OUTSIDE = re.compile(r"^FAILED \(outside, (money|maker|sign-in|sheet)(?: (\w+))?: (.*)", re.S)
+
+def maker_alive(kind):
+    """One free read of a maker's own page (Google: the model by its name; fal: its listing): True = there, False = gone or withdrawn, None = nobody could say."""
+    from whatifs import samplekinds as SK, scout as SC
+    k = SK.KINDS.get(kind) or {}
+    try:
+        if k.get("provider") == "fal": return SC.fal_status([k["model"]]).get(k["model"]) == "active"
+        if not str(k.get("model")).startswith("gemini"): return None
+        if FAKE: return True
+        import requests
+        from whatifs.core import env
+        c = requests.get(f"{SK.GEM_MODELS}/{k['model']}", headers={"x-goog-api-key": env("GEMINI_KEY")}, timeout=30).status_code
+        return True if c == 200 else False if c in (404, 410) else None
+    except Exception as e: log(f"whether {kind} is still there could not be read: {scrub(e)[:120]}", "WARN"); return None
+
+def _maker_of(words):
+    from whatifs import samplekinds as SK
+    return next((k for k in re.findall(r"\b[a-z]+_\w+", str(words)) if k in SK.KINDS), "")
+
+def outside(err):
+    """The outside cause of a failure ("money <service>", "maker", "sign-in", "sheet") or "" (our own fault, or one nobody can prove: it counts as every failure)."""
+    t = str(err or "")
+    if re.search(r"\bGoogle (?:Drive )?sign-in failed", t): return "sign-in"
+    if re.search(r"\bSheets (?:busy|40[13]|429|5\d\d)", t): return "sheet"
+    if account_fault(t) == "money": return "money " + ("google" if re.search(r"google|gemini", t, re.I) else "claude" if re.search(r"claude|anthropic", t, re.I) else "fal")
+    k = _maker_of(t); return "maker" if k and maker_alive(k) is False else ""
+
+def outside_over(row, now=None):
+    """Is this Short's failure one from outside whose cause is over? The Sheet and the sign-in: this row was read, so both answer. Google's money: Google answers
+    again. fal's and Claude's: their recharge card closed since (he told a recharge, or the service answered). A maker: its free page says it is there."""
+    m = _OUTSIDE.match(str(row.get("status") or ""))
+    if not m: return False
+    why, who, words = m.groups()
+    if why == "maker": return maker_alive(_maker_of(words)) is True
+    if why != "money": return True
+    if who == "google": return google_ready(now)[0]
+    c = [r for r in store().rows("Owner_Actions") if r.get("dedupe_key") == f"recharge|{who}"]
+    return bool(c) and str(c[-1].get("answer") or "").startswith("done:") and str(c[-1].get("answered_at") or "") > str(row.get("ts") or "")
+
 _ANSWERED = set()          # list R (rework of JOB 19 (1)): the providers this process has seen answer since their last recharge card - one look a process
 
 def account_ok(provider):
