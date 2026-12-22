@@ -94,6 +94,12 @@ def test_his_own_january_cell_wins_and_nothing_is_decided(push, setting):
     assert PU.terms(JAN, 3, 12)[1] == 25 and not _rows() and not _told()
 
 
+def test_a_weekly_rate_he_typed_still_sets_january_and_nothing_is_decided(push, setting):
+    """tests/test_m_p4_january.py: a rate he typed wins over the desk's dated rate - and so over the desk's 23 or 27."""
+    _shorts("1111111mmm", "11111111mh"); setting("PUSH_SHORTS_PER_WEEK", "7")
+    assert PU.terms(JAN, 3, 12)[1] == 31 and not _rows() and not _told()
+
+
 def test_the_decision_is_made_once_and_never_again_at_a_later_tick(push):
     _shorts("1m", "11")                                                    # 2 measured at the first tick: 23
     assert PU.terms(JAN, 3, 12)[1] == 23 and len(_rows()) == 1
