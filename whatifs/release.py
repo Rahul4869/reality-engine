@@ -445,8 +445,11 @@ def _rebuild(vid, now):
 
 def _adopted(sid, vid):
     """PATCH2 M7 (the Short's half): the upload ledger holds `vid` for this Short's spoken script and no record holds it (a job cut between the upload and its
-    record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). Never raises."""
-    from whatifs import publish as PUB
+    record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). K2: the cut that went up is
+    recorded FIRST, from the ledger's own row (without it the HD gate's door refuses the video at every tick, for good); a read that fails raises and the next pass
+    adopts it again. The rest never raises."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    DOOR.record_adopted(sid, vid)
     log(f"release: {sid}: its upload {vid} went through on an earlier pass and no record held it - adopted, not uploaded again", "WARN", sid)
     try: PUB.verify_upload(vid, "private", None, S("AI_LABEL_DEFAULT", bool))      # asked as private: the lock's alarm is never raised on a guess - the lines below judge its privacy
     except Exception as e: log(f"release: {vid}: the adopted upload's read-back was skipped: {scrub(e)[:120]}", "WARN", sid)

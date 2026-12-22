@@ -1311,9 +1311,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         try:
             if PUB.yt_set_privacy(vid, "private") is False: log(f"{ep}: YouTube did not accept private for the adopted {vid} - the review gate asks again", "WARN", ep)
         except Exception as x: log(f"{ep}: the adopted {vid} could not be set private: {scrub(x)[:160]}", "WARN", ep)
+    _adopted = bool(vid)
     if not vid:
         vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
-    try: DOOR.record_sent(ep, REL_.sha(master), vid)             # T11 of job 26: the cut that went up, whatever its privacy
+    try: DOOR.record_adopted(ep, vid) if _adopted else DOOR.record_sent(ep, REL_.sha(master), vid)      # T11 of job 26: the cut that went up, whatever its privacy (K2: an adopted one's from the ledger, never today's master)
     except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)
     _row = False                                                 # PATCH1 B4 (E4): the no-row alarm below is only for a row that was NOT written (a later raise is produce's kept-private alarm)
     try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
