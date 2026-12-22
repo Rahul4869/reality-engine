@@ -57,7 +57,22 @@ def test_the_test_worlds_search_answers_inside_its_window():
     """tools/livesim_world.py: YouTube's search keeps to publishedAfter; the world's did not, so no film of others was ever young there and no Short could start."""
     import inspect
     from tools import livesim_world as W
-    w = W.World.__new__(W.World); w.young = {}; w.f = lambda k, d=None: d; t = NOW.timestamp(); after = "2027-01-06T00:00:00Z"
+    w = W.World.__new__(W.World); w.young = {}; w.hot = {}; w.f = lambda k, d=None: d; t = NOW.timestamp(); after = "2027-01-06T00:00:00Z"
     ids = [x["id"]["videoId"] for x in w.found({"q": "what if", "publishedAfter": after, "maxResults": "5"}, t)]; assert len(ids) == 5
     for v in ids: assert after <= w.others(v, t)["snippet"]["publishedAt"] <= core.iso(NOW)
     assert w.others("someoldfilm", t)["snippet"]["publishedAt"] < "2027-01-01" and "self.found(q, t)" in inspect.getsource(W.World)
+
+
+def test_the_test_worlds_small_channels_have_a_hit_now_and_then_and_its_writer_answers_one():
+    """In that world every film of others had the same steady numbers, so the daily read of the small channels never filed one: no topic could stand near a live hit."""
+    import json
+    from tools import livesim_words as LW, livesim_world as W
+    from whatifs import smallwatch as SW
+    w = W.World.__new__(W.World); w.young = {}; w.hot = {}; w.f = lambda k, d=None: d; t = NOW.timestamp(); hit = big = read = 0
+    for c in range(67):
+        ids = w.newest(f"UUsmall{c}", 50, t); vids = [w.others(i, t) for i, _ in ids]; assert [v["snippet"]["publishedAt"] for v in vids] == [core.iso(dt.datetime.fromtimestamp(at, dt.timezone.utc)) for _, at in ids]
+        got, usual = SW.hits([{"video_id": v["id"], "title": v["snippet"]["title"], "length_s": SW.dur_s(v["contentDetails"]["duration"]), "published": v["snippet"]["publishedAt"], "views": int(v["statistics"]["viewCount"])} for v in vids], NOW)
+        read += 1; hit += len(got); big += sum(1 for g in got if float(g["views"]) >= ROAD.BIG); assert usual and usual < ROAD.BIG
+    assert read == 67 and 5 <= hit <= 60 and 1 <= big < hit      # a few a fortnight, and only some of them over a million
+    says = 'DEMAND SIGNALS (x): [{"video_id": "hitvid00001", "title": "What if a", "multiple": "9"}]'
+    p = json.loads(LW.answer("bench", says, {"system": ""}))["premises"]; assert [x.get("source_video_id") for x in p].count("hitvid00001") == 8 and all(not x.get("source_video_id") for x in json.loads(LW.answer("bench", "none", {"system": ""}))["premises"])
