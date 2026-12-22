@@ -30,15 +30,15 @@ def alike(a, b):
     """K1: the share of a's pictures that are near-copies of SOME picture of b."""
     return sum(1 for x in a if any(bin(x ^ y).count("1") <= NEAR for y in b)) / len(a) if a and b else 0.0
 
-def check(sig, episode, kind, st=None):
+def check(sig, episode, kind, st=None, but=()):
     """(best, who): the highest `alike` of this film with any one of the last ten films of the same kind (never itself), and whose it is. The film's own
     row is then written or replaced. It catches nothing: an unreadable tab raises, and so does a film with no picture to fingerprint (FX-B: an empty fingerprint
-    is a guard that could not look - it must not answer 0 and must not replace the film's earlier row)."""
+    is a guard that could not look - it must not answer 0 and must not replace the film's earlier row). but = films left out: refused ones of this very topic nobody saw."""
     if not sig: raise ValueError("no picture could be read from the film")          # FX-B (MG-B-CR 2, SILENTFAIL 2, TESTGAP 5): ffmpeg gave no frames (_frames never checks its return code)
     st = st or store()
     try: raw = st.rows("Look_Fingerprints")
     except Exception: st.ensure_tabs(); raw = st.rows("Look_Fingerprints")          # FX-B (MG-B-CR 3): a Sheet that predates the tab gets it once (as palace.rows); a second failed read raises
-    rows = [r for r in raw if r.get("kind") == kind and str(r.get("episode_id") or "") != str(episode)][-10:]
+    rows = [r for r in raw if r.get("kind") == kind and str(r.get("episode_id") or "") not in {str(episode), *but}][-10:]
     best, who = 0.0, ""
     for r in rows:
         try: other = [int(x, 16) for x in str(r.get("sig") or "").split(",") if x]

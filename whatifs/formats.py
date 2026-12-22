@@ -918,6 +918,7 @@ def slate_text(fixed):
     if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
     if f.get("clothes"): out.append(f"- his clothes in EVERY scene of this Short: {f['clothes']}, never his usual ones (the code puts them into every picture of him; you write him as 'the man')")
     if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
+    if f.get("refused"): out.append(f"- The first film of this topic was refused because: {f['refused']}. Do not repeat it.")      # the desk, 22 Dec (point 6): the row's second film
     return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and only the ending scene tells how it ends, never against scene 1's sentence."])
 
 def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
