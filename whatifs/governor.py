@@ -306,7 +306,10 @@ def _production_kept(est_inr):
     sh_left = 0
     if S("SHORTS_GUARD_ON", bool) and S("SHORTS_TRACK_ON", bool) and S("SPLIT_ON", bool):              # PR11 G1: the Shorts the month's money still pays are kept as the long slots are
         from whatifs import shorts2 as SH
-        sh_left = max(0, split()["fit"] - SH.made_this_month()); need += sh_left * short_inr()
+        sp = split(); sh_left = max(0, sp["fit"] - SH.made_this_month()); one = max(1.0, short_inr())
+        base = sp["long_left"] * full_episode_inr() + sh_left * one      # what is really kept; what is only held back (a long video that cannot start) counts once: the Shorts that fit may have taken it
+        held, over = max(0.0, need - sp["long_left"] * full_episode_inr()), max(0.0, production_room_inr() - base)
+        need = base + (held if over >= held else over // one * one)
     room = production_room_inr() - est_inr
     if room < need: return False, f"paused to protect production (Rs {room:.0f} left after this, Rs {need:.0f} needed for {left_slots} video(s)" + (f" and {sh_left} Short(s))" if sh_left else ")")
     return True, "ok"

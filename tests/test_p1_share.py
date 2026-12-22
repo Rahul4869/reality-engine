@@ -165,6 +165,10 @@ def test_an_extra_never_gets_the_money_a_long_video_cannot_use(month):
         month.mp.setattr(PD, "JUDGED_KINDS", kinds); month.room(full * n + 40); ok, why = G._production_kept(50)
         assert not ok and f"needed for {n} video(s)" in why, (kinds, why)
     month.mp.setattr(PD, "JUDGED_KINDS", ("short",)); month.room(full + 60); assert G._production_kept(50) == (True, "ok")
+    month.setting("SHORTS_GUARD_ON", "TRUE"); month.setting("SHORTS_TRACK_ON", "TRUE"); month.mp.setattr(G, "short_inr", lambda: 200.0); fit = {"n": 0}      # the Shorts that fit beside it
+    month.mp.setattr(G, "split", lambda now=None: {"fit": fit["n"], "fits": True, "long_left": 0})
+    for n, room, free in ((4, 800 + full + 90, 90), (4, 800 + full - 300, 8), (4, 830, 30), (4, 790, 0)):      # beside the plan it is held whole; what the Shorts took of it counts once; under one Short is left, as before
+        fit["n"] = n; month.room(room); assert G._production_kept(free)[0] == (free > 0) and not G._production_kept(free + 1)[0], (n, room, free, G._production_kept(free))
 
 
 def test_long_money_released_in_the_last_5_days(month):
