@@ -66,9 +66,12 @@ def test_the_held_short_is_a_lost_place_and_not_made_again(monkeypatch, setting)
 
 def test_a_picture_never_read_becomes_a_still_moved_by_code(tmp_path, monkeypatch, setting):
     """DH: a picture the eye could not read, after its one re-read, is moved by code as a still - no clip is bought on it, nothing new is paid."""
-    ep = "SHM6D"; stills = _stills(monkeypatch)
-    ev, made, lines, m = _make(tmp_path, monkeypatch, setting, ep, answer=lambda i, n, mk: None if i == _kling(mk)["i"] else FINE, whole=True)
-    k = _kling(made)["i"]
+    ep = "SHM6D"; stills = _stills(monkeypatch); first = []
+    def answer(i, n, mk):
+        if not first: first.append(_kling(mk)["i"])
+        return None if i == first[0] else FINE
+    ev, made, lines, m = _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True)
+    k = first[0]; shot = next(s for s in made if s["i"] == k); assert shot["type"] == "still" and shot.get("move"), shot      # CUTS (22 Dec 2026): the plan says what the shot became, so its later views are stills too
     assert len(_of(ev, "eye", k)) == 2 and [ev[n][2] for n in _of(ev, "still", k)] == [f"{ep}|{k}"], ev      # one re-read, no re-make
     assert not _of(ev, "clip", k) and k in stills, (ev, stills)
     assert m and os.path.exists(m["path"]), m                                                                  # made, not lost
