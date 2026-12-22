@@ -235,7 +235,7 @@ def test_a_short_at_three_times_the_median_of_the_same_mark_is_a_winner_once(mon
     _short("SHH", "What if the Moon left tonight?", 0, now=NOW - dt.timedelta(hours=25)); _short("SHM", "pm", 0, now=NOW - dt.timedelta(hours=25)); _short("SHY", "py", 0, now=NOW - dt.timedelta(hours=20))
     _monitored(monkeypatch, {"yt_SHH": 600, "yt_SHM": 599, "yt_SHY": 99999})
     found = BRK.monitor(NOW); assert [(f["key"], f["mark"], f["base"]) for f in found] == [("SHH", 24, 200)]          # exactly 3 times; 2.995 times is not; under 24 hours nothing is judged
-    q = st.rows("Breakout_Queue"); assert len(q) == 1 and q[0]["video_key"] == "SHH" and q[0]["status"] == "ORDERED" and int(float(q[0]["left"])) == 1 and q[0]["due"] == core.iso(NOW + dt.timedelta(hours=48))
+    q = st.rows("Breakout_Queue"); assert len(q) == 1 and q[0]["video_key"] == "SHH" and q[0]["status"] == "ORDERED" and int(float(q[0]["left"])) == 1 and q[0]["due"] == core.iso(NOW + dt.timedelta(hours=24))      # MOVED (desk P2, 22 Dec): was 48
     assert float(_row("SHH")["multiple"]) == 3.0 and "winner at the 24-hour mark" in _row("SHH")["note"]
     card = [a for a in st.rows("Owner_Actions") if a.get("kind") == "breakout"]; assert len(card) == 1 and "ONE follow-up" in card[0]["text"] and "BREAKOUT NO SHH" in card[0]["buttons"] and "Approve" not in card[0]["buttons"]
     from whatifs.org import memos as MEM
@@ -277,10 +277,10 @@ def test_a_follow_up_that_cannot_be_paid_keeps_its_reason_and_waits(monkeypatch,
 def test_an_overdue_follow_up_becomes_a_memo_that_only_the_follow_up_closes(monkeypatch, setting):
     _quiet(monkeypatch); st = core.store(); from whatifs.org import memos as MEM
     _short("SHW", "What if the Sun went out?", 1, now=NOW); LAD.order_followup("SHW", "yt_SHW", 9000, 1000, 24, NOW); LAD.order_tried("SHW", "held at the short gate (short_kept)", NOW + dt.timedelta(hours=3))
-    assert LAD.watch(NOW + dt.timedelta(hours=48)) == [] and not MEM.find(type="problem_memo")       # on the clock: nothing
-    assert LAD.watch(NOW + dt.timedelta(hours=49)) == ["SHW"] and st.rows("Breakout_Queue")[0]["status"] == "OVERDUE"
+    assert LAD.watch(NOW + dt.timedelta(hours=24)) == [] and not MEM.find(type="problem_memo")       # on the clock: nothing
+    assert LAD.watch(NOW + dt.timedelta(hours=25)) == ["SHW"] and st.rows("Breakout_Queue")[0]["status"] == "OVERDUE"      # MOVED (desk P2): late after a day, given up when it was before
     m = MEM.find(type="problem_memo", from_dept="D10"); assert len(m) == 1 and m[0]["to_depts"] == ["D14"] and m[0]["body"]["error_class"] == "followup_overdue"
-    assert "within 48 hours" in m[0]["body"]["what_failed"] and "held at the short gate (short_kept)" in m[0]["body"]["what_failed"]
+    assert "within 24 hours" in m[0]["body"]["what_failed"] and "held at the short gate (short_kept)" in m[0]["body"]["what_failed"]
     assert LAD.watch(NOW + dt.timedelta(hours=60)) == [] and len(MEM.find(type="problem_memo")) == 1 and SH.order_due(NOW + dt.timedelta(hours=60))["video_key"] == "SHW"      # still to be made
     assert LAD.order_done("SHW", "BRK9", NOW + dt.timedelta(hours=61)) and st.rows("Breakout_Queue")[0]["status"] == "DONE" and not MEM.find(type="problem_memo")
     closed = [x for x in MEM.rows(st) if x["type"] == "problem_memo"][0]; assert closed["status"] == "resolved" and closed["resolution"]["kind"] == "repair_verified" and closed["resolution"]["ref"] == "Specials:BRK9"
