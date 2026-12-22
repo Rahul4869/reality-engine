@@ -27,6 +27,9 @@ PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 mi
 def run(force=False, check_only=False):
     """python -m whatifs.cli preprod [--check] [--force]. --check prints yes/no and spends nothing."""
     slot = due()
+    if slot or force:                                        # C2 (desk, 22 Dec): the writers' room is a long video's first cost - T12's question before any paid start
+        from whatifs import publicdoor as DOOR
+        if not DOOR.may_start("long")[0]: slot, force = None, False
     if check_only: return "yes" if (slot or force) else "no"
     if not slot and not force:
         log("pre-production: nothing due"); return {"ok": True, "due": False}

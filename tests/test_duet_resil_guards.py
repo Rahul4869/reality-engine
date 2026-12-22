@@ -17,6 +17,7 @@ def test_an_unreadable_youtube_answer_never_stops_the_release_or_the_tick(monkey
 @pytest.mark.parametrize("cell,most_h", [("6", 5.0), ("24", 5.0), ("5", 5.0), ("2", 2.0)])
 def test_the_preprod_guard_never_outlasts_its_job(monkeypatch, cell, most_h):
     core.set_setting("PREPROD_JOB_MAX_HOURS", cell)
+    monkeypatch.setattr("whatifs.publicdoor.may_start", lambda kind: (True, ""))          # C2 (22 Dec): the early writing asks the door first (its own test: tests/test_c2_long_stop.py)
     seen = {}
     monkeypatch.setattr(PP, "due", lambda: "2026-12-12T14:00:00Z")
     from whatifs import preview as PV
