@@ -251,8 +251,11 @@ GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid",
 
 def google_credit_inr(now=None):
     """Ruling 9: the rupees a month his Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
-    claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0)."""
+    claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0);
+    (c) P1 B (22 Dec 2026): 0 until GOOGLE_CREDIT_PROVEN_AT lies in THIS calendar month - a claim alone counted Rs 4,680 every month for ever, and
+    where Google bills his card all the same no error comes: only his word that the billing page shows it (google_proof_card) counts it, a month."""
     if str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return 0.0
+    if str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:7] != (now or now_utc()).strftime("%Y-%m"): return 0.0
     return max(0.0, S("GOOGLE_CREDIT_MONTH_INR", float))
 
 def google_cover(now=None):
@@ -277,7 +280,7 @@ def google_pause(err, now=None):
     in one plain line, on Google's recharge card (one card: it leaves by itself when a Google call works again, steward.account_ok). True = paused now."""
     t = " " + str(err or "").lower()
     if not (any(w in t for w in GOOGLE_BILLING) or re.search(r"\b402\b", t)): return False
-    if S("GOOGLE_CREDIT_MONTH_INR", float) <= 0 or str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return False
+    if google_credit_inr(now) <= 0: return False                      # P1 B: nothing is counted (no claim, no proof this month, or paused already) - nothing to pause
     set_setting("GOOGLE_CREDIT_PAUSED", iso(now))
     try:
         from whatifs import notify as NT
@@ -304,7 +307,7 @@ def google_card(now=None):
     if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
     aid = NT.send("google_credit", "Your Gemini Ultra gives USD 40 a month of Google credit for the pipeline's Google calls. Once: in Google AI Studio, "
                   "with your own Google account, claim the Ultra credit, tick Auto-apply future Google Developer Program credits on the pipeline's billing "
-                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: the plan counts it from then on.",
+                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: it counts once Google's bill shows it (you are asked 3 days later).",
                   [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|40")
     set_setting("GOOGLE_CREDIT_CARD_AT", iso(now))
     return aid
@@ -312,13 +315,8 @@ def google_card(now=None):
 def _google_claimed(row, choice):
     """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = USD 40 at today's rate; the pause, if any, is lifted."""
     from whatifs import notify as NT
-    st = store(); aid = row.get("id"); cur = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), row)
-    def reopen(why):
-        try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
-        except Exception as e: log(f"the Google credit card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
-        return NT.UNDONE + why
-    if str(choice).strip() != GOOGLE_CHOICE: return reopen("that is not the offered tap")
-    if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
+    no = _google_refused(row, choice, (GOOGLE_CHOICE,))
+    if no: return NT.UNDONE + no
     inr = int(round(GOOGLE_USD * (S("USD_INR", float) or 117.0)))
     set_setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); set_setting("GOOGLE_CREDIT_PAUSED", "")
     try:
@@ -326,7 +324,56 @@ def _google_claimed(row, choice):
         G._YMEMO.clear(); G.yield_tell()
     except Exception as e: log(f"the money line was not read again after his Google credit tap: {scrub(e)[:100]}", "WARN")
     log(f"his Google credit tap: GOOGLE_CREDIT_MONTH_INR {inr}")
-    return f"Your Google credit is counted: Rs {inr:,} a month of Google's own lines (USD {GOOGLE_USD})."
+    return f"Noted: Rs {inr:,} a month of Google's own lines (USD {GOOGLE_USD}). It counts once Google's bill shows it - you are asked in {GOOGLE_PROOF_AFTER_D} days."
+
+def _google_refused(row, choice, offered):
+    """The two rules of a tap on his Google credit: only an offered choice, only from his dashboard. '' = taken; else the reason, the card open again."""
+    st = store(); aid = row.get("id"); cur = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), row)
+    why = "that is not the offered tap" if str(choice).strip() not in offered else "this tap works only from your dashboard" if str(cur.get("channel") or "") != "dash" else ""
+    if why:
+        try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
+        except Exception as e: log(f"the Google credit card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
+    return why
+
+GOOGLE_PROOF_AFTER_D, GOOGLE_PROOF_GAP_D, GOOGLE_PROOF_MOST = 3, 4, 3      # P1 B: asked 3 days after his claim (or the month's start), again 4 days after a No, at most 3 times a month
+PROOF_YES, PROOF_NO = "GPROOF YES", "GPROOF NO"
+
+def google_proof_card(now=None):
+    """P1 B (P1_MOTION.md, THE PROOF): the one question that makes his Google credit count - does Google's own billing page show it used this month? No
+    key of the pipeline reaches that page. Asked once his claim is made, never while it is proven for the month, paused or already open; no answer =
+    Rs 0. Returns the card's id, or ''."""
+    from whatifs import notify as NT
+    from whatifs.core import parse_iso
+    import calendar
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); inr = S("GOOGLE_CREDIT_MONTH_INR", float)
+    if inr <= 0 or str(S("GOOGLE_CREDIT_PAUSED") or "").strip() or google_credit_inr(now) > 0: return ""
+    rows = store().rows("Owner_Actions"); first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    claimed = [t for t in (parse_iso(r.get("answered_at")) for r in rows if r.get("kind") == "google_credit") if t]
+    if now < max([first] + claimed) + dt.timedelta(days=GOOGLE_PROOF_AFTER_D): return ""
+    mine = [r for r in rows if r.get("kind") == "google_proof" and str(r.get("dedupe_key") or "").startswith(f"google_proof|{mk}|")]
+    asked = [t for t in (parse_iso(r.get("created")) for r in mine) if t]
+    if len(mine) >= GOOGLE_PROOF_MOST or any(r.get("status") in ("OPEN", "QUEUED") for r in mine) or (asked and now < max(asked) + dt.timedelta(days=GOOGLE_PROOF_GAP_D)): return ""
+    left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0
+    return NT.send("google_proof", f"Open Google's billing page (AI Studio, your own Google account): does it show your Ultra credit used in {now:%B}? On Yes the plan counts "
+                   f"up to Rs {inr:,.0f} of Google's own lines for {now:%B} and the Shorts get more moving clips. Without a Yes it counts Rs 0.",
+                   [("Yes", PROOF_YES), ("No or not sure", PROOF_NO)], tier="week", default="the plan counts no Google credit this month", expires_h=min(left_h, 24.0 * GOOGLE_PROOF_GAP_D),
+                   dedupe_key=f"google_proof|{mk}|{len(mine) + 1}")
+
+def _google_proved(row, choice):
+    """His answer to google_proof_card: Yes stamps GOOGLE_CREDIT_PROVEN_AT (this month's proof), No or not sure changes nothing."""
+    from whatifs import notify as NT
+    no = _google_refused(row, choice, (PROOF_YES, PROOF_NO))
+    if no: return NT.UNDONE + no
+    now = now_utc(); mk = now.strftime("%Y-%m")
+    if str(choice).strip() == PROOF_NO: return "Noted: the plan counts no Google credit this month."
+    if f"|{mk}|" not in str(row.get("dedupe_key") or ""): return "That question was about another month. Nothing changes: you are asked again this month."
+    set_setting("GOOGLE_CREDIT_PROVEN_AT", iso(now))
+    try:
+        from whatifs import governor as G
+        G._YMEMO.clear(); G.yield_tell()
+    except Exception as e: log(f"the money line was not read again after his proof of the Google credit: {scrub(e)[:100]}", "WARN")
+    log("his Google credit is proven for " + mk)
+    return f"Counted for {now:%B}: up to Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} of Google's own lines. The next Shorts get more moving clips. You are asked again next month."
 
 def boost(key, now=None):
     """A lever that ends by itself: the cell (THINK_BOOST_VARIANTS) while the credit's lane is open and Claude may be used, else 0 - the READER closes
@@ -413,6 +460,7 @@ def register():
     from whatifs import notify as NT
     NT.register("credit_line", on_answer=_arrived)
     NT.register("google_credit", on_answer=_google_claimed)
+    NT.register("google_proof", on_answer=_google_proved)
 
 # ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
 AHEAD_KEYS = ("writing", "hook_lab", "challenger_calls")         # the Claude lines of a video's estimate (costguard.lines)

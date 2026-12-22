@@ -42,7 +42,8 @@ TABLE = {
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
     "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000, all counted inside it", "Rs 20,000 a month in all", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
-    "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} counts USD 40 a month of Google's own lines from then on", FREE, "{default}"),      # ruling 9 (a)
+    "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
+    "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
     "owed_money": (MONEY, "Money for the videos owed", "{labels} raises this month's money by that figure, from your dashboard", "the figure on the button, this month only", "{default}"),      # P1 follow-up of job 26: the owed-money card (whatifs/makeup.py)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),

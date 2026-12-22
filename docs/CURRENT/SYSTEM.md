@@ -1170,4 +1170,5 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Money for owed videos | owed_money | card | money | nothing changes; it is reported in the morning message |
 | Your Google credit | google_credit | card | money | it waits on your list |
+| Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
