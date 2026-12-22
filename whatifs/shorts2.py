@@ -2041,10 +2041,10 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
         still = MD.still
         if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
-        if again: pp = pp + str(redo[s["i"]] or ""); s.pop("stands", None)      # BATCH 2: ... and no longer its neighbour's
+        if again: pp = pp + str(redo[s["i"]] or "")
         his = str(pl.get("first_picture") or "") if not s["i"] else ""      # the desk, 22 Dec: his approved first picture
         if his: import shutil; shutil.copyfile(his, img)
-        else: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
+        else: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1; s.pop("stands", None)      # F1L: the first picture's own light | BATCH 2: a picture of its own, no longer its neighbour's - also when a make that broke is made again (the batch's reader, C4)
         if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
             first = _first_light(img); floor = first_floor(first)      # STAGE 1B J3: the floor is the film judge's own (its free gate on frame 1) + the margin, never under it
             if not his and (not first["ok"] or first["luma"] < floor or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN): still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
