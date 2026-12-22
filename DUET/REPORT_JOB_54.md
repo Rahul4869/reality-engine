@@ -12,7 +12,8 @@ Every line the job names was read first and matched main ad9bcee1's text.
 - 5a63a365 one more test that pinned the old 72 hours (tests/test_partb_to.py test_to6_the_first_three_shorts_wait_72_hours_for_his_eye:
   now 24 hours; its name is kept, its comment says why).
 - the commit that adds this report.
-- origin/main merged in: it was still ad9bcee1, so the merge brought nothing; `python tools/gen_docs.py` changed nothing in docs/CURRENT/.
+- d42c474a origin/main (2e11ff7e, 11 commits newer than ad9bcee1) merged in. One conflict, tests/test_stage1b.py: main's stand-in of _budget_ok
+  now takes the run's day (desk A3) and this job's stand-in of look.run takes `again` - both kept. `python tools/gen_docs.py` then changed nothing.
 
 ## 1. A look void twice is never asked again - MENDED
 
@@ -95,6 +96,8 @@ Python 3.13 with the repo's test packages in the job's own workspace (CI uses 3.
   - tests/test_partb_to.py test_to6_the_first_three_shorts_wait_72_hours_for_his_eye pinned the old 72 hours: updated (commit 5a63a365), green.
   - tests/test_onepr_g.py test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else_moves fails the same way on main ad9bcee1
     in this workspace (the name mark's band 80..135 px, at most 134): this machine's font or caption library, not this change.
+- After the merge of main 2e11ff7e, run again: every test file main changed (23) and this job's five changed or new test files, in 3 parts -
+  493 passed, 0 failed. Dashboard 17 passed, Plan Guard GREEN.
 - The pull request's own Checks run (six machines) is the whole suite; its result is the one to read before merging.
 
 ## What is left, and why
