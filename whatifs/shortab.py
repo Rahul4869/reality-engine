@@ -144,7 +144,7 @@ def story_report(sc, fmt):
     if not keys: p.append("no subject: the thing the title asks about is not named")
     else:
         if not keys & _content((sc or {}).get("title")): p.append(f"the title does not ask about the subject '{subj}'")
-        off = [str(i + 1) for i, b in enumerate(beats) if not keys & _content(b.get("picture"))]
+        off = [str(i + 1) for i, b in enumerate(beats) if not keys & _content(b.get("picture")) and not b.get("slate")]      # the desk, 22 Dec: a launch slate's first picture was judged with its title, in its own words - the code keeps it, so a rewrite could never mend it
         if off: p.append(f"scene(s) {', '.join(off[:6])} do not show the subject '{subj}': every scene follows from the title's question")
     labels = [str(b.get("label") or "").strip() for b in beats[1:]]
     if f.get("label") == "clock":
@@ -246,7 +246,7 @@ def story_issues(sc, fmt):
 def scene_picture(sc, b):
     """What a scene's made picture shows: the subject first (every scene follows from the title's question), then the scene's own picture."""
     subj = " ".join(str((sc or {}).get("subject") or "").split()); pic = " ".join(str(b.get("picture") or b.get("line") or "").split())
-    return pic if not subj or _content(subj) & _content(pic) else f"{subj}: {pic}"
+    return pic if not subj or b.get("slate") or _content(subj) & _content(pic) else f"{subj}: {pic}"      # a slate's judged picture is drawn in its own words
 
 
 def plan(sc, tl, fmt):
@@ -284,13 +284,14 @@ def plan(sc, tl, fmt):
             if 0 < x < len(rows) and x not in order: order.append(x)
     for x in order:
         if covered(x) and spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
-    shots, stills = [], 0
+    shots, stills = [], 0; dress = str((beats[0] if beats else {}).get("clothes") or "") if fmt == "D" else ""      # the desk, 22 Dec: a slate row's own clothes, on every shot that shows the man (looks._lead)
     for i, (a, e, bi) in enumerate(rows):
         if e - a < 0.05: continue
         b = beats[bi]; second = bool(shots) and shots[-1]["beat"] == bi      # E5: the second shot of a first line - its own picture of the same scene
         base = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a, 2), "end": round(e, 2), "picture": scene_picture(sc, b) + (SECOND_SHOT if second else ""),
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
+        if dress and base["figure"]: base["clothes"] = dress
         if i in paid: n = kind_s or CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[stills % len(SEAT.STILL_MOVES)], buy=0, slow=1.0)); stills += 1
     if shots:

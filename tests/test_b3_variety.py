@@ -4,12 +4,19 @@ picks turn too: the kind of opening asked for (shorts2.hook_for), the outcome (f
 import datetime as dt
 import json
 import re
+import pytest
 from whatifs import contract as CON, core, fakes as FK, formats as FMT, shorthook as SHH, shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
 NOW = dt.datetime(2026, 12, 21, 6, 0, tzinfo=dt.timezone.utc)
 FIVE = ("if_flip", "if_command", "when", "number", "this_here")
 DAYS, MINUTES = ("Day 1", "Day 3", "Day 9"), ("1 minute", "4 minutes", "9 minutes")
+
+
+@pytest.fixture(autouse=True)
+def _no_slate(monkeypatch, tmp_path):
+    """The desk, 22 Dec: the launch slate ships five rows and goes before the bank; these tests read the bank's order."""
+    (tmp_path / "slate.json").write_text("[]", encoding="utf-8"); monkeypatch.setattr(SH, "SLATE_PATH", str(tmp_path / "slate.json"))
 
 
 def sc(line, stake="home", labels=DAYS, last="The kettle is still warm."):
