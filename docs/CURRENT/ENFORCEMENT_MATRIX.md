@@ -356,6 +356,7 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | The drift book runs inside the daily and the weekly job | `fn:whatifs.drift.run` | wired call |
 | Every outside address the code calls is a row of the drift book | `fn:whatifs.drift.hosts` | build-time ratchet |
 | A text model is chosen from the provider's own lifecycle and family fields, never from a word in its id | `fn:whatifs.drift.claude_roles` | discovery rule |
+| A new model line of a known maker is never only written down: it is priced on its maker's own page (free) and offered to the role its price fits beside the models in use; a dearer one only while the month's plan carries it | `fn:whatifs.drift._offer` | discovery rule |
 | A preview model is skipped until its final model exists, for text, pictures and voice | `fn:whatifs.drift.preview_ok` | discovery rule |
 | No model is switched silently: a newer one becomes a candidate with a card and a log row | `fn:whatifs.drift.propose` | discovery rule |
 | A paid reply is costed by its own model's price row, and never lost for a missing price | `fn:whatifs.drift.price_row` | money rule |
