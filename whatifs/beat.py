@@ -102,6 +102,16 @@ def words_row(tl):
 
 
 # ------------------------------------------------------------------ rows 3, 4 and 5 on the plan (shortab.paced asks here): nothing is bought, a scene is only cut into other views of the same picture
+def _first_cut(shots, step):
+    """shortab.views at `step` with the FIRST scene cut by itself, so that its picture does not stay past the row's first change (one more view of it, Rs 0); None where `step`
+    alone does that already. The other scenes keep `step`: only their numbers move up by the views the first scene gained."""
+    from whatifs import shortab as AB
+    first = TABLE["first_change"]["first_s"]; L = float(shots[0]["end"]) - float(shots[0]["start"]); a = AB.views(shots[:1], step=step)
+    if float(a[0]["end"]) - float(a[0]["start"]) <= first + 1e-6 or shots[0].get("src") == "loop": return None
+    a = AB.views(shots[:1], step=min(first, L / 2)); n = len(a)
+    return a + [dict(s, i=s["i"] + n, **({"of": s["of"] + n} if s.get("part") else {})) for s in AB.views(shots[1:], step=step)]
+
+
 def paced(shots, fmt, total):
     """The views of a Short at the sheet's pace: every step from STEP_TOP down to STEP_LOW, then the longer ones to STEP_OVER, is tried, and the plan kept is
     - first one with nothing the short gate would hold (shortab.pace_report: so no plan is held that was not before), then the one missing the fewest rows of the
@@ -109,9 +119,11 @@ def paced(shots, fmt, total):
     from whatifs import shortab as AB
     n, m = int(round((STEP_TOP - STEP_LOW) / STEP)), int(round((STEP_OVER - STEP_TOP) / STEP)); near = TABLE["pace"]["near_s"]; best = None
     for st in [round(STEP_TOP - STEP * k, 2) for k in range(n + 1)] + [round(STEP_TOP + STEP * k, 2) for k in range(1, m + 1)]:
-        v = AB.views(shots, step=st); pl = {"shots": v, "seconds": total}; r = AB.pace_report(pl, fmt)
-        key = (bool(r["problems"]), not r["in_pace"], sum(1 for x in plan_rows(pl, None, fmt) if x["state"] == "miss"), round(abs(r["median_s"] - near), 2))
-        if best is None or key < best[0]: best = (key, v)
+        for v in (AB.views(shots, step=st), _first_cut(shots, st)):
+            if v is None: continue
+            pl = {"shots": v, "seconds": total}; r = AB.pace_report(pl, fmt)
+            key = (bool(r["problems"]), not r["in_pace"], sum(1 for x in plan_rows(pl, None, fmt) if x["state"] == "miss"), round(abs(r["median_s"] - near), 2))
+            if best is None or key < best[0]: best = (key, v)
     return best[1]
 
 
@@ -247,3 +259,72 @@ def caption_row(path):
         with open(path, encoding="utf-8") as f: at = min(sum(float(x) * k for x, k in zip(l.split(",")[1].split(":"), (3600, 60, 1))) for l in f if l.startswith("Dialogue:") and ",Cap," in l)
     except (OSError, ValueError, IndexError): return _row("first_caption", "no caption was read on the caption file", measured=False)
     want = TABLE["first_caption"]["at_s"]; return _row("first_caption", f"first caption at {at:.2f} s", [] if at <= want + 0.005 else [f"the first caption comes at {at:.2f} s (on the first frame)"])
+
+
+# ------------------------------------------------------------------ the finished file: one row a Short on the record, one line on his card. NO HOLD: nothing here is a check of a gate, and nothing here raises
+STAGE, SHEET, RECORD = "beat", "beat_sheet", "RECORD"      # tab Feature_Ledger: a stage of its own, and a status that is no PASS and no FAIL - a missed row is not a failed check
+CUT_NEAR_S = 0.2      # a planned change is on the file when the file has a cut within this of it (shortab.scenes_report's own test)
+
+
+def on_file(pl, cuts):
+    """(the plan as the finished file shows it, [the seconds of its changes that are not there]): a planned change with no cut of the file near it is no change to a
+    viewer, so its shot is joined to the one before. The times that count stay the plan's: never a second set of limits for the file (the ruling)."""
+    out, gone = [], []
+    for k, s in enumerate(pl["shots"]):
+        if k and not any(abs(float(c) - float(s["start"])) <= CUT_NEAR_S for c in cuts): out[-1] = dict(out[-1], end=s["end"]); gone.append(float(s["start"]))
+        else: out.append(dict(s))
+    return dict(pl, shots=out), gone
+
+
+def file_rows(made, pl, tl, fmt, gate_rows=()):
+    """THE NINE ROWS of a finished Short, in order: 1 from the look at its first picture and the file gate's own answer on the first three seconds; 2 and 8 from the real
+    voice; 3, 4, 5 and 9 from the plan's changes that are on the file; 6 from the file's first frame; 7 from its caption file. What cannot be read is 'not measured'."""
+    from whatifs import shortab as AB, shorts2 as SH
+    from whatifs.org import shortseat as SEAT
+    one = picture_row(pl); mv = next((str(r.get("status")) for r in gate_rows or () if r.get("feature") == "short_open_move"), "")
+    if mv == "FAIL": one = _row("first_picture", one["is"], one["miss"] + ["the first three seconds stand still (short_open_move)"])
+    out = [one, voice_row(tl), words_row(tl), caption_row((made.get("parts") or {}).get("ass") or "")]
+    try: cuts = AB.cuts_of(made["path"], float(made["seconds"]))
+    except Exception as e: cuts = []; log(f"the changes of a finished Short could not be read: {str(e)[:100]}", "WARN")
+    if cuts:
+        seen, gone = on_file(pl, cuts)
+        for r in plan_rows(seen, None, fmt): out.append(dict(r, **({"is": r["is"] + f" ({len(gone)} planned change(s) not seen on the file: " + ", ".join(f"{x:g}" for x in gone[:6]) + " s)"} if gone else {})))
+    else: out += [_row(k, "the changes of the finished file could not be read", measured=False) for k in ("first_change", "pictures", "pace", "last_shot")]
+    if made.get("loop_diff") is not None and float(made["loop_diff"]) > SH.LOOP_MAX and cuts: out[-1]["aims"].append(f"the last frame is not the first (they differ by {float(made['loop_diff']):.3f}, at most {SH.LOOP_MAX})")
+    c = TABLE["light"]["luma"]
+    try: y = float(SEAT.light_of(made["path"])["luma"]); out.append(_row("light", f"first frame at mean grey {y:g}", [] if y >= c else [f"the first frame is at mean grey {y:g} (at least {c})"]))
+    except Exception: out.append(_row("light", "the first frame could not be read", measured=False))
+    return sorted(out, key=lambda r: r["n"])
+
+
+def line(rows):
+    """His card's one line: how many rows the Short passes, the aims it missed, the rows nobody could measure - never a pass (the ruling, R3) - and the honest end: none of these
+    numbers was ever measured on the top Shorts' own files with these tools (R6)."""
+    aims = sum(len(r["aims"]) + (r["kind"] == "AIM" and r["state"] == "miss") for r in rows)
+    return f"Beat sheet: {sum(r['state'] == 'pass' for r in rows)} of {len(TABLE)}, {aims} aims missed, {sum(r['state'] == 'not measured' for r in rows)} not measured - not proven on their file."
+
+
+def record(ep, made, v, pl, fmt, gate=None):
+    """ONE row a Short on Feature_Ledger: the file it measured, each row's number and state, what was mended on the way - so what the hits have in common can be read later.
+    Never raises, never holds. Returns the card's line ("" when nothing could be written)."""
+    import json
+    from whatifs import release as REL
+    from whatifs.core import iso, scrub, store
+    try:
+        rows = file_rows(made, pl, v.get("timeline"), fmt, (gate or {}).get("rows") or ()); said = line(rows); fp = (pl.get("beat") or {}).get("first_picture") or {}
+        mended = dict(v.get("beat") or {}, **({"first_picture": fp["tries"]} if fp.get("tries") else {}))
+        store().append("Feature_Ledger", [{"ts": iso(), "episode_id": ep, "stage": STAGE, "feature": SHEET, "status": RECORD,
+                                           "evidence": json.dumps({"line": said, "file": REL.sha(made["path"]), "rows": rows, "mended": mended}, ensure_ascii=True, separators=(",", ":")),
+                                           "promise": "the beat sheet: a record, never a hold"}])
+        off = "; ".join(m for r in rows for m in r["miss"] + r["aims"])
+        log(f"Short {ep}: {said}" + (f" Off: {off}." if off else ""), "INFO", ep); return said
+    except Exception as e:
+        log(f"Short {ep}: its beat sheet was not written ({scrub(e)[:120]}) - the Short goes on", "WARN", ep); return ""
+
+
+def card(ep):
+    """The line on his card, read from the Short's newest row on the record ("" without one: the card is as it was)."""
+    import json
+    from whatifs.core import store
+    try: return next((str(json.loads(r["evidence"])["line"]) for r in reversed(store().rows("Feature_Ledger")) if r.get("episode_id") == ep and r.get("stage") == STAGE and r.get("feature") == SHEET), "")
+    except Exception: return ""

@@ -2170,6 +2170,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                     made = m2; lk, sg, gf = _judged()
                     log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
             if gf is not None: step(ep, "file", "1" if f_first else ("m" if gf["ok"] else "h"))      # STAGE 1B J8
+            from whatifs import beat as BEAT
+            if BEAT.on(fmt): BEAT.record(ep, made, v, pl, fmt, gf)         # THE BEAT SHEET (22 Dec 2026): the finished file held against the nine rows - one row on the record, never a hold
         out = made["path"]
         try: footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         except Exception as x: footage = None; log(f"Short {ep}: its footage was not kept ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): bookkeeping never loses a paid Short; LAD.enter notes "footage not kept"
@@ -2559,7 +2561,8 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         why = _not_checked(gates); checked = not why   # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
         from whatifs import stranger as STRG
         seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
-        if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
+        from whatifs import beat as BEAT
+        if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=" ".join(x for x in (seen, BEAT.card(ep)) if x))      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
         else: return _route(rec, sc["title"], FMT.short_lines(sc), out, cov, reviewed, now, seen)
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
@@ -2578,9 +2581,9 @@ HANDOVER_RETRY = "UPLOAD_WAITING (the hand-over failed; tried again {when})"    
 def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     """The road of a FULLY CHECKED Short (from _hand_over; LIST D (D6): its one retry, `hand_again`, takes the same road). out = None on the retry:
     the master and its film's link are the ones on its record (Drive), never a second upload. Returns what changed on its record."""
-    from whatifs import specials as SP, release as REL
+    from whatifs import specials as SP, release as REL, beat as BEAT
     ep = rec["id"]; st = store(); fid = None if out else (str(rec.get("file") or "").replace("drive:", "") or None)
-    seen = " ".join(x for x in (seen, SP.voice_line(rec.get("voice"))) if x)      # JOINB J4 (TV-b): the ready card says when the stand-by voice spoke
+    seen = " ".join(x for x in (seen, SP.voice_line(rec.get("voice")), BEAT.card(ep)) if x)      # JOINB J4 (TV-b): the ready card says when the stand-by voice spoke | THE BEAT SHEET (22 Dec 2026): and its one line
     if reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
         ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
         wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
