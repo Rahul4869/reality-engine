@@ -1,6 +1,7 @@
 """C1a (desk, 22 Dec 2026): the long video's writer plans ONE turn of a PERSON in the middle of the film and names its chapters for scenes. The plan is
 asked again once, the script is rewritten once (inside the writers' one mandatory fix), then the best plan goes on and it is said - never a hold."""
 import copy, json
+import pytest
 from whatifs import core, enforce as EN, episode as EP, turnmap as TM
 
 NAMES = ("The bed lifts off", "Breakfast on the ceiling", "The street lets go", "Mira holds the rope", "The rope is cut", "Your front door")
@@ -145,3 +146,32 @@ def test_a_film_whose_turn_stays_late_is_still_voiced_and_its_first_chapter_is_a
     assert voiced and got, e
     at, chs, marks = got[0]
     assert at > TM.HARD[1] and at != 1.0 and chs[0] == ("0:00", NAMES[0]) and marks[0][1] == NAMES[0], got
+
+
+@pytest.mark.parametrize("bad", [False, True])
+def test_a_whole_film_with_a_bad_plan_buys_one_plan_call_more_and_nothing_else(monkeypatch, tmp_path, bad):
+    """LONG_RULING 4.2, counted on a whole offline production (tests/paid_calls.py): a plan that stays bad costs ONE more plan call and no second rewrite."""
+    from tests.paid_calls import C1A_ADDED, count
+    from whatifs import fakes as FK, publicdoor as PD
+    monkeypatch.setattr(PD, "may_start", lambda *a, **k: (True, ""))                # whether a long video may start at all is another test's
+    if bad:
+        import sys
+        real = FK.fake_reply
+        def fake(key, *a, **k):
+            t = real(key, *a, **k)
+            return t if key != "bible" else json.dumps(dict(json.loads(t), beats=[dict(x, turn="") for x in json.loads(t)["beats"]]))
+        for mod in list(sys.modules.values()):
+            if getattr(mod, "__name__", "").startswith("whatifs.") and getattr(mod, "fake_reply", None) is real: monkeypatch.setattr(mod, "fake_reply", fake)
+    n, r = count(monkeypatch, tmp_path); more = C1A_ADDED["text:bible"] if bad else 0
+    print("TURN_MAP_CALLS " + json.dumps(n, sort_keys=True)); assert r.get("ok"), r
+    assert (n["text:bible"], n["text:rewrite"], n["voice_job"], sum(v for k, v in n.items() if k.startswith("text:"))) == (1 + more, 2, 1, 33 + more), n      # every text call of the film: 33 with a good plan, 34 with a bad one
+
+
+def test_a_shorts_one_fix_is_the_same_request_with_the_plan_handed_in(monkeypatch):
+    """LONG_RULING 4.3: a Short's road through fix_all is the same bytes - the turn is asked of a long video only."""
+    from whatifs import models as M
+    asked = []; late = script(30, 30, 30, 4, 3, 3)
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append((role, system, prompt, sorted(k))) or {"script": "x"})
+    monkeypatch.setattr("whatifs.growth.retention_issues", lambda *a, **k: {"issues": ["one"]}); monkeypatch.setattr(EN, "marker_issues", lambda *a, **k: [])
+    EN.fix_all({"script": late}, "brief", {}, "SHC1A", "short"); EN.fix_all({"script": late}, "brief", {}, "SHC1A", "short", bible=bible())
+    assert len(asked) == 2 and asked[0] == asked[1] and "TURN FIX" not in asked[0][2]

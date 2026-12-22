@@ -148,6 +148,11 @@ V12V4_ADDED = {"text:short_writer": 2}
 # their money is the cost model's long stranger lines (whatifs/costguard.py:324-326, {"video:gem_pro": 1} each, the look and the hearing).
 V12_TOOLS_B_COUNTED = {"video:gem_pro": 2}
 
+# C1a (the turn map, 22 Dec 2026): a plan with a fault in its turn or its chapter names is asked for ONCE more (turnmap.plan); a good plan costs nothing more, and a script
+# whose turn lies outside its range is mended inside the ONE mandatory rewrite that already exists (enforce.fix_all). Its money is part of the writing line of the cost
+# model (role bible). NOT in the allowed base: the offline plan is a good one, so a default run makes none. tests/test_c1a_turn_map.py makes both films and compares.
+C1A_ADDED = {"text:bible": 1}
+
 def allowed_base(base):
     out = dict(base)
     for k, v in V12V2CB2C_COUNTED.items(): out[k] = out.get(k, 0) + v
