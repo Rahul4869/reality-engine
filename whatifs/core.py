@@ -1009,6 +1009,7 @@ DEFAULTS = {
  "VIEWER_SHORT_PER_WEEK": ("1", "v12 PK3: at most this many Shorts in 7 days may take a viewer's judged question as their premise (0 = none); the Short opens on the card 'A VIEWER ASKED' and the question, the viewer is never named, no reply is posted"),
  "PREMISE_FAMILY_LEAN_ON": ("TRUE", "v12 PK4: a Short's topic leans to the premise families whose Shorts grow the channel (engaged share and subscribers per 1000 views above the median family), only with 10 measured Shorts in the family and only among premises the judges scored within 0.5 of the best; FALSE = the bench order alone"),
  "SHORTS_START_HOUR_IST": ("7", "v11: no Short is started before this hour (IST)"),
+ "SHORT_WRITE_BILL_INR": ("249", "The open rows, row 6 (23 Dec 2026): rupees the plan counts for the writing of one Short until three Shorts of its format have a real bill (costguard.write_inr; then the mean of the real bills plus the desk's 15 percent). 249 = what the one real film's writing was billed; the written allowance said 45. 0 = the written allowance, as before"),
  "SHORTS_VARIANTS": ("3", "v11: script variants per Short (judged blind by Gemini)"),
  "SHORTS_REVIEW_FIRST_N": ("3", "v11: the first N standalone Shorts wait for the owner's Approve"),
  "SHORTS_LAST_DISPATCH": ("", "auto"),

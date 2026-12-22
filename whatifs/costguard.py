@@ -129,10 +129,10 @@ def hook_call_inr(kind="judge"):
     return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 117.0), 4)
 
 def write_inr(fmt):
-    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance until WRITE_MEASURED_MIN Shorts of the format are
+    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance, at least the one real bill (SHORT_WRITE_BILL_INR), until WRITE_MEASURED_MIN Shorts of the format are
     measured, then the average of the last WRITE_MEASURED_LAST of them times WRITE_MARGIN."""
     from whatifs import formats as FMT
-    est = S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt); m = write_measured(fmt)
+    est = max(S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt), S("SHORT_WRITE_BILL_INR", float)); m = write_measured(fmt)      # the open rows, row 6 (23 Dec 2026): never under the one real bill
     if len(m) < WRITE_MEASURED_MIN: return {"inr": est, "n": len(m), "measured": False, "est": est}
     last = m[-WRITE_MEASURED_LAST:]
     return {"inr": sum(last) / len(last) * WRITE_MARGIN, "n": len(m), "measured": True, "est": est}
