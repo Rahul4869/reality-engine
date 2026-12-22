@@ -1346,7 +1346,7 @@ def test_the_sweep_judges_his_two_screens_on_a_planted_clock(fault, monkeypatch,
     assert ok and words == "the owner's road held: 1 rows, all registered; WhatsApp, by the two planted ticks: 1 morning, 1 needs; 0 alarm in the run", words      # U1 J 234: the planted ticks' own counts
     out = core.store().rows("WA_Outbox"); card = core.store().rows("Owner_Actions")[0]
     assert sorted(r["kind"] for r in out) == ["morning", "needs"] and len(bodies) == 2 and all(b["type"] == "template" for b in bodies)      # outside the window: the one template
-    assert card["kind"] == "bakeoff" and card["status"] == "OPEN" and card["episode_id"] == "EPS9B" and card["id"] in {r["id"] for r in NT.needs()}
+    assert card["kind"] == "budget" and card["status"] == "OPEN" and card["episode_id"] == "EPS9B" and card["id"] in {r["id"] for r in NT.needs()}
     assert SW.screens_of(core, ["EPS9B"]) == (True, words) and len(bodies) == 2 and len(core.store().rows("Owner_Actions")) == 1      # walked twice: nothing sent twice
     s = SW.summary([{"id": "a", "outcome": "ok", "screens": words}, {"id": "b", "outcome": "odd", "screens": words}, {"id": "c", "outcome": "ok"}])
     assert s["owner_road_ok"] == 1 and s["bad_ids"] == ["b"]
