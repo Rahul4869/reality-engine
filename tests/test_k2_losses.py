@@ -18,12 +18,16 @@ def _proven(forms=("D",)):
     DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF.version()})
 
 
+_CLIP = []          # made once a process: a test file asks for no `tmp_path_factory` (test_v12_floor)
+
 @pytest.fixture(scope="module")
-def clip(tmp_path_factory):
+def clip():
     """Five seconds of a real film (Instagram and Facebook take it): these tests are about what happens AFTER a Short is made, so none is rendered."""
-    p = str(tmp_path_factory.mktemp("k2") / "clip.mp4")
+    if _CLIP: return _CLIP[0]
+    from tests.conftest import _TMP
+    d = os.path.join(_TMP, "k2_losses"); os.makedirs(d, exist_ok=True); p = os.path.join(d, "clip.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=360x640:d=5:r=30", "-f", "lavfi", "-i", "sine=d=5", "-shortest", "-preset", "ultrafast", "-pix_fmt", "yuv420p", p], check=True)
-    return p
+    _CLIP.append(p); return p
 
 
 @pytest.fixture
