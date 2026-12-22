@@ -263,6 +263,33 @@ def test_only_a_shorter_line_that_still_says_the_same_may_replace_a_judged_sente
     s["beats"][0].pop("slate"); assert go(s) and len(road) == 2 and "every word that carries the meaning" not in asked[-1]      # any other Short: as before
 
 
+def test_a_refused_shorter_line_uses_up_one_try_and_the_next_try_is_told_which_word_it_changed(monkeypatch):
+    """The fresh reader's B2 (22 Dec): the trial Short's voice is paid, its sentence ends late, and ONE refused reply of the writer held it with tries 2 and 3
+    never made. Now a refused reply is one used-up try, no voice is paid for it, and the next try is told the reply and what it changed."""
+    from whatifs import models as M
+    row = _shipped()[3]; s = _pinned(row); ep = "SHREFUSED"; g = {"ok": False, "failed": [("short_open", "x")]}; pl = {}
+    v = {"timeline": {"units": [{"text": row["first_sentence"], "start": 0.3, "end": 4.2}]}, "seconds": 40.0}
+    ok, bad = "Ten times taller, one step breaks your leg.", "Ten times taller, you fall."; asked, road, door, clock = [], [], [], []
+    monkeypatch.setattr(SH, "_road_again", lambda sc, *a, **k: road.append(sc["beats"][0]["line"]) or ({"timeline": {"units": []}}, {}, {"ok": True, "failed": []}))
+    def go(script, *replies, money=99, time=99):
+        asked.clear(); road.clear(); door.clear(); clock.clear(); SH._OPEN_RETRIED.discard(ep); left = list(replies)
+        def ask(role, system, prompt, **k):
+            asked.append(prompt); r = left.pop(0)
+            if isinstance(r, Exception): raise r
+            return {"line": r}
+        monkeypatch.setattr(M, "ask", ask); monkeypatch.setattr(SH, "_budget_ok", lambda *a, **k: (door.append(1) or len(door) <= money, "the month"))
+        monkeypatch.setattr(SH, "_road_fits", lambda *a, **k: clock.append(1) or len(clock) <= time)
+        return SH._open_retry(script, v, pl, g, ep, "D", "if_flip", [], "", {"premise": row["premise"]}, None)
+    out = go(s, bad, row["first_sentence"], ok); assert out[3]["ok"] and out[0]["beats"][0]["line"] == ok and road == [ok] and len(asked) == 3      # two refused, the third good: ONE new voice
+    assert "REFUSED" not in asked[0] and bad in asked[1] and "leg" in asked[1].split("REFUSED")[1].split("\n")[0] and "fall" in asked[1].split("REFUSED")[1].split("\n")[0]
+    assert asked[2].count("REFUSED") == 2 and "not shorter" in asked[2]
+    out = go(s, bad, "", row["first_sentence"], ok); assert out[0] is s and out[1] is v and out[3] is g and road == [] and len(asked) == 3 == SH.OPEN_RETRY_TRIES      # three refused: held as the gate said, no voice paid, no fourth try
+    for kw in ({"money": 1}, {"time": 1}): out = go(s, bad, ok, **kw); assert out[3] is g and road == [] and len(asked) == 1, kw      # the money door and the clock are asked before every try and end it
+    out = go(s, bad, RuntimeError("down")); assert out[3] is g and road == [] and len(asked) == 2                                    # a fault ends it, as before
+    free = json.loads(json.dumps(s)); free["beats"][0].pop("slate")
+    out = go(free, row["first_sentence"], ok); assert out[3] is g and road == [] and len(asked) == 1                                 # any other Short: no new line ends it, as before
+
+
 def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatch, setting, tmp_path):
     """shorts2.run, five times in a row, on the shipped file: the real pick, the writer (offline, told the brief), every free check, the voice, the plan, the
     short gate - up to the first paid picture. BATCH 2: his Sheet as it stands (3 s and 8 words as values); the first Short's own start moves them to 3.6 s and 10 words, and

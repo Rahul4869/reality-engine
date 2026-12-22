@@ -1062,12 +1062,23 @@ def _carried(old, fx):
 
 _TURNS = re.compile(r"n't\b|\b(?:no|not|never|up|down|out|off)\b")      # small words that carry a judged sentence's meaning ("don't climb out", "fall up")
 
+def _slate_says(t):
+    """What a sentence says, for _slate_shorter: (its words of meaning, its small turning words)."""
+    from whatifs.shortab import _content
+    t = str(t or "").lower(); return _content(t.replace("n't", "")) - {"can", "could", "would", "will", "may", "does", "did"}, sorted(_TURNS.findall(t))
+
 def _slate_shorter(was, line):
     """Is `line` the judged first sentence `was`, only SHORTER? Fewer words, and every word that carries the meaning still there and no other: a warning
     never loses its "don't", "moving corn" never becomes corn."""
-    from whatifs.shortab import _content
-    def say(t): t = str(t or "").lower(); return _content(t.replace("n't", "")) - {"can", "could", "would", "will", "may", "does", "did"}, sorted(_TURNS.findall(t))
-    return 0 < len(str(line or "").split()) < len(str(was or "").split()) and say(line) == say(was)
+    return 0 < len(str(line or "").split()) < len(str(was or "").split()) and _slate_says(line) == _slate_says(was)
+
+def _slate_why(was, line):
+    """Why _slate_shorter refused `line`, in words for the writer's next try: the words of meaning it left out, those it brought in, or its length."""
+    if not str(line or "").split(): return "it was empty"
+    (a, ta), (b, tb) = _slate_says(was), _slate_says(line); both = lambda x, y, p, q: ", ".join(f"'{w}'" for w in sorted(x - y) + [k for k in sorted(set(p)) if p.count(k) > q.count(k)])
+    out, more = both(a, b, ta, tb), both(b, a, tb, ta)
+    why = [f"it left out {out}"] * bool(out) + [f"it brought in {more}"] * bool(more) + ["it is not shorter"] * (len(str(line).split()) >= len(str(was or "").split()))
+    return " and ".join(why)
 
 def _slate_kept(old, out):
     """The desk, 22 Dec: a slate Short's judged words outlive EVERY rewrite (the free mend, the gate mend and the ear rewrite come after _pin_slate): its
@@ -2110,12 +2121,15 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     the voice again WHOLE (its own folder; the shared voice code is unchanged), the plan and the seat, and the whole short gate on every line. The
     retry asks the same money door as the Short itself (with what it costs plus the pictures still to buy); its paid calls are Cost_Log rows of the
     Short marked OPEN_RETRY. Returns (sc, v, pl, g): the new ones when the road ran again, else the given ones - and the caller holds the Short exactly as
-    before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried."""
+    before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried. A launch slate's sentence that comes back refused (_slate_shorter) is a try used
+    up, with no voice paid: the next try is told the reply and what it changed (the fresh reader's B2, 22 Dec: one bad reply held the Short)."""
     if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
+    no = []                                       # the replies refused for a slate's sentence, each with its why
     for i in range(1, OPEN_RETRY_TRIES + 1):      # LIVE_AUDIT M1 (A5/C2): up to OPEN_RETRY_TRIES rewrites, each on the NEWEST line and its newest measure, then the hold
         if g["ok"] or [f for f, _ in g["failed"]] != ["short_open"]: break      # passed, or held for another check too: the hold as the short gate said
         if not _road_fits(ep, f"opening retry {i}"): break           # JOB 24 A2: the clock first - a road it cannot finish is never paid
-        out = _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i)
+        had = len(no); out = _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no)
+        if out is None and len(no) > had: continue                  # refused, nothing voiced: this try is used up, the next one is told why
         if out is None: break
         sc, v, pl, g = out
     return sc, v, pl, g
@@ -2124,8 +2138,9 @@ OPEN_RETRY_TRIES = 3                 # LIVE_AUDIT M1 (desk order 10 Dec): a hook
 
 SLATE_SHORTER = "This sentence was judged as it stands: keep every word that carries the meaning (every noun, verb, number and warning, in the same form or its singular or plural) and drop only small words around them.\n"
 
-def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
-    """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault)."""
+def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=None):
+    """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault).
+    `no` = the round's refused replies [(line, why)]: a slate's sentence refused here is added to it."""
     from whatifs import governor as G, costguard as CG                  # QC MEND 15 Dec: the road's own imports moved with it to _road_again
     from whatifs.core import cost_mark
     from whatifs.models import ask
@@ -2154,14 +2169,16 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
                       'its kind of hook and its pull, in fewer words; no greeting, no introduction. Return JSON only: {"line": "<the whole new opening line>"}',
                       f"MEASURED (try {i} of {OPEN_RETRY_TRIES}): {said}: {over}.\nAIM: a little under the limit, not at it - the first sentence ends by about {aim:g} s: "
                       f"drop about {drop} word(s) from the first sentence, about {words} words at this voice's pace.\n"
-                      + (SLATE_SHORTER if FMT.slate_mark(sc) else "") +
+                      + (SLATE_SHORTER if FMT.slate_mark(sc) else "") + "".join(f'REFUSED, your reply before: "{x[:160]}" - {why}.\n' for x, why in no or []) +
                       f"THE OPENING LINE: {first}\nTHE OTHER LINES (they stay word for word; for context only):\n" + "\n".join(lines[1:]),
                       episode=ep, fake_key="short_open_line", max_tokens=300)
             new = " ".join(str(out.get("line") or "").split()) if isinstance(out, dict) else ""
+            if FMT.slate_mark(sc) and not _slate_shorter(first, new):      # the desk, 22 Dec: a judged sentence is shortened or kept, never another one - and never a voice paid for it
+                why = _slate_why(first, new)
+                if no is not None: no.append((new, why))
+                log(f"Short {ep}: try {i} of {OPEN_RETRY_TRIES} of its opening line is used up, no voice paid - the launch slate's sentence came back refused: {new[:90]!r}, {why} ({said})", "WARN", ep); return None
             if len(new.split()) < 3 or new == first:
                 log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return None
-            if FMT.slate_mark(sc) and not _slate_shorter(first, new):      # the desk, 22 Dec: a judged sentence is shortened or kept, never another one - and never a voice paid for it
-                log(f"Short {ep}: its opening line is not tried again - the launch slate's sentence came back as another one: {new[:90]!r} ({said})", "WARN", ep); return None
             sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_open_retry")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
     except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
