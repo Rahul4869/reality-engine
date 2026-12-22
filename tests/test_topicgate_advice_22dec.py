@@ -126,6 +126,7 @@ def test_after_a_forced_move_a_topic_gate_that_fails_does_not_keep_the_film_judg
     TG._write("pass", {}, {}, 4.0); _gone(desk, monkeypatch, [FLASH, HELIUM], dead=(PRO,)); desk.tick(); assert desk.sent[-1][1]["model"] == HELIUM
     _run(desk, "pass", topic="fail"); desk.tick()
     assert _ready()[0] and PD.may_start("short")[0] and not TG.in_force() and len(desk.sent) == 1 and M.model("gem_pro") == HELIUM      # RED: the film judge's pass was thrown away and all making stopped
+    assert not (DR._tstate().get("gem_pro") or {}).get("reproof") and not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "model_dead"]      # it is proven: no other model is tried, no card says it is not
 
 
 def test_the_workflow_has_a_road_for_the_topic_gate_alone():
