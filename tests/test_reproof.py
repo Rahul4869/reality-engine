@@ -297,8 +297,8 @@ def test_a_model_is_never_rolled_back_to_one_its_maker_withdrew(desk, monkeypatc
 def test_the_months_figures_never_reach_the_public_log(desk, monkeypatch, capsys):
     from whatifs import governor
     monkeypatch.setenv("GITHUB_ACTIONS", "true"); _public(5); _tested_and_waiting(desk, monkeypatch)
-    monkeypatch.setattr(governor, "extras_allowed", lambda est, kind="extra": (False, "growth allowance used (Rs 123 of Rs 700)")); capsys.readouterr(); desk.tick()
-    assert "123" not in capsys.readouterr().out and desk.sent == []
+    monkeypatch.setattr(governor, "extras_allowed", lambda est, kind="extra": (False, "growth allowance used (Rs 4321 of Rs 7000)")); capsys.readouterr(); desk.tick()
+    assert "4321" not in capsys.readouterr().out and desk.sent == []
 
 
 def test_a_judge_without_its_proof_comes_before_any_newer_model(desk, monkeypatch):

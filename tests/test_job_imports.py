@@ -30,8 +30,10 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
+             ("newest.yml", "offer"): ["newest_offer"],         # SAFECHANGE 4: the monthly trial was green twice - the pull request is made and he gets its card
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
-NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+NOT_RUN = {("newest.yml", "try"): "its first command runs before any package is there and imports the standard library alone (tests/test_safechange_machine.py); then it installs every package any job uses",
+           ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
@@ -181,6 +183,16 @@ for scenario in SCEN:
         _sp.Popen.__init__ = spy
         cli(scenario, "release1", "EPREL")
         results[-1]["action"] = next(e["status"] for e in st.rows("Episodes") if e["episode_id"] == "EPREL")
+    elif scenario == "newest_offer":                        # GitHub is a stand-in: green last month, no offer open, and it takes the change
+        import datetime as dt
+        from tools import newest as NW
+        d = os.path.join(os.environ["WI_WORK"], "tried"); os.makedirs(d, exist_ok=True); here = NW.current(); last = (now.replace(day=1) - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lock = open(NW.LOCK, encoding="utf-8").read(); open(os.path.join(d, NW.LOCK), "w", encoding="utf-8").write("\n".join("requests==2.99.0" if l.startswith("requests==") else l for l in lock.splitlines()) + "\n")
+        json.dump({"image": here["image"], "python": here["python"], "actions": {}}, open(os.path.join(d, "move.json"), "w"))
+        def hub(method, path, body=None):
+            if method != "GET": return {"sha": "s1", "number": 77, "html_url": "u"}
+            return {"workflow_runs": [{"created_at": last, "conclusion": "success", "status": "completed"}]} if path.startswith("actions/") else [] if path.startswith("pulls") else {"object": {"sha": "abc"}, "tree": {"sha": "t0"}}
+        NW._api = hub; _record(scenario, lambda: NW.main(["offer", d])); results[-1]["action"] = ",".join(r["kind"] for r in st.rows("Owner_Actions"))
     elif WF == "sample.yml":                                # M0: GATE, SEND and BOOK run main's whatifs.samples on the test card and ledger (fake mode: no GitHub call)
         import shutil
         from whatifs import samples as SMP
@@ -284,6 +296,7 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
         if _red(results, log): red[wf_job] = _red(results, log)
         errors = [r for r in results if r["error"]]
         assert not errors, (wf_job, errors)
+        if wf_job == ("newest.yml", "offer"): assert results[0]["action"] == "build_ready", (results, log[-1500:])
         if wf_job == ("pipeline.yml", "tick"):
             acts = {r["scenario"]: r["action"] for r in results}
             assert acts["paused"] == "paused" and acts["nothing_to_start"] == "busy" and acts["video_may_start"] == "produce", acts      # each path was really run
