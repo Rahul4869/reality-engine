@@ -11,15 +11,16 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR)"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); teacher_exam = the breakout watcher's exam on 8 of our own films (stop Rs 80), teacher_help = scripts with and without its recipe, blind (USD 25 of the Claude credit, watches Rs 180); start either again and it goes on where it stopped"
         required: false
         default: door
         type: choice
-        options: [door, design, stills]
+        options: [door, design, stills, teacher_exam, teacher_help]
 permissions:
   contents: read
 jobs:
   calibrate:
+    if: ${{ !startsWith(inputs.mode, 'teacher') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -71,3 +72,40 @@ jobs:
       - name: Calibrate the film judge
         if: inputs.mode != 'stills'
         run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"
+  teacher:          # TEACHER T6 (22 Dec): the two proofs of whatifs/teacher.py, a job of its own - the film judge's job holds no writer's key and keeps every step it had
+    if: ${{ startsWith(inputs.mode, 'teacher') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: calibrate
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+    steps:
+      - name: The proof's clock starts (it starts nothing new 100 minutes after this, inside the job's 120)
+        run: echo "JUDGE_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: tools/judge_requirements.txt
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - name: Python packages (the judge's own list)
+        run: pip install -q -r tools/judge_requirements.txt
+      - name: The breakout watcher's exam (every watch is on file as it is paid; no title or id is printed; this step holds no writer's key)
+        if: inputs.mode == 'teacher_exam'
+        run: python -m whatifs.teacherproof teacher_exam
+      # the writer and one judge are paid on the credit's own door alone (finance.wide_run)
+      - name: Scripts with and without its recipe, blind (every pair is on file as it is made; no premise is printed)
+        if: inputs.mode == 'teacher_help'
+        env:
+          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+        run: python -m whatifs.teacherproof teacher_help

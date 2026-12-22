@@ -100,7 +100,7 @@ pipeline run uses the new code. Nothing restarts.
   repairs the plan) -> D8 `short_gate` (`contract.run("short", ...)`: `short_open`, `short_plain`, `short_shape`, `short_kept`; `short_contract` is a record, never a hold) -> D14 `make`. Nothing is paid for
   a picture before the gate; a held Short is not made and the owner is not asked. A new rule for a Short = a pure measure in `shortseat.py` (or `formats.short_kept_report`) + a line
   in `shortseat.script_issues` for the one fix + a repair in `shortseat.shape` where code can repair + the check; a rule must RECOGNISE what is wrong (an ask, a greeting, an expert
-  word), never flag what it does not know. The offline writer (`fakes._fake_short`) must pass the seat for every premise: run `tools/sweep.py --mode short` after touching either.
+  word), never flag what it does not know. The offline writer (`fakes._fake_short`) must pass the seat for every premise: run `tools/sweep.py --mode short` after touching either. Other channels' films reach a maker only as `teacher.recipe` (`whatifs/teacher.py`: closed answers, code's own phrases; a changed question is a new exam).
 - **The ladder** (`whatifs/ladder.py`, department D10; tab `Ladder`): every topic starts as a Short, and a long video is made only about a Short the promote rule took. A Short
   enters when it is made (`ladder.enter`, with its kept footage); `ladder.read` writes both clocks onto its row - the SLOW one from tab `Analytics` (`brain.ingest_shorts` reads by
   processed day: YouTube is 48 to 72 hours late, a reading counts from `LADDER_READ_DAYS` days on) and the FAST one from tab `Monitor48` (real-time public views). `ladder.rank` is the

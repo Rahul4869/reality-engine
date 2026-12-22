@@ -1053,7 +1053,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
         from whatifs.models import ROUTES as RT14
-        if LRN14.on():
+        if LRN14.on() and not str(ep).startswith("CRD-"):              # TEACHER T6: the scripts of a proof (teacherproof, on the credit's own ids) are no contest the learning core may read
             mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
             LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])), extra=_lost_lines(outs, pool[win]))
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short

@@ -1048,6 +1048,9 @@ def learn():
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
         from whatifs import smallwatch as SWT; SWT.run()
     except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+    try:                                                         # TEACHER T6: the watcher of the breakouts is examined again on two of our own films, every TEACH_EXAM_DAYS days (nothing while TEACH_ON is FALSE or in a pause)
+        from whatifs import teacherproof as TPR; TPR.reexam()
+    except Exception as x: log(f"the teacher's monthly exam skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")

@@ -2003,6 +2003,8 @@ DEFAULTS = {
  "TEACH_WATCH_EST_INR": ("4", "the teacher: rupees one watch is counted at before it starts (token arithmetic says about 3)"),
  "TEACH_SHORT_INR": ("12", "the teacher: the most rupees of watches for one Short"),
  "TEACH_CAP_INR": ("250", "the teacher: the most rupees of watches in a month, measured from Cost_Log (role teacher); it takes the place of the Outlier Lab's watches and of OBS_CAP_INR"),
+ "TEACH_EXAM_DAYS": ("30", "the teacher: every so many days the watcher is examined again on two of our own films; under 80 % right it serves nothing until it passes"),
+ "TEACH_EXAM_STATE": ("", "auto - the teacher: what the last of these exams said ({at, ok, right, of}); ok false = nothing is taught until one passes"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
 }
 _settings_cache = None

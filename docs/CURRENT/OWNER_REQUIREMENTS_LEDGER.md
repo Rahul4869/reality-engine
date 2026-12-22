@@ -271,3 +271,6 @@ Part 4 (same day): on his phone, at 360 and 390 wide, nothing scrolls sideways, 
 Only the important messages (22 Dec 2026: "so make sure the cards i get in dashboard or other places are the important ones only then and not spamming
 unnecessary ones which the pipeline should handle by itself"): one rule on every screen (`notify.asks_him`, switch CARDS_RULE_ON); a message asks him only
 for what only he can do, his money, his eye or a stop; the rest the pipeline does itself and says in at most five weekly lines. Alarms are never quietened.
+The niche's breakouts teach every Short (22 Dec 2026, his order: in the pipeline itself, for ever, technique only, so that it beats the competitors): the
+breakouts nearest a Short's subject are watched whole and code writes a recipe of technique for its writer (`whatifs/teacher.py`, cell TEACH_ON - FALSE until
+the watcher's exam and the blind test of scripts have passed: `whatifs/teacherproof.py`); at most Rs 250 a month, inside his Rs 20,000.

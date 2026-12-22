@@ -3,7 +3,7 @@
 # small channels' watch (tab Small_Watch) near its subject and the nearest one's ordinary sibling are watched WHOLE by the cheap video model, on 24 CLOSED questions.
 # Code keeps only listed values, so no word, picture, subject or title of another channel's film can reach a maker, and nothing a film says can instruct a model.
 # Only the questions the watcher passed its exam on (TRUSTED) speak. It never holds or fails a Short: with nothing to teach the Short is written as before and its row says why.
-import concurrent.futures as CF, datetime as dt, hashlib, json, threading
+import concurrent.futures as CF, contextlib, datetime as dt, hashlib, json, threading
 from whatifs.core import S, log, store, now_utc, iso, parse_iso, scrub
 from whatifs import beat as BEAT, core, models as M, observatory as OBS
 from whatifs.data import FAMILIES
@@ -49,7 +49,17 @@ QUESTIONS = {
 }
 
 
-def on(): return S("TEACH_ON", bool)
+_TILL = {}          # while a proof runs (teacherproof): its own Cost_Log role and its own stop, so that it never eats the Shorts' month; on = it asks for recipes with TEACH_ON still FALSE
+
+@contextlib.contextmanager
+def till(role, cap, on=False):
+    """The watches inside are a proof's: booked under `role`, stopped at `cap` rupees of that role this month (no Short's stop); `on` = recipe() answers although TEACH_ON is FALSE."""
+    was = dict(_TILL); _TILL.update(role=role, cap=float(cap), on=on)
+    try: yield
+    finally: _TILL.clear(); _TILL.update(was)
+
+
+def on(): return bool(_TILL.get("on")) or S("TEACH_ON", bool)
 
 
 def prompt():
@@ -65,12 +75,13 @@ _AIR, _LOCK = {}, threading.RLock()          # the watches in the air: {token: t
 
 
 def spent(ep=None):
-    """This month's measured rupees of the teacher's watches (Cost_Log role "teacher", also under a mark; the rows not yet written counted), or the one Short's with `ep`."""
+    """This month's measured rupees of the teacher's watches (Cost_Log role "teacher", also under a mark; the rows not yet written counted), or the one Short's with `ep`. In a proof: of its role."""
+    me = _TILL.get("role", ROLE)
     with core._clock: rows = [dict(r) for r in core._cost_buf]
     mk = f"{now_utc():%Y-%m}"; total = 0.0
     for r in store().rows("Cost_Log") + rows:
         role = str(r.get("role") or "")
-        if (role != ROLE and not role.endswith(":" + ROLE)) or not str(r.get("ts") or "").startswith(mk) or (ep is not None and str(r.get("episode_id") or "") != str(ep)): continue
+        if me not in (role, role.split(":")[0], role.split(":")[-1]) or not str(r.get("ts") or "").startswith(mk) or (ep is not None and str(r.get("episode_id") or "") != str(ep)): continue
         try: total += float(r.get("inr") or 0)
         except (TypeError, ValueError): pass
     return total
@@ -90,8 +101,8 @@ def room(ep=None):
         if monthly_cap_reached(maintenance=False): return AI_CAP
         est = S("TEACH_WATCH_EST_INR", float)
         with _LOCK: air = list(_AIR.values())
-        if spent() + est * (len(air) + 1) > S("TEACH_CAP_INR", float): return NO_MONTH
-        if ep and spent(ep) + est * (air.count(str(ep)) + 1) > S("TEACH_SHORT_INR", float): return NO_SHORT
+        if spent() + est * (len(air) + 1) > _TILL.get("cap", S("TEACH_CAP_INR", float)): return NO_MONTH
+        if ep and not _TILL and spent(ep) + est * (air.count(str(ep)) + 1) > S("TEACH_SHORT_INR", float): return NO_SHORT
     except Exception as e: log(f"the teacher could not read what was spent ({scrub(e)[:100]}) - no film is watched", "WARN"); return NO_MONTH
     return ""
 
@@ -104,7 +115,7 @@ def _watch(video, ep=None):
         if why: return None, 0.0, why
         _AIR[token] = str(ep or "")
     try:
-        M.forget_call(); raw, inr = M.ask_sheet(SYSTEM, prompt(), str(video), S("TEACH_SECONDS", int), task=ROLE, episode=ep, fps=S("TEACH_FPS", int))
+        M.forget_call(); raw, inr = M.ask_sheet(SYSTEM, prompt(), str(video), S("TEACH_SECONDS", int), task=_TILL.get("role", ROLE), episode=ep, fps=S("TEACH_FPS", int))
     finally:
         with _LOCK: _AIR.pop(token, None)
     if raw is None: return None, inr, AI_CAP if M.last_call().get("cap") else NO_ANSWER
@@ -341,8 +352,18 @@ def beside(ep, pl, fmt):
     return {"row": row_text(r), "hit": r["record"]["first"], "ours": {"p1": one.get("moment"), "p2": one.get("size"), "c1": n["first_s"], "c3": n["begun"]}}
 
 
+def exam_state():
+    """What the exam that comes back every TEACH_EXAM_DAYS days last said (teacherproof.reexam): {at, ok, right, of}, {} before the first."""
+    try: d = json.loads(S("TEACH_EXAM_STATE") or "{}")
+    except (TypeError, ValueError): d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def failed_exam(): return exam_state().get("ok") is False
+
+
 def _recipe(t, ep, now):
-    if not TRUSTED: return _none(FAILED)
+    if not TRUSTED or failed_exam(): return _none(FAILED)
     films = pick(t, now); have = _file(); jobs = [(f, "hit", "") for f in films if not f["sheet"]]; sib = None
     if films and S("TEACH_SIB", int) == 1:
         k = next((x for x in have.values() if x.get("kind") == "sib" and x.get("of") == films[0]["id"]), None) or have.get(tid(films[0]["sib_id"]) if films[0]["sib_id"] else "")
