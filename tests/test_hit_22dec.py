@@ -85,3 +85,91 @@ def test_his_stop_ends_the_pushs_follow_ups_of_that_short_too(monkeypatch, ours,
     _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)
     assert PU.order_due(NOW)["video_key"] == "SHH"
     BRK._answer({}, "BREAKOUT NO SHH"); assert _followed("SHH", 24 * 10) == []
+
+def test_his_stop_after_the_first_follow_up_was_made_ends_the_rest(monkeypatch, ours, pushing):
+    _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)
+    assert _followed("SHH", 3) == [(0, "BRK")]; BRK._answer({}, "BREAKOUT NO SHH")                  # the order is DONE: his Stop is a row of its own beside it
+    assert sorted(q["status"] for q in queue()) == ["DECLINED", "DONE"] and PU.order_due(H(30)) is None and SH.order_due(H(30)) is None
+
+# ------------------------------------------------------------------ 2. the follow-up's subject is a judged one, from the bench
+def _judged(*rows):
+    """Premises on the bench, best first: (premise, family[, more cells])."""
+    core.store().append("Premise_Bench", [dict({"bench_id": f"B{i}", "premise": p, "headline": p, "family": fam, "status": "READY", "claude_score": 9, "gemini_score": 9, "combined": 9 - i / 10,
+                                                "added": core.iso(), "src": "original"}, **(more[0] if more else {})) for i, (p, fam, *more) in enumerate(rows)])
+
+def _won(monkeypatch, premise="What if the Moon left?"):
+    """A winner of ours with its order, as the live path writes it."""
+    _short("SHH", premise, 0, now=H(-9)); core.store().update("Specials", "id", "SHH", {"title": "What if the Moon LEFT?"})
+    _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW); return SH.order_due(NOW)
+
+SPACE, FOOD = "F09_space_visitors", "F10_food_chain"
+
+def test_the_follow_ups_subject_is_a_judged_row_the_winners_family_first(monkeypatch, ours):
+    _judged(("What if salt vanished?", FOOD), ("What if Saturn came close?", SPACE), ("What if rain burned?", ""), ("What if the Moon left?", SPACE, {"status": "USED"}))
+    q = _won(monkeypatch); t = SH.pick_topic(q, NOW)
+    assert (t["premise"], t["bench_id"], t["new_subject"]) == ("What if Saturn came close?", "B1", True)
+    assert (t["origin"], t["follow_of"], t["frame"]) == ("breakout", "SHH", "What if the Moon LEFT?") and t["said"]      # it is still the winner's follow-up, in its title frame
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "BRK1", "kind": "short", "premise": "What if Saturn came close?", "status": "POSTED", "made": core.iso(NOW)}])
+    assert SH.pick_topic(q, NOW)["premise"] == "What if salt vanished?"                            # one subject, one Short; no more of its family: the bench's best
+
+def test_the_family_leads_inside_the_benchs_first_five_only(monkeypatch, ours):
+    _judged(*[(f"What if food {i} vanished?", FOOD) for i in range(5)], ("What if Saturn came close?", SPACE), ("What if the Moon left?", SPACE, {"status": "USED"}))
+    assert SH.pick_topic(_won(monkeypatch), NOW)["premise"] == "What if food 0 vanished?"
+
+def test_no_judged_row_left_takes_todays_road(monkeypatch, ours):
+    q = _won(monkeypatch); old = {"premise": "What if the Moon left?", "origin": "breakout", "follow_of": "SHH", "said": "A line. Another line.", "frame": "What if the Moon LEFT?", "used": ["What if the Moon LEFT?"]}
+    assert SH.pick_topic(q, NOW) == old                                                            # an empty bench
+    _judged(("what if the moon left? ", SPACE), ("What did a viewer ask?", SPACE, {"src": "comment"}), ("What did he send?", SPACE, {"src": "owner"}), ("What was never judged?", SPACE, {"combined": ""}),
+            ("Sequel to a breakout: the Moon", SPACE, {"source": "breakout", "combined": 99}), ("What is too old?", SPACE, {"added": core.iso(H(-24 * 400))}), ("What was made?", SPACE))
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SHM", "kind": "short", "premise": "What was made?", "status": "POSTED", "made": core.iso(NOW)}])
+    assert SH.pick_topic(q, NOW) == old                                                            # its own premise, a viewer's question, his own topic, an unjudged, a code-written sequel, a stale and a made one are no such row
+
+def test_the_topic_gate_is_asked_and_the_cell_switches_it_off(monkeypatch, ours, setting):
+    from whatifs import topicgate as TPG
+    _judged(("What if salt vanished?", ""), ("What if rain burned?", "")); q = _won(monkeypatch); seen = []
+    monkeypatch.setattr(TPG, "sieve", lambda rows, kind="short": seen.append(kind) or iter([b for b in rows if "rain" in b["premise"]]))
+    assert SH.pick_topic(q, NOW)["premise"] == "What if rain burned?" and seen == ["short"]
+    setting("FOLLOWUP_BENCH_ON", "FALSE"); assert SH.pick_topic(q, NOW)["premise"] == "What if the Moon left?"
+
+def test_a_long_videos_follow_up_keeps_its_own_topic(monkeypatch, ours):
+    _judged(("What if salt vanished?", "")); core.store().append("Episodes", [{"episode_id": "EP1", "premise": "What if the Sun went out?", "title": "THE SUN WENT OUT"}])
+    t = SH.pick_topic({"video_key": "EP1", "status": "APPROVED"}, NOW); assert t["premise"] == "What if the Sun went out?" and "new_subject" not in t      # his card for a long video said: on its topic
+
+def _brief(monkeypatch, topic, fmt="A"):
+    """The words the Short's writers get for this topic."""
+    import whatifs.models as M
+    got = []; many = M.ask_many
+    monkeypatch.setattr(M, "ask_many", lambda calls, **k: got.extend(c["prompt"] for c in calls if c.get("fake_key") == "short_script") or many(calls, **k))
+    SH.write(topic, fmt, "shock", "BRKHIT", []); return got[0]
+
+def test_the_writer_is_told_the_judged_premise_is_the_subject(monkeypatch, ours):
+    q = _won(monkeypatch); old = _brief(monkeypatch, SH.pick_topic(q, NOW)); assert "The PREMISE above is the winner's, for its frame" in old
+    _judged(("What if Saturn came close?", SPACE)); t = SH.pick_topic(q, NOW); new = _brief(monkeypatch, t)
+    assert "PREMISE: What if Saturn came close?" in new and "The PREMISE above IS the new subject: tell that one and no other" in new and "is the winner's, for its frame" not in new
+    bare = _brief(monkeypatch, dict(t, frame="")); assert "The PREMISE above IS the new subject: tell that one and no other" in bare and "the same premise from a new side" not in bare
+
+def test_a_follow_up_on_a_judged_subject_is_made_and_leaves_true_records(monkeypatch, ours, setting):
+    from tests.test_s1d_look import calibrated
+    for f in ("S2", "S3"): setting("SHORT_SHARE_" + f, "0")
+    calibrated("S1"); _judged(("What if gravity doubled?", SPACE), ("What if salt vanished?", FOOD)); _won(monkeypatch)
+    r = SH.run(force=True, publish=False, now=H(1)); assert r["ok"] and r["id"].startswith("BRK") and r["premise"] == "What if gravity doubled?", r
+    bench = {b["premise"]: b["status"] for b in core.store().rows("Premise_Bench")}; assert bench == {"What if gravity doubled?": "USED", "What if salt vanished?": "READY"}      # used once: neither the plan nor the next follow-up takes it again
+    lr = LAD.row(r["id"]); assert lr["topic"] == r["id"] and "follow-up of SHH" in lr["note"]      # a subject of its own: its numbers may earn it its own long video
+    assert queue()[0]["status"] == "DONE" and queue()[0]["done"] == r["id"]
+
+def test_two_held_tries_give_the_order_up_whatever_their_subjects_were(monkeypatch, ours, pushing):
+    _judged(("What if salt vanished?", ""), ("What if rain burned?", "")); _won(monkeypatch)
+    LAD.order_tried("SHH", "a follow-up Short was started", NOW); LAD.order_tried("SHH", "held at the short gate (short_open)", NOW)
+    assert SH.order_due(H(5)) is None and SH.order_due(H(7))["video_key"] == "SHH"                 # one held try: tried again, as before
+    LAD.order_tried("SHH", "no money (the fund is empty)", H(7)); assert SH.order_due(H(14))["video_key"] == "SHH"      # no money is no held try
+    LAD.order_tried("SHH", "held by a free check before its voice (short_plain)", H(14))
+    assert "last try" in queue()[0]["plan"] and "short_plain" in queue()[0]["plan"]
+    assert SH.order_due(H(24)) is None and PU.order_due(H(40)) is None                             # held twice: nothing is paid a third time, not by the push either
+
+def test_a_follow_up_that_was_made_keeps_the_orders_count_of_held_tries(monkeypatch, ours, pushing):
+    _won(monkeypatch); LAD.order_tried("SHH", "held at the short gate (short_open)", NOW); LAD.order_done("SHH", "BRK1", H(7))
+    assert PU.order_due(H(40))["video_key"] == "SHH"; LAD.order_tried("SHH", "held at the short gate (short_open)", H(40)); assert PU.order_due(H(70)) is None
+
+def test_his_card_says_a_new_subject(monkeypatch, ours):
+    _won(monkeypatch); card = next(a for a in core.store().rows("Owner_Actions") if a.get("kind") == "breakout")["text"]
+    assert "ONE follow-up Short" in card and "a new subject" in card and "on its topic" not in card
