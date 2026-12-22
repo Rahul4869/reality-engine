@@ -1,0 +1,47 @@
+{
+ "card_id": "first-pictures-22dec",
+ "step": "stills",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "1-thundercloud",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A man under an orange parachute, pulled UP at the foot of a huge sunlit white cloud tower. Clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "2-space-leak",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, wearing a white space suit with ONE orange band on the sleeve and a big clear helmet - these clothes, never those of the reference sheet. The man (dark hair), waist up in a white space suit with ONE orange band on the sleeve, NOT his T-shirt and shorts, a lump of water on his face inside a big clear helmet, sunlit, blue Earth behind. Clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "4-elevator",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. The man in his orange T-shirt with one white band and navy shorts, one knee on the ledge of a bright lift stopped between floors, doors open: concrete below, a sunlit corridor above. Clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "3-ten-times-taller",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A six-storey man in mid-stride over small houses, one leg folding. Clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  },
+  {
+   "key": "5-corn-silo",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. The figure is the man of the reference sheet, the only person in the picture: the same face, hair and build, his traffic-cone orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. From above: a golden funnel of corn, one man in the middle, his feet under. Clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject",
+   "refs": [
+    "kept:sheet_B"
+   ]
+  }
+ ]
+}
