@@ -13,6 +13,7 @@ def test_the_plan_line_reads_the_cadence_in_force(setting, monkeypatch):
     setting("SHORTS_PER_WEEK", "4")
     assert "(four Shorts a week, each a topic of its own)" in _line()
     setting("PUSH_ON", "TRUE"); setting("PUSH_UNTIL", "2099-01-31"); setting("PUSH_SHORTS_PER_WEEK", "5")
+    setting("PUSH_WEEK_SHORTS", "{}")                                                 # 5 is the shipped value: in a month with its own entry (January 2027: 6) the entry stands (push.week_rate)
     assert "(five Shorts a week, each a topic of its own)" in _line()                 # his push to 31 Jan: its own rate
 
 def test_the_modes_read_their_cells_and_say_what_a_tap_does(setting):
