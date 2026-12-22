@@ -10,6 +10,9 @@ STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own w
     "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + CLAUDE[:1].lower() + CLAUDE[1:]),
     "time": ("the job that makes a Short runs out of time before it is finished", CLAUDE),
     "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your panel; new ones are looked for by themselves too."),
+    "fal_money": ("the money or the key at fal, where the voice, the pictures and the clips are bought, is used up", "Open fal's page of your balance from your panel and top it up; it goes on by itself. If money is there, " + CLAUDE[:1].lower() + CLAUDE[1:]),
+    "voice_gone": ("the voice of your Shorts is no longer sold where it is bought, and no other voice is taken", CLAUDE),
+    "busy": ("the seller of the pictures or clips is busy and refuses every order; the Short keeps its script and is tried again", ITSELF),
     "voice": ("the last Short waits for its voice: the voice could not speak", "Look at your panel: is the balance at fal used up? Then top it up. Else " + CLAUDE[:1].lower() + CLAUDE[1:])}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
 
@@ -66,7 +69,7 @@ def note_stop(out, now=None):
 
 def _doors(now, start):
     """The doors that are shut NOW, the first one first, each as (why, what he can do)."""
-    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, topicgate as TG, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, makers as MK
+    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, topicgate as TG, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, makers as MK, steward as STW
     if LA.lock_state() == "on": yield "YouTube keeps every video of ours private (its upload lock is on)", "Open YouTube Studio on your phone and read the messages from YouTube there. The lock is checked again by itself."
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()
@@ -78,6 +81,8 @@ def _doors(now, start):
     b = [r for r in safe_rows("HD_Wait") if str(r.get("kind")) == "short" and (parse_iso(r.get("uploaded")) or start) > start]
     if b and b[-1].get("state") in ("BLOCKED", "LOCKED"): yield "the last finished Short was stopped at the public door by its last check", CLAUDE
     if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your panel says under keys. Else " + CLAUDE[:1].lower() + CLAUDE[1:]
+    if d and STW.fal_stopped():
+        yield STW.fal_stopped(), ("Top it up on fal's page (your panel has the link), then tap 'I have recharged' there and type what fal's page shows." if "our count" in STW.fal_stopped() else STOPS["fal_money"][1])
     if d and MK.none_left(): yield f"{MK.none_left()}, so no Short can be made", "Open Claude, paste this message and ask it to add a new maker."
     if d and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", CLAUDE
     ok, why = MT.room("short", now)
@@ -99,7 +104,7 @@ def reason(now=None, start=None):
         tries = [r for r in safe_rows("Specials") if r.get("kind") == "short" and (parse_iso(r.get("ts")) or start) > start
                  and not (r.get("status") == SH2.MAKING and (now - parse_iso(r["ts"])).total_seconds() < 3 * 3600)]      # one that is being made right now is no failure
         last = str(tries[-1].get("status") or "") if tries else ""
-        if last.startswith("VOICE_WAITING"): return STOPS["voice"]
+        if last.startswith("VOICE_WAITING"): return STOPS["busy" if SH2.BUSY_WHAT in last else "voice"]
         if last.startswith("UPLOAD_WAITING"): return "a finished Short could not be uploaded yet", ITSELF
         if last.startswith("POSTED"): return "a finished Short is uploaded and still waits for its last check before it may be seen", ITSELF
         bad = [r for r in tries if str(r.get("status") or "").startswith(("HELD", "FILE_HELD", "FAILED", SH2.MAKING))]

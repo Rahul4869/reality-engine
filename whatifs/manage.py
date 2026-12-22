@@ -537,6 +537,9 @@ def tick():
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
                 from whatifs import machine_time as MT, publicdoor as DOOR
                 if not DOOR.may_start("short")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26: no Short is dispatched
+                from whatifs import formats as FMT_, silence as SIL_, toolwatch as TW_
+                word_, why_ = TW_.short_waits() if "D" in FMT_.short_shares() else ("", "")      # TOOLS 3: fal's money, its key or the voice is out - no machine is started for it
+                if word_: SIL_.note_stop({"skipped": word_, "why": why_}); raise _NotStarted(why_)
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
                 if not ok_m: MT.held("short", why_m)
