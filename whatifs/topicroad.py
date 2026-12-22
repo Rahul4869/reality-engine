@@ -21,6 +21,7 @@ HELD_OUT = (("9AXOjHwur_w", "eNvwXCSCi3k"), ("O8W5uq0RzPg", "tBKPY0ja5w4"), ("4T
             ("BoHBOOExqds", "Gi4El225vKE"), ("XlN1Ms4T6NU", "p_Sw0ZGn_rw"), ("gyOZv_ckZQU", "QQCgvUtiIvc"), ("ob4_mDwWkM0", "ZAgoY0dzP2U"), ("ZQnJl6rQs50", "FbJsxhgeDyU"))
 HELD = "heldout"                     # its row on Feature_Ledger, beside topicgate.CALIBRATED
 HELD_CLOCK_S = 5 * 60
+LEARN_JOB_MIN, PROOF_MIN = 60, 18    # the learning job's hour (learn.yml), and what the first proof needs of it: its own clock, the held-out pairs', and a last call each
 
 
 def on(): return S("TOPIC_ROAD_ON", bool)
@@ -129,6 +130,14 @@ def sift(rows, now=None):
     return []
 
 
+def why_none(now=None):
+    """Why no topic may be told now, in his words (shorts2._no_topic_told)."""
+    if not on(): return "the list has no topic left that no Short has used."
+    if holds(): return "the topic check passed none of the topics on the list."
+    return ("your first five Shorts are made only about a topic close to another channel's film with over a million views in the last 60 days, and none on the list is close to one now." if first_five(now) else
+            "a Short is made only about a topic close to a film of another channel that is doing well now, and none on the list is close to one.")
+
+
 # ---- THE LAUNCH SLATE ----------------------------------------------------------------------------------------------------------------------------------
 def read(ids):
     """{id: {id, title, views, published}} of public films, read now (one free request); a film that is gone is missing. Raises when YouTube does not answer."""
@@ -213,6 +222,8 @@ def first_proof():
     from whatifs.manage import paused
     try:
         if not on() or paused() or TPG._rows(TPG.CALIBRATED) or not PD.judge_ready(SH.FMT.SLATE_FORMS[0])[0]: return None
+        t0 = float(os.environ.get("WI_JOB_T0") or 0)
+        if t0 and LEARN_JOB_MIN - (time.time() - t0) / 60 < PROOF_MIN: log("topic gate: its first proof waits for a day whose learning job has room for it"); return None      # row 19 (23 Dec 2026): it ran the job over its hour in the test life
         most = FJ.run_bound()
         if most <= 0 or not G.extras_allowed(most, kind="extra")[0]: return None
         log(f"topic gate: its first proof starts (at most Rs {most:.0f})"); return TPG.calibrate()
