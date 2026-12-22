@@ -2028,11 +2028,29 @@ def crash_file():
     d = os.path.join(tempfile.gettempdir(), "reality-engine"); os.makedirs(d, exist_ok=True)
     return os.path.join(d, "last_error.txt")
 
+SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
+def _swallowed():
+    """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
+    in a job that asks for the record (WI_CRASH_FILE), and only for a fault of the code: when the FIRST cause is our own `raise` (a check's answer, a
+    seller's refusal) or a network failure there is nothing to repair, and the job stays green as before. Never raises."""
+    import sys, traceback
+    e = sys.exc_info()[1]
+    if e is None or not os.environ.get("WI_CRASH_FILE", "").strip(): return
+    try:
+        c = e
+        while c.__cause__ is not None: c = c.__cause__
+        end = traceback.extract_tb(c.__traceback__)[-1]
+        if type(c).__module__.split(".")[0] in ("requests", "urllib3"): return
+        if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub("".join(traceback.format_exception(type(e), e, e.__traceback__))))
+    except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
+
 def _plain(t): return re.sub(r"\s{4,}", "   ", re.sub(r"[\r\n\t]+", " ", re.sub(r"<[^>]+>", "", str(t or "")))).strip()      # v12 B-OWNER: an html text as one plain line (tags gone) - the ONE definition: WhatsApp's messages and the rows notify.mail writes (moved from wa.py)
 
 def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
+    if SWALLOWED in msg: _swallowed()
     shown = scrub(public) if public is not None else msg
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)
