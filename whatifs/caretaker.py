@@ -146,6 +146,9 @@ def _ours_only(tab, row):
     """The row as a zip may hold it, None when none of it may: a bench premise keeps of its demand only the viewer's comment it answers (the video,
     multiple, median and search score are others' figures); an agenda question about an outlier video (its id and title) is left out."""
     if tab == "Research_Agenda" and str(row.get("source")) == "outlier": return None
+    if tab in ("Candidates", "Memos", "Playbook", "Owner_Briefs"):      # smallwatch.PURGE's cut, whatever the row's age: a zip outlives 21 days
+        from whatifs import smallwatch as SW
+        row = dict(row, **SW.cut(tab, row))
     if tab == "Premise_Bench" and str(row.get("demand_json") or "").strip():
         try: cid = json.loads(row["demand_json"]).get("comment_id")
         except (ValueError, AttributeError): cid = None
