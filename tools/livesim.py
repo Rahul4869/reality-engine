@@ -477,8 +477,9 @@ def seed_sheet(money):
     print("judge ready:", D.judge_ready("D"), "| caps:", C.S("MONTH_CAP_OVERRIDES"), "| the card:", bool(row))
 
 def resume():
-    """His one tap of the base life: Resume, through the dashboard's own answer."""
-    from whatifs import caretaker as CT
+    """His one tap of the base life: Resume, through the dashboard's own answer. Before it he has felt a joined scene (item 1081: publicdoor.felt_lock starts no Short without that word)."""
+    from whatifs import caretaker as CT, core as C
+    C.set_setting("SCENE_FELT_OK", "TRUE")
     print(CT._policy_answer({}, "RESUME"))
 
 
