@@ -165,7 +165,7 @@ def test_the_shipped_file_passes_every_check():
     assert raw.isascii() and "\r" not in raw
     for r in rows:
         seven = {"id", "premise", "title", "first_picture", "first_sentence", "count_from", "count_to"}
-        assert seven <= set(r) <= seven | set(SH.SLATE_MORE), r.get("id")                 # the desk, 22 Dec: and what a row may bring beside them
+        assert seven <= set(r) <= seven | set(SH.SLATE_MORE + SH.SLATE_FILE), r.get("id")                 # the desk, 22 Dec: and what a row may bring beside them
         assert SH.slate_issues(r) == [], (r.get("id"), SH.slate_issues(r))
         assert TPG.step0(r["title"], r["first_sentence"], r["premise"])[0] == ""
     ids = [r["id"] for r in rows]; assert len(ids) == len(set(ids))

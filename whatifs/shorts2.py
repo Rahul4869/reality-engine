@@ -491,6 +491,8 @@ def _owner_topic(made, dropped):
 SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
 SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_to")      # the fixed fields a row carries to the writer ("count_*" may be "")
 SLATE_MORE = ("facts", "clothes")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones)
+SLATE_FILE = ("kept_picture", "kept_sha256")      # ... and its first picture as he approved it: a file of SLATE_PICTURES and that file's sha256 (slate_picture)
+SLATE_PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slate")
 SLATE_TRIES = 2              # a row whose Short was held or failed this many times is passed over (one log line), never blocking the rows behind it
 
 def launch_slate(path=None):
@@ -510,9 +512,9 @@ def slate_issues(row):
     from whatifs import topicgate as TPG
     if not isinstance(row, dict): return ["the row is not an object"]
     p = [f"no {k}" for k in ("id", "premise", "title", "first_picture", "first_sentence") if not str(row.get(k) or "").strip()]
-    p += [f"{k} is not text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE if row.get(k) is not None and not isinstance(row.get(k), str)]
+    p += [f"{k} is not text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE + SLATE_FILE if row.get(k) is not None and not isinstance(row.get(k), str)]
     if p: return p
-    p += [f"{k} is not plain ASCII text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE if any(ord(c) > 0x7e or c in "\r\n\t" for c in str(row.get(k) or ""))]
+    p += [f"{k} is not plain ASCII text" for k in ("id", "premise") + SLATE_TEXT + SLATE_MORE + SLATE_FILE if any(ord(c) > 0x7e or c in "\r\n\t" for c in str(row.get(k) or ""))]
     first, title = row["first_sentence"].strip(), row["title"].strip()
     op = SEAT.open_report({"beats": [{"line": first}]})
     p += op["problems"]
@@ -534,6 +536,28 @@ def _slate_alarm(sid, text):
         if any(r.get("dedupe_key") == key and r.get("status") not in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions")): return
         NT.send("pipeline_stop", text, tier="now", urgent=True, dedupe_key=key)
     except Exception as e: log(f"Shorts: the alarm of launch slate row {sid} was not sent ({scrub(e)[:100]}): {text[:200]}", "WARN")
+
+def slate_picture(sid):
+    """The desk, 22 Dec (FIRST_PICTURES.md): the path of the approved first picture of slate row `sid` - only when the row names one, the file is there, its
+    sha256 is the row's and it is an upright picture; "" = none, and the Short buys its first picture as any other (a named file that fails: one WARN)."""
+    row = next((r for r in launch_slate() if isinstance(r, dict) and sid and r.get("id") == sid), {}); name = str(row.get(SLATE_FILE[0]) or "").strip()
+    if not name: return ""
+    try:
+        import hashlib
+        from PIL import Image
+        if name != os.path.basename(name): raise ValueError("its name leaves the slate's folder")
+        path = os.path.join(SLATE_PICTURES, name)
+        with open(path, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != str(row.get(SLATE_FILE[1]) or "").strip(): raise ValueError("it is not the file that was approved (its sha256 differs)")
+        with Image.open(path) as im: w, h = im.size
+        if h <= w: raise ValueError(f"it is not upright ({w}x{h})")
+        return path
+    except Exception as e:
+        log(f"Shorts: the approved first picture of launch slate row {sid} cannot be used ({scrub(e)[:120]}) - its Short buys one as any other", "WARN"); return ""
+
+def slate_shot(row):
+    """The first shot of slate row `row` as its Short's plan holds it (shortab.plan), as far as its picture's words go (tools/first_stills.py)."""
+    return {"picture": str(row.get("first_picture") or "").strip(), "figure": True, **({"clothes": str(row["clothes"]).strip()} if str(row.get("clothes") or "").strip() else {})}
 
 def slate_fixed(topic):
     """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic); the desk, 22 Dec: with its facts, its clothes and its row's id
@@ -1672,6 +1696,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     JOB 24 B (FILE MEND): redo = {shot index: words added at the END of its picture} - the shots made AGAIN (each from a new picture of its own,
     then its clip); every other shot keeps the picture and clip already made and paid (nothing bought again); the views, the loop, the sound and
     the captions are made again by code. None = the whole Short as before.
+    The desk, 22 Dec: pl["first_picture"] = the approved first picture of a launch slate row (slate_picture): it IS frame 1 - copied in, never bought, looked
+    at alone or made again, also in a file mend; its light is measured, the look over all stills sees it, and its clip starts on its bytes.
     STAGE 1B J4/J5: two passes - first EVERY picture the Short buys (frame 1's light, the picture eye), then ONE look over all of them together
     (_stills_mend, cell SHORT_STILLS_LOOK_ON), and only then the clips: no clip is bought before its Short's pictures were judged."""
     from whatifs import specials as SP, media as MD, looks as LK
@@ -1688,15 +1714,18 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         still = MD.still
         if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
         if again: pp = pp + str(redo[s["i"]] or "")
-        still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
+        his = str(pl.get("first_picture") or "") if not s["i"] else ""      # the desk, 22 Dec: his approved first picture
+        if his: import shutil; shutil.copyfile(his, img)
+        else: still(pp, img, ep, seed=f"{ep}|{s['i']}" + ("|file" if again else ""), w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
         if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
             first = _first_light(img); floor = first_floor(first)      # STAGE 1B J3: the floor is the film judge's own (its free gate on frame 1) + the margin, never under it
-            if not first["ok"] or first["luma"] < floor or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
+            if not his and (not first["ok"] or first["luma"] < floor or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN): still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
             if first["luma"] < floor: first = _lift_first(img, floor, first, ep)      # STAGE 1B (F11 change 5): still under it after the one remake - lifted by code to the floor (Rs 0) before it is failed
             if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                 step(ep, "stills", "h")                          # STAGE 1B J8
                 raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                    f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
+        if his: continue                                         # never looked at alone, never made again: his eye passed it
         if S("SHORT_PICTURE_MEND_ON", bool):      # PICTURE MEND 15 Dec: a MADE picture in its final form (frame 1: after its light remake), BEFORE its clip is bought
             eye = eye or _picture_door(shots, ep, brk, sw, sh, **({"usd": LK.usd()} if sheet else {}))
             n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
@@ -1718,7 +1747,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         elif s["i"] in kept: pass                                   # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
-            if s["i"] not in own:
+            if s["i"] not in own and not (pl.get("first_picture") and not s["i"]):      # his approved first picture is there already: no clip before it to go on from
                 _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
                 if eye and prev["i"] in eye.get("unread", ()): eye["unread"].add(s["i"])      # T7 (DH): a frame of a picture nobody read is not read either
             if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
@@ -2263,6 +2292,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
+            his = slate_picture(FMT.slate_mark(sc)) if fmt == "D" else ""      # the desk, 22 Dec: the row's approved first picture, on the plan of every make of this Short
+            if his: pl["first_picture"] = his; log(f"Short {ep}: its first picture is the approved one of launch slate row {FMT.slate_mark(sc)} - not bought again", episode=ep)
             t_make = dt.datetime.now().timestamp() - 1.0             # JOB 24 B: what this make writes is newer than this (a file system's clock is coarse)
             try: made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd, brk=brk), measure=m_make, lesson=make_lessons)      # PICTURE MEND 15 Dec: brk = the picture eye's money door
             except PictureHeld: raise                              # T7 (F13, F33): a picture still faulty stops the Short before its clip - a lost place, never made again

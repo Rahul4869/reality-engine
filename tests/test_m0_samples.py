@@ -393,7 +393,7 @@ def test_samples_calls_no_setting_or_message():
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not names & {"set_setting", "flush_log", "log", "notify", "wa", "send_message", "dispatch", "email", "yt_upload", "ig_reel", "fb_reel"}, names
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "whatifs" for a in n.names}
-    assert mods == {"core", "governor", "publish", "samplekinds"}, mods
+    assert mods == {"core", "governor", "looks", "publish", "samplekinds"}, mods      # looks (the desk, 22 Dec): the kept sheet, read only
 
 
 def test_a_book_that_died_partway_is_finished_once(world):
