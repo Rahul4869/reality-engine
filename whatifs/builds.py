@@ -60,9 +60,9 @@ def _key_ended(code):
     try:
         from whatifs import caretaker as CTK, notify as NT
         how = next((r for n, _d, r in CTK.EXPIRY_SEED if n == KEY_ITEM), "make it again on GitHub and paste it as the secret GH_MERGE_TOKEN")
-        NT.send("expiry", f"The pipeline's GitHub key has {'ended' if int(code) == 401 else 'ended or lost a right'} (GitHub answered {int(code)}). Your Shorts go on: jobs now start with GitHub's own short-lived key. "
-                f"What waits for a new key: putting repairs into use by itself. How to make it new: {how}. Choose the longest time GitHub offers.", [("Done", "RENEWED")], tier="now",
-                default="your Shorts go on; repairs wait for a new key", dedupe_key=f"expiry|{KEY_ITEM}|ended")
+        NT.send("expiry", f"The pipeline's GitHub key has {'ended' if int(code) == 401 else 'ended or lost a right'} (GitHub answered {int(code)}). How to make it new: {how}. Choose the longest time GitHub offers. "
+                f"Your Shorts go on: jobs now start with GitHub's own short-lived key. What waits for a new key: putting repairs into use by itself.", [("Done", "RENEWED")], tier="now",
+                default="your Shorts go on; repairs wait for a new key", expires_h=24 * 30, dedupe_key=f"expiry|{KEY_ITEM}|ended")
         set_setting("GH_KEY_ENDED_AT", iso())
     except Exception as x: log(f"the ended GitHub key was not told: {scrub(x)[:120]}", "WARN")
 

@@ -107,6 +107,8 @@ def test_with_no_maker_left_the_short_is_not_started_and_he_is_told_what_to_do(s
     for k in LK.CLIP_KINDS: MK.gone(k, "retired", T0)
     assert "no maker" in LK.ready() and "clips" in LK.ready()
     last = _told()[-1]; assert last["kind"] == "model_plan" and "Claude" in last["text"] and last["tier"] == "now", last
+    from whatifs import notify as NT
+    assert "Open Claude" in NT.phone(last) and (core.parse_iso(last["expires_at"]) - core.parse_iso(last["created"])).days >= 29, NT.phone(last)
     assert [r["kind"] for r in _told()] == ["model_switch", "model_switch", "model_plan"], "one message a maker that was in use, none for one that was not"
 
 

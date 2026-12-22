@@ -175,3 +175,12 @@ def test_the_command_that_makes_a_short_calls_it(monkeypatch, capsys):
     monkeypatch.setattr(SH2, "run", lambda **k: {"ok": False, "skipped": "record"}); monkeypatch.setattr(JJ, "here", lambda *a, **k: {})
     monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short"]); cli.main()
     assert "|record|" in core.S("SILENCE_STOP")
+
+
+@pytest.mark.parametrize("why,do", list(SIL.STOPS.values()) + [("3 Shorts were tried and none came out: too hard to follow. The last one was held", SIL.ITSELF), ("the film judge is not calibrated yet, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or open Claude and paste this message.")])
+def test_the_lines_his_phone_shows_hold_the_reason_and_what_he_can_do(monkeypatch, why, do):
+    """A phone shows the first two sentences: the cause must be in the first, what he can do in the second."""
+    monkeypatch.setattr(SIL, "reason", lambda now, start: (why, do)); said = SIL.text(T0 + 5 * D, T0, True)
+    p = NT.phone({"kind": "pipeline_stop", "text": said, "default_action": "it is tried again by itself", "buttons": "", "urgent": "TRUE"})
+    assert "Nothing has gone public since you started the pipeline on Sat 26 Dec" in p and why[:40] in p and NT.sentences(do)[0][:100] in p, p
+    assert do in said and "closes by itself" in said
