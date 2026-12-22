@@ -67,7 +67,7 @@ def terms(now, per_w, per_m):
 JAN, JAN_FROM = "2027-01", "2026-12"                                   # the month decided, and the month whose Shorts decide it
 JAN_AT = dt.datetime(2026, 12, 31, 18, 30, tzinfo=dt.timezone.utc)      # 1 Jan 00:00 IST: the first tick on or after it decides (item 630: no Claude session waits for it)
 JAN_LOW, JAN_HIGH, JAN_MIN_SHORTS = 23, 27, 4                           # his order (item 873): 23 at least; 27 only when earned, over at least 4 measured Shorts
-JAN_LINE = (("stills", "pictures", 0.67), ("file", "clips", 0.75))      # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'file': the finished file's gate, whose mend makes clips again)
+JAN_LINE = (("stills", "pictures", 0.67), ("clips", "clips", 0.75))     # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'clips': a look at each bought clip; the finished file's gate, step 'file', looks at no clip - until something writes 'clips' it is "too few measured" and January stays at JAN_LOW)
 JAN_STAGE, JAN_FEATURE, JAN_EP = "push", "jan_count", "PUSH-2027-01"    # its ONE row on Feature_Ledger, the evidence in it
 
 def first_tries(month):
