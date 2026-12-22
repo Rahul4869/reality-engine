@@ -253,6 +253,7 @@ def shape_report(sc, fmt, units=None, plan=None):
         from whatifs import shortab as AB
         pace = AB.pace_report(plan, fmt)                         # STAGE 1 D6: a form with a pace of its own (D) - its shots at the film judge's code numbers, a shot in four explaining
         if "na" not in pace: p.extend(pace["problems"])
+        p.extend(AB.event_report(plan, fmt))                     # FORM E: whole clips, the first scene in two, the counter from the first frame to the last
     return {"seconds": None if sec is None else round(sec, 1), "band": (lo, hi), "words": words, "asks": asks, "handback": back, "problems": p[:8]}
 
 # ------------------------------------------------------------------ the writers' one fix: everything a rewrite can repair, named
@@ -371,7 +372,7 @@ def shape(plan, sc, fmt):
     if S("SHORT_PROMISE_TEXT_ON", bool):
         pr = dict(out.get("promise") or {}); pw = max(1, S("SHORT_PROMISE_WORDS_MAX", int)); txt = " ".join(str(pr.get("text") or "").split())
         if not txt: txt = " ".join(str((sc or {}).get("title") or hook(sc)).split()[:pw]); fixed.append("the promise text taken from the title")
-        if len(txt.split()) > pw: txt = " ".join(txt.split()[:pw]); fixed.append("the promise text cut to its first words")
+        if len(txt.split()) > pw and not FMT.event(fmt): txt = " ".join(txt.split()[:pw]); fixed.append("the promise text cut to its first words")
         if float(pr.get("at") or 0) > 1.0: fixed.append("the promise text moved to the first frame")
         out["promise"] = {"text": txt.rstrip(" ,;:-"), "at": 0.0}
     else: out["promise"] = {"text": "", "at": 0.0}

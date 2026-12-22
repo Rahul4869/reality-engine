@@ -1111,6 +1111,7 @@ def p_short_scenes(ctx):
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:380 - len(wk)] + wk)[:380]
     from whatifs import formats as FMT
     lo, hi = FMT.SHORTS[str(f.get("format"))]["scenes"]
+    if FMT.event(f.get("format")): return PASS, f"{r['planned']} scenes of one place; {r['planned'] - 1 - r['unseen']} of their {r['planned'] - 1} changes are seen as a cut on the made file, no jump nobody planned{wk}"      # FORM E
     return PASS, f"{r['found']} scenes counted on the made file, as planned (format {f.get('format')}: {lo} to {hi}){wk}; cuts at " + ", ".join(f"{c:g}" for c in r["cuts"][:16]) + " s"
 
 def p_short_bed(ctx):
@@ -1220,12 +1221,15 @@ def p_short_plain(ctx):
 def p_short_shape(ctx):
     """v12 V2c (D13): the shape of a Short - its real length inside the format's band, the last line hands back to the first, no ask, every second
     planned as an animated clip with no gap and no stock, the last shot is the first clip returning (the loop), captions above the buttons."""
+    from whatifs import formats as FMT
     from whatifs.org import shortseat as SEAT
     s, out = _short_seat(ctx)
     if s is None: return out
     r = SEAT.shape_report(s["script"], s.get("format"), s["units"], s["plan"])
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
     m = SEAT.m_shape(s["plan"])
+    if FMT.event(s.get("format")): return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); no ask; {m['paid_clips']} whole clips cover every second, the first scene two, "      # FORM E: nothing is said of a hand-back it is not asked for
+                                                 "the last is the first clip returning; the counter runs from the first frame to the last; captions on")
     return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); the last line hands back ('{', '.join(r['handback'][:3])}'); no ask; "
                   f"{m['shots']} clips cover every second ({m['paid_clips']} made, the last is the first clip returning); captions on")
 

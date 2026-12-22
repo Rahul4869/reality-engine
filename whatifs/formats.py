@@ -354,7 +354,7 @@ SHORTS = {
           "hooks": ("if_event",), "fits": ("F09_space", "F06_nature", "F03_scale"),
           "event": {"hook_by_s": 6.5, "hook_aim_s": 3.6, "hook_most": 17,      # the first sentence ends by 6.5 s, aims at 3.6 (WINNING_RULES section 3): 17 words at the slowest pace
                     "scene_words": 17,      # one clip covers at most 5 s played 30% slower = 6.5 s: a longer sentence is caught before its voice is bought
-                    "words_s": (2.6, 3.0), "labels": 3, "label_words": 5, "first_by": 3, "late": 0.70}},      # surprise 1 by the third scene, surprise 2 in the last three tenths: advice, never a hold
+                    "words_s": (2.6, 3.0), "labels": 3, "label_words": 5, "first_by": 3, "late": 0.70, "open_pics": 2}},      # the first scene is shown in two pictures; surprise 1 by the third scene, surprise 2 in the last three tenths: advice, never a hold
 }
 def event(fmt):
     """FORM E: the numbers of a form that is one counted event with nobody on screen (its row's "event"), {} for every other form."""

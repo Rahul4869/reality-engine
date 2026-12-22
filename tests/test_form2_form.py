@@ -150,3 +150,14 @@ def test_the_offline_writer_passes_the_seat_of_form_e(premise, before):
     sc = json.loads(FK.fake_reply("short_script", f"PREMISE: {premise}\nSHORT FORMAT: E\n" + (f"EARLIER SHORTS (format: opener): {before}\n" if before else "")))
     assert SH.valid(sc, "E") == [] and SEAT.script_issues(sc, "E") == [] and AB.story_report(sc, "E")["problems"] == [], (SH.valid(sc, "E"), SEAT.script_issues(sc, "E"))
     assert all(LK.move_of(b) for b in sc["beats"]), "every scene's move is one its clip is asked with"
+
+
+def test_every_door_before_the_voice_reads_the_forms_own_first_sentence_limit(monkeypatch):
+    """The free checks before the voice and the re-try of the opening line measure form E's first sentence with form E's two limits, never with form D's (3.6 s, 12 words)."""
+    from whatifs import shorthook as SK_H, shorts2 as SH
+    assert [w for c, w in SK_H.free_text(T1, "E", "SHE1") if c == "short_open"] == [] and [w for c, w in SK_H.free_text(T1, "D", "SHE1") if c == "short_open"]
+    asked = []; real = SEAT.open_report
+    monkeypatch.setattr(SEAT, "open_report", lambda sc, units=None, plan=None, fmt="": asked.append(fmt) or real(sc, units, plan, fmt))
+    g = {"ok": False, "failed": [("short_open", "late")]}; SH._OPEN_RETRIED.discard("SHE2")
+    SH._open_retry_once(T1, {"timeline": {"units": [{"text": T1["beats"][0]["line"], "start": 0.2, "end": 5.4}]}, "seconds": 44}, {"shots": [], "seconds": 44}, g, "SHE2", "E", "", [], "", {}, False, 1)
+    assert asked == ["E"] and "SHE2" not in SH._OPEN_RETRIED                                                     # 5.4 s is inside form E's 6.5 s: nothing is shortened, nothing is paid

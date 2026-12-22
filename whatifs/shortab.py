@@ -329,18 +329,9 @@ def scene_picture(sc, b):
     return pic if not subj or b.get("slate") or _content(subj) & _content(pic) else f"{subj}: {pic}"      # a slate's judged picture is drawn in its own words
 
 
-def plan(sc, tl, fmt):
-    """THE PICTURES OF A SCENES SHORT, by code from the script and the REAL voice timeline (no model, nothing paid): one picture a scene, a scene
-    from the middle of the pause before its first sentence to the middle of the pause after its last (the first from 0.0); the first scene a paid
-    clip of the hero model, then more paid clips spread over the scenes while their seconds fit SHORT_CLIP_S_MAX (the same clip seconds as a
-    Short of S1), every other scene a made picture moved by the camera library; the loop is the first clip played backwards for at most SHORT_LOOP_S.
-    P1 (22 Dec 2026, SHORT_MOTION_ON): in form D EVERY row that starts before SHORT_OPEN_S is a paid clip (opening: a long scene there becomes two
-    pictures), whatever the budget - the money door asks again at the plan's own price - and the clips the share still pays are spread after them."""
-    from whatifs import clips as CL, governor as G, looks as LK
-    from whatifs.org import shortseat as SEAT
+def _edges(beats, units, total):
+    """Where each scene begins on the real timeline: in the middle of the pause between two lines (the voice job makes one unit a sentence)."""
     from whatifs.voice import parse_script
-    f = FMT.SHORTS[fmt]; units = tl.get("units") or []; beats = beats_of(sc)
-    total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
     spans, k = [], 0
     for b in beats:
         line = str(b.get("line") or "").strip(); n = len(parse_script(f"[{FMT.SHORT_VOICE}] {line}")) if line else 0
@@ -350,6 +341,104 @@ def plan(sc, tl, fmt):
         a, b = spans[i - 1][1], spans[i][0]
         if 0 <= a < len(units) and 0 <= b < len(units): edges.append(round((float(units[a]["end"]) + float(units[b]["start"])) / 2, 2))
         else: edges.append(round(total * i / max(1, len(beats)), 2))
+    return edges
+
+
+# ------------------------------------------------------------------ FORM E: the plan of a counted event - whole clips, one place, one counter
+COUNT_STEP_S = 0.2               # the counter is drawn again this often
+
+def event_plan(sc, tl, fmt):
+    """FORM E: THE PICTURES OF A COUNTED EVENT, planned by code from the script and the REAL timeline: every scene is ONE whole bought clip of the
+    cell's kind, played at most STRETCH_MAX slower - the first scene two (its row's open_pics: the event, then seen closer), a scene longer than one
+    clip may cover two as well; the last seconds are the first clip played backwards (the loop, free). No view is cut out of a clip, nothing is a
+    still moved by code, and the month's share never thins it: the money door asks at the plan's own price, the Short is made whole or not at all.
+    Every shot carries the one place, that nobody is on screen, and what went on in the scene before (looks.words, looks.clip_words)."""
+    from whatifs import looks as LK
+    from whatifs.org import shortseat as SEAT
+    f = FMT.SHORTS[fmt]; ev = FMT.event(fmt); units = tl.get("units") or []; beats = beats_of(sc)
+    total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2); edges = _edges(beats, units, total)
+    kind_s = LK.clip_s(); cover = kind_s * SEAT.STRETCH_MAX
+    loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), kind_s, total)), 2)
+    shots, was = [], ""
+    for bi, a in enumerate(edges):
+        e = edges[bi + 1] if bi + 1 < len(edges) else loop_at; L = e - a
+        if L < 0.05: continue
+        b = beats[bi]; doing = LK.move_of(b)
+        n = max(math.ceil(L / cover - 1e-6), min(ev["open_pics"], int(L / OPEN_SHOT_MIN_S)) if not bi else 1)
+        for q in range(n):
+            s = {"i": len(shots), "beat": bi, "scene": bi, "src": "picture", "start": round(a + L * q / n, 2), "end": round(a + L * (q + 1) / n, 2) if q + 1 < n else round(e, 2),
+                 "picture": scene_picture(sc, b) + (MORE_SHOTS[min(q, len(MORE_SHOTS) - 1)] if q else ""), "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True,
+                 "view": "close", "label": str(b.get("label") or "").strip() if bi else "", "role": str(b.get("role") or "").strip().lower(), "figure": False, "nobody": True,
+                 "place": " ".join(str((sc or {}).get("place") or "").split()), "type": "kling", "buy": kind_s}
+            if doing and q < 2: s["doing"] = doing      # as form D: a detail or a far view may not hold what moves
+            if was and not q: s["before"] = was
+            s["slow"] = round(max(1.0, (s["end"] - s["start"]) / kind_s), 4); shots.append(s)
+        was = doing or was
+    if shots:
+        z = shots[-1]; ln = total - z["end"]
+        shots.append(dict({k: z[k] for k in ("beat", "scene", "label", "role", "place")}, i=len(shots), type="kling", src="loop", loop=True, start=z["end"], end=total, picture=shots[0]["picture"], said="",
+                          frame="wide", body=False, sight=True, figure=False, nobody=True, buy=0, slow=round(max(1.0, ln / max(0.1, min(ln, kind_s))), 4)))
+    scenes = [{"start": a, "end": edges[i + 1] if i + 1 < len(edges) else loop_at, "label": str(beats[i].get("label") or "").strip() if i else "", "role": str(beats[i].get("role") or "").strip().lower()} for i, a in enumerate(edges)]
+    runs = counter(sc)[0]; count = [{"start": s["start"], "end": s["end"], "from": r["from"], "to": r["to"]} for s, r in zip(scenes, runs)]
+    if count: count[-1]["end"] = total                              # it runs on over the loop, to the last frame
+    upto = S("SHORT_OPEN_S", float); early = sum(1 for s in shots[:-1] if s["start"] < upto - 1e-6)
+    return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": total, "counter": count,
+            "sounds": moments(shots, fmt, total, (sc or {}).get("subject")), "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)},
+            "promise": {"text": " ".join(str((sc or {}).get("title") or "").split()), "at": 0.0}, "verdict": "",      # the question on top IS the title, whole, from the first frame to the last
+            "open": {"clips": early, "pictures": early, "target": OPEN_TARGET, "all": len(shots) - 1 if shots else 0}}      # P1's record; and shorts2.make's rule: a picture of the opening nobody could read is never moved as a still
+
+
+def counter_steps(pl):
+    """FORM E: the counter as it is drawn: [(start, end, words before, number, words after)], a new one every COUNT_STEP_S from the first frame to the
+    last. The number moves evenly inside its scene and a run ends on its own last reading (0:00). A run too slow to be seen moving in whole numbers
+    (six hours in fifteen seconds) shows a decimal, two at most: something changes every half second. A clock stays a clock."""
+    out, c, runs = [], (pl or {}).get("counter") or [], []
+    for x in c:
+        if runs and _same_count(runs[-1][-1]["from"], x["from"]): runs[-1].append(x)
+        else: runs.append([x])
+    for r in runs:
+        rate = abs(r[-1]["to"]["value"] - r[0]["from"]["value"]) / max(0.1, float(r[-1]["end"]) - float(r[0]["start"])); d = max(max(x["from"]["digits"], x["to"]["digits"]) for x in r)
+        while r[0]["from"]["parts"] == 1 and rate > 0 and d < 2 and rate * 0.5 < 10 ** -d: d += 1
+        for x in r: x_ = dict(x["from"], digits=d); out.append((x, x_))
+    c, out = [dict(x, **{"from": x_}) for x, x_ in out], []
+    for k, x in enumerate(c):
+        a, e, r0, r1 = float(x["start"]), float(x["end"]), x["from"], x["to"]; n = max(1, math.ceil((e - a) / COUNT_STEP_S - 1e-6))
+        last = k + 1 == len(c) or not _same_count(r0, c[k + 1]["from"])
+        for j in range(n):
+            number = shown(r1, r1["value"]) if last and j + 1 == n else shown(r0, r0["value"] + (r1["value"] - r0["value"]) * j / n)      # a run ends on its own last reading, as the writer wrote it
+            out.append((round(a + (e - a) * j / n, 3), round(a + (e - a) * (j + 1) / n, 3), r0["before"], number, r0["after"]))
+    return out
+
+
+def event_report(pl, fmt):
+    """FORM E: what its plan must hold, before any money ([] = all of it, or another form): every shot a whole moving clip played at most STRETCH_MAX
+    slower, the first scene in two pictures, and the counter on the screen from the first frame to the last without a hole."""
+    from whatifs.org import shortseat as SEAT
+    ev = FMT.event(fmt)
+    if not ev: return []
+    told = [s for s in (pl or {}).get("shots") or [] if s.get("src") != "loop"]; c = (pl or {}).get("counter") or []; end = float((pl or {}).get("seconds") or 0); p = []
+    p += [f"the shot at {float(s['start']):g} s is not a whole moving clip" for s in told if s.get("type") != "kling" or s.get("src") != "picture"][:3]
+    slow = max((float(s.get("slow") or 1.0) for s in told), default=1.0)
+    if slow > SEAT.STRETCH_MAX + 1e-3: p.append(f"a clip is played {(slow - 1) * 100:.0f}% slower than it was made (never more than {(SEAT.STRETCH_MAX - 1) * 100:.0f}%)")
+    if sum(1 for s in told if s.get("beat") == 0) < ev["open_pics"]: p.append(f"the first scene has fewer than {ev['open_pics']} pictures")
+    edges = [0.0] + [float(x["end"]) for x in c]; hole = next((a for a, x in zip(edges, c) if abs(float(x["start"]) - a) > 0.02), None)
+    if not c or hole is not None or abs(edges[-1] - end) > 0.02: p.append(f"the counter is not on the screen {'at all' if not c else f'from {edges[-1] if hole is None else hole:g} s'} (it runs from the first frame to the last)")
+    return p
+
+
+def plan(sc, tl, fmt):
+    """THE PICTURES OF A SCENES SHORT, by code from the script and the REAL voice timeline (no model, nothing paid): one picture a scene, a scene
+    from the middle of the pause before its first sentence to the middle of the pause after its last (the first from 0.0); the first scene a paid
+    clip of the hero model, then more paid clips spread over the scenes while their seconds fit SHORT_CLIP_S_MAX (the same clip seconds as a
+    Short of S1), every other scene a made picture moved by the camera library; the loop is the first clip played backwards for at most SHORT_LOOP_S.
+    P1 (22 Dec 2026, SHORT_MOTION_ON): in form D EVERY row that starts before SHORT_OPEN_S is a paid clip (opening: a long scene there becomes two
+    pictures), whatever the budget - the money door asks again at the plan's own price - and the clips the share still pays are spread after them."""
+    if FMT.event(fmt): return event_plan(sc, tl, fmt)      # FORM E: whole clips, one place, one counter
+    from whatifs import clips as CL, governor as G, looks as LK
+    from whatifs.org import shortseat as SEAT
+    f = FMT.SHORTS[fmt]; units = tl.get("units") or []; beats = beats_of(sc)
+    total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
+    edges = _edges(beats, units, total)
     kind_s = LK.clip_s() if fmt == "D" else 0.0      # STAGE 1 D6: a form-D clip is its KIND's own seconds (cell SHORT_CLIP_KIND), never the clip market's
     back = kind_s or (float(CL.buy(min(edges[1] if len(edges) > 1 else total, SEAT.clip_max()))[1]) if CL.hero() else SEAT.CLIP_S)
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
@@ -886,6 +975,54 @@ def header(s, W, H, m, room, ms=0):
     return kept, ((ms, at(top + max(2, ms // 16) - tp * ms), top, top + mh(ms) + 0.01) if ms else None)
 
 
+EVENT_LEAST_FS = 0.034           # FORM E: the counter's own words are never set smaller than this share of the height (the kept line's least size): then they get a line of their own
+
+EVENT_GAP = 0.008                # FORM E: the gap between the question, the counter and the headline, a share of the height
+
+def _lined(text, size, most, avail, W, H, m):
+    """FORM E: (lines, size) - `text` on at most `most` lines at the largest size up to `size` they hold; of equals the fewest lines, the widest one shortest."""
+    import itertools
+    ws = text.split() or [text]; best = None
+    for n in range(1, min(most, len(ws)) + 1):
+        for cut in itertools.combinations(range(1, len(ws)), n - 1):
+            b = (0,) + cut + (len(ws),); ls = [" ".join(ws[b[j]:b[j + 1]]) for j in range(n)]; key = (min(_fit(x, size, avail, W, H, m) for x in ls), -n, -max(map(len, ls)))
+            if best is None or key > best[0]: best = (key, ls)
+    return best[1], best[0][0]
+
+def event_words(pl, W, H, m, sz):
+    """FORM E: the words above the picture, all film, one under the other in the band that carries words (TYPE_TOP, EVENT_GAP between two blocks): the QUESTION in at most two lines at
+    the kept line's size; the COUNTER, its number at the size of a label with its words beside it (over it when one line cannot hold both), its left
+    edge fixed so that nothing but the number moves; and the scene's HEADLINE under it, as large as the room left holds in one or two lines. Returns
+    (dialogue lines, {question_band, counter_band, label_band, mark_none}): the bands as shares of the height, for the record."""
+    avail, x, gap, floor = avail_of(W), W // 2, EVENT_GAP * H, TYPE_TOP[1] * H; ev, total = [], float(pl["seconds"]); hi, lo = int(H * TITLE_FS), int(H * EVENT_LEAST_FS)
+    edge = lambda s: max(3, int(s) // 9); band = lambda a, b: [round(a / H, 4), round(b / H, 4)]; tag = lambda s: "{\\fs%d\\bord%d}" % (s, edge(s)); wide = lambda t, s: _width(t, s, W, H, m) if t.strip() else 0.0
+    def say(a, e, style, at, text, an=8, px=x): ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},{style},,0,0,0,,{{\\an{an}\\pos({px},{at})}}{text}")
+    top = TITLE_Y * H; ls, s = _lined(_clean((pl.get("promise") or {}).get("text")).upper(), hi, TOP_LINES, avail, W, H, m); blk, low = _block(ls, s, top + edge(s), H, m); q = band(top, low)
+    for y, ln in blk: say(0, total + 1.0, "Top", y, tag(s) + ln)
+    runs = {}                                                     # the steps of each run of the same words: one left edge a run
+    for a, e, b, n, c in counter_steps(pl): runs.setdefault((_clean(b).strip().upper(), _clean(c).strip().upper()), []).append((a, e, n))
+    top, big, end = low + gap, sz["Label"], low
+    for (b, c), st in runs.items():
+        num = max(wide(n, big) for _a, _e, n in st); s = hi
+        while s > lo and wide(b + " ", s) + num + wide(" " + c, s) > avail: s -= 1
+        beside = not b or wide(b + " ", s) + num + wide(" " + c, s) <= avail; y0 = top
+        if not beside:                                            # its words on a line of their own over the number
+            s = _fit(b, hi, avail, W, H, m); blk, over = _block([b], s, top + edge(s), H, m); say(st[0][0], st[-1][1], "Count", blk[0][0], tag(s) + b); y0 = over + gap
+        w = (wide(b + " ", s) if beside else 0.0) + num + wide(" " + c, s); blk, low = _block([""], big, y0 + edge(big), H, m); end = max(end, low)
+        for a, e, n in st: say(a, e, "Count", blk[0][0], (tag(s) + b + " " if b and beside else "") + tag(big) + n + (tag(s) + " " + c if c else ""), 7, int((W - w) / 2) + edge(big))
+    cnt = band(top, end); top = end + gap; end = top
+    for i, sc_ in enumerate(pl.get("scenes") or []):
+        text = _clean(sc_.get("label")).upper(); best = None
+        for n in (1, 2) if text else ():                          # one line or two, whichever stands larger in the room that is left
+            ls, s = _lined(text, big, n, avail, W, H, m)
+            while s > 1 and _block(ls, s, top + edge(s), H, m)[1] > floor: s -= 1
+            if best is None or s > best[1]: best = (ls, s)
+        if not best: continue
+        blk, low = _block(best[0], best[1], top + edge(best[1]), H, m); end = max(end, low)
+        for y, ln in blk: say(sc_["start"], total if i + 1 == len(pl["scenes"]) else sc_["end"], "Label", y, tag(best[1]) + ln)
+    return ev, {"question_band": q, "counter_band": cnt, "label_band": band(top, end), "mark_none": "the question and the counter stand in its place all film"}
+
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -906,7 +1043,9 @@ def ass(tl, path, pl, W, H):
     def edge(s): return max(3, int(s) // 9)
     ev = []; top_s = float(pl.get("top_s") or 3.0); scenes = pl.get("scenes") or []; loop_at = float(pl.get("loop_at") or pl.get("seconds") or 0)
     low = last = 0                                             # the lowest row the words above B's bar reach; the last scene's label ends on
-    pr = _clean((pl.get("promise") or {}).get("text")).upper()
+    live = event_words(pl, W, H, m, sz) if pl.get("counter") else None      # FORM E: the question, the counter and the headline, in its own places
+    if live: ev += live[0]
+    pr = "" if live else _clean((pl.get("promise") or {}).get("text")).upper()
     if pr:                                                     # JOIN5: the promise in pages of at most TOP_LINES lines, each page its share of the first seconds by its letters
         lines, s = _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
         pages = [lines[i:i + TOP_LINES] for i in range(0, len(lines), TOP_LINES)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
@@ -919,7 +1058,7 @@ def ass(tl, path, pl, W, H):
         k = int(100 * peak)
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
         return "{\\fscx%d\\fscy%d\\t(0,%d,\\fscx100\\fscy100)}" % (k, k, ms) if k > 100 else ""
-    for k, sc_ in enumerate(scenes):
+    for k, sc_ in enumerate([] if live else scenes):
         if k and _clean(sc_.get("label")).upper() == _clean(scenes[k - 1].get("label")).upper(): continue      # PART B C: a stage's label stays up once, it pops when it changes
         j = k
         while j + 1 < len(scenes) and _clean(scenes[j + 1].get("label")).upper() == _clean(sc_.get("label")).upper(): j += 1
@@ -963,7 +1102,7 @@ def ass(tl, path, pl, W, H):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
-    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) else ""      # line's place (its words gone by then), above the labels - never over any other words
+    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) and not live else ""      # line's place (its words gone by then), above the labels - never over any other words
     spans = mark_spans(loop_at) if name and scenes else []
     ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m) if spans else 0
     hd, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line
@@ -1002,6 +1141,7 @@ def ass(tl, path, pl, W, H):
             + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, cap_mv)
             + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
             + style % ("Label", FONT, lab, "&H00FFFFFF", edge(lab), 3, 8, int(H * 0.07))
+            + (style % ("Count", FONT, lab, "&H00FFFFFF", edge(lab), 3, 8, int(H * 0.07)) if live else "")
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
@@ -1009,7 +1149,7 @@ def ass(tl, path, pl, W, H):
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty, **(live[1] if live else {}))      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -1321,7 +1461,8 @@ def scenes_report(path, pl, fmt):
     if extra: p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (" + ", ".join(f"an unplanned jump at {c:g} s inside scene {k}" for c, k in extra) + ")")
     elif found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
     if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
-    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN, "missing": miss, "extra": extra}
+    if FMT.event(fmt): p = [f"an unplanned jump at {c:g} s inside scene {k}" for c, k in extra]      # FORM E: one place in one light, two of its five model films have no cut at all - a planned change nobody can see is said (unseen), never held
+    return {"unseen": len(miss), "found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN, "missing": miss, "extra": extra}
 
 
 def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2))) if len(x) else 1e-6)), 1)
