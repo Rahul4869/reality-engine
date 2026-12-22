@@ -114,7 +114,7 @@ def test_run_draws_the_format_first_and_hands_it_to_the_topic_pick(monkeypatch):
     monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(): "B")
     monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: got.append(fmt))
     r = SH.run(force=True, publish=False, now=core.now_utc())
-    assert r == {"ok": False, "skipped": "no topic"} and got == ["B"], (r, got)
+    assert (r["ok"], r["skipped"]) == (False, "no topic") and got == ["B"], (r, got)      # FOREVER 5: the answer also says why
 
 
 def test_the_topic_fits_the_format_by_its_bench_family_else_the_top_premise_is_kept_and_said(monkeypatch):

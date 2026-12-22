@@ -303,15 +303,17 @@ def _bench_make(want, episode, asker=None, comments=True, claude_only=False):
                                                                   "combined": c.get("combined", "")})
     return cands, keep
 
-def refill_bench(force=False, episode=None):
+def refill_bench(force=False, episode=None, least=0):
     """Daily learning job: when READY bench premises fall below PREMISE_BENCH_MIN, generate new ones with EXTRA EFFORT (PREMISE_BENCH_EFFORT), score
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
-    for every remaining video plus the refill. Never raises. Returns the number of premises added."""
+    for every remaining video plus the refill. Never raises. Returns the number of premises added. FOREVER 5: `least` = at least so many are asked for,
+    however many READY rows stand (a Short found none of them usable: shorts2.refill_once, which asked its own money door)."""
     if not S("PREMISE_BENCH_ON", bool): return 0
     have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     cold = not force and len(have) >= S("PREMISE_BENCH_MIN", int) and _cold_owed(have)      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits
     if cold: want = max(want, COLD_REFILL_N)
     if not force and not cold and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
+    want = max(want, least)
     if want <= 0: return 0
     from whatifs.manage import paused
     if paused():                                            # JOINB J2 (the desk's ruling): nothing is paid while the channel is paused - the refill is owed to the
