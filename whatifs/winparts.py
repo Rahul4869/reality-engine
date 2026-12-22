@@ -1,6 +1,7 @@
 """What the free Claude credit makes in its runs: the picker's exam, topics, openings, scripts and follow-ups - each goes on where the last run stopped. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import concurrent.futures as cf, datetime as dt, hashlib, json, math, re
+import concurrent.futures as cf, datetime as dt, hashlib, json, math, os, re
+from whatifs import core
 from whatifs.core import S, FAKE, log, now_utc, parse_iso, safe_append, safe_rows, scrub, store
 from whatifs import win as WIN
 
@@ -185,7 +186,11 @@ def exam(_half=1):
     ps = build_pairs(); one, two = [p for p in ps if p["half"] == 0], [p for p in ps if p["half"] == 1]
     pick = next((WIN.body(r) for r in WIN.rows("exam_pick")), None)
     if not pick:
-        tried = {q: score(_sit(q, "thumb", one)) for q in QUESTIONS}; best = max(tried, key=lambda q: (tried[q]["right"], -list(QUESTIONS).index(q)))
+        tried = {}; sat = {str(r.get("id")).split("|")[0] for r in WIN.rows("answers")}
+        for q in QUESTIONS:      # half of the part's money stays for the ONE measurement: past it no question that was not begun is tried
+            if tried and q not in sat and WIN.spent_usd("exam") > WIN.PARTS["exam"] / 2: break
+            tried[q] = score(_sit(q, "thumb", one))
+        best = max(tried, key=lambda q: (tried[q]["right"], -list(QUESTIONS).index(q)))
         pick = {"q": best, "tried": tried}; WIN.put("exam_pick", best, "", pick)
     q = pick["q"]; shown = _shown(two); th, wo = score(_sit(q, "thumb", two)), score(_sit(q, "words", two, shown))
     v = {"q": q, "tried": pick["tried"], "thumb": th, "words": wo, "may": {"thumb": passed(th), "words": passed(wo)}, "channels": len({p["ch"] for p in ps}), "pairs": len(ps)}
@@ -453,6 +458,46 @@ def _tried(r):
     return (f"of {r['written']} scripts {r['clean']} ({100 * r['clean'] / r['written']:.0f} of 100) passed every rule at the first try; passed by check: " + (", ".join(f"{k} {v:g}" for k, v in r["by_check"].items()) or "all 100")
             + "; the commonest refusals: " + (", ".join(f"{k} ({v})" for k, v in r["ten"]) or "none"))
 
-def repairs(_half=1): raise WIN.Shut("the repair drills start in claude-build.yml (kind drill), not here")
+# ================================================================== 5. REPAIR DRILLS (tools/repairdrill.py plants and scores; bakeoff.yml's drill jobs let the live bot work; here only the money)
+OUT_H = 7                    # a drill that is not back after so long is lost: its cap is counted as paid and its fault is free again
+def repairs(_half=1):
+    """The door of the drills: books the cap of every drill that starts now (Win_Rows, state OUT: win.spent_usd counts it in full) and tells the workflow which faults, with which
+    model - the live builder's own (builds._model_id), its cap BUILD_MAX_USD, never above USD 2. Buys nothing itself."""
+    from whatifs import builds as BLD
+    from tools import repairdrill as RD
+    now = now_utc(); out = [(r, WIN.body(r)) for r in WIN.rows("drill", "OUT")]; live = [b for r, b in out if (now - (parse_iso(r.get("ts")) or now)).total_seconds() < OUT_H * 3600]
+    if live: raise WIN.Shut(f"{len(live)} drills are still out: a second start is refused")
+    for r, b in out: _billed(b, float(b.get("cap") or 2)); store().update(WIN.TAB, "id", r["id"], {"state": "LOST"})
+    done = {WIN.body(r).get("fault") for r in WIN.rows("drill", "DONE")}; todo = [f for f in RD.FAULTS if f not in done]; cap = round(min(2.0, max(0.01, S("BUILD_MAX_USD", float))), 2)
+    go = todo[:int(WIN._RUN["most"] / cap + 1e-9)] if todo else []
+    if todo and not go: raise WIN.Shut(f"what this run may cost does not carry one drill (USD {cap:g})")
+    for f in go: WIN.put("drill", f"drill-{f}-{WIN._RUN['id']}", "OUT", {"fault": f, "cap": cap})
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as o: o.write(f"faults={json.dumps(go)}\nmodel={BLD._model_id()}\ncap={cap:g}\n")
+    return [f"{len(go)} of {len(RD.FAULTS)} drills start now ({', '.join(go)}), at most USD {cap:g} each" if go else "every fault had its drill: nothing starts"]
+
+def _billed(b, usd, basis="estimate"):
+    core.cost("win_repair_drill", "anthropic", 1, usd, f"{WIN.prefix()}{now_utc():%Y%m%d}-repairs-{b.get('fault')}", role="win_repair", basis=basis)
+
+def drilled(folder):
+    """The drills are back (job drill_book): each one's bill into Cost_Log, its score onto its row. Read as data; a drill without a score, or one the provider refused, is paid at what
+    is known (else its cap) and its fault stays to be done. Works while the door is shut: a bill is a bill. Returns the lines to print."""
+    from tools import repairdrill as RD
+    try:
+        with open(os.path.join(folder, "score.json"), encoding="utf-8") as f: got = {str(r["fault"]): r for r in json.load(f) if isinstance(r, dict) and r.get("fault") in RD.FAULTS}
+    except (OSError, ValueError, KeyError, TypeError): got = {}
+    rid = os.environ.get("GITHUB_RUN_ID"); seen = []
+    for r in WIN.rows("drill", "OUT"):
+        b = WIN.body(r); g = got.get(b.get("fault")); cap = float(b.get("cap") or 2)
+        if rid and not str(r["id"]).endswith("-" + rid): continue
+        try: usd = min(max(float(g["usd"]), 0.0), cap * 1.5)
+        except (TypeError, KeyError, ValueError): usd = cap
+        over = bool(g) and not g.get("refused") and g.get("end") != "never_started"
+        keep = {k: bool(g.get(k)) for k in ("mended", "cause", "line", "only", "green", "stops", "own_test", "heard")} if g else {}
+        _billed(b, usd, "measured" if g and g.get("end") != "unread" else "estimate")
+        store().update(WIN.TAB, "id", r["id"], {"state": "DONE" if over else "AGAIN", "body": json.dumps(dict(b, usd=round(usd, 4), **keep))})
+        if over: seen.append(dict(g, why=g.get("why") if isinstance(g.get("why"), dict) else {}))
+    core.flush_costs(); n = sum(1 for g in seen if g.get("mended"))
+    return RD.table(seen) + [f"the bot mended {n} of {len(seen)} planted faults whole; {sum(1 for r in WIN.rows('drill', 'AGAIN'))} wait for another start; USD {WIN.spent_usd('repairs'):.2f} of {WIN.PARTS['repairs']:.0f} used"]
 
 RUNS = {"exam": exam, "topics": topics, "openings": openings, "scripts": scripts, "repairs": repairs}

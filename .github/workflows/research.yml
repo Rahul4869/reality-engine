@@ -34,14 +34,14 @@ jobs:
       group: win-credit           # one at a time; a second start waits here, and is refused by the door (WIN_LEASE) wherever else it is made
       cancel-in-progress: false
     timeout-minutes: 350          # what is made is kept row by row: a run cut off here goes on with the next start
-    env:                          # no key for pictures, voices, clips, uploads, mail or WhatsApp: this job can buy and send nothing of the kind
+    env:                          # no key for pictures, voices, clips, uploads, mail or WhatsApp: this job can buy and send nothing of the kind (Google's is asked only while WIN_GOOGLE_INR_MOST is above 0)
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
       G_REFRESH: ${{ secrets.G_REFRESH }}
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
       ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
-      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}          # asked only while WIN_GOOGLE_INR_MOST is above 0
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

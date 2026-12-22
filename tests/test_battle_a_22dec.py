@@ -209,7 +209,7 @@ from whatifs import machine_time as MT, models as MDL, allin as AI, notify as NT
 
 @pytest.fixture
 def github(monkeypatch, setting):
-    monkeypatch.setenv("GITHUB_ACTIONS", "true"); monkeypatch.setattr(MT.os, "cpu_count", lambda: 2)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true"); monkeypatch.setattr(MT.os, "cpu_count", lambda: 2); monkeypatch.setattr(MT, "_VIS", [])      # a test before this one may have read the visibility for its run
     return lambda vis: setting("REPO_VISIBILITY", vis)
 
 def test_a_wait_is_as_long_as_it_pays_and_free_code_waits_as_before(github, monkeypatch):

@@ -16,7 +16,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/org/palace.py", "whatifs/org/schemas.py", "whatifs/org/memos.py", "whatifs/org/registry.py", "whatifs/org/runner.py", "whatifs/org/wraps.py",
              "whatifs/org/levers.py", "whatifs/org/execute.py", "whatifs/builds.py", "whatifs/org/rnd.py", "whatifs/org/board.py", "whatifs/org/council.py", "whatifs/org/cite.py", "whatifs/org/canon.py", "whatifs/org/audience.py", "whatifs/org/inside.py", "whatifs/path.py", "whatifs/org/layman.py", "whatifs/org/floor.py", "whatifs/org/verdicts.py", "whatifs/maker.py", "whatifs/story.py", "whatifs/formats.py", "whatifs/org/shortseat.py", "whatifs/shorts2.py",
              "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py",      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
-             "whatifs/machine_time.py", "tools/tree_seen.py", "whatifs/win.py", "whatifs/winparts.py",      # BATTLE B0: the credit's door and its stops; PR10 R2: the machine-time count and the tested-tree proof
+             "whatifs/machine_time.py", "tools/tree_seen.py", "whatifs/win.py", "whatifs/winparts.py", "tools/repairdrill.py", "tools/repairdrill.sh",      # BATTLE B0: the credit's door and its stops; PR10 R2: the machine-time count and the tested-tree proof
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
@@ -131,6 +131,18 @@ def _red_before():
         return [x.get("conclusion") for x in json.loads(out or "[]")] == ["failure", "failure"]
     except Exception: return False
 
+def file_at_fault(err):
+    """The file of ours a traceback ends in, as it stands in the repository ('' = none is named). The one rule of the live bot and of its drills (tools/repairdrill.py)."""
+    files = re.findall(r'File "([^"]*?/(?:whatifs|tools)/[^"]+\.py)"', err)
+    if not files: return ""
+    rel = files[-1].split("/repo/")[-1] if "/repo/" in files[-1] else re.sub(r"^.*?/((?:whatifs|tools)/.*)$", r"\1", files[-1])
+    return os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
+
+def order(err, rel, sig):
+    """The builder's order for a failed run, word for word (the drills send the same)."""
+    return (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
+            f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
+
 def main():
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
     from whatifs.core import scrub, machine_fault
@@ -148,12 +160,10 @@ def main():
         print("this exact error was already attempted - skipping to avoid loops"); return 0
     if _recent_repairs() >= cap:
         main_failed(f"the week's {cap} repairs are used, so a new fault waits until the week has a place again", key="cap"); print(f"repair cap reached ({cap}/week) - skipping; he is told once a week"); return 0
-    files = re.findall(r'File "([^"]*?/(?:whatifs|tools)/[^"]+\.py)"', err)
-    if not files:
+    rel = file_at_fault(err)
+    if not rel:
         if _red_before(): main_failed("this job stopped twice in a row before the pipeline's own code ran, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
         print("no repo file in traceback"); return 0
-    rel = files[-1].split("/repo/")[-1] if "/repo/" in files[-1] else re.sub(r"^.*?/((?:whatifs|tools)/.*)$", r"\1", files[-1])
-    rel = os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
     held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
@@ -168,8 +178,7 @@ def main():
         return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
         from whatifs.builds import request_build
-        spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
-                f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
+        spec = order(err, rel, sig)
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
             log(ATTEMPT + sig + " " + rel); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice

@@ -143,7 +143,7 @@ def judges(js, episode):
     from whatifs import models as M
     return tuple(j for j in js if M.starts_on_claude(M.route(j[0])[0])) or js[-1:]
 
-# ------------------------------------------------------------------ a run, started by hand (whatifs/cli.py win; .github/workflows/research.yml)
+# ------------------------------------------------------------------ a run, started by hand (whatifs/cli.py win; .github/workflows/research.yml; the drills: bakeoff.yml)
 def run(part, usd=None, usd_all=None, pause_ok=False, half=1):
     """One run of one part: it goes on where the last one stopped. Prints counts and money, never a title, a premise or a line (the logs are public). Returns the exit code."""
     from whatifs import models as M, winparts as WP
@@ -151,10 +151,10 @@ def run(part, usd=None, usd_all=None, pause_ok=False, half=1):
     if part == "status": print("WIN: " + status(pause_ok)); return 0
     try: r = open_run(part, usd, pause_ok)
     except Shut as e: print(f"WIN {part}: refused - {scrub(str(e))}"); return 3
-    print(f"WIN {part}: open, at most USD {r['most']:.2f} in this run"); said, code = [], 0; none = unjudged()
+    print(f"WIN {part}: open, at most USD {r['most']:.2f} in this run"); said, code = [], 0; none = "" if part == "repairs" else unjudged()
     try: said = WP.RUNS[part](half) or []
     except (Shut, M.LaneClosed) as e:
-        said = [f"stopped: {scrub(_RUN.get('stop') or str(e))}. What was made is kept; the next start goes on from it"]; code = 0 if _RUN.get("stop") or isinstance(e, Shut) else 1
+        said = [f"stopped: {scrub(_RUN.get('stop') or str(e))}. What was made is kept; the next start goes on from it"]; code = 0 if _RUN.get("stop") or (isinstance(e, Shut) and part != "repairs") else 3 if isinstance(e, Shut) else 1      # a second start of the drills is refused, not ended
     except Exception as e: log(f"win {part}: {type(e).__name__}: {scrub(str(e))[:300]}", "ERROR", eid(part)); said = [f"it broke off ({type(e).__name__}; the words are in the Run_Log). What was made is kept"]; code = 1
     finally: out = close_run(); flush_log()
     for x in said + ([none] if none else []): print(f"WIN {part}: {x}")

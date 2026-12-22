@@ -334,6 +334,7 @@ def test_t9_the_tick_writes_how_many_inputs_are_kept(monkeypatch, tmp_path):
     from whatifs import cli, manage, dash as DS
     out = tmp_path / "out.txt"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); monkeypatch.setenv("WI_CRASH_FILE", str(tmp_path / "crash.txt"))
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "tick"]); monkeypatch.setattr(manage, "tick", lambda: {"action": "idle"})
+    core.set_setting("TICK_LIGHT_ON", "FALSE")      # BATTLE A1: four ticks in a row here, each a full one (at some hours of the day the second would rightly be a short one: tests/test_battle_a_22dec.py)
     for kv, want in ((_KV(), "0"), (_KV(["inbox:a1", "inbox:wa:m2", "other"]), "2"), (_KV(boom=True), "?"), (None, "?")):
         monkeypatch.setattr(DS, "_kv", lambda kv=kv: kv); out.write_text("", encoding="utf-8"); cli.main()
         assert out.read_text(encoding="utf-8").splitlines() == ["action=idle", "slot=", "episode=", f"inbox={want}"], (want, out.read_text(encoding="utf-8"))

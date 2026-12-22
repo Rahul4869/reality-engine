@@ -155,6 +155,10 @@ def test_the_bar_is_sixty_of_a_hundred_and_clear_of_chance():
     assert WP.score(a(70, 50, 30))["right"] == round(95 / 150, 4) and not WP.passed(WP.score(a(20, 5, 5)))      # 75 of 100 of thirty pairs is no exam of 150
     s = WP.score(a(75, 0, 75)); assert s["right"] == 0.5 and 0.4 < s["p"] < 0.6
 
+def test_half_of_the_exams_money_stays_for_its_one_measurement(credit, known, capsys):
+    known(0.9); _paid(WIN.prefix() + "20261222-exam-a", 13); assert WIN.run("exam", 25) == 0      # past half of the part: the first question alone is tried, and it is measured
+    v = WP.verdict(); assert list(v["tried"]) == ["views"] and v["thumb"]["n"] == 150 and v["words"]["n"] == 150, v
+
 def test_a_cut_exam_goes_on_where_it_stopped(credit, known, monkeypatch, capsys):
     known(0.6); n = [0]; real = FK._fake_win
     def reply(k, p):

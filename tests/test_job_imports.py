@@ -26,7 +26,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
              ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
-             ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("research.yml", "win"): ["win_openings", "win_scripts"],      # BATTLE B: the credit's work asks and says why it does not start
+             ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("research.yml", "win"): ["win_openings", "win_scripts"], ("bakeoff.yml", "drill_door"): ["win_repairs"], ("bakeoff.yml", "drill_book"): ["win_repairs", "win_drilled"],      # BATTLE B: the credit's work asks and says why it does not start
              ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
@@ -36,11 +36,15 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
 NOT_RUN = {("checks.yml", "touched_first"): "it runs unit tests under this line: every test it runs is its proof",
            ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
+           ("bakeoff.yml", "drill"): "the live builder's own step under the live builder's own list (tests/test_battle_drills_22dec.py holds them equal); what runs there runs in the tests named next",
+           ("bakeoff.yml", "drill_score"): "tools/repairdrill.py runs our tests in a copy of the tree, every command a process of its own: tests/test_battle_drills_22dec.py runs it whole",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
+if not os.path.exists(os.path.join(ROOT, "tools", "repairdrill.py")):      # a repair drill's own tree: the scorer is taken off it before the builder sees it, so its two jobs have nothing to run there
+    for _j in ("drill_door", "drill_book"): NOT_RUN[("bakeoff.yml", _j)] = "no scorer in a drill's tree: " + str(SCENARIOS.pop(("bakeoff.yml", _j)))
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"], "learn": ["learn"], "win_openings": ["win", "openings", "--usd", "5"], "win_scripts": ["win", "scripts", "--usd", "5"]}
+           "wa_templates": ["wa_templates"], "learn": ["learn"], "win_openings": ["win", "openings", "--usd", "5"], "win_scripts": ["win", "scripts", "--usd", "5"], "win_repairs": ["win", "repairs", "--usd", "4"], "win_drilled": ["win", "drilled", "no-score-here"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -220,7 +224,7 @@ for scenario in SCEN:
             results[-1]["action"] = {"gate": lambda: str(os.path.exists(os.path.join(d, "out", "gate.json"))), "send": lambda: str(len(os.listdir(os.path.join(os.environ["WI_WORK"], "_drive")))),
                                      "book": lambda: str(len([r for r in st.rows("Cost_Log") if r.get("episode_id") == "SMP1001"]))}[JOB]()
     else:
-        if scenario == "win_openings":                            # BATTLE B: the line open, the stops set, one topic waiting - an opening and its scripts are really written under this pip line
+        if scenario in ("win_openings", "win_repairs"):                            # BATTLE B: the line open, the stops set, one topic waiting - an opening and its scripts are really written under this pip line
             import datetime as dt
             d = lambda n: (core.now_utc() + dt.timedelta(days=n)).strftime("%Y-%m-%d")
             for k, v in {"STRATEGY_ON": "TRUE", "CREDIT_WIDE_ON": "TRUE", "CREDIT_TRUE_ZERO_OK": "TRUE", "CLAUDE_CREDIT_LINES": json.dumps([{"usd": 196, "from": d(-2), "until": d(9)}]), "WIN_USD_MOST": "165", "PAUSED": "FALSE"}.items(): core.set_setting(k, v)

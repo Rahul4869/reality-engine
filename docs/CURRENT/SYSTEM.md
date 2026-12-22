@@ -286,7 +286,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 ## 7. Jobs (`.github/workflows/`)
 | file | name | schedule (cron, UTC) | other triggers | cli commands |
 |---|---|---|---|---|
-| bakeoff.yml | Model bake-off | - | workflow_dispatch | bakeoff |
+| bakeoff.yml | Model bake-off | - | workflow_dispatch | bakeoff, win |
 | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
 | calibrate.yml | Calibrate the film judge | - | workflow_dispatch | - |
 | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
@@ -650,6 +650,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/plan_guard.py | Plan Guard: runs on every push; RED when code breaks a locked rule (typed model names, flagged words, duplicate definitions, retired concepts in current docs or prompts). |
 | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
+| tools/repairdrill.py | Ten planted faults for the repair bot: plant one, order its mend in the live bot's own words, score the mend by code. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/touched.py | What a change touches first: the tests that speak of its files, in minutes, before the whole suite starts (Checks). |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |

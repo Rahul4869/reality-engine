@@ -234,9 +234,11 @@ def main():
             from whatifs import research as RS92
             from whatifs.org import runner as ORG
             ORG.work("D2", "brief", "", lambda b: RS92.main(), measure=RS92.m_brief)
-        elif cmd == "win":                                               # BATTLE B (research.yml, started by hand): the free Claude credit's work - win <exam|topics|openings|scripts|status> [--usd n] [--all n] [--half 1|2] [--while-paused]
+        elif cmd == "win":                                               # BATTLE B (research.yml, the drills bakeoff.yml; started by hand): the free Claude credit's work - win <exam|topics|openings|scripts|repairs|status> [--usd n] [--all n] [--half 1|2] [--while-paused]
             from whatifs import win as WIN
             a = sys.argv[2:]; val = lambda k: next((a[i + 1] for i, x in enumerate(a[:-1]) if x == k and not a[i + 1].startswith("--")), "")
+            if a[:1] == ["drilled"]:
+                from whatifs import winparts as WP; print("\n".join(WP.drilled(a[1]))); return
             code = WIN.run(a[0] if a else "status", usd=val("--usd") or None, usd_all=val("--all") or None, pause_ok="--while-paused" in a, half=val("--half") or 1)
             if code: sys.exit(code)
         elif cmd == "cutmap":
