@@ -369,14 +369,17 @@ def titles(ids):
     return {str(it.get("id")): str((it.get("snippet") or {}).get("title") or "") for it in r.json().get("items", [])}
 
 def _write(status, marks, pairs, rupees, why=""):
+    from whatifs import models as M
     ev = {"version": version(), "model": _model(), "marks": marks, "pairs": pairs, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
           "proven": "titles", "not_proven": "first sentences: others' first words are never sent or stored", "pass_mark": PASS_MARK}
     if why: ev["why"] = str(why)[:200]
-    row = {"ts": iso(), "episode_id": CALIB_ID, "stage": STAGE, "feature": CALIBRATED, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    row = {"ts": iso(), "episode_id": CALIB_ID, "stage": STAGE, "feature": CALIBRATED + M.proving(), "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
 
 def _tell(row, was_proven):
     """His one line, true at that moment: what the check found and what it changes now."""
+    from whatifs import models as M
+    if M.proving(): return row          # a candidate's proof: the gate in use did not change (reproof)
     ev = _ev(row); m = ev.get("marks") or {}
     if row["status"] == "pass":
         text = (f"The topic gate was checked and passed: it put the hit above its flop in {m.get('pairs')} title pairs (the code rules alone: {m.get('code_pairs')}). "
@@ -442,7 +445,9 @@ if __name__ == "__main__":      # python -m whatifs.topicgate calibrate
     from whatifs.core import flush_costs, flush_log
     signal.signal(signal.SIGTERM, _on_stop); signal.signal(signal.SIGINT, _on_stop)      # a cancel or the step's time limit: the spend and the log are written first
     try:
-        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
+        from whatifs import reproof
+        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate" and not reproof.begin("topic_gate"): print("topic gate: not run")
+        elif len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
             row = calibrate()
             log(f"topic gate: the row's evidence: {row['evidence']}", public="topic gate: the row is in the ledger (its evidence is in the run log)")
             print("topic gate:", row["status"])
