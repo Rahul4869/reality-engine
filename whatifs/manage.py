@@ -897,7 +897,9 @@ def trend_scout():
         from whatifs import craft as CR
         CR.research_techniques()
     except Exception as x: log(f"technique research skipped: {scrub(x)}", "WARN")
-    PB.ensure_seed(); PB.research()                          # v8.7: the proactive, evidence-graded playbook research (never raises, inside the cap)
+    PB.ensure_seed()
+    if _long_lately(): PB.research()                          # v8.7: the proactive, evidence-graded playbook research (never raises, inside the cap)
+    else: log(f"playbook research: not asked - no long video was public in the last {LONG_REST_DAYS} days, and its rules can only be judged on long videos")      # LEARN E
     if crit:
         seen = [x for x in S("GUARDIAN_SEEN").split("|") if x and not x.startswith("untold@")]      # FINISHED BY FABLE (CA3-19, R1-113): the element is no sig
         def sig(x): return hashlib.md5(re.sub(r"[^a-z]", "", (x.get("change", "") + x.get("platform", "")).lower())[:160].encode()).hexdigest()[:10]
@@ -922,6 +924,14 @@ def _scout_items(groups, n=SCOUT_ITEMS):
             if i < len(g) and len(out) < n: out.append(g[i])
         i += 1
     return out
+
+LONG_REST_DAYS = 60
+
+def _long_lately(now=None):
+    """LEARN E: was a long video public in the last LONG_REST_DAYS days? Without one the weekly paid rule research can prove nothing."""
+    from whatifs.dash import PUBLIC_LONG
+    lim = (now or now_utc()) - dt.timedelta(days=LONG_REST_DAYS)
+    return any(str(e.get("status") or "").upper() in PUBLIC_LONG and (parse_iso(e.get("slot_et")) or lim) > lim for e in store().rows("Episodes"))
 
 def _official(src):
     """v8.3: the channel is paused only for a policy change reported by an official YouTube / Google page (a search headline alone could be planted by anyone).
@@ -1023,6 +1033,8 @@ def learn():
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: learn_retire_upgrade(st)                               # LEARN B: a kind of opening is no longer retired on noise (0.3 -> 0.05), once
     except Exception as x: log(f"the retirement line's move skipped: {scrub(x)}", "WARN")
+    try: learn_trends_upgrade(st)                               # LEARN E: the weekly trend scout watches what-if Shorts channels, once
+    except Exception as x: log(f"LEARN E one-time move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1447,6 +1459,18 @@ def learn_retire_upgrade(st):
     done = [r["key"] for r in st.rows("Settings") if r.get("key") == "BRAIN_RETIRE_P" and str(r.get("value", "")).strip() == "0.3"]
     if done: set_setting("BRAIN_RETIRE_P", "0.05"); log("LEARN B: a kind of opening is retired at a chance of 0.05 from now on (was 0.3)")
     set_setting("LEARN_RETIRE_DONE", iso() + " " + (",".join(done) or "none"))
+    return done
+
+TREND_OLD = "@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast"      # the cell of a Sheet seeded before 22 Dec 2026
+
+def learn_trends_upgrade(st):
+    """LEARN E (22 Dec 2026), ONE time: his live TREND_CHANNELS moves from the eight big general channels to the what-if Shorts channels of the default, only where the
+    cell still holds the old list word for word; a list he typed stays. Stamped (LEARN_TREND_DONE); never runs twice."""
+    if str(S("LEARN_TREND_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    done = [r["key"] for r in st.rows("Settings") if r.get("key") == "TREND_CHANNELS" and str(r.get("value", "")).strip() == TREND_OLD]
+    if done: set_setting("TREND_CHANNELS", DEFAULTS["TREND_CHANNELS"][0]); log("LEARN E: the weekly trend scout watches eight what-if Shorts channels from now on (was eight big general ones)")
+    set_setting("LEARN_TREND_DONE", iso() + " " + (",".join(done) or "none"))
     return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
@@ -2487,6 +2511,8 @@ def setup():
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: learn_retire_upgrade(st)                               # LEARN B: a kind of opening is no longer retired on noise (0.3 -> 0.05), once
     except Exception as x: log(f"the retirement line's move skipped: {scrub(x)}", "WARN")
+    try: learn_trends_upgrade(st)                               # LEARN E: the weekly trend scout watches what-if Shorts channels, once
+    except Exception as x: log(f"LEARN E one-time move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

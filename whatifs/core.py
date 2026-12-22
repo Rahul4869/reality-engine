@@ -1387,7 +1387,8 @@ DEFAULTS = {
  "AI_TIER_BASE_INR": ("198", "the AI allowance the visual tiers were sized with (v8.10: LLM_EST_INR 148 + THINK_EST_INR 30 + ROOM_EXTRA_EST_INR 20)"),
  "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, premise judge, memos, objections, Director, hooks, packager, reels) run at medium effort; the script, rewrites and every edit of the script keep their EFFORT_* level"),
  "BELOW_BAR_MAIL_ON": ("TRUE", "TRUE = one email per video that was made from a below-the-bar premise or script (scores attached); never an email for normal videos"),
- "TREND_CHANNELS": ("@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast", "channels watched weekly"),
+ "TREND_CHANNELS": ("@worldsupclose,@TheHiddenComet,@Kilonaut,@BrixShorts67,@WatchSpaceGlitch,@OMEGAIF,@KekLolFilms,@sixequalsthree", "channels watched weekly (LEARN E, 22 Dec 2026: the first eight what-if Shorts channels of whatifs/smallwatch.json, was eight big general ones; at most 10 are read)"),
+ "LEARN_TREND_DONE": ("", "auto: when the one-time move of TREND_CHANNELS to the what-if Shorts channels ran, and what it moved (manage.learn_trends_upgrade)"),
  # v12: the Knowledge Palace (whatifs/org/palace.py)
  "PALACE_ON": ("TRUE", "TRUE = the Knowledge Palace is kept up (founding knowledge, expiry, size caps, mirrors of the learning core and the show records) and check palace_health runs on every episode [FALSE = the Palace is left untouched and the check does not apply]"),
  "PALACE_PLAYBOOK_TOKENS": ("1800", "hard cap, in estimated tokens, of the knowledge block one department receives from the Palace before it acts (200-6000)"),

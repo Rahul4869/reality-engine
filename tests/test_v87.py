@@ -306,6 +306,7 @@ def test_judge_promotes_retires_waits_and_fills_free_slots():
 def test_research_failure_never_raises_and_trend_scout_completes():
     def boom(*a, **k): raise RuntimeError("search quota exhausted")
     assert PB.research(ask_fn=boom)["status"] == "failed"
+    core.store().append("Episodes", [{"episode_id": "EPLIVE", "status": "LIVE", "yt_id": "y", "slot_et": core.iso()}])      # LEARN E (BY DESIGN): the paid rule research is asked only while long videos are public
     MG.trend_scout()        # fake mode: the weekly job still finishes, the vetted rule is queued, the bad ones refused
     rs = core.store().rows("Playbook"); assert any(r.get("evidence") == "official" and r.get("added") != "seed" for r in rs)
     assert not any("sub4sub" in r.get("rule", "") for r in rs)
