@@ -10,7 +10,8 @@ MARKS = (1, 2, 3, 7, 14, 30, 60, 90)              # days old: YouTube's public c
 LAST = MARKS[-1]
 DAILY_TO = 14                                     # to this age a video's daily numbers are read once a day, then once a week, once more after day LAST, then never. Every read
                                                   # brings the whole series since it went public, so a read that was missed or refused loses nothing
-READS_TICK = 6                                    # videos read in one tick (two Analytics requests and two Sheet requests each), so no tick grows long; the rest at the next ticks
+READS_TICK = 6                                    # videos read in one tick (two Analytics requests and two Sheet requests each, two Analytics requests more at an AUDIENCE_AT mark), so no tick grows long; the rest at the next ticks
+AUDIENCE_AT = (4, 10)                             # days old: a Short's countries and its retention curve are asked for once at each, over its life so far (YouTube is 48 to 72 hours late: day 4 shows about its first two days, day 10 its first week)
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
 LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
 
@@ -53,6 +54,31 @@ def _sources(yt_id, t, now):
     if a.get("error"): return None
     out = {}
     for day, src, views, engaged in a.get("rows") or []: out.setdefault(str(src), []).append([(dt.date.fromisoformat(str(day)[:10]) - day0).days, int(views), int(engaged)])
+    return out
+
+def _report(yt_id, t, now, dimension, metrics):
+    """ONE call: [[a value of `dimension`, its numbers ...]] over the video's whole life so far; [] = YouTube shows nothing (it leaves out what is under a view
+    count it does not publish, so a small Short can have no country and no curve, and its countries can add up to less than its views). Raises when it is refused."""
+    from whatifs import brain as BR
+    if core.FAKE: return [["US", 60, 40, 80.0], ["IN", 20, 9, 45.0]] if dimension == "country" else [[i / 100, 1.2 - i / 200] for i in range(1, 101)]
+    import requests
+    from whatifs.publish import gheaders
+    p = {"ids": "channel==MINE", "startDate": (t - dt.timedelta(hours=BR.PACIFIC_H)).strftime("%Y-%m-%d"), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id}", "dimensions": dimension, "metrics": metrics}
+    a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+    if a.get("error"): raise RuntimeError(str((a["error"] or {}).get("message") or a["error"])[:120])
+    return a.get("rows") or []
+
+def _audience(row, age, t, now):
+    """The changes to a Short's two cells at the newest AUDIENCE_AT mark it reached since its last read: {"country": ..., "curve": ...}, each {mark: [age in days, rows]}.
+    One request each, never a second for the same mark: the read that asks moves read_at past it, whatever YouTube answered. No answer = no change."""
+    m = max((m for m in AUDIENCE_AT if age >= m), default=0); last = parse_iso(row.get("read_at")); out = {}
+    if row.get("kind") != "short" or not m or (last is not None and last >= t + dt.timedelta(days=m)): return out
+    for cell, dimension, metrics in (("country", "country", "views,engagedViews,averageViewPercentage"), ("curve", "elapsedVideoTimeRatio", "audienceWatchRatio")):
+        try:
+            got = _report(row["yt_id"], t, now, dimension, metrics)
+            rows = [[str(c), int(_n(v)), int(_n(e)), round(_n(w), 1)] for c, v, e, w in got] if cell == "country" else [[round(_n(x), 2), round(_n(y), 3)] for x, y in got]
+            if rows: out[cell] = json.dumps({**_js(row.get(cell)), str(m): [round(age, 2), rows]})
+        except Exception as e: log(f"lifetime: the {cell} of {row['yt_id']} was not read: {scrub(e)[:120]}", "WARN")
     return out
 
 def push_line(kind, rows, yt_id):
@@ -105,7 +131,7 @@ def _owed(row, age, now):
 
 def tick(now=None):
     """Called by every tick, paused or not (manage.tick). It reads YouTube (videos.list: one unit when a mark is due; Analytics: two requests a video that is
-    due, READS_TICK videos at most) and writes tab Lifetime - nothing else: no card, no message, no start, no decision, no money. Returns the rows it wrote."""
+    due, two more for a Short at an AUDIENCE_AT mark, READS_TICK videos at most) and writes tab Lifetime - nothing else: no card, no message, no start, no decision, no money. Returns the rows it wrote."""
     if not S("LIFE_ON", bool): return 0
     now = now or now_utc(); st = store(); rows = st.rows(TAB)      # a Sheet that has no such tab yet: this raises and the tick goes on; the daily learning job's first act (ensure_tabs) makes it
     by = {str(r.get("yt_id")): r for r in rows}; vids = {}
@@ -120,16 +146,19 @@ def tick(now=None):
         from whatifs import breakout as BRK
         for y, n in BRK._views(list(due)).items(): change[y] = {"marks": json.dumps({**_js(by[y].get("marks")), str(due[y]): [round(age[y], 2), int(n)]})}      # a count YouTube did not give: no mark, asked again
     owed = sorted((y for y in vids if _owed(by[y], age[y], now)), key=lambda y: str(by[y].get("read_at") or ""))[:READS_TICK]
-    for y in owed: change.setdefault(y, {}).update(_read(by[y], _js((change.get(y) or by[y]).get("marks")), vids[y][2], now, list(by.values())))
+    for y in owed: change.setdefault(y, {}).update({**_audience(by[y], age[y], vids[y][2], now), **_read(by[y], _js((change.get(y) or by[y]).get("marks")), vids[y][2], now, list(by.values()))})
     for y, c in change.items(): st.update(TAB, "yt_id", y, dict(c, published=iso(vids[y][2])))
     return len(change)
 
 def life(ref):
     """THE one function that returns a video's life (by its YouTube id or its own id), None = not measured yet. days / sources count from day 0, the
-    Pacific day it went public; in a closed row a line at day 28 or later is the week that starts there. `sources` keep YouTube's names (learning.SOURCES has the words)."""
+    Pacific day it went public; in a closed row a line at day 28 or later is the week that starts there. `sources` keep YouTube's names (learning.SOURCES has the words).
+    `countries` (YouTube's two-letter codes) and `curve` (points: [share of the video, watched ratio]; over 1 = watched again) are a Short's, at the AUDIENCE_AT marks."""
     r = next((r for r in store().rows(TAB) if ref and str(ref) in (str(r.get("yt_id")), str(r.get("video_key")))), None)
     if r is None: return None
     return {"yt_id": r["yt_id"], "video_key": r["video_key"], "kind": r["kind"], "published": r["published"], "state": r["state"], "verdict": r["verdict"], "closed": bool(r["closed"]),
             "covered": int(_n(r["covered"])), "best": int(_n(r["best"])), "marks": {int(m): {"age_days": a, "views": v} for m, (a, v) in _js(r["marks"]).items()},
             "days": [{"day": i, "views": v, "engaged": e, "watched_pct": round(100 * w / v, 1) if v else 0.0, "shares": sh, "subs": su} for i, v, e, w, sh, su in _js(r["days"] or "[]")],
-            "sources": {k: [{"day": i, "views": v, "engaged": e} for i, v, e in x] for k, x in _js(r["sources"]).items()}}
+            "sources": {k: [{"day": i, "views": v, "engaged": e} for i, v, e in x] for k, x in _js(r["sources"]).items()},
+            "countries": {int(m): {"age_days": a, "rows": [{"country": c, "views": v, "engaged": e, "watched_pct": w} for c, v, e, w in x]} for m, (a, x) in _js(r.get("country")).items()},
+            "curve": {int(m): {"age_days": a, "points": x} for m, (a, x) in _js(r.get("curve")).items()}}
