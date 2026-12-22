@@ -59,8 +59,67 @@ def terms(now, per_w, per_m):
     (that rate over the month's days, or his count in PUSH_MONTH_SHORTS); the gap 24 x floor(7 / the rate). Off: as given (old bytes)."""
     if not on(now): return per_w, per_m, None
     w = max(per_w, week_rate(now)); days = calendar.monthrange(now.year, now.month)[1]
-    fixed = month_shorts().get(now.strftime("%Y-%m"))
+    mk = now.strftime("%Y-%m"); fixed = month_shorts().get(mk)
+    if fixed is None and mk == JAN: fixed = jan_count()                  # JOB 53 item 2 (his item 873): January is 23, or 27 once December earned it - his own cell wins over both
     return w, max(per_m, fixed if fixed is not None else math.ceil(w * days / 7)), 24.0 * max(1, 7 // max(1, w))
+
+# ------------------------------------------------------------------ JOB 53 item 2: January's count, decided ONCE by the pipeline from December's own first tries
+JAN, JAN_FROM = "2027-01", "2026-12"                                   # the month decided, and the month whose Shorts decide it
+JAN_AT = dt.datetime(2026, 12, 31, 18, 30, tzinfo=dt.timezone.utc)      # 1 Jan 00:00 IST: the first tick on or after it decides (item 630: no Claude session waits for it)
+JAN_LOW, JAN_HIGH, JAN_MIN_SHORTS = 23, 27, 4                           # his order (item 873): 23 at least; 27 only when earned, over at least 4 measured Shorts
+JAN_LINE = (("stills", "pictures", 0.67), ("file", "clips", 0.75))      # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'file': the finished file's gate, whose mend makes clips again)
+JAN_STAGE, JAN_FEATURE, JAN_EP = "push", "jan_count", "PUSH-2027-01"    # its ONE row on Feature_Ledger, the evidence in it
+
+def first_tries(month):
+    """{step: (first tries, Shorts measured)} for the steps of JAN_LINE, over `month`'s Shorts - counted as the dashboard's pass line counts
+    (dash._pass_line): each Short's own steps on Specials (column steps, shorts2.step: '1' first try, 'm' after a mend, 'h' held or lost)."""
+    out = {k: [0, 0] for k, _n, _l in JAN_LINE}
+    for r in store().rows("Specials"):
+        if r.get("kind") != "short" or not str(r.get("ts") or "").startswith(month): continue
+        try: st = json.loads(r.get("steps") or "{}")
+        except ValueError: st = {}
+        for k, c in (st.items() if isinstance(st, dict) else ()):
+            if k in out and c in ("1", "m", "h"): out[k][0] += c == "1"; out[k][1] += 1
+    return {k: tuple(v) for k, v in out.items()}
+
+def jan_decision():
+    """The decision's row (the first one written), or None before it is made."""
+    return next((r for r in store().rows("Feature_Ledger") if r.get("stage") == JAN_STAGE and r.get("feature") == JAN_FEATURE), None)
+
+def jan_count():
+    """January's Shorts while the push runs: the decision's count, JAN_LOW until it is made (never JAN_HIGH by default). Its first call at or after
+    JAN_AT (the tick's own clock, never a planned month's date) makes the decision - a failure only leaves JAN_LOW and the next tick tries again."""
+    try: r = jan_decide() or jan_decision()
+    except Exception as e: log(f"push: January's count could not be decided or read ({type(e).__name__}) - it counts {JAN_LOW}", "WARN"); return JAN_LOW
+    try: return int(json.loads(r.get("evidence") or "{}").get("count")) if r else JAN_LOW
+    except (TypeError, ValueError): return JAN_LOW
+
+def jan_decide(now=None):
+    """JOB 53 item 2: ONCE, at the first tick on or after JAN_AT while the push runs and his PUSH_MONTH_SHORTS holds no January entry: JAN_HIGH when
+    December's first-try rate is at or above the line for pictures AND clips over at least JAN_MIN_SHORTS measured Shorts each, else JAN_LOW. One row
+    on Feature_Ledger (both rates and the count) and ONE plain line to him. Returns the new row; None when nothing was decided now."""
+    now = now or now_utc()
+    if now < JAN_AT or not on(now) or JAN in month_shorts() or jan_decision(): return None
+    ft = first_tries(JAN_FROM); ev = {"month": JAN_FROM, "min_shorts": JAN_MIN_SHORTS}
+    for k, name, line in JAN_LINE:
+        a, n = ft[k]; ev[name] = {"step": k, "first": a, "measured": n, "rate": round(a / n, 4) if n else None, "line": line}
+    few = [name for k, name, _l in JAN_LINE if ev[name]["measured"] < JAN_MIN_SHORTS]
+    under = [name for k, name, line in JAN_LINE if not few and ev[name]["rate"] < line]
+    ev["count"] = JAN_HIGH if not few and not under else JAN_LOW
+    pct = lambda name: f"{name} {ev[name]['rate'] * 100:.0f}%"
+    if few: why = "too few of December's Shorts were measured to judge (" + ", ".join(f"{name} {ev[name]['measured']}" for name in few) + f"; {JAN_MIN_SHORTS} are needed)"
+    elif under: why = "December's first-try rate stayed under the plan's line (" + ", ".join(f"{pct(name)} of {line * 100:.0f}%" for k, name, line in JAN_LINE if name in under) + ")"
+    else: why = "December's Shorts passed at the first try often enough (" + " and ".join(pct(name) for k, name, _l in JAN_LINE) + f", over at least {JAN_MIN_SHORTS} Shorts)"
+    ev["why"] = why
+    row = {"ts": iso(now), "episode_id": JAN_EP, "stage": JAN_STAGE, "feature": JAN_FEATURE, "status": str(ev["count"]), "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    store().append("Feature_Ledger", [row])
+    text = f"January: {ev['count']} Shorts, not {JAN_HIGH if ev['count'] == JAN_LOW else JAN_LOW}, because {why}."
+    log(f"push: January's count decided - {text}")
+    try:
+        from whatifs import notify as NT
+        NT.send("strategy", text, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="push|jan_count")      # one plain line, as the other one-line notices go (dashboard and WhatsApp)
+    except Exception as e: log(f"push: January's count was decided but not told ({type(e).__name__})", "WARN")
+    return row
 
 def week_rate(now):
     """The push's Shorts a week this month: PUSH_SHORTS_PER_WEEK, or - while that cell still holds its default - the month's entry in PUSH_WEEK_SHORTS."""
