@@ -42,6 +42,15 @@ def on(ep=None, fmt=None):
 
 def is_flat(d): return bool(isinstance(d, dict) and d.get("look") == "flat2d")          # a film's own mark, set once in its plan: later stages and checks ask this, never the cell
 
+_ASKS = re.compile(r"\?|^(who|whom|whose|what|why|how|when|where|which)\s+(is|are|was|were|do|does|did|can|could|would|will|should|happens|happened|if)\b", re.I)
+def asks(name):
+    """Is this chapter's name a question? (Its question mark may be cut off: a name holds 40 letters.)"""
+    return bool(_ASKS.search(str(name or "").strip()))
+
+def plain_chapters(chs):
+    """A chapter named with a question is named by its number: a question on the list gives the answer's place away and reads as a lesson."""
+    return [(t, f"Part {k + 1}" if asks(n) else n) for k, (t, n) in enumerate(chs)]
+
 def chapters_of(units, d):
     """The lines that open a chapter (a beat of the script), from the film's beat map: there the place is new."""
     at = [float(b[0]) for b in (d or {}).get("beat_map") or [] if isinstance(b, (list, tuple)) and b]
@@ -131,6 +140,8 @@ def said(text, line):
 
 # ------------------------------------------------------------------ one picture of the Director, made safe
 def _pick(v, table, d): v = str(v or "").strip().lower().replace(" ", "_"); return v if v in table else d
+_DARK = re.compile(r"\b(?:(?:goes|go|went|turns|turned|is|are|was|pitch|total(?:ly)?|completely) (?:black|dark)|darkness|blackout|in the dark|at night|midnight)\b", re.I)      # a line that says it is dark
+
 def clean(scene, line):
     """{thing, where, place, who, pose, face, prop, camera, side, chip, big, values}: what is not in the vocabulary is dropped, a number or a word the line does
     not say is never lettered, a value is held between 0 and 1. A thing that is not in the line takes its place and prop with it (they show another line)."""
@@ -142,6 +153,7 @@ def clean(scene, line):
     big = " ".join(re.findall(r"[A-Za-z0-9][A-Za-z0-9',.:%-]*", str(s.get("big") or ""))); o["big"] = big.upper() if big and len(big.split()) <= BIG_WORDS and len(big) <= 34 and said(big, line) else ""
     chip = re.sub(r"[^A-Za-z0-9 .,:%'-]", "", str(s.get("chip") or "")).strip(); o["chip"] = chip.upper() if chip and len(chip) <= 26 and said(chip, line) else ""
     v = s.get("values") if isinstance(s.get("values"), dict) else {}; o["values"] = {n: round(max(0.0, min(1.0, float(v[n]))), 2) for n in VALUES if isinstance(v.get(n), (int, float)) and not isinstance(v.get(n), bool) and v[n] == v[n]}
+    if "light" not in o["values"] and _DARK.search(str(line or "")): o["values"]["light"] = 0.0      # nobody gave a light: the line itself says it
     return o
 
 # ------------------------------------------------------------------ the pictures of a film

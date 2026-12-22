@@ -5,7 +5,7 @@ from whatifs.core import S, iso, log, scrub, store
 
 PREFIX = "closed by itself: "      # the answer of a card this module closed (both screens name it with notify.closed_label)
 DEAD = ("KILLED", "DROPPED", "FAILED")
-VIDEO_KINDS = ("special_ready", "special_review", "contract_hold", "floor_hold", "look_hold", "creative_review", "floor_eye", "shorts_kept",
+VIDEO_KINDS = ("special_ready", "special_review", "contract_hold", "floor_hold", "look_hold", "creative_review", "long_eye", "floor_eye", "shorts_kept",
                "title_pick", "short_title", "prepublic", "hd_blocked", "old_private")      # settled once the video is public or gone (an upload alone is not: most wait, private, for his Approve)
 SHEET_LINE = re.compile(r"on the line ([A-Z][A-Z0-9_]{2,}) in your Sheet")
 

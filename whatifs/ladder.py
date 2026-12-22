@@ -312,6 +312,9 @@ def gate(now=None, salvo=False):
         from whatifs.org import salvo as SAL                # v12 V4b (step 3a, item 122): YPP from the first long video - the launch flagship needs no promoted Short
         if SAL.flagship_due(now):
             o = override("launch_flagship", "item 122: YPP from the first long video - the launch flagship needs no promoted Short", now); return True, "the launch flagship (item 122, recorded once)", o
+        from whatifs import longdoor as LD                 # LONG_RULING R3: the first film in the flat 2D look needs no promoted Short; the second does
+        if LD.first_film():
+            o = override("first_flat_film", "R3: the first long video in the flat 2D look needs no promoted Short", now); return True, "the first long video in the new look (recorded once)", o
     return False, why_not(now), None
 
 def refuse(slot, why):

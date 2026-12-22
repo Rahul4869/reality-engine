@@ -224,6 +224,7 @@ def report(fr, fps, total, rec, shots, chapters=(), mb=0.0):
     for t, *_ in list(chapters or [])[1:]:
         j = next((n for n, s in enumerate(st) if s["t0"] >= _sec(t) - 0.5), None)
         if j and places[j] == places[j - 1]: p.append(f"the chapter at {t} opens in the place it left ({places[j]})")
+    p += [f"the chapter at {c[0]} is a question ({c[1]})" for c in chapters or [] if len(c) > 1 and FL.asks(c[1])]
     lost = [s for s in st if not FL.shown(s.get("scene") or {}, shots[s["i"]] if s["i"] < len(shots) else None)]
     if lost: p.append(f"{len(lost)} picture(s) do not show" .replace("(s) do not", " does not" if len(lost) == 1 else "s do not") + f" the thing of their line (first at {lost[0]['t0']:.0f} s: {(lost[0].get('scene') or {}).get('thing') or 'nothing'})")
     if p: return False, "; ".join(p)[:600]

@@ -1785,7 +1785,7 @@ def _answer(row, choice):
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith("silence|"):      # v12 B-OWNER (PART F, CF-5 (a)): his Approve on the
         ok, why = clear_to_post(parts[1], his=True)                                                                                # "not approved by your silence" row asks the checks again (K11b: his Approve is his word over the stranger's eye)
         if not ok: _silence_no(parts[1], why); return f"Not approved: {why}. Needs you says why."
-        return approve(parts[1])
+        return approve(parts[1], his=True)
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith(f"decided|{parts[1]}|down|"):      # U1 J 239: his Approve after his
         title = next((str(r.get("title") or parts[1]) for r in store().rows("Episodes") if r.get("episode_id") == parts[1]), parts[1])     # own take-down: the review card's Approve,
         lock = _channel_lock()                                                                                                            # after the channel's two locks (RUL-U1g 4); the
@@ -1795,7 +1795,7 @@ def _answer(row, choice):
         raised = False
         from whatifs import publicdoor as DOOR                        # JOB 34 Z6: the hold this row answers is his own take-down's, and this tap is the way back that take-down offered him -
         try:                                                          # the one door does not refuse him his own hold while it runs (every other question of the door is asked as ever)
-            with DOOR.his_back(parts[1]): ans = str(approve(parts[1]))
+            with DOOR.his_back(parts[1]): ans = str(approve(parts[1], his=True))
         except Exception as x: raised = True; ans = f"{type(x).__name__}: {scrub(x)[:120]}"; log(f"his Approve after a take-down raised: {ans}", "WARN", parts[1])      # CR-U1FIX_2 (3): logged - approve may have reached YouTube before it raised
         if ans.startswith("approved"): return ans
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # not put back: the row stays open, as _ran re-opens a card
@@ -1814,7 +1814,9 @@ def _answer(row, choice):
             title = next((str(r.get("title") or parts[1]) for r in store().rows("Episodes") if r.get("episode_id") == parts[1]), parts[1])
             if (row or {}).get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})
             return f"{title} was NOT approved: {shut}. Nothing was sent to YouTube. Your Approve stays open: tap it again once that is lifted."
-        return approve(parts[1]) if parts[0].upper() == "APPROVE" else hold_review(parts[1])
+        from whatifs import longdoor as LD
+        if LD.of(parts[1]): return LD.tapped(row, parts[1], parts[0].upper())      # a flat film: his Approve is its pass, his Don't publish its verdict
+        return approve(parts[1], his=True) if parts[0].upper() == "APPROVE" else hold_review(parts[1])
     if len(parts) >= 2 and parts[0].upper() == "UNPOST": return unpost(parts[1])      # v12 B-OWNER (PART 7): "Take it down" on a decided_post row
     if parts and parts[0].upper() == "DISCUSS" and str((row or {}).get("dedupe_key") or "").startswith("review|"):      # U1 fix 236 (J19-2): his talk is recorded (notify.answer
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})       # logs it) and the review card stays OPEN, as _ran re-opens one
@@ -1853,7 +1855,7 @@ def _drop_for_rewrite(ep, why="contract"):
 
 def register():
     from whatifs import notify as NT
-    for k in ("contract_hold", "creative_review"): NT.register(k, on_answer=_answer)
+    for k in ("contract_hold", "creative_review", "long_eye"): NT.register(k, on_answer=_answer)
     NT.register("creative_review", on_answer=_answer, on_default=_review_silence)      # v12 B-OWNER (PART 7): his silence (nothing runs with TWO_SCREENS_ON FALSE)
     NT.register("decided_post", on_answer=_answer)                                     # ... and its "Take it down" (UNPOST <ep>)
     NT.register("scheduled", on_answer=_answer)                                        # FACE2 T4: the "Video scheduled" row's own "Take it down" (UNPOST <ep>)
@@ -1911,12 +1913,14 @@ def await_approval(ep, vid, slot_iso, summary, kind="creative_review", default=N
     too (kind floor_eye: its default is that it goes public by itself when his silence lasts its hours). v12 B-OWNER (R22 (2 c)): a passed `default` or
     `expires_h` is honoured; with none, TWO_SCREENS_ON computes ONE arithmetic - CREATIVE_REVIEW_WAIT_H hours, never past SILENCE_LEAD_H hours before
     the slot, at least one hour, "approved by your silence" - and the switch off keeps 72 hours and "stays private", and the card says so (RUL-U1d 2:
-    "it stays private for good" - never when YouTube kept the video on its schedule, never when the caller passed its own default and hours)."""
-    from whatifs import publish as PUB, notify as NT
+    "it stays private for good" - never when YouTube kept the video on its schedule, never when the caller passed its own default and hours).
+    LONG_RULING 2.3: kind longdoor.CARD is a flat film's own card - its words and two taps, no clock: his silence holds it."""
+    from whatifs import publish as PUB, notify as NT, longdoor as LD
     from whatifs.core import parse_iso
     import datetime as dt
-    tail = ""
-    if default is None or expires_h is None:
+    tail = ""; eye = kind == LD.CARD
+    if eye: default = LD.SILENCE
+    elif default is None or expires_h is None:
         if S("TWO_SCREENS_ON", bool):
             t = parse_iso(slot_iso); lead = S("SILENCE_LEAD_H", float)
             left = (t - now_utc()).total_seconds() / 3600.0 if t else S("CREATIVE_REVIEW_WAIT_H", float) + lead
@@ -1938,11 +1942,14 @@ def await_approval(ep, vid, slot_iso, summary, kind="creative_review", default=N
                 episode=ep, dedupe_key=f"unscheduled|{ep}")
     head, foot = "Review before it goes public: ", (" Approve lets it go public on its time; Hold keeps it private; Discuss keeps this open for your words."      # TOOLS PART B W2: each tap said
                                                     f" Watch it ({'private' if off else 'STILL ON YOUTUBE SCHEDULE'}): https://studio.youtube.com/video/{vid}/edit" + tail)
+    if eye:
+        text, taps = LD.card(ep, vid, slot_iso, summary); NT.send(kind, text, taps, tier="now", urgent=True, episode=ep, default=default, dedupe_key=f"review|{ep}"); return
     NT.send(kind, head + str(summary)[:max(0, 1500 - len(head) - len(foot))] + foot,      # PART F (CF-6 (g)): the self-review is cut, never the last sentence
             [("Approve", f"APPROVE {ep}"), ("Hold", f"HOLDREVIEW {ep}"), ("Discuss", f"DISCUSS review {ep}")], tier="now", urgent=True,
             episode=ep, default=default, expires_h=expires_h, dedupe_key=f"review|{ep}")
 
-def approve(ep):
+def approve(ep, his=False):
+    """his=True = his own tap (or his kept one): only that is a flat film's pass (longdoor.yes); any other road leaves it private."""
     from whatifs.org import appetite as APP
     if APP.undone(ep):                                                # v12 V4b step 6c (memo 1078-1080): a Part 2 his Undo holds goes back through the one door (salvo.back), never to yt_schedule - by whatever road an Approve arrives
         from whatifs.org import salvo as SAL; return SAL.back(ep)
@@ -1957,7 +1964,10 @@ def approve(ep):
     if not t or t < now_utc() + dt.timedelta(minutes=30) or slot in taken:
         slot = next((s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in next_slots(12, now_utc() + dt.timedelta(minutes=30)) if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
     if not slot: return "no free slot found"
-    from whatifs import publicdoor as DOOR
+    from whatifs import publicdoor as DOOR, longdoor as LD
+    if LD.waits(e):                                                   # LONG_RULING 2.2: no machine can pass a long film yet - his Approve is its pass, for the cut the code half passed
+        ok, why = LD.yes(ep) if his else (False, "a long video goes out only by your own Approve")
+        if not ok: return f"held: {ep} stays private ({why})"
     ok, why = DOOR.may_go_public(ep, "R6", None, "long")              # T11 of job 26 (R6): an Approve gives a clock only to a film the judge passed
     if not ok: return f"held: {ep} stays private ({why})"
     PUB.yt_schedule(e["yt_id"], slot)

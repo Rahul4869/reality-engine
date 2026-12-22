@@ -51,6 +51,18 @@ def record(film_id, status, evidence=None, digest="", judge_version=""):
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
 
 
+def his_pass(film_id):
+    """(ok, why): LONG_RULING 2.2 - HIS OWN APPROVE is the pass of a long film in the flat 2D look (no judge can be one yet). The door writes it itself, and
+    only for a flat film held for his word, not refused by him, and for the very cut the code half passed and YouTube holds. Asked by longdoor.yes alone,
+    from his own tap (contract.approve, his=True): tests/test_long_eye_door.py."""
+    from whatifs import longdoor as LD
+    rs = _rows(film_id, LD.HALF); ev = _ev(rs[-1]) if rs else {}; sent = sent_digest(film_id)
+    if not LD.of(film_id): return False, "it is not a long video that waits for your word"
+    if his_refusal(film_id): return False, "you said Don't publish"
+    if not rs or str(rs[-1].get("status")) != "pass" or not sent or ev.get("digest") != sent: return False, "the machine's own checks are not on record for this very film"
+    record(film_id, "pass", {"by": "him", "code_half": ev.get("version")}, sent, "his Approve"); return True, "his Approve"
+
+
 def record_stills(film_id, answer, evidence=None):
     """JOB 45 item 1: the stills look's same-figure / one-style answer of a Short's make: "pass", "fail" or "void" (anything else is refused)."""
     a = str(answer or "").strip().lower()
@@ -303,7 +315,7 @@ def sweep_private(now=None):
     """R10 (every tick, paused or not): every long video with a video and a slot still ahead whose verdict is not "pass" is taken private ONCE
     (a confirmed take is recorded and never asked again; a refused one is asked every tick and told once, with its Studio link). Its status becomes
     "HELD (no film verdict)" unless it is lost (FAILED, DROPPED, SKIPPED) or HIS refusal (never renamed). Returns the ids taken this tick."""
-    from whatifs import publish as PUB, notify as NT
+    from whatifs import publish as PUB, notify as NT, longdoor as LD
     now = now or now_utc(); st = store(); out = []
     for e in st.rows("Episodes"):
         ep, vid, s = str(e.get("episode_id") or ""), str(e.get("yt_id") or "").strip(), str(e.get("status") or "")
@@ -323,7 +335,7 @@ def sweep_private(now=None):
             record_taken(ep, vid); out.append(ep)
             try: NT.close_key(f"doorprivate|{ep}", "YouTube took it private")
             except Exception: pass
-        if s.upper() in ("FAILED", "DROPPED", "SKIPPED") or his_refusal(ep, s) or s == NO_VERDICT: continue
+        if s.upper() in ("FAILED", "DROPPED", "SKIPPED") or his_refusal(ep, s) or s == NO_VERDICT or LD.held(e): continue
         st.update("Episodes", "episode_id", ep, {"status": NO_VERDICT, "updated": iso()})
         log(f"{ep}: taken off YouTube's clock - no pass from the film judge for it", "WARN", ep)
     return out
@@ -383,13 +395,20 @@ def may_start(kind, now=None, form=None):
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
     first question's yes never closes it and its words stay true of a Short.
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
-    wait (one line for ever, open or closed), and that line closes when "long" is in the list."""
-    from whatifs import notify as NT
-    ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
+    wait (one line for ever, open or closed), and that line closes when "long" is in the list.
+    LONG_RULING 2.2: with the flat 2D look on (LONG_LOOK) a long film's door is not the Shorts' judge but longdoor.may_start: the code half is proven and
+    no long film waits for his word."""
+    from whatifs import notify as NT, longdoor as LD
+    eye = kind == "long" and LD.on()
+    if eye:
+        ok, why = LD.may_start()
+        if not ok: log(f"{kind}: not started - {why}", "WARN"); return False, why
+    else: ok, why = judge_ready(form)
+    key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
-        try: NT.close_key(key, "the film judge is ready")
+        try: NT.close_key(key, "the film judge is ready") if not eye else None
         except Exception: pass
-        if kind not in JUDGED_KINDS and not LEGACY:                     # C2: no proven judge can pass this kind - nothing is bought for it
+        if kind not in JUDGED_KINDS and not LEGACY and not eye:                     # C2: no proven judge can pass this kind - nothing is bought for it
             why = f"no proven film judge can pass a film of the kind '{kind}' yet"
             log(f"{kind}: not started - {why}", "WARN")
             try:
@@ -397,7 +416,7 @@ def may_start(kind, now=None, form=None):
             except Exception as x: log(f"the line that long videos wait was not sent: {scrub(x)[:120]}", "WARN")
             return False, why
         if kind == "long":
-            try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
+            try: NT.close_key(LONG_KEY, "long videos wait for your own Approve now" if eye else "the film judge is proven on long videos")
             except Exception: pass
         if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
@@ -452,7 +471,8 @@ def _judge():
 
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
-    pass or waiting for his Approve. [(film id, kind, path or None)]."""
+    pass or waiting for his Approve (never a flat film: longdoor - his word is its verdict, and no hours count against it). [(film id, kind, path or None)]."""
+    from whatifs import longdoor as LD
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
@@ -460,7 +480,7 @@ def waiting(now=None):
         if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, "short", None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
-        if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue
+        if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip() or LD.held(e): continue
         if s in (NO_VERDICT, "AWAITING_APPROVAL") and verdict(ep)[0] == "void": out.append((ep, "long", None))
     return out
 

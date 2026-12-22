@@ -351,6 +351,8 @@ def eye_why(row, choice):
     if not w: return "recorded"
     from whatifs.org import verdicts as VER
     VER.eye_why(ep, f"Not published by him: {w}")                  # TOOLS JOIN: written by verdicts.py, the tab's one writer (test_v12_floor)
+    from whatifs import longdoor as LD
+    if LD.refused(ep): LD.no(ep, w)                                 # LONG_RULING 2.2: a long film he stopped - his reason beside the very cut
     return f"Kept: {w}. The writers read it beside the numbers."
 
 def wa_follow(payload):
@@ -361,6 +363,8 @@ def wa_follow(payload):
     rows = store().rows("Owner_Actions"); a = next((x for x in rows if x.get("id") == p[1]), None); w = None
     if a and a.get("kind") == "special_ready" and str(a.get("answer") or "").upper().startswith("SPECIAL STOP"):
         w = next((x for x in rows if x.get("kind") == "short_why" and x.get("dedupe_key") == f"short_why|{a.get('episode_id')}" and x.get("status") in ("OPEN", "QUEUED")), None)
+    elif a and a.get("kind") == "long_eye" and str(a.get("answer") or "").upper().startswith("HOLDREVIEW"):      # a long film he stopped: the same why row
+        w = next((x for x in rows if x.get("dedupe_key") == f"short_why|{a.get('episode_id')}" and x.get("status") in ("OPEN", "QUEUED")), None)
     elif a and a.get("kind") == "week_pick":                         # O2: the rest of the week's topics, for another tap
         k = str(a.get("dedupe_key") or "").split("|")
         nxt = f"week_pick|{k[1]}|{int(k[2]) + 1}" if len(k) == 3 and k[2].isdigit() else ""

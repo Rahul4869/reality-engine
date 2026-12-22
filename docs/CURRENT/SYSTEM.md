@@ -507,6 +507,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
+| whatifs/longdoor.py | The door of a long film in the flat 2D look: the code half (black, frozen, silent, loudness, pace, places, chapters), then the owner's own Approve - never his silence. |
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
 | whatifs/looks.py | STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |
@@ -1124,6 +1125,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
+| Watch your long video | long_eye | card | needs | it waits on your list |
+| How long videos post | long_rule | inform | plan | nothing changes; it is reported in the morning message |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
 | Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
 | Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |

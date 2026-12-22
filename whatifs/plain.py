@@ -33,6 +33,7 @@ TABLE = {
     "special_review": (APPROVE, "{video} waits for your review", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
     "special_ready": (APPROVE, "{video} is ready", "{labels}", "Approve costs nothing; Remake makes a new one from the month's money", "{default}"),
     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
+    "long_eye": (APPROVE, "Watch {video}, then Approve or Don't publish", "{labels}", FREE, "{default}"),      # LONG_RULING 2.3
     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),

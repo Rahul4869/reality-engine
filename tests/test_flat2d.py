@@ -247,3 +247,11 @@ def test_the_places_rule_is_kept_by_the_plan_even_when_every_line_names_one_plac
         assert max(at.count(p) for p in set(at)) <= 0.25 * len(at), {p: at.count(p) for p in set(at)}
         assert len({p for p, s in zip(at, st) if s["t0"] < 60}) >= 5 and all(FL.shown(s["scene"], shots[s["i"]]) for s in st)
         for c in (25, 50): j = next(k for k, s in enumerate(st) if s["i"] == c); assert at[j] != at[j - 1], (c, at[j - 1:j + 1])
+
+
+def test_a_line_that_says_dark_is_drawn_dark_when_the_director_gave_no_light():
+    """The code's own fallback drew "Then the sky goes black" as a sunny noon. The Director's own value always stands; "a black smoker" is no night."""
+    light = lambda line, scene=None: FL.clean(scene or {}, line)["values"].get("light")
+    for line in ("Then the sky goes black, all at once.", "Your street is dark now.", "You walk home in the dark.", "At midnight the city sleeps.", "You wake in total darkness."): assert light(line) == 0.0, line
+    for line in ("Down by a black smoker on the ocean floor, life goes on.", "You drink dark coffee.", "The birds sing at noon."): assert light(line) is None, line
+    assert light("Then the sky goes black.", {"values": {"light": 0.4}}) == 0.4

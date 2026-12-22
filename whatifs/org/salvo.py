@@ -541,7 +541,7 @@ def pair(now=None):
     for ep in (fid, p2):
         e = by.get(ep) or {}
         if ep and e.get("status") == "AWAITING_APPROVAL" and "approved by him" in str((APP.plan_row(ep, st) or {}).get("note") or "") and pair_clear(ep, st)[0] and not CON._channel_lock():      # RUL-U1g 4 on the stack: his kept tap waits for the channel's two locks, as every Approve road
-            out[ep] = CON.approve(ep)
+            out[ep] = CON.approve(ep, his=True)      # his own tap, kept on the plan row until the pair is clear
     return out
 
 

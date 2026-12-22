@@ -189,17 +189,20 @@ def scan_times(path):
     e = _ff(["-i", path, "-vf", BLACKDETECT + "," + FREEZEDETECT, "-an"])
     return {"black": [float(x) for x in re.findall(r"black_start:([\d.]+)", e)], "frozen": [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", e)]}
 
+FILE_CODES = {"duration": "duration_mismatch", "has_audio": "no_audio", "has_video": "no_video", "orientation": "orientation", "loudness": "loudness",
+              "true_peak": "true_peak", "no_long_black": "black", "no_long_silence": "silence", "no_frozen_picture": "frozen"}
+FILE_FIXES = {"duration_mismatch": "free", "loudness": "free", "true_peak": "free", "black": "free", "frozen": "free", "silence": "none", "no_audio": "free"}
+
+def file_problems(path, sec):
+    """check_video's faults of a finished long film as problems (code, detail, fix class). The code half of a long film's door is proven on these (longdoor)."""
+    ok0, res = check_video(path, sec, vertical=False, tol=0.4)
+    return [problem(FILE_CODES.get(k, k), f"{k}: {val}", FILE_FIXES.get(FILE_CODES.get(k, k), "none")) for k, (good, val) in res.items() if not good]
+
 def full_check(c):
     """c: dict with master, duration, fps, wav, srt, timeline, units, shots, own (set of shot indexes with their own picture), delivered {'kling': n},
     kling_min, episode. Returns {'ok', 'problems', 'info'}."""
     from whatifs.core import S
-    probs, info = [], {}
-    ok0, res = check_video(c["master"], c["duration"], vertical=False, tol=0.4)
-    codes = {"duration": "duration_mismatch", "has_audio": "no_audio", "has_video": "no_video", "orientation": "orientation", "loudness": "loudness",
-             "true_peak": "true_peak", "no_long_black": "black", "no_long_silence": "silence", "no_frozen_picture": "frozen"}
-    fixes = {"duration_mismatch": "free", "loudness": "free", "true_peak": "free", "black": "free", "frozen": "free", "silence": "none", "no_audio": "free"}
-    for k, (good, val) in res.items():
-        if not good: probs.append(problem(codes.get(k, k), f"{k}: {val}", fixes.get(codes.get(k, k), "none")))
+    probs, info = file_problems(c["master"], c["duration"]), {}
     probs += packet_check(c["master"], c["duration"], c["fps"])
     offs = audio_offsets(c["wav"], c["master"]) if c.get("wav") else []
     tol = S("QC_SYNC_TOL_SEC", float); info["audio_offsets"] = offs

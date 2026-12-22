@@ -294,6 +294,7 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
     log(f"narration {vo.duration:.1f}s, {len(units)} units, voice {vo.voiceprint}" + (f", character voice fallback for {tl['voice_fallback']}" if tl.get("voice_fallback") else ""))
     beats_at = [(units[i]["start"], beat_names[k] if k < len(beat_names) else f"Part {k+1}") for k, i in enumerate(beat_marks) if i < len(units)]
     chs = chapters(tl, beats_at, first=beat_names[0] if beat_names else "Intro")
+    if FL.is_flat(d): chs = FL.plain_chapters(chs)          # LONG_RULING 2.4: no chapter of a flat film asks a question
     d["duration_sec"] = round(vo.duration, 1); d["beat_map"] = [[round(float(t), 1), str(n)[:40]] for t, n in beats_at][:24]      # v8.7: retention dips are mapped to beats
     d["turn_at"] = TM.heard(units, vo.duration, room["bible"])      # C1a: where the person's turn begins in the finished voice - kept and said, never a hold
     pkg = tidy_pkg(ORG.work("D5", "package", ep, lambda b: ROOM.package(room, chs, d, ep, opening=opn), measure=WR.m_pkg, topic=str(room["spine"].get("premise") or "")))          # v8.6: title + thumbnail are decided BEFORE the shots (the opening must pay off the click)
@@ -1317,6 +1318,13 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
     _sg = STRG.long_card(cctx)                                   # K11b: a miss or a call that could not look - private, no clock, his review card; his silence cannot post it (clear_to_post)
     if _sg: rev = True
+    if FL.is_flat(d):                                            # LONG_RULING 2.4: the code half on this very file, on record before the upload - a miss is held here and never sent to him
+        from whatifs import longdoor as LD, release as REL2_
+        half_, faults_ = LD.code_half(chk.get("problems"), g["rows"])
+        if not half_:
+            held = _hold(st, ep, out, {"problems": [{"code": "contract:" + LD.HALF, "detail": f"{c_}: {w_}"[:200]} for c_, w_ in faults_]}, notes, fix); CON.owner_card(ep, "final", faults_, "Nothing was uploaded.")
+            return held
+        LD.record_half(ep, REL2_.sha(master)); rev = True
     from whatifs import publicdoor as DOOR, release as REL_
     _door_ok, _door_why = DOOR.may_go_public(ep, "R5", master, "long")    # T11 of job 26 (R5): no clock without the film judge's pass for this cut; refused -> private, no clock
     if not _door_ok:
@@ -1454,7 +1462,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         summ_ = (f"'{title}'. Self-review: " + ", ".join(f"{k} {cr.get(k)}" for k in CON.CRIT_KEYS if k in cr) +
                  f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
         if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
-            CON.await_approval(ep, vid, slot_iso, _sg + FLOOR.report_line(cctx.get("floor")) + summ_,
+            if FL.is_flat(d): CON.await_approval(ep, vid, slot_iso, _sg, kind=LD.CARD)      # LONG_RULING 2.3: his card in plain words, beside a hit; his silence holds it
+            else: CON.await_approval(ep, vid, slot_iso, _sg + FLOOR.report_line(cctx.get("floor")) + summ_,
                                **({"default": CON.STRANGER_DROP, "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg else {}))      # K11b: no line on it promises his silence posts it; REVIEW1 B2 (i): on his silence it is dropped, never private for ever
         elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
