@@ -286,3 +286,109 @@ def test_the_first_look_asks_the_rulings_words_and_code_decides():
         '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
         '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {"seen": "", "moment": "", "size": ""}')
     assert [BEAT.judged(x)["ok"] for x in (YES, CALM, SMALL, dict(YES, size="a quarter to a half"), dict(YES, moment="after"))] == [True, False, False, True, False] and BEAT.judged({}) is None and BEAT.judged("x") is None
+
+def test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them(setting, monkeypatch):
+    from whatifs import costguard as CG
+    line = lambda f: [l for l in CG.lines("short", fmt=f) if l["key"] == "short_first_look"]
+    got = line("D"); assert len(got) == 1 and got[0]["n"] == BEAT.FIRST_LOOKS == 4 and 0.1 < got[0]["inr"] < 5 and got[0]["calls"] == {"vision": 4}, got
+    assert line("A") == []                                                                                                         # only a form made to the sheet pays it
+    asked = []; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1]); shots = [{"i": 0, "src": "picture"}, {"i": 1, "src": "picture"}]
+    SH._picture_door(shots, "SHBD", False, 720, 1280, usd=0.05); setting("SHORT_BEAT_ON", "FALSE"); SH._picture_door(shots, "SHBD", False, 720, 1280, usd=0.05)
+    assert asked[0] > asked[1] and line("D") == []                                                                                 # the door is asked for the looks too, and with the cell off neither is there
+
+
+def test_a_first_scene_that_would_hold_its_picture_past_two_seconds_is_cut_alone():
+    """MEASURED on a whole offline Short: a first scene of 2.15 s was cut by no step that kept the pace of the rest, so the first change came at 2.15 s."""
+    at = [0.0, 2.15, 5.6, 9.46, 14.1, 17.69, 21.43, 24.83, 28.51, 32.31, 36.28, 39.85, 43.48, 46.98, 49.0, 50.5]
+    shots = [{"i": i, "beat": min(i, 13), "src": "loop" if a == 49.0 else "picture", "type": "kling" if i in (0, 5, 7, 14) else "still", "move": "in", "start": a, "end": e} for i, (a, e) in enumerate(zip(at, at[1:]))]
+    v = BEAT.paced(shots, "D", 50.5); got = state(BEAT.plan_rows({"shots": v, "seconds": 50.5}, None, "D")); assert got["first_change"] == "pass" and got["pace"] == "pass", got
+    assert [s["i"] for s in v] == list(range(len(v))) and [(s["start"], s["end"]) for s in v[:2]] == [(0.0, 1.07), (1.07, 2.15)] and v[1]["of"] == 0      # one more view of the same picture: nothing bought
+    for s in v:
+        if s["src"] == "same": assert v[s["of"]]["src"] == "picture" and v[s["of"]]["beat"] == s["beat"], s                        # every later view still points at its own scene's first one
+
+
+# ------------------------------------------------------------------ the finished file's row and his card's line
+def _made(**k): return dict({"path": "x.mp4", "seconds": 55.0, "loop_diff": 0.004, "parts": {"ass": _ass_file("0:00:00.00")}}, **k)
+
+def _ass_file(at):
+    import tempfile
+    p = os.path.join(tempfile.mkdtemp(), "c.ass"); open(p, "w", encoding="utf-8").write(f"[Events]\nDialogue: 0,{at},0:00:00.60,Cap,,0,0,0,,you have\n"); return p
+
+def _seen(monkeypatch, pl, luma=92.0, drop=(), late=0.0):
+    """What the readers of a file answer for the plan `pl`: its first frame's grey, and its cuts - without those in `drop`, each `late` seconds off."""
+    monkeypatch.setattr(SEAT, "light_of", lambda p: {"luma": luma}); at = [round(float(s["start"]) + late, 2) for s in pl["shots"][1:] if s["start"] not in drop]
+    monkeypatch.setattr(AB, "cuts_of", lambda p, until, strength=False: at)
+
+GOOD_TL = dict(words=162, first=0.25, hook_end=3.5, total=55.0)
+MOVES = [{"feature": "short_open_move", "status": "PASS", "evidence": "every half second moves"}]
+
+def _filed(monkeypatch, tl=None, look=YES, made=None, gate=MOVES, moving=True, **seen):
+    pl = r8(); pl["beat"] = {"first_picture": dict(BEAT.judged(look) or {}, tries=0, new=False)}
+    if not moving: pl["shots"][2]["type"] = "still"
+    _seen(monkeypatch, pl, **seen); return BEAT.file_rows(made or _made(), pl, tl_of(**dict(GOOD_TL, **(tl or {}))), "D", gate)
+
+def test_a_clean_film_passes_nine_of_nine(monkeypatch):
+    rows = _filed(monkeypatch); assert [r["n"] for r in rows] == list(range(1, 10)) and [r["state"] for r in rows] == ["pass"] * 9 and not any(r["aims"] for r in rows), rows
+    assert BEAT.line(rows) == "Beat sheet: 9 of 9, 0 aims missed, 0 not measured - not proven on their file."
+
+@pytest.mark.parametrize("n,k", [
+    (1, dict(look=SMALL)), (1, dict(gate=[dict(MOVES[0], status="FAIL", evidence="the picture stands still at 1.5 s")])), (2, dict(tl={"first": 0.6})),
+    (3, dict(drop=(1.6,))), (4, dict(drop=(3.2, 5.0))), (5, {}), (6, dict(luma=78.0)), (7, dict(made=dict(caption="0:00:00.25"))), (8, dict(tl={"words": 130})), (9, dict(drop=(53.5, 51.89)))])
+def test_a_planted_fault_misses_its_own_row(monkeypatch, n, k):
+    k = dict(k); pl = r8()
+    if isinstance(k.get("made"), dict): k["made"] = _made(parts={"ass": _ass_file(k["made"]["caption"])})
+    if n == 5: k["drop"] = tuple(s["start"] for s in pl["shots"] if 20.0 < s["start"] < 26.0)                                     # one shot stays about six seconds
+    if n == 9: k["drop"] = tuple(s["start"] for s in pl["shots"][-3:])
+    rows = _filed(monkeypatch, **k); bad = [r["n"] for r in rows if r["state"] == "miss"]; assert n in bad and set(bad) <= ({3, 5} if n == 3 else {4, 5} if n == 4 else {5, 9} if n == 9 else {n}), rows
+
+def test_the_aims_are_told_beside_the_rows(monkeypatch):
+    rows = _filed(monkeypatch, tl={"hook_end": 4.4, "words": 130}, made=_made(loop_diff=0.2), moving=False); by = {r["n"]: r for r in rows}
+    assert by[2]["state"] == "pass" and by[2]["aims"] and by[9]["state"] == "pass" and by[9]["aims"] and by[4]["aims"] and by[8]["state"] == "miss"
+    assert BEAT.line(rows) == "Beat sheet: 8 of 9, 4 aims missed, 0 not measured - not proven on their file."
+
+def test_a_file_that_cannot_be_read_is_not_measured_never_a_pass_and_never_a_miss(monkeypatch):
+    def broken(*a, **k): raise RuntimeError("no such file")
+    for cuts in (broken, lambda *a, **k: []):                                                                                     # the reader broke, or read no change at all
+        pl = r8(); _seen(monkeypatch, pl); monkeypatch.setattr(AB, "cuts_of", cuts); monkeypatch.setattr(SEAT, "light_of", broken)
+        rows = BEAT.file_rows(_made(parts={}), pl, None, "D", [])
+        assert [r["state"] for r in rows] == ["not measured"] * 9 and BEAT.line(rows).startswith("Beat sheet: 0 of 9, 0 aims missed, 9 not measured"), rows
+
+def test_cuts_a_little_late_are_the_plans_cuts_and_a_late_one_is_not(monkeypatch):
+    assert not [r for r in _filed(monkeypatch, late=0.15) if r["state"] == "miss"]                                                 # the plan's own times count, never a second set of limits
+    rows = _filed(monkeypatch, drop=(3.2,)); assert "3.2" in rows[3]["is"] and "not seen on the file" in rows[3]["is"], rows[3]
+
+def test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today(monkeypatch, tmp_path, setting):
+    """NO NEW HOLD: the whole live road (shorts2.run) with a sheet that says no nine times - the Short passes the same gates and reaches his card, with the line on it."""
+    from tests.test_s1d_clips import _d_run
+    from whatifs import notify as NT, specials as SP
+    _d_run(monkeypatch, tmp_path, setting); cards = []; done = []
+    monkeypatch.setattr(BEAT, "file_rows", lambda *a: [BEAT._row(k, "planted", ["planted miss"]) for k in ROWS]); monkeypatch.setattr(BEAT, "look", lambda *a: BEAT.judged(CALM))
+    monkeypatch.setattr(SP, "_await_review", lambda *a, **k: (cards.append(k["seen"]), {"status": "WAITING"})[1]); real = SH._route; monkeypatch.setattr(SH, "_route", lambda *a, **k: (done.append(1), real(*a, **k))[1])
+    monkeypatch.setattr(SH, "_not_checked", lambda gates: "" if all(g["ok"] for g in gates) else "a gate failed"); setting("SHORTS_REVIEW_FIRST_N", "99")
+    r = SH.run(force=True, publish=True, now=core.now_utc(), episode_id="SHBHOLD")
+    assert r["ok"] and done == [1] and len(cards) == 1, r; row = _led("SHBHOLD"); assert len(row) == 1 and row[0]["status"] == "RECORD"
+    assert "Beat sheet: 0 of 9, 2 aims missed, 0 not measured - not proven on their file." in cards[0], cards
+
+def test_the_kept_shorts_row_carries_the_line_too_and_no_gate_door_or_judge_reads_the_sheet(monkeypatch, setting):
+    from whatifs import contract as CON, specials as SP
+    said = []; monkeypatch.setattr(BEAT, "card", lambda ep: "Beat sheet: 5 of 9."); monkeypatch.setattr(SP, "keep_short", lambda out, ep, why, fid=None, seen="": (said.append(seen), {"status": "HELD"})[1])
+    SH._hand_over({"id": "SHBK"}, SC, "x.mp4", None, 0, core.now_utc(), gates=None); assert said == ["Beat sheet: 5 of 9."]
+    src = open(BEAT.__file__, encoding="utf-8").read(); assert "raise" not in src.replace("raises", "").replace("remade", "") and "PictureHeld" not in src
+    root = os.path.dirname(BEAT.__file__)
+    for f in ("contract.py", "publicdoor.py", "filmjudge.py", "release.py", "topicgate.py", "stillsproof.py"): assert "beat_sheet" not in open(os.path.join(root, f), encoding="utf-8").read(), f
+    assert "import beat" not in open(CON.__file__, encoding="utf-8").read()                                                        # no check of any gate asks the sheet
+
+def test_what_the_proofs_were_given_for_has_not_moved():
+    from whatifs import filmjudge as FJ, stillsproof as SPF, topicgate as TPG
+    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "6531934f93dd", "fd6dc0647683")      # printed on main before this build: a changed hash would void a paid proof
+
+def _led(ep): return [r for r in core.store().rows("Feature_Ledger") if r["episode_id"] == ep and r["stage"] == BEAT.STAGE]
+
+def test_the_row_is_on_the_ledger_with_what_was_mended_and_a_broken_reader_never_stops_the_short(monkeypatch, tmp_path):
+    import json
+    f = tmp_path / "a.mp4"; f.write_bytes(b"film"); pl = r8(); pl["beat"] = {"first_picture": dict(BEAT.judged(YES), tries=1, new=True)}; _seen(monkeypatch, pl)
+    v = {"timeline": tl_of(**GOOD_TL), "beat": {"head_cut_s": 0.1}}
+    said = BEAT.record("SHBL1", _made(path=str(f)), v, pl, "D", {"rows": MOVES}); row = _led("SHBL1"); assert len(row) == 1 and row[0]["feature"] == "beat_sheet" and row[0]["status"] == "RECORD"
+    e = json.loads(row[0]["evidence"]); assert e["line"] == said == BEAT.card("SHBL1") and len(e["rows"]) == 9 and e["mended"] == {"head_cut_s": 0.1, "first_picture": 1} and len(e["file"]) == 64
+    assert BEAT.card("SHBNONE") == ""
+    monkeypatch.setattr(BEAT, "file_rows", lambda *a: 1 / 0); assert BEAT.record("SHBL2", _made(path=str(f)), v, pl, "D", None) == "" and _led("SHBL2") == [] and BEAT.card("SHBL2") == ""

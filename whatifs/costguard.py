@@ -117,10 +117,12 @@ HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-li
                                   # candidate in; the scores out WITH the model's thinking, billed as output (models: candidatesTokenCount + thoughtsTokenCount)
 HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) - the lines in, one sentence out
 
+FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a Short's first picture (beat.look) - the picture and the question in; three words out WITH the model's thinking. ESTIMATED, none is measured yet
+
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind == "judge": pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK
+    if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
@@ -383,6 +385,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
             from whatifs import filmjudge as FJ
             ones, n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN, FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_DESIGN + FJ.LIVE_PAIRS      # JOB 36 item 3 (d), JOB 35's mend 4: THE PUBLISH GATE buys 13 looks at most - 3 at the finished Short (the proving run's MEASURED price) and 10 pair looks beside the tops (ESTIMATED: none is measured yet); JOB 39 (the M4 caller patch): + the DESIGN looks film_verdict buys at most (FJ.LIVE_DESIGN = 3, priced as one look) = 16; ONE line, its key kept (finance's Google lines read it)
             _short_L.append(_line("film_judge", f"the film judge's publish gate before the finished Short may go public: at most {FJ.LIVE_LOOKS + FJ.LIVE_THIRD} looks at it, {FJ.LIVE_DESIGN} design looks and {FJ.LIVE_PAIRS} pair looks beside the top Shorts", n, (ones * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()) / n, "ai_writing", "", None, {"video:gem_pro": n}))
+        from whatifs import beat as BEAT
+        if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
+            _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
         from whatifs import topicgate as TPG
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
