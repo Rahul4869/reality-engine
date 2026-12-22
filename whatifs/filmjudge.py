@@ -1157,8 +1157,8 @@ def film_verdict(film_id, kind, path=None):
     if kind != "short": return void("the film judge is proven on Shorts only")
     row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
     if not row: return void("no Short of this id is on record")
-    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form)
-    if not ok: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
+    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form); his = not ok and PD.first3(form, fid)      # FIRST3: only the stills proof is missing and the film goes to his own look
+    if not ok and not his: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
     try:
         from whatifs import release as REL
         p, digest = REL.master(row, path)
@@ -1221,7 +1221,7 @@ def film_verdict(film_id, kind, path=None):
         log(f"film judge: {fid} fails its choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs", "WARN", fid)
         return "fail", dict(ev, why=f"the choice: beside {PUBLISH_TOPS} tops it won both orders in {said} pairs")
     log(f"film judge: {fid} passes (every row a settled yes; beside {PUBLISH_TOPS} tops it won both orders in {said} pairs)", "INFO", fid)
-    return "pass", ev
+    return "pass", (dict(ev, **{PD.UNPROVEN: True}) if his else ev)      # FIRST3: the pass says that no proven stills look stands behind it - the door then needs his tap on this film
 
 if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     import signal

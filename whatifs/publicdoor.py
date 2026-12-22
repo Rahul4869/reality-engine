@@ -8,6 +8,8 @@ VERDICT, SENT, TAKEN, CALIBRATED, WAITED = "film_verdict", "sent", "taken_privat
 STILLS = "stills_look"                   # JOB 45 item 1: a Short's stills answer (the same figure, one style), one row a make (shorts2._stills_record); the newest is read
 STILLS_PROOF, STILLS_EP = "stills_proof", "JUDGE-stills"      # JOB 45 item 3: the stills proof's row (whatifs/stillsproof.py) - one a run, for every form (the look is the same for every Short)
 STATES = ("pass", "fail", "void")        # a film with no verdict row is "void": nothing defaults to pass
+UNPROVEN = "stills_unproven"             # FIRST3 (desk, 22 Dec): the mark on a film judge's pass given while the stills proof is failed - verdict() then answers THIS word, so no `== "pass"` ever reads it as one
+FIRST3_TAP, FIRST3_MOST, FIRST3_MADE = "first3_tap", 3, 6      # his tap Good on ONE film of that road (its own row); at most 3 films carry one, at most 6 are made that way
 SAMPLE = "SMP"                           # a sample film (samples.SAMPLE_EP): never public, whatever a row says
 REFUSALS = ("HELD_BY_OWNER", "KILLED")   # HIS refusals (and a Short whose status starts "HELD (his word"): refused for ever, a pass included
 HIS_WORD = "HELD (his word"
@@ -37,11 +39,13 @@ def _put(film_id, feature, status, ev):
 
 
 def verdict(film_id):
-    """(status, digest) of the newest film verdict of this film: "pass", "fail" or "void" (no row = "void"); the digest is the SHA-256 of the cut judged."""
+    """(status, digest) of the newest film verdict of this film: "pass", "fail" or "void" (no row = "void"); the digest is the SHA-256 of the cut judged.
+    FIRST3: a pass that carries the mark UNPROVEN is answered as "stills_unproven", a word of its own - only may_go_public knows what it needs."""
     rs = _rows(film_id, VERDICT)
     if not rs: return "void", ""
     r = rs[-1]; s = str(r.get("status") or "").strip().lower()
-    return (s if s in STATES else "void"), str(_ev(r).get("digest") or "")
+    if s == "pass" and UNPROVEN in _ev(r): s = UNPROVEN
+    return (s if s in STATES + (UNPROVEN,) else "void"), str(_ev(r).get("digest") or "")
 
 
 def record(film_id, status, evidence=None, digest="", judge_version=""):
@@ -251,7 +255,10 @@ def may_go_public(film_id, road, path=None, kind="short", now=None):
     if his_refusal(fid): return False, f"{where}: the owner refused this film"
     if LEGACY and not _rows(fid, VERDICT): return True, "legacy test: no verdict row"
     v, digest = verdict(fid)
-    if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
+    if v == UNPROVEN:                                                    # FIRST3: the pass of the film judge alone - his own tap on THIS film stands in for the stills proof, and nothing else does
+        no = _first3_no(fid, kind)
+        if no: return False, f"{where}: {no}"
+    elif v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
     if kind == "carousel":
         return (True, "the long video passed and is public") if _long_public(fid) else (False, f"{where}: the long video is not public")
     try: have = REL.sha(path) if path else sent_digest(fid)
@@ -353,6 +360,67 @@ def judge_ready(form=None):
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
 
 
+# ------------------------------------------------------------------ FIRST3 (desk, 22 Dec): THE FIRST THREE SHORTS BY HIS OWN LOOK - only after a FAILED stills proof
+def _made_short(film_id):
+    return next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id or "") and r.get("kind") == "short"), {})
+
+
+def by_look(form):
+    """The road is laid for this form: the switch is TRUE, form D, and the stills proof has a FAIL row and has NEVER passed - one PASS shuts it for ever, whatever model moves later."""
+    from whatifs.core import S
+    if str(form or "") != "D" or not S("FIRST3_BY_LOOK", bool): return False
+    said = [str(r.get("status") or "").strip().lower() for r in _rows(STILLS_EP, STILLS_PROOF)]
+    return "fail" in said and "pass" not in said
+
+
+def first3_taps():
+    """The films that carry his tap, oldest first, each once - counted from the ledger every time it is asked, so a restart forgets none."""
+    return list(dict.fromkeys(str(r.get("episode_id") or "") for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FIRST3_TAP))
+
+
+def first3(form=None, film_id=""):
+    """THE RULE: open only while by_look() holds, ONLY the stills half of judge_ready is missing (its reason is stills_proven's own) and fewer than FIRST3_MOST OTHER
+    films carry his tap (one that carries it already is still judged). form None = the film's own form, else D. With the switch off: False before anything is read."""
+    from whatifs.core import S
+    if not S("FIRST3_BY_LOOK", bool): return False
+    if form is None: form = _made_short(film_id).get("format") if film_id else "D"
+    if not by_look(form): return False
+    ok, why = judge_ready(form)
+    return not ok and why == stills_proven()[1] and len([t for t in first3_taps() if t != str(film_id)]) < FIRST3_MOST
+
+
+def _first3_full():
+    """'' while one more Short may be STARTED on this road, else why not (he reads it: VOID_LINE): his card must be able to ask him, taps + films that still wait stay under FIRST3_MOST and the
+    films made this way (since the proof first failed) under FIRST3_MADE."""
+    from whatifs import shorts2 as SH, touches as TO
+    if not TO.eye_on(): return "your own look is switched off: SHORT_EYE_ON"
+    since = min((str(r.get("ts") or "") for r in _rows(STILLS_EP, STILLS_PROOF) if str(r.get("status") or "").strip().lower() == "fail"), default="")
+    taps, films = first3_taps(), [r for r in SH._rows() if str(r.get("ts") or "") >= since and (SH._made(r) or r.get("status") == SH.MAKING) and not SH._cut(r)]
+    wait = [r for r in films if str(r.get("id")) not in taps and verdict(r.get("id"))[0] != "fail" and str(r.get("status") or "").startswith((SH.MAKING, "AWAITING_APPROVAL", NO_VERDICT, "UPLOAD_WAITING"))]
+    if len(taps) + len(wait) >= FIRST3_MOST: return f"{FIRST3_MOST} Shorts are the most for your own look: {len(taps)} went by it, {len(wait)} wait for it"
+    return f"{len(films)} Shorts were made for your own look, that is the most" if len(films) >= FIRST3_MADE else ""
+
+
+def _first3_no(fid, kind):
+    """'' when a film with an UNPROVEN pass may go on through the door, else why not: a form-D Short, the switch still TRUE, its own stills answer a pass, his tap one of the first three."""
+    from whatifs.core import S
+    if kind != "short" or _made_short(fid).get("format") != "D": return "only a Short of form D goes out by his own look"
+    if not S("FIRST3_BY_LOOK", bool): return "the switch FIRST3_BY_LOOK is off and the check that compares its pictures is not proven"
+    if stills_answer(fid)[0] != "pass": return "its own pictures have no pass"
+    return "" if fid in first3_taps()[:FIRST3_MOST] else "waits for his own tap"
+
+
+def first3_good(film_id):
+    """His Good on a film of this road (touches.eye_good asks it FIRST): his tap is written before anything is sent, so a crash can only use one up. Returns '' to go on
+    (also for every film of the ordinary road), else the line he gets - then nothing is written or sent."""
+    from whatifs.core import S
+    fid = str(film_id or ""); r = _made_short(fid); v = verdict(fid)[0]
+    if r.get("status") != "AWAITING_APPROVAL" or not (v == UNPROVEN or (v == "void" and by_look(r.get("format")))) or fid in first3_taps(): return ""
+    if not S("FIRST3_BY_LOOK", bool): return "not posted: the switch FIRST3_BY_LOOK is off, and the check that compares its pictures is not proven. The Short is kept."
+    if len(first3_taps()) >= FIRST3_MOST: return f"not posted: {FIRST3_MOST} Shorts carry your own look already, that is the most while the check that compares their pictures is not proven. This one is kept."
+    _put(fid, FIRST3_TAP, "good", {"verdict": v, "at": iso()}); return ""
+
+
 def _judge_version():
     """The film judge's current version (whatifs.filmjudge.version(), job 28), or "" while that module is not in this code."""
     try:
@@ -367,13 +435,16 @@ def may_start(kind, now=None, form=None):
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
     first question's yes never closes it and its words stay true of a Short.
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
-    wait (one line for ever, open or closed), and that line closes when "long" is in the list."""
+    wait (one line for ever, open or closed), and that line closes when "long" is in the list.
+    FIRST3 (desk, 22 Dec): with only the stills proof missing and first3() open, a SHORT may start for his own look while _first3_full() has room; no other kind ever does."""
     from whatifs import notify as NT
-    ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
-    if ok:
+    ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"; look = not ok and first3(form)
+    if look:
+        full = _first3_full(); look, why = (False, full) if full else (True, "the film judge is calibrated and the first Shorts go by his own look")
+    if ok or look:
         try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
-        if kind not in JUDGED_KINDS and not LEGACY:                     # C2: no proven judge can pass this kind - nothing is bought for it
+        if (look and kind != "short") or (kind not in JUDGED_KINDS and not LEGACY):                     # C2: no proven judge can pass this kind - nothing is bought for it
             why = f"no proven film judge can pass a film of the kind '{kind}' yet"
             log(f"{kind}: not started - {why}", "WARN")
             try:
@@ -473,7 +544,7 @@ def sweep(now=None, paused=False):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    if paused or not (judge_ready()[0] or (films := [f for f in films if first3(film_id=f[0])])): return out      # FIRST3: only the stills proof missing - a Short for his own look is judged all the same
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

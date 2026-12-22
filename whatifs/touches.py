@@ -303,11 +303,15 @@ def first_films(ep, fmt, h, now=None):
 def eye_card(ep, title, h, tail, seen="", fmt=""):
     """The ONE message of a ready Short (the `special_ready` row, reworked): Good / Don't publish; his silence posts it after `h` hours (with B3's
     ready-ahead joined: at its slot). Its Owner_Verdicts row is made now, so the verdict ask after publication never comes for it. Returns its id.
-    JOB 30 E8: one of the first three form-D Shorts (`fmt`) also carries first_films' words."""
-    from whatifs import notify as NT
+    JOB 30 E8: one of the first three form-D Shorts (`fmt`) also carries first_films' words.
+    FIRST3 (publicdoor.by_look): while the stills proof is failed the card asks for HIS look and has no clock and no default (`special_review`): only his Good posts it."""
+    from whatifs import notify as NT, publicdoor as PD
+    btn = [("Good", f"SPECIAL GOOD {ep}"), ("Don't publish", f"SPECIAL STOP {ep}")]
     head = f"Your new Short '{title}' is ready, nothing is posted yet: Good posts it, Don't publish keeps it off every platform." + (f" {seen}" if seen else "") + idea_line(ep) + first_films(ep, fmt, h)
-    aid = NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
-                  [("Good", f"SPECIAL GOOD {ep}"), ("Don't publish", f"SPECIAL STOP {ep}")], tier="now", urgent=True, episode=ep,
+    if PD.by_look(fmt): aid = NT.send("special_review", f"Your new Short '{title}' waits for YOUR look. The check that compares its pictures is not proven yet, so nothing posts it but your tap. Please watch it with sound: "
+                  "is it the same man, in the same style, all through? Good posts it. Don't publish keeps it off." + (f" {seen}" if seen else "") + idea_line(ep) + tail, btn, tier="now", urgent=True, episode=ep, dedupe_key=f"special|{ep}")
+    else: aid = NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
+                  btn, tier="now", urgent=True, episode=ep,
                   default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{ep}")
     from whatifs.org import verdicts as VER
     if VER.on() and VER._row(ep) is None:
@@ -315,10 +319,10 @@ def eye_card(ep, title, h, tail, seen="", fmt=""):
     return aid
 
 def eye_good(ep):
-    """Good: posted now (the Approve path), and kept as his verdict up."""
-    from whatifs import specials as SP
+    """Good: posted now (the Approve path), and kept as his verdict up. FIRST3: on a film of his own look his tap is written first (publicdoor.first3_good)."""
+    from whatifs import specials as SP, publicdoor as PD
     from whatifs.org import verdicts as VER
-    out = str(SP.approve(ep))
+    out = PD.first3_good(ep) or str(SP.approve(ep))
     try: VER.record(ep, "up", "", "eye")
     except Exception as e: log(f"his Good on {ep} was not kept as a verdict: {scrub(e)[:120]}", "WARN", ep)
     return out
