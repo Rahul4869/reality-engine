@@ -140,6 +140,8 @@ def research_catch_up():
             log("R&D's round is overdue (the daily learning job missed it): this production job runs it first", "WARN"); research_round()
     except Exception as x: log(f"R&D catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
+PRIVATE = ("path", "file", "cover", "drive")      # MEND 4: what no print of a result carries - Actions' log is public, and these are the addresses of his private files
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"
     JOB["name"] = cmd
@@ -266,7 +268,7 @@ def main():
         elif cmd == "sheets":                                             # v9: the one-time character sheets (manual workflow only, lifetime image cap)
             from whatifs.core import S as _S
             if str(_S("STYLE_SAMPLES_REQUEST") or "").upper() == "TRUE":      # v10.2: the first run shows the cast in 3 looks; the owner taps one
-                from whatifs.sheets import style_samples as ss; print(json.dumps(ss(), default=str))
+                from whatifs.sheets import style_samples as ss; print(json.dumps({k: v for k, v in (ss() or {}).items() if k not in PRIVATE}, default=str))
             else:
                 from whatifs.sheets import run as sh; print(json.dumps(sh(), default=str))
         elif cmd == "previewdecide":
@@ -316,9 +318,9 @@ def main():
                     if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
                         try: from whatifs import eleven as EL11; EL11.budget_card()
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
-                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                print(json.dumps({k: v for k, v in out_s.items() if k not in PRIVATE}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
-            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
+            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print({k: v for k, v in (res10[-1] or {}).items() if k not in PRIVATE})
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
             import os as _os
             from whatifs.wa import handle_inbound; from whatifs.dash import drain; drain(); print(handle_inbound(_os.environ.get("WA_PAYLOAD", "{}")))   # CH-1: the kept ones first, oldest first

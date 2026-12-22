@@ -19,6 +19,7 @@ FINAL = (DONE, FLAWED, FAILED, SKIPPED, OFF)
 SENDING = "SENDING"                                                                # ONE run is sending it now: its time and that run's mark stand in `note` (_stamp); every other run leaves the Short alone (_busy)
 SENDING_H, JOB_H = 1, 6                 # hours a SENDING record is left alone; older = its run died: the upload is looked for on the channel first (_look_for), only then sent again
 CLAIM_WAIT_S, CLAIM_LATE_S = 12, 8      # _claim: seconds between a run's mark and its reading back / the most its own reading and writing may take (always less than the wait)
+PRIVATE_LINE = "a private copy of this Short on Drive could not be cleared up: which one is in the Sheet's Run_Log"      # MEND 4: Actions' log is public, a Drive id is not for it
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
 PROMISE_FRAME_MS = 1000                 # the frame Instagram takes as the cover when no cover image could be handed over: the promise picture with its words
 POLL_S = 15                             # how often the upload job asks YouTube whether processing has finished
@@ -598,11 +599,11 @@ def _instagram(row, path, digest, cov, tx, rec, now):
         finally:
             for fid in opened:
                 try: PUB.drive_private(fid)                                      # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
-                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
                 if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(fid)
                 except Exception as e: gone = False
-                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"])
+                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
     got = PUB.ig_read(mid)
     want = {"reel": "REELS", "caption": cap, "ai": bool(S("META_AI_LABEL_ON", bool))}
     rc = compare("instagram", {"caption": cap}, got) if got else {"caption": [SENT, "the Reel could not be read back"]}
@@ -628,11 +629,11 @@ def _facebook(row, path, digest, cov, tx, rec, now):
         finally:
             for x in opened:
                 try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
-                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
                 if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(x)
                 except Exception as e: gone = False
-                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"])
+                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
     from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)          # T11 of job 26: the Reel's finish publishes it - the door again
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}

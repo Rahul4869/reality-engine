@@ -736,7 +736,8 @@ def _buy(kind, mood, bucket, seed, sr):
         fid = str(PUB.drive_upload(p, name)[0])
         if not safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}" + ("" if fid == name else f"#{name}"),
                                               "seconds": round(a.size / sr, 2), "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}]):
-            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN")
+            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN",
+                public=f"the {kind} bought is on Drive but its library row was not written: it plays in this Short")      # MEND 4: its id only in the Run_Log
     except Exception as e: log(f"the {kind} bought plays in this Short, but the library could not keep it ({scrub(e)[:160]})", "WARN")
     return a
 

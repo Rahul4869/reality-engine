@@ -2018,7 +2018,7 @@ def scrub(text):
         v = os.environ.get(n, "")
         if v and len(v) >= 8: s = s.replace(v, "***")
     s = re.sub(r"(key=|access_to" + r"ken=|Bearer\s+|Key\s+)[A-Za-z0-9_\-\.:]{12,}", r"\1***", s)
-    return s
+    return re.sub(r"(drive/v3/files/|drive:|Drive has no file |public link of )[A-Za-z0-9_\-]{20,}", r"\1***", s)      # MEND 4: nor the id of a private file of his Drive (Actions' log is public) - so what scrub returns is a message, never written as a file's address
 
 def crash_file():
     """v12 B10 (issues 110, 266): where a crash leaves its record - the path in WI_CRASH_FILE when it is set (the jobs that upload the record
