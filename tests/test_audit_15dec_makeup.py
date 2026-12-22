@@ -12,7 +12,8 @@ def test_b_a_skipped_or_dropped_long_slot_is_made_up_in_the_same_month_and_an_up
     MENDED: both are lost places; the make-up's own money door (governor.month_fit) still decides, a slot whose video went up or whose fresh episode
     is under way is never made up, and MAKEUP_ON FALSE keeps the old bytes."""
     from tests.test_roles_b3 import T, eps, SUN
-    from whatifs import makeup as MU, governor as G
+    from whatifs import makeup as MU, governor as G, publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"))      # MENDS 22 Dec 1: a long video's make-up is asked only while one can start
     for k, v in (("SHORTS_PER_MONTH", "12"), ("SPLIT_ON", "FALSE"), ("PUBLISH_HOUR_ET", "10:00"), ("MAKEUP_ON", "TRUE"), ("MAKEUP_CARRY", "")):
         core.set_setting(k, v)
     monkeypatch.setattr(G, "max_long_videos", lambda: 4); monkeypatch.setattr(G, "publish_days", lambda: "Sat")
