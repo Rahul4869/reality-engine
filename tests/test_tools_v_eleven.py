@@ -368,7 +368,7 @@ def test_v5_the_budget_card_offers_the_months_need_once_and_his_tap_sets_his_bud
     aid = EL.budget_card(); assert aid and EL.budget_card() == ""                            # once
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert row["kind"] == "voice_budget" and NT.klass("voice_budget") == NT.CARD and NT.group("voice_budget") == "money"
-    assert row["text"].startswith(f"Set Rs {offer:,} a month for AI and services: it buys the new voice on all 4 long videos") and f"Rs {offer:,} + GitHub's machines = your Rs 6,500" in row["text"], row["text"]      # the tools join part B (h8): item 560's words
+    assert row["text"].startswith(f"Set Rs {offer:,} a month for AI and services: it buys the new voice on all 4 long videos") and f"AI and services Rs {offer:,}, GitHub's machines at most Rs " in row["text"] and "Your Rs 20,000 for " in row["text"], row["text"]      # the tools join part B (h8): item 560's words; MONEY SCREEN (his item 1014): the whole Rs 20,000
     assert json.loads(row["buttons"]) == [[f"Set Rs {offer:,}", f"BUDGETSET {offer}"], ["Keep Rs 900", "BUDGETSET KEEP"]] and row["expires_at"]
     from whatifs import voice_trial as VL; VL.register()
     assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET KEEP").startswith("kept") and core.S("BUDGET_CEILING_INR") == "1000"      # Keep: nothing changes

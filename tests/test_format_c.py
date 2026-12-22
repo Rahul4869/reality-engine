@@ -92,7 +92,7 @@ def test_c5_rule_h10_the_mix_yields_before_any_tool(setting, monkeypatch):
     h = drawn(monkeypatch, setting, 2)
     assert len(h) == 12 and h.count("C") == 2 and set(h) <= {"A", "B", "C"}, h                              # room for two: two whole stories, then A and B
     w = FMT.whole_carried(); assert (w["carried"], w["wanted"], w["made"]) == (2, 4, 2), w
-    assert FMT.whole_note() == f"this month's money carries 2 of 4 whole stories; Rs {w['all_in_inr']:,} a month, everything included, would carry all 4"
+    assert FMT.whole_note() == f"this month's money carries 2 of 4 whole stories; Rs {w['all_in_inr']:,} a month for AI, services and GitHub's machines would carry all 4"
     assert core.S("WHOLE_CARRIED").startswith(f"2 of 4|{w['all_in_inr']}|")
 
 
@@ -409,8 +409,8 @@ def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setti
     from whatifs import dash as DS
     mk = core.now_utc().strftime("%Y-%m"); mix(setting)
     def card(cell): setting("WHOLE_CARRIED", cell); return DS._money()["whole"]
-    assert card(f"2 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month, everything included, would carry all 4."
-    assert card(f"0 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 0 of 4. Rs 6,905 a month, everything included, would carry all 4."
+    assert card(f"2 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month for AI, services and GitHub's machines would carry all 4."
+    assert card(f"0 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 0 of 4. Rs 6,905 a month for AI, services and GitHub's machines would carry all 4."
     assert card(f"4 of 4|0|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries all 4."             # all carried: the figure leaves by itself
     assert card(f"0 of 0|0|{mk}|{core.iso()}") == "" and card("") == ""                                            # none wanted: nothing shown
     assert card(f"2 of 4|450|2000-01|{core.iso()}") == ""                                                          # another month's reading: nothing
@@ -424,7 +424,7 @@ def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setti
                              text=True, encoding="utf-8", timeout=60)
         lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:] + run.stderr[-600:]
         seen.append(json.loads(lines[-1])["money"])
-    assert "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month, everything included, would carry all 4." in seen[0], seen[0][:800]
+    assert "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month for AI, services and GitHub's machines would carry all 4." in seen[0], seen[0][:800]
     assert "Whole-story" not in seen[1] and "WHOLE_CARRIED" not in seen[0]
 
 
@@ -436,7 +436,7 @@ def test_t2_the_line_is_worked_out_by_the_plan_at_every_tick_and_its_figure_leav
     shipped(setting, monkeypatch); mix(setting, 42, 25, 33); forget()
     need = need_without_c(setting); cap(setting, need)
     G.split_tell(); w = FMT._carry(); line = DS._money()["whole"]
-    assert line == f"Whole-story Shorts this month: the money carries 0 of 4. Rs {w['all_in_inr']:,} a month, everything included, would carry all 4.", line
+    assert line == f"Whole-story Shorts this month: the money carries 0 of 4. Rs {w['all_in_inr']:,} a month for AI, services and GitHub's machines would carry all 4.", line
     cap(setting, w["all_in_inr"] - 125); G.split_tell()
     assert DS._money()["whole"] == "Whole-story Shorts this month: the money carries all 4.", DS._money()["whole"]
     assert not [r for r in NT.open_rows() if "whole" in str(r.get("text") or "").lower()]                     # no card, no message: one line on the page

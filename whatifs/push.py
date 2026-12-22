@@ -274,7 +274,7 @@ def panel(now=None):
     if not on(now): return None
     from whatifs import governor as G, notify as NT
     end = dt.date.fromisoformat(_until())
-    text = f"Push on until {end.day} {end:%b}: Rs {G.own_spend_inr():,.0f} spent of Rs {G.cap_inr():,.0f} this month (winner Shorts Rs {winner_spend(now):,.0f} of Rs {winner_part(now):,.0f})."
+    text = f"Push on until {end.day} {end:%b}: Rs {G.own_spend_inr():,.0f} spent of Rs {G.cap_inr():,.0f} this month for AI and services (winner Shorts Rs {winner_spend(now):,.0f} of Rs {winner_part(now):,.0f})."
     st = store(); row = next((r for r in st.rows("Owner_Actions") if r.get("dedupe_key") == "push|on" and r.get("status") in ("OPEN", "QUEUED")), None)
     if row:
         st.update("Owner_Actions", "id", row["id"], {"text": text}); return row["id"]

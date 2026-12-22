@@ -157,7 +157,7 @@ def test_ws9_the_dashboards_whole_story_line_says_when_the_writing_is_on_its_rea
     for k in ("S1", "S2", "S3"): setting("SHORT_SHARE_" + k, "0")
     setting("SHORT_SHARE_A", "42"); setting("SHORT_SHARE_B", "25"); setting("SHORT_SHARE_C", "33")
     setting("WHOLE_CARRIED", f"2 of 4|7055|{core.now_utc():%Y-%m}|x")
-    assert DS._whole_line() == "Whole-story Shorts this month: the money carries 2 of 4. Rs 7,055 a month, everything included, would carry all 4."
+    assert DS._whole_line() == "Whole-story Shorts this month: the money carries 2 of 4. Rs 7,055 a month for AI, services and GitHub's machines would carry all 4."
     for i in range(3): _c_short(f"SHT8E{i}", 80.0, 3 - i)
     assert DS._whole_line().endswith("would carry all 4. Their writing is priced on its real bill: Rs 92 a Short.")
 

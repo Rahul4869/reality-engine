@@ -138,7 +138,7 @@ def decide(title):
         set_setting("BUDGET_MODE", mm.group(1).lower()); set_setting("BUDGET_MODE_TAPPED", "TRUE")      # REST W2: his tap wins - growth never moves it by itself
         try:
             from whatifs import publish as PUB, governor as G
-            NT.mail("mode_ack", f"Budget mode: {mm.group(1).title()}", f"<p>Now {mm.group(1).title()}: cap about Rs {G.cap_inr():.0f} a month, at most {G.max_long_videos()} long videos, publishing {G.publish_days()}.</p>", dedupe_key=NT.said_key("mode_ack", "budget", mm.group(1)))
+            NT.mail("mode_ack", f"Budget mode: {mm.group(1).title()}", f"<p>Now {mm.group(1).title()}: about Rs {G.cap_inr():,.0f} this month for AI and services, at most {G.max_long_videos()} long videos, publishing {G.publish_days()}.</p>", dedupe_key=NT.said_key("mode_ack", "budget", mm.group(1)))
         except Exception as e: log(f"mode reply not sent: {scrub(e)[:120]}", "WARN")
         log(f"budget mode set to {mm.group(1).lower()} by the owner"); flush_log(); return mm.group(1).lower()
     m = re.match(r"^(APPROVE|REJECT) (DRAFT\d{8,14})$", str(title or "").strip())

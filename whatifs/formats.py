@@ -601,7 +601,7 @@ def _carry(now=None):
     hero second (clips.hero_usd_s) - leaves `room_inr`; a whole story costs `extra_inr` more than an A Short (costguard's own lines but a Short's share of
     the month's sound line, which stays one figure a month: its writing, voice, pictures and stranger; the writing estimate follows the measured bill, WS9). `wanted` = the whole stories the mix asks of the month's Shorts, at
     least one while C's share is above 0; `carried` = the most of them the room pays (0 when not even one fits: no floor is forced, the slot is made as
-    A or B). `all_in_inr` = the ONE figure a month, everything included (the cap cells + GitHub's most, GITHUB_MONTH_MOST_INR), at which the plan
+    A or B). `all_in_inr` = the ONE figure a month for AI, services and GitHub's machines (the cap cells + GITHUB_MONTH_MOST_INR), at which the plan
     carries all `wanted` (rounded up to Rs 10; worked out, never typed). Read again whenever a Short is planned; used again for CARRY_MEMO_S."""
     import math, time
     from whatifs import governor as G, costguard as CG, clips as CL, core as _core
@@ -659,7 +659,7 @@ def whole_note():
     if len(p) < 3 or " of " not in p[0]: return ""
     n, m = p[0].split(" of "); x = int(p[1] or 0)
     if int(m) <= 0: return ""
-    return f"this month's money carries {n} of {m} whole stories" + (f"; Rs {x:,} a month, everything included, would carry all {m}" if int(n) < int(m) and x > 0 else "")
+    return f"this month's money carries {n} of {m} whole stories" + (f"; Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}" if int(n) < int(m) and x > 0 else "")
 
 # UPDATE 1 U7 (13 Dec 2026): the title of formats A and C in two arms, half and half until our own numbers decide (shorts2.title_form): today's ONE plain
 # question, and a plain statement with 'you' or 'your' in its first three words and no question mark (the count of 12 Dec, small channels: 'you/your' in the

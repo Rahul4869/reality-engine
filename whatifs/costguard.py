@@ -522,7 +522,7 @@ def spend_monitor():
     """One email per threshold per month. Returns the thresholds mailed now."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    cap = G.cap_inr(); spent = month_spend() - FIN.cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
+    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
     out = []
     for p in sorted(int(x) for x in str(S("SPEND_WARN_PCTS") or "70,90").split(",") if x.strip().isdigit()):
         tag = f"{mk}:{p}"
@@ -531,8 +531,9 @@ def spend_monitor():
     if out:
         set_setting("SPEND_WARN_SENT", ",".join(sent.split(",")[-12:]))
         try:
+            from whatifs import allin as AI
             NT.mail("budget_pct", f"Budget: {max(out)}% of this month's cap used",
-                      f"<p>Spent about Rs {spent:.0f} of Rs {cap:.0f} this month. New videos still start only while the month can pay for a complete one "
+                      f"<p>Spent about Rs {spent:,.0f} of Rs {cap:,.0f} this month for AI and services. {AI.month_sum()} New videos still start only while the month can pay for a complete one "
                       "(pictures and clips are never cut to make room). Your dashboard's Money tab shows where the money went.</p>", dedupe_key=f"budget_pct|{max(out)}|{mk}")
         except Exception as e: log(f"spend warning not sent: {str(e)[:120]}", "WARN")
     return out

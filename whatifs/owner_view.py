@@ -192,7 +192,7 @@ def strategy():
     if _tidy() and rec.get("shorts"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
     if rules: plan.append("Briefs follow the latest data rules: " + "; ".join(str(r.get("text"))[:70] for r in rules))
-    plan.append(f"Budget mode: {mode} (cap Rs {G.cap_inr():.0f}).")                          # v12 V4: the cap in force, not the ceiling cell
+    plan.append(f"Budget mode: {mode} (Rs {G.cap_inr():,.0f} this month for AI and services).")                          # v12 V4: the cap in force, not the ceiling cell
     return {"plan": plan, "why": "Built from the slot calendar, the idea bench and the data rules above (rule-based, no AI guess).", "kind": "interpretation"}
 
 def experiments():
