@@ -70,7 +70,7 @@ def test_to_c_the_viewers_seat_d13_words_say_what_every_short_does():
     assert "every second moving" in seat["summary"] and len(seat["summary"]) <= 400 and "where the format loops" in SH.__doc__
 
 
-# ------------------------------------------------------------------ TV-b (first half, ruling A): the new voice's second try before Google speaks
+# ------------------------------------------------------------------ TV-b (first half, ruling A): a Short's voice is tried again - item 874 (desk P2, 22 Dec): and no other voice ever speaks it
 DUMMY = "dummy-fal-key-for-tests"
 
 
@@ -83,16 +83,12 @@ def down(monkeypatch, setting):
     monkeypatch.setattr(EL, "_fake", lambda mid, args: (_ for _ in ()).throw(RuntimeError("fal result 503: busy (fake)")) if "/tts/" in mid else real(mid, args))
 
 
-def test_tv_b_a_shorts_first_run_never_lets_google_speak_and_its_second_does(tmp_path, down):
+def test_tv_b_no_run_of_a_short_lets_google_speak(tmp_path, down):                                        # MOVED by item 874: its second run let Google speak
     from whatifs import shorts2 as SH, formats as FMT, fakes as FK, voice as VO
     sc = json.loads(FK.fake_reply("short_script", "PREMISE: What if the Moon left tonight?\nSHORT FORMAT: A\n"))
     wd = str(tmp_path / "v"); os.makedirs(wd)
-    SH._FIRST_VOICE.add("SHT9V")
-    try:
-        with FMT.short_using("A"), pytest.raises(VO.NewVoiceOnce, match="first try"): SH.voice(sc, "SHT9V", wd)
-    finally: SH._FIRST_VOICE.discard("SHT9V")
-    with FMT.short_using("A"): tl = SH.voice(sc, "SHT9V", wd, "voice2")["timeline"]                          # not its first run: the stand-by speaks, as before
-    assert tl["engine"] == "gemini" and tl["engine_note"].startswith("ElevenLabs voice failed") and VO.record(tl) == "gemini (stand-by)"
+    for sub in ("voice", "voice2"):
+        with FMT.short_using("A"), pytest.raises(VO.NewVoiceOnce, match="could not speak"): SH.voice(sc, "SHT9V", wd, sub)
 
 
 MOON = "What if the Moon left tonight?"
@@ -106,8 +102,8 @@ def test_tv_b_a_failed_short_keeps_its_script_and_is_voiced_first_on_the_next_ru
     seen = {"write": 0, "voice": []}; real_w = SH.write
     monkeypatch.setattr(SH, "write", lambda *a, **k: (seen.__setitem__("write", seen["write"] + 1), real_w(*a, **k))[1])
     def voice(sc, ep, wd, sub="voice"):
-        seen["voice"].append((ep, ep in SH._FIRST_VOICE, sc["title"]))
-        if ep in SH._FIRST_VOICE: raise VO.NewVoiceOnce("the new voice failed its first try: 503 (fake)")
+        seen["voice"].append((ep, not seen["voice"], sc["title"]))
+        if len(seen["voice"]) == 1: raise VO.NewVoiceOnce("the Shorts' voice could not speak: 503 (fake)")
         raise RuntimeError("stopped after the second voice (the test)")
     monkeypatch.setattr(SH, "voice", voice)
     t0 = dt.datetime(2026, 12, 3, 6, 0, tzinfo=dt.timezone.utc)

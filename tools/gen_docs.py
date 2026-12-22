@@ -283,7 +283,7 @@ def render():
       f"a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score {val('BREAKOUT_HARD_BAR')}.")
     A(f"- Writers' room: mode `{val('ROOM_MODE')}` ({val('ROOM_V2_DRAFTS')} drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.")
     A(f"- Animated scenes: {val('ANIM_SHOTS')} per long video on `{val('FAL_HERO_MODEL')}`; stills on `{val('FAL_STILL_MODEL')}`; look `{val('ART_STYLE')}`; voice: the pick `{val('VOICE_ENGINE_PICK')}` (eleven = ElevenLabs `{val('ELEVEN_MODEL')}` on fal while fal's key is set "
-      f"and the month's ElevenLabs money is under USD {val('ELEVEN_MONTH_USD')}; Google's voice, engine `{val('TTS_ENGINE')}`, is its whole stand-by).")
+      f"and the month's ElevenLabs money is under USD {val('ELEVEN_MONTH_USD')}; Google's voice, engine `{val('TTS_ENGINE')}`, is the long videos' whole stand-by; a Short waits for its own voice, `{val('SHORT_VOICE_D')}`).")
     A(f"- Cadence: at most {val('STANDARD_MAX_LONG_PER_MONTH')} long videos a month, on {val('PUBLISH_DAYS')} (US Eastern); "
       f"{val('SHORTS_PER_WEEK')} standalone Shorts a week, {val('SHORTS_PER_MONTH')} a month at most - every topic starts as a Short and the promote rule picks the long video's topic "
       f"(`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.")

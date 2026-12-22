@@ -11,19 +11,23 @@ MISS = {"status": "fail", "why": "it understood the topic only at 9 s (by 5 s)",
                    "voice": {"clear": "yes", "person": "yes", "same_tone": "yes", "why": "flat"}}}      # tests/test_m5_voice_roads.py's planted miss
 
 
+FIRST = set()          # not empty = the first of the two runs
+
+
 def _first_run_road_voice_fails(monkeypatch):
-    """As voice.narrate does: on a Short's FIRST run a failed new voice raises NewVoiceOnce; here every repair road's voice (its own folder) fails on
+    """As voice.narrate does: a failed voice of a Short raises NewVoiceOnce; here every repair road's voice (its own folder) fails on
     the first run, and every voice works on the next run."""
     from whatifs import shorts2 as SH, voice as VO
-    inner = SH.voice
+    inner = SH.voice; FIRST.add(1)
     def voice(sc, ep, wd, sub="voice"):
-        if sub != "voice" and ep in SH._FIRST_VOICE: raise VO.NewVoiceOnce("the new voice failed its first try: fal result 503: busy (fake)")
+        if sub != "voice" and FIRST: raise VO.NewVoiceOnce("the Shorts' voice could not speak: fal result 503: busy (fake)")
         return inner(sc, ep, wd, sub)
     monkeypatch.setattr(SH, "voice", voice)
 
 
 def _next_job(monkeypatch):
     from whatifs import shorts2 as SH
+    FIRST.clear()
     for name in ("_EAR_HEARD", "_OPEN_RETRIED", "_GATE_MENDED", "_MADE_AGAIN"): monkeypatch.setattr(SH, name, set())
 
 
