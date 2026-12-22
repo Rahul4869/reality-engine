@@ -429,7 +429,7 @@ def youtube_refuses():
 
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
-    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "stock" if why.startswith(STOCK_WHY) else "judge_void"
+    return "google_balance" if why.startswith((GOOGLE_WHY, "Google says")) else "youtube" if why.startswith(YOUTUBE_WHY) else "stock" if why.startswith(STOCK_WHY) else "judge_void"
 
 
 def may_start(kind, now=None, form=None):
