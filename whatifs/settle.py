@@ -45,6 +45,9 @@ def balance_settled(row):
     from whatifs import dash as D
     p = str(row.get("dedupe_key") or "").split("|", 1)[-1]
     ids = {"anthropic": "claude"}.get(p, p)
+    if ids == "google":                                          # G2: the card stands while the counted balance does not hold one Short
+        from whatifs import publicdoor as DOOR
+        if DOOR.google_short(): return ""
     b = next((b for b in D._balance_rows() if b.get("id") == ids), None)
     return f"{b['name']} reads enough again" if b and b.get("state") == "OK" else ""
 

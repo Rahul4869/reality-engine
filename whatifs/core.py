@@ -656,6 +656,7 @@ DEFAULTS = {
  "PRICE_GEM_TTS_OUT_2027": ("18", "the same rate from 1 Jan 2027 (Google's price page aistudio.google.com/docs/pricing, read by the desk 18 Dec 2026: 9.00 to 31 Dec 2026, then 18.00); the code switches by itself on that date"),
  "PRICE_GEM_TTS_IN_2027": ("1", "JOB 4B F2: USD per million text input tokens, Gemini Flash TTS, from 1 Jan 2027 (Google's price page read 11 Dec 2026: 0.50 to 1.00); the code switches by itself on that date, as it does for the output price"),
  "GEMINI_FUNDED_USD": ("0", "prepaid Gemini credit you have added (Tier 1, prepaid). Add here when you top up; 0 = not tracked"),
+ "SHORT_GOOGLE_HOLD_ON": ("TRUE", "G2 (22 Dec 2026): TRUE = no Short is started unless the counted Google balance (GEMINI_FUNDED_USD less what Google was paid) holds that Short's whole Google part, the looks at the finished film included; else one recharge card and nothing is paid. An empty or 0 GEMINI_FUNDED_USD is said on that card. FALSE = not asked, as before"),
  "GEMINI_LOW_USD": ("3", "email a top-up reminder when the estimated Gemini credit left falls below this many dollars"),
  "CAST_ON": ("TRUE", "TRUE = the two roles come from the Cast tab (5 experts + 15 rotating guests, personality briefed to the writer) [FALSE = v8.9 GUESTS]"),
  "GUEST_NO_REPEAT": ("6", "a guest never appears again within this many videos (15 guests: up to 14)"),
@@ -2094,11 +2095,36 @@ def machine_fault(text):
 
 def _plain(t): return re.sub(r"\s{4,}", "   ", re.sub(r"[\r\n\t]+", " ", re.sub(r"<[^>]+>", "", str(t or "")))).strip()      # v12 B-OWNER: an html text as one plain line (tags gone) - the ONE definition: WhatsApp's messages and the rows notify.mail writes (moved from wa.py)
 
+_UNRELEASED, QUIET_RUN = set(), 4      # G2 (22 Dec 2026): every run of four words of a film that is not out yet (quiet); hushed takes them out of a public line
+def _words_at(text): return [(m.group(0).lower(), m.start(), m.end()) for m in re.finditer(r"[^\W_]+(?:['\u2019][^\W_]+)*", str(text))]
+
+def quiet(*parts):
+    """The words of a film that is not out yet (texts, or lists and dicts of them: a topic, a script, a kept draft): from now on no line this job prints carries
+    four of them in a row (hushed). The whole line still goes to his Sheet's Run_Log."""
+    for p in parts:
+        if isinstance(p, dict): quiet(*p.values())
+        elif isinstance(p, (list, tuple)): quiet(*p)
+        elif isinstance(p, str):
+            w = [x[0] for x in _words_at(p)]; _UNRELEASED.update(tuple(w[i:i + QUIET_RUN]) for i in range(len(w) - QUIET_RUN + 1))
+
+def hushed(text):
+    """`text` with every run of four or more words of an unreleased film (quiet) as ***: what happened stays readable, what the film says does not."""
+    text = str(text)
+    if not _UNRELEASED: return text
+    w = _words_at(text); cut = []
+    for i in range(len(w) - QUIET_RUN + 1):
+        if tuple(x[0] for x in w[i:i + QUIET_RUN]) in _UNRELEASED:
+            a, b = w[i][1], w[i + QUIET_RUN - 1][2]
+            if cut and a <= cut[-1][1]: cut[-1][1] = b
+            else: cut.append([a, b])
+    for a, b in reversed(cut): text = text[:a] + "***" + text[b:]
+    return text
+
 def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
-    shown = scrub(public) if public is not None else msg
+    shown = hushed(scrub(public) if public is not None else msg)
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)
     with _lock: _logbuf.append({"ts": iso(), "job": JOB["name"], "episode_id": episode or JOB["episode"], "level": level, "message": str(msg)[:1500]})

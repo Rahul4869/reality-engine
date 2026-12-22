@@ -240,7 +240,8 @@ def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
         else: shutil.copyfile(was, img)
     pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept))
     log(f"Short {ep}: its first picture as a stranger sees it - " + (f"'{r['seen']}', {r['moment']}, {r['size']} of the height" if r else "not measured") + f", mean grey {float(first['luma']):g}"
-        + (f"; made again {n} time(s), " + ("the better one stands" if kept else "none better: the first one stands") if n else ""), "INFO", ep)
+        + (f"; made again {n} time(s), " + ("the better one stands" if kept else "none better: the first one stands") if n else ""), "INFO", ep,
+        public=f"Short {ep}: its first picture was looked at as a stranger sees it, made again {n} time(s) (what it shows is in the run log)")      # G2
     return n, first, words
 
 

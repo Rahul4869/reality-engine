@@ -37,7 +37,7 @@ TABLE = {
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
-    "recharge": (MONEY, "A balance ran out", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),

@@ -125,7 +125,8 @@ def _judge(kind, path, premise, title, ep, small=None):
         ans = _ask(kind, path, premise, title, ep)
     except Exception as e: log(f"the stranger could not {'hear' if kind in ('ear', 'ear_long') else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
     st, why, line = verdict(ans, premise, title, kind)
-    log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep)
+    log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep,
+        public=f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st} (what it said is in the run log)")      # G2: its answer tells a film that is not out yet
     return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}
 
 def look(path, premise, title, ep, wd, kind="short", waits=RETRY_WAIT_S):

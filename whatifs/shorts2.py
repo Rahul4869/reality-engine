@@ -1,7 +1,7 @@
 """Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess, time
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
 
@@ -1217,6 +1217,15 @@ def _slate_kept(old, out):
     was, line = str(b0.get("line") or ""), str(new[0].get("line") or "").strip()
     first = dict(new[0], **{k: b0[k] for k in SLATE_MARK + ("picture", "move") if k in b0}, line=line if _slate_shorter(was, line) else was)
     return dict(out, title=old.get("title"), beats=[first] + new[1:])
+
+def _quiet_reply(task, reply):
+    """G2 (22 Dec 2026): every text the Short's writer sends back - a draft, a variant, a rewrite - is a film that is not out yet: core.quiet, at the one door of
+    all replies (models.REPLY_TAPS). The reply itself is not touched."""
+    if task == "short_writer": quiet(reply)
+    return reply
+
+from whatifs import models as _MQ
+if _quiet_reply not in _MQ.REPLY_TAPS: _MQ.REPLY_TAPS.append(_quiet_reply)
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
@@ -2578,7 +2587,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
-    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
+    if not ok_j: return {"ok": False, "skipped": "google_balance" if why_j.startswith(DOOR.GOOGLE_WHY) else "judge_void", "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
     try: from whatifs import manage as MG; MG.voice_upgrade(store())              # LASTING VOICES: the voice cells move here too, for the same reason
@@ -2622,12 +2631,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
+    quiet(topic, *[(wait or {}).get(k) for k in ("title", "script", "draft")])   # G2: this job's log is public and the Short is not out - from here no printed line carries its words (each draft: _quiet_reply)
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
         from whatifs import looks as LK
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
     ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
-    if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
+    if not ok_j: return {"ok": False, "skipped": "google_balance" if why_j.startswith(DOOR.GOOGLE_WHY) else "judge_void", "why": why_j}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est, now)
     if not ok:

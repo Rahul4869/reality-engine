@@ -381,6 +381,30 @@ def _judge_version():
     except Exception: return ""
 
 
+GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)
+GOOGLE_WHY = "Google's balance"
+GOOGLE_LINE = ("No Short is started: the pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+               "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
+               "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
+GOOGLE_UNTOLD = ("No Short is started: how much is loaded on Google is not told yet, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+                 "without them it could never go out). Nothing is paid for meanwhile. Open Google's page: {url} - then tap I have recharged on your dashboard's Money tab and type the "
+                 "balance that page shows now, in US dollars. It is right without a recharge too.")
+
+
+def google_short(form=None):
+    """"" when Google's counted balance (GEMINI_FUNDED_USD less what Cost_Log says Google was paid) holds ONE Short's whole Google part (finance.google_part_inr:
+    every look at the finished film included), else the card's words. form None = the cheapest form that can be picked now: the run asks again with its own.
+    An amount that was never told holds nothing: he is told that, not that a balance ran out. SHORT_GOOGLE_HOLD_ON FALSE: never asked, as before."""
+    from whatifs.core import S
+    if not S("SHORT_GOOGLE_HOLD_ON", bool): return ""
+    from whatifs import costguard as CG, dash as DS, formats as FMT, governor as G
+    from whatifs.org import finance as FIN
+    need = min(FIN.google_part_inr(CG.lines("short", fmt=f)) for f in ([form] if form else list(FMT.short_shares()) or ["D"])) / (S("USD_INR", float) or 117.0)
+    left = G.gemini_left_usd() if G.fund_told("GEMINI_FUNDED_USD") else None
+    if left is not None and left >= need: return ""
+    return (GOOGLE_UNTOLD if left is None else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
+
+
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
@@ -414,6 +438,12 @@ def may_start(kind, now=None, form=None):
                     return False, why_t
                 try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate is ready")
                 except Exception: pass
+        words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
+        if words:
+            log(f"short: not started - {words.split(': ', 1)[1].split(' (its')[0]}", "WARN")
+            try: NT.send("recharge", words, tier="now", default="no Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
+            except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
+            return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
     try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)

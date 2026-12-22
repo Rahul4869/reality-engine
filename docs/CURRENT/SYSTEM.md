@@ -1140,7 +1140,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
-| A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
+| A balance needs you | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
 | A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
