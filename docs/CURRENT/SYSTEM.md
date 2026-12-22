@@ -461,6 +461,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
 | whatifs/carousel.py | Instagram 'Case Files' carousel per long episode: six slides from the episode's own stills and show plan. |
 | whatifs/cast.py | The Cast tab: recurring experts and rotating guests, no-repeat guest rotation, and the cast brief for the writer. |
+| whatifs/cellmoves.py | After a Merge the first job of any kind brings his Sheet the new settings: every one-time move of a cell, and the row of every new cell. |
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |

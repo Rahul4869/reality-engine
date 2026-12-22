@@ -1635,6 +1635,8 @@ DEFAULTS = {
  "V12V2C_FLIPS_DONE": ("", "v12 V2c: set once SHORTS_NEED_MASTERS moved from TRUE to FALSE where the cell still held the old default; never runs twice"),
  "CLIPPRICE_FLIPS_DONE": ("", "T24a of job 26: set once the hero clip row of CLIP_MODELS and the two PRICE cells moved to fal's true price where they still held the old figures; never runs twice"),
  "LADDERPRICE_FLIPS_DONE": ("", "JOB 30 E5: set once the living HeyGen rung of his live MODEL_LADDERS cell was looked at (0.10 moved to 0.175, any other figure left and named in the log); never runs twice"),
+ "CELLS_EVERY_JOB_ON": ("TRUE", "The open rows, row 15 (23 Dec 2026): TRUE = the first job of any kind after a Merge runs every one-time move of a cell and adds the row of every new cell (whatifs/cellmoves.py), so new code never works on old settings for hours. FALSE = only the daily job does it, as before"),
+ "CELLS_AT": ("", "auto - the version of the code whose settings have reached this Sheet: version | run | job (whatifs/cellmoves.py)"),
  "DOLLAR_DAILY_ON": ("TRUE", "The open rows, row 14 (23 Dec 2026): TRUE = USD_INR is written once a day from the European Central Bank's free file (its rate x 117 / 92.2: the card's fee, both taxes and the margin the desk measured on 18 Dec 2026), never under DOLLAR_LEAST_INR; a day without an answer counts the last figure and 3%; a higher figure typed by hand stays. FALSE = USD_INR stays as it stands"),
  "DOLLAR_LEAST_INR": ("113.3", "the last bill's own rupees for a dollar, all taxes in (92.2 x 1.0413 x 1.18, 18 Dec 2026): a dollar is never counted under it; type the newer bill's figure when one is read"),
  "DOLLAR_READ": ("", "auto - the last look at the dollar: day | the bank's rate | what was written into USD_INR | read or missed"),
