@@ -367,7 +367,8 @@ def _shipped_month():
 
 def test_the_cost_table_names_every_line_and_the_shipped_month_fits():
     from tools import gen_docs as GEN
-    doc = GEN.render(); sec = doc[doc.index("## 14. What a video and a month cost"):]; whats, shorts10, month10, obs10, org10 = _shipped_month(); D = core.DEFAULTS
+    doc = GEN.render(); sec = doc[doc.index("## 14. What a video and a month cost"):]; D = core.DEFAULTS
+    with GEN.paper_day(): whats, shorts10, month10, obs10, org10 = _shipped_month()                               # the paper is worked out for one day (PAPER_CLOCK), so is this
     assert whats and all(GEN._cell(w) in sec for w in whats), [w for w in whats if GEN._cell(w) not in sec]       # (a) every line of one long video
     assert "WhatsApp" in sec and f"| | | {D['WA_MONTHLY_CAP_INR'][0]} |" in sec                                      # (b) WhatsApp's line
     assert f"| one month | | | {month10} |" in sec and re.search(rf"\| Shorts [^|]*\| {shorts10} \|", sec), (month10, shorts10)      # (c) the sum, and the Shorts' row with its count
