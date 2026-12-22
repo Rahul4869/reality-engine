@@ -255,6 +255,41 @@ def test_the_card_about_kept_shorts_says_it_too_and_never_calls_it_a_fault_of_th
     SH._breaker(store().rows("Specials")); assert "did not pass" in rows("shorts_kept")[-1]["text"], "a stranger who looked and did not understand it is said as before"
 
 
+# ------------------------------------------------------------------ trouble 6: the film judge's own model is withdrawn (lived: 13 Shorts paid, Rs 3,187, not one judged)
+@pytest.fixture
+def judge(world, setting, monkeypatch):
+    """The film judge proven, one finished Short waiting for it; `page["there"]` = what its model's own free page says."""
+    from whatifs import publicdoor as DOOR, steward as STW, filmjudge as FJ
+    import json
+    monkeypatch.setattr(DOOR, "LEGACY", False); monkeypatch.setattr(DOOR, "stills_proven", lambda: (True, "the stills proof passed")); monkeypatch.setattr(FJ, "_model", lambda: "g-judge-1")
+    for k in ("google_short", "youtube_refuses"): monkeypatch.setattr(DOOR, k, lambda *a: "")
+    for ep in ("JUDGE-D", "JUDGE"): store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": ep, "stage": DOOR.STAGE, "feature": DOOR.CALIBRATED, "status": "pass", "evidence": json.dumps({"version": DOOR._judge_version()})}])
+    store().append("Specials", [{"ts": core.iso(), "id": "SHW1", "kind": "short", "format": "D", "status": DOOR.NO_VERDICT, "made": core.iso(), "checks": "pass"}])
+    page = {"there": True, "asked": [], "fn": []}
+    monkeypatch.setattr(STW, "google_model_there", lambda mid: page["asked"].append(mid) or page["there"], raising=False)
+    monkeypatch.setattr(DOOR, "_judge", lambda: lambda fid, kind, path: page["fn"].append(fid) or ("void", {}))
+    page["job"] = lambda: getattr(DOOR, "_JUDGE_PAGE", {}).clear()                                   # the next job: nothing remembered
+    page["job"](); yield DOOR, page; page["job"]()
+
+def test_a_judge_whose_model_is_gone_starts_nothing_and_he_reads_it_once(judge):
+    DOOR, page = judge; assert DOOR.may_start("short", form="D")[0] and page["asked"] == ["g-judge-1"]
+    page["there"] = False
+    for _tick in range(3): page["job"](); ok, why = DOOR.may_start("short"); assert not ok and "no longer offers" in why, why
+    (c,) = rows("judge_void", DOOR.VOID_KEY); assert c["status"] in ("OPEN", "QUEUED") and "No Short or video is made or paid for meanwhile" in c["text"] and "no longer offers the film judge's model" in c["text"], c["text"]
+    page["there"] = True; page["job"](); assert DOOR.may_start("short")[0] and rows("judge_void", DOOR.VOID_KEY)[-1]["status"] not in ("OPEN", "QUEUED"), "it opens and the card closes by itself"
+
+def test_a_film_that_waits_loses_no_try_and_no_day_while_the_judges_model_is_gone(judge):
+    DOOR, page = judge; now = core.now_utc(); page["there"] = False
+    for h in range(4): page["job"](); DOOR.sweep(now + dt.timedelta(hours=6 * h))
+    assert page["fn"] == [] and DOOR.waited_h("SHW1") == 0
+    page["there"] = True; page["job"](); DOOR.sweep(now + dt.timedelta(hours=25)); assert page["fn"] == ["SHW1"]
+
+def test_a_page_that_does_not_answer_stops_nothing_and_a_job_asks_it_once(judge):
+    DOOR, page = judge; page["there"] = None
+    for _ in range(4): assert DOOR.judge_ready("D")[0]
+    assert page["asked"] == ["g-judge-1"]
+
+
 # ------------------------------------------------------------------ trouble 12: Google's own word is the last one on its balance
 def test_the_card_of_an_empty_google_stands_while_google_says_so_whatever_our_own_count_says(world, setting, monkeypatch):
     from whatifs import settle as SE, steward as STW, dash as D, publicdoor as DOOR

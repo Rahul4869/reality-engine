@@ -375,7 +375,22 @@ def judge_ready(form=None):
     if cur and v != cur: return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only
     ok_s, why_s = stills_proven()
     if not ok_s: return False, why_s
+    if judge_gone(): return False, "Google no longer offers the film judge's model"
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
+
+
+_JUDGE_PAGE = {}                           # {model id: what its page said}: asked once a job
+
+def judge_gone():
+    """TROUBLES 6 (lived: 13 Shorts paid, Rs 3,187, not one judged): the proof stands, but does the judge's own model still exist? One free read of its page a
+    job; only a plain "not found" counts. While it is gone nothing is started, and a film that waits loses no try and no day (sweep asks judge_ready)."""
+    if LEGACY: return False
+    try:
+        from whatifs import filmjudge as FJ, steward as STW
+        mid = FJ._model()
+        if mid and mid not in _JUDGE_PAGE: _JUDGE_PAGE[mid] = STW.google_model_there(mid)
+        return _JUDGE_PAGE.get(mid) is False
+    except Exception as e: log(f"whether the film judge's model is still there was not read: {scrub(e)[:120]}", "WARN"); return False
 
 
 def _judge_version():

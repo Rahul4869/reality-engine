@@ -118,18 +118,23 @@ def tell_account(provider, err):
 # Shorts in a row (shorts2.cadence). A maker counts as gone only when its own free page says so at the moment of the failure: words alone prove nothing.
 _OUTSIDE = re.compile(r"^FAILED \(outside, (money|maker|sign-in|sheet)(?: (\w+))?: (.*)", re.S)
 
+def google_model_there(mid):
+    """One free read of a Google model's own page: True = there, False = gone or withdrawn (404, 410), None = nobody could say."""
+    if FAKE: return True
+    import requests
+    from whatifs import samplekinds as SK
+    from whatifs.core import env
+    try: c = requests.get(f"{SK.GEM_MODELS}/{mid}", headers={"x-goog-api-key": env("GEMINI_KEY")}, timeout=30).status_code
+    except Exception as e: log(f"whether {mid} is still there could not be read: {scrub(e)[:120]}", "WARN"); return None
+    return True if c == 200 else False if c in (404, 410) else None
+
 def maker_alive(kind):
     """One free read of a maker's own page (Google: the model by its name; fal: its listing): True = there, False = gone or withdrawn, None = nobody could say."""
     from whatifs import samplekinds as SK, scout as SC
     k = SK.KINDS.get(kind) or {}
     try:
         if k.get("provider") == "fal": return SC.fal_status([k["model"]]).get(k["model"]) == "active"
-        if not str(k.get("model")).startswith("gemini"): return None
-        if FAKE: return True
-        import requests
-        from whatifs.core import env
-        c = requests.get(f"{SK.GEM_MODELS}/{k['model']}", headers={"x-goog-api-key": env("GEMINI_KEY")}, timeout=30).status_code
-        return True if c == 200 else False if c in (404, 410) else None
+        return google_model_there(k["model"]) if str(k.get("model")).startswith("gemini") else None
     except Exception as e: log(f"whether {kind} is still there could not be read: {scrub(e)[:120]}", "WARN"); return None
 
 def _maker_of(words):
