@@ -60,7 +60,7 @@ def terms(now, per_w, per_m):
     if not on(now): return per_w, per_m, None
     w = max(per_w, week_rate(now)); days = calendar.monthrange(now.year, now.month)[1]
     mk = now.strftime("%Y-%m"); fixed = month_shorts().get(mk)
-    if fixed is None and mk == JAN: fixed = jan_count()                  # JOB 53 item 2 (his item 873): January is 23, or 27 once December earned it - his own cell wins over both
+    if fixed is None and mk == JAN and _desks_rate(): fixed = jan_count()      # JOB 53 item 2 (his item 873): January is 23, or 27 once December earned it - his own cells (a count, or a rate he typed) win over both
     return w, max(per_m, fixed if fixed is not None else math.ceil(w * days / 7)), 24.0 * max(1, 7 // max(1, w))
 
 # ------------------------------------------------------------------ JOB 53 item 2: January's count, decided ONCE by the pipeline from December's own first tries
@@ -95,11 +95,12 @@ def jan_count():
     except (TypeError, ValueError): return JAN_LOW
 
 def jan_decide(now=None):
-    """JOB 53 item 2: ONCE, at the first tick on or after JAN_AT while the push runs and his PUSH_MONTH_SHORTS holds no January entry: JAN_HIGH when
+    """JOB 53 item 2: ONCE, at the first tick on or after JAN_AT while the push runs, his PUSH_MONTH_SHORTS holds no January entry and no rate he
+    typed stands in PUSH_SHORTS_PER_WEEK (his cells decide January then, as before): JAN_HIGH when
     December's first-try rate is at or above the line for pictures AND clips over at least JAN_MIN_SHORTS measured Shorts each, else JAN_LOW. One row
     on Feature_Ledger (both rates and the count) and ONE plain line to him. Returns the new row; None when nothing was decided now."""
     now = now or now_utc()
-    if now < JAN_AT or not on(now) or JAN in month_shorts() or jan_decision(): return None
+    if now < JAN_AT or not on(now) or JAN in month_shorts() or not _desks_rate() or jan_decision(): return None
     ft = first_tries(JAN_FROM); ev = {"month": JAN_FROM, "min_shorts": JAN_MIN_SHORTS}
     for k, name, line in JAN_LINE:
         a, n = ft[k]; ev[name] = {"step": k, "first": a, "measured": n, "rate": round(a / n, 4) if n else None, "line": line}
@@ -120,6 +121,11 @@ def jan_decide(now=None):
         NT.send("strategy", text, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="push|jan_count")      # one plain line, as the other one-line notices go (dashboard and WhatsApp)
     except Exception as e: log(f"push: January's count was decided but not told ({type(e).__name__})", "WARN")
     return row
+
+def _desks_rate():
+    """True while PUSH_SHORTS_PER_WEEK holds its default: the month's rate is the desk's (PUSH_WEEK_SHORTS), not one he typed."""
+    from whatifs.core import DEFAULTS
+    return str(S("PUSH_SHORTS_PER_WEEK") or "").strip() == DEFAULTS["PUSH_SHORTS_PER_WEEK"][0]
 
 def week_rate(now):
     """The push's Shorts a week this month: PUSH_SHORTS_PER_WEEK, or - while that cell still holds its default - the month's entry in PUSH_WEEK_SHORTS."""
