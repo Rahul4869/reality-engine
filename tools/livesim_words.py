@@ -6,13 +6,18 @@ THING = """elevator|kitchen tap|front door|bicycle|bathroom mirror|city park|riv
 aeroplane wing|lighthouse|carousel|library|football pitch|supermarket aisle|tent|canoe|balcony|cinema screen|greenhouse|tunnel|escalator|farm gate|campfire""".replace("\n", "").split("|")
 EVENT = """{} grew one metre every hour|{} weighed as much as a mountain|{} followed you home|{} turned to glass at midnight|{} sank a little each night|{} pulled everything toward it|{} went silent for a week|{} opened onto the deep sea|
 {} was suddenly as cold as the Moon|{} hummed louder every day|{} began to breathe|{} floated above your street|{} could not be left again|{} aged a century by morning|{} ran backwards until sunset|{} glowed so bright nobody slept""".replace("\n", "").split("|")
+EVENT += """{} swallowed every sound nearby|{} melted like butter at noon|{} doubled its weight every minute|{} drifted out to sea|{} turned gravity sideways|{} froze the air around it|{} answered every question|{} leaked warm starlight|{} shrank to a thimble|
+{} grew teeth overnight|{} caught fire but never burned|{} spun faster every morning|{} remembered your childhood|{} rained upward for hours|{} sang your secrets aloud|{} bent every road toward it|{} stood on the planet Mars|{} filled with quicksand|{} woke every sleeping dog|
+{} stopped every clock nearby|{} vanished whenever you blinked|{} smelled of thunder|{} split into perfect copies|{} ruled the whole country""".replace("\n", "").split("|")
+PLACE = """at your grandmother's farm|beside the airport|under the old castle|near the volcano|behind the hospital|in a desert village|on the thirtieth floor|by the frozen lake|inside a submarine|at the summer fair|next to the zoo|below the dam|across the border|in the jungle camp|
+at the space station|outside the bakery|on the night ferry|near the waterfall|in the mountain hut|at the racetrack|beside the cemetery|in the rooftop garden|under the stadium|on the salt flats|near the power plant|in the fishing town""".replace("\n", "").split("|")
 FAM = ["F09_space", "F08_rules", "F06_nature", "F01_body"]
 
 def _new_whatifs(seed, n):
     out = []
     for i in range(n):
-        t, e = THING[int(h01(seed, i, "t") * len(THING))], EVENT[int(h01(seed, i, "e") * len(EVENT))]
-        out.append({"premise": f"What if your {e.format(t)}?", "headline": " ".join(w.capitalize() for w in f"your {e.format(t)}".split())[:88], "family": FAM[i % 4], "ptype": "collective", "pov_picture": f"you, beside the {t}"})
+        t, e, w = (x[int(h01(seed, i, k) * len(x))] for x, k in ((THING, "t"), (EVENT, "e"), (PLACE, "w")))
+        out.append({"premise": f"What if the {t} {w}{e.format('')}?", "headline": " ".join(w.capitalize() for w in f"your {e.format(t)}".split())[:88], "family": FAM[i % 4], "ptype": "collective", "pov_picture": f"you, beside the {t}"})
     return out
 
 def _slate(prompt):
@@ -44,13 +49,13 @@ def _script(key, prompt, ctx):
     from whatifs.org import shortseat as SEAT
     s = json.loads(FK.fake_reply(key, prompt)); b = s.get("beats") or []; row, prem = _slate(prompt); first = row.get("first_sentence", "")
     if len(b) < 4: return json.dumps(s)
-    t = _thing(prem)
+    own = _thing(prem); t = own or _pick(THING, "stand-in", prem); again = 0 if key == "short_script" else len(prompt)      # asked to mend: another opening, as a writer who heard why
     if first: b[0]["line"] = first
-    elif t:
+    else:
         from whatifs.formats import opening_of
-        kind = opening_of(b[0]["line"]); b[0]["line"] = _pick(FIRST.get(kind) or FIRST["plain"], "first", prem).format(t)
+        kind = opening_of(b[0]["line"]); b[0]["line"] = _pick(FIRST.get(kind) or FIRST["plain"], "first", prem, again).format(t)
         for x in b: x["picture"] = re.sub(r"\b" + re.escape(FK._short_word(prem)) + r"\b", t, x["picture"])
-        s["title"] = prem.title() if len(prem) <= 60 else "What If Your " + t.title() + " Woke Up?".replace("'S", "'s"); s["subject"] = "a " + t
+        w = next((x for x in PLACE if x in prem), ""); ti = prem.replace(f"the {t} {w} ", f"your {t} "); s["title"] = ti.title() if own and len(ti) <= 60 else "What If Your " + t.title() + (" Woke Up?" if own else " Felt It First?"); s["subject"] = "a " + t
     n0, n1 = (re.match(r"([\d.]+)\s*(.*)", str(row.get(k) or "")) for k in ("count_from", "count_to"))
     if n0 and n1:                                               # the slate's count: from its first label to its last, one way
         lo, hi = float(n0.group(1)), float(n1.group(1)); k = len(b) - 2
