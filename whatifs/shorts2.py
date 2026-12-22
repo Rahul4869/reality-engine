@@ -1055,6 +1055,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
     pin = slate_fixed(topic)                                            # JOB 57: a slate topic's title, first sentence, first picture and count - told, and put back below
     system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome, fixed=pin)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
+    from whatifs import inserts as INS; system += "\n" * bool(INS.words(fmt)) + INS.words(fmt)      # row 20 (23 Dec 2026): the drawn distance ("" while SHORT_INSERT_ON is off)
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
@@ -1550,6 +1551,23 @@ def _sight_still(img, out, s, ep):
     return RN.parallax_segment(img, out, max(2, int(round(sec * FPS)) + 1), f"{ep}|{s['i']}", energy="high", move=s.get("move"), pool=PTH.MOVES, size=SP._vsize(),
                                detail=near, rigid=bool(face or ("figure" in s and LK.shows_figure(s))), **({"focus": _aim(im, 1 / (1.6 if near else 1.3), near)} if face else {}))      # UPDATE 1 U17: a later view of a scene's still is punched in | CUTS (22 Dec 2026): on his face (render's pads: 1.6 closer, 1.3 full); no face: the nearest thing, as before | rigid: a picture of the man is never moved by depth, his face was doubled
 
+def _drawn_moment(img, out, s, ep, pl, eye, before=None):
+    """Row 20 (23 Dec 2026): the later view of a drawn scene - its picture with the distance painted on its ground (inserts.clip). False = there is none, or it could not be painted
+    (no ground, the money door or the job's clock shut, any fault): the caller shows the plain view. One look a picture, ever; nothing is held for it."""
+    ins = s.get("insert")
+    if not ins: return False
+    from whatifs import inserts as INS, shortab as AB, specials as SP
+    from whatifs.core import cost_mark
+    left = time_left_min(); ins["on"] = False
+    with cost_mark(PICTURE_MEND): q = INS.ground(img, ep, bool((eye or {}).get("open")) and (left is None or left >= PICTURE_EYE_LEFT_MIN))
+    from whatifs.filmjudge import SCENE_T
+    for z in INS.PUNCHES if q else ():                             # closer only while the judge's ruler sees no cut from the plain view before it (a dark or even picture)
+        if not INS.clip(img, out, s, q, AB.cap_band(pl, *SP._vsize()), punch=z): break
+        ins["on"] = True; seen = _joint(before[0], before[1], out) if before else None
+        if seen is None or seen >= SCENE_T + CLOSER_MARGIN: break
+    log(f"Short {ep}: the drawn moment '{ins['words']}' " + ("is painted" if ins["on"] else "is left out: its plain view stands"), "INFO", ep)
+    return ins["on"]
+
 CLOSER_STEPS = (1.8, 2.0)            # CUTS (22 Dec 2026): how much closer a clip's later view goes when the judge's ruler does not see the cut at its planned zoom (a dark picture)
 CLOSER_MARGIN = 0.02                 # ... over the ruler's own bar (filmjudge.SCENE_T): the joined file is graded and coded once more
 
@@ -1775,6 +1793,7 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     est = n * ((1 + PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * look + (PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound) | STAGE 1B item 3: + the last simple try
     if S("SHORT_STILLS_LOOK_ON", bool) and n >= 2:               # STAGE 1B J4/J5: + the look over all of them (as many tokens in a picture as a look of the eye, one answer out) and its re-makes, each looked at once | DESK B1b: + the second look, after them
         est += STILLS_LOOKS * (n * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
+    if any(s.get("insert") for s in shots): est += look            # row 20: the one look at the ground of the drawn moment
     if usd is not None and S("SHORT_BEAT_ON", bool):               # THE BEAT SHEET (22 Dec 2026): a form-D Short's first picture as a stranger sees it (its re-makes are inside the tries counted above)
         from whatifs import beat as BEAT
         est += BEAT.FIRST_LOOKS * look
@@ -2222,7 +2241,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
         elif s.get("src") == "same":                                # UPDATE 1 U17: a later view of its scene - the same picture or clip in a new framing, nothing paid
             k0 = int(s["of"])
-            if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
+            if s.get("type") == "still": _drawn_moment(os.path.join(wd, f"f{k0}.png"), clip, s, ep, pl, eye, (clips[-1], float(shots[s["i"] - 1]["end"]) - float(shots[s["i"] - 1]["start"]) - 1.0 / FPS)) or _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
             else: _later_view(clips, clip, shots, s)
         elif s["i"] in kept: pass                                   # JOB 24 B: made and paid already - kept as it is, nothing bought again
         else:
@@ -2262,7 +2281,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if ep in _TRIAL: __import__("whatifs.governor", fromlist=["x"]).trial_clips_paid()      # his item 1057: a repair after this is an order like any other
     kp_ = {"keep": CS.keep(max(2, int(float(total) * CS.SR)), CS.SR, cs_)} if cs_ else {}; cl_ = {"clips": cs_} if cs_ else {}
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
-        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"), **kp_)      # COMPANY C5: the moment's sounds the plan chose
+        from whatifs import inserts as INS
+        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]] + INS.knocks(pl), ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"), **kp_)      # COMPANY C5: the moment's sounds the plan chose
     elif MOT.on():                                             # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""

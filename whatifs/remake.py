@@ -105,6 +105,7 @@ def turn(pl, still, wd, ep):
     from whatifs import shorts2 as SH
     mv = SH.SEAT.STILL_MOVES
     for s in still:
+        if s.get("src") == "same": s.pop("insert", None)      # row 20 (23 Dec 2026): a painted view that stood still goes back to the plain one
         s["move"] = mv[(mv.index(s["move"]) + 1) % len(mv)] if s.get("move") in mv else mv[0]
         if s.get("src") != "same": SH._sight_still(os.path.join(wd, f"f{s['i']}.png"), os.path.join(wd, f"c{s['i']}.mp4"), s, ep)
 
