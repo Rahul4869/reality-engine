@@ -1,4 +1,5 @@
 """Batch 2 (22 Dec 2026): what only the join of the launch slate and the beat sheet can break, and the live cell of the first sentence's end moved where a Short starts."""
+import datetime as dt
 import json, os
 import pytest
 from whatifs import beat as BEAT, core, formats as FMT, manage as MG, shorts2 as SH
@@ -50,3 +51,11 @@ def test_a_limit_he_typed_is_left_and_a_move_that_fails_never_stops_the_short(mo
     for k, v in (("SHORT_HOOK_BY_S", "4"), ("SHORT_HOOK_WORDS_AIM", "9"), ("BEAT_FLIPS_DONE", "")): setting(k, v)
     assert _start(monkeypatch) == [("4", "9")] and core.S("BEAT_FLIPS_DONE").endswith("none")
     setting("BEAT_FLIPS_DONE", ""); monkeypatch.setattr(MG, "beat_upgrade", lambda st: 1 / 0); assert _start(monkeypatch) == [("4", "9")]
+
+
+# ------------------------------------------------------------------ the month's money: the moving opening's share reads batch 1's own list of the kinds a judge can pass
+def test_the_months_money_is_kept_for_one_long_video_not_four(monkeypatch):
+    from whatifs import governor as G, publicdoor as DOOR
+    monkeypatch.setattr(DOOR, "LEGACY", False); now = dt.datetime(2027, 1, 1, 12, 0, tzinfo=dt.timezone.utc)      # January 2027: five Saturdays, four long videos at most
+    assert DOOR.JUDGED_KINDS == ("short",) and G.long_kept(now) == 1                                # the list as batch 1 ships it, nothing put in its place
+    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long")); assert G.long_kept(now) == 4

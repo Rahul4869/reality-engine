@@ -296,5 +296,6 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
                               "script": rows[i]["first_sentence"] + f"\nOnly row {i} says this."})      # the offline writer has a few templates: its own sameness is not the slate's
         sc, pl = seen[-1]; b = sc["beats"][0]
         assert (sc["title"], b["picture"], pl["shots"][0]["picture"]) == (rows[i]["title"], rows[i]["first_picture"], rows[i]["first_picture"])
+        early = [s for s in pl["shots"] if float(s["start"]) < 9]; assert len(early) >= 5 and all(s["type"] == "kling" for s in early) and pl["open"]["clips"] >= 3, early      # BATCH 2: with the moving opening in, every shot begun before second 9 is a clip (or a view of one)
         assert b["line"] == rows[i]["first_sentence"] or i == 3 and SH._slate_shorter(rows[i]["first_sentence"], b["line"]), b["line"]      # ten times taller ends at 3.77 s on the offline voice: only shortened (the opening retry)
     assert not [p for p in rounds if "THE HOOK:" in p or "SAME OPENING" in p or "SAME COUNT" in p] and not _alarms() and max(ends) <= 3.6 == core.S("SHORT_HOOK_BY_S", float), ends
