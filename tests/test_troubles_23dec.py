@@ -64,3 +64,57 @@ def test_the_two_older_reminders_say_what_really_stops():
     m, f = inspect.getsource(MG.money_check), inspect.getsource(FIN.morning)
     assert "once the fal or the Google credit runs out" in m and "Without Claude the Shorts go on" in m and "fal or Claude credit" not in m
     assert "If it runs out, no new Short is made" in f and "checks to Claude" not in f
+
+
+# ------------------------------------------------------------------ trouble 3: YouTube refuses the sign-in
+from tests.test_hitjoin_22dec import T, world      # noqa: E402,F401 (the live cells, the proven judge, a clock)
+H = dt.timedelta(hours=1)
+
+@pytest.fixture
+def yt():
+    from whatifs import publish as PUB
+    PUB.FAKE_FAULTS.clear(); yield PUB.FAKE_FAULTS; PUB.FAKE_FAULTS.clear()
+
+def _dead(yt, said="401 authError"): yt["youtube"] = {"account": said, "fail": True}
+def _film(sid, made, note="", state="RETRY", tries=0, nid="", posted=""):
+    """A finished Short on record, with YouTube's row on the release sheet and its clock on the ladder."""
+    store().append("Specials", [{"ts": made, "id": sid, "kind": "short", "status": "POSTED" if nid else f"UPLOAD_WAITING ({note[:80]})", "made": made, "checks": "pass", "yt_id": nid}])
+    store().append("Release_Sheet", [{"ts": made, "id": sid, "platform": "youtube", "kind": "short", "state": state, "native_id": nid, "tries": tries, "note": note, "checked": made if nid else ""}])
+    store().append("Ladder", [{"id": sid, "yt_id": nid, "posted": posted, "state": "POSTED" if posted else "MADE"}])
+
+@pytest.mark.parametrize("said,url,step", [("401 authError", "/actions/workflows/google_signin.yml", 'run "Google Sign-in (one time)" with the box empty'),
+                                           ("403 insufficientPermissions", "/actions/workflows/google_signin.yml", "the secret G_REFRESH"),
+                                           ("403 channelSuspended", "https://studio.youtube.com", "do the step it names")])
+def test_youtube_is_asked_before_every_short_and_a_dead_sign_in_costs_nothing(world, yt, monkeypatch, said, url, step):
+    """Before, it was asked only after two failed uploads: the films made meanwhile were paid (Rs 2,252 in the life). The card names the one step that cures it."""
+    from whatifs import publicdoor as DOOR
+    monkeypatch.setenv("GH_REPO", "o/r"); _dead(yt, said)
+    ok, why = DOOR.may_start("short", T("2026-12-27 10:00")); assert not ok and DOOR.skipped(why) == "youtube", why
+    (c,) = rows("uploads_private"); assert url in c["text"] and step in c["text"] and "Nothing is paid for meanwhile" in c["text"], c["text"]
+
+def test_the_films_that_waited_go_out_one_by_one_at_the_normal_distance(world, yt, monkeypatch):
+    from whatifs import makeup as MU, publicdoor as DOOR, release as REL
+    now = T("2027-01-08 10:00"); world.now = now; monkeypatch.setattr(MU, "apart_h", lambda now: 12.0)
+    for i in range(3): _film(f"SHW{i}", f"2026-12-3{i}T10:00:00Z" if i < 2 else "2027-01-01T10:00:00Z", REL.YT_WAIT + " (401 authError)")
+    went = []
+    def short(sid, now=None, **k):
+        went.append((sid, now)); store().update_where("Release_Sheet", {"id": sid}, {"native_id": "v" + sid, "state": "DONE", "note": "", "checked": core.iso(now)})
+        store().update("Ladder", "id", sid, {"posted": core.iso(now), "yt_id": "v" + sid}); return {}
+    monkeypatch.setattr(REL, "short", short); monkeypatch.setattr("whatifs.launch.uploads_open", lambda: True)
+    _dead(yt); assert REL.settle(now) == [] and went == []
+    yt.clear(); starts = []
+    for h in range(0, 60):
+        world.now = now + h * H; REL.settle(world.now)
+        if DOOR.may_start("short", world.now)[0]: starts.append(h)
+    assert [(s, (t - now) / H) for s, t in went] == [("SHW0", 0.0), ("SHW1", 12.0), ("SHW2", 24.0)], went      # the oldest first, never two at once
+    assert starts and starts[0] == 36, starts[:3]                              # no new film is bought while finished ones wait, and the first one keeps the distance too
+
+def test_a_short_that_went_out_as_always_holds_nothing_back(world, yt):
+    from whatifs import publicdoor as DOOR
+    now = T("2027-01-08 10:00"); world.now = now; _film("SHN1", "2027-01-08T08:00:00Z", nid="v1", state="DONE", posted="2027-01-08T09:00:00Z")
+    assert DOOR.may_start("short", now)[0]
+
+def test_the_normal_distance_is_the_cadences_own(world, setting):
+    from whatifs import makeup as MU, shorts2 as SH
+    setting("MAKEUP_ON", "FALSE"); assert MU.apart_h(T("2027-01-08 10:00")) == SH.gap_h()
+    setting("MAKEUP_ON", "TRUE"); assert MU.OWED_GAP_MIN_H <= MU.apart_h(T("2027-01-08 10:00")) <= SH.gap_h()

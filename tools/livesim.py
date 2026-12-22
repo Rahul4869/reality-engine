@@ -489,14 +489,14 @@ def begin(life):
     return life
 
 
-def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9):
+def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, heal=0):
     """One life from its first setup to its last day; returns it with its breaks, its lines and its world."""
     root = checkout(ref) if ref else ROOT; keep = keep or tempfile.mkdtemp(prefix=f"livesim_{name}_"); wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
     t0 = REAL["time"](); load(root, wd); life = Life(name, root, days, money, out, backup, keep, seed)
     life.code = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", ref or "HEAD"], capture_output=True, text=True).stdout.strip() or "?"
     if trouble:
         tr = [x for x in TROUBLES + ALONE if trouble in x["name"]]
-        life.special.update(troubles=[dict(x, day=day + 6 * i, days=0) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and never healed")
+        life.special.update(troubles=[dict(x, day=day + 6 * i, days=heal) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and {f'healed after {heal} days' if heal else 'never healed'}")
     begin(life); life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()
     if out:
         from tools import livesim_checks as C
@@ -510,13 +510,13 @@ def show(life):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
-    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); a = ap.parse_args(argv)
+    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--heal", type=int, default=0, help="--trouble heals after so many days (0 = never)"); a = ap.parse_args(argv)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + (argv or sys.argv[1:]))
     a.days = a.days or (10 if a.life == "s" else 70)
     if a.life == "all":
         base = [sys.executable, os.path.abspath(__file__), "--days", str(a.days), "--money", a.money, "--ref", a.ref, "--seed", a.seed] + ["--backup"] * a.backup
         ps = [subprocess.Popen(base + ["--life", x] + (["--out", os.path.join(a.out, f"LIVESIM_{x}.md")] if a.out else [])) for x in "abcd"]; return sys.exit(max(p.wait() for p in ps))
-    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day))
+    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day, a.heal))
 
 if __name__ == "__main__":
     sys.path.insert(0, ROOT); sys.modules["tools.livesim"] = sys.modules["__main__"]; main()

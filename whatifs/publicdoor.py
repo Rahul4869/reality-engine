@@ -1,6 +1,6 @@
 """The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import contextlib, json
+import contextlib, json, re
 from whatifs.core import log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
@@ -406,24 +406,30 @@ def google_short(form=None):
 
 
 YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"
-YOUTUBE_LINE = ("YouTube refuses our channel, so no new Short is started and none goes out (its answer: {said}). Nothing is paid for meanwhile. Open YouTube Studio with the channel's own account "
-                "and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers.")
+YOUTUBE_LINE = "YouTube refuses our channel, so no new Short is started and none goes out (its answer: {said}). Nothing is paid for meanwhile, and the finished ones wait and go out by themselves, one by one. {step}"
+YOUTUBE_STUDIO = "Open YouTube Studio with the channel's own account and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers."
+STOCK_WHY = "finished Shorts go out first"
+
+def youtube_step(said):
+    """TROUBLES 3: the ONE step that cures what YouTube said. A sign-in it does not take (401, a missing permission, an account without the channel) is made again
+    on GitHub's own page; anything else it says about the channel is settled in YouTube Studio."""
+    from whatifs.core import env
+    if not re.search(r"\b401\b|insufficient|no channel", str(said), re.I): return YOUTUBE_STUDIO
+    return (f"Make the sign-in again, once: open https://github.com/{env('GH_REPO') or 'the repository'}/actions/workflows/google_signin.yml , run \"Google Sign-in (one time)\" with the box empty and follow its link 1 "
+            "with the channel's own account; the new key goes into the secret G_REFRESH. The pipeline goes on by itself when YouTube answers.")
 
 def youtube_refuses():
-    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when two or more tries
-    failed since the last Short that went up there (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
+    """What YouTube says against our channel ("" = nothing, so a Short may start): ONE free read, asked before every Short's first paid call. TROUBLES 3 (23 Dec 2026):
+    G2 asked it only after two failed uploads, and the films made until then were paid. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
     from whatifs.core import S
     if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
-    from whatifs import publish as PUB, release as REL
-    went = lambda r: bool(str(r.get("native_id") or "").strip()); at = lambda r: str(r.get("ts") or ""); rows = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube"]
-    last = max([at(r) for r in rows if went(r)] or [""])
-    if sum(int(float(r.get("tries") or 0)) for r in rows if not went(r) and at(r) > last) < 2: return ""
+    from whatifs import publish as PUB
     return PUB.yt_account()
 
 
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
-    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
+    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "stock" if why.startswith(STOCK_WHY) else "judge_void"
 
 
 def may_start(kind, now=None, form=None):
@@ -468,12 +474,15 @@ def may_start(kind, now=None, form=None):
         said = youtube_refuses() if kind == "short" else ""             # G2, break 3 of the test life: Shorts were made and paid for ten days while YouTube refused every one
         if said:
             log(f"short: not started - {YOUTUBE_WHY} ({said})", "WARN")
-            try: NT.send("uploads_private", YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new Short is started; the pipeline asks YouTube again at every check", dedupe_key=YOUTUBE_KEY)
+            try: NT.send("uploads_private", YOUTUBE_LINE.format(said=said, step=youtube_step(said)), tier="now", urgent=True, default="no new Short is started; the pipeline asks YouTube again at every check", dedupe_key=YOUTUBE_KEY)
             except Exception as x: log(f"the alarm that YouTube refuses was not sent: {scrub(x)[:120]}", "WARN")
             return False, f"{YOUTUBE_WHY} ({said})"
         if kind == "short":
             try: NT.close_key(YOUTUBE_KEY, "YouTube takes our Shorts again")
             except Exception: pass
+            from whatifs import release as REL                          # TROUBLES 3: films that waited for YouTube are paid already: they go out before a new one is bought
+            first = REL.first_out(now)
+            if first: log(f"short: not started - {first}"); return False, f"{STOCK_WHY}: {first}"
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
     try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)

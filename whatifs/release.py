@@ -671,6 +671,9 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
         if type(e).__name__ == "QuotaHeld":      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
+        said = _yt_said() if platform == "youtube" else ""
+        if said:                                 # TROUBLES 3: YouTube refuses our sign-in - no fault of the film and no try; settle sends it, in its turn, once YouTube answers
+            _save(sid, platform, now, state=RETRY, tries=tries, note=f"{YT_WAIT} ({said})"); log(f"release of {sid} to {NAMES[platform]} waits: YouTube refuses our channel ({said})", "WARN", sid); return RETRY
         tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY
         _save(sid, platform, now, state=stt, tries=tries, note=f"try {tries}: {scrub(e)[:200]}")
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt
@@ -1004,6 +1007,45 @@ def approved(sid, kept_ok=False):
         return f"{sid} is approved and waits for the film judge; it is posted by itself when the judge passes it" if word == "void" else f"{sid} is not posted: {out['held']}"
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
+YT_WAIT = "waiting: YouTube refuses our channel"      # TROUBLES 3 (23 Dec 2026): the note of a film that waits for the sign-in, not for a fault of its own
+LATE_H = 24                             # ... and a film that went public this long after it was made had waited: the next one keeps its distance from it
+
+def _yt_said():
+    from whatifs import publicdoor as DOOR
+    return DOOR.youtube_refuses()
+
+def _yt_waits(r): return r.get("platform") == "youtube" and not str(r.get("native_id") or "").strip() and str(r.get("note") or "").startswith(YT_WAIT)
+
+def _yt_queue(now):
+    """[(made, id)] of the finished Shorts that wait for YouTube's sign-in, the oldest first (inside the window in which a Short is still sent)."""
+    ids = {r.get("id") for r in records() if _yt_waits(r)}
+    made = [(parse_iso(r.get("made")), r["id"]) for r in store().rows("Specials") if r.get("id") in ids and str(r.get("made") or "").strip()] if ids else []
+    return sorted((t, i) for t, i in made if t and (now - t).days <= max(1, S("LADDER_WINDOW_DAYS", int)))
+
+def _last_out():
+    """(when, id) of the Short that went public last (tab Ladder: its clock), or (None, "")."""
+    return max(((t, r.get("id")) for t, r in ((parse_iso(r.get("posted")), r) for r in store().rows("Ladder")) if t), default=(None, ""))
+
+def _too_near(now):
+    """"" when the last public Short is the cadence's own distance away (makeup.apart_h), else how near it is."""
+    from whatifs import makeup as MU
+    t, _ = _last_out(); far = MU.apart_h(now); h = (now - t).total_seconds() / 3600 if t else far
+    return "" if h >= far else f"the last one went out {h:.0f} hours ago (they go out {far:.0f} hours apart)"
+
+def _yt_turn(now):
+    """The ONE film that waited for YouTube's sign-in and may go out in this pass ("" = none): YouTube answers again, it is the oldest, and it keeps the distance."""
+    q = _yt_queue(now)
+    return "" if not q or _yt_said() or _too_near(now) else q[0][1]
+
+def first_out(now=None):
+    """TROUBLES 3: why no new Short is started yet, "" = it may: finished films that waited for YouTube go out first (they are paid), and the next new one keeps its
+    distance from the last of them. Asked by publicdoor.may_start; SHORT_YOUTUBE_HOLD_ON FALSE = never."""
+    if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
+    now = now or now_utc(); q = _yt_queue(now)
+    if q: return f"{len(q)} finished Short{'s' if len(q) > 1 else ''} waited for YouTube and go{'es' if len(q) == 1 else ''} out first"
+    t, sid = _last_out(); t0 = parse_iso((_short_row(sid) or {}).get("made")) if sid else None
+    return _too_near(now) if t and t0 and (t - t0).total_seconds() >= LATE_H * 3600 else ""
+
 def settle(now=None):
     """Every tick: finish what waits. A Short that was HANDED TO PUBLISHING (it has a record - a Short that still waits for the owner's Approve has
     none) and is not out yet goes out as soon as uploads are open; a platform that failed is tried again; a row that waited for YouTube's
@@ -1018,8 +1060,10 @@ def settle(now=None):
     except Exception: return []
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
+    turn = _yt_turn(now)
     for sid, recs in by.items():
         row = made.get(sid)
+        if sid != turn and any(_yt_waits(r) for r in recs.values()): continue      # TROUBLES 3: it waits for the sign-in, or for its turn - never all at once
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
         if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more

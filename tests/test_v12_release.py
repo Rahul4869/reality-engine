@@ -289,6 +289,16 @@ def test_a_youtube_upload_that_fails_leaves_the_short_made_and_waiting_not_poste
     assert _recs("SHREL16")["youtube"]["state"] == REL.RETRY and _recs("SHREL16")["instagram"]["state"] == REL.DONE      # the other platforms have it
     PUB.FAKE_FAULTS.clear(); assert REL.settle(NOW + H) == ["SHREL16"] and _row("SHREL16")["status"] == "POSTED" and LAD.row("SHREL16")["posted"] == core.iso(NOW + H)
 
+def test_a_refused_account_burns_no_try_and_the_film_waits_for_the_sign_in(monkeypatch, setting):
+    """TROUBLES 3 (23 Dec 2026): after three tries a film of a dead YouTube sign-in was FAILED for good. Now a refused account is no try: it is asked for free at every tick."""
+    n = _count(monkeypatch); assert _short(monkeypatch, setting, "SHREL19", review="3")["status"] == "AWAITING_APPROVAL"      # made and paid while YouTube still answered
+    PUB.FAKE_FAULTS["youtube"] = {"fail": True, "account": "401 authError"}; SP.approve("SHREL19"); rec = _recs("SHREL19")["youtube"]
+    assert rec["state"] == REL.RETRY and int(float(rec["tries"])) == 0 and "401 authError" in rec["note"], rec
+    assert _row("SHREL19")["status"].startswith("UPLOAD_WAITING (waiting: YouTube refuses our channel")
+    for h in range(1, 6): assert "SHREL19" not in REL.settle(NOW + h * H)                                # never sent again while it refuses
+    assert n["youtube"] == 1 and int(float(_recs("SHREL19")["youtube"]["tries"])) == 0
+    PUB.FAKE_FAULTS.clear(); assert REL.settle(NOW + 200 * H) == ["SHREL19"] and _row("SHREL19")["status"] == "POSTED" and n["youtube"] == 2      # and it is not lost
+
 # ------------------------------------------------------------------ 11. the owner's Approve: the same run, the Short's own words
 def test_an_approved_short_goes_out_through_publishings_run_under_its_own_words(monkeypatch, setting):
     n = _count(monkeypatch)

@@ -92,6 +92,14 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
     if need <= room: return per_w, per_m, None
     return max(per_w, 7 * OWED_DAY_MAX), per_m, owed_gap(now, need)
 
+def apart_h(now):
+    """TROUBLES 3 (23 Dec 2026): the hours between two Shorts today by the cadence's own rule (its gap, the push's, the owed Shorts'): the distance at which films that waited go out."""
+    from whatifs import push as PU, shorts2 as SH
+    per_w, per_m, g5 = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))
+    made = [t for t in (parse_iso(r.get("ts")) for r in SH._rows() if SH._made(r) and not SH._kept(r) and not SH._followup(r)) if t]
+    gap = short_terms(now, per_w, per_m, SH.made_this_month(now), made=made, apart=min([float(SH.gap_h())] + ([g5] if g5 is not None else [])))[2]
+    return min([float(SH.gap_h())] + [x for x in (g5, gap) if x is not None])
+
 OWED_DAY_MAX = 3                 # G24 (the desk, 18 Dec): at most 3 Shorts an India day while the month owes
 OWED_GAP_MIN_H = 4               # G24b (the desk, 18 Dec): each at least 4 hours after the last (it was 7; no evidence was found for a longer gap)
 OWED_KIND = "owed_money"         # D-P1: the ONE card with ONE figure when the month's money cannot hold the Shorts owed
