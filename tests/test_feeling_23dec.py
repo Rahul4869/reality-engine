@@ -80,3 +80,15 @@ def test_until_it_has_passed_it_holds_nothing_and_is_quoted_nowhere(monkeypatch)
 
 def test_the_bars_are_the_rulings_own_numbers():
     assert JF.BARS == {"early_s": 2.0, "force": 0.60, "run_s": 4, "empty": 0.25, "peak_from": 0.60, "gear_breaks": 0, "retold": 0.70, "danger_least": 2}
+
+
+def test_the_exam_is_summed_from_saved_answers_by_code_and_buys_nothing(tmp_path, capsys, monkeypatch):
+    import json
+    from whatifs import models as M
+    for n in ("ask", "ask_many", "ask_vision"): monkeypatch.setattr(M, n, lambda *a, **k: pytest.fail("the exam's sums asked a model"))
+    ans = lambda f: {"seconds": [[r["s"], int(r["body"]), int(r["force"]), r["danger"], int(r["gear"])] for r in f], "story": "A man sinks."}
+    good, dead = ans(_film()), ans(_film(force=lambda s: False)); top = {"n": 50, "looks": [good, good]}; ours = {"n": 50, "looks": [dead, dead], "named": [{"named": [1]}] * 2, "of": 7}
+    films = dict({k: top for k in JF.MUST_PASS}, **{k: ours for k in (JF.TRIAL, "SH1", "SH2", "SH3")}); f = tmp_path / "looks.json"
+    f.write_text(json.dumps(films)); assert JF.main([str(f)]) == 0 and f"PASSED at {JF.version()}" in capsys.readouterr().out
+    f.write_text(json.dumps(dict(films, SH2=dict(ours, looks=[dead, good], named=[{"named": [1]}, {"named": [1, 2, 3, 4, 5, 6]}])))); assert JF.main([str(f)]) == 1 and "SH2 did not fail in every look" in capsys.readouterr().out
+    assert JF.main([]) == 0; o = capsys.readouterr().out; assert JF.version() in o and "not proven" in o and "Quicksand" in o

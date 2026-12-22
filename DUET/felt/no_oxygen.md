@@ -9,10 +9,11 @@ Counted by code: 6 rungs, 30 shots, 12 cameras, 147 words, 49.9 s at 3.0 words a
 
 ## As a tired viewer
 
-- The stomach turns at 35.6 s: 'the air feels wonderful. That breath takes the last of you.' and at 39.6 s: 'Your eyes stay open. They see nothing.'
+- The stomach turns at 34.9 s: 'the empty air feels wonderful. That breath takes the last of you.' and at 38.9 s: 'Your eyes stay open. They see nothing.'
 - First grip, 0.0 s: he breathes, and breathing empties him.
-- Still only told: 'Your legs burn what your brain needs' (10.3 s) is an explanation, though he runs through it; the first line has to be heard to be frightened by a man who breathes.
+- Still only told: 'Your legs burn what your brain needs' (11.3 s) is an explanation, though he runs through it; the first line has to be heard to be frightened by a man who breathes.
 - I stay to the end: the tank empties before the hour ends.
+- Written by a fresh helper from the order alone; then a second fresh helper got the pipeline's own rewrite request with the count's misses named and changed rung 1 from 26 words to 22, and four words elsewhere.
 
 ## The ladder
 

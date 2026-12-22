@@ -413,3 +413,17 @@ def test_the_months_sum_counts_one_picture_and_one_clip_a_camera(monkeypatch, se
     setting("FELT_FORM_ON", "TRUE"); n, per, pics, sec = CG.short_shots("D"); assert (n, per, pics) == (12, LK.clip_s(), 13) and sec == old[3]          # one more try of frame 1
     for f in json.load(open("whatifs/data/felt_offline.json", encoding="utf-8")):
         sc = FELT.carry(f); assert FELT.misses(sc) == []; pl = SH.plan(sc, _voice(sc), "D"); assert sum(1 for s in pl["shots"] if s["src"] == "picture") <= n                         # the plan never holds more than was counted
+
+
+def test_a_picture_is_told_to_keep_his_face_out_of_the_words(felt_on):
+    """One caption line stands at two thirds of the height and the gauge at the top: the face, and the part that fills the frame, are ordered between them - and it still fits in 900 characters."""
+    for v in ("medium", "extreme-close"): assert "in the upper half" in FELT.FRAMES[v], v
+    for f in json.load(open("whatifs/data/felt_offline.json", encoding="utf-8")):
+        sc = FELT.carry(f); pl = SH.plan(sc, _voice(sc), "D"); hit = [s for s in pl["shots"] if s["src"] == "picture" and s["felt"]["view"] in ("medium", "extreme-close")]
+        t = [FELT.order(s)[0] for s in hit]; assert hit and all(FELT.FRAMES[s["felt"]["view"]] in x and len(x) <= 900 for s, x in zip(hit, t)), [len(x) for x in t]
+
+
+def test_the_shake_leaves_the_films_first_cut_alone(plan):
+    """MEASURED 23 Dec 2026 on a whole joined film: with the blow on it the first cut read 0.29 and was no cut for the film judge (0.30), without it 0.32 - and one unread first cut holds the whole Short."""
+    _sc, pl = plan; pl["felt"]["rungs"][0]["fx"] = "shake"; first = [s for s in pl["shots"] if s["beat"] == 0]
+    e = [bool(FELT.effect(s, pl, 1080, 1920)) for s in first]; assert e[0] and not e[1] and all(e[2:]) and len(e) > 2, e

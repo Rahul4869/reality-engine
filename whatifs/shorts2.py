@@ -1175,14 +1175,14 @@ def _shown(sc):
     """K4 (MEND list): the Short as the writer is shown it for ONE rewrite - every field it writes (format B's series and bar too), never the code's
     own (the day, the tags)."""
     from whatifs import felt as FELT
-    if FELT.shots(sc) and FELT.on("D"): return FELT.asked(sc)
+    if FELT.on("D") and FELT.shots(sc): return FELT.asked(sc)
     return json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in SHOWN[3:] if k in sc}, ensure_ascii=False)
 
 def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
     from whatifs import felt as FELT
-    if FELT.shots(old) and FELT.on("D"): return FELT.carry(dict({k: old[k] for k in FELT.KEPT if k in old}, **fx))      # FELT: its shots are the script; the road's lines are read from them again
+    if FELT.on("D") and FELT.shots(old): return FELT.carry(dict({k: old[k] for k in FELT.KEPT if k in old}, **fx))      # FELT: its shots are the script; the road's lines are read from them again
     out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
     if FMT.slate_mark(old): out = _slate_kept(old, out)
     out = _moves_kept(old, out)

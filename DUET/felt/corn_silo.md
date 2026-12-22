@@ -9,11 +9,12 @@ Counted by code: 6 rungs, 30 shots, 12 cameras, 146 words, 49.6 s at 3.0 words a
 
 ## As a tired viewer
 
-- The stomach turns at 29.0 s: 'You breathe out, your ribs drop, and it follows them in.' Worst at 36.6 s: 'There is air at your lips, and nowhere to put it.'
+- The stomach turns at 28.3 s: 'You breathe out, your ribs drop, and it follows them in.' Worst at 35.9 s: 'There is air at your lips, and nowhere to put it.'
 - First grip, 0.0 s: his shins go under while 'the corn climbs you'.
-- Still only told: why it lets go (the drain) is said at 2.7 s and must be remembered at 41.6 s.
+- Still only told: why it lets go (the drain) is said at 2.0 s and must be remembered at 40.9 s.
 - I stay to the end: the ladder is back, across the corn.
 - One word changed by hand after the helper: the gauge was named Corn above your soles, too long to read on a phone; it is CORN now, and the order asks for at most 14 letters.
+- Written by a fresh helper from the order alone; then a second fresh helper got the pipeline's own rewrite request with the count's misses named and changed rung 1 from 24 words to 22.
 
 ## The ladder
 

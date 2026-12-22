@@ -324,8 +324,8 @@ TOP_S = 2.8                       # the top line is gone by then (the ruling, se
 
 # ------------------------------------------------------------------ what a picture and a clip are asked with (FELT_BRIEF point 2; looks._fit, looks.clip_words)
 FRAMES = {"own-eyes-down": "Seen through his own eyes, looking straight down his own body; his face is not in the picture.", "own-eyes-up": "Seen through his own eyes, looking straight up; his face is not in the picture.",
-          "own-hands": "Seen through his own eyes, his own two hands in front of us; his face is not in the picture.", "extreme-close": "Extreme close-up: this one part of him fills the whole frame.",
-          "medium": "The camera is close to him, from the waist or the knees up.", "tiny-in-wide": "Very wide: the man very small inside it."}
+          "own-hands": "Seen through his own eyes, his own two hands in front of us; his face is not in the picture.", "extreme-close": "Extreme close-up: this one part of him fills the frame, centred in the upper half.",
+          "medium": "Close to him, from the waist or the knees up, his face in the upper half, clear of the top.", "tiny-in-wide": "Very wide: the man very small inside it."}
 CAUGHT = "One instant in mid-action, his whole body straining."
 LOOK_FRAME = "vertical 9:16 frame"
 
@@ -418,6 +418,7 @@ def effect(s, pl, W, H):
     rs = ((pl or {}).get("felt") or {}).get("rungs") or []; n = int(s.get("beat") or 0)
     if s.get("loop") or n >= len(rs): return ""
     k = str(rs[n].get("fx") or "none").strip().lower(); mine = [x for x in pl["shots"] if x.get("beat") == n and x.get("src") != "loop"]; t0 = round(float(s["start"]) - float(mine[0]["start"]), 3); T = f"(t+{t0:g})"
+    if k == "shake" and s["i"] == 1: return ""      # the film's first cut stays as the pictures make it: a blow on it hid it from the film judge once (MEASURED 23 Dec 2026)
     if k == "shake": return (f"scale={2 * round(W * 0.54)}:{2 * round(H * 0.54)},crop={W}:{H}:x='(iw-ow)/2*(1+0.95*exp(-5*t)*sin(n*2.3))':y='(ih-oh)/2*(1+0.95*exp(-5*t)*sin(n*3.1+1))',setsar=1,")
     if not s.get("i"): return ""
     if k == "darken": return f"eq=brightness='-0.18*min(1,{T}/1.2)':eval=frame,"

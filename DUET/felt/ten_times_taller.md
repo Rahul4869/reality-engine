@@ -9,7 +9,7 @@ Counted by code: 7 rungs, 30 shots, 12 cameras, 147 words, 49.9 s at 3.0 words a
 
 ## As a tired viewer
 
-- The stomach turns at 34.6 s: 'You can still breathe out. Only out.' Before it, at 15.7 s: 'They stay open, and see nothing.'
+- The stomach turns at 34.6 s: 'You can still breathe out. Only out.' Before it, at 18.0 s: 'They stay open, and see nothing.'
 - First grip, 1.7 s: his shoulders are forced down while he grows. The very first picture (long legs, cracking stone) is more strange than painful.
 - Still only told: that the blood is too heavy to climb to the eyes is a reason, not a sight; the picture has only the pale eye.
 - I stay to the end: safe 'until you stand up'.

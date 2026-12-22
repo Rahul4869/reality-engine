@@ -9,10 +9,11 @@ Counted by code: 7 rungs, 30 shots, 12 cameras, 148 words, 50.2 s at 3.0 words a
 
 ## As a tired viewer
 
-- The stomach turns at 29.0 s: 'You hold your breath, and it grows until it bursts out of you.' Again at 34.2 s, when the spit boils and is ice cold.
+- The stomach turns at 27.7 s: 'You hold your breath, and it grows until it bursts out of you.' Again at 32.9 s, when the spit boils and is ice cold.
 - First grip, 0.0 s: his own palm comes out through the hole in the glove.
-- Still only told: 'Your eyes have ten seconds left' (37.2 s) is a number, not a feeling; 'The leak has been pushing you away' (22.3 s) needs the wide picture to be believed.
+- Still only told: 'Your eyes have ten seconds left' (35.9 s) is a number, not a feeling; 'The leak has been pushing you away' (21.0 s) needs the wide picture to be believed.
 - I stay to the end: the round mark on his palm is the hole of second 0.
+- Written by a fresh helper from the order alone; then a second fresh helper got the pipeline's own rewrite request with the count's misses named and changed rung 1 from 26 words to 22.
 
 ## The ladder
 

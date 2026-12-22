@@ -91,3 +91,20 @@ def pictures(path, n, width=288):
     with tempfile.TemporaryDirectory(prefix="feeling_") as t:
         subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-t", str(n), "-vf", f"fps={FPS},scale={width}:-2", "-frames:v", str(n * FPS), "-q:v", "5", os.path.join(t, "%04d.jpg")], check=True, timeout=600)
         return [("image/jpeg", base64.b64encode(open(f, "rb").read()).decode()) for f in sorted(glob.glob(os.path.join(t, "*.jpg")))]
+
+def main(argv):
+    """`python -m whatifs.feeling`: the bars and the exam's films. With a file of saved answers, {film: {n: seconds, looks: [answer, answer], named: [answer, answer], of: rungs}}: the exam's result, summed by code. It buys nothing and writes nothing."""
+    if not argv:
+        print(f"judge of feeling {version()}: {'proven' if proven() else 'not proven - it holds nothing'}\nbars: {json.dumps(BARS)}\nmust fail: the trial Short and at least {OURS_LEAST} more of our rejected films\nmust pass: " + "; ".join(f"{t} ({i})" for i, t in MUST_PASS.items())); return 0
+    films = json.load(open(argv[0], encoding="utf-8")); got = {}
+    for k, f in films.items():
+        got[k] = []
+        for i, a in enumerate(f.get("looks") or []):
+            rows, _story = read(a, int(f["n"])); v = verdict(rows, named((f.get("named") or [])[i], int(f["of"])) if f.get("of") else None)
+            got[k].append(None if v["unread"] else v["passed"]); print(k, i + 1, "unread" if v["unread"] else "passes" if v["passed"] else "fails: " + ", ".join(b for b, x in v["bars"].items() if x["ok"] is False))
+    ok, why = exam_of({k: v for k, v in got.items() if k not in MUST_PASS}, {k: v for k, v in got.items() if k in MUST_PASS})
+    print(f"PASSED at {version()}" if ok else f"NOT PASSED: {why}"); return 0 if ok else 1
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(main(sys.argv[1:]))

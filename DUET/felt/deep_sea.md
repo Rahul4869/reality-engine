@@ -9,10 +9,11 @@ Counted by code: 6 rungs, 29 shots, 12 cameras, 147 words, 49.9 s at 3.0 words a
 
 ## As a tired viewer
 
-- The stomach turns at 11.3 s: 'your eardrum bursts. Cold water runs into your head, and there is no up.' Again at 22.0 s: 'Nothing pulls you now. You still sink.'
+- The stomach turns at 10.6 s: 'your eardrum bursts. Cold water runs into your head, and there is no up.' Again at 21.3 s: 'Nothing pulls you now. You still sink.'
 - First grip, 0.0 s: the rope drags his legs down.
-- Still only told: 'Your blood leaves your fingers' (35.2 s) - white fingers, no pain. 'Your own shoe' (40.9 s) works only if the picture shows the shoe in the loop; heard alone it is a riddle.
+- Still only told: 'Your blood leaves your fingers' (34.5 s) - white fingers, no pain. 'Your own shoe' (40.2 s) works only if the picture shows the shoe in the loop; heard alone it is a riddle.
 - I stay to the end, but this is the least strong of the six in its last ten seconds: it lifts him out fast.
+- Written by a fresh helper from the order alone; then a second fresh helper got the pipeline's own rewrite request with the count's misses named and changed the first sentence from 10 words to 8 (it was too long to be said in time) and rung 1 from 24 to 22.
 
 ## The ladder
 
