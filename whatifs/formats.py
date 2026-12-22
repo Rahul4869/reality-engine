@@ -448,8 +448,7 @@ SHORT_BRIEF = {
           "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
           "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
           "put the field on no other scene; the second one in the last quarter of the scenes; (3) ending - ONE scene, the last, "
-          "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels (the hook "
-          "may say one)."),
+          "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels."),
 }
 SHORT_SCENES_D = ("PICTURES. One picture a SCENE: the one moment its sentence tells, in the viewer's own world (a phone screen in daylight shows it plainly), never the "
                   "same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in, never with a second person beside him. "
@@ -952,9 +951,10 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
             from whatifs import looks as LK
-            from whatifs.org.shortseat import hook_syllables
+            from whatifs.org.shortseat import LABEL_NUMBER, hook_syllables
             house = house.replace(f"(about {hw} words at the guide's pace)", f"(at most {hook_syllables()} syllables at the guide's pace: short words)")      # RFT-1: seconds are syllables; the words' limit stands before it
             house = house.replace("it puts 'you' or 'your' on the screen in the first second (among its first four words)", "it has 'you' or 'your' in it")      # his item 1055, the desk's ruling a (22 Dec 2026): no count shows that its place wins, 14 of 22 top Shorts have it anywhere
+            n = S("SHORT_NUMBERS_MAX", int); house = house.replace(f"at most {n} spoken number in the whole Short", f"at most {n} spoken number in the whole Short ({LABEL_NUMBER})")      # ruling d (22 Dec 2026): said and shown are one number
             most = LK.picture_most(clothes=(fixed or {}).get("clothes") or "")      # RFT-1: the room of a picture's words, told where they are written
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')

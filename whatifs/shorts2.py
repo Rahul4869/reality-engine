@@ -116,6 +116,10 @@ def _note_open(ep, pl):
     record to read our own numbers from, never a gate."""
     if (pl or {}).get("open"): _STEPS_SEEN.setdefault(str(ep), {})["open"] = dict(pl["open"])
 
+def _note_missed(ep, missed):
+    """Rulings b and c (22 Dec 2026): what a form-D Short missed and was not held for (shortseat.notes) - on its row (column steps, key "missed")."""
+    if missed: _STEPS_SEEN.setdefault(str(ep), {})["missed"] = list(missed)
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -2148,6 +2152,19 @@ OPEN_RETRY_TRIES = 3                 # LIVE_AUDIT M1 (desk order 10 Dec): a hook
 
 SLATE_SHORTER = "This sentence was judged as it stands: keep every word that carries the meaning (every noun, verb, number and warning, in the same form or its singular or plural) and drop only small words around them.\n"
 
+def _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist):
+    """His item 1055, the desk's ruling b (22 Dec 2026), form D: the rewrites are over - made, or refused by the money or the clock - and the late END of the first
+    sentence is all that still holds the Short. When it ends by shortseat.HOOK_LATE_S the short gate is asked once more, told so: every check again, and
+    short_open passes with the miss in its own text. Later, or held for anything else: held as before. Nothing is paid. Returns the gate's word."""
+    units = (v.get("timeline") or {}).get("units") or []
+    if g["ok"] or [f for f, _ in g["failed"]] != ["short_open"] or not SEAT.late_goes_on(SEAT.open_report(sc, units, pl), fmt): return g
+    from whatifs import contract as CON
+    from whatifs.org import runner as ORG, wraps as WR
+    ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": units, "plan": pl, "last": hist, "open_tried": True}}
+    g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    log(f"Short {ep}: its rewrites are over and {'; '.join(SEAT.notes(sc, fmt, units, pl)[:1])}: it goes on with the miss on its row (by {SEAT.HOOK_LATE_S:g} s it is not held)", "WARN", ep)
+    return g
+
 def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=None):
     """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault).
     `no` = the round's refused replies [(line, why)]: a slate's sentence refused here is added to it."""
@@ -2390,6 +2407,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+            g2 = _late_goes_on(sc2, v2, pl2, g2, ep, fmt, arch, hist)      # ruling b: no rewrite of its opening follows this one
     except NewVoiceOnce as e: e.script = sc2; e.fallback = sc; raise      # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite; JOB 26 D2: the passing first version goes with it
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
@@ -2502,16 +2520,19 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             _ROAD_S[ep] = time.monotonic() - t_road
             g_first, sc_first = g["ok"], sc                          # STAGE 1B J8: the short gate's first word, and the script it was given
             fb_ = json.loads(wait["draft"]).get("fallback") if wait else None
+            if fb_: g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)      # ruling b: the ear's rewrite, as in _ear
             if fb_ and not g["ok"]:                                  # JOB 26 D2: the ear's rule - a rewrite the gate holds = the passing first version is made (voiced again here)
                 log(f"Short {ep}: its ear rewrite was held by the short gate ({', '.join(f for f, _ in g['failed'])}) - the passing first version is voiced again and made", "WARN", ep)
                 sc = fb_; v, pl, g = _road_again(sc, ep, fmt, arch, hist, wd, topic, False, "voice_first")
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
+            g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)     # ruling b (22 Dec 2026): the rewrites are over - a late end alone no longer stops a form-D Short
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
             _note_open(ep, pl)                               # P1: the opening as planned, on the Short's row
+            _note_missed(ep, SEAT.notes(sc, fmt, v["timeline"].get("units") or [], pl))      # rulings b and c: a miss that holds nothing is written down
             from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11

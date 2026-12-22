@@ -31,18 +31,50 @@ def count_numbers(text):
     """How many QUANTITIES a viewer hears. A figure in digits, a number word (two ... ninety, hundred ... trillion, percent, half, twice ...) or a run
     of them ("one point four million" = ONE number). Not counted: 'one' and 'a' alone, the year of a source (1993, 2023) and a place in the story
     ("hour 1", "day 3", "Exhibit 2", "Prototype No 41") - those orient the viewer, they are not statistics."""
-    n = 0; run = False
+    return len(number_values(text))
+
+def number_values(text, label=False):
+    """The value of each quantity count_numbers counts, in order ("20" and "twenty" are both 20.0; None = no single number: twice, nine of ten). `label` = the
+    words of a label on screen: a year and a place in the story ("DAY 3", "1500 M") are numbers there too."""
+    runs = []; run = False
     toks = [t.lower() for t in _WORD.findall(spoken(text))]
     def year(t): return t.isdigit() and len(t) == 4 and 1500 <= int(t) <= 2099
     for i, t in enumerate(toks):
-        num = (t[0].isdigit() or t in _SMALL or t in _BIG) and not year(t)
-        if num and not run and i and toks[i - 1] in _LABEL_WORDS and (t.isdigit() or t in _SMALL): num = False
+        num = (t[0].isdigit() or t in _SMALL or t in _BIG) and (label or not year(t))
+        if num and not run and not label and i and toks[i - 1] in _LABEL_WORDS and (t.isdigit() or t in _SMALL): num = False
         if num:
-            if not run: n += 1
-            run = True
+            if not run: runs.append([i, i])
+            run = True; runs[-1][1] = i
         elif run and t in _JOIN and i + 1 < len(toks) and (toks[i + 1][0].isdigit() or toks[i + 1] in _SMALL or toks[i + 1] in _BIG or toks[i + 1] in _JOIN): pass
         else: run = False
-    return n
+    out = []
+    for a, b in runs:                                      # 'one', 'zero' and 'point' say part of a number only beside it ("one point four million", "twenty one")
+        while a and toks[a - 1] in ("one", "zero", "point"): a -= 1
+        if toks[b + 1:b + 2] == ["one"]: b += 1
+        out.append(_value(toks[a:b + 1]))
+    return out
+
+_VALUE = dict(zip(("zero", "one") + _SMALL, (*range(20), *range(20, 100, 10))))
+_TIMES = {"dozen": 12, "hundred": 100, "thousand": 10 ** 3, "million": 10 ** 6, "billion": 10 ** 9, "trillion": 10 ** 12}
+
+def _value(words):
+    """The one number these words say, else None: "twenty five" 25, "two and a half" 2.5, "two hundred thousand" 200000, "one point four million" 1400000."""
+    total, cur, dec = 0.0, None, 0.0
+    for w in (x.rstrip("%").replace(",", "") for x in words):
+        if w in ("a", "and", "per", "cent", "percent"): continue
+        if w == "point": cur, dec = cur or 0.0, 0.1; continue
+        if w == "half": cur = (cur or 0.0) + 0.5; continue
+        if w in _TIMES:
+            cur = (1.0 if cur is None else cur) * _TIMES[w]; dec = 0.0
+            if _TIMES[w] >= 1000: total += cur; cur = None
+            continue
+        v = float(w) if w[:1].isdigit() else _VALUE.get(w)
+        if v is None or (dec and v > 9): return None
+        if dec: cur += v * dec; dec /= 10
+        elif cur is None: cur = v
+        elif (cur % 100 >= 20 and cur % 10 == 0 and v < 10) or (cur >= 100 and cur % 100 == 0 and v < 100): cur += v
+        else: return None
+    return None if cur is None and not total else round(total + (cur or 0.0), 6)
 
 def _minutes(text, units=None):
     try:
