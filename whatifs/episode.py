@@ -1167,7 +1167,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     from whatifs.org import look as LOOK                          # v12 DRAWN-b (L3): the look bar of the long video (D13) - a later pass renders ONCE, under the levers its stored verdict was given to
     if LOOK.on(): job.look_fix = {x for x in LOOK.logged_fix(ep) if x != "grade"}
     t_r0 = time.time(); master = ORG.work("D6", "render", ep, lambda b: job.render_all(), measure=WR.m_render); RN.srt(tl, job.srt)
-    lk_ = None; flat_ = {"flat": True} if FL.is_flat(d) else {}      # C7: a drawn film is only ever compared with drawn reference sheets (cell LOOK_REFS_FLAT)
+    lk_ = None; flat_ = {"flat": True} if FL.is_flat(d) else {}      # C7: a drawn film is only ever compared with drawn sheets (org/look.py picks them)
                                                                  # v12 DRAWN-b (L3): looked at BEFORE QC - a fix re-renders the film, and every measure after this reads the file that is published
     if LOOK.on():
         lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long", **flat_), measure=LOOK.m_run))
