@@ -273,3 +273,98 @@ def test_the_one_time_move_writes_the_plan_and_decembers_bill_once_and_no_money_
     assert len(b) == 2 and "if paused():" in a and all("DS.publish()" in x for x in b) and "DS.publish()" not in a, tick[:200]
     core.set_setting("MONEY_SCREEN_DONE", ""); AI.card(); core.store().update("Owner_Actions", "id", _acts("budget_all")[0]["id"], {"text": "old"})
     MG.money_screen_fresh(); assert core.S("MONEY_SCREEN_DONE") and _acts("budget_all")[0]["text"] == AI.card_text()
+
+
+# ------------------------------------------------------------------ A (the desk, 22 Dec): last month's figures stay true in a pause, and the carry is read from them once
+REAL_FUND = G.breakout_fund_inr
+LIMITS = ("BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR", "MONTH_CAP_OVERRIDES", "ELEVEN_MONTH_USD", "BREAKOUT_FUND_CAP_INR", "RESERVE_CAP_INR",
+          "CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR", "MACHINE_LIMIT_USD")
+
+def _close(): return core.S("LAST_MONTH_CAP_INR"), core.S("LAST_MONTH_SPEND_INR")
+def _carry(): return core.S("BREAKOUT_FUND_MONTH"), core.S("QUALITY_FUND_INR", float) + core.S("BREAKOUT_FUND_INR", float)
+
+@pytest.fixture
+def paused_dec(his, monkeypatch):
+    """His cells: the figures of 17 Dec stand (the last unpaused tick), December's rollover is done, the channel is paused."""
+    monkeypatch.setattr(G, "breakout_fund_inr", REAL_FUND)
+    for k, v in (("LAST_MONTH_CAP_INR", "7775"), ("LAST_MONTH_SPEND_INR", "816"), ("BREAKOUT_FUND_MONTH", "2026-12"), ("QUALITY_FUND_MONTH", "2026-12"), ("BREAKOUT_FUND_INR", "0.00"),
+                 ("QUALITY_FUND_INR", "0.00"), ("TWO_SCREENS_ON", "TRUE"), ("PAUSED", "TRUE")): core.set_setting(k, v)
+    return his
+
+def _tick(his, when, paused=True):
+    from whatifs import manage as MG
+    his["now"] = T(when); core.set_setting("PAUSED", "TRUE" if paused else ""); core._settings_cache = None; core.refresh_spend(); out = MG.tick(); core._settings_cache = None      # each tick is its own process
+    assert (out == {"action": "paused"}) is paused, out
+
+def test_a_paused_december_keeps_the_months_real_own_spend(paused_dec):
+    _spent(paused_dec, 2653, credit=391); was = {k: core.S(k) for k in LIMITS}
+    _tick(paused_dec, "2026-12-31 23:10"); assert _close() == ("7775", "2262") and _carry() == ("2026-12", 0.0)
+    assert {k: core.S(k) for k in LIMITS} == was and G.cap_inr() == 7775                                   # two records of the past move, no limit does
+
+@pytest.mark.parametrize("spent,old,true", [(2653, 1000, 1000), (7500, 1000, 275), (9000, 1000, 0)])
+def test_a_pause_over_the_new_year_carries_from_decembers_real_figure_once(paused_dec, spent, old, true):
+    _spent(paused_dec, spent); assert min(1000, 7775 - 816) == old                                          # what the figures of 17 Dec would have carried (BREAKOUT_FUND_CAP_INR is Rs 1,000)
+    _tick(paused_dec, "2026-12-31 23:10"); dec = _close(); assert dec == ("7775", str(spent))
+    for day in ("2027-01-01 00:10", "2027-01-02 06:00", "2027-01-05 06:00"):
+        paused_dec["now"] = T(day); _spent(paused_dec, 40); _tick(paused_dec, day)
+        assert _close() == dec and _carry() == ("2026-12", 0.0), (day, _close())                            # January's figures never stand where December's are still to be read
+    january = lambda own: _close()[0] == "9260" and own <= int(_close()[1]) <= own + 9                      # (each WhatsApp message of a tick is a Rs 1 row of its own)
+    cap = G.cap_inr(); _tick(paused_dec, "2027-01-05 07:00", paused=False)
+    assert _carry() == ("2027-01", true) and true <= old and january(120), (_carry(), _close())             # Resume: December read first, then this month's own record
+    assert G.cap_inr() == cap == 9260                                                                       # the carry is a pocket inside his January limit: the limit is what it was
+    _spent(paused_dec, 100); _tick(paused_dec, "2027-01-05 07:30", paused=False); assert _carry() == ("2027-01", true) and january(220), _close()      # once
+    _spent(paused_dec, 100); _tick(paused_dec, "2027-01-06 07:30"); assert january(320) and _carry() == ("2027-01", true), _close()                    # a later pause: January's own record again
+
+def test_unpaused_the_month_is_closed_as_before(paused_dec, monkeypatch):
+    ran = []; roll, rec = G.rollover_month, G.record_month_close
+    monkeypatch.setattr(G, "rollover_month", lambda *a: (ran.append("roll"), roll(*a))[1]); monkeypatch.setattr(G, "record_month_close", lambda: (ran.append("close"), rec())[1])
+    _tick(paused_dec, "2026-12-23 07:00", paused=False); assert ran == ["roll", "close"]
+    ran.clear(); _tick(paused_dec, "2027-01-02 07:00"); assert ran == []                                     # a paused January before its rollover: neither runs
+
+
+# ------------------------------------------------------------------ C (help desk 3, 22 Dec): one rule for a balance's word, and every one that runs low is named
+def _google(his, left, per_day, days=20):
+    """A Google balance of `left` USD that lasts left / per_day days at its own pace."""
+    at = (his["now"] - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"); usd = per_day * days
+    core.store().append("Cost_Log", [{"ts": at, "provider": "google", "item": "tts", "role": "voice", "inr": usd * 117}]); core.set_setting("GEMINI_FUNDED_USD", str(left + usd)); core.refresh_spend()
+
+def _bals():
+    from whatifs import dash as DS
+    return {b["id"]: b for b in DS._balance_rows()}
+
+@pytest.mark.parametrize("left,per_day,word", [(3.55, 11.0, "LOW"), (9.0, 1.0, "LOW"), (15.5, 1.0, "LOW"), (16.0, 1.0, "OK"), (2.0, 0.01, "LOW"), (0.0, 1.0, "EMPTY")])
+def test_a_balance_whose_day_is_near_is_never_ok(his, monkeypatch, left, per_day, word):
+    from whatifs import dash as DS, manage as MG
+    from whatifs.org import finance as FIN
+    _google(his, left, per_day); g = _bals()["google"]; assert (g["state"], g["v"]) == (word, left), g
+    near = bool(g["until"]) and g["until"] <= (DS._ist_today() + dt.timedelta(days=core.S("REFILL_WARN_DAYS", int))).isoformat(); assert not (near and g["state"] == "OK"), g
+    core.set_setting("RECHARGE_ADVICE_ON", "FALSE"); mails = []; monkeypatch.setattr(NT, "mail", lambda kind, subject, html="", **k: mails.append((kind, html)))
+    MG.money_check(); assert any(k == "topup" and "Recharge Google" in h for k, h in mails) is (word != "OK"), mails             # the mail: the page's word
+    assert ("bal:google" in {n["id"] for n in DS._needs_list(True) or []}) is (word != "OK")                                       # Home's list
+    core.set_setting("RECHARGE_ADVICE_ON", "TRUE"); FIN.morning(his["now"]); said = [r["text"] for r in _acts("advice")]
+    assert any(t.startswith("Gemini: about $") for t in said) is (word != "OK"), said                                              # WhatsApp's weekly line
+    month = next(t for t in said if t.startswith("Recharge advice")); part = month[month.index("gemini:"):].split(";")[0].split(". Cost")[0]
+    assert ("runs low" in part) is (word == "LOW") and ("empty now" in part) is (word == "EMPTY"), part                            # WhatsApp's monthly line
+
+def test_githubs_word_follows_its_day_too_and_an_automatic_recharge_has_none(his, monkeypatch):
+    from whatifs import dash as DS
+    r = {"left": 20.0, "reserve": 5.0}; day = lambda n: DS._ist_today() + dt.timedelta(days=n); core.set_setting("MACHINE_HELD_BUILDS", "[]")
+    assert [DS.github_state(dict(r, wall=w)) for w in (None, day(0), day(15), day(16))] == ["OK", "LOW", "LOW", "OK"]
+    core.set_setting("FAL_FUNDED_USD", "10"); monkeypatch.setattr(G, "_balance", lambda p: 5.0); monkeypatch.setattr(G, "runway_days", lambda p: 3.0)
+    f = _bals()["fal"]; assert f["state"] == "LOW" and f["until"]
+    core.set_setting("AUTO_RELOAD_ON", "TRUE"); f = _bals()["fal"]; assert (f["state"], f["until"], f["auto"]) == ("OK", "", True)      # the provider tops it up: no day to name
+
+def test_the_reminder_names_every_low_service_soonest_first_and_a_count_is_called_a_count(his, tmp_path, monkeypatch, setting):
+    from whatifs import dash as DS
+    core.set_setting("FAL_FUNDED_USD", "10"); core.set_setting("ANTHROPIC_FUNDED_USD", "25"); _google(his, 3.55, 0.5)
+    monkeypatch.setattr(G, "_balance", lambda p: {"fal": 5.0, "anthropic": 9.0}[p]); monkeypatch.setattr(G, "runway_days", lambda p: {"fal": 13.0, "anthropic": 200.0}[p])
+    b = DS._balances(); assert [(x["id"], x["text"]) for x in b["reminders"]] == [("google", "Google (voice): recharge by 29 Dec"), ("fal", "fal (pictures and clips): recharge by 4 Jan")], b["reminders"]
+    assert b["reminder"]["id"] == "google" and all(f"Counted by the pipeline, not {n}'s own figure." == _bals()[i]["note"] for i, n in (("google", "Google"), ("fal", "fal"), ("claude", "Claude")))
+    page = _page(None, tmp_path, "low", monkeypatch, setting)[1]["money"]; top = page[page.index("Recharge reminder"):]; top = top[:top.index("</div>")]
+    assert top.index("Google (voice): recharge by 29 Dec") < top.index("<br>", top.index("Google (voice)")) < top.index("fal (pictures and clips): recharge by 4 Jan"), top
+    assert "Claude" not in top and page.count("Counted by the pipeline, not Google&#39;s own figure.") == page.count('id="money-google"') > 0
+
+def test_every_figure_of_the_parts_stays_on_one_line(his, tmp_path, monkeypatch, setting):
+    AI.card(); page = _page(None, tmp_path, "line", monkeypatch, setting)[1]["money"]; card = page[page.index('id="allin"'):]; card = card[:card.index("Balances</p>")]
+    figures = re.findall(r'<b class="num"[^>]*>', card); assert len(figures) == 5 and all("white-space:nowrap" in f for f in figures), figures
+    big = re.findall(r'<div class="big"[^>]*>', page); assert big and all("white-space:nowrap" in f for f in big), big      # seen at 390 px: "Rs 2,29 / 3"

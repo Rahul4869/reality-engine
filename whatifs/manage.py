@@ -458,6 +458,10 @@ def tick():
             try:                                                       # T28 of job 26: the duties' clocks in a pause too: a duty whose cells changed closes by code
                 from whatifs.org import duties as DUT28; DUT28.sweep()
             except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
+            try:                                                       # MONEY SCREEN A (the desk, 22 Dec): last month's figures stay true in a pause. Only while this month's rollover is done: a paused
+                from whatifs import governor as GVR                    # January writes nothing over December's close, so the first unpaused tick's rollover_month still reads December (it runs once, then, not here)
+                if str(S("BREAKOUT_FUND_MONTH") or "") == now_utc().strftime("%Y-%m"): GVR.record_month_close()
+            except Exception as x: log(f"month records skipped: {scrub(x)}", "WARN")
             money_screen_fresh()
             try:
                 from whatifs import dash as DS; DS.publish()
@@ -2285,9 +2289,13 @@ def money_check():
         from whatifs import costguard as CG
         CG.spend_monitor(); CG.weekly_deviation_mail()
     except Exception as x: log(f"cost monitor skipped: {scrub(x)}", "WARN")
+    from whatifs.dash import _balance_rows                       # MONEY SCREEN C2: the mail speaks of a service exactly when his page's row says LOW or EMPTY (dash.balance_word)
+    try: word = {b["id"]: b["state"] for b in _balance_rows()}
+    except Exception as x: word = {}; log(f"the balances could not be read for the top-up reminder: {scrub(x)[:120]}", "WARN")
+    low = lambda k: word.get(k) in ("LOW", "EMPTY")
     try:                                                         # v8.10: prepaid Gemini credit (TTS + writing + checks) and the monthly headroom view
         left = G.gemini_left_usd()
-        if left is not None and left < S("GEMINI_LOW_USD", float):
+        if low("google"):
             due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
                         "If it runs out, the narration uses the free stand-in voice and the checks move to Claude."))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
@@ -2306,8 +2314,8 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = G.runway_days(prov)
-        if days <= S("REFILL_WARN_DAYS", int):
+        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
+        if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; the writing moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 

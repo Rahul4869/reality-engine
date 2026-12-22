@@ -1150,14 +1150,14 @@ function partMoney() {
   const pct = capv && spent != null ? Math.min(100, spent / capv * 100) : 0;
   const stack = capv ? lines.map((l, i) => `<i style="width:${Math.max(0, (Number(l.inr) || 0) / capv * 100).toFixed(2)}%;background:${PALETTE[i % PALETTE.length]}" title="${esc(l.label)}"></i>`).join("") : "";
   const legend = lines.map((l, i) => `<span><i class="sw" style="background:${PALETTE[i % PALETTE.length]}"></i>${esc(l.label)}</span><span>${inr(l.inr)}</span>`).join("");
-  const banner = rem && (rem.text || rem.by) ? `<div class="banner ${rem.state === "EMPTY" ? "bad" : ""}">${ICON.bell}<p><b>Recharge reminder</b><br>${esc(reminderText(rem))}</p></div>`
+  const banner = rem && (rem.text || rem.by) ? `<div class="banner ${rem.state === "EMPTY" ? "bad" : ""}">${ICON.bell}<p><b>Recharge reminder</b><br>${(B.reminders || []).map(r => esc(r.text)).join("<br>") || esc(reminderText(rem))}</p></div>`
     : balRows().length ? `<div class="banner ok">${ICON.check}<p><b>No recharge is due.</b><br>${esc(B.next || "Every balance the pipeline counts lasts beyond the next two weeks.")}</p></div>` : "";
   const keys = B.keys, mp = Array.isArray(m.parts) ? m.parts : [], sum = k => mp.reduce((a, p) => a + (Number(p[k]) || 0), 0);      // his whole Rs 20,000, part by part (allin.month_parts)
   const all = mp.length ? `<div class="card" id="allin"><p class="sub" style="margin:0 0 8px">${esc(m.parts_head || "")}</p><div class="list">${mp.map(p => `<div class="li"><p>${esc(p.label)}<br><small>${esc(p.note || "")}</small></p><b class="num" style="white-space:nowrap">${esc(String(p.show || "").replace(/Rs /g, RS))}</b></div>`).join("")}
-      <div class="li"><p><b>In all</b><br><small>${esc(m.read_line || "")}</small></p><b class="num">${inr(sum("spent"))} of ${inr(sum("most"))}</b></div></div></div>` : "";
+      <div class="li"><p><b>In all</b><br><small>${esc(m.read_line || "")}</small></p><b class="num" style="white-space:nowrap">${inr(sum("spent"))} of ${inr(sum("most"))}</b></div></div></div>` : "";
   return `<div class="blk"><div class="sec-head"><h2>Money</h2><span>${capv ? "this month" : ""}</span></div>
     ${banner}
-    <div class="card"><div class="row"><div><span class="small muted">Spent this month</span><div class="big">${spent != null ? inr(spent) : "-"}</div></div>
+    <div class="card"><div class="row"><div><span class="small muted">Spent this month</span><div class="big" style="white-space:nowrap">${spent != null ? inr(spent) : "-"}</div></div>
       <div style="text-align:right"><span class="small muted">of the month's money${m.label ? " for " + esc(m.label) : ""}</span><div class="num" style="font-weight:700">${capv ? inr(capv) : "-"}</div></div></div>
       <div class="stackbar" role="img" aria-label="Spent by line">${stack}</div>
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>

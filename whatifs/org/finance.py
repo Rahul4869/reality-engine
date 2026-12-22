@@ -783,17 +783,21 @@ def _burn_usd_day(prov):
     return G.lifetime_spend_usd(prov) / days
 
 def _providers():
-    """[{provider, balance_usd, runway_days}] of every provider that has a balance or a line (fal, anthropic, gemini). runway_days None = no spend to measure by."""
-    from whatifs import governor as G
+    """[{provider, balance_usd, runway_days, word}] of every provider that has a balance or a line (fal, anthropic, gemini). runway_days None = no spend to
+    measure by; word = his page's own (dash.balance_word)."""
+    from whatifs import governor as G, dash as D, manage as MG
     out = []
     for prov in ("fal", "anthropic"):
         try: bal = G._balance(prov); days = G.runway_days(prov)
         except Exception as e: log(f"finance: the advice could not read {prov}: {scrub(e)[:100]}", "WARN"); out.append({"provider": prov, "balance_usd": 0.0, "runway_days": None, "unread": True}); continue
         if bal is None: out.append({"provider": prov, "balance_usd": None, "runway_days": None, "untold": True}); continue      # REVIEW1 A2: no recharge told - never a balance from a shipped default
-        out.append({"provider": prov, "balance_usd": round(bal, 2), "runway_days": None if days >= 999 else float(days), "burn_usd_day": _burn_usd_day(prov)})
+        days = None if days >= 999 else float(days)
+        out.append({"provider": prov, "balance_usd": round(bal, 2), "runway_days": days, "burn_usd_day": _burn_usd_day(prov), "word": D.balance_word(bal, days)})
     try: left = G.gemini_left_usd()
     except Exception as e: left = None; log(f"finance: the advice could not read gemini: {scrub(e)[:100]}", "WARN")
-    if left is not None: out.append({"provider": "gemini", "balance_usd": round(float(left), 2), "runway_days": None})
+    if left is not None:
+        days = MG._pace_days("google", left)                   # MONEY SCREEN C2: measured like the page's row (it said "no spend to measure by yet")
+        out.append({"provider": "gemini", "balance_usd": round(float(left), 2), "runway_days": days, "burn_usd_day": _burn_usd_day("google"), "word": D.google_word(left, days)})
     return out
 
 def advice(now=None, fuel=False):
@@ -814,7 +818,7 @@ def advice(now=None, fuel=False):
             parts.append(f"{p['provider']}: not counted yet (after a recharge, tap I have recharged on your dashboard and {FUND_WORDS.format(whose='its')})"); continue
         run = "no spend to measure by yet" if p["runway_days"] is None else ("empty now" if p["runway_days"] <= 0 or p["balance_usd"] <= 0 else f"about {p['runway_days']:.0f} days")
         exp = f", the credit line ends {near}" if p["provider"] == "anthropic" and near else ""
-        parts.append(f"{p['provider']}: Rs {p['balance_usd'] * rate:,.0f} left, runway {run}{exp}")
+        parts.append(f"{p['provider']}: Rs {p['balance_usd'] * rate:,.0f} left, runway {run}{', runs low' if p.get('word') == 'LOW' else ''}{exp}")
         if p["runway_days"] is not None and (pick is None or p["runway_days"] < pick["runway_days"]): pick = p
     if not parts: return ""
     try: m = re.search(r"cost per 1,000 engaged views (unknown|Rs [\d,\.]+)", STR.company_line(now)); per_k = m.group(1) if m else "unknown"
@@ -855,11 +859,12 @@ def morning(now=None, fuel=False):
     if text:
         NT.send("advice", text, tier="week", dedupe_key=f"advice|{mk}|{1 if first else 2}"); told.append(text)
         set_setting("ADVICE_MONTH" if first else "ADVICE_BREAKOUT_MONTH", mk)
-    from whatifs import governor as G
-    try: g_left = G.gemini_left_usd()
-    except Exception as e: g_left = None; log(f"finance: the Gemini line could not read the credit: {scrub(e)[:100]}", "WARN")
-    if g_left is not None and g_left < S("GEMINI_LOW_USD", float):
-        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left (under ${S('GEMINI_LOW_USD', float):.2f}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then add the amount to the GEMINI_FUNDED_USD cell."
+    from whatifs import governor as G, dash as D, manage as MG
+    try: g_left = G.gemini_left_usd(); g_days = MG._pace_days("google", g_left)
+    except Exception as e: g_left = g_days = None; log(f"finance: the Gemini line could not read the credit: {scrub(e)[:100]}", "WARN")
+    if D.google_word(g_left, g_days) in ("LOW", "EMPTY"):              # MONEY SCREEN C2: the page's own word
+        why = f"under ${S('GEMINI_LOW_USD', float):.2f}" if g_left < S("GEMINI_LOW_USD", float) else f"enough for about {g_days:.0f} days"
+        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then add the amount to the GEMINI_FUNDED_USD cell."
         NT.send("advice", g, tier="week", dedupe_key=f"gemini_low|{iw[0]}-W{iw[1]:02d}"); told.append(g)
     for e in expiring(now):
         NT.send("credit_expiry", e["text"], tier="week", dedupe_key=e["dedupe_key"]); told.append(e["text"])
