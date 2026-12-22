@@ -164,6 +164,32 @@ def orphan(script_sha, kind="long", now=None):
         if best_t is None or ts >= best_t: best, best_t = vid, ts
     return best
 
+def _fake_uploads():
+    d = os.path.join(WORK, "_platform"); fs = sorted(os.listdir(d)) if os.path.isdir(d) else []
+    ids = [f[len("youtube_"):-len(".json")] for f in fs if f.startswith("youtube_") and f.endswith(".json")]
+    return [(v, ((_fake_get("youtube", v).get("sent") or {}).get("snippet") or {}).get("title"), "") for v in ids]
+
+def on_channel(title, since=None):
+    """The id of the newest of the channel's last 50 uploads with exactly this title that no record holds ("" = none): for a Short whose run died between the
+    upload and every record of it (release._look_for). since = when that run began: an older upload is not it (ten minutes are allowed for the clocks).
+    Two reads, two quota units; the channel's own sign-in also shows its private videos. A read that fails raises: never "not there" on a guess."""
+    want = " ".join(str(title or "").split()); st = store()
+    if not want: return ""
+    if FAKE: ups = _fake_uploads()
+    else:
+        def ask(what, **q):
+            r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+            if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
+            return r.json()["items"]
+        pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        ups = [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+    from whatifs.core import parse_iso
+    held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
+    for vid, t, at in ups:                                          # newest first, as YouTube lists them
+        at = parse_iso(at)
+        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid
+    return ""
+
 def _ask_unknown(st, mark):
     """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole
     video: the row takes the video's id, which is returned (adopted, never uploaded again). It holds a part (308): no video was made - the row's
