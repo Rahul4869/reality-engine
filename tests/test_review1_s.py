@@ -132,6 +132,7 @@ def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_l
     from whatifs import shorts2 as SH, specials as SP, notify as NT
     _rp_on(setting); SP.register(); now = core.now_utc(); posted = []
     monkeypatch.setattr(SP, "approve", lambda sid, replace=False, kept=False: posted.append((sid, kept)) or f"posted {sid}")
+    setting("SHORT_LESSONS_ON", "FALSE")      # LESSONS 1 (22 Dec 2026), by design: these seven cases lie in one store, so the same fault stands there three times and its card would say so (tests/test_lessons_reasons.py)
     cases = (("SH209912120101", "FILE_HELD (short_type)", [("short_file", "short_type", "FAIL")], False),                  # measured: words too small
              ("SH209912120201", "FILE_HELD (short_scenes, short_open_move)", [("short_file", "short_scenes", "FAIL"), ("short_file", "short_open_move", "FAIL")], False),
              ("SH209912120301", "HELD (short_look)", [("short_file", "short_look", "N/A")], False),                           # the look bar could not look

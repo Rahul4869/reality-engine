@@ -209,6 +209,19 @@ def cadence(now=None, skip_wait=False):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""
 
+def after_stop():
+    """LESSONS 1 (b) (22 Dec 2026): what the next Short must not be again after SHORT_STOP_AFTER nos in a row with none made between (cadence's run: his own
+    word and a failed hand-over are no nos, and what failed before his last Resume is over): {"premises", "slates", "openings"}; {} otherwise. Until a
+    Short is made, every try reads it - the first one after the wait too. Never raises."""
+    from whatifs import lessons as LES
+    if not LES.on(): return {}
+    mine = [(parse_iso(r.get("ts")), r) for r in _rows() if not _followup(r)]; mine = [(t, r) for t, r in mine if t]; fresh = parse_iso(S("RESUMED_AT"))
+    made = max((t for t, r in mine if not _unmade(r) and not _kept(r)), default=None)
+    no = [r for t, r in mine if (_held(r) or _kept(r) or _failed(r)) and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > made) and (not fresh or t > fresh)]
+    if len(no) < max(1, S("SHORT_STOP_AFTER", int)): return {}
+    got = lambda k: {str(r.get(k) or "").strip() for r in no} - {""}
+    return {"premises": {p.lower() for p in got("premise")}, "slates": got("slate"), "openings": got("hook")}
+
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept
 
 def _breaker_said(run_rows):
@@ -249,13 +262,15 @@ def _breaker(rows):
     try:
         from whatifs import notify as NT, specials as SP
         last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", ""); post = judged_only(last)
+        from whatifs import lessons as LES
+        why3 = LES.again(rows)                               # LESSONS 1 (c): the same fault three times - its true reason takes the place of "Nothing for you to do."
         return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted. The last one was kept because {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
                        + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
                           f"Every Short needs that round of checks, so the pipeline keeps the next ones too until it can run again; the next Short is tried after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait."      # TOOLS PART B W9 (the desk's rule): never "Nothing for you to do" where it may not clear by itself
                           if "gate" in str(last.get("status") or "") else
-                          f"The film judge has not passed it, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do."      # T11 of job 26: a door fail names the film judge
+                          f"The film judge has not passed it, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait.{'' if why3 else ' Nothing for you to do.'}"      # T11 of job 26: a door fail names the film judge
                           if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
-                          f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
+                          f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait.{'' if why3 else ' Nothing for you to do.'}") + (f" {why3}" if why3 else "")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
@@ -272,8 +287,9 @@ def _stop_told(rows, last):
         broke = sum(1 for r in rows if str(r.get("status") or "").startswith("FAILED")); held = len(rows) - broke
         how = " and ".join(x for x in (f"{broke} broke off while being made" if broke else "", f"{held} did not pass {'its' if held == 1 else 'their'} checks" if held else "") if x)
         at = NT.his_time(last + dt.timedelta(hours=S("SHORT_STOP_WAIT_H", float)))
+        from whatifs import lessons as LES                   # LESSONS 1 (c): the same fault three times - its true reason, not "Nothing for you to do."
         return NT.send("slot_skipped", f"No new Short is started before {at}: the last {len(rows)} could not be posted ({how}), and the wait keeps money from going into the same fault again. "
-                       "After it the pipeline makes the next Short by itself; the places of these Shorts are still owed this month if the money holds. Nothing for you to do.",
+                       "After it the pipeline makes the next Short by itself; the places of these Shorts are still owed this month if the money holds. " + (LES.again(rows) or "Nothing for you to do."),
                        tier="now", dedupe_key=key)
     except Exception as e: log(f"the line about the Shorts' stop was not sent: {scrub(e)[:120]}", "WARN"); return None
 
@@ -320,7 +336,9 @@ def due(now=None, skip_wait=False):
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
     from whatifs import push as PU                                                  # ROLES B5 (item 639): the push's daily Short on a winner is due too
-    return bool(voice_waiting(now) or order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]      # THIRD PR T9 (TV-b): a Short waiting for its voice is due
+    is_due = bool(voice_waiting(now) or order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]      # THIRD PR T9 (TV-b): a Short waiting for its voice is due
+    from whatifs import lessons as LES; LES.tell()                                  # LESSONS 1 (c): after the cadence, whose stop may have told it - the same fault three times is one card
+    return is_due
 
 def room_for_one(now=None):
     """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
@@ -474,6 +492,7 @@ def pick_topic(order=None, now=None, fmt=None):
         return {"premise": prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:]}
     slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
     if slate: return slate
+    dropped = dropped | after_stop().get("premises", set())             # LESSONS 1 (b): after three nos in a row none of their topics is the next one
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
@@ -602,7 +621,7 @@ def _slate_topic(fmt):
     or done, and for a form whose brief does not take the fixed lines (formats.SLATE_FORMS): the slate waits for the next form-D Short."""
     rows = launch_slate()
     if not rows: return None
-    tries = {}
+    tries = {}; no, same = after_stop(), None                                           # LESSONS 1 (b): after three nos in a row - none of their rows, and one that opens another way first
     for r in _rows():
         k = str(r.get("slate") or "").strip()
         if k: tries.setdefault(k, []).append(r)
@@ -620,9 +639,12 @@ def _slate_topic(fmt):
                          + "; ".join(f"{r.get('id')} {str(r.get('status') or '')[:100]}" for r in had[-SLATE_TRIES:]) + ". The next row takes its place."); continue
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
-        return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
-                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}}
-    return None
+        if no and (sid in no["slates"] or row["premise"].strip().lower() in no["premises"]): continue
+        t = {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
+             **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}}
+        if no and FMT.opening_of(t["first_sentence"]) in no["openings"]: same = same or t; continue
+        return t
+    return same
 
 def owner_day(k=0, now=None):
     """PART O O1: the India day the k-th next Short of the cadence is about to be made (his read-back's "the Short of about <day>"): the last made Short
@@ -645,6 +667,8 @@ def hook_for(fmt, hist, ep=None, cold=False):
     if cold:                                                                         # UPDATE 1 U5: in cold start the kind of opening changes from one Short of the format to the next
         last = next((str(h.get("hook")) for h in hist if str(h.get("format")) == fmt), None)
         opts = [h for h in opts if h != last] or [h for h in can if h != last] or opts
+    no = after_stop().get("openings", set())                                          # LESSONS 1 (b): none that opened the nos in a row, while the form has another
+    opts = [h for h in opts if h not in no] or [h for h in can if h not in no] or opts
     seed = int(hashlib.sha1(str(ep).encode()).hexdigest()[:8], 16) if ep else None
     c = BR.choose("hook", "short", options=opts, seed=seed, subs_w=S("SUBS_EVIDENCE_WEIGHT", float)) if S("BRAIN_ON", bool) else {"level": S("BRAIN_DEFAULT_HOOK"), "holdout": False}
     if c.get("level") not in opts: c = dict(c, level=opts[0], holdout=False)          # the control hook was taken (or is the trial's own): the first free one
@@ -910,6 +934,8 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
             won = next((str(r.get("outcome") or "") for r in _rows() if r.get("id") == topic.get("follow_of")), "")
             base += (f"THE WINNER ended with: {FMT.outcome_words(won)}. " if FMT.outcome_words(won) else "") + f"This follow-up keeps the series frame (title frame, look, narrator) with a different ending: {FMT.outcome_words(outcome)}.\n"
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
+    from whatifs import lessons as LES
+    base += LES.told("write", fmt)                                      # LESSONS 1 (a): why this form's last Shorts were stopped, in our own plain words (every rewrite reads it too: _BRIEF)
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
     base += _small_offer()                                              # UPDATE 1 U2 (b): the small channels' hits of this week, an offer taken only when it fits
@@ -917,7 +943,8 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs import seedbook as SEED; base += SEED.hints(topic)     # SEED (12 Dec): a seed's first-line ideas and first picture - hints, never fixed text ('' for any other topic)
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
-    kinds = [] if pin else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
+    no = after_stop().get("openings", set())                            # LESSONS 1 (b): no script is asked for an opening of the nos in a row
+    kinds = [] if pin else [k for k in FMT.variant_kinds(fmt, hook, hist) if k == hook or k not in no]           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + (FMT.variant_line(kinds[k % len(kinds)], hook) if kinds else "") + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
     for o in outs:
@@ -1136,7 +1163,8 @@ def voice(sc, ep, wd, sub="voice"):
     if SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
-    d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
+    from whatifs import lessons as LES
+    d = Blend(d.name, d.parts, gvoice=gv, gstyle=", ".join(x for x in (LES.told("voice", SV.fmt_of(sc)), fs if fv else getattr(d, "gstyle", "")) if x))      # LESSONS 1 (a): "a little quicker" after a no for a slow voice (a voice whose maker takes a style; ElevenLabs has none for pace)
     from whatifs import beat as BEAT
     said = {}
     def take(free, sub=sub):
@@ -1868,8 +1896,10 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     STAGE 1B J4/J5: two passes - first EVERY picture the Short buys (frame 1's light, the picture eye), then ONE look over all of them together
     (_stills_mend, cell SHORT_STILLS_LOOK_ON), and only then the clips: no clip is bought before its Short's pictures were judged.
     DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought."""
-    from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT
+    from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT, lessons as LES, samplekinds as SK
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
+    nos = LES.reasons(pl.get("format"))                         # LESSONS 1 (a): why this form's last Shorts were stopped - the picture's and the clip's own lines, behind the shot's words and inside the maker's limit
+    def taught(kind, s, words): t = LES.told(kind, pl.get("format"), nos, figure=bool(sheet) and LK.shows_figure(s), first=not s["i"], room=SK.TEXT_MOST - len(words) - 1); return f"{words} {t}" if t else words
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
     kept = {s["i"] for s in shots if redo is not None and s["i"] not in redo and os.path.isfile(os.path.join(wd, f"c{s['i']}.mp4"))}      # JOB 24 B: made and paid already - kept as they are, nothing bought again
@@ -1881,6 +1911,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
         still = MD.still
         if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
+        pp = taught("picture", s, pp)
         if again: pp = pp + str(redo[s["i"]] or ""); s.pop("stands", None)      # BATCH 2: ... and no longer its neighbour's
         his = str(pl.get("first_picture") or "") if not s["i"] else ""      # the desk, 22 Dec: his approved first picture
         if his: import shutil; shutil.copyfile(his, img)
@@ -1898,7 +1929,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             eye = eye or _picture_door(shots, ep, brk, sw, sh, **({"usd": LK.usd()} if sheet else {}))
             n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
             if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
-            if (eye.get("roads") or {}).get(s["i"]) == "anew": pp, still = (LK.words(s), LK.buyer(s, sheet)) if sheet else (_anew_words(s, s["picture"], "", None), still)      # BATCH 2: written anew - a later look makes it again from its new words
+            if (eye.get("roads") or {}).get(s["i"]) == "anew": pp, still = (taught("picture", s, LK.words(s)), LK.buyer(s, sheet)) if sheet else (_anew_words(s, s["picture"], "", None), still)      # BATCH 2: written anew - a later look makes it again from its new words
             if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
             if n and not s["i"] and first and first["luma"] < first_floor(first): first = _lift_first(img, first_floor(first), first, ep)      # CLIP START (22 Dec 2026): ... and held to the floor, as the picture before it was - lifted by code, Rs 0
         said = pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else "")
@@ -1938,6 +1969,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
                 p = _clip_shot(shots, s); mo = _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))
+                mo = taught("clip", p, mo)
                 if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
                 paid += 1
@@ -2818,6 +2850,7 @@ def _file_hold(rec, gf, publish):
     gate. Never raises. Returns what changed on the record."""
     ep = rec["id"]; failed = [f for f, _ in gf["failed"]]; why = "; ".join(f"{f}: {_ev(e)}" for f, e in gf["failed"])[:500]
     upd = {"status": ("FILE_HELD (" + ", ".join(failed) + ")")[:120]}
+    from whatifs import lessons as LES; LES.keep(ep, gf["failed"])      # LESSONS 1: what was found, on record for the next Short (the pace gate's words stood only on his card)
     log(f"Short {ep} is made and HELD by the gate of its finished file, not handed to Publishing, no tap put to the owner: {why}", "WARN", ep)
     if publish:
         try:

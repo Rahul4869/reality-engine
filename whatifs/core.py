@@ -1924,6 +1924,7 @@ DEFAULTS = {
 "FAILURE_LESSON_MIN": ("3", "v12 B7: a check that held this many videos inside FAILURE_LESSON_DAYS is a failure class: the Council hears it and it becomes a failure lesson in the playbooks"),
 "FAILURE_LESSON_DAYS": ("30", "v12 B7: the window, in days, in which the failures of one check are counted as one class"),
 "ROLLBACK_LESSON_MIN": ("2", "v12 B7: a setting, rule or build the engine took back this many times with the last inside FAILURE_LESSON_DAYS becomes a failure lesson for the department that asked and the one that owns it"),
+"SHORT_LESSONS_ON": ("TRUE", "LESSONS 1 (22 Dec 2026): TRUE = a refused Short teaches the next one of its form - the reasons of the last nos (the film judge's, the finished file's, the pictures'; at most five, the newest first, gone after ten Shorts without them) reach the writer, the picture words, the clip words and the voice in our own plain words; after SHORT_STOP_AFTER nos in a row the next Short takes another topic and another opening; the same fault three times is one card with the true reason. FALSE = as before"),
 "SHORT_STOP_AFTER": ("3", "v12 B7: this many Shorts in a row held or crashed, none made between, stop the Shorts for SHORT_STOP_WAIT_H hours"),
 "SHORT_STOP_WAIT_H": ("72", "v12 B7: hours the Shorts wait after such a row before ONE more try (24 before B7, without end)"),
  # ROLES B (his item 636, 11 Dec 2026): a role changes what a viewer gets, or it steps aside (builder B's cells, one block)
