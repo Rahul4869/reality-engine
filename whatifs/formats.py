@@ -954,6 +954,7 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
             from whatifs import looks as LK
             from whatifs.org.shortseat import hook_syllables
             house = house.replace(f"(about {hw} words at the guide's pace)", f"(at most {hook_syllables()} syllables at the guide's pace: short words)")      # RFT-1: seconds are syllables; the words' limit stands before it
+            house = house.replace("it puts 'you' or 'your' on the screen in the first second (among its first four words)", "it has 'you' or 'your' in it")      # his item 1055, the desk's ruling a (22 Dec 2026): no count shows that its place wins, 14 of 22 top Shorts have it anywhere
             most = LK.picture_most(clothes=(fixed or {}).get("clothes") or "")      # RFT-1: the room of a picture's words, told where they are written
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
