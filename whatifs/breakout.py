@@ -166,16 +166,37 @@ def analytics_verdict(yt_id, published, fmt, hist, age_h, mark_h):
     if age_h > ANALYTICS_WAIT_H: return "no", f"not followed: YouTube Analytics had not read it {ANALYTICS_WAIT_H} hours after it went up"
     return "wait", why
 
+def hits(vids, views, now):
+    """C5 (the desk's ruling, 22 Dec 2026): a standalone Short at HIT_VIEWS public views - and SHORTS_BREAKOUT_X times the median 48-hour count of the
+    channel's other Shorts, once BREAKOUT_MIN_HISTORY of them have one - has its follow-up ordered at THIS tick: no mark is waited for and no Analytics
+    asked (it runs 48 to 72 hours late, and the engaged and watched bars refused every Short of ours). One order a Short: a row it already has on
+    Breakout_Queue - his Stop too - stands. `views` = this tick's counts; an unread one says nothing. Returns the ids ordered."""
+    line = S("HIT_VIEWS", float)
+    if line <= 0: return []
+    from whatifs import ladder as LAD
+    st = store(); own = {r.get("id") for r in LAD.rows()}; had = {q.get("video_key") for q in st.rows(LAD.QUEUE)}; out = []
+    marks = [m for m in st.rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "") and m.get("video_key") in own]
+    for key, y, pub, kind in vids:
+        if kind != "short" or key not in own or key in had or y not in views: continue
+        hist = [float(m["v48"]) for m in marks if m.get("yt_id") != y]
+        base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
+        if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)): continue
+        if LAD.order_followup(key, y, float(views[y]), base, max(1, int((now - parse_iso(pub)).total_seconds() // 3600)), now): out.append(key)
+    return out
+
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
     A LONG video at BREAKOUT_MULT times the usual 48-hour views gets ONE card with follow-ups to approve. A standalone SHORT that is a winner at
-    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`). Returns the breakouts found."""
+    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`); one at HIT_VIEWS gets it at any tick
+    (`hits`). Returns the breakouts found at the marks."""
     if not S("BREAKOUT_MONITOR_ON", bool): return []
     now = now or now_utc(); st = store()
     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}
     vids = _recent_videos(now)
     if not vids: return []
     views = _views([v[1] for v in vids])
+    try: hits(vids, views, now)                                # C5: before the marks - a hit never waits for its 24th hour
+    except Exception as e: log(f"the line of a hit was not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
              for key, y, pub, kind in vids if y in views and (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]      # RUL-MU2fix 12: a video with no reading gets no 0-view snapshot
     if snaps: st.append("Snapshots", snaps)                    # v12 B8 step 9 (miss 310): the TRUE age in minutes makes either clock honest (GitHub's tick ran ~3.5 times a day)
@@ -207,7 +228,7 @@ def monitor(now=None):
             if not hit and base and float(row[col]) >= S("SHORTS_BREAKOUT_X", float) * base:      # UPDATE 1 U8 (revised): a near winner held back by the floor says so
                 why = f"not followed: {int(float(row[col]))} views at the {24 if col == 'v24' else 48}-hour mark, under the {S('WINNER_FLOOR_VIEWS', float):,.0f} a follow-up needs"
             wait = ""
-            if hit:
+            if hit and not any(q.get("video_key") == key for q in st.rows(LAD.QUEUE)):      # C5: one that has its order is never asked for, nor called "not followed"
                 verdict, why = analytics_verdict(y, pub, lr.get("format"), hist, age_h, 24 if col == "v24" else 48)
                 hit, wait = verdict == "order", (col if verdict == "wait" else "")
             if str(row.get("wait") or "") != wait:
