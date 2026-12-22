@@ -204,3 +204,18 @@ def test_origin_slate_is_an_ordinary_topic_for_its_readers():
     assert 'topic.get("origin") in ("bench", "viewer", "slate")' in inspect.getsource(SH.run)                              # a slate premise that also waits on the bench is marked USED
     assert SHH.topic_held({"title": t["title"], "beats": [{"line": t["first_sentence"]}]}, "SHL9", t) == []                  # the topic gate (unproven here: its word only)
     assert core.TABS["Specials"][-1] == "slate"
+
+
+def test_no_writers_round_is_paid_for_what_the_code_puts_back(monkeypatch):
+    """A fixed first sentence of 10 words passes the opening rules (SHORT_HOOK_WORDS_MAX) but is above the writer's aim: the rounds are never asked to
+    shorten it (the code would put it back); the short gate still judges it at the voice, where the opening retry may shorten it."""
+    from whatifs import models as M
+    row = dict(ROWS[0], first_sentence="When rain falls up tonight, your roof goes first, then you.")
+    assert SH.slate_issues(row) == [] and len(row["first_sentence"].split()) > SEAT.hook_words()
+    asked = []; real = M.ask
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: (asked.append(prompt) if role == "short_writer" else None) or real(role, system, prompt, **k))
+    topic = {"premise": row["premise"], "origin": "slate", "slate_id": "L1", **{k: row[k] for k in SH.SLATE_TEXT}}
+    out = SH.write(topic, "D", "when", "SHL4", [])
+    assert out["beats"][0]["line"] == row["first_sentence"] and not [p for p in asked if "THE HOOK:" in p], asked
+    assert any(i.startswith("THE HOOK:") for i in SEAT.script_issues(out, "D", [])) and not [i for i in SH._slate_free(SEAT.script_issues(out, "D", []), SH.slate_fixed(topic)) if i.startswith("THE HOOK:")]
+    assert SH._slate_free(["THE HOOK: x", "PLAIN WORDS: y"], {}) == ["THE HOOK: x", "PLAIN WORDS: y"]                          # any other topic: every problem, as before
