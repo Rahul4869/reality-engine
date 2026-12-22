@@ -286,6 +286,16 @@ def _short_metrics(yt_id, t, now=None):
             "shares": int(sum(_f(d["shares"]) for d in days)), "subs": int(sum(_f(d["subs"]) for d in days)), "days": covered,
             "first_json": json.dumps(first_days(days, need) if covered >= need else {})}
 
+STAY_MIN_VIEWS = 30     # LEARN: a stay share under this many views is not read (one Short at 30 views is known to 9 points either way)
+
+def stay_share(row):
+    """LEARN: the share of viewers who stayed (engaged views / views) in a Short's first LADDER_READ_DAYS processed days, from its Analytics row
+    (first_json); None before that reading is complete and under STAY_MIN_VIEWS views. YouTube's API does not give "viewed against swiped away"."""
+    try: f = json.loads((row or {}).get("first_json") or "{}")
+    except (TypeError, ValueError): return None
+    v = _f(f.get("views")) if isinstance(f, dict) else 0.0
+    return min(1.0, _f(f.get("engaged")) / v) if v >= STAY_MIN_VIEWS else None
+
 def reading_complete(row):
     """Does this Analytics row of a Short cover its first LADDER_READ_DAYS processed days? (A row written before readings were counted by day has no
     'days': it is taken as complete and refreshed weekly, as before.)"""
@@ -324,8 +334,9 @@ def daily(now=None):
     """The learning job's brain step: ingest, update both libraries, score forecasts. Never raises."""
     if not S("BRAIN_ON", bool): return {}
     out = {}
+    from whatifs import playbook as PB               # LEARN D: the Shorts' one trial, read and decided on the numbers just ingested
     from whatifs.org import learning as LRN          # v12 B8: the learning loop's daily pass is the last named step
-    for name, fn in (("shorts_ingested", lambda: ingest_shorts(now)), ("short_lib", lambda: update_library(now, "short")),
+    for name, fn in (("shorts_ingested", lambda: ingest_shorts(now)), ("short_trial", lambda: PB.short_daily(now)), ("short_lib", lambda: update_library(now, "short")),
                      ("long_lib", lambda: update_library(now, "long")), ("forecasts", score_forecasts), ("learning", lambda: LRN.daily(now=now))):
         try: out[name] = fn()
         except Exception as e: log(f"brain step {name} failed: {str(e)[:120]}", "WARN"); out[name] = None

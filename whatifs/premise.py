@@ -256,7 +256,8 @@ def bench_mark_used(episode, premise):
     return False
 
 def _bench_row(c, source):
-    return {"bench_id": "B" + hashlib.md5(c["premise"].encode()).hexdigest()[:8].upper(), "added": iso(), "status": "READY", "premise": c["premise"],
+    from whatifs import topicroad as ROAD
+    return {"touched": ROAD.touched(c["premise"]), "bench_id": "B" + hashlib.md5(c["premise"].encode()).hexdigest()[:8].upper(), "added": iso(), "status": "READY", "premise": c["premise"],
             "headline": c["headline"], "family": c["family"], "ptype": c["ptype"], "claude_score": c.get("claude", ""), "gemini_score": c.get("gemini", ""),
             "combined": c["combined"], "criteria_json": json.dumps(c.get("criteria") or {}), "source": source, "episode_id": "",
             "used_at": "", "note": "", "src": c.get("src", "original"), "demand_json": json.dumps(c.get("demand") or {})}
