@@ -41,7 +41,7 @@ jobs:
   guard_and_rehearsal:
     needs: already_green
     if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
       fail-fast: false          # a red part never cancels the others: every part reports its own tests
@@ -59,12 +59,12 @@ jobs:
       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=packages.lock          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          pip install -q --only-binary :all: "skia-python>=144,<145"
+          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=packages.lock
       - name: Restore code from Word copies (this job only, nothing is committed)
         run: |
           python - <<'EOF'
@@ -133,7 +133,7 @@ jobs:
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
     needs: guard_and_rehearsal
     if: github.event_name == 'pull_request' && success()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -143,7 +143,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" --constraint=packages.lock
       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
         if: github.event_name == 'pull_request' && success()
         env:

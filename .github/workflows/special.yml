@@ -56,14 +56,14 @@ jobs:
       - name: Is a reel due today? (no AI call; the 1-core machine)
         id: check
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
           d=$(python -m whatifs.cli special --kind special --if-due --check | tail -n 1)
           echo "due=$d" >> "$GITHUB_OUTPUT"
   special:
     needs: due
     if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
       group: special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}
@@ -120,8 +120,8 @@ jobs:
           restore-keys: models-
       - name: "Python packages (same as the render job in pipeline.yml)"
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

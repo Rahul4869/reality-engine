@@ -57,18 +57,19 @@ _B = (  # id, what, hosts, guard, when, watch
     ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
     ("O3", "The dollar to rupee rate and the WhatsApp message prices", (), None, "weekly", "none"),
-    ("R1", "The GitHub runner image, ffmpeg, Python and torch", (), "file:.github/workflows/checks.yml", "weekly", "none"),
-    ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
+    ("R1", "The GitHub runner image, ffmpeg, Python and torch", ("endoflife.date", "raw.githubusercontent.com"), "file:.github/workflows/checks.yml", "weekly", "guard"),
+    ("R2", "The Python packages", (), "file:packages.lock", "weekly", "guard"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),
 )
 PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool", "api_drift"),
           "V8": ("probe_graph", "api_drift"), "V9": ("probe_graph_wa", "api_drift"), "V10": ("probe_store", "api_drift"), "W1": ("probe_watch", "platform_change"), "T1": ("probe_voices", "voice_gone"),      # v12 DRIFT S8 steps 23 and 25
+          "R1": (lambda: probe_machine(), "platform_change"), "R2": (lambda: probe_packages(), "platform_change"),      # SAFECHANGE 4 (22 Dec 2026)
           "K2": ("probe_tokens", "expiry"), "K3": ("probe_page_key", "expiry")}                                          # v12 DRIFT S8 step 24      # v12 DRIFT S6: the rows whose probe is typed - id -> (probe, alarm kind)
 TIERS = {"K2": "now", "K3": "now", "V8": "week", "V9": "week", "T1": "now"}      # v12 DRIFT S8: a key no longer valid alarms at once; a moved Graph version is the week's card
 ALARM_DEFAULTS = {"T1": "the stand-in voice is used"}      # v12 DRIFT S9: what his silence does, for the rows whose alarm is a card with a default
 WAIT = ("wait", "")      # a probe's answer when it must not look now (a release is near): `run` leaves the row's state as it was, so the next run looks again
 BOOK = tuple({"id": i, "what": w, "hosts": h, "probe": PROBES.get(i, (None, None))[0], "guard": g, "when": n, "kind": PROBES.get(i, (None, None))[1], "watch": a} for i, w, h, g, n, a in _B)
-UNWATCHED_MAX = 8          # ratchet: V7, V11, V12, V13, O1, O3, R1, R2 (review change 15) - lower it with every row that gets a watch, never raise it
+UNWATCHED_MAX = 6          # ratchet: V7, V11, V12, V13, O1, O3 (review change 15; R1 and R2 have their looks since SAFECHANGE 4) - lower it with every row that gets a watch, never raise it
 
 # hosts in the code that are words in notes, test data or links shown to him - never called (counted from the 48 hosts of 27 Nov 2026); + blog.youtube, re-counted on the U3 union 1 Dec 2026 (RUL-U3A): B6b's council.py POLICY_PAGES names it as a class of YouTube's own pages - never called
 NOT_A_DEPENDENCY = ("...", "...workers.dev", "arxiv.org", "blog.youtube", "drive.google.com", "example.com", "example.invalid",
@@ -1948,6 +1949,48 @@ def probe_tokens(keys=TOKEN_KEYS, gh=None, meta=None):
 def probe_page_key(gh=None, meta=None):
     """Book row K3 (weekly, free): probe_tokens on the Meta Page key (META_PAGE_KEY) alone."""
     return probe_tokens(("META_PAGE_KEY",), gh, meta)
+
+# ---------------- the machine under the code (SAFECHANGE 4, 22 Dec 2026): rows R1 and R2, weekly, free
+def _free_page(url):
+    """One free page as text; fake mode never looks live (the book's canned answer stands in)."""
+    import requests
+    from whatifs.core import FAKE
+    if FAKE: raise RuntimeError("fake mode: no live look")
+    r = requests.get(url, timeout=30); r.raise_for_status(); return r.text
+
+def machine_ends(get=None):
+    """{part: its last supported day, "" = no day is said yet}: the image and the Python every job names, and the Node version GitHub's own actions run on (read in their files)."""
+    from tools import newest as NW
+    get = get or _free_page; here = NW.current(); day = lambda rows, k, v, e: str(next(r for r in rows if str(r[k]) == v).get(e) or "").replace("False", "")
+    node = min(int(re.search(r"using:\s*['\"]?node(\d+)", get(f"https://raw.githubusercontent.com/{a}/v{v}/action.yml")).group(1)) for a, v in here["actions"].items())
+    return {here["image"]: day(json.loads(get("https://endoflife.date/api/v1/products/github-actions-runner-images"))["result"]["releases"], "name", here["image"], "eolFrom"),
+            f"Python {here['python']}": day(json.loads(get("https://endoflife.date/api/python.json")), "cycle", here["python"], "eol"),
+            f"Node {node} under GitHub's actions": day(json.loads(get("https://endoflife.date/api/nodejs.json")), "cycle", str(node), "eol")}
+
+def probe_machine(now=None):
+    """Book row R1: the end dates of the machine's parts. One nearer than newest.SOON_DAYS starts the monthly trial now (its first green then makes the offer); nearer than 30 days and still
+    not moved = "changed", ONE card."""
+    from tools import newest as NW
+    from whatifs import builds as BLD
+    now = now or now_utc()
+    if not S("NEWEST_ON", bool): return "ok", "not looked at (NEWEST_ON is FALSE)"
+    ends = machine_ends(); left = sorted(((dt.date.fromisoformat(d) - now.date()).days, k, d) for k, d in ends.items() if d)
+    note = "; ".join(f"{k}: " + (f"supported until {d}" if d else "no end said") for k, d in ends.items())
+    if not left or left[0][0] >= NW.SOON_DAYS: return "ok", note
+    if not str(NW.last_run().get("created_at") or "").startswith(f"{now:%Y-%m}"): BLD.dispatch(NW.TRIAL, {})
+    n, k, d = left[0]
+    if n < 30 and not any(str(r.get("dedupe_key") or "").startswith("drift|R1|changed|") for r in store().rows("Owner_Actions")):
+        return "changed", f"{k} is supported until {d}, and the newest parts have not been taken yet (the free trial was red, or its change waits for your Merge). The jobs run on as they are; order a build for it"
+    return "ok", note
+
+def probe_packages(now=None):
+    """Book row R2: does the monthly trial of the newest packages still run? Its last answer is the note (red = noted, nothing changes); none for 45 days = blind."""
+    from tools import newest as NW
+    now = now or now_utc()
+    if not S("NEWEST_ON", bool): return "ok", "not looked at (NEWEST_ON is FALSE)"
+    r = NW.last_run(); day = str(r.get("created_at") or "")[:10]
+    if (now.date() - dt.date.fromisoformat(max(day, NW.made()))).days > 45: return "blind", f"the monthly trial of the newest parts has not run since {day or NW.made()}"
+    return "ok", f"packages of {NW.made()}; the last trial" + (f" ({day}): " + {"success": "green", "failure": "red - noted, nothing changes"}.get(str(r.get("conclusion")), "no answer yet") if day else ": none yet")
 
 GRAPH_VERSION_ENDS = {"v21.0": "2027-01-21", "v24.0": "2028-02-18", "v27.0": ""}   # step 25: Meta's Graph changelog "Updated: Oct 29, 2026" (memo source 3); "" = no end announced (TBD)
 GRAPH_CELLS = (("META_GRAPH_VERSION", "Facebook / Instagram"), ("WA_GRAPH_VERSION", "WhatsApp"))      # both cells stay (the WhatsApp flip of manage.py was deliberate)

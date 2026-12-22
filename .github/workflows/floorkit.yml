@@ -40,7 +40,7 @@ permissions:
 jobs:
   floorkit:
     if: ${{ inputs.task == 'floorkit' }}      # the one added line of this job: a first-run pick must not also file a kit from an empty link
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     concurrency:
       group: floorkit            # never two kit runs at once; NOT the group produce (behind a render the run would wait with his file shared)
@@ -75,8 +75,8 @@ jobs:
         uses: ./.github/actions/ffmpeg
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - name: File the canary's kit
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -88,7 +88,7 @@ jobs:
   # written to a summary or an artifact: the keys sit in the job env exactly as in the kit job above, and the step prints only what the code prints.
   firstrun:
     if: ${{ inputs.task != 'floorkit' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:
       group: firstrun            # never two first-run steps at once; NOT the group floorkit (a kit run holds his file shared for up to two hours) and NOT the group produce
@@ -131,8 +131,8 @@ jobs:
           cache: pip
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - name: "Run the one command (an unknown command or episode id is refused first)"
         env:
           CMD: ${{ inputs.task }}

@@ -1012,6 +1012,7 @@ FAKE_ANTHROPIC = FakeAnthropic()
 FAKE_DRIFT = {      # book row id -> its canned reply
     "V1": ("ok", "fake: the Claude API version is served"), "V3": ("ok", "fake: the search tool is served"), "V8": ("ok", "fake: the Facebook Graph version is served"),
     "V9": ("ok", "fake: the WhatsApp Graph version is served"), "K2": ("ok", "fake: every key is dated"), "K3": ("ok", "fake: the Page key is dated"),
+    "R1": ("ok", "fake: no part of the machine ends soon"), "R2": ("ok", "fake: the monthly trial was green"),
 }
 FAKE_DRIFT_FAULTS = {}      # {book row id: "changed" | "blind"} - a test plants one; it answers instead of the probe, whatever the probe said
 

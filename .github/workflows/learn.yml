@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
@@ -54,8 +54,8 @@ jobs:
           restore-keys: models-
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - run: python -m whatifs.cli learn
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

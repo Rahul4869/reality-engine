@@ -40,14 +40,14 @@ jobs:
       - name: Is anything due? (no AI call; the 1-core machine)
         id: check
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
           d=$(python -m whatifs.cli preprod --check | tail -n 1)
           echo "due=$d" >> "$GITHUB_OUTPUT"
   preprod:
     needs: due
     if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 330
     concurrency:
       group: preprod
@@ -80,15 +80,15 @@ jobs:
       - name: Is anything due? (no AI call)
         id: check
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
           d=$(python -m whatifs.cli preprod --check | tail -n 1)
           echo "due=$d" >> "$GITHUB_OUTPUT"
       - name: Python packages
         if: steps.check.outputs.due == 'yes'
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - name: Write the next episode early (half price)
         if: steps.check.outputs.due == 'yes'
         run: python -m whatifs.cli preprod

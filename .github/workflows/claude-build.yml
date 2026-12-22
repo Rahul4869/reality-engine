@@ -48,7 +48,7 @@ permissions:
   id-token: write
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: ${{ fromJSON(inputs.max_minutes || '90') }}
     concurrency:
       group: build
@@ -84,7 +84,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: What tools/gen_docs.py, Plan Guard and the builder's own tests import (desk I1 - the machine's own Python has none of it)
-        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
+        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" --constraint=packages.lock
       - name: Branch
         run: |
           git config user.name "reality-engine-build"
@@ -124,7 +124,7 @@ jobs:
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -188,12 +188,12 @@ jobs:
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: |
-          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
+          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
-          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" || true
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock
           python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"

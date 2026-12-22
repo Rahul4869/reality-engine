@@ -15,7 +15,7 @@ S7_CELLS = ("YT_QUOTA_ON", "YT_QUOTA_BUCKETS", "YT_QUOTA_COSTS", "YT_QUOTA_RESER
 G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
 PROBE_NONE = ("G1", "G1b", "G2", "G3a", "G3b", "G4", "G5", "G6", "G7", "V2", "V4", "V5", "V6", "V7", "V11", "V12",
               "V13", "V14", "P1", "P2", "P3", "P4", "P5", "T2", "Q1", "Q2", "Q3", "K1", "K4", "F1", "F2", "F3", "F4", "F5", "O1",
-              "O2", "O3", "R1", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
+              "O2", "O3")          # S1: no row has its probe yet - each later section takes its own ids off this list
 
 @pytest.fixture(autouse=True)
 def _drift_on(fresh_store):
@@ -73,7 +73,7 @@ def test_every_outside_host_in_code_has_a_book_row(tmp_path):
     assert all(callable(r["probe"]) or hasattr(DR, r["probe"]) for r in DR.BOOK if r["probe"])
     assert all(r["kind"] in NT.KINDS for r in DR.BOOK if r["kind"] is not None) and all(r["kind"] for r in DR.BOOK if r["probe"])
     assert len(DR.NOT_A_DEPENDENCY) == DR.NOT_A_DEPENDENCY_MAX == 21 and set(DR.NOT_A_DEPENDENCY) <= set(DR.hosts()) and not set(DR.NOT_A_DEPENDENCY) & {h for r in DR.BOOK for h in r["hosts"]}, sorted(set(DR.NOT_A_DEPENDENCY) - set(DR.hosts()))      # RUL-U3G (READERS_U3G sf F3 + tg F2): the ratchet is pinned here as UNWATCHED_MAX is - a raise or a strike is a test edit; an excused host the code no longer names is red, never swapped for a new one
-    assert sum(r["watch"] == "none" for r in DR.BOOK) <= DR.UNWATCHED_MAX == 8
+    assert sum(r["watch"] == "none" for r in DR.BOOK) <= DR.UNWATCHED_MAX == 6      # desk 22 Dec (SAFECHANGE 4): R1 and R2 have their looks
     assert sorted(r["id"] for r in DR.BOOK if r["probe"] is None) == sorted(PROBE_NONE)
     assert all({r[0]: r[4] for r in DR._B}[i] in ("daily", "weekly") for i in DR.PROBES), DR.PROBES      # RULINGS_U3c 4: a probed row is a row run walks
     for r in DR.BOOK:                                                                       # a guard names code that exists
@@ -1301,7 +1301,7 @@ def test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs(monkeypatch):
     from whatifs import manage as MG, fakes as FK, preflight as PF
     monkeypatch.setattr(OR, "heavy_allowed", lambda now=None, what="job": True)
     want = {r["id"] for r in DR.BOOK if r["probe"] and r["when"] in ("daily", "weekly")}
-    assert want == {"V1", "V3", "V8", "V9", "V10", "K2", "K3", "W1", "T1"} and DR._state() == {}
+    assert want == {"V1", "V3", "V8", "V9", "V10", "K2", "K3", "W1", "T1", "R1", "R2"} and DR._state() == {}
     MG.money_check(); assert set(DR._state()) == {"V10"} and DR._state()["V10"]["at"]                  # the daily job: the store's look
     MG.trend_scout(); st = DR._state()
     assert set(st) == want and all(st[i]["at"] and st[i]["status"] in DR.STATUSES for i in want), st    # the weekly job: every weekly row
