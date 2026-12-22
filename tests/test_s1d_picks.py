@@ -5,8 +5,8 @@ from whatifs.org import levers as LV, strategy as STR
 # READ on the sample card of 18 Dec 2026 (its items on the sample branches): the two looks, the clip kinds it showed, the voices it spoke in
 CARD = {"SHORT_LOOK": ("A", "B"),
         "SHORT_CLIP_KIND": ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_omni_720_3s"),
-        "SHORT_VOICE_D": {"voice_el_v4": ("Chris", "Brian", "Liam", "Will", "Eric", "George"), "voice_google": ("Puck", "Fenrir")}}
-PICKS = {"SHORT_LOOK": "B", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_VOICE_D": "voice_el_v4|George"}      # what stage 1 ships: HIS picks of 18 Dec 2026 (JOB 30 E5: the voice was the card's first, Chris, until his ear picked George)
+        "SHORT_VOICE_D": {"voice_el_v4": ("Chris", "Brian", "Liam", "Will", "Eric", "George", "Darian"), "voice_google": ("Puck", "Fenrir")}}      # Darian was NOT on this card: he was heard on the voices card of 22 Dec 2026
+PICKS = {"SHORT_LOOK": "B", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_VOICE_D": "voice_el_v4|Darian"}      # what stage 1 ships: HIS picks of 18 Dec 2026 (JOB 30 E5: the voice was the card's first, Chris, until his ear picked George; LASTING VOICES, 22 Dec 2026: George ends on 31 December, his ear picked Darian, item 1057)
 
 
 def test_the_three_picks_are_cells_with_their_sample_values(setting, tmp_path):

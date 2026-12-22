@@ -1009,6 +1009,8 @@ def learn():
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
     try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
     except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
+    try: voice_upgrade(st)                                       # LASTING VOICES: the cells that name an ElevenLabs voice ending on 31 December 2026, once
+    except Exception as x: log(f"the voices' move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
@@ -1370,6 +1372,19 @@ def beat_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("BEAT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("THE BEAT SHEET: the first sentence of a Short may now end at 3.6 s of the voice (was 3) and its writer is told about ten words (was 8), as the top Shorts of the niche speak it: " + ", ".join(done))
+    return done
+
+# LASTING VOICES (22 Dec 2026): ElevenLabs ends its Default voices on 31 December 2026 (eleven.LASTING). (cell, its old default); the new value is the cell's own default.
+VOICE_FLIPS = (("SHORT_VOICE_D", "voice_el_v4|George"), ("ELEVEN_VOICE_A", "Brian"), ("ELEVEN_VOICE_B", "Chris"), ("ELEVEN_VOICE_DIRECTOR", "George|Alice"), ("ELEVEN_VOICE_SKEPTIC", "Liam|Jessica"))
+
+def voice_upgrade(st):
+    """ONE time: each cell that still holds an old default - a voice that ends - moves to the lasting voice its default names now. A voice he typed is never touched."""
+    if str(S("VOICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old in VOICE_FLIPS if have.get(k) == old]
+    for k in done: set_setting(k, DEFAULTS[k][0])
+    set_setting("VOICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("LASTING VOICES: ElevenLabs ends its old voices on 31 December 2026; these cells now name the lasting ones: " + ", ".join(f"{k} {DEFAULTS[k][0]}" for k in done))
     return done
 
 CLIPPRICE_ID = "heygen/heygen-video/image-to-video"
@@ -2458,6 +2473,8 @@ def setup():
     except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
     try: beat_upgrade(st)                                        # THE BEAT SHEET: a Short's first sentence may end at 3.6 s and has about ten words, once
     except Exception as x: log(f"the first sentence's move skipped: {scrub(x)}", "WARN")
+    try: voice_upgrade(st)                                       # LASTING VOICES: the cells that name an ElevenLabs voice ending on 31 December 2026, once
+    except Exception as x: log(f"the voices' move skipped: {scrub(x)}", "WARN")
     try: clipprice_upgrade(st)                                   # T24a of job 26: the hero clip row and the PRICE cells at fal's true price, once
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once

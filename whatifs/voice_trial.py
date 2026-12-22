@@ -185,10 +185,10 @@ def _blind(row):
     import os, subprocess
     from whatifs import eleven as EL, tts_gemini as TG, publish as PUB, formats as FMT
     fmt = str(row.get("format") or "").strip(); lines = _lines(row)
-    v1 = str((S("ELEVEN_VOICE_A") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_B")) or "").strip() or EL.DEFAULT_VOICE
+    v1 = EL.voice_name(S("ELEVEN_VOICE_A") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_B")) or EL.DEFAULT_VOICE
     if EL.turbo_ok(): two = ("eleven", "turbo", v1, "ELEVEN turbo")
     else:
-        v2 = str((S("ELEVEN_VOICE_B") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_A")) or "").strip() or EL.DEFAULT_VOICE
+        v2 = EL.voice_name(S("ELEVEN_VOICE_B") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_A")) or EL.DEFAULT_VOICE
         two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C') else 'B'}")
     gv, gs = todays_voice(fmt)
     if not gv: raise RuntimeError("no Google voice for the guide of a Short")
@@ -233,7 +233,7 @@ def _blind_answer(what):
     if w[0] == "ELEVEN":
         mdl = "turbo" if len(w) > 1 and w[1].lower() == "turbo" else "v4"
         set_setting("VOICE_ENGINE_PICK", "eleven"); set_setting("ELEVEN_MODEL", mdl)
-        if len(w) > 3 and w[2] in EL.DOC_VOICES + (EL.DEFAULT_VOICE,):      # take 2 in a second voice: the Shorts of the card's format speak in it
+        if len(w) > 3 and (w[2] in EL.LASTING or w[2] in EL.ENDS):      # take 2 in a second voice: the Shorts of the card's format speak in it
             set_setting("ELEVEN_VOICE_A" if w[3] == "A" else "ELEVEN_VOICE_B", w[2])
         name = "ElevenLabs Eleven v4 Turbo" if mdl == "turbo" else "ElevenLabs Eleven v4" + (f" (voice {w[2]})" if len(w) > 2 else "")
         return f"done: that was {name}. Your videos' voice costs about Rs {month_inr('eleven', mdl):,.0f} a month."

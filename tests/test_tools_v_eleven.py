@@ -102,20 +102,20 @@ def test_v1_a_short_is_one_directed_take_on_eleven_v4_timed_by_the_services_own_
     sc = script("A"); v = voice_of(sc, "SHEL1A", tmp_path); tl = v["timeline"]; units = tl["units"]
     req = tts(fal); assert len(req) == 1, [m for m, _ in req]                               # ONE take: the guide is one speaker
     mid, a = req[0]
-    assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == "George" and a["output_format"] == "pcm_24000" and a["timestamps"] is True
+    assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == EL._voice_id("Darian") and a["output_format"] == "pcm_24000" and a["timestamps"] is True
     assert a["stability"] == 0.5 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
     tags = set(t for t in __import__("re").findall(r"\[[^\]]+\]", a["text"]))
     assert tags and tags <= set(EL.TAGS_USED), tags                                          # only tags ElevenLabs' v4 page lists
     stressed = [u for u in units if u.get("stress")]
     assert stressed and all(u["stress"].upper() in a["text"] for u in stressed)             # the stressed word in capitals, in the request only
     assert [u["text"] for u in units] == [u.text for u in VO.parse_script(FMT.short_text(sc))]      # captions keep the words as written
-    assert tl["engine"] == "eleven" and tl["align"].get("eleven") == len(units) and tl["eleven_voices"]["DIRECTOR"] == "George", tl["align"]      # MOVED by item 874 (desk P2, 22 Dec): one voice for every Short, was Brian (A) and Chris (B)
+    assert tl["engine"] == "eleven" and tl["align"].get("eleven") == len(units) and tl["eleven_voices"]["DIRECTOR"] == "Darian", tl["align"]      # MOVED by item 874 (desk P2, 22 Dec): one voice for every Short, was Brian (A) and Chris (B)
     assert tl["level"]["mode"] == "take"                                                     # levelled as ONE take, as Google's
     w = [x for u in units for x in u["words"]]; assert all(x["e"] >= x["s"] for x in w) and all(b["s"] >= a_["s"] for a_, b in zip(w, w[1:]))
     r = rows("eleven_tts"); assert len(r) == 1 and r[0]["provider"] == "fal" and int(r[0]["units"]) == len(a["text"]), r
     assert float(r[0]["inr"]) == pytest.approx(len(a["text"]) / 1000 * 0.08 * core.S("USD_INR", float), abs=0.01)
     assert not [x for x in core.store().rows("Cost_Log") if x.get("item") == "gemini_tts"]  # never two engines in one video
-    vb = voice_of(script("B"), "SHEL1B", tmp_path, "B"); assert tts(fal)[-1][1]["voice"] == "George" and vb["timeline"]["engine"] == "eleven"
+    vb = voice_of(script("B"), "SHEL1B", tmp_path, "B"); assert tts(fal)[-1][1]["voice"] == EL._voice_id("Darian") and vb["timeline"]["engine"] == "eleven"
 
 
 def test_v1_a_long_video_goes_in_chunks_one_speakers_run_each_with_one_seed_and_stability(tmp_path, fal, setting):
@@ -124,12 +124,13 @@ def test_v1_a_long_video_goes_in_chunks_one_speakers_run_each_with_one_seed_and_
     tl = json.load(open(r.timeline_path, encoding="utf-8")); req = tts(fal); units = tl["units"]
     assert tl["engine"] == "eleven" and len(req) >= 5 and all(len(a["text"]) <= 500 for _m, a in req), [len(a["text"]) for _m, a in req]
     assert len({a["seed"] for _m, a in req}) == 1 and len({a["stability"] for _m, a in req}) == 1      # one seed, one stability across the chunks
-    assert {a["voice"] for _m, a in req} == {"George", "Liam"} and tl["eleven_voices"]["SKEPTIC"] == "Liam"
+    ELD, LAW = EL._voice_id("Eldrin"), EL._voice_id("Lawrence")      # LASTING VOICES (22 Dec 2026, BY DESIGN): they follow George and Liam, asked by their ids
+    assert {a["voice"] for _m, a in req} == {ELD, LAW} and tl["eleven_voices"]["SKEPTIC"] == "Lawrence"
     said = " ".join(a["text"] for _m, a in req)
     for u in units: assert u["text"].split()[0].upper() in said.upper()
     per = {}
     for _m, a in req: per.setdefault(a["voice"], []).append(a["text"])
-    assert any("Wait." in t for t in per["Liam"]) and not any("Wait." in t for t in per["George"])      # each speaker's run of lines is its own request
+    assert any("Wait." in t for t in per[LAW]) and not any("Wait." in t for t in per[ELD])      # each speaker's run of lines is its own request
     assert len(units) == len(VO.parse_script(LONG)) and all(u["words"] for u in units) and tl["tts_stats"]["chunks"] == len(req)
     setting("ELEVEN_VOICE_DIRECTOR", "George|Alice"); core.store().append("Cast", [{"id": "c1", "role": "host", "display_name": "Professor Ines Kore", "voice": "Charon", "gender": "female"}])
     assert EL.speakers(d, sb, "EPEL2")["DIRECTOR"] == "Alice"                               # the host's voice follows the cast member's gender
@@ -170,18 +171,18 @@ def test_v1_a_failure_voices_a_whole_long_video_with_google_and_a_short_with_nob
     assert film("EPEL2B")["engine"] == "gemini" and len(n) == 1                              # a refused request is not asked again
 
 
-def test_v1_a_missing_or_refused_voice_gets_the_closest_listed_voice_and_a_note_but_never_on_a_short(tmp_path, fal, setting):
+def test_v1_a_missing_or_refused_voice_gets_its_stand_in_and_a_note(tmp_path, fal, setting):
     notes = []; EL.speak("The Moon falls.", "Zed", EL.TTS["v4"], 7, episode="EPEL3A", notes=notes)      # MOVED by item 874: a long video's line (a Short is its own voice or none)
-    assert tts(fal)[-1][1]["voice"] == EL.DEFAULT_VOICE and "Zed" in notes[0], notes
+    assert tts(fal)[-1][1]["voice"] == EL._voice_id(EL.DEFAULT_VOICE) and "Zed" in notes[0], notes
     assert EL.resolve("Brian", EL.TTS["v4"]) == "Brian" and EL.resolve("brian", EL.TTS["v4"]) == "Brian"
     setting("SHORT_VOICE_D", "voice_el_v4|BROKEN-voice"); fal.clear(); notes.clear()
     import whatifs.eleven as E2
     E2._LIVE["v:" + EL.TTS["v4"]] = EL.DOC_VOICES + ("BROKEN-voice",)                         # listed, then refused by the service: asked once more in the closest voice
     try:
         EL.speak("The Moon falls.", "BROKEN-voice", EL.TTS["v4"], 7, episode="EPEL3B", notes=notes)
-        assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL.DEFAULT_VOICE] and any("refused" in x for x in notes); fal.clear()
-        with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHEL3B", tmp_path)
-        assert {a["voice"] for _m, a in tts(fal)} == {"BROKEN-voice"}
+        assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)] and any("refused" in x for x in notes); fal.clear(); EL._GONE.clear()
+        voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody
+        assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)]
     finally: E2._LIVE.pop("v:" + EL.TTS["v4"], None)
 
 

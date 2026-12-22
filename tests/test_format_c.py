@@ -287,7 +287,7 @@ def test_c3_a_whole_story_speaks_in_a_s_voice_and_its_last_line_lands(setting):
     from whatifs import shortvoice as SV, eleven as EL
     setting("ELEVEN_VOICE_A", "Brian"); setting("ELEVEN_VOICE_B", "Chris")
     assert SV.guide("C") == SV.guide("A")
-    with FMT.short_using("C"): assert EL.speakers("x", None, "SHC|short")["NARRATOR"] == "George"      # MOVED at the join of batch 1 (22 Dec): his item 874 - the voice in SHORT_VOICE_D speaks every Short, whatever its format
+    with FMT.short_using("C"): assert EL.speakers("x", None, "SHC|short")["NARRATOR"] == "Darian"      # LASTING VOICES (22 Dec 2026, BY DESIGN): his pick by ear; George ends on 31 December. MOVED at the join of batch 1 (22 Dec): his item 874 - the voice in SHORT_VOICE_D speaks every Short, whatever its format
     setting("SHORT_VOICE_D", "voice_google|Puck")                                                      # ... and while that cell names Google's voice, the format's own cell speaks: a whole story in A's voice, as before
     with FMT.short_using("C"): assert EL.speakers("x", None, "SHC|short")["NARRATOR"] == "Brian"
     sc = script(); d = SV.plan(FMT.short_lines(sc), "C", [b["role"] for b in sc["beats"]], [b.get("label", "") for b in sc["beats"]], sc["subject"], sc["verdict"])
