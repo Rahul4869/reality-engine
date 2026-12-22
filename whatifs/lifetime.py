@@ -115,6 +115,11 @@ def keep_from(now=None):
     at = iso(parse_iso(S("RESUMED_AT")) or now or now_utc()); core.set_setting("JUDGE_FROM", at)
     log(f"our own films count from {at}: one that was public before it is never called good or bad"); return at
 
+def row_step(r, now=None):
+    """LEARN: `step` of a row of tab Lifetime as it stands: 1, 2 or 3, "" while its 48 hours are not read."""
+    t = parse_iso((r or {}).get("published"))
+    return step(_js(r.get("marks")), _js(r.get("days") or "[]"), int(_n(r.get("covered"))), ((now or now_utc()) - t).total_seconds() / 86400)["step"] if t else ""
+
 def _fold(rows):
     """[[day, number, ...]] with the days from FOLD_FROM on added up by week (each week under its first day)."""
     out = {}

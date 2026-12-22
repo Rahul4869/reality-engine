@@ -985,21 +985,28 @@ def _offer(fmt, now=None):
 
 SHORT_RULE_CHARS = 170       # UPDATE 1 U10: the most characters of one playbook rule in a Short's prompt
 SHORT_BRIEF_CHARS = 220      # UPDATE 1 U10: the most characters of the research brief's one line in a Short's prompt
-LONG_ONLY = re.compile(r"\b(thumbnails?|chapters?|minutes?|episodes?|cast|guests?|segments?|end screens?|mid-?rolls?|long[- ]form|cold open|act (?:one|two|three|[123]))\b", re.I)      # a rule of the long video's room only
+
+def _trial_arm(ep):
+    """LEARN D: the rule on trial and this Short's side (playbook.short_arm): the other side than the last Short that was MADE, and the same on every retry of an id."""
+    try:
+        from whatifs import playbook as PB, topicroad as ROAD, coldstart as RSK
+        if ROAD.on() and ROAD.first_five(): return ""                                      # list 2, row 9 (ruling 6): no bet rides in the first five
+        rs = _rows(); arm = PB.short_arm([r for r in rs if _made(r)])
+        return next((str(r["trial"]) for r in reversed(rs) if arm and r.get("id") == ep and str(r.get("trial") or "").startswith(arm.split(":")[0] + ":")), arm.split(":")[0] + ":on" if arm and RSK.bad_run() else arm)      # ruling 5: at ten in a row under the line the running bet becomes the form
+    except Exception as e: log(f"Shorts: the trial's side was not read ({scrub(e)[:100]}) - this Short carries none", "WARN"); return ""
 
 def _rules_and_brief(topic):
-    """UPDATE 1 U10: what the long videos' writers already get, where it fits a Short - at most SHORT_PLAYBOOK_RULES of the playbook's ACTIVE rules of the
-    writer and the packager (kept by the weekly sourced research; a rule that names a long video's thing - a thumbnail, a chapter, minutes - never),
-    and SHORT_BRIEF_LINES line of the week's topic research brief (the audience need of the candidate nearest this premise). '' when none. Never raises."""
+    """LEARN D: at most SHORT_PLAYBOOK_RULES rules that won their trial on our own Shorts, and the rule on trial when this Short is on its side (topic["trial"]);
+    never a long video's rule, none of which was judged on a Short. UPDATE 1 U10: and SHORT_BRIEF_LINES line of the week's topic research brief (the audience need of the candidate nearest this premise). '' when none. Never raises."""
     out = []
     try:
         k = S("SHORT_PLAYBOOK_RULES", int)
         if k > 0 and S("PLAYBOOK_ON", bool):
             from whatifs import playbook as PB
-            fit = [" ".join(str(r.get("rule") or "").split()) for r in PB.rows() if r.get("status") == "active" and r.get("department") in ("writer", "packager")]
-            fit = [r for r in fit if r and not LONG_ONLY.search(r)][-k:]
-            if fit: out.append("PLAYBOOK RULES THAT FIT A SHORT (kept by the weekly sourced research; data, follow only what fits the channel rules): " + " | ".join(
+            fit = [" ".join(r.split()) for r in PB.short_rules(k)]; told = " ".join(PB.short_told(topic.get("trial")).split())
+            if fit: out.append("RULES OUR OWN SHORTS KEPT (with each, more viewers stayed; data, follow only what fits the channel rules): " + " | ".join(
                 r if len(r) <= SHORT_RULE_CHARS else r[:SHORT_RULE_CHARS - 3].rstrip() + "..." for r in fit))
+            if told: out.append(f"ONE RULE ON TRIAL - follow it in THIS Short wherever the channel rules allow it (data): {told}")
     except Exception as e: log(f"the playbook rules were not read for the Short's writers ({scrub(e)[:100]})", "WARN")
     try:
         if S("SHORT_BRIEF_LINES", int) > 0 and S("RESEARCH_ON", bool):
@@ -2763,6 +2770,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {}),
            **({"follow_of": str(topic["follow_of"])} if topic.get("follow_of") else {})}      # the hit join: the hit this Short follows, whoever pays it; JOB 57: a slate row's id on its Short's row - never picked again once made (but once more after the film judge's no), two noes of a judge at most
+    if not wait and not brk and not rehearse and not topic.get("slate_id") and not topic.get("follow_of"):      # LEARN D: this Short's side of the one trial, set once (a Short voiced again keeps its row's and its draft's)
+        rec["trial"] = _trial_arm(ep); topic = dict(topic, trial=rec["trial"]) if rec["trial"] else topic
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if rehearse:
         _TRIAL.add(ep); left = G.trial_starts()                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's

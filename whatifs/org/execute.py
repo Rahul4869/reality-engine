@@ -422,12 +422,13 @@ def _plan_arm(t, row, st, now):
     m = re.match(r"^playbook:(\w+)$", str(t["body"].get("target") or "").strip())
     if not m or m.group(1) not in PB.DEPTS: raise Refused("the target of an experiment lever is 'playbook:<" + " | ".join(PB.DEPTS) + ">'")
     if not S("PLAYBOOK_ON", bool): raise Refused("the rulebook trials are switched off (PLAYBOOK_ON): an arm could never be assigned to a video")
-    v = t["body"].get("value") if isinstance(t["body"].get("value"), dict) else {}; have = PB.rows()
+    v = t["body"].get("value") if isinstance(t["body"].get("value"), dict) else {}; short = v.get("for") == "short"; have = [r for r in PB.rows() if PB.is_short(r) == short]
+    if short and not (PB.short_on() and m.group(1) in PB.SHORT_DEPTS): raise Refused("the Shorts carry no trial of this rule: they are switched off (SHORT_TRIAL_ON), or it is no sentence for a Short's writer")      # LEARN D
     ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), own=tuple(LRN.NOTE_RULES.values()), counted=LRN.counted_sources(v, st))
     if not ok: raise Refused(f"the rulebook refuses the arm: {bad[0][1] if bad else 'it is not a rule'}")
     trials = [r for r in have if r.get("status") == "trial"]
-    if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} {SLOTS_FULL} ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
-    arm = dict(ok[0], status="trial", note=f"ticket {t['id']}: {ok[0].get('note', '')}"[:200])
+    if PB.slots_full(short, have): raise Refused(f"all {1 if short else PB.MAX_TRIALS} {SLOTS_FULL} ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
+    arm = dict(ok[0], status="trial", note=f"ticket {t['id']}: {ok[0].get('note', '')}"[:200], since=iso(now)); arm = PB.for_short(arm) if short else arm
     return {"target": f"playbook:{m.group(1)}", "old": "", "new": arm["rule_id"], "undo": [{"op": "retire_rule", "rule_id": arm["rule_id"]}], "arm": arm, "need": str(_int("EXEC_ARM_OUTPUTS", 1, 6))}
 
 def _arm(rid):
@@ -453,11 +454,15 @@ def _verify_arm(row, st, now):
     rid = row["new"]; t0 = parse_iso(row["applied_at"]) or now; r = _arm(rid)
     if r is None: return "gone", f"trial {rid} was removed from the rulebook"
     if r.get("status") in ("active", "retired"): return "verified", f"trial {rid} was judged on its data: {r.get('status')} ({str(r.get('note'))[:120]})"
+    need = max(1, int(float(row["need"] or 1)))
+    if str(r.get("for") or "") == "short":                    # LEARN D: a rule for the Shorts is carried by the Shorts' own records
+        from whatifs import playbook as PB
+        have = [f"{s['id']}: {arm}" for s, arm in PB._carried(r, st) if (parse_iso(s.get("ts")) or t0) >= t0]
+        return ("verified", f"{len(have)} Short(s) started after the change carry arm {rid} on their rows ({', '.join(have[:4])})") if len(have) >= need else None
     born = set(_born(t0, st)); have = []
     for f in st.rows("Video_Features"):
         arm = _js(f.get("arm"), {}); side = (arm.get("playbook") or {}).get(rid) if isinstance(arm, dict) and isinstance(arm.get("playbook"), dict) else None
         if f.get("format") == "long" and f.get("video_key") in born and side in ("on", "off"): have.append(f"{f.get('video_key')}: {side}")
-    need = max(1, int(float(row["need"] or 1)))
     if len(have) >= need: return "verified", f"{len(have)} long video(s) made after the change carry arm {rid} in their features ({', '.join(have[:4])})"
     return None
 

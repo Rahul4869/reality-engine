@@ -336,8 +336,8 @@ def file_arms(st=None, now=None):
     refs = {str(c.get("ref")) for c in st.rows(TAB)}
     for r in st.rows(PB.TAB):
         if r.get("status") == "trial" and r["rule_id"] not in refs:
-            claim = f"rule '{str(r.get('rule') or '')[:120]}' raises {r.get('metric')}"
-            try: file("arm", r["rule_id"], claim, "score", "up", "arm", need, now + dt.timedelta(days=S("ARM_MAX_DAYS", int)), st, now); n += 1
+            claim = f"rule '{str(r.get('rule') or '')[:120]}' raises {r.get('metric')}"; sh = PB.is_short(r)      # LEARN D: a Short's trial has its own count and its own 90 days
+            try: file("arm", r["rule_id"], claim, "score", "up", "arm", max(1, S("SHORT_TRIAL_PLAYS", int)) if sh else need, now + dt.timedelta(days=PB.SHORT_TRIAL_DAYS if sh else S("ARM_MAX_DAYS", int)), st, now); n += 1
             except LearnError as e:
                 log(f"learning: trial {r['rule_id']} could not be filed: {scrub(str(e))[:160]}", "WARN")
                 park({"id": case_id("arm", r["rule_id"], "arm"), "kind": "arm", "ref": r["rule_id"], "claim": claim}, str(e), st, now)
