@@ -131,8 +131,8 @@ def test_who_holds_a_key_and_what_the_bot_can_reach():
 # ------------------------------------------------------------------ the whole way, offline: plant (git and all) -> a stand-in bot -> its patch -> the score -> the bill
 def _sh(cwd, *a, env=None): r = subprocess.run(a, cwd=cwd, env=env, capture_output=True, text=True); assert r.returncode == 0, (a, r.stdout[-600:], r.stderr[-600:]); return r.stdout.strip()
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the job's shell is bash on Linux")
 def test_the_whole_way_on_a_stand_in_bot(credit, monkeypatch, tmp_path):
+    if sys.platform == "win32": pytest.skip("the job's shell is bash on Linux")
     monkeypatch.setenv("GITHUB_RUN_ID", "91"); assert WIN.run("repairs", 2) == 0; name = WIN.body(WIN.rows("drill", "OUT")[0])["fault"]; w = str(tmp_path); who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     RD.lay(ROOT, w + "/src"); _sh(w + "/src", "git", "branch", "-m", "desk/x"); _sh(w + "/src", "git", "branch", "main"); main0 = _sh(w + "/src", "git", "rev-parse", "main")
     _sh(w, "git", "clone", "-q", "--bare", "src", "remote.git"); _sh(w, "git", "clone", "-q", "--depth", "1", "--branch", "desk/x", f"file://{w}/remote.git", "co")
