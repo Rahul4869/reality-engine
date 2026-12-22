@@ -16,6 +16,8 @@ def month(setting, monkeypatch):
     for name, v in (("episodes_left_this_month", 2), ("max_long_videos", 4), ("long_videos_this_month", 2), ("full_episode_inr", 1000.0), ("short_inr", 100.0)):
         monkeypatch.setattr(G, name, lambda *a, _v=v, **k: _v)
     monkeypatch.setattr(SH, "made_this_month", lambda now=None: 3)
+    from whatifs import publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"), raising=False)      # P1 (governor.long_kept): a month in which long videos may start
     return monkeypatch
 
 
