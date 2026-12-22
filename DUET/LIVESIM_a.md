@@ -1,4 +1,5 @@
 # LIVESIM life a: quiet: 200 to 900 views a Short; money after his Rs 20,000 tap; 70 days from 26 Dec 2026; code 0d57bcc1
+NOT VALID from 22 February on: the offline Drive of this run gave new films the names of deleted ones, so nothing went public any more. It is being run again on the repaired tool; this table will be replaced.
 Runs: 647. Longest time without a public Short: 14 days. Films the judge saw: 45. A day's 'why' is the pipeline's own status word.
 - 2026-12: planned 18, made 5, held 3, failed 1, public 2; Rs 2458 booked (Rs 2542 billed by the services) of a cap of Rs 13250
 - 2027-01: planned 39, made 22, held 7, failed 6, public 17; Rs 8023 booked (Rs 7860 billed by the services) of a cap of Rs 13250
