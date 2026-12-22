@@ -376,6 +376,11 @@ def _empty_bank(life, on):
         rows = w.tabs.get(tab) or [[]]; i = rows[0].index("status") if rows[0] else 0; w.enc.pop(tab, None)
         for r in rows[1:]:
             if len(r) > i and r[i] in ("READY", "FRESH", "RESERVE"): r[i] = "USED"
+def _untold(life, on):
+    """G2: the cell that says how much is loaded on Google is empty (and told again when it heals)."""
+    rows = life.world.tabs.get("Settings") or [[]]; k, v = rows[0].index("key"), rows[0].index("value"); life.world.enc.pop("Settings", None)
+    for r in rows[1:]:
+        if len(r) > v and r[k] == "GEMINI_FUNDED_USD": r[v] = "" if on else "1000"
 def _retire(role, tail):
     def do(life, on):
         """The model behind a role leaves the seller's list (its newest name of that line): every call to it answers 404 from this minute."""
@@ -399,7 +404,8 @@ TROUBLES = [T("mail is down", 2, 1, make=False, set={"mail": 1}), T("the Sheet i
             T("the prepaid money at Google is zero", 50, 2, set={"gemini": "zero"}), T("the prepaid money at fal is zero", 53, 2, set={"fal_zero": 1}), T("the GitHub key answers 401", 56, 3, set={"github401": 1}),
             T("one of the judge's five top Shorts is gone", 60, 2, do=_gone), T("the film judge's model is retired", 63, 2, do=_retire("gem_pro", "pro")), T("the YouTube sign-in is refused once", 66, 0, set={"yt_once": 1}),
             T("the YouTube sign-in is refused for good", 67, 0, set={"yt_dead": 1})]
-ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), T("the film judge's model gives way to a newer one", 9, 0, do=_retire("gem_pro", "pro"), set={"successor": 1})]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
+ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), T("the film judge's model gives way to a newer one", 9, 0, do=_retire("gem_pro", "pro"), set={"successor": 1}),
+         T("Google's balance is not told", 9, 0, do=_untold)]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
 LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: steady(200, 900)(*a)},
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},
          "c": {"said": "no Short over 300 views", "views": lambda *a: steady(20, 300)(*a)},
@@ -458,6 +464,7 @@ def seed_sheet(money):
     from whatifs import core as C, publicdoor as D, filmjudge as FJ, stillsproof as SP, push as PU, allin as AI, notify as NT
     C.set_setting("OPERATOR_EMAIL", "owner@example.invalid"); C.set_setting("PREVIEW_ALLOWED_ROLES", "gem_pro"); __import__("whatifs.models").models.discover_models(); C.set_setting("IG_USER_ID", "2"); C.set_setting("FB_PAGE_ID", "1"); C.set_setting("WA_LAST_INBOUND_AT", C.iso())
     for k in ("FAL_FUNDED_USD", "ANTHROPIC_FUNDED_USD"): C.set_setting(k, "")      # his balances are not known here: "not told" (governor.fund_told); an empty balance is a trouble of life d
+    C.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): Google's balance is told and enough - no Short starts without it (publicdoor.google_short); never told is a trouble of its own (ALONE)
     D._put("JUDGE-D", D.CALIBRATED, "pass", {"form": "D", "version": FJ.version(), "mark": 0, "marks": [], "rupees": 0, "run": "livesim"})
     D._put("JUDGE-D-design", FJ.DESIGN_FEATURE, "pass", {"form": "D", "door_version": FJ.version(), "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "livesim"})
     D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SP.version(), "marks": "test", "rupees": 0, "run": "livesim"})
