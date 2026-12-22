@@ -131,7 +131,8 @@ THE FIRST THREE SHOTS decide whether he stays:
 - view, one of: own-eyes-down (his own legs and feet below us), own-eyes-up, own-hands (his own hands before our eyes), extreme-close (one part of him fills the screen: an eye, the mouth, fingers, a foot), medium (the man from the waist or knees up), tiny-in-wide (the man very small in the thing that has him). At least 6 own-eyes shots and at least 5 extreme-close. At most 2 shots without any of his body.
 - cam: each rung has one or two camera places, named by the rung's number and a letter (3a, 3b); rung 1 has three: the fall, the flip, the face. Cut back and forth between them: his hands, his face, his hands again. The whole film has at most [CAMS] cameras: when they run out it gets fewer rungs, never a rung nobody feels. All shots of one cam are ONE unbroken take of at most 5 seconds, so together they carry at most 15 words: one less for each sentence after the second that ends in them, one less in the last camera of the film, three less where the breath is held. The one long shot has its camera to itself. And the later picture is what the same camera sees a second or two later: his body only got there by the "move" of the shot before.
 - seen: at most 30 words, for a maker of pictures who knows nothing of the film. FIRST the part of the body and what the force is visibly doing to it (corn packed tight around both thighs, his fists pulling at one knee), then his face if it is in the picture, then the place. One frozen instant in the middle of the action. He is never posed, never standing by, never calm. When the thing covers him, stay on the part that is still out; he is never cut open. One man, never a second person. No text. Write him as "the man", or as "my hands", "my legs" in an own-eyes shot, and call what he wears by the gear's own words.
-- move: at most 12 words, one physical motion that goes on from that picture and is seen within half a second. The body or the force moves, never the camera.
+  The maker of pictures takes every word as it stands (SEEN on our own pictures): a comparison is drawn as the thing itself (a golf ball, an egg, a feather), "a crack" as a crack, "blue lips" as lipstick; rain, hail and snow say which way they fly; in an extreme close name only the one piece of his gear that is in it.
+- move: at most 12 words, one physical motion that goes on from that picture and is seen within half a second: a named part of the body or the force with a verb that hits (jerks, claws, kicks, darts, shoots upward). The body or the force moves, never the camera.
 - THE LONG SHOT, once in the film, wanted: where the thing itself keeps changing before our eyes (it fills, swells, climbs, cracks, closes), stay on it for 5 to 6 seconds: one shot with "long": true, 13 to 15 words, a camera of its own, and a move of at most 25 words that goes on to the last frame in three steps, each worse. Every other shot stays short.
 [INSIDE]- say: 0 to 7 words. A sentence runs on over two or three shots: cut in the middle of it, so that the next picture brings the word that hurts; it ends inside its own rung. At least half of the shots carry 3 to 5 words. Exactly ONE shot has no words: the last one before the worst rung, a held breath.
 
@@ -460,15 +461,23 @@ def plan(sc, tl, fmt="D"):
 TOP_S = 2.8                       # the top line is gone by then (the ruling, section 2)
 
 # ------------------------------------------------------------------ what a picture and a clip are asked with (FELT_BRIEF point 2; looks._fit, looks.clip_words)
-FRAMES = {"own-eyes-down": "Seen through his own eyes, looking straight down his own body; his face is not in the picture.", "own-eyes-up": "Seen through his own eyes, looking straight up; his face is not in the picture.",
+FRAMES = {"own-eyes-down": "Seen through his own eyes, looking straight down his own body, no horizon; his face is not in the picture.", "own-eyes-up": "Seen through his own eyes, looking straight up; his face is not in the picture.",
           "own-hands": "Seen through his own eyes, his own two hands in front of us; his face is not in the picture.", "extreme-close": "Extreme close-up: this one part of him fills the frame, centred in the upper half.",
           "medium": "Close to him, from the waist or the knees up, his face in the upper half, clear of the top.", "tiny-in-wide": "Very wide: the man very small inside it.", "inside": ""}
 CAUGHT = "One instant in mid-action, his whole body straining."
 LOOK_FRAME = "vertical 9:16 frame"
-# MARKED PLACE (FELT2, 23 Dec 2026): the order words that WORKED when the whole film was made by hand with free models (WHOLE_FILM_23DEC/RECIPE.md) go into these two - one short sentence of plain
-# words each, said behind every picture's and every clip's own words. Empty while that paper is not there: nothing is said.
-RECIPE_PICTURE = ""
-RECIPE_MOVE = ""
+# FELT2 (23 Dec 2026): the order words that WORKED when the whole thundercloud film was made by hand with free models (152 pictures, 50 clips, 22 kept; the recipe of that film): said behind a picture of the
+# man from the waist up (when it has room, as CAUGHT) and behind every clip's own words, a look inside excepted. Made with other models than the ones the month buys: NOT PROVEN on those.
+RECIPE_PICTURE = "One violent instant: his hair, clothes and everything loose flung one way."
+RECIPE_MOVE = "It happens violently from the very first frame, his hair and clothes whip with it, the camera shakes. One continuous shot, no cut, realistic physics."
+
+def worn_here(shot):
+    """What the picture is told he wears: everything; in an extreme close-up only the pieces its own words name, else the first one (the whole list there brought the whole body into the picture: that recipe)."""
+    f = shot["felt"]; g = " ".join(str(f["gear"]).split()).rstrip(".")
+    if f.get("view") != "extreme-close": return g
+    ps = [x.strip() for x in re.split(r",\s*|\s+and\s+(?=(?:a|an|the)\b)", g) if x.strip()]; pic = str(shot.get("picture") or "").lower()
+    def there(x): w = re.split(r"\s+(?:with|of|on|in)\s+", x.lower())[0].split()[-1].rstrip("s"); return bool(re.search(rf"\b{re.escape(w)}", pic))      # the piece's own noun: T-shirt, shorts, sneakers
+    return ", ".join([x for x in ps if there(x)] or ps[:1])
 
 def _behind(tail, own):
     """The words other steps put behind a picture (clear light for frame 1, what a mend adds), as a felt order says them: its own picture is not said twice, and nothing sends his hands or his face out of the frame."""
@@ -481,16 +490,17 @@ def order(shot, first="", tail=""):
     """(what a felt picture is asked with, [the words that had no room]): a correction first, then the force on his body as the writer saw it, what he wears, the rung's light - never cut - then the view, the instant, the
     place and the look's words, which give way from the end; the upright frame and 'no lettering' always stay."""
     from whatifs import looks as LK, samplekinds as SK
-    f = shot["felt"]; P = LK.plain; must = [P(first), LK._stop(P(shot.get("picture"))), f"The man of the reference sheet, the only person, the same face, hair and build, wearing {P(f['gear']).rstrip('.')}" + (f", now {P(f['worn']).rstrip('.')}" if P(f.get("worn")) else "") + ".",
+    f = shot["felt"]; P = LK.plain; must = [P(first), LK._stop(P(shot.get("picture"))), f"The man of the reference sheet, the only person, the same face, hair and build, wearing {P(worn_here(shot)).rstrip('.')}" + (f", now {P(f['worn']).rstrip('.')}" if P(f.get("worn")) else "") + ".",
                                             "Light: " + LK._stop(P(f["light"]))]
     kind, _c, more = LK.card()["looks"][LK.look()].partition(",")      # what kind of picture it is always stays; how the look is lit and drawn gives way first
-    rest = [_behind(tail, str(shot.get("picture") or "")), FRAMES.get(f.get("view"), ""), *([P(LK._stop(P(f["thing"])))] if f.get("thing") else []), *([RECIPE_PICTURE] if RECIPE_PICTURE else []), "Place: " + LK._stop(P(f.get("place"))) if P(f.get("place")) else "", CAUGHT, more.strip()[:1].upper() + more.strip()[1:]]
+    caught = RECIPE_PICTURE if f.get("view") == "medium" else CAUGHT
+    rest = [_behind(tail, str(shot.get("picture") or "")), FRAMES.get(f.get("view"), ""), *([P(LK._stop(P(f["thing"])))] if f.get("thing") else []), "Place: " + LK._stop(P(f.get("place"))) if P(f.get("place")) else "", caught, more.strip()[:1].upper() + more.strip()[1:]]
     frame = f"{kind}, no lettering, {LOOK_FRAME}."; t = " ".join(x for x in must if x); lost = []; put = []
     for x in rest:
         room = SK.TEXT_MOST - len(" ".join([t, *put, frame])) - 1
         if x and len(x) <= room: put.append(x)
         elif x is rest[-1] and room > 60: put.append(LK._stop(LK._cut(x, room - 1)))      # the look's own words give way first: nobody misses them
-        elif x and x is not CAUGHT and x is not rest[-1]: lost.append(x)
+        elif x and x is not caught and x is not rest[-1]: lost.append(x)
     t = " ".join([t, *put[:2], frame, *put[2:]]); return LK._cut(t, SK.TEXT_MOST), lost + ([t[SK.TEXT_MOST:]] if len(t) > SK.TEXT_MOST else [])
 
 def moved(shot):
@@ -498,12 +508,12 @@ def moved(shot):
     from whatifs import looks as LK, samplekinds as SK
     m = [LK.plain(x).rstrip(" .,;:-") for x in shot.get("moves") or []]; m = [x[:1].upper() + x[1:] if not i else x[:1].lower() + x[1:] for i, x in enumerate(m) if x]
     glass = "His skin and his clothes have drained to clear glass and stay clear; the parts inside him move" if shot.get("inside") else ""
-    return LK._cut(" ".join(x for x in (LK._stop(glass), LK._stop("; then ".join(m)), RECIPE_MOVE, "The movement has already begun in the first frame, strong and fast, and never stops. One unbroken take, the camera stays with him.", LK._stop(LK.plain(shot.get("picture"))), LK.CLIP_NEVER + ".") if x), SK.TEXT_MOST)
+    return LK._cut(" ".join(x for x in (LK._stop(glass), LK._stop("; then ".join(m)), "" if glass else RECIPE_MOVE, "The movement has already begun in the first frame, strong and fast, and never stops. One unbroken take, the camera stays with him.", LK._stop(LK.plain(shot.get("picture"))), LK.CLIP_NEVER + ".") if x), SK.TEXT_MOST)
 
 # ------------------------------------------------------------------ the look inside (FELT2 point 3): the picture before it drawn again with him turned to glass; a no = once more, then the rung stays outside
 INSIDE_TRIES = 2                  # how often the picture inside is made: once, and once more after a no
 DRAIN_S = 0.35                    # the seconds in which the shot before drains into it (code, Rs 0): no cut
-GLASS = ("Edit this picture. Keep the very same man, his face, his hair, his pose, the framing, the light and the place exactly as they are. His skin and all his clothes drain to clear pale glass, thin outlines only. "
+GLASS = ("Edit this picture. Keep the very same man, his face, his hair, his pose, the framing, the light and the place exactly as they are. His skin, his hair and all his clothes lose all colour and become clear pale glass with a thin bright rim. "
          "Inside him, in full natural colour and each in its right place in the body: {seen} {what} A clean glass model as a doctor has it, dry and whole, readable at a glance on a phone. No lettering, " + LOOK_FRAME + ".")
 
 def edit_words(shot, show=""):

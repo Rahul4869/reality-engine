@@ -298,3 +298,18 @@ def test_a_face_that_moves_in_its_shot_is_one_box_and_a_blow_makes_it_wider(tmp_
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "[0:v][1:v]concat=n=2:v=1[v]", "-map", "[v]", j], check=True)
     n = len(pl["shots"]); one, two, both = (FELT.faces(pl, [c] * n, W, H)[17]["box"] for c in (a, b, j)); assert both[0] <= min(one[0], two[0]) + 0.02 and both[2] >= max(one[2], two[2]) - 0.02 and both[3] >= max(one[3], two[3]) - 0.02, (one, two, both)
     f = FELT.faces(pl, [a] * n, W, H); calm, blow = f[17]["box"], next(x["box"] for x in f if pl["felt"]["rungs"][pl["shots"][x["i"]]["beat"]]["fx"] == "shake"); assert blow[0] < calm[0] - 0.04 and blow[3] > calm[3] + 0.04
+
+
+# ------------------------------------------------------------------ the words that worked when the whole film was made by hand
+def test_the_words_that_worked_reach_the_orders(felt_on):
+    """A close-up names only the gear that is in it; the man from the waist up is flung about; every clip but a look inside is violent from its first frame; nothing else is pushed out for it."""
+    sc = FELT.carry(_cloud()); pl = SH.plan(sc, _voice(sc), "D"); own = [s for s in pl["shots"] if s["src"] == "picture"]; b = FMT.short_brief("D"); assert "blue lips" in b and "a verb that hits" in b
+    for s in own:
+        c = FELT.moved(s); assert ("violently from the very first frame" in c and "realistic physics" in c) != bool(s.get("inside")) and LK.plain(s["moves"][0]).rstrip(" .,;:-")[1:] in c, c
+        if s.get("inside"): continue
+        t, lost = LK._fit(s); v = s["felt"]["view"]; assert not lost and ("flung one way" not in t or v == "medium") and ("no horizon" in t) == (v == "own-eyes-down"), (v, lost, t)
+        if v == "extreme-close": assert LK.plain(sc["gear"]) not in t and "wearing " in t, t
+    assert sum("flung one way" in LK._fit(s)[0] for s in own if s["felt"]["view"] == "medium") >= 2
+    g = {"gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers", "view": "extreme-close"}
+    assert FELT.worn_here({"picture": "one white sneaker frozen to the ice, laces stiff", "felt": g}) == "white sneakers"
+    assert FELT.worn_here({"picture": "his eye, ice on the lashes", "felt": g}) == "orange T-shirt with one broad white band" and FELT.worn_here({"picture": "his eye", "felt": dict(g, view="medium")}) == g["gear"]

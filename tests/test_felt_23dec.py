@@ -227,7 +227,7 @@ LONG = "Corn packed hard around both my thighs, my two fists clawing at one knee
 def test_a_picture_is_ordered_force_and_body_first_then_gear_then_light(plan):
     sc, pl = plan
     for s in pl["shots"][:-1]:
-        t = LK.words(s); seen, gear, light = (LK.plain(x) for x in (s["picture"], s["felt"]["gear"], s["felt"]["light"]))
+        t = LK.words(s); seen, gear, light = (LK.plain(x) for x in (s["picture"], FELT.worn_here(s), s["felt"]["light"]))      # FELT2: an extreme close-up names only the piece that is in it
         assert 0 == t.find(seen) < t.find(gear) < t.find(light) < t.find("game-engine"), t      # the look's words are the rest
         assert len(t) <= SK.TEXT_MOST and "reference sheet" in t and "9:16" in t and t.isascii(), (len(t), t)
     down, close = (next(LK.words(s) for s in pl["shots"] if s["felt"]["view"] == v) for v in ("own-eyes-down", "extreme-close")); assert "his own eyes" in down and "fills" in close and "his own eyes" not in close
