@@ -1178,6 +1178,25 @@ def digest(now=None, force=False):
     set_setting("DIGEST_SENT_AT", (now or now_utc()).astimezone(IST).isoformat()); return True      # v10.2: the digest's own IST date (was wall-clock UTC)
 
 
+HANDLED = "handled by the pipeline"
+
+def close_old(now=None):
+    """CARDS 8: ONCE, at the first run after his Resume (cell CARDS_OLD_CLOSED empty, not paused): the open rows from before it that the pipeline decides
+    itself close as "handled by the pipeline" - no message, nothing deleted, all on the history page. Never a row whose silence runs something (a checked
+    Short, a merge: its own rule decides), an idea or input of his, or an Undo. A row that could not be closed is tried again at the next tick."""
+    from whatifs.manage import paused
+    if not cards_on() or str(S("CARDS_OLD_CLOSED") or "").strip() or paused(): return 0
+    _ensure_handlers(); now = now or now_utc(); n = bad = 0
+    for r in open_rows():
+        t = when(r.get("created"))
+        if not own(r) or r.get("kind") in DEFAULTS or r.get("kind") in STANDING_KINDS or group(r.get("kind")) in ("inputs", "decided") or not t or now - t < dt.timedelta(hours=1): continue
+        try: store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": HANDLED, "channel": "lapse"}); n += 1
+        except Exception as e: bad += 1; log(f"the old row {r.get('id')} was not closed: {scrub(e)[:100]}", "WARN")
+    if not bad: set_setting("CARDS_OLD_CLOSED", iso())
+    if n: log(f"{n} old row(s) the pipeline decides itself closed once: {HANDLED}")
+    return n
+
+
 def tick():
     """Called from the half-hourly tick: flush queued messages, run defaults, send the digest when due. Never raises.
     v12 B-OWNER: it begins with `alarm_retry` (an alarm WhatsApp did not take is pushed again; nothing with the switch off)."""
@@ -1187,7 +1206,7 @@ def tick():
     except Exception: pass
     out = {}
     from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
-    for name, fn in (("alarms", alarm_retry), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out
