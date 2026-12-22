@@ -19,8 +19,12 @@ FOUND ON THE WAY, FIXED (not in the papers)
   The price of that: a sentence that cannot be shortened enough is a held Short, not a Short with another sentence.
 TESTS: tests/test_slate_22dec.py (20) and tests/test_first_pictures.py (13), fake mode. Seen red first: all but three that only guard what already held (kept sheet refused in run 1; kept pictures of the shipped file; the
  judged-sentence and first-picture tests passed on the empty file, then went red with the rows in). Older tests changed: test_job57_slate (titles, fields), test_b3_variety (empty slate), test_m0_samples (looks is imported).
- WIDER: still running when this line was pushed.
+ WIDER (every test file that names a changed module; MEASURED): 4038 passed, 2 failed. Free offline rehearsal: GREEN. The 2 failures are NOT from this branch: the same two fail with the same errors on untouched main 844a592 here:
+  test_onepr_g::test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else_moves; test_job3_short_formats::test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_passes_every_check_of_its_file.
+  GitHub's Checks were green on main 2e11ff7 (CHECKED), so it is likely this machine, fonts or codecs (INFERRED, cause not looked for).
  version() before and after: film 6c6385c10ac3, stills 6531934f93dd, topic fd6dc0647683 - unchanged (CHECKED). Plan guard green, SYSTEM.md regenerated, two rows in ENFORCEMENT_MATRIX.md.
+MAIN MOVED MEANWHILE to 2e11ff7 (pull request 54). Not merged here (rule). Tried in a throwaway folder: ONE conflict, docs/CURRENT/SYSTEM.md, which is generated (run python tools/gen_docs.py after the merge); then 272 related tests pass.
+ There the stills version reads 08c469298573, with and without this branch: that change is pull request 54's, not mine.
 NOT DONE / NOT CHECKED: no picture bought or approved; no real writer, voice, picture or look has seen these rows; the whole suite was not run in one go (hours on this machine), pull request Checks must do it.
 - Row 2's picture words say "NOT his T-shirt and shorts" as the paper has them; picture makers can draw what they are told not to: look at that still first.
 - An approved picture should have mean grey 82 or more (a test holds it); FIRST_MARGIN itself is the beat builder's.
