@@ -441,13 +441,14 @@ SHORT_BRIEF = {
           "ONE plain question, 'What if ...?', in everyday words, spoken to the viewer - 'you' or 'your' in it - that names the thing and never gives its answer "
           "away. Name the thing the title asks about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
           "words (about four seconds; the hook shorter), in this order: (1) condition - ONE scene: the what-if already happening to the viewer at second 0, its "
-          "sentence spoken to 'you'; that FIRST sentence says the condition AND its answer - what happens, and how it ends for you - so that a viewer who hears "
-          "nothing else knows both: the title asks, the first SPOKEN sentence is a statement, never a question; its picture shows the impossible thing itself, "
+          "sentence spoken to 'you'; that FIRST sentence says the condition AND its answer - the one true thing about it that nobody would guess - and never how "
+          "it ends (only the last scene tells that): the title asks, the first SPOKEN sentence is a statement, never a question; its picture shows the impossible thing itself, "
           "big in the frame, already happening at second 0 - never the calm before it and never only the man's reaction; the promise on top of the screen names the thing and what it does, in at most six words; (2) count - one scene "
           "for each step of what follows, each bigger than the one before; every one carries \"label\": where the count stands - a number with its word or unit "
           "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
           "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
-          "put the field on no other scene; (3) ending - ONE scene, the last, with its label: where the count ends. The numbers live in the labels (the hook "
+          "put the field on no other scene; the second one in the last quarter of the scenes; (3) ending - ONE scene, the last, "
+          "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels (the hook "
           "may say one)."),
 }
 SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
@@ -818,7 +819,7 @@ def variety_issues(sc, fmt, last=()):
     if bad: out.append(f"THE TITLE: '{t[:80]}' - " + "; ".join(bad) + ". Write it as one plain what-if question to the viewer")      # the desk, 22 Dec: the slate's rule and form D's are one
     first = _first_sentence(lines[0]).rstrip(" \"')")      # JOB 56: the title asks the what-if; the first SPOKEN sentence answers it (advice for the fix rounds, never a gate)
     if first.endswith("?"):
-        out.append(f"THE FIRST SENTENCE IS A QUESTION: '{first[:80]}'. The title asks the question; the first spoken sentence is a statement that says the condition and how it ends for you, with a full stop")
+        out.append(f"THE FIRST SENTENCE IS A QUESTION: '{first[:80]}'. The title asks the question; the first spoken sentence is a statement that says the condition and the one true thing about it that nobody would guess, with a full stop")
     return out
 
 ROTA = ("SAME OPENING AGAIN:", "SAME THREE AGAIN:")      # the words of variety_issues that a first line draws for its KIND of opening alone
@@ -827,6 +828,18 @@ def rota_free(issues):
     """The desk's writing ruling, 22 Dec (fault 1b): `issues` without the rota's word on the kind of opening. Read where a line already written is chosen
     or kept (the hook's rewrite, the challenger's line, the jury's pool): the stronger first line wins over the rota, never the other way round."""
     return [i for i in issues if not str(i).startswith(ROTA)]
+
+LATE = 0.75                  # section 6 of the same ruling: where the last quarter of a Short's scenes begins
+
+def free_advice(sc, fmt):
+    """The desk's writing ruling, 22 Dec (section 6): what the next rewrite may do better, for a "vary" form - words that RIDE on a round something else is
+    paying for (shorts2.write). Never a measured problem: script_issues does not know it, so it starts no round, costs no line its place and holds nothing."""
+    if not (SHORTS.get(fmt) or {}).get("vary"): return []
+    beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; n = len(beats); out = []
+    k = next((i for i, b in enumerate(beats, 1) if str(b.get("surprise") or "").strip() == "2"), 0)
+    if k and (k - 1) / n < LATE:
+        out.append(f"THE SECOND SURPRISE COMES EARLY: it is scene {k} of {n}. Tell the bigger surprise in the last quarter (scene {math.ceil(LATE * n) + 1} or later, before the ending), so that something is still to come")
+    return out
 
 def _first_sentence(line):
     """The first spoken sentence of a line (shortseat.hook)."""
@@ -874,12 +887,12 @@ def slate_text(fixed):
     if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
     if f.get("clothes"): out.append(f"- his clothes in EVERY scene of this Short: {f['clothes']}, never his usual ones (the code puts them into every picture of him; you write him as 'the man')")
     if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
-    return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and the ending scene shows the end scene 1's sentence names."])
+    return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and only the ending scene tells how it ends, never against scene 1's sentence."])
 
 def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
     picked, the openers of the last Shorts to stay away from, and the JSON shape. JOB 57: `fixed` (a launch slate topic's texts, form D only) replaces
-    the hook archetype, the openers to stay away from and the outcome with the slate's fixed lines (its first sentence says how it ends)."""
+    the hook archetype, the openers to stay away from and the outcome with the slate's fixed lines (their facts carry the end)."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
     from whatifs.org.shortseat import _wps, hook_words
@@ -894,11 +907,11 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook) or SHORT_OPENINGS.get(hook, '')}." if hook else ""      # UPDATE 1 U6: a Short's own kind
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
-    if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. The first sentence says this ending and the ending scene shows it."      # JOB 38 (G3)
+    if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. Only the ending scene tells this; the first sentence never does."      # JOB 38 (G3)
     if SHORTS[key].get("vary"): arch += _turn_brief(past_turns())      # DESK B3+: the stake and the count the last Shorts leave free
     pin = slate_text(fixed) if key in SLATE_FORMS else ""
     if pin:                                                                 # JOB 57: the first sentence is the slate's - no archetype, no openers to avoid, its own ending
-        arch = re.sub(r"\n(?:HOOK ARCHETYPE \(for the first sentence\)|OUTCOME \(the code picked it; keep it\)):[^\n]*", "", arch) + pin      # its first sentence already says how it ends
+        arch = re.sub(r"\n(?:HOOK ARCHETYPE \(for the first sentence\)|OUTCOME \(the code picked it; keep it\)):[^\n]*", "", arch) + pin      # its facts already carry the end
         away = ""
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
