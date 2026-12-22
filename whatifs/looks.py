@@ -161,11 +161,20 @@ def picture_most(figure=True, clothes=""):
     if look() not in card()["looks"]: return SHOT_LEAST
     return max(SHOT_LEAST, room({"figure": figure, "clothes": clothes}, S("SHORT_FIRST_LIGHT")))
 
-def _fit(shot, tail=""):
-    """(what a form-D picture is asked with, [the words that had no room in it]) - see words."""
-    tail = plain(tail); own = plain(shot.get("picture")); said = kept = _cut(own, max(SHOT_LEAST, room(shot, tail)))
+LOOK_GIVES = (" soft natural shadows,", " crisp detailed textures,", " rich true colours,", " clean computer-generated finish,")      # CUTS (22 Dec 2026): the look's words that give way, in this order, when a picture made AGAIN has no room for what must change in it
+
+def _fit(shot, tail="", first="", again=False):
+    """(what a form-D picture is asked with, [the words that had no room in it]) - see words. again = a picture made again (CUTS, 22 Dec 2026): `first` = its correction, said before
+    the shot's own words and never cut; words the tail says once more are said once; LOOK_GIVES give way before anything of the shot does."""
+    tail = plain(tail); first = plain(first); own = plain(shot.get("picture")); lead = _lead(shot); twice = bool(again and own.strip(" .") and own.strip(" .") in tail)
+    if again:
+        for g in LOOK_GIVES:
+            if len(" ".join(x for x in (lead, first, "" if twice else _stop(own), tail) if x)) <= SK.TEXT_MOST: break
+            lead = lead.replace(g, "", 1)
+    left = SK.TEXT_MOST - len(lead) - 1 - (len(first) + 1 if first else len(tail) + 2 if tail else 0)      # beside a correction the shot's own words go before the fixed words behind them
+    said = kept = "" if twice else _cut(own, max(SHOT_LEAST, left))
     if tail: said = _stop(said)      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
-    full = " ".join(x for x in (_lead(shot), said, tail) if x); text = _cut(full, SK.TEXT_MOST)
+    full = " ".join(x for x in (lead, first, said, tail) if x); text = _cut(full, SK.TEXT_MOST)
     return text, [x for x in (own[len(kept):].strip(" ,;:-"), full[len(text):].strip(" ,;:-")) if x and x not in text]      # a mend may say the shot's words again: what still stands there is not lost
 
 def words(shot, tail=""):
@@ -324,15 +333,16 @@ def buyer(shot, sheet_path):
     own (light, mend) are kept; the shot's words give way to them - and RFT-1: what is cut from an order is said in the log, never in silence."""
     from whatifs import sellers as SL
     fig = shows_figure(shot); kind = FIGURE_KIND if fig else plain_kind(); base = words(shot)
-    def still(prompt, path, episode, seed=None, w=None, h=None, tail=""):
+    def still(prompt, path, episode, seed=None, w=None, h=None, tail="", first=""):
         if not fig and kind not in PLAIN_KINDS: raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
-        more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
-        asked, lost = _fit(shot, more)
+        again = bool(more.strip() or first); more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
+        asked, lost = _fit(shot, more, first, again)
         if lost:
             from whatifs.core import log
             log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode)
         return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+    still.takes_first = True      # CUTS (22 Dec 2026): a picture made again is told what to draw instead before anything else of its shot (shorts2._mend_words)
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 

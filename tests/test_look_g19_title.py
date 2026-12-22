@@ -71,7 +71,7 @@ def test_the_plan_carries_the_shorts_own_names_never_a_new_field(setting):
     assert AB.kept_name(sc, {"ending": "next_day"}) == {"kept": {"names": [["series", "Your first day without stars"], ["subject", "the night sky"]], "marker": True}}
     assert AB.kept_name(sc, {"ending": "unfinished"}) == {"kept": {"names": [["subject", "the night sky"]], "marker": False}}
     assert AB.kept_name({}, {"ending": "whole"}) == {"kept": {"names": [], "marker": False}}
-    src = open(AB.__file__, encoding="utf-8").read(); body = src[src.index("def plan(sc, tl, fmt):"):src.index("\nVIEW_ZOOM_STEP")]
+    src = open(AB.__file__, encoding="utf-8").read(); body = src[src.index("def plan(sc, tl, fmt):"):src.index("\nVIEW_ZOOM =")]
     assert body.count("**kept_name(sc, f)}") == 1                                                                         # the plan's record carries it
 
 
