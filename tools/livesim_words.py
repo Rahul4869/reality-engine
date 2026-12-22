@@ -49,11 +49,12 @@ def _script(key, prompt, ctx):
     from whatifs.org import shortseat as SEAT
     s = json.loads(FK.fake_reply(key, prompt)); b = s.get("beats") or []; row, prem = _slate(prompt); first = row.get("first_sentence", "")
     if len(b) < 4: return json.dumps(s)
-    own = _thing(prem); t = own or _pick(THING, "stand-in", prem); again = 0 if key == "short_script" else len(prompt)      # asked to mend: another opening, as a writer who heard why
+    own = _thing(prem); t = own or _pick(THING, "stand-in", prem); again = 0 if key == "short_script" else h01(prompt)      # asked to mend: another opening, as a writer who heard why
     if first: b[0]["line"] = first
     else:
         from whatifs.formats import opening_of
         kind = opening_of(b[0]["line"]); b[0]["line"] = _pick(FIRST.get(kind) or FIRST["plain"], "first", prem, again).format(t)
+        if again and kind in ("if_flip", "when", "number"): w1, w2 = b[0]["line"].split(" ", 1); b[0]["line"] = f"{w1} {_pick(('that', 'the', 'this', 'an old', 'a cold', 'a huge', 'a tiny', 'a silent'), 'det', prem, again)} {w2.split(' ', 1)[1]}" if kind != "number" else f"One {_pick(('old', 'cold', 'huge', 'silent', 'strange'), 'det', prem, again)} {w2}"
         for x in b: x["picture"] = re.sub(r"\b" + re.escape(FK._short_word(prem)) + r"\b", t, x["picture"])
         w = next((x for x in PLACE if x in prem), ""); ti = prem.replace(f"the {t} {w} ", f"your {t} "); s["title"] = ti.title() if own and len(ti) <= 60 else "What If Your " + t.title() + (" Woke Up?" if own else " Felt It First?"); s["subject"] = "a " + t
     n0, n1 = (re.match(r"([\d.]+)\s*(.*)", str(row.get(k) or "")) for k in ("count_from", "count_to"))
