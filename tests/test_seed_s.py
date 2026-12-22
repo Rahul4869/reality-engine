@@ -201,7 +201,9 @@ def test_our_winners_follow_up_outranks_a_seed():
                                  "premise": "What if the Moon fell into the sea", "file": "drive:fw1"}])
     store().append("Breakout_Queue", [{"ts": core.iso(now), "video_key": "SHW1", "status": "ORDERED", "plan": ""}])
     q = SH.order_due(now); t = SH.pick_topic(q, now, "A")
-    assert t["origin"] == "breakout" and t["follow_of"] == "SHW1" and t["premise"] == "What if the Moon fell into the sea", t
+    assert t["origin"] == "breakout" and t["follow_of"] == "SHW1", t                                         # C5 (22 Dec, BY DESIGN): the order still comes first; its new subject is
+    row = next(b for b in store().rows("Premise_Bench") if b["premise"] == t["premise"])                    # a judged row of the bench - a seed the judges scored may be it
+    assert t["new_subject"] and t["bench_id"] == row["bench_id"] and float(row["combined"]) > 0, (t, row)
     assert SH.pick_topic(None, now, "A")["bench_id"] == "SD01"                                              # no order: the rank-1 seed leads the bench
 
 
