@@ -637,7 +637,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
-| tools/livesim_years.py | YEARS: my planted case as data for the live simulator (tools/livesim.py, branch desk/livesim-22dec: `LIVES.update(livesim_years.LIVES)`). |
+| tools/livesim_years.py | YEARS: my planted case as data for the live simulator of branch desk/livesim-22dec (it takes it up with LIVES.update). |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |

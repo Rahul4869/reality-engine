@@ -1,4 +1,4 @@
-"""YEARS: my planted case as data for the live simulator (tools/livesim.py, branch desk/livesim-22dec: `LIVES.update(livesim_years.LIVES)`). See docs/CURRENT/SYSTEM.md."""
+"""YEARS: my planted case as data for the live simulator of branch desk/livesim-22dec (it takes it up with LIVES.update). See docs/CURRENT/SYSTEM.md."""
 import calendar, hashlib
 
 START, TURN = calendar.timegm((2026, 12, 26, 0, 0, 0)), 35      # the simulator's first day; the day from which YouTube tests our Shorts no more
