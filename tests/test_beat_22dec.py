@@ -206,9 +206,9 @@ SMALL = {"seen": "a thin tornado far away", "moment": "happening", "size": "unde
 
 class Stop(Exception): pass
 
-def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=None, door=None, shot=None, stills=False):
+def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=None, door=None, shot=None, stills=False, ends=None, redo=None):
     """form D's make() to its captions. looks = the answers of the first picture's own look, in order (the last one repeats); lumas = the grey of picture 1 as it is
-    made, in order; eye(n) = the picture eye's n-th answer on picture 1; shot = what picture 1's shot brings of its own; stills = the look over all pictures is on.
+    made, in order; eye(n) = the picture eye's n-th answer on picture 1; shot = what picture 1's shot brings of its own; stills = the look over all pictures is on; ends = what stops this Short before a clip (its error is in pl["ended"]); redo = a file mend's shots.
     Returns (events of picture 1 and of every clip, plan - its "asked" = what the first clip was asked with -, what stands in f0.png)."""
     import cv2
     from tests.test_clipstart_22dec import _picture
@@ -223,7 +223,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
         if os.path.basename(str(path)) == "f0.png":
             y = lumas[min(n["pic"], len(lumas) - 1)]; n["pic"] += 1; cv2.imwrite(str(path), _picture(1280, 720, y)); ev.append(("picture", seed, text, y))
         return path
-    def vision(system, prompt, images, episode=None):
+    def vision(system, prompt, images, episode=None, **k):
         if "You are shown the FIRST picture" in prompt:
             assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
             if isinstance(r, Exception): raise r
@@ -235,8 +235,9 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     for cut in ("_sight_still", "_closer", "_reverse"): monkeypatch.setattr(SH, cut, lambda *a, **k: None)                       # the views and the loop are not looked at here (their own tests: tests/test_s1d_clips.py)
     if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)
     monkeypatch.setattr(AB, "ass", lambda *a, **k: (_ for _ in ()).throw(Stop()))
-    with FMT.short_using("D"), pytest.raises(Stop): SH.make(SC, v, pl, ep, wd)      # nothing here ever stops the Short: every case reaches its captions
-    pics = [e for e in ev if e[0] == "picture"]; at = next(i for i, e in enumerate(ev) if e[0] == "clip"); assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
+    with FMT.short_using("D"), pytest.raises(ends or Stop) as e: SH.make(SC, v, pl, ep, wd, **({"redo": redo} if redo else {}))      # nothing here ever stops the Short: every case reaches its captions (but behind a passed proof: tests/test_firsthold_22dec.py)
+    pl["ended"] = str(e.value)
+    pics = [e for e in ev if e[0] == "picture"]; at = next((i for i, e in enumerate(ev) if e[0] == "clip"), len(ev)); assert (at == len(ev)) == bool(ends), ev; assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
     return pics, sum(e[0] == "look" for e in ev), pl, SEAT.light_of(os.path.join(wd, "f0.png"))["luma"]
 
 def _row1(pl): return BEAT.picture_row(pl)

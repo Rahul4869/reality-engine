@@ -230,17 +230,22 @@ def _others(role, cur):
     return [m for m in (got.get("ranked") or {}).get(role) or [] if m not in no and DR.price_known(m)]
 
 
+def send(mode, mid, now):
+    """One run of calibrate.yml in `mode` (also the first look's: firstproof.again). False = not started: beside a live or a just started run, GitHub's list unread, or not taken."""
+    from whatifs import builds as BLD, manage as MG
+    if any(s["ts"] and now - s["ts"] < dt.timedelta(minutes=JUST_SENT_MIN) for s in _starts()): return False
+    try: runs = (MG._gh(f"/actions/workflows/{WF}/runs?per_page=20") or {}).get("workflow_runs") or []
+    except Exception as e: log(f"a judge's proof was not started: GitHub's list of runs could not be read: {scrub(e)[:120]}", "WARN"); return False
+    return not any(r.get("status") != "completed" for r in runs) and bool(BLD.dispatch(WF, {"form": "D", "mode": mode, "model": mid}))
+
+
 def _start(role, frm, mid, why, now):
     """One run of calibrate.yml for `mid`, by the road and the token every other start takes (builds.dispatch). Never beside a live or a just started one; GitHub's list
     unread = not started (the next tick asks again). The start is written down only when GitHub took it."""
-    from whatifs import builds as BLD, drift as DR, manage as MG, notify as NT
+    from whatifs import drift as DR, notify as NT
     ok, said = money_says(role, mid)
     if not ok: log(f"a judge's proof waits for its money: {said}", "WARN", public="a judge's proof waits for its money (the reason is in the run log)"); return ""
-    if any(s["ts"] and now - s["ts"] < dt.timedelta(minutes=JUST_SENT_MIN) for s in _starts()): return ""
-    try: runs = (MG._gh(f"/actions/workflows/{WF}/runs?per_page=20") or {}).get("workflow_runs") or []
-    except Exception as e: log(f"a judge's proof was not started: GitHub's list of runs could not be read: {scrub(e)[:120]}", "WARN"); return ""
-    if any(r.get("status") != "completed" for r in runs): return ""
-    if not BLD.dispatch(WF, {"form": "D", "mode": DR.PROOFS[role][2], "model": mid}): return ""
+    if not send(DR.PROOFS[role][2], mid, now): return ""
     DR.log_change(role, frm, mid, "proof_start", f"the proof of {DR.PROOFS[role][1]} on {mid} was started by the pipeline (at most Rs {bound(role):.0f})", why)
     if why == "gone":
         NT.send("judge_void", f"The check of {DR.PROOFS[role][1]} on its new model ({mid}) has started by itself, at most Rs {bound(role):.0f}"

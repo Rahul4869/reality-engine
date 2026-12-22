@@ -486,6 +486,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
+| whatifs/firstproof.py | The proof of the look at a Short's first picture (beat.look): ten pictures of our own, five calm and five with the event under way, through the live look itself, once. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |

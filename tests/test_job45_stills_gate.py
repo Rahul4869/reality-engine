@@ -273,10 +273,10 @@ def test_a_plant_is_cut_at_its_own_shot_edges_and_one_not_built_as_designed_is_r
 def test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door(monkeypatch):
     import yaml
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); wf = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "calibrate.yml"), encoding="utf-8"))
-    assert wf[True]["workflow_dispatch"]["inputs"]["mode"]["options"] == ["door", "design", "stills"]
+    assert wf[True]["workflow_dispatch"]["inputs"]["mode"]["options"] == ["door", "design", "stills", "first"]      # MOVED 22 DEC (first picture): one more mode, whose proof runs alone as this one does
     steps = {s.get("name", ""): s for s in wf["jobs"]["calibrate"]["steps"]}
     st = next(s for n, s in steps.items() if n.startswith("Prove the stills look")); assert st["if"] == "inputs.mode == 'stills'" and "python -m whatifs.stillsproof calibrate" in st["run"]
-    assert steps["Calibrate the film judge"]["if"] == "inputs.mode != 'stills'" and wf["jobs"]["calibrate"]["steps"][-1]["run"] == 'python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"'
+    assert steps["Calibrate the film judge"]["if"] == "inputs.mode != 'stills' && inputs.mode != 'first'" and wf["jobs"]["calibrate"]["steps"][-1]["run"] == 'python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"'
 
 
 # ---- 21 DEC (his ruling): NO DOWNLOAD - THEIR FILMS BY THEIR PUBLIC ADDRESS ------------------------------------------------------------------------------

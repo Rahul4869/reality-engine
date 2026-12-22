@@ -168,7 +168,8 @@ def head(v, floor_s):
 FIRST_LOOK = ('You are shown the FIRST picture of a short vertical video, as a stranger sees it on a phone for a third of a second, without sound. The video\'s premise: "{premise}". '
               '1. seen - in at most 8 words: the largest thing in the picture and what it is doing. 2. moment - choose one: "happening" (the premise\'s danger or wonder itself is in plain sight), '
               '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
-              '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {{"seen": "", "moment": "", "size": ""}}')      # the ruling's words (R4), exact: forced choices, and CODE decides (judged). Not proven yet: until it is, a no makes picture 1 again and never stops a Short
+              '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {{"seen": "", "moment": "", "size": ""}}')      # the ruling's words (R4), exact: forced choices, and CODE decides (judged). Its proof: firstproof - until a pass stands, a no makes picture 1 again and never stops a Short
+LOOK_SYSTEM = "You look at the first picture of a short vertical video before its moving clip is bought. Judge only what you see."
 FIRST_MOMENTS, FIRST_SIZES = ("happening", "before", "after", "absent"), ("under a quarter", "a quarter to a half", "over a half")
 FIRST_SHOW = " The danger or wonder itself is happening here, in plain sight, over half of the height."      # at the END of the words picture 1 is made again with when none were written anew. Short: with FIRST_LIGHT behind it, it is whole inside the room every shot has at its maker (22 Dec 2026)
 WRITER, WRITE_MOST = "first_picture", 300      # the role of the one small call that writes picture 1's words anew (models.ROUTES: the class of the Short's other small rewrite, hooks), and its longest answer in tokens
@@ -192,23 +193,24 @@ def judged(r):
     return {"ok": mo == TABLE["first_picture"]["moment"] and sz != TABLE["first_picture"]["small"], "seen": " ".join(str(r.get("seen") or "").split())[:80], "moment": mo, "size": sz}
 
 
-def look(img, premise, ep):
-    """ONE look of the vision model at picture 1 (FIRST_LOOK), marked and timed as the picture eye's (shorts2.PICTURE_MEND, PICTURE_LOOK_S). judged()'s verdict, or None when it
-    could not look, did not answer in time or cannot be read: the row is then not measured, and nothing is made again or held for it."""
+def look(img, premise, ep, roles=None):
+    """ONE look of the vision model at picture 1 (FIRST_LOOK), marked and timed as the picture eye's (shorts2.PICTURE_MEND, PICTURE_LOOK_S; the proof's run marks its own). judged()'s
+    verdict, or None when it could not look, did not answer in time or cannot be read: the row is then not measured, and nothing is made again or held for it. roles = the models
+    asked in order: none given = ask_vision's own, and once the look is proven (firstproof) the proven model alone - its no can hold a Short, another model's never."""
     import base64, threading
-    from whatifs import shorts2 as SH
-    from whatifs.core import cost_mark, scrub
+    from whatifs import firstproof as FP, shorts2 as SH
+    from whatifs.core import COST_MARK, cost_mark, scrub
     from whatifs.models import ask_vision
-    left = SH.time_left_min()
+    left = SH.time_left_min(); roles = roles or (FP.ROLES if FP.proven()[0] else None); mark = getattr(COST_MARK, "name", "") or SH.PICTURE_MEND
     if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: return None
     got = {}
     def ask():
         try:
             with open(img, "rb") as f: raw = f.read()
             mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"
-            with cost_mark(SH.PICTURE_MEND):
-                got["r"] = ask_vision("You look at the first picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                                      FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep)
+            with cost_mark(mark):
+                got["r"] = ask_vision(LOOK_SYSTEM, FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep,
+                                      **({"roles": roles} if roles else {}))
         except Exception as e: got["e"] = e
     t = threading.Thread(target=ask, name=f"first-look-{ep}", daemon=True); t.start(); t.join(SH.PICTURE_LOOK_S)
     r = judged(got.get("r"))
@@ -242,7 +244,7 @@ def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
     that exist (PICTURE_FIX_TRIES less `used`, the picture eye's own re-makes of it), with its words written anew (new_words; without them FIRST_SHOW behind the old); a picture under the sheet's light plus the clip's own loss (FIRST_MARGIN) = made again
     ONCE in clear light, unless it was already. A new picture takes the place of the old only when the picture eye passes it, its light is over the floor and it
     is the better one; else the picture that was there is put back. New words that stand are the shot's own from then on (s["picture"]: its clip and every later look are asked
-    with them; the caller takes its new buyer). NOTHING HERE STOPS A SHORT: the last word stays with the checks that were there. `words` = what the
+    with them; the caller takes its new buyer). NOTHING HERE STOPS A SHORT: the record says how many re-makes of picture 1 were `used`, and make() decides (shorts2._first_held). `words` = what the
     picture was made with. The answer goes on pl["beat"]. Returns (pictures bought, the light of the picture that stands, the words it was made with)."""
     import shutil
     from whatifs import looks as LK, shorts2 as SH
@@ -277,7 +279,7 @@ def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
         else: shutil.copyfile(was, img)
     anew = pic != SH._scene_words(sc, s)[0]
     if anew: s["picture"] = pic
-    pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept), **({"words": pic} if anew else {}))
+    pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept), used=int(used) + n, **({"words": pic} if anew else {}))
     log(f"Short {ep}: its first picture as a stranger sees it - " + (f"'{r['seen']}', {r['moment']}, {r['size']} of the height" if r else "not measured") + f", mean grey {float(first['luma']):g}"
         + (f"; made again {n} time(s), " + ("the better one stands" if kept else "none better: the first one stands") if n else ""), "INFO", ep)
     return n, first, words

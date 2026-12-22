@@ -11,11 +11,11 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR)"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); first = the proof of the look at a Short's first picture alone (ten pictures of our own, bound FIRST_PROOF_MOST_INR)"
         required: false
         default: door
         type: choice
-        options: [door, design, stills]
+        options: [door, design, stills, first]
       model:
         description: "leave empty: the model in use is proven. The pipeline fills it when it proves another one (whatifs/reproof.py); its rows then stand apart until it passes"
         required: false
@@ -69,11 +69,14 @@ jobs:
       - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)
         if: inputs.mode == 'stills'
         run: python -m whatifs.stillsproof calibrate
+      - name: Prove the look at a Short's first picture (mode first only - ten pictures kept in this repository, looked at once)
+        if: inputs.mode == 'first'
+        run: python -m whatifs.firstproof calibrate
       - name: Prove the topic gate (15 title pairs by public id; only scores are kept; it never stops the film judge's step)
-        if: inputs.mode != 'stills'
+        if: inputs.mode != 'stills' && inputs.mode != 'first'
         timeout-minutes: 15
         continue-on-error: true
         run: python -m whatifs.topicgate calibrate
       - name: Calibrate the film judge
-        if: inputs.mode != 'stills'
+        if: inputs.mode != 'stills' && inputs.mode != 'first'
         run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"
