@@ -100,7 +100,7 @@ TABS = {
  "Slop_Scores":     ["ts", "episode_id", "slop", "still", "motion", "template_sim", "voice_flatness", "opening_repeat", "fingerprint", "opening"],   # v10 (K137)
  "Data_Rules":      ["ts", "key", "kind", "text", "videos", "effect", "started_at_video", "confirmed_at_video"],      # v10 (K138): Retention Microscope rules
  "Expiry_Calendar": ["item", "expires", "renew", "reminded"],             # v10 (K140): keys, tokens and plans that expire
- "Backups":         ["ts", "name", "file"],                                 # v10 (K140): weekly Sheet backups on Drive
+ "Backups":         ["ts", "name", "file", "counts"],                                 # v10 (K140): weekly Sheet backups on Drive
  "Pilots":          ["ts", "id", "bench_id", "premise", "hook", "yt_id", "views", "bonus"],     # v10 (K141): premise test Shorts
  "Outlier_Lab":     ["ts", "video_id", "title", "status"],                  # v10 (K142): videos watched by the Outlier Lab
  "Bakeoff":         ["ts", "models", "card"],                               # v10 (K143)
@@ -925,6 +925,8 @@ DEFAULTS = {
  "BAKEOFF_CAP_INR": ("400", "v10: most the one-time bake-off may cost"),
  "BAKEOFF_DONE": ("", "auto - when the bake-off ran"),
  "SHEET_BACKUP_ON": ("TRUE", "v10 (K140): every Sunday all Sheet tabs go to one private zip on Drive (the private chat and other channels' figures excluded)"),
+ "BACKUP_PROOF_ON": ("TRUE", "The open rows, row 17 (23 Dec 2026): TRUE = once a month the newest weekly backup is read back from Drive, rebuilt into an empty store and counted against what was written; a difference = one card, and the next backup is proven a week later. The Sheet is not touched. Rs 0"),
+ "BACKUP_PROVEN": ("", "auto - the last proof of a backup: month | backup | whole or not (whatifs/caretaker.py)"),
  "BACKUP_KEEP": ("8", "v10: newest backups kept (older ones deleted)"),
  "FACE_CHECK_ON": ("TRUE", "v10 G1 (K139): each animated cast clip in a special is checked against the locked portrait (vision model, about ₹0.2); a drifted face is replaced by a slow push-in on the portrait (₹0)"),
  "SLOP_GUARD_ON": ("TRUE", "v10 (K137): an AI-slop risk score per video (still share, template repetition, flat voice, repeated opening); recorded and shown, never a hold by itself"),
