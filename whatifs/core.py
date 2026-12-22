@@ -175,7 +175,7 @@ TABS = {
  # v12 B5: R&D and the Review Board (whatifs/org/rnd.py, board.py). Research_Agenda = one row per gap the organisation should research (computed
  # from its own failures, owner memos, outliers, expiring facts, policy and tools); Board_Log = one row per judge, order and memo of a Review Board session.
  "Watch_Pages": ["url", "hashes", "ts"],            # v12 V4c step 16: one row a watched page - the 8-character hashes of its sentences (never the text), written over each run
- "Features": ["id", "week", "url", "class", "what", "claim", "source_date", "action", "ts"],      # v12 V4c step 16: what the feature watch classed, one row a change (and the seeded first queue)
+ "Features": ["id", "week", "url", "class", "what", "claim", "source_date", "action", "ts", "sentences"],      # v12 V4c step 16: what the feature watch classed, one row a change (and the seeded first queue); OUTSIDE 4: + the changed sentences of a rule on AI film, disclosure or income (JSON), the order behind Build fix
  "Research_Agenda": ["id", "ts", "updated", "source", "ref", "signature", "question", "kind", "target_depts", "urgency", "priority", "status", "memo_id", "asked_at",
                      "cost_inr", "note", "palace_ref", "use"],      # ROLES R5 (appended): served <Palace item> | no use: <why> (rnd.mark_use)
  "Gold":            ["id", "card", "flaw", "good", "bad", "source_ref", "planted_by", "created", "state"],      # v12 V4c step 3 (org/exam.py ONLY): a gold pair = a text that passed (good) and its twin with one planted flaw (bad); state live | dropped | refused
@@ -2015,6 +2015,7 @@ DEFAULTS = {
  "ELEVEN_PROVEN": ("", "auto - FOREVER 3: the newer voice versions tested, as JSON {model: {ok, on, why}}"),
  "CHECKUP_ON": ("TRUE", "OUTSIDE 3 (22 Dec 2026): TRUE = on the 2nd of each month (tried again until the 6th, never while paused) last month's warnings, errors, held films and silent days are read (whatifs/checkup.py): code counts what came back, one paid look names at most three faults, each is one card with Build fix; nothing found = one line on your page. FALSE = no monthly check"),
  "CHECKUP_MAX_INR": ("25", "OUTSIDE 3: the most this month's looks of the monthly check may cost in all, in rupees, inside GROWTH_ALLOWANCE_INR; a month in which nothing came back costs 0"),
+ "POLICY_ORDER": ("", "auto - OUTSIDE 4: the orders behind Build fix on the newest rule cards, as JSON {card key: order}: what was reported and the page's changed sentences"),
  "CHECKUP_STATE": ("", "auto - OUTSIDE 3: the last monthly check as JSON {month, done, line, life, orders}"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }

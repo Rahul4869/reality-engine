@@ -403,7 +403,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Tickets | 25 | id, created, updated, from_dept, dept, lever_class ... |  |
 | Lever_Changes | 12 | ts, change_id, ticket_id, lever_class, dept, target ... |  |
 | Watch_Pages | 3 | url, hashes, ts |  |
-| Features | 9 | id, week, url, class, what, claim ... |  |
+| Features | 10 | id, week, url, class, what, claim ... |  |
 | Research_Agenda | 18 | id, ts, updated, source, ref, signature ... |  |
 | Gold | 9 | id, card, flaw, good, bad, source_ref ... |  |
 | Exams | 13 | id, card, judge, chain, pairs, right_both ... |  |

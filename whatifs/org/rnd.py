@@ -339,10 +339,12 @@ def gaps(st=None, now=None):
             add("tools", r.get("endpoint_id") or r.get("name"), f"A new {r.get('category') or 'video'} model appeared at our provider: {r.get('name') or r.get('endpoint_id')}. "
                 f"By measured comparisons, is it better or cheaper than what we use for the same job, and is it stable?", "tool", ["D6", "D12"], "P2", 3)
     except Exception as e: log(f"research agenda: tool scout not read: {scrub(e)[:120]}", "WARN")
-    try:                                                              # AF-L5 (RULING_AUDIT 1d): a classed platform-page change (A: a setting our code can set, C: a format) becomes a research question - the organisation's own chain is its next reader, never a card to him
+    try:
+        from whatifs import facts_watch as FW                         # AF-L5 (RULING_AUDIT 1d): a classed platform-page change (A: a setting our code can set, C: a format) becomes a research question - the organisation's own chain is its next reader, never a card to him
         done_ft = {str(r.get("ref") or "") for r in st.rows(TAB) if r.get("source") == "feature" and r.get("status") == "answered"}
         fts = [r for r in _recent(st.rows("Features"), LOOKBACK_DAYS, now) if r.get("url") and str(r.get("class") or "").upper() in ("A", "C")
-               and not str(r.get("action") or "").startswith("refused") and r.get("claim") != "unconfirmed" and str(r.get("id") or "") not in done_ft]
+               and not str(r.get("action") or "").startswith(("refused", FW.HIS)) and not FW.is_rule(str(r.get("what") or ""), r.get("url"))      # OUTSIDE 4: a rule on AI film, disclosure or income is never a question that ends in a change by itself
+               and r.get("claim") != "unconfirmed" and str(r.get("id") or "") not in done_ft]
         for r in fts[-4:]:
             pol = (urlsplit(str(r.get("url") or "")).hostname or "").lower() == "support.google.com"
             cls = str(r.get("class")).upper()

@@ -22,7 +22,7 @@ def _fetch(url):
     r.raise_for_status(); return _text(r.text)
 
 def _h8(s):
-    """8 hex characters of one sentence: the only thing of a sentence that is kept (never its text)."""
+    """8 hex characters of one sentence: the only thing of a sentence that is kept (never its text) - but for a changed rule on AI film, disclosure or income (OUTSIDE 4: `classify` keeps it for the order behind Build fix)."""
     return hashlib.sha256(str(s).encode("utf-8", "ignore")).hexdigest()[:8]
 
 def _sentences(txt):
@@ -60,6 +60,9 @@ SYSTEM = ("You classify what changed on pages of the platforms and sellers a You
 TOUCHES = {"money": "money you pay or are paid", "monetisation": "earning money with your videos", "ai": "videos made with AI", "retirement": "something your pipeline uses that ends"}
 _EARN = re.compile(r"moneti[sz]|partner program|\bYPP\b|ad revenue|inauthentic|reused content", re.I)
 _AI = re.compile(r"\bAI\b|synthetic|altered content", re.I)
+_DISC = re.compile(r"disclos|\blabel", re.I)
+HIS = "his to order"      # OUTSIDE 4: the disposition of a rule on AI-made film, disclosure or income - the organisation never takes it up by itself (rnd.gaps)
+KEEP_D, KEEP_N = 14, 20      # OUTSIDE 4: for how many days a kept sentence is "new", and how many are kept
 _END = re.compile(r"retir|deprecat|sunset|shut(?:s|ting)? ?down|no longer (?:be )?(?:available|supported|served)|end of life|discontinu", re.I)
 
 def _in_use():
@@ -81,6 +84,36 @@ def _touches(said, what, url):
     if official and _EARN.search(what): return "monetisation"
     if official and _AI.search(what): return "ai"
     return "retirement" if _END.search(what) and any(m.lower() in what.lower() for m in _in_use()) else ""
+
+def is_rule(what, url, touches=""):
+    """OUTSIDE 4: a change on AI-made film, disclosure or income (the model's word, or what code recognises on an official page): his to order, never adopted by itself."""
+    return str(touches or "").strip().lower() in ("ai", "monetisation", "money") or (_host(url) in _hosts() and bool(_AI.search(what) or _EARN.search(what) or _DISC.search(what)))
+
+def _near(sents):
+    """The sentences on AI, disclosure or earning first, each in its place."""
+    return sorted(sents, key=lambda s: not (_AI.search(s) or _EARN.search(s) or _DISC.search(s)))
+
+def _same(a, b):
+    def k(u): p = urlsplit(str(u or "")); return _host(u), p.path.rstrip("/")
+    return k(a) == k(b)
+
+def changed_sentences(url):
+    """OUTSIDE 4: what an order to the repair bot may rest on -> (how it is known, [sentences]). The live page against its last reading, and what the weekly
+    look kept (in the live job it runs first and has stored the new page already). Read only: the page's row is not touched. The caller names only YouTube's own pages."""
+    st = store(); since = iso(now_utc() - datetime.timedelta(days=KEEP_D)); new = []
+    for r in st.rows(FEATS):
+        if _same(r.get("url"), url) and str(r.get("ts") or "") >= since:
+            try: new += [s for s in json.loads(r.get("sentences") or "[]") if s not in new]
+            except ValueError: pass
+    now_on = []
+    if not FAKE:
+        try: now_on = _sentences(_fetch(url))[:MAX_SENTENCES]
+        except Exception as e: log(f"facts watch: {url} not read for the order ({str(e)[:80]})", "WARN")
+    old = {x for r in st.rows(PAGES) if _same(r.get("url"), url) for x in str(r.get("hashes") or "").split(",") if x}
+    if old: new += [s for s in now_on if _h8(s) not in old and s not in new]
+    if new: return "These sentences are new on the page:", _near(new)[:KEEP_N]
+    if not now_on: return "The page could not be read when this was written.", []
+    return "The page's sentences on AI, disclosure and earning (which of them is new is not known):", [s for s in now_on if _AI.search(s) or _EARN.search(s) or _DISC.search(s)][:KEEP_N]
 
 def _tell(changes):
     """FOREVER 7: ONE plain card a run for the changes that touch money, monetisation, AI videos or the end of something in use - never one a change."""
@@ -114,9 +147,11 @@ def classify(changes):
         cls = str(c.get("class") or "D").strip().upper()[:1]; cls = cls if cls in CLASSES else "D"
         what = re.sub(r"\s+", " ", str(c.get("what") or "")).strip()[:300]
         bad = ENF.core_words(f"{what} {claim}")
+        touches = "" if bad else _touches(c.get("touches"), what, src["url"]); rule = not bad and is_rule(what, src["url"], touches)
         out.append({"url": src["url"], "class": "D" if bad else cls, "what": what, "source_date": str(c.get("source_date") or ""), "source_url": src["url"],
                     "claim": "" if not claim else (claim[:300] if confirmed else "unconfirmed"), "confirmed": confirmed, "lever": str(c.get("lever") or "").strip(),
-                    "touches": "" if bad or src.get("first") or not S("PLATFORM_CARD_ON", bool) else _touches(c.get("touches"), what, src["url"]),      # a page's first reading holds its old rules, no change
+                    "touches": "" if src.get("first") or not S("PLATFORM_CARD_ON", bool) else touches,      # a page's first reading holds its old rules, no change
+                    "rule": rule, "sentences": [s[:300] for s in _near(src["sentences"])[:KEEP_N]] if rule and not src.get("first") else [],
                     "refused": ("refused: " + str(bad[0])[:200]) if bad else ""})
     return out
 
@@ -125,6 +160,7 @@ def _action(c):
     from whatifs.org import levers as LV
     if c["refused"]: return c["refused"]
     if c["claim"] == "unconfirmed": return "watched (a claim of more reach without a dated official source or our own result opens nothing)"
+    if c["class"] in ("A", "C") and c.get("rule"): return HIS + ": a rule on AI film, disclosure or income; nothing is changed by itself"      # OUTSIDE 4
     if c["class"] == "A":
         return (f"research question to R&D (rnd.gaps; an adoption is an experiment with a holdout): {c['lever']}" if c["lever"] in LV.LEVERS      # AF-L5: the words say what is done - rnd.gaps opens the question
                 else "research question to R&D (rnd.gaps; no lever of ours: a build waits while ORG_BUILDS_ON is FALSE)")
@@ -166,7 +202,7 @@ def _features(st, changes, pages, rows, now):
         rid = "FT-" + hashlib.sha1(f"{c['url']}|{c['what']}".encode("utf-8")).hexdigest()[:8]
         if rid in have: continue
         have.add(rid)
-        add.append({"id": rid, "week": _week(now), "url": c["url"], "class": c["class"], "what": c["what"], "claim": c["claim"], "source_date": c["source_date"], "action": _action(c), "ts": iso(now)})
+        add.append({"id": rid, "week": _week(now), "url": c["url"], "class": c["class"], "what": c["what"], "claim": c["claim"], "source_date": c["source_date"], "action": _action(c), "ts": iso(now), "sentences": json.dumps(c["sentences"]) if c.get("sentences") else ""})
         if c["touches"]: his.append(dict(c, rid=rid)); continue      # FOREVER 7: one card a matter
         if c["class"] == "B" and not c["refused"] and c["claim"] != "unconfirmed":      # CODEREVIEW_2C_1 R16.3: the 18:00-list row of a class B change, its default "leave it", 7 days; it holds no post
             from whatifs import notify as NT

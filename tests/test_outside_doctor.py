@@ -210,6 +210,19 @@ def test_the_simulated_life_runs_without_a_key_and_its_report_is_read(tmp_path, 
     out = CU.simulate(root); assert out["ran"] and out["ok"] and out["text"] == "BREAK day 9: two uploads of one film []1", out
 
 
+LIVED = "a: 612 s real; /tmp/livesim_a_x\n{\"pipeline/tick\": 240}\nunknown roads: {\n \"GET some.host/v1\": 2\n}\n"      # what tools/livesim.py prints (branch desk/livesim-22dec at df3b8cc2, run here on 22 Dec); it ends 0 with breaks and without
+BREAK = "2027-01-04 03:41 3 job pipeline.yml tick ended red | whatifs/ladder.py:12 read: KeyError: 'views' | 88.log\n"
+
+
+def test_of_a_life_that_ran_only_its_breaks_are_read(tmp_path):
+    out = CU.simulate(_tool(tmp_path, f"print({LIVED + BREAK!r}, end='')\n")); assert out["ran"] and out["ok"] and out["text"] == BREAK.strip(), out
+
+
+def test_a_life_without_a_break_asks_nobody_and_costs_nothing(tmp_path, month, look):
+    out = CU.simulate(_tool(tmp_path, f"print({LIVED!r}, end='')\n")); assert out["ran"] and out["ok"] and out["text"] == "", out
+    assert CU.run(life=out) == {"found": 0} and look.asked == [] and _cards() == [] and "Its test of simulated weeks ran to the end." in CU.line()
+
+
 def test_a_simulated_life_that_breaks_off_is_told_with_its_last_words(tmp_path):
     root = _tool(tmp_path, "import sys\nprint('day 3 was lived')\nsys.exit('the store could not be laid')\n"); (tmp_path / "DUET" / "REPORT_LIVESIM.md").write_text("an old report", encoding="utf-8")
     os.utime(tmp_path / "DUET" / "REPORT_LIVESIM.md", (1, 1))
