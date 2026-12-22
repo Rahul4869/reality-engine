@@ -27,25 +27,25 @@ def _plan_with(moving, still=20):
 
 # ---------------------------------------------------------------------------------------------------------------- the shipped values
 def test_his_picks_are_what_ships():
-    want = {"SHORT_LOOK": "B", "SHORT_VOICE_D": "voice_el_v4|George", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_PLAIN_KIND": "pic_google"}
+    want = {"SHORT_LOOK": "B", "SHORT_VOICE_D": "voice_el_v4|Darian", "SHORT_CLIP_KIND": "clip_heygen_768_5s", "SHORT_PLAIN_KIND": "pic_google"}
     for cell, v in want.items(): assert core.DEFAULTS[cell][0] == v and core.S(cell) == v, cell
-    assert LK.voice_pick() == ("voice_el_v4", "George") and "George" in EL.DOC_VOICES and "George" in core.DEFAULTS["SHORT_VOICE_D"][1]
+    assert LK.voice_pick() == ("voice_el_v4", "Darian") and "George" in EL.ENDS and "George" in core.DEFAULTS["SHORT_VOICE_D"][1]      # LASTING VOICES (22 Dec 2026, BY DESIGN): his pick George ends on 31 December; his ear picked Darian
     assert json.loads(core.DEFAULTS["SHORT_PLAIN_BY_MONTH"][0]) == {"2027-01": "pic_plain"}
     assert json.loads(core.DEFAULTS["SHORT_PLAIN_UNDER_MOVING"][0]) == {"2026-12": 12} and core.DEFAULTS["SHORT_PLAIN_SINCE"][0] == ""
     assert LK.FIRST_D == 3
 
 
-def test_george_speaks_and_elevenlabs_own_word_timings_are_kept(monkeypatch, tmp_path, setting):
-    """The voice job of a form-D Short speaks as George on ElevenLabs, and every line's word times are the service's OWN (none measured again)."""
+def test_darian_speaks_and_elevenlabs_own_word_timings_are_kept(monkeypatch, tmp_path, setting):
+    """The voice job of a form-D Short speaks as Darian on ElevenLabs, and every line's word times are the service's OWN (none measured again)."""
     monkeypatch.setattr(EL, "env", lambda name: "set" if name == "FAL_KEY" else "")      # the paid engine in use (its offline stand-in answers)
     sent = []; call = EL._call
     monkeypatch.setattr(EL, "_call", lambda mid, args: (sent.append(dict(args)), call(mid, args))[1])
     wd = str(tmp_path / "g"); os.makedirs(wd)
     with FMT.short_using("D"): v = SH.voice(SC, "SHE5G", wd)
-    assert sent and {a["voice"] for a in sent} == {"George"}, {a.get("voice") for a in sent}
+    assert sent and {a["voice"] for a in sent} == {EL._voice_id("Darian")}, {a.get("voice") for a in sent}
     assert all(a.get("timestamps") is True for a in sent)                                  # the service is asked for its word timings
     tl = v["timeline"]; al = tl["align"]; units = tl["units"]
-    assert tl["engine"] == "eleven" and set(tl["eleven_voices"].values()) == {"George"}, (tl["engine"], tl.get("eleven_voices"))
+    assert tl["engine"] == "eleven" and set(tl["eleven_voices"].values()) == {"Darian"}, (tl["engine"], tl.get("eleven_voices"))
     assert set(al) == {"eleven"} and al["eleven"] == len(units), al                         # every line placed by ElevenLabs' own timings - none by a second measuring
     assert all(u.get("words") for u in units)                                              # ... and the captions' words carry them
 

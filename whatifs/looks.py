@@ -10,6 +10,23 @@ FIGURE_KIND = "pic_google"                       # a shot that SHOWS the figure:
 PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the makers of a shot WITHOUT the figure
 CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # cell SHORT_CLIP_KIND (D7): the clip kinds of the sellers' table, every one a valid value
 VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
+# RFT-1 (22 Dec 2026): THE ONE TABLE of the seconds a syllable takes, by the voice of cell SHORT_VOICE_D - measured on the FIRST sentence (14 syllables by tts_gemini.syllables,
+# a comma in it, as our hooks have) of the eight takes of 18 Dec, and for the lasting voices and George again (22 Dec) on slate row 1's (13 syllables, a comma). One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
+# A new voice is ONE line: "<voice kind>|<voice name>" and its seconds (an id in the cell is read as its name). Two takes of a voice: the slower.
+SYLLABLE_S = {
+    "voice_el_v4|Brian": 0.212,
+    "voice_el_v4|Chris": 0.218,
+    "voice_el_v4|Eric": 0.214,
+    "voice_el_v4|George": 0.239,
+    "voice_el_v4|Liam": 0.209,
+    "voice_el_v4|Will": 0.226,
+    "voice_el_v4|Darian": 0.222,
+    "voice_el_v4|Sawyer": 0.225,
+    "voice_el_v4|Eldrin": 0.258,
+    "voice_google|Fenrir": 0.201,
+    "voice_google|Puck": 0.224,
+}
+SYLLABLE_S_UNMEASURED = max(0.246, *SYLLABLE_S.values())      # any other voice: the slowest of all measured (0.246 = the slowest of the 56 sentences of the takes of 18 Dec)
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
 PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
@@ -75,6 +92,12 @@ def voice_pick():
     """(voice kind, voice name) of cell SHORT_VOICE_D, written '<voice kind>|<name>'."""
     k, _, n = str(S("SHORT_VOICE_D") or "").partition("|"); return k.strip(), n.strip()
 
+def syllable_s():
+    """The seconds a syllable takes on the voice that speaks form D (SYLLABLE_S), the careful value for a voice nobody measured: the cell's voice, or the
+    stand-in that spoke once the seller refused it in this job (eleven.spoken)."""
+    from whatifs import eleven as EL
+    kind, name = voice_pick(); return SYLLABLE_S.get(f"{kind}|{EL.spoken(EL.voice_name(name))}", SYLLABLE_S_UNMEASURED)
+
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
     cell SHORT_VOICE_D names (eleven.forcing, the voice trial's own switch). Any other form, and a long video: nothing is picked, the voice job
@@ -126,14 +149,29 @@ def figure_words(shot):
 def _lead(shot):
     c = card(); return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
 
+def room(shot, tail=""):
+    """The characters a shot's own words have in its order: the sellers' limit less the look, the figure's sentence (or his clothes) and the `tail` behind them."""
+    tail = plain(tail); return SK.TEXT_MOST - len(_lead(shot)) - 1 - (len(tail) + 2 if tail else 0)
+
+def picture_most(figure=True, clothes=""):
+    """RFT-1 (22 Dec 2026): THE ONE NUMBER form D's writer is told (formats.short_brief) and his pictures are asked for (shortseat.picture_issues) - the room of
+    the tightest picture a Short orders, its FIRST: the light words of SHORT_FIRST_LIGHT stand behind it. A later picture's spare room is for the words
+    of a second view (shortab.MORE_SHOTS) or of a mend. `clothes` = a slate row's own. A look the cell does not know: the least (such a Short is stopped by `ready`,
+    never by the writing of its brief)."""
+    if look() not in card()["looks"]: return SHOT_LEAST
+    return max(SHOT_LEAST, room({"figure": figure, "clothes": clothes}, S("SHORT_FIRST_LIGHT")))
+
+def _fit(shot, tail=""):
+    """(what a form-D picture is asked with, [the words that had no room in it]) - see words."""
+    tail = plain(tail); own = plain(shot.get("picture")); said = kept = _cut(own, max(SHOT_LEAST, room(shot, tail)))
+    if tail: said = _stop(said)      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
+    full = " ".join(x for x in (_lead(shot), said, tail) if x); text = _cut(full, SK.TEXT_MOST)
+    return text, [x for x in (own[len(kept):].strip(" ,;:-"), full[len(text):].strip(" ,;:-")) if x and x not in text]      # a mend may say the shot's words again: what still stands there is not lost
+
 def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
     sellers' limit, the shot's words giving way to `tail` (a first picture's light words, a mend's words) down to SHOT_LEAST characters."""
-    lead = _lead(shot); tail = plain(tail)
-    room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 2 if tail else 0)
-    said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room))
-    if tail: said = _stop(said)      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
-    return _cut(" ".join(x for x in (lead, said, tail) if x), SK.TEXT_MOST)
+    return _fit(shot, tail)[0]
 
 MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026): the mean of the 14 measured sample_pic_google rows of the sample runs SMP50242251003 and SMP50246249182 (his Cost_Log, 18 Dec 2026: Rs 69.69 at Rs 99 a dollar, Rs 4.51 to 5.44 each); the maker's bound stays 0.06
 
@@ -283,14 +321,18 @@ def file_sheet(now=None, api=None, upload=None):
 def buyer(shot, sheet_path):
     """The one buy of this shot's picture, in the call shape of media.still (make() and the picture check's re-make call it as they call that):
     a shot that shows the figure from FIGURE_KIND with the sheet, any other from the cell's maker with no sheet. Words added behind the shot's
-    own (light, mend) are kept; the shot's words give way to them."""
+    own (light, mend) are kept; the shot's words give way to them - and RFT-1: what is cut from an order is said in the log, never in silence."""
     from whatifs import sellers as SL
     fig = shows_figure(shot); kind = FIGURE_KIND if fig else plain_kind(); base = words(shot)
     def still(prompt, path, episode, seed=None, w=None, h=None, tail=""):
         if not fig and kind not in PLAIN_KINDS: raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
         more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
-        return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        asked, lost = _fit(shot, more)
+        if lost:
+            from whatifs.core import log
+            log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode)
+        return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 

@@ -1202,9 +1202,11 @@ def p_short_open(ctx):
     s, out = _short_seat(ctx)
     if s is None: return out
     r = SEAT.open_report(s["script"], s["units"], s["plan"])
-    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    on = bool(s.get("open_tried")) and SEAT.late_goes_on(r, s.get("format"))      # ruling b (22 Dec 2026): form D, its rewrites over (shorts2._late_goes_on) - the late end alone gives way
+    if r["problems"] and not on: return FAIL, "; ".join(r["problems"])[:380]
     pr = str((s["plan"].get("promise") or {}).get("text") or "")
-    return PASS, (f"the hook '{r['hook'][:60]}' has {r['hook_words']} words (limit {r['hook_max']}) and ends at {r['hook_end_s']} s of the voice (limit {r['hook_by_s']:g} s); "
+    return PASS, (f"the hook '{r['hook'][:60]}' has {r['hook_words']} words (limit {r['hook_max']}) and ends at {r['hook_end_s']} s of the voice "
+                  + (f"- MISSED: later than the aim of {r['hook_by_s']:g} s after its rewrites; it goes on because it ends by {SEAT.HOOK_LATE_S:g} s; " if on else f"(limit {r['hook_by_s']:g} s); ") +
                   "the first frame is the moving promise picture" + (f"; promise text '{pr}' from the first frame" if pr else "; no promise text (switched off)"))
 
 def p_short_plain(ctx):
@@ -1213,7 +1215,7 @@ def p_short_plain(ctx):
     from whatifs.org import shortseat as SEAT
     s, out = _short_seat(ctx)
     if s is None: return out
-    r = SEAT.plain_report(s["script"]); t = SEAT.tells_report(s["script"])
+    r = SEAT.plain_report(s["script"], s.get("format")); t = SEAT.tells_report(s["script"])
     if r["problems"] or t["problems"]: return FAIL, "; ".join(r["problems"] + t["problems"])[:380]
     return PASS, f"{r['numbers']} number(s) heard (limit {r['numbers_max']}); {len(r['hard'])} expert word(s) a layman would not know (limit {r['hard_max']}); {len(t['found'])} AI phrase(s) (limit {t['max']})"
 
@@ -1225,8 +1227,8 @@ def p_short_shape(ctx):
     if s is None: return out
     r = SEAT.shape_report(s["script"], s.get("format"), s["units"], s["plan"])
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
-    m = SEAT.m_shape(s["plan"])
-    return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); the last line hands back ('{', '.join(r['handback'][:3])}'); no ask; "
+    m = SEAT.m_shape(s["plan"]); back = f"the last line hands back ('{', '.join(r['handback'][:3])}')" if r["handback"] else "MISSED: no word of the first sentence returns in the last line (a note)"
+    return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); {back}; no ask; "
                   f"{m['shots']} clips cover every second ({m['paid_clips']} made, the last is the first clip returning); captions on")
 
 def p_short_story(ctx):

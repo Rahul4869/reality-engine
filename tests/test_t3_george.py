@@ -1,7 +1,8 @@
 """Desk P2, 22 Dec 2026, mend 2 (his item 874: "Switch to George" - his ear chose the Shorts' voice). On main a Short's second voice failure, a refusal
 of the money door and the month's stop (USD 10) each gave the WHOLE Short to Google's voice, and a voice fal did not list was changed for the closest
 one. Now no other voice ever speaks a Short: it waits, is tried again, and after the last try is set aside - its place is made again by the month's
-make-up. Long videos keep their stand-by. Offline: FAL_KEY is a dummy, nothing is bought."""
+make-up. Long videos keep their stand-by. LASTING VOICES (22 Dec 2026, BY DESIGN): George ends on 31 December 2026, so the cell ships Darian (his ear, item 1057),
+and the place of a voice the seller REFUSES - no other failure - is taken by the next of the three (tests/test_lasting_voices_22dec.py). Offline: FAL_KEY is a dummy, nothing is bought."""
 import datetime as dt, json, os
 import pytest
 from whatifs import core, eleven as EL, fakes as FK, formats as FMT, shorts2 as SH, voice as VO
@@ -26,24 +27,24 @@ def spent(usd): core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id"
 
 
 @pytest.mark.parametrize("fmt", ["A", "B"])
-def test_every_short_speaks_with_george(fal, tmp_path, fmt):
+def test_every_short_speaks_with_the_one_voice_of_the_cell(fal, tmp_path, fmt):
     v = voice_of(script(fmt), f"SHG{fmt}", tmp_path, fmt)
-    assert v["timeline"]["engine"] == "eleven" and {a["voice"] for m, a in tts(fal["seen"])} == {"George"}
-    assert EL.speakers(None, {"DIRECTOR": None}, "voice_trial|x") != {"DIRECTOR": "George", "NARRATOR": "George"}      # the voice trial keeps its own voices
+    assert v["timeline"]["engine"] == "eleven" and {a["voice"] for m, a in tts(fal["seen"])} == {EL._voice_id("Darian")}
+    assert EL.speakers(None, {"DIRECTOR": None}, "voice_trial|x") != {"DIRECTOR": "Darian", "NARRATOR": "Darian"}      # the voice trial keeps its own voices
 
 
-@pytest.mark.parametrize("why", ["fal result 503: busy (fake)", "fal result 422: voice George is not available (fake)", "fal submit 403: exhausted balance (fake)"])
+@pytest.mark.parametrize("why", ["fal result 503: busy (fake)", "fal submit 401: no access (fake)", "fal submit 403: exhausted balance (fake)"])
 def test_a_failed_voice_never_gives_a_short_to_another_voice(fal, tmp_path, why):
     fal["fail"] = why
     for k in range(3):
         with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHGF", tmp_path)      # its first try and every later one
-    assert {a["voice"] for m, a in tts(fal["seen"])} == {"George"}
+    assert {a["voice"] for m, a in tts(fal["seen"])} == {EL._voice_id("Darian")}
     core.flush_costs(); assert not [r for r in core.store().rows("Cost_Log") if "gemini_tts" in str(r.get("item"))]
 
 
 def test_a_voice_the_listing_does_not_name_is_asked_all_the_same(fal, tmp_path, monkeypatch):
     monkeypatch.setattr(EL, "live_voices", lambda mid: ("Brian", "Daniel"))
-    assert voice_of(script("A"), "SHGL", tmp_path)["timeline"]["engine"] == "eleven" and {a["voice"] for m, a in tts(fal["seen"])} == {"George"}
+    assert voice_of(script("A"), "SHGL", tmp_path)["timeline"]["engine"] == "eleven" and {a["voice"] for m, a in tts(fal["seen"])} == {EL._voice_id("Darian")}
 
 
 def test_the_shorts_stop_is_the_months_plan_and_the_long_videos_stop_never_closes_it(fal, tmp_path, setting):

@@ -129,8 +129,25 @@ def _wps():
 def hook_words(by=None, wps=None):
     """T2 (job 26): THE one hook number - the words a hook may have to end inside SHORT_HOOK_BY_S at the guide's pace, never above the aim or the gate's limit."""
     by = S("SHORT_HOOK_BY_S", float) if by is None else by; wps = _wps() if wps is None else wps
-    lead = LEAD_S if S("SHORT_BEAT_ON", bool) else HEAD_S
-    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - lead) * wps)))
+    return min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by - _lead()) * wps)))
+
+def _lead(): return LEAD_S if S("SHORT_BEAT_ON", bool) else HEAD_S
+
+HOOK_SPARE_S = 0.15          # RFT-1: left free in the sum below - 40 of the 48 other sentences of the eight measured takes end no later than it says with this
+def hook_seconds(text):
+    """RFT-1 (22 Dec 2026): when a first sentence ends on form D's voice, worked out before that voice is bought: the lead, its syllables at the voice's pace
+    (looks.SYLLABLE_S) and HOOK_SPARE_S. For the writer's rounds; the made voice is still measured by open_report, against the same limit."""
+    from whatifs import looks as LK, tts_gemini as TG
+    return round(_lead() + TG._weight(text) * LK.syllable_s() + HOOK_SPARE_S, 2)
+
+def hook_syllables():
+    """The most syllables of a first sentence that hook_seconds lets end inside SHORT_HOOK_BY_S - the number form D's writer is told."""
+    from whatifs import looks as LK
+    return max(1, int((S("SHORT_HOOK_BY_S", float) + 0.005 - _lead() - HOOK_SPARE_S) / LK.syllable_s()))
+
+def hook_ask(fmt):
+    """The line a writer of ONE new first sentence is given (shorthook.rewrite, shorts2._first_line_contest), whose answer script_issues counts too; "" = a form without form D's voice."""
+    return f"\nTHE NEW SENTENCE HAS at most {hook_syllables()} syllables." if (FMT.SHORTS.get(str(fmt)) or {}).get("figure") else ""
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""
@@ -143,8 +160,24 @@ def _hook_end(units, n_words):
     return None
 
 # ------------------------------------------------------------------ the opening: the first frame and the first three seconds
+HOOK_LATE_S = 6.5            # his item 1055, the desk's ruling b (22 Dec 2026), form D: the last second a first sentence may end at once its rewrites are over. The top Shorts at ranks
+#                              4, 10 and 12 say condition AND answer in one sentence and end it at 6.3, 4.9 and 5.4 s. SHORT_HOOK_BY_S stays the aim of the order and of the rewrites.
+
+def _counted(fmt): return bool((FMT.SHORTS.get(str(fmt)) or {}).get("figure"))      # form D
+
+def late_goes_on(r, fmt):
+    """Ruling b on an open_report `r`, asked when the rewrites are over: is the late END its one problem, and does it end by HOOK_LATE_S? Any other problem holds as before."""
+    return _counted(fmt) and r["late"] and len(r["problems"]) == 1 and r["hook_end_s"] <= HOOK_LATE_S + 1e-6
+
+def notes(sc, fmt, units=None, plan=None):
+    """What a form-D Short missed and was not held for (rulings b and c) - for its row, in plain words; [] = nothing, or another form."""
+    if not _counted(fmt): return []
+    r = open_report(sc, units, plan); lines = FMT.short_lines(sc)
+    return ([f"the first sentence ends at {r['hook_end_s']:g} s (the aim is {r['hook_by_s']:g} s)"] if r["late"] else []) + \
+           (["no word of the first sentence returns in the last line"] if len(lines) >= 2 and not content_words(lines[0]) & content_words(lines[-1]) else [])
+
 def open_report(sc, units=None, plan=None):
-    """{hook, hook_words, hook_end_s, problems}: the hook has at most SHORT_HOOK_WORDS_MAX words, is no greeting, and ENDS inside SHORT_HOOK_BY_S
+    """{hook, hook_words, hook_end_s, late, problems}: the hook has at most SHORT_HOOK_WORDS_MAX words, is no greeting, and ENDS inside SHORT_HOOK_BY_S
     seconds of the real voice (`units`); the plan (when given) starts at 0.0 on an animated made picture - the promise picture - and the promise
     text is on screen inside the first second (SHORT_PROMISE_TEXT_ON)."""
     hk = hook(sc); n = len(hk.split()); mx = S("SHORT_HOOK_WORDS_MAX", int); by = S("SHORT_HOOK_BY_S", float); p = []
@@ -153,7 +186,8 @@ def open_report(sc, units=None, plan=None):
     else:
         if n > mx: p.append(f"the hook has {n} words (limit {mx}): '{hk[:80]}'")
         if GREET_RX.search(hk): p.append(f"the Short opens with a greeting or an introduction instead of the hook: '{hk[:60]}'")
-    if end is not None and end > by + 1e-6: p.append(f"the hook ends at {end:.1f} s of the voice (limit {by:g} s)")
+    late = end is not None and end > by + 1e-6
+    if late: p.append(f"the hook ends at {end:.1f} s of the voice (limit {by:g} s)")
     if plan is not None:
         shots = plan.get("shots") or []
         if not shots: p.append("there is no picture plan")
@@ -167,13 +201,20 @@ def open_report(sc, units=None, plan=None):
             if not txt: p.append("no promise text for the first frame")
             elif len(txt.split()) > pw: p.append(f"the promise text has {len(txt.split())} words (limit {pw})")
             elif float(pr.get("at") or 0) > 1.0: p.append(f"the promise text appears at {float(pr.get('at') or 0):.1f} s (inside the first second)")
-    return {"hook": hk, "hook_words": n, "hook_max": mx, "hook_end_s": None if end is None else round(end, 2), "hook_by_s": by, "problems": p}
+    return {"hook": hk, "hook_words": n, "hook_max": mx, "hook_end_s": None if end is None else round(end, 2), "hook_by_s": by, "late": late, "problems": p}
 
 # ------------------------------------------------------------------ plain: one number at most, no expert word
-def plain_report(sc):
+LABEL_NUMBER = "a scene may also say the number its own label shows"      # ruling d (22 Dec 2026): the order's words, and the rewrite's
+
+def plain_report(sc, fmt=""):
     """{numbers, hard, problems}: the numbers a viewer hears (limit SHORT_NUMBERS_MAX) and the expert words a layman would not know (limit
-    SHORT_EXPERT_MAX; the layman measure). Nothing is exempt: a swiping viewer did not choose a title."""
+    SHORT_EXPERT_MAX; the layman measure). Nothing is exempt: a swiping viewer did not choose a title. Form D (ruling d): a number the scene's own label
+    shows is not counted - said and shown are one number."""
     text = FMT.short_text(sc); n = AUD.count_numbers(text); nm = S("SHORT_NUMBERS_MAX", int); em = S("SHORT_EXPERT_MAX", int)
+    if _counted(fmt):
+        for b in sc.get("beats") or []:
+            shown = set(AUD.number_values(b.get("label"), label=True)) - {None} if isinstance(b, dict) else ()
+            if shown: n -= sum(v in shown for v in AUD.number_values(b.get("line")))
     hard = list(dict.fromkeys(LAY._key(w) for w, _s, _k in LAY.hard_words(text))) if LAY.on() else []
     p = []
     if n > nm: p.append(f"{n} numbers heard (limit {nm})")
@@ -219,7 +260,7 @@ def shape_report(sc, fmt, units=None, plan=None):
     asks = list(dict.fromkeys(m.group(0).lower() for l in lines for m in ASK_RX.finditer(AUD.spoken(l))))
     if asks: p.append(f"an ask in a Short: {', '.join(repr(a) for a in asks[:4])}")
     back = sorted(content_words(lines[0]) & content_words(lines[-1])) if len(lines) >= 2 else []
-    if len(lines) >= 2 and not back: p.append("the last line does not hand back to the first picture: no word of the opening line returns in it")
+    if len(lines) >= 2 and not back and not _counted(fmt): p.append("the last line does not hand back to the first picture: no word of the opening line returns in it")
     if plan is not None:
         shots = plan.get("shots") or []; at = 0.0
         for s in shots:
@@ -244,12 +285,15 @@ def script_issues(sc, fmt, last=()):
     """For the writers' ONE fix of a Short, before the voice is paid: the hook, the numbers, the expert words, the asks, the hand-back, the length by
     its word count, the AI phrases (V4b), the format and the likeness - each as an instruction a rewrite can follow ([] = clean, or the seat is off)."""
     if not on(): return []
-    out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
+    out = []; o = open_report(sc); pl = plain_report(sc, fmt); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
     hp = list(o["problems"]); hw = hook_words()
     if o["hook"] and o["hook_words"] > hw: hp.append(f"the hook has {o['hook_words']} words, too many to be said inside {o['hook_by_s']:g} s (at most {hw})")
+    if o["hook"] and _counted(fmt) and hook_seconds(o["hook"]) > o["hook_by_s"]:         # RFT-1: form D, whose voice is its own cell's
+        from whatifs import tts_gemini as TG
+        hp.append(f"the hook has {TG._weight(o['hook'])} syllables, about {hook_seconds(o['hook']):.1f} s on this voice (limit {o['hook_by_s']:g} s: at most {hook_syllables()} syllables)")
     if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {hw} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
-    if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
+    if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number{f' ({LABEL_NUMBER})' if _counted(fmt) else ''}, turn any other into something a viewer can picture, and "
                                   "say what a thing DOES or looks like instead of its expert name")
     sp = list(sh["problems"]); wlo, whi = FMT.word_band(fmt, wps, (0.8, 1.0)) if fmt in FMT.SHORTS else (int(lo * wps * 0.8), int(hi * wps))      # JOB 30 E5: form D - the film judge's words a second
     if sh["words"] < wlo or sh["words"] > whi: sp.append(f"the Short has {sh['words']} words, about {sh['words'] / wps:.0f} s of speech (format {fmt}: {lo:g} to {hi:g} s, about {wlo} to {whi} words)")
@@ -266,11 +310,25 @@ def script_issues(sc, fmt, last=()):
         pi = payoff_issues(sc)
         if pi: out.append("THE PAYOFF: " + "; ".join(pi) + f". Give a payoff of at most {S('SHORT_PAYOFF_WORDS_MAX', int)} words - the answer in the viewer's terms, with the number "
                           "when there is one, not the promise again - and payoff_at, the number of the sentence that says it (not the first)")
+    long_ = picture_issues(sc, fmt)                                                                                      # RFT-1: form D
+    if long_: out.append("THE PICTURES: " + "; ".join(long_) + ". What is over is cut off the end of the order and never drawn. Say it in fewer words: what happens, his body and face; where the camera stands only in \"seen\"")
     from whatifs import shortab as AB
     out += AB.story_issues(sc, fmt)                                                                                      # JOB 3: a format of scenes
     tr = tells_report(sc)
     if tr["problems"]: out.append("HUMAN VOICE: " + "; ".join(tr["problems"]) + ". Say it as a person would to a friend, in other words; none of these phrases")      # v12 V4b step 1
     return out + FMT.short_kept_issues(sc, fmt, last)
+
+def picture_issues(sc, fmt):
+    """RFT-1 (22 Dec 2026): the scenes whose picture words are longer than their order holds (looks.picture_most, the number the brief told), measured as they are
+    sent, the camera's place behind them (shortab.shot_picture) - for the writer's rounds, never a hold: what is left at the end is cut and logged (looks.buyer). [] = none, or a form whose
+    pictures are not ordered with the man's sentence. A slate's fixed first picture is left out: the code would put it back."""
+    if not (FMT.SHORTS.get(str(fmt)) or {}).get("figure"): return []
+    from whatifs import looks as LK, shortab as AB
+    out = []; beats = AB.beats_of(sc); dress = str((beats[0] if beats else {}).get("clothes") or "")
+    for i, b in enumerate(beats):
+        shot = dict(b, picture=AB.shot_picture(sc, b)); n, most = len(LK.plain(shot["picture"])), LK.picture_most(LK.shows_figure(shot), dress)
+        if n > most and not b.get("slate"): out.append(f"scene {i + 1} has {n} characters of picture and camera place (at most {most} characters)")
+    return out
 
 VIEWS = ("close", "unseen", "eyes")      # PR14 step 3 (owner's item 606): close = an outside camera close on the thing; unseen = inside it or a cutaway; eyes = the viewer's own eyes
 

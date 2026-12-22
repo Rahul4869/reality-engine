@@ -2,7 +2,7 @@
 # The tools list, PART V with its AMENDMENT 1 (his items 624, 629, 632). Read on 11 Dec 2026 on fal's own pages and its model listing
 # (api.fal.ai/v1/models, expand=openapi-3.0, the listing scout.fal_schema reads):
 # - elevenlabs/tts/eleven-v4, "$0.08 per 1000 character", Commercial use: text (at most 5,000 characters; "Supports audio tags such as [whispering]"),
-#   voice (a NAME; default "Rachel"; the names the schema lists are DOC_VOICES), stability (0.5), similarity_boost (0.75), seed, language_code,
+#   voice (one of the names the schema lists, or "an ElevenLabs voice ID": read again 22 Dec 2026), stability (0.5), similarity_boost (0.75), seed, language_code,
 #   output_format (pcm_24000 among them), apply_text_normalization, timestamps (true/false: "character-level timing" in the input, "for each word"
 #   in the output, its items untyped) -> audio.url and timestamps. No previous-text field: a long narration keeps one voice, one seed, one stability.
 # - elevenlabs/tts/eleven-v4-turbo: the same schema (tags and timestamps listed), "$0.04 per 1000 character".
@@ -15,18 +15,28 @@
 from __future__ import annotations
 import difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
-from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, store, set_setting, safe_append, flush_costs
+from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
 SR = 24000
 TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the pinned stand-by ids (the live listing is read first: model_id)
 SFX = "elevenlabs/sound-effects/v3"
 MUSIC = "elevenlabs/music/v2.5"
 TEXT_MAX = 5000                                         # the schema's maxLength of `text`
-DEFAULT_VOICE = "Rachel"                                # the schema's default voice
-DOC_VOICES = ("Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", "River", "Liam", "Charlotte", "Alice", "Matilda", "Will", "Jessica",
-              "Eric", "Chris", "Brian", "Daniel", "Lily", "Bill")      # the voices the v4 schema lists (read 11 Dec 2026); the live schema is read first
-CLOSEST = {"Brian": ("Roger", "George", "Daniel"), "Chris": ("Eric", "Will", "Liam"), "George": ("Daniel", "Brian", "Roger"), "Roger": ("Brian", "George", "Bill"),
-           "Liam": ("Will", "Eric", "Chris"), "Alice": ("Laura", "Sarah", "Matilda"), "Jessica": ("Laura", "Sarah", "Matilda"), "Lily": ("Alice", "Laura", "Sarah")}
+# LASTING VOICES (22 Dec 2026). ElevenLabs' own help page "What are Default voices?" (read that day): every Default voice (George, Brian, Chris, Liam, Alice,
+# Jessica ...) expires on 31 December 2026; its "Infinity" voices "have an infinite notice period". The page's table, whole: the name a cell, a card and a
+# timeline show -> (the id the seller is asked with, the Default voice it follows). Only _voice_id() turns a name into its id, at the request itself.
+LASTING = {"Eldrin": ("6WwXjDDEMyNmFG95zycZ", "George"), "Sawyer": ("8dEUmyPMdDdK91vboYih", "Brian"), "Darian": ("gOupLcAkjEnguROwi4oS", "Roger"),
+           "Finley": ("fnYMz3F5gMEDGMWcH1ex", "Daniel"), "Caleb": ("AaOhDHYJ1XLZk74lXhdE", "Chris"), "Lawrence": ("ktkP7Nsj67dw2zcplQYt", "Liam"),
+           "Eddie": ("l7kNoIfnJKPg7779LI2t", "Eric"), "Warren": ("7QN34D2r3hCNwbOYIeK0", "Will"), "Wyatt": ("FrS6cKLB1wg4WYgPa9GW", "Bill"),
+           "Baxter": ("jSuBIjxMKhqIfb0wCK1F", "Charlie"), "Callum": ("fs2OqxduwXgp9foh2xjK", "Callum"), "Kaelen": ("10NkTYmU7tSz3Kkl3Lex", "Harry"),
+           "Alicia": ("BFd5oBc2DDna33pSi4Gf", "Alice"), "Jade": ("g7LVvkPWALzPxOQbF6OE", "Jessica"), "Elara": ("WQP7cQUF5aAS6Axh5yaa", "Laura"),
+           "Talia": ("OZ0L6eISlOejga3XjDFt", "Sarah"), "Maisie": ("QtY3JBOUKEB5xzrRfOKc", "Matilda"), "Florence": ("22N9cF8z0o7y23njdyaY", "Lily"),
+           "Elowen": ("dvbL7qkNGZY1IqPGZAjM", "River")}
+ENDS = {old: new for new, (_id, old) in LASTING.items() if old != new}      # a Default voice -> the lasting one that follows it
+DEFAULT_VOICE = str(DEFAULTS["SHORT_VOICE_D"][0]).partition("|")[2]      # his pick for the Shorts, named in ONE place (core.py, cell SHORT_VOICE_D); any voice nobody knows falls to it
+DOC_VOICES = tuple(LASTING)                             # the voices known here when fal's live schema cannot be read
+SHORT_PICKS = ("Darian", "Sawyer", "Eldrin")            # his ear, 22 Dec 2026 (item 1057): who speaks a Short, in this order - a refused voice's place is taken by the next one
+CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Florence": "Alicia"}      # a long video's ONE stand-in
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
              "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
@@ -115,11 +125,11 @@ def _schema_input(mid):
     except Exception: return {}
 
 def live_voices(mid):
-    """The voice names the model's live schema lists (its examples and its default), else DOC_VOICES."""
+    """The voice names the model's live schema lists (its examples and its default), else DOC_VOICES itself (the list could not be read)."""
     if "v:" + mid not in _LIVE:
         p = _schema_input(mid).get("voice") or {}
         names = [str(x) for x in (p.get("examples") or [])] + ([str(p["default"])] if p.get("default") else [])
-        _LIVE["v:" + mid] = tuple(dict.fromkeys(names)) or DOC_VOICES + (DEFAULT_VOICE,)
+        _LIVE["v:" + mid] = tuple(dict.fromkeys(names)) or DOC_VOICES
     return _LIVE["v:" + mid]
 
 def turbo_ok():
@@ -128,15 +138,70 @@ def turbo_ok():
     p = _schema_input(model_id("turbo"))
     return "timestamps" in p and "audio tags" in str((p.get("text") or {}).get("description") or "").lower()
 
+def voice_name(v):
+    """The name of a voice as he reads it: a lasting voice's id, or a known name in any case, is its name; any other word stays as it is."""
+    v = str(v or "").strip()
+    return next((n for n in list(LASTING) + list(ENDS) if v.lower() == n.lower() or n in LASTING and v == LASTING[n][0]), v)
+
+def _voice_id(name): return LASTING[name][0] if name in LASTING else name      # what the seller is asked with: a lasting voice by its id, one of fal's own names as it is
+
+def stand_in(out, short=False):
+    """LASTING VOICES: who speaks next once the voices `out` were refused (the first of them is the voice that was asked); '' = nobody is left. A Short:
+    the next of SHORT_PICKS. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
+    if short: return next((v for v in SHORT_PICKS if v not in out), "")
+    return "" if len(out) > 1 else ENDS.get(out[0]) or CLOSEST.get(out[0], DEFAULT_VOICE)
+
+_GONE, _CARD = {}, threading.Lock()
+def spoken(voice):
+    """The voice that speaks when `voice` is asked in this job: itself, or the stand-in that spoke once the seller refused it (one narration, one voice)."""
+    return _GONE.get(voice, voice) if _GONE.get("of") is store() else voice
+
+def _gone(out, alt):
+    if _GONE.get("of") is not store(): _GONE.clear(); _GONE["of"] = store()      # this job's store: never another job's (or another test's), as _slow
+    _GONE.update({v: alt for v in out})
+
 def resolve(name, mid, notes=None):
-    """The voice `name` when the model lists it, else the closest listed voice (CLOSEST, then the schema's default) - a note, never a failure."""
-    live = live_voices(mid); low = {v.lower(): v for v in live}; n = str(name or "").strip()
+    """The voice `name`: a lasting one, or one the model lists; else its stand-in (a Default voice fal no longer lists: the lasting one that follows it) -
+    a note and the card, never a failure."""
+    n = voice_name(name)
+    if spoken(n) != n: return spoken(n)                                # told once a job: never a card, a note and a Sheet read a request
+    live = live_voices(mid); low = {v.lower(): v for v in live}
+    if n in LASTING or live is DOC_VOICES and n in ENDS: return n      # a list that could not be read calls no voice gone: the seller's own answer decides (speak)
     if n.lower() in low: return low[n.lower()]
-    alt = next((low[c.lower()] for c in CLOSEST.get(n, ()) if c.lower() in low), None) or low.get(DEFAULT_VOICE.lower()) or (live[0] if live else DEFAULT_VOICE)
+    alt = stand_in([n])
     msg = f"ElevenLabs voice {n or '(none)'} is not listed for {mid}: the closest, {alt}, speaks"
     log(msg, "WARN")
     if notes is not None: notes.append(msg)
+    if n: _gone([n], alt); voice_card([n], alt, False, listed=False)
     return alt
+
+def voice_card(out, alt, short, episode=None, listed=True):
+    """LASTING VOICES: ONE card for a voice in use that the seller refused or no longer lists - which voice, what the pipeline did, what he can tap
+    (kind voice_gone; one open row a voice). out = the refused voices, the one in use first; alt = who spoke instead, '' = nobody was left. Names
+    only, never an id. Never raises."""
+    voice, also = out[0], " and ".join(out[1:])
+    try:
+        from whatifs import notify as NT
+        whose = "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
+        what = f"ElevenLabs did not take {voice}, the voice of {whose}." if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
+        did = f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
+            + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"
+        tap = ([(f"Keep {alt}", f"VOICE {alt}")] if alt else []) + [(f"Use {v}", f"VOICE {v}") for v in SHORT_PICKS if v != alt and v not in out] if short else []
+        with _CARD:                                                    # the requests of one narration run side by side: the first writes the card, the next find it open
+            return NT.send("voice_gone", f"{what}{why} What was done: {did}. Nothing was paid twice. "
+                           + ("Tap a voice for your Shorts; without a tap nothing else changes." if tap else "Nothing for you to do."), tap or [("Noted", "NOTED")],
+                           episode=episode, tier="now", default=f"{alt} speaks" if alt else "it is tried again", expires_h=24 * 7,
+                           dedupe_key=f"voice_refused|{'short' if short else 'long'}|{voice}" + ("" if alt else "|nobody"))
+    except Exception as e: log(f"the card about the voice {voice} was not written: {scrub(e)[:120]}", "WARN"); return ""
+
+def _voice_answer(row, choice):
+    """His tap on that card: the Shorts speak in the voice he named from the next one on (cell SHORT_VOICE_D, its voice kind kept)."""
+    from whatifs import looks as LK
+    p = str(choice).split(None, 1); v = voice_name(p[1]) if len(p) == 2 and p[0].upper() == "VOICE" else ""
+    if v not in LASTING and v not in ENDS: return "noted"
+    kind = LK.voice_pick()[0]
+    set_setting("SHORT_VOICE_D", f"{kind if (LK.VOICE_KINDS.get(kind) or ('',))[0] == 'eleven' else 'voice_el_v4'}|{v}")
+    return f"done: {v} speaks your Shorts from the next one on"
 
 # ---------------------------------------------------------------- the voices of a narration
 def short_voice():
@@ -511,22 +576,23 @@ def _cache_put(key, a, words):
 
 def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
-    tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is asked once more in the closest listed voice; a Cost_Log row (provider
-    fal) for every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept).
-    only=True (a Short, item 874): this voice or none - a listing that does not name it is not believed, and its refusal is a failure."""
+    tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is no try: the next one is asked (stand_in: a long video's ONE stand-in, a
+    Short's next of the three) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
+    every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept). only=True (a Short,
+    item 874): its own voice - a listing that does not name it is not believed, and no failure but a refusal gives it to another voice."""
     from whatifs.media import FalUnsettled
-    if not only: voice = resolve(voice, mid, notes)
+    voice = spoken(voice_name(voice) if only else resolve(voice, mid, notes))
     stab = S("ELEVEN_STABILITY", float)
-    hit = _cache_get(_cache_key(episode, mid, voice, text, stab, seed))
+    hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
     if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
     usd = len(text) / 1000.0 * usd_1k(mid)
     ok, why = purse.door(usd) if purse is not None else door(usd, "voice")
     if not ok: raise (ElevenFailed if purse is not None and (purse.stop.is_set() or purse.sent >= purse.cap or _slow()) else ElevenRefused)(why)
-    args = {"text": text, "voice": voice, "stability": stab, "seed": int(seed) % 4294967295, "output_format": "pcm_24000", "timestamps": True}
-    last, tried_voice = None, False
-    for a in range(max(1, S("ELEVEN_MAX_RETRIES", int))):
+    args = {"text": text, "voice": _voice_id(voice), "stability": stab, "seed": int(seed) % 4294967295, "output_format": "pcm_24000", "timestamps": True}
+    last, out, named, a, most = None, [], False, 0, max(1, S("ELEVEN_MAX_RETRIES", int))      # out = the refused voices, the first one asked first
+    while a < most:
         if purse is not None:
-            if a and purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
+            if (a or out) and purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
             if purse.sent >= purse.cap: raise ElevenFailed(f"the narration reached its bound of {purse.cap} ElevenLabs requests")
             purse.sending()
         try: j = _call(mid, args)
@@ -534,17 +600,20 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
-            if re.search(r"\b(400|404|422)\b", s) and re.search(r"voice", s, re.I) and not tried_voice and not only:
-                alt = next((c for c in CLOSEST.get(voice, ()) if c in live_voices(mid) and c != voice), DEFAULT_VOICE)
-                msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; log(msg, "WARN", episode); tried_voice = True; args["voice"] = voice = alt
+            named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice asks the next one too: refused requests are free, and if it speaks the same words the voice was the reason
+            if named and re.search(r"\b(400|401|403|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s):
+                out.append(voice); alt = stand_in(out, only)
+                if not alt: break
+                msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; voice = alt; args["voice"] = _voice_id(voice); log(msg, "WARN", episode)
                 if notes is not None: notes.append(msg)
-                hit = _cache_get(_cache_key(episode, mid, voice, text, stab, seed))
-                if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
+                hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
+                if hit is not None: _gone(out, voice); voice_card(out, voice, only, episode); return hit[0], [tuple(x) for x in hit[1]], True
                 continue
             if re.search(r"\b(400|401|403|404|422)\b", s): break             # a refused request: the same request cannot do better
-            log(f"ElevenLabs voice request failed (try {a + 1}): {scrub(e)[:200]}", "WARN", episode); continue
+            a += 1; log(f"ElevenLabs voice request failed (try {a}): {scrub(e)[:200]}", "WARN", episode); continue
         cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="characters")
         if purse is not None: purse.add(usd)
+        if out: _gone(out, voice); voice_card(out, voice, only, episode)
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
         words = word_list((j or {}).get("timestamps"))
@@ -556,7 +625,8 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             except Exception as e:
                 if f: raise ElevenFailed(f"ElevenLabs on fal: the audio could not be read ({scrub(e)[:160]})")
                 log(f"the ElevenLabs audio could not be read ({scrub(e)[:160]}): fetched again", "WARN", episode)
-        _cache_put(_cache_key(episode, mid, voice, text, stab, seed), audio, words); return audio, words, False
+        _cache_put(_cache_key(episode, mid, _voice_id(voice), text, stab, seed), audio, words); return audio, words, False
+    if named and out and not stand_in(out, only): voice_card(out, "", only, episode)      # the last one was refused too
     raise ElevenFailed(f"ElevenLabs on fal failed: {scrub(last)[:300]}")
 
 # ---------------------------------------------------------------- the backend voice.narrate drives
@@ -564,8 +634,8 @@ class ElevenBackend:
     """narrate() calls prime(units) once (every paid request happens there), then take(i, unit) a line - the same road as tts_gemini.GeminiBackend."""
     engine = "eleven"
     def __init__(self, voices, episode=None, take=False, model=None):
-        self.spk = {str(k).upper(): v for k, v in (voices or {}).items() if v}; self.ep = episode; self.one_take = bool(take)
-        self.short = str(episode or "").endswith("|short")                  # item 874: a Short is spoken by its own voice or not at all (never the closest listed one)
+        self.spk = {str(k).upper(): voice_name(v) for k, v in (voices or {}).items() if v}; self.ep = episode; self.one_take = bool(take)
+        self.short = str(episode or "").endswith("|short")                  # item 874: a Short is spoken by its own voice; only when the seller refuses that voice, by the next of the three (SHORT_PICKS)
         if not self.spk: raise ElevenFailed("no ElevenLabs voice for any speaker")
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
@@ -624,6 +694,7 @@ class ElevenBackend:
         except BaseException:
             self.purse.stop.set(); ex.shutdown(wait=True, cancel_futures=True); raise
         ex.shutdown(wait=True)
+        self.spk = {k: spoken(v) for k, v in self.spk.items()}      # LASTING VOICES: the timeline names who really spoke
         missing = [i for i in range(len(units)) if i not in self.parts]
         if missing: raise ElevenFailed(f"{len(missing)} line(s) without audio")
     def take(self, i, unit):
@@ -910,6 +981,7 @@ def _budget_answer(row, choice):
 def register():
     from whatifs import notify as NT
     for kind in ("voice_budget", "budget", "money_stop"): NT.register(kind, on_answer=_budget_answer)      # the tools join part B: one tap, three cards (h2's line, W5)
+    NT.register("voice_gone", on_answer=_voice_answer)
 
 # ---------------------------------------------------------------- the doctor's one row, the dashboard's line
 def doctor():

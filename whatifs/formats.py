@@ -448,17 +448,18 @@ SHORT_BRIEF = {
           "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
           "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
           "put the field on no other scene; the second one in the last quarter of the scenes; (3) ending - ONE scene, the last, "
-          "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels (the hook "
-          "may say one)."),
+          "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels."),
 }
-SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
-                  "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
-                  "him as 'the man' and say what he does and where he stands; never describe his face, his hair or his clothes (the pictures take them from his "
-                  "own sheet), and never put a second person beside him. A scene whose picture has NO person in it - the thing itself, close and bright, a cutaway "
-                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.\n"
-                  "MOVE. Each picture becomes a moving clip while the camera holds still. Give every scene a \"move\": who or what in ITS picture does what, one "
-                  "clause of at most 12 words, ONE physical motion that is seen within half a second (the updraft jerks the man upward; water creeps over his "
-                  "eye) - never a camera move, never a second action.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
+SHORT_SCENES_D = ("PICTURES. One picture a SCENE: the one moment its sentence tells, in the viewer's own world (a phone screen in daylight shows it plainly), never the "
+                  "same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in, never with a second person beside him. "
+                  "Write him as 'the man'. In every picture of him say where he is, what his BODY does and what his FACE shows, both answering that scene's sentence "
+                  "(falling, arms flung out, shocked open mouth): afraid or straining in a danger and never calm in it, amazed at a wonder, relieved only once he is safe. "
+                  "His looks - features, hair, build, clothes - come from his own sheet: never describe them. A scene whose picture has NO person in it - the thing "
+                  "itself, close and bright, a cutaway or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a "
+                  "picture, no courtroom. Where the camera stands goes in \"seen\", in a few words (from slightly below; close at his side), never in the picture's own words.\n"
+                  "MOVE. Each picture is the first frame of a moving clip; the camera holds still. Give every scene a \"move\": the action of ITS picture going on - who or "
+                  "what in it does what, one clause of at most 12 words, ONE physical motion seen within half a second (picture: the man flung upward under his "
+                  "parachute; move: the updraft jerks the man higher) - never a camera move, never a second action, never one the picture has not begun.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D). RFT-1 (22 Dec 2026): his body and face are ordered - five first pictures of a calm man were bought because no word named them
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -913,7 +914,7 @@ def slate_text(fixed):
     out = ["\nFIXED BY THE CODE (the launch slate: judged before this Short; keep these WORD FOR WORD, the code puts them back where yours differ):"]
     if f.get("title"): out.append(f'- the title: "{f["title"]}"')
     if f.get("first_sentence"): out.append(f'- scene 1\'s sentence, the whole of it: "{f["first_sentence"]}" (a later rewrite may only shorten it, never change what happens)')
-    if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}" - its "move" is of something THAT picture shows')
+    if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}" - it takes no "seen", and its "move" is of something THAT picture shows')
     if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
     if f.get("clothes"): out.append(f"- his clothes in EVERY scene of this Short: {f['clothes']}, never his usual ones (the code puts them into every picture of him; you write him as 'the man')")
     if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
@@ -949,9 +950,15 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
+            from whatifs import looks as LK
+            from whatifs.org.shortseat import LABEL_NUMBER, hook_syllables
+            house = house.replace(f"(about {hw} words at the guide's pace)", f"(at most {hook_syllables()} syllables at the guide's pace: short words)")      # RFT-1: seconds are syllables; the words' limit stands before it
+            house = house.replace("it puts 'you' or 'your' on the screen in the first second (among its first four words)", "it has 'you' or 'your' in it")      # his item 1055, the desk's ruling a (22 Dec 2026): no count shows that its place wins, 14 of 22 top Shorts have it anywhere
+            n = S("SHORT_NUMBERS_MAX", int); house = house.replace(f"at most {n} spoken number in the whole Short", f"at most {n} spoken number in the whole Short ({LABEL_NUMBER})")      # ruling d (22 Dec 2026): said and shown are one number
+            most = LK.picture_most(clothes=(fixed or {}).get("clothes") or "")      # RFT-1: the room of a picture's words, told where they are written
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
-                 .replace('"picture": "what the scene shows"', '"picture": "what the scene shows", "move": "who or what in that picture does what: one motion"')
+                 .replace('"picture": "what the scene shows"', f'"picture": "<= {most} characters with its seen, about {most // 7} words: what the scene shows; with the man in it, what his body does and his face shows", "seen": "where the camera stands, a few words", "move": "that action going on: one motion"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)

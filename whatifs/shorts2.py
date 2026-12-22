@@ -116,6 +116,10 @@ def _note_open(ep, pl):
     record to read our own numbers from, never a gate."""
     if (pl or {}).get("open"): _STEPS_SEEN.setdefault(str(ep), {})["open"] = dict(pl["open"])
 
+def _note_missed(ep, missed):
+    """Rulings b and c (22 Dec 2026): what a form-D Short missed and was not held for (shortseat.notes) - on its row (column steps, key "missed")."""
+    if missed: _STEPS_SEEN.setdefault(str(ep), {})["missed"] = list(missed)
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -521,7 +525,7 @@ def _owner_topic(made, dropped):
 # (the money door, the look-alike guards, the stills look, the film judge, the topic gate at the voice) treat a slate Short like any other.
 SLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "launch_slate.json")
 SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_to")      # the fixed fields a row carries to the writer ("count_*" may be "")
-SLATE_MORE = ("facts", "clothes")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones)
+SLATE_MORE = ("facts", "clothes", "seen")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones); RFT-1: the words of its first picture that say where the camera stands (';' between two), left out of a further picture of that scene
 SLATE_FILE = ("kept_picture", "kept_sha256")      # ... and its first picture as he approved it: a file of SLATE_PICTURES and that file's sha256 (slate_picture)
 SLATE_PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slate")
 SLATE_TRIES = 2              # a row whose Short was held or failed this many times is passed over (one log line), never blocking the rows behind it
@@ -729,7 +733,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
     try:
         out = M.ask(M.challenger_role(), 'You write ONE new first sentence for the Short below: a different angle that makes a scrolling viewer stop. Do not change the idea. Return JSON only: {"line": "<one sentence>"}',
-                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
+                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines) + SEAT.hook_ask(fmt), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
         new = str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
         if not new or new == lines[0]: return sc
         win, info = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")
@@ -737,7 +741,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     took = False
     if win == 1:
         ch = dict(sc); ch["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; ch["beats"][0]["line"] = new
-        was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
+        was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF", "THE PICTURES"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
         if not [i for i in FMT.rota_free(SEAT.script_issues(ch, fmt, hist)) if i not in was]: sc, took = ch, True      # the desk, 22 Dec: a stronger line is never refused for its kind of opening alone
     try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
     except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
@@ -989,7 +993,7 @@ def _slate_free(issues, pin):
     mark). The short gate still judges the voiced first sentence (short_open; the opening retry may shorten it)."""
     return [i for i in issues if not str(i).startswith("THE HOOK:")] if pin else issues
 
-SLATE_MARK = ("slate", "clothes")      # the code's own fields on a slate Short's first beat
+SLATE_MARK = ("slate", "clothes", "seen")      # the code's own fields on a slate Short's first beat
 
 def _pin_slate(sc, pin, ep, where):
     """JOB 57: put a slate topic's fixed texts into script `sc` where the writer's differ (free: no call is made) and log what was put back; the
@@ -1000,6 +1004,7 @@ def _pin_slate(sc, pin, ep, where):
     if not pin or not isinstance(beats, list) or not beats or not all(isinstance(b, dict) for b in beats): return []
     put = []; beats[0]["slate"] = pin.get("slate_id") or "slate"
     if pin.get("clothes"): beats[0]["clothes"] = pin["clothes"]
+    beats[0]["seen"] = str(pin.get("seen") or "")      # RFT-1: never the writer's - the judged picture says where its camera stands, or needs no word of it
     def to(d, k, v, name):
         if v and str(d.get(k) or "").strip() != v: d[k] = v; put.append(name)
     to(sc, "title", pin.get("title"), "title")
@@ -1082,12 +1087,12 @@ def _slate_why(was, line):
     return " and ".join(why)
 
 def _moves_kept(old, out):
-    """CLIP WORDS (22 Dec 2026): a rewrite that leaves out a beat's "move" keeps the one its picture had - by the picture, never by the scene's number:
-    a move belongs to its picture, and a picture written anew without one has none."""
+    """CLIP WORDS (22 Dec 2026): a rewrite that leaves out a beat's "move" (RFT-1: or its "seen") keeps the one its picture had - by the picture, never by the
+    scene's number: a move belongs to its picture, and a picture written anew without one has none."""
     pic = lambda b: " ".join(str(b.get("picture") or "").split()); beats = out.get("beats")
-    had = {pic(b): b["move"] for b in old.get("beats") or [] if isinstance(b, dict) and b.get("move")}
+    had = {pic(b): {k: b[k] for k in ("move", "seen") if b.get(k)} for b in old.get("beats") or [] if isinstance(b, dict) and (b.get("move") or b.get("seen"))}
     if not had or not isinstance(beats, list): return out
-    return dict(out, beats=[dict(b, move=had[pic(b)]) if isinstance(b, dict) and not b.get("move") and pic(b) in had else b for b in beats])
+    return dict(out, beats=[dict(b, **{k: v for k, v in had.get(pic(b), {}).items() if not b.get(k)}) if isinstance(b, dict) else b for b in beats])
 
 def _slate_kept(old, out):
     """The desk, 22 Dec: a slate Short's judged words outlive EVERY rewrite (the free mend, the gate mend and the ear rewrite come after _pin_slate): its
@@ -1127,7 +1132,7 @@ def opt_gates(draft):
     mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
     last = [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine]      # THIRD PR T5 (WS5): the last ten of its own format too, as production
     told = FMT.variety_issues(draft, draft["_fmt"], last)                             # the desk's writing ruling, 22 Dec (fault 1c): advice for a writer's round (NO STAKE, SAME ...) is no gate - one name here refuses the whole rule text (learning._opt_duel)
-    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], last) if i not in told]
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], last) if i not in told and not str(i).startswith("THE PICTURES:")]      # RFT-1: nor is a picture's length (cut and logged, never held)
 
 def opt_judge(a, b, ep):
     """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""
@@ -1972,6 +1977,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    if ep in _TRIAL: _trial_clips(ep, pl, shots, kept)            # his item 1057: counted before the first clip is paid, so that the film is judged inside his Rs 594
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -2013,6 +2019,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     from whatifs import motion as MOT, sound as SD, clipsound as CS
     if pl.get("scenes"): pl["stems"] = AB.stem_paths(os.path.join(wd, "mix.wav"))      # SOUND S2: the mix's stems, named in the plan for check short_bed (every clip sound is laid)
     cs_ = CS.short_pieces(shots, clips, pl, tl.get("units") or [], wd, ep) if CS.on() else []      # TOOLS S1: each paid clip's own sound (none = today's sound, call for call)
+    if ep in _TRIAL: __import__("whatifs.governor", fromlist=["x"]).trial_clips_paid()      # his item 1057: a repair after this is an order like any other
     kp_ = {"keep": CS.keep(max(2, int(float(total) * CS.SR)), CS.SR, cs_)} if cs_ else {}; cl_ = {"clips": cs_} if cs_ else {}
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
         bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"), **kp_)      # COMPANY C5: the moment's sounds the plan chose
@@ -2035,6 +2042,21 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
             "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
+
+def _trial_clips(ep, pl, shots, kept=()):
+    """THE TRIAL SHORT (his item 1057): are all its clips and the looks at its finished film inside Rs 594? What is not is taken from the END of the film:
+    those shots are moved by code as stills (as T7's are), said in the log with their number. The opening's clips are never given up: when they do not
+    fit, the Short is held here, before a clip is paid."""
+    from whatifs import costguard as CG, governor as G
+    all_ = [s for s in shots if s.get("type") == "kling" and s.get("src") not in ("loop", "same")]; buys = [s for s in all_ if s["i"] not in (kept or ())]
+    if not buys: return
+    by = {x["key"]: float(x["inr"]) for x in CG.lines("short", fmt=pl["format"], shots=shots, seconds=pl.get("seconds"))}
+    n = G.trial_clips(len(buys), by.get("hero_clips", 0.0) / len(all_), by.get("clip_sound", 0.0)); out = buys[n:]
+    if not out: return
+    if float(out[0]["start"]) < S("SHORT_OPEN_S", float) - 1e-6:
+        raise PictureHeld(f"the trial's Rs {G.TRIAL_MOST_INR:.0f} do not hold the clips of its opening and the looks at its finished film: held before its clips were bought, none paid")
+    for s in out: s["type"] = "still"
+    log(f"Short {ep}: {len(out)} of its {len(buys)} clips do not fit the trial's Rs {G.TRIAL_MOST_INR:.0f} beside the looks at the finished film: its last shots are moved by code", "WARN", ep)
 
 def _first_light(img):
     """Frame 1's picture measured as the finished file will show it (SEAT.light_of): THE ONE PR D1 (review 20D 1) - with SHORT_GRADE_ON every Short
@@ -2146,6 +2168,19 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
 OPEN_RETRY_TRIES = 3                 # LIVE_AUDIT M1 (desk order 10 Dec): a hook still late after a rewrite gets up to 3 rewrites before the hold; the limit itself is unchanged
 
 SLATE_SHORTER = "This sentence was judged as it stands: keep every word that carries the meaning (every noun, verb, number and warning, in the same form or its singular or plural) and drop only small words around them.\n"
+
+def _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist):
+    """His item 1055, the desk's ruling b (22 Dec 2026), form D: the rewrites are over - made, or refused by the money or the clock - and the late END of the first
+    sentence is all that still holds the Short. When it ends by shortseat.HOOK_LATE_S the short gate is asked once more, told so: every check again, and
+    short_open passes with the miss in its own text. Later, or held for anything else: held as before. Nothing is paid. Returns the gate's word."""
+    units = (v.get("timeline") or {}).get("units") or []
+    if g["ok"] or [f for f, _ in g["failed"]] != ["short_open"] or not SEAT.late_goes_on(SEAT.open_report(sc, units, pl), fmt): return g
+    from whatifs import contract as CON
+    from whatifs.org import runner as ORG, wraps as WR
+    ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": units, "plan": pl, "last": hist, "open_tried": True}}
+    g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    log(f"Short {ep}: its rewrites are over and {'; '.join(SEAT.notes(sc, fmt, units, pl)[:1])}: it goes on with the miss on its row (by {SEAT.HOOK_LATE_S:g} s it is not held)", "WARN", ep)
+    return g
 
 def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=None):
     """One rewrite of the opening line (try i of OPEN_RETRY_TRIES) and the whole road again; None = not tried (the money door, no new line, a fault).
@@ -2389,6 +2424,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
             if sc.get("day"): sc2["day"] = sc["day"]
             if sc.get("title_form"): sc2["title_form"] = sc["title_form"]      # UPDATE 1 U7
             v2, pl2, g2 = _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, "voice_ear")      # QC MEND 15 Dec: the one road of a rewritten Short (its lines moved, unchanged)
+            g2 = _late_goes_on(sc2, v2, pl2, g2, ep, fmt, arch, hist)      # ruling b: no rewrite of its opening follows this one
     except NewVoiceOnce as e: e.script = sc2; e.fallback = sc; raise      # T6 (F8): the version that failed the ear never goes on to its pictures - the Short waits for its voice on the rewrite; JOB 26 D2: the passing first version goes with it
     except Exception as e:
         log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
@@ -2416,6 +2452,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
+    try: from whatifs import manage as MG; MG.voice_upgrade(store())              # LASTING VOICES: the voice cells move here too, for the same reason
+    except Exception as e: log(f"the voices' move skipped: {scrub(e)[:120]}", "WARN")
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
@@ -2468,7 +2506,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {})}      # JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
-    if rehearse: _TRIAL.add(ep)
+    if rehearse:
+        _TRIAL.add(ep); left = G.trial_starts()                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's
+        if left <= 0: log("Shorts: the trial's Rs 594 are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=_voice_tries(wait) + 1)      # its next try
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
@@ -2501,16 +2541,19 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             _ROAD_S[ep] = time.monotonic() - t_road
             g_first, sc_first = g["ok"], sc                          # STAGE 1B J8: the short gate's first word, and the script it was given
             fb_ = json.loads(wait["draft"]).get("fallback") if wait else None
+            if fb_: g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)      # ruling b: the ear's rewrite, as in _ear
             if fb_ and not g["ok"]:                                  # JOB 26 D2: the ear's rule - a rewrite the gate holds = the passing first version is made (voiced again here)
                 log(f"Short {ep}: its ear rewrite was held by the short gate ({', '.join(f for f, _ in g['failed'])}) - the passing first version is voiced again and made", "WARN", ep)
                 sc = fb_; v, pl, g = _road_again(sc, ep, fmt, arch, hist, wd, topic, False, "voice_first")
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
+            g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)     # ruling b (22 Dec 2026): the rewrites are over - a late end alone no longer stops a form-D Short
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
             _note_open(ep, pl)                               # P1: the opening as planned, on the Short's row
+            _note_missed(ep, SEAT.notes(sc, fmt, v["timeline"].get("units") or [], pl))      # rulings b and c: a miss that holds nothing is written down
             from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11

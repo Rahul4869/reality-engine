@@ -26,7 +26,7 @@ def door(kind):
     month's cap for a kind Google sells."""
     from whatifs import governor as G
     if SK.KINDS[kind]["provider"] == "fal": return (True, "") if G.fal_allowed() else (False, "fal credit exhausted")
-    return (False, "monthly budget cap reached; no new paid model calls will be started") if G.monthly_cap_reached() else (True, "")
+    return (False, "monthly budget cap reached; no new paid model calls will be started") if G.monthly_cap_reached() or G.makers_shut() else (True, "")
 
 def _pair(p):
     """A picture file as the seller takes it: (bytes, 'image/png' or 'image/jpeg'); any other picture is sent as a PNG."""
