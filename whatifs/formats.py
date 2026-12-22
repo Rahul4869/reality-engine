@@ -824,9 +824,23 @@ def title_text(key, form=""):
     if form == "statement" and key in TITLE_STATEMENT: b = b.replace(*TITLE_STATEMENT[key])
     return b
 
-def short_brief(key, hook="", avoid=(), title="", outcome=""):
+SLATE_FORMS = ("D",)         # JOB 57: the forms whose brief takes a launch slate row's fixed lines (shorts2._slate_topic waits for one of them)
+
+def slate_text(fixed):
+    """JOB 57: the brief's lines for a launch slate topic (`fixed`: shorts2.slate_fixed) - the texts the code keeps word for word; "" for none."""
+    f = {k: str(v or "").strip() for k, v in (fixed or {}).items()}
+    if not any(f.values()): return ""
+    out = ["\nFIXED BY THE CODE (the launch slate: judged before this Short; keep these WORD FOR WORD, the code puts them back where yours differ):"]
+    if f.get("title"): out.append(f'- the title: "{f["title"]}"')
+    if f.get("first_sentence"): out.append(f'- scene 1\'s sentence, the whole of it: "{f["first_sentence"]}" (a later rewrite may only shorten it, never change what happens)')
+    if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}"')
+    if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
+    return "\n".join(out + ["Write every other scene around them: what follows and the surprises are yours, and the ending scene shows the end scene 1's sentence names."])
+
+def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
-    picked, the openers of the last Shorts to stay away from, and the JSON shape."""
+    picked, the openers of the last Shorts to stay away from, and the JSON shape. JOB 57: `fixed` (a launch slate topic's texts, form D only) replaces
+    the hook archetype, the openers to stay away from and the outcome with the slate's fixed lines (its first sentence says how it ends)."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
     from whatifs.org.shortseat import _wps, hook_words
@@ -843,6 +857,10 @@ def short_brief(key, hook="", avoid=(), title="", outcome=""):
             if [a for a in avoid if a] else "")
     if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. The first sentence says this ending and the ending scene shows it."      # JOB 38 (G3)
     if SHORTS[key].get("vary"): arch += _turn_brief(past_turns())      # DESK B3+: the stake and the count the last Shorts leave free
+    pin = slate_text(fixed) if key in SLATE_FORMS else ""
+    if pin:                                                                 # JOB 57: the first sentence is the slate's - no archetype, no openers to avoid, its own ending
+        arch = re.sub(r"\n(?:HOOK ARCHETYPE \(for the first sentence\)|OUTCOME \(the code picked it; keep it\)):[^\n]*", "", arch) + pin      # its first sentence already says how it ends
+        away = ""
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)

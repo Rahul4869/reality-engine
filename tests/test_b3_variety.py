@@ -146,7 +146,7 @@ def test_turns_is_written_and_carried_on_a_second_try():
     rec = {}; SHH.before_spend(s, "D", "SV1", [], rec, {"turns": ""}); assert rec["turns"] == "stake=home;count=minutes"
     rec = {}; SHH.before_spend(s, "A", "SV1", [], rec); assert "turns" not in rec
     rec = {}; assert SHH.before_spend("no script", "D", "SV1", [], rec) == "no script" and rec == {}                                # never raises
-    assert core.TABS["Specials"][-1] == "turns" and core.TABS["Specials"][-2] == "steps"
+    assert core.TABS["Specials"][-2] == "turns" and core.TABS["Specials"][-3] == "steps"      # JOB 57 (pin moved BY DESIGN, was [-1] and [-2]): + slate at the end, after turns
 
 
 # ------------------------------------------------------------------ the picks turn
