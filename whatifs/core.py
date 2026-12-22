@@ -114,6 +114,7 @@ TABS = {
  "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated", "wait"],                # v11 (K158); JOB 38 (G2): + wait (the mark a Short waits on YouTube Analytics for) AT THE END
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
+ "Free_Motion":     ["run", "month", "ts", "ep", "state", "asked", "used", "usd_most", "usd", "freed_inr", "why", "closed"],   # FREE MOTION (22 Dec 2026): one row a run of the open model on Modal's free credit - written at its MOST before a machine starts, set to the count when it was closed
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
  "Video_Features":  ["ts", "video_key", "yt_id", "format", "hook", "title", "topic", "length", "lead", "origin", "arm", "holdout", "title_text", "drives"],   # v11 (K155); v12 V4b step 7: + drives (the psyche tags, JSON) AT THE END
  "Technique_Evidence": ["technique_id", "format", "family", "level", "alpha", "beta", "trials", "successes", "n_videos", "p_beats_baseline", "effect_pp",
@@ -1512,6 +1513,11 @@ DEFAULTS = {
  "SHORT_REPEAT_MAX_PCT": ("8", "PR14: the most of a Short, in percent of its length, that replays a picture already shown - the loop included (check short_sights; SH202612070132: 31%)"),
  "SHORT_LOOP_S": ("1.5", "PR14: the longest the loop of a Short (the first clip played backwards to its first frame) may last"),
  "SHORT_CLIP_S_MAX": ("25", "PR14: the hero clip seconds one Short buys under SHORT_SIGHTS_ON (the clips are on the first sight and spread between; today's level: SH202612070132 bought 24 s, the S1 estimate counted 28)"),
+ "FREE_MOTION_ON": ("FALSE", "FREE MOTION (22 Dec 2026): TRUE = a form-D Short's moving clips are asked of the open model on Modal's monthly free credit, all in one start of one machine, and every shot it does not bring home is bought from today's maker as before (whatifs/freemotion.py). It works only when FREE_MOTION_PROOF says pass and the two keys are on GitHub; FALSE = as before, nothing of it runs"),
+ "FREE_MOTION_USD_MONTH": ("18", "FREE MOTION: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion before and after each run; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from today's maker"),
+ "FREE_MOTION_SHARP_S": ("0", "FREE MOTION: the first seconds of a Short whose free clips are made at 720 x 1280 instead of 480 x 832 (0 = none, the size the owner approved; 9 makes January about USD 20.6 at 23 Shorts, above the stop of 18)"),
+ "FREE_MOTION_PROOF": ("", "FREE MOTION: written by the proof started by hand (.github/workflows/free_motion.yml): its time, pass or fail, the US dollars counted; never by hand"),
+ "FREE_MOTION_NOTE": ("", "FREE MOTION: its own trouble of this month (the day and the reason; 'over' once clips came home again), for the one line on the Videos card; written by the code"),
  "SHORT_MOTION_ON": ("TRUE", "P1 (22 Dec 2026): TRUE = every shot of a form-D Short that starts before SHORT_OPEN_S is a bought moving clip, and while form D alone is planned the clips after it follow an equal share of what the month's money still holds (governor.motion_clips); FALSE = as before (SHORT_CLIP_S_MAX seconds, the first scene's clip and the rest spread)"),
  "SHORT_OPEN_S": ("9", "P1: the opening of a form-D Short in seconds - every shot that starts before it is a bought moving clip, always"),
  "SHORT_OPEN_FLOOR": ("3", "P1: the fewest moving clips a form-D Short is planned and priced with; a month whose money does not pay them makes no Short (it is carried), never a Short with fewer"),
@@ -2026,7 +2032,7 @@ _logbuf, _lock = [], threading.Lock()
 JOB = {"name": "job", "episode": ""}
 _SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
                 "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "OWNER_EMAIL", "GH_MERGE_TOKEN", "GH_TOKEN", "WA_RELAY_KEY",
-                "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "AA_API_KEY", "CC_OAUTH_TOKEN")      # AF-L7b (M6): every key the workflows hold
+                "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "AA_API_KEY", "CC_OAUTH_TOKEN", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")      # AF-L7b (M6): every key the workflows hold
 def scrub(text):
     """Never let a key reach a log, the Sheet, an email or an error file."""
     s = str(text)

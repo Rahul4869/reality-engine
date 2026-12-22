@@ -1855,6 +1855,18 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
         if v is not None: log(head + ("they pass as one set" if v["ok"] else f"still a no on {words(v)}"), "INFO", ep)
     return n, new
 
+def _free_clips(shots, own, unread, ep, wd):
+    """FREE MOTION (22 Dec 2026): {shot index: clip file} from the open model on Modal's free credit (freemotion.clips) for the shots whose clip is due -
+    each on its own judged picture, with the words today's maker would get. {} with FREE_MOTION_ON off, and for whatever goes wrong there."""
+    try:
+        from whatifs import freemotion as FM, looks as LK, samplekinds as SK, sellers as SL
+        if not FM.on(): return {}
+        due = [s for s in shots if s["i"] in own and s.get("type") != "still" and s["i"] not in unread]
+        def words_(s): p = _clip_shot(shots, s); return _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))      # JOB 58: the words the clips pass below would buy with (BATCH 2: a neighbour's that stands in)
+        return FM.clips(ep, [{"i": s["i"], "img": own[s["i"]]["img"], "text": LK._cut(LK.plain(words_(s)), SK.TEXT_MOST), "start": float(s["start"]), "secs": LK.clip_s(),
+                              "seed": SL._seed(f"{ep}|{s['i']}|clip") % 2 ** 31} for s in due], wd)
+    except Exception as e: log(f"free motion: {type(e).__name__}: today's maker", "WARN", ep); return {}
+
 def make(sc, v, pl, ep, wd, brk=False, redo=None):
     """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
     loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
@@ -1922,6 +1934,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    free = _free_clips(shots, own, (eye or {}).get("unread", ()), ep, wd) if sheet and redo is None else {}      # FREE MOTION (22 Dec 2026): the clips the open model makes for nothing, all in one call; a shot that is not in it is bought below as before
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -1938,7 +1951,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
                 p = _clip_shot(shots, s); mo = _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))
-                if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
+                if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip", **({"free": free[s["i"]]} if s["i"] in free else {}))      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
                 paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)

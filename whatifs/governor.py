@@ -423,11 +423,13 @@ def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total
     the cap + Rs 100): production stops BUDGET_MAINT_RESERVE_INR below the cap; the last part is for maintenance jobs and an in-flight overshoot only."""
     from whatifs.org import floor as FLR                                                                              # imported here: floor imports governor
+    from whatifs import freemotion as FM
     return (remaining_inr() - (max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr()) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money; item 630 (AMENDMENT 1): a build paid from the maintenance part leaves production's room as it was
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
             - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
             - _push_winner_left()                                                                                          # ROLES B5 (item 639): nor the push's winner part
+            - FM.freed_inr()                                                                                             # FREE MOTION (22 Dec 2026): what its clips did not cost this month stays unspent until a ruling says what it is for
             - FLR.pilot_left_inr())                                                                                        # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
 
 def episodes_left_this_month(now=None):
