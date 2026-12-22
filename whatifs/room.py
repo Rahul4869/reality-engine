@@ -439,12 +439,14 @@ def _run_room(draw, episode):
         INS.roi_note(episode, "objections", notes=len(tr["objections"]), accepted=len(tr["objections"]))      # v9.1 role ROI: all objections reach the bible
         log(f"table read: {len(tr['objections'])} objection(s) raised", episode=episode)
     _mark(d, "memos + table read")
-    bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections, cta=P.bible_asks(FMT.asks())), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible"),
-                "Write the bible.", episode=episode, fake_key="bible")
+    bsys = FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections, cta=P.bible_asks(FMT.asks())), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible")
+    from whatifs import turnmap as TM                        # C1a (desk, 22 Dec): one turn of a PERSON in the middle, chapters named for scenes - asked again once, then settled by code
+    bible = TM.plan(ask("bible", bsys, "Write the bible.", episode=episode, fake_key="bible"), lambda fix: ask("bible", bsys, fix, episode=episode, fake_key="bible"))
     wmin, wmax = int(d["words"] * 0.93), int(d["words"] * 1.07)
     wbrief = P.fill(P.WRITER, words=d["words"], wmin=wmin, wmax=wmax, story=stg["story"], storydef=FMT.story_def(defs.get(stg["story"], "")),
                     hook=stg["hook"], hookdef=defs.get(stg["hook"], ""), hooksec=d["hook_sec"], humour=stg["humour"], voice=stg["voice"], bible=_j(FMT.asks_only(bible), 9000),
                     banter="none (one voice)" if FE.one_voice() else (defs.get(stg.get("banter") or "", "") or "natural"), budget=budget_brief(d), asks=FMT.asks_brief())      # v12 V2b: F3 has one voice
+    wbrief = GR.insert_before_json(wbrief, TM.writer_brief(bible, d["words"]))      # C1a: which beat is the turn, whose, and between which words it begins
     from whatifs import enforce as EN                        # v11.1 (K166): the markers rule + the channel's own evidence, in every brief
     wbrief = GR.insert_before_json(wbrief, EN.writer_rules("long"))
     d["brain_block"] = EN.brain_block("long")
@@ -563,7 +565,7 @@ def _run_room(draw, episode):
     if short_line: script = _short_line_first(script, short_line)
     reserve = HOOKS.reserve_s({"line": short_line, "short": spine.get("ladder")} if short_line and S("OPENING_HOOK_ON", bool) else None)      # U1 J 201 (c)
     ps, d["psyche_early"] = PSY.early(episode, spine.get("premise", ""), script.get("script", ""))     # an avoided or house lead puts FEELING FIX on the one rewrite
-    script, d["enforce_fix"] = EN.fix_all(script, wbrief, spine, episode, "long", reserve_s=reserve, ps=ps)   # ONE mandatory rewrite for every open retention + marker problem
+    script, d["enforce_fix"] = EN.fix_all(script, wbrief, spine, episode, "long", reserve_s=reserve, ps=ps, bible=bible)   # ONE mandatory rewrite for every open retention + marker problem
     if d.get("enforce_fix"):                                 # a rewrite may drop the code-added lines: put the asks and the tease back (both idempotent)
         if S("CTA_ON", bool):
             script = _place_asks(script, d, episode)[0]      # U1 J 201 (a): the SAME asks (d['cta_picked']), never other lines

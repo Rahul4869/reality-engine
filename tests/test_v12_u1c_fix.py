@@ -56,7 +56,7 @@ def test_the_room_hands_its_early_psyche_fix_to_the_one_rewrite(monkeypatch, set
     seen = {}
     monkeypatch.setattr(PSY, "early", lambda episode, premise, script: (["X"], "awe_scale"))
 
-    def fix(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None):
+    def fix(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None, bible=None):
         seen.update(ps=ps, reserve=reserve_s, spine=spine)
         return script, None
     monkeypatch.setattr(EN, "fix_all", fix)
