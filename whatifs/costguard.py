@@ -201,6 +201,8 @@ def short_shots(fmt):
         if fmt == "D":                                                    # STAGE 1 D2: its clips are of the cell's kind - that kind's seconds, that many clips
             from whatifs import looks as LK
             from whatifs import governor as G                             # P1: + the pictures its opening's cuts add (governor.open_splits)
+            from whatifs import felt as FELT                              # FELT (23 Dec 2026): a felt Short has one picture and one clip a camera
+            if FELT.on(fmt): n = max(1, FELT.cams()); return n, LK.clip_s(), n + 1, sec
             n = LK.clip_count(); return n, LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1 + G.open_splits(n), sec
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
     if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1

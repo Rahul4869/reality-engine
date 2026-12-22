@@ -11,6 +11,7 @@ OWN_EYES = VIEWS[:3]
 FX = ("none", "darken", "flash", "black", "tunnel", "shake")      # the closed list of effects: all by code, Rs 0
 RUNGS, SHOTS, WORDS = (6, 8), (22, 30), (144, 172)                # the words: 48 to 57 s at the voice's 3 words a second (144 = the least form D's own band asks for, formats.word_band), the held breath beside them
 SAY_MOST, HOOK_WORDS = 8, 10
+OPEN_WORDS = 22                   # the most words of rung 1: rung 2, and with it the opening's third clip (SHORT_OPEN_FLOOR), begins before second 9 even with a slow guide
 OWN_LEAST, CLOSE_LEAST, BARE_MOST, BARE_S = 4, 4, 2, 2.0
 WORST_AT = (0.60, 0.75)
 BREATH_S = 0.9                    # the one shot without words, right before the worst rung
@@ -83,6 +84,7 @@ The worst rung is where the line is crossed: it starts at 60 to 75% of the film.
 
 STEP 3. THE SHOTS: 27 to 30, in film order, about 1.7 seconds each. A shot is what the screen shows while a few words are spoken.
 - Shot 1: the force is ALREADY acting on him, in daylight or bright light, and the thing or his body moves in the first second. Never the calm before, never a man looking at it.
+- Rung 1 is short, at most 22 words in all its shots: by second 8 the force is taking the next thing from him.
 - view, one of: own-eyes-down (his own legs and feet below us), own-eyes-up, own-hands (his own hands before our eyes), extreme-close (one part of him fills the screen: an eye, the mouth, fingers, a foot), medium (the man from the waist or knees up), tiny-in-wide (the man very small in the thing that has him). At least 6 own-eyes shots and at least 5 extreme-close. At most 2 shots without any of his body.
 - cam: each rung has two camera places, seldom one, named by the rung's number and a letter (3a, 3b). Cut back and forth between them: his hands, his face, his hands again. The whole film has at most [CAMS] cameras: when they run out it gets fewer rungs, never a rung nobody feels. All shots of one cam are ONE unbroken take of at most 4.5 seconds, so together they carry at most 13 words, and the later picture is what the same camera sees a second or two later: his body only got there by the "move" of the shot before.
 - seen: at most 30 words, for a maker of pictures who knows nothing of the film. FIRST the part of the body and what the force is visibly doing to it (corn packed tight around both thighs, his fists pulling at one knee), then his face if it is in the picture, then the place. One frozen instant in the middle of the action. He is never posed, never standing by, never calm. When the thing covers him, stay on the part that is still out; never a cut-open view. One man, never a second person. No text. Write him as "the man", or as "my hands", "my legs" in an own-eyes shot, and call what he wears by the gear's own words.
@@ -219,6 +221,8 @@ def misses(sc):
     over = [f"{k} ({n} words)" for k, n in over.items() if n > CAM_WORDS]
     if over: p.append(f"camera {', '.join(over)} is asked for longer than one clip lasts: at most {CAM_WORDS - 1} words over all shots of one camera")
     open_ = [str(n) for n in range(1, len(rs) + 1) for w in [" ".join(said(s) for s in ss if _int(s.get("rung")) == n).strip()] if w and w[-1] not in ".!?"]
+    n1 = sum(len(said(s).split()) for s in ss if _int(s.get("rung")) == 1)
+    if n1 > OPEN_WORDS: p.append(f"rung 1 says {n1} words (at most {OPEN_WORDS}): by second 8 the force is taking the next thing from him")
     if open_: p.append(f"rung {', '.join(open_)} ends inside a sentence: a sentence ends in its own rung")
     return p
 

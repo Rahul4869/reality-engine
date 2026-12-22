@@ -2,6 +2,7 @@
 The trial Short was fourteen facts read over fourteen posed pictures; our own order had asked for that. Point 1: what the writer answers is counted here on the answer itself."""
 import re
 import copy
+import json
 import pytest
 from whatifs import contract as CON, core, felt as FELT, formats as FMT, governor as G, looks as LK, models as M, room2 as R2, samplekinds as SK, shortab as AB, shorthook as SHH, shorts2 as SH
 from whatifs.org import shortseat as SEAT
@@ -398,3 +399,17 @@ def test_a_felt_films_scenes_are_its_rungs_and_an_effect_is_no_scene(monkeypatch
     sc, pl = plan; st = [x["start"] for x in pl["scenes"]]; pl["felt"]["rungs"][2]["fx"], pl["felt"]["rungs"][3]["fx"] = "flash", "black"; cuts = sorted([s["start"] for s in pl["shots"][1:-1]] + [st[2] + 0.1, st[3] + 0.5])
     monkeypatch.setattr(AB, "cuts_of", lambda path, until, strength=False: [(c, 0.3) for c in cuts if c < until]); r = AB.scenes_report("x.mp4", pl, "D"); assert r["problems"] == [] and r["found"] == len(sc["rungs"]) == 7, r
     monkeypatch.setattr(AB, "cuts_of", lambda path, until, strength=False: [(c, 0.3) for c in cuts if c < until and c != st[4]]); assert "is missing" in " ".join(AB.scenes_report("x.mp4", pl, "D")["problems"])
+
+
+def test_the_second_rung_begins_inside_the_opening_whatever_the_guides_pace(monkeypatch, felt_on):
+    """The opening holds at least three bought clips before second 9 (SHORT_OPEN_FLOOR, as it was): rung 1 has two cameras, so rung 2 begins before second 9 even when the guide speaks at 2.6 words a second."""
+    assert "at most 22 words" in FELT.ORDER and "rung 1 says" in _misses(do=[lambda sc: sc["shots"][1].update(say=sc["shots"][1]["say"] + " and it never once stops for you at all")])
+    sc = FELT.carry(_script()); assert sum(len(FELT.said(s).split()) for s in sc["shots"] if s["rung"] == 1) <= 22; pl = SH.plan(sc, _voice(sc, 0.12, 0.38), "D"); r = AB.pace_report(pl, "D"); assert pl["open"]["clips"] >= 3 and r["problems"] == [], r
+
+
+def test_the_months_sum_counts_one_picture_and_one_clip_a_camera(monkeypatch, setting):
+    from whatifs import costguard as CG
+    monkeypatch.setattr(G, "d_clip_s", lambda now=None: 12 * LK.clip_s()); old = CG.short_shots("D"); assert old[0] == 12 and old[2] > 20
+    setting("FELT_FORM_ON", "TRUE"); n, per, pics, sec = CG.short_shots("D"); assert (n, per, pics) == (12, LK.clip_s(), 13) and sec == old[3]          # one more try of frame 1
+    for f in json.load(open("whatifs/data/felt_offline.json", encoding="utf-8")):
+        sc = FELT.carry(f); assert FELT.misses(sc) == []; pl = SH.plan(sc, _voice(sc), "D"); assert sum(1 for s in pl["shots"] if s["src"] == "picture") <= n                         # the plan never holds more than was counted

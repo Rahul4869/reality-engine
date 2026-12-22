@@ -124,7 +124,7 @@
     "view": "own-eyes-down",
     "seen": "My shins gone in corn to just below the knees, no sneakers left to see, kernels tumbling in around both legs from every side, hard noon sunlight.",
     "move": "Kernels tumble inward and swallow the rest of my shins.",
-    "say": "A drain is open under your shoes."
+    "say": "A drain pulls you under."
    },
    {
     "rung": 1,
@@ -349,8 +349,8 @@
     "basis": "Above an open outlet, flowing grain holds an adult's legs in about 5 seconds and can cover the whole body in about 20."
    },
    {
-    "said": "A drain is open under your shoes.",
-    "basis": "Silos empty through a floor outlet; corn moves down in a column above it, and moving grain cannot carry a person's weight."
+    "said": "A drain pulls you under.",
+    "basis": "Silos empty through a floor outlet; corn moves down in a column above it, and moving grain drags a person down with it."
    },
    {
     "said": "When corn reaches your ribs, air only goes out.",
