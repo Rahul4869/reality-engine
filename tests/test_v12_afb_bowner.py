@@ -86,6 +86,7 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
         if stage == "hold": swept.append(CON.hold_sweep())                                                  # the tick of another job, in the gap
         return real_save(out, ep_, stage, *a, **k)
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short", "long"))          # C2 (22 Dec): a long video is made here, so its kind has its judge (the kinds that have none: tests/test_c2_long_stop.py)
     from whatifs import publicdoor as DOOR                # JOB 26 T11 (list): this file meets the real door - a paid start asks for a calibrated film judge, so its Sheet holds the offline stand-in's row
     from whatifs import formats as FMT_J                  # JOB 30 E10 (the join with stage 1 and the film judge): a Short asks the judge of its OWN form, and a pass counts for the judge's CURRENT version - a row for every form of the table (D the newest), as tests/test_m9_public_door.py plants it
     from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
