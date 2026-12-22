@@ -1,0 +1,32 @@
+# OPEN_ROWS (23 Dec 2026): what was only written down. Build in this order. Rs 0.
+Two checks by fresh readers, the second without the tool that had been shortening our searches. Line numbers: origin/desk/g2online-22dec, 22 Dec 20:35Z; look each up again. CUT FROM: origin/desk/g2online-22dec with origin/desk/cuts-22dec merged in. Form D's text in formats.py and whatifs/felt.py belong to desk/felt-23dec: touch neither.
+For every row: red test first, live caller at file:line, cell and default, and what it can spend. The three proof version() values stay; one that moves = stop that row and write it down.
+
+## BLOCK 1: before the first five Shorts
+1. A LAUNCH TOPIC IS NOT BURNT BY A HELD FILM. Merge origin/desk/slaterules-22dec (4 commits, no clash seen). Its tests, then the free rehearsal.
+2. A FILM THE JUDGE REFUSES IS MADE AGAIN, ONCE. filmjudge.py:1176 says "held for a remake" and no code remakes it. Wanted: (a) refused by a code gate (pace, sound, stillness): cut again from the pictures, clips and voice already paid, Rs 0 for makers; (b) refused by the stills answer: only the named pictures again; (c) refused beside the top Shorts: no blind remake, the topic comes back once with the judge's own reason in the writer's order. At most one remake a film, inside the money already kept for it, before a new Short starts; then judged again. A second no = held, one line in the weekly mail, no card.
+3. NO JUDGE WITHOUT A PROOF HOLDS A PAID SHORT. SHORT_WATCH_MIN 6 ("no benchmark exists", core.py:1500) holds films at stranger.py:88; the same score praised a film the owner found dead. Wanted: the score is stored and shown, and holds nothing until an exam proves it (cell SHORT_WATCH_HOLDS, FALSE). The stranger's other questions (understood, picture shows the words, clear voice) hold as today.
+4. A SCRIPT THAT STILL BREAKS A HARD RULE COSTS NO VOICE AND NO PICTURE. shorts2.py:1088-1148 logs it and goes on. Wanted: the next best of the scripts already written takes its place; none passes = the topic goes back with the reason, nothing more is paid. HARD = a breach that a later gate would hold the film for, or that is untrue or unsafe. List them in the report. Variety and style rules never hold.
+5. THE FIRST LINE, THE TOPIC JUDGE AND THE PACKAGE THINK AT THEIR FULL LEVEL. "hooks", "premise_judge", "packager" out of SAVER_MEDIUM (models.py:206). Report the price of one Short before and after.
+6. THE PRICE OF WRITING IS THE TRUE ONE. The plan says Rs 45, the one real film was billed Rs 249. Wanted: until three Shorts have a real bill, the plan counts 249; after that, the mean of the real bills. Report by task where the money of one script goes (tokens x price in a rehearsal), and what could be saved without a weaker model, less thinking or fewer scripts: a repeated prompt start that could be cached, a paper sent twice. Build only the savings that change no answer.
+7. WORDS THAT HURT US. Form D's title, first line, description and spoken text pass one free word check before the voice: medical advice, a danger to copy, harm to children, advertiser-unsafe words, a title nearly the same as a niche Short we studied. A hit = written again, once. Today only "try this at home" is marked (topicgate.py:68), as advice.
+8. DRIVE ROOM BEFORE MONEY. Only preflight.py:63 asks, and only warns. The Short's money door asks too: under 1 GB free = nothing is paid, one card.
+9. NO RAISE IS EVER PUT TO HIM (his items 814, 830). makeup.py:138 and shorts2.py:201 still send "Add Rs ...". Wanted: no such card; owed Shorts are made when the month's money allows, or lapse with one line in the weekly mail.
+10. WHATSAPP'S PRICE AND CURRENCY (Q in NEXT_QUESTIONS): read once a day while paused too; a card only if the account is not in rupees; the "Needs you" list never goes silent for a made-up price.
+
+## BLOCK 2: for the years
+11. DAILY LOOK AT OUR OWN PUBLIC FILMS (free YouTube read): refused, made private, blocked in countries, age-limited, or gone; and the channel itself closed. A change = one card with the film and one plain sentence; a closed channel also stops every paid step and rings the alarm that needs no Google. A copyright claim that blocks nothing cannot be read by us: say so in the report.
+12. A FACT FOUND WRONG AFTER PUBLISHING: the fact check of a later film that meets a public film's claim and finds it false = one card (take down or leave). No new paid call.
+13. ENDS THAT NOBODY SEES: the Sheet's cell count (limit 10 million: warn at 8), the WhatsApp token's end, the Google sign-in's kind. What can be read is read monthly; what cannot stands in ONE yearly mail "three things only you can look at".
+14. THE DOLLAR: typed at 117. Read daily from the bank rate already used elsewhere in the code or a free public source, never below the last bill's own rate; on failure the last value plus 3%.
+15. SETTINGS reach his Sheet at the start of every job, not only the daily one.
+16. A MERGED REPAIR THAT BREAKS THE MAIN BRANCH is taken back by a pull request of the same bot within the hour, and he reads one line. Build it OFF beside AUTO_MERGE_REPAIRS.
+17. THE BACKUP IS PROVEN: once a month it is rebuilt into an empty test store in the rehearsal's world and counted; a difference = one card.
+18. PRIVACY.md is untrue ("No data about other people is stored"). True text: public numbers and public words of other channels' videos are read and deleted within 30 days. Name nobody.
+19. HE IS AWAY: add to the 70-day test life a life where he taps nothing at all, and one where he taps nothing from day 10. Report how many films go public, the longest gap, and every place that waits for him for ever.
+20. THE DRAWN MOMENT WITH A PAINTED NUMBER ("1 MILE"), liked by him. Build B2_INSERT_BEAT.md as WRITING_RULING.md rules it (its lines 47-60), OFF (SHORT_INSERT_ON FALSE).
+
+## BLOCK 3: only when DUET/REPORT_G4.md stands on origin/desk/g4online-23dec; cut a second branch desk/onlywords2-23dec from it
+21. The rows H2, H4, H6, H8 of ALGORITHM_ROWS.md, and rows 4 and 8-18 of TINY_NUMBERS.md, unless REPORT_G3 or REPORT_G4 shows them done. H6 needs origin/desk/tracker-22dec: join it first.
+22. The long video's topic goes through the topic judge before money. It ranks; it holds nothing until it is proven on long videos.
+A second list follows after the study of the top channels (what is shown inside, the pace gate, the judge of feeling). Look for BRIEFS/OPEN_ROWS_2.md before you finish.
