@@ -372,7 +372,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Brain_Log | 6 | ts, event, technique_id, from, to, evidence |  |
 | Forecasts | 11 | ts, video_key, format, metric, lo, mid ... |  |
 | Feature_Ledger | 7 | ts, episode_id, stage, feature, status, evidence ... |  |
-| Model_Changes | 9 | ts, role, from, to, why, kind ... |  |
+| Model_Changes | 10 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
 | Specials | 30 | ts, id, kind, title, format, ask ... |  |

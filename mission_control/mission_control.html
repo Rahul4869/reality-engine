@@ -1253,6 +1253,10 @@ function decidedFold() {
   const dec = S.decided || [];
   return fold("decided", "Decided for you", dec.length ? plural(dec.length, "line") : "none", dec.length ? dec.map(c => caseCard(c)).join("") : `<p class="empty">Nothing was decided for you in the last two days.</p>`);
 }
+function changesFold() {      // SAFECHANGE 6: what the pipeline changed by itself: the day, what, why, what it costs, kept or went back
+  const ch = Array.isArray(S.changes) ? S.changes : [];
+  return fold("changes", "What the pipeline changed by itself", ch.length ? plural(ch.length, "line") : "none", listOr(ch.map(r => `<div class="li"><p>${esc(r.what || "")}<br><small>${esc(when(r.at))}${DOT}${esc(r.why || "")} ${esc(cap(r.cost || ""))}.</small></p><span class="tag ${r.how === "went back" ? "med" : r.how === "kept" ? "high" : ""}">${esc(r.how || "")}</span></div>`), "Nothing was changed by itself yet."));
+}
 function learningFold() {
   const L = S.learning || {}, R = L.research || {};
   const lessons = (L.lessons || []).length ? L.lessons : (S.learned || []);
@@ -1302,7 +1306,7 @@ function healthFold() {
 function partMore() {
   if (FIVE()) return "";      // JOB 23 Part 2: More is split into Videos, Growth and Settled (no element is drawn twice)
   return `<div class="blk">${healthCard()}</div><div class="blk">${controlsCard()}</div><div class="blk">${boxCard()}</div>`
-    + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
+    + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + changesFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
 }
 
 /* ------------------------------------------------------------------ JOB 23 Part 2: Growth, Settled and Home's four tiles */
@@ -1318,7 +1322,7 @@ function partSettled() {      // what was decided or closed, newest first, with 
   const row = r => `<div class="li"><p>${esc(r.title || "")}<br><small>${esc(cap(r.why || ""))}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p><span class="tag ${r.why === "for your information" ? "" : "high"}">${r.why === "for your information" ? "Note" : ICON.check + "Closed"}</span></div>`;
   return `<div class="blk" id="closed"><div class="sec-head"><h2>Settled</h2><span>the last 7 days</span></div>
       <div class="card">${listOr(done.map(row), "Nothing was settled in the last 7 days.")}</div>
-      ${old.length ? fold("oldinfo", "Older information", plural(old.length, "line"), listOr(old.map(row), "")) : ""}${decidedFold()}${inputsFold()}</div>
+      ${old.length ? fold("oldinfo", "Older information", plural(old.length, "line"), listOr(old.map(row), "")) : ""}${decidedFold()}${changesFold()}${inputsFold()}</div>
     <div class="blk" id="box">${boxCard()}</div>
     <div class="blk" id="status"><div class="sec-head"><h2>Health and controls</h2><span>one tap each</span></div><div class="b-status">${statusCard()}</div>${fold("health", "Health", healthState().head, healthCard())}${fold("controls", "Controls", "pause, switches, undo", controlsCard())}${healthFold()}</div>`;
 }

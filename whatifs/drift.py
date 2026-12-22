@@ -509,10 +509,10 @@ def _tstate():
     except ValueError: st = {}
     return st if isinstance(st, dict) else {}
 
-def log_change(role, frm, to, kind, why, detail="", limit=300):
+def log_change(role, frm, to, kind, why, detail="", limit=300, inr=""):
     """One row of tab Model_Changes (v12 DRIFT: + kind, detail at the end): candidate, canary, canary_wait, switch, rollback, api - countable per
     month. `limit` = the detail's room (a canary row keeps its whole JSON: its verdict is recomputed from it)."""
-    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind, "detail": str(detail)[:int(limit)]}])
+    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind, "detail": str(detail)[:int(limit)], "inr": inr}])
 
 # ---------------- K2 (desk, 22 Dec 2026): a model a PAID PROOF stands on. The film judge is proven on gem_pro's model and the stills look on gem_flash's: their
 # versions hash the model's id, so any move of it closes the door to every new Short and video until a new proof is run and paid for.
@@ -1448,7 +1448,8 @@ def switch_text(role, cand, why):
     from whatifs import reproof as RP
     RP.carry(role); proven = old != cand and bool(proofs_on(role))              # desk 22 Dec (models): the model and its own proof change together
     _put(role, state="settled" if proven else "probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0, **({"reproof": ""} if proven else {}))
-    log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
+    from whatifs import changes as CH
+    log_change(role, old, cand, "switch", why, inr=CH.text_inr(role, old, cand)); fell = _fell(role, old, cand, stood)
     return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} " + ("It has the same paid proof as the older one. " if proven else f"It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
                    "failures roll it back by themselves. ") + "'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
                    default="the new model stays", expires_h=72, dedupe_key=f"drift|switch|{role}|{cand}", **({"tier": "now"} if fell else {}))

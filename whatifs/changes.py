@@ -36,7 +36,7 @@ def reaches_a_short(key):
 
 def note(role, frm, to, why, kind, detail, now, st=None):
     """One more line of the book: a change that no other code writes into it."""
-    (st or store()).append(TAB, [{"ts": iso(now), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind, "detail": detail}])
+    (st or store()).append(TAB, [{"ts": iso(now), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind, "detail": detail, "inr": cells_inr({role: frm}, {role: to}) if kind == "lever" else ""}])
 
 def note_lever(row, why, now, st=None):
     """execute._applied: a change of the organisation that reaches a Short is a line of the book."""
@@ -87,6 +87,53 @@ def in_use(c):
     if c.get("kind") == "trial": return str(c["to"])
     if c.get("kind") == "lever": return str(S(c["role"]))
     return STW.current(c["role"]) if c["role"] in STW.ROLE_SETTINGS else DR._current().get(c["role"])
+
+
+# ---- WHAT HE READS (SAFECHANGE 6): one line a change on his page (dash.build_snapshot), never a message
+def _month_inr(cells):
+    """What a month of the plan costs with these cells (the one cost model, costguard.lines): its Shorts in the mix of their forms, and its long videos."""
+    from whatifs import core, costguard as CG, formats as FMT, governor as GV
+    of = lambda L: sum(float(x.get("inr") or 0) for x in L); was = dict(core.FOR_RUN); core.FOR_RUN.update({k: str(v) for k, v in cells.items() if v is not None})
+    try:
+        mix = {f: float(n) for f, n in FMT.short_shares().items() if float(n) > 0} or {FMT.short_current() or "D": 1.0}
+        return sum(n * of(CG.lines("short", fmt=f)) for f, n in mix.items()) / sum(mix.values()) * S("SHORTS_PER_MONTH", int) + of(CG.lines("long")) * GV.max_long_videos()
+    finally: core.FOR_RUN.clear(); core.FOR_RUN.update(was)
+
+def cells_inr(before, after):
+    """Rupees a month more (or less, with a minus) with the cells `after` than with `before`, as the book keeps it; "" = it could not be counted (that never stops a change)."""
+    try: return f"{_month_inr(after) - _month_inr(before):.0f}".replace("-0", "0") if before != after else "0"
+    except Exception as e: log(f"what a change costs was not counted: {str(e)[:100]}", "WARN"); return ""
+
+def text_inr(role, frm, to):
+    """The same for a text model, from its own prices and the work it really did (drift.extra_month_inr; 0 = no more)."""
+    from whatifs import drift as DR
+    try: return f"{DR.extra_month_inr(role, frm, to):.0f}"
+    except Exception as e: log(f"what a change costs was not counted: {str(e)[:100]}", "WARN"); return ""
+
+NAMES = {"opus": "The writer", "fable": "The second writer", "sonnet": "The editor", "haiku": "The helper for small jobs", "gem_pro": "The film judge", "gem_flash": "The eye that checks the pictures", "gem_image": "The picture maker", "gem_tts": "The voice",
+         "hero": "The clip maker", "living": "The clip maker of the long videos", "still": "The picture maker of the long videos", "premium": "The maker of the cover pictures",
+         "SHORT_GRADE_ON": "One colour style on every Short", "SHORT_MIN_S": "The shortest a Short may be, in seconds", "SHORT_HOOK_WORDS_MAX": "The most words in a Short's first line", "SHORT_HOOK_BY_S": "The second by which the first line is said",
+         "SHORT_NUMBERS_MAX": "The most numbers in a Short", "SHORT_EXPERT_MAX": "The most expert words in a Short", "SHORT_TELLS_MAX": "The most machine-like phrases in a Short", "SHORT_PROMISE_WORDS_MAX": "The most words in a Short's promise",
+         "SHORT_SOUND_BY_S": "The second by which a Short's sound starts", "SHORT_LOCALIZE_ON": "Titles of a Short in other languages", "SHORT_THUMB_ON": "A cover picture of its own on every Short"}
+
+def name(role):
+    """What changed, in his words."""
+    from whatifs import formats as FMT
+    for head, words in (("SHORT_SHARE_", "How often the form '{}' is made, in 100 Shorts"), ("SHORT_MAX_S_", "The longest a Short of the form '{}' may be, in seconds")):
+        if str(role).startswith(head) and role[len(head):] in FMT.SHORTS: return words.format(FMT.short_name(role[len(head):]))
+    return NAMES.get(role) or "Setting: " + str(role).replace("_", " ").lower()
+
+def lines(now=None, n=20, st=None):
+    """[{at, what, why, cost, how}]: the newest n changes of the book, newest first. A row of before the watch, or one that ran out its days, was kept."""
+    now = now or now_utc(); out = []
+    for r in reversed((st or store()).rows(TAB)):
+        t = _at(r)
+        if str(r.get("kind") or "") not in MOVES or not t or not r.get("to"): continue
+        try: x = int(float(r.get("inr"))); cost = "no more money" if not x else f"about Rs {abs(x):,} {'more' if x > 0 else 'less'} a month"
+        except (TypeError, ValueError): cost = "its cost was not counted"
+        why = str(r.get("why") or "").strip().rstrip("."); out.append({"at": iso(t), "what": f"{name(r['role'])}: {r.get('from') or 'none'} -> {r['to']}", "why": (why[:1].upper() + why[1:] + ".") if why else "",
+                    "cost": cost, "how": {GONE: "replaced by a newer one"}.get(r.get("state"), r.get("state")) or ("on trial" if now < t + dt.timedelta(days=_days(r)) else KEPT)})
+    return sorted(out, key=lambda x: x["at"], reverse=True)[:n]
 
 
 # ---- WHAT THE SHORTS SAY
