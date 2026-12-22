@@ -708,7 +708,7 @@ def run(ep_id=None):
         old = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")      # v12 V4b step 2: the rescue reads at 168-216 h; 10 days old = 'too old' (fake mode has no view counts)
         st.update("Episodes", "episode_id", e["episode_id"], {"slot_et": old})
         MG.learn(); assert st.rows("Analytics"), "no analytics"; print("learn ok")
-        from whatifs import caretaker as CTK_; CTK_.backup(); CTK_.backup_proof(); assert core.S("BACKUP_PROVEN").endswith("|whole"), core.S("BACKUP_PROVEN"); print("backup ok: read back, rebuilt into an empty store, counted")      # the open rows, row 17
+        from whatifs import caretaker as CTK_; CTK_.backup(); CTK_.backup_proof(); assert S("BACKUP_PROVEN").endswith("|whole"), S("BACKUP_PROVEN"); print("backup ok: read back, rebuilt into an empty store, counted")      # the open rows, row 17
         assert re.search(r"too old|v9 rotation test", str(next(x for x in st.rows("Episodes") if x["episode_id"] == e["episode_id"])["pkg_check"])), "packaging check did not run"      # v9: the rotation test replaces the v8.5 rescue
         # v8.6 checks: analytics carry a diagnosis and a data note, the published title passes the click checks, lessons are routed, the tabs exist
         from whatifs import growth as GR86
