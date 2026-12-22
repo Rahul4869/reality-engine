@@ -80,7 +80,7 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
         _put(dict(rec, status=VOICE_WAITING + f" (voiced again in {h} h)", voice_tries=tries, draft=draft))
     except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
-    if brk:
+    if topic.get("follow_of"):
         from whatifs import ladder as LAD
         LAD.order_tried(topic["follow_of"], f"its voice could not be had (try {tries}): the Short is voiced again in {h} h", now)
     log(f"Short {ep}: its voice could not be had (try {tries}: {scrub(e)[:120]}) - its script is kept and it is voiced again in {h} h", "WARN", ep)
@@ -328,6 +328,66 @@ def order_due(now=None):
         return q
     return None
 
+HIT_SLACK_DAYS = 2                      # the hit join: a day on which a hit got no follow-up is caught up by a PLANNED Short inside this many days more (seven in 7 to 9 days)
+
+def hit_made(q, rows=None):
+    """THE HIT JOIN (the desk's ruling, 22 Dec 2026; his item 640: one follow-up a day for 7 days, SEVEN in all): how many follow-ups this hit has since its
+    order, made or in the making, over the turn of a month - the extra ones (BRK, PSH) and the planned Shorts that tell its follow-up (Specials
+    "follow_of"). A try held or failed is none, nor is a planned one that was kept (nobody saw it, its place is owed and made up); a kept extra one was
+    paid for (LIST D D4) and counts. An extra one with no mark (made before the column) counts for every hit open then: never one too many."""
+    key, t0 = str(q.get("video_key") or ""), str(q.get("ts") or "")
+    its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
+    return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
+
+def open_hit(now=None):
+    """The hit join: the newest hit whose days still run - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
+    push follows the same row), no Stop of his on it, not held twice, fewer than PUSH_WINNER_DAYS follow-ups. Its order's row, or None."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); days = S("PUSH_WINNER_DAYS", float); qs = store().rows(LAD.QUEUE)
+    if not qs: return None
+    rows = _rows(); ours = {str(r.get("id")) for r in rows}; _m, dropped = _spent_premises(); off = {q.get("video_key") for q in qs if q.get("status") == "DECLINED"}
+    for q in reversed(qs):
+        t = parse_iso(q.get("ts"))
+        if q.get("video_key") in off or str(q.get("video_key") or "") not in ours or not str(q.get("plan") or "1 ").startswith("1 "): continue
+        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400: continue
+        if given_up(q) or str(_order_premise(q)).strip().lower() in dropped or hit_made(q, rows) >= days: continue
+        return q
+    return None
+
+def planned_follow(now=None):
+    """The hit join: the hit whose follow-up the next PLANNED Short tells, or None - one follow-up an India day, whichever hit and whoever paid it: the
+    other planned Shorts of that day (a month that makes up lost places makes up to three) take their own subjects."""
+    now = now or now_utc(); q = open_hit(now)
+    if not q: return None
+    from whatifs.notify import IST
+    day = lambda t: t.astimezone(IST).date()
+    for r in _rows():
+        t = parse_iso(r.get("ts"))
+        if t and (_followup(r) or str(r.get("follow_of") or "")) and not _held(r) and not _failed(r) and day(t) == day(now): return None
+    return q
+
+def planned_today(now=None):
+    """The hit join: is a planned Short due now or later this India day, and does the month still pay one? The cadence is asked at the day's last minute -
+    within a day it only ripens (inside the same UTC day, so no month is turned early)."""
+    from whatifs.notify import IST
+    now = now or now_utc(); end = now.astimezone(IST).replace(hour=23, minute=59, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
+
+def _order_form(q):
+    """The form of the Short an order follows (its money is asked at that form's price), else form D's."""
+    f = next((str(r.get("format") or "") for r in _rows() if str(r.get("id")) == str(q.get("video_key"))), "")
+    return f if f in FMT.SHORTS else "D"
+
+def extra_due(now=None):
+    """The hit join: the EXTRA follow-up that is due - the ladder's order, else the push's daily Short - through the money door as before, but on a day with
+    no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
+    from whatifs import push as PU
+    now = now or now_utc(); q = order_due(now)
+    if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
+    if (q or open_hit(now)) and planned_today(now): return None
+    if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one
+    return PU.order_due(now) or q                                                   # ROLES B5 (item 639): the push's daily Short on a winner
+
 def masters_ready():
     """Has every core character a LOCKED master (owner-approved)? Asked only when SHORTS_NEED_MASTERS is TRUE: a Short shows no character."""
     from whatifs import show as SHOW
@@ -342,8 +402,7 @@ def due(now=None, skip_wait=False):
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    from whatifs import push as PU                                                  # ROLES B5 (item 639): the push's daily Short on a winner is due too
-    return bool(voice_waiting(now) or order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]      # THIRD PR T9 (TV-b): a Short waiting for its voice is due
+    return bool(voice_waiting(now) or extra_due(now)) or cadence(now, skip_wait)[0]      # ROLES B5 (item 639): the push's daily Short on a winner is due too (extra_due); THIRD PR T9 (TV-b): a Short waiting for its voice is due
 
 def room_for_one(now=None):
     """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
@@ -2265,12 +2324,12 @@ def _free_stop(held, rec, sc, ep, fmt, topic, brk, now):
     rec = dict(rec, title=sc.get("title", "") if isinstance(sc, dict) else "", script="\n".join(FMT.short_lines(sc)) if isinstance(sc, dict) else "")
     if held[0][0] in ("time", "paused", "topic_void"):                 # JOB 30 E9: no verdict from the topic gate says nothing about the topic - it ends as a stop, never as a hold
         why = held[0][1]; _put(dict(rec, status=("FAILED (" + why + ")")[:120]))
-        if brk: LAD.order_tried(topic["follow_of"], why, now)
+        if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], why, now)
         log(f"Short {ep}: {why}", "WARN", ep); return {"ok": False, "skipped": held[0][0], "why": why, "id": ep}
     failed = [f for f, _ in held]
     _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
     log(f"Short {ep} ({fmt}) HELD by a free check before its voice, not made, nothing paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in held[:4]), "WARN", ep)
-    if brk: LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
+    if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "held by a free check before its voice (" + ", ".join(failed) + ")", now)
     return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
 
 def _text_step(ep, held, spent):
@@ -2504,10 +2563,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
-    order = {} if wait or rehearse else order_due(now)                            # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
-    #                                                                              follow-up comes before the cadence (its clock is running)
+    order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
+    #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
     from whatifs import push as PU
-    if not wait and not order and not episode_id and not rehearse: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
     if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
     if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
@@ -2515,11 +2573,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     else:
         brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
         ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
-        hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
+        hit = None if order or episode_id or rehearse else planned_follow(now)        # the hit join (22 Dec): this planned Short tells the follow-up of a hit - its subject and its mark; it is paid as the planned Short it is (brk stays False)
+        hist = history(); topic = pick_topic(order or hit, now) if order or hit else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
         fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
-        won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == order.get("video_key")), "")) if brk else ""
-        if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
+        won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == (order or hit).get("video_key")), "")) if order or hit else ""
+        if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()) and (brk or est_inr(won) <= est_inr(fmt)): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
@@ -2540,7 +2599,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
-           "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {})}      # JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
+           "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {}),
+           **({"follow_of": str(topic["follow_of"])} if topic.get("follow_of") else {})}      # the hit join: the hit this Short follows, whoever pays it; JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if rehearse:
         _TRIAL.add(ep); left = G.trial_starts()                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's
@@ -2548,7 +2608,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=_voice_tries(wait) + 1)      # its next try
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
-    if brk: LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
+    if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
@@ -2600,7 +2660,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 failed = [f for f, _ in g["failed"]]
                 _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
                 log(f"Short {ep} ({fmt}) HELD at the short gate, not made, no picture paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in g["failed"][:4]), "WARN", ep)
-                if brk: LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
+                if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
                 return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
             if fmt == "D":                                           # JOB 30 E5: a later form-D Short planned short of moving shots turns the maker of its figure-free pictures for the rest of the month - BEFORE they are priced and bought
                 from whatifs import looks as LK
@@ -2610,7 +2670,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 ok, why = G.extras_allowed(est2, kind=PU.kind(ep)) if brk else _budget_ok(est2, now)
                 if not ok:
                     _put(dict(rec, status=("FAILED (money: " + str(why)[:80] + ")")[:120]))
-                    if brk: LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
+                    if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
                     log(f"Short {ep}: its plan costs Rs {est2:.0f} (Rs {est:.0f} was estimated) and the month cannot pay it - not made, no picture paid ({why})", "WARN", ep)
                     return {"ok": False, "skipped": "budget", "why": why, "id": ep}
             if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
@@ -2621,7 +2681,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             if not stop and ep not in _TRIAL and paused(): stop = ("paused", "the engine was paused while it was written: no picture paid")      # REVIEW1 S7: a pause set mid-way stops the paid pictures too (due() asked only at the start)
             if stop:                                                 # nothing is bought for its pictures and clips: on record as a crash (the cadence waits HELD_WAIT_H)
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
-                if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
+                if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], stop[1], now)
                 log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
             his = slate_picture(FMT.slate_mark(sc)) if fmt == "D" else ""      # the desk, 22 Dec: the row's approved first picture, on the plan of every make of this Short
             if his: pl["first_picture"] = his; log(f"Short {ep}: its first picture is the approved one of launch slate row {FMT.slate_mark(sc)} - not bought again", episode=ep)
@@ -2699,7 +2759,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)      # T21 (F53): it is still handed over or held below
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
-        if brk:                                                 # LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
+        if topic.get("follow_of"):                              # the hit join: a planned Short that told the follow-up closes the order too - one hit, one owner; LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
             LAD.order_done(topic["follow_of"], ep, now, kept=str(rec.get("status")) if _kept(rec) else "")
         log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {rec['hook']}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
@@ -2714,7 +2774,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
-        if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
+        if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
         try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words

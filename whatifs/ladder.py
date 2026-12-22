@@ -428,14 +428,16 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"Snapshots:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
-        from whatifs import notify as NT, push as PU
-        days = S("PUSH_WINNER_DAYS", int) if short and PU.on(now) else 0
-        daily = f", then one a day for {days} days in all as far as the month's money pays them" if days else ""
+        from whatifs import notify as NT, push as PU, shorts2 as SH
+        days = S("PUSH_WINNER_DAYS", int) if short else 0; last = days + SH.HIT_SLACK_DAYS if days else 0
+        pot = "the push's winner part, the breakout fund or the reserve" if short and PU.on(now) else "the breakout fund or the reserve"
+        pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
+        daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
+                f"({pays}){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * days), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
+                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
