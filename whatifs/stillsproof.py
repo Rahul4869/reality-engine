@@ -205,11 +205,11 @@ def size(srcs, most):
 def write_row(status, marks, rupees, why="", **extra):
     """THE STILLS PROOF ROW: Feature_Ledger [ts, episode_id 'JUDGE-stills', stage 'public_door', feature 'stills_proof', status 'pass'|'fail', evidence JSON, promise ''].
     publicdoor.stills_proven reads the newest: a pass for THIS version()."""
-    from whatifs import publicdoor as PD
+    from whatifs import models as M, publicdoor as PD
     ev = {"version": version(), "model": _model(), "marks": marks, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", "")}
     if why: ev["why"] = str(why)[:160]
     ev.update(extra)
-    row = {"ts": iso(), "episode_id": PD.STILLS_EP, "stage": PD.STAGE, "feature": PD.STILLS_PROOF, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    row = {"ts": iso(), "episode_id": PD.STILLS_EP, "stage": PD.STAGE, "feature": PD.STILLS_PROOF + M.proving(), "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
 
 
@@ -219,6 +219,8 @@ def _stop(why, rupees=0.0, **extra):
 
 def _tell(row, looked=0):
     """His one line, keyed by the run: checked and passed / checked and did not pass / not checked, and the cost."""
+    from whatifs import models as M
+    if M.proving(): return row          # a candidate's proof: the look in use did not change (reproof)
     ev = json.loads(row["evidence"])
     text = ("The stills look was checked: it passed." if row["status"] == "pass"
             else f"The stills look was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is posted until it does." if looked
@@ -342,10 +344,12 @@ if __name__ == "__main__":      # python -m whatifs.stillsproof calibrate
     import signal
     from whatifs.cli import _on_stop
     from whatifs.core import flush_costs, flush_log
+    from whatifs import reproof
     signal.signal(signal.SIGTERM, _on_stop); signal.signal(signal.SIGINT, _on_stop)
     code = 2
     try:
-        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
+        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate" and not reproof.begin("stills_look"): code = 0; print("not run")
+        elif len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
             row = calibrate(); code = 0 if row["status"] == "pass" else 1
             log(f"stills proof: the row's evidence: {row['evidence']}", public="stills proof: the row is in the ledger (its evidence is in the run log)")
             print(row["status"], json.loads(row["evidence"]).get("run", ""))

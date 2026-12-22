@@ -564,6 +564,9 @@ def tick():
         try:                                                    # PR 0: a Short that still waits for the film judge gets one job with ffmpeg (this machine has none)
             from whatifs import judgejob as JJ; JJ.start()
         except Exception as x: log(f"the judge's job was not started: {scrub(x)}", "WARN")
+        try:                                                    # desk 22 Dec (models): a judge's proof follows its model by itself - started, read and applied here
+            from whatifs import reproof as RPF; RPF.tick()
+        except Exception as x: log(f"the judges' proofs were not looked at: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")

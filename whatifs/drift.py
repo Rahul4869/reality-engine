@@ -362,7 +362,8 @@ def discover(dead=(), get=None):
     except Exception as e:
         log(f"Anthropic model list failed: {scrub(e)}", "WARN"); mark("G1", "blind", scrub(e)[:160])
     try:
-        found["gemini"] = gemini_roles(list_gemini(get), allowed_roles(), cur); found["chosen"].update(found["gemini"]["roles"])
+        ms = list_gemini(get); found["gemini"] = gemini_roles(ms, allowed_roles(), cur); found["chosen"].update(found["gemini"]["roles"])
+        names = {str(m.get("name", "")).split("/")[-1] for m in ms}; found["unlisted"] = [r for r in PROOFS if names and cur.get(r) and cur[r] not in names and proofs_on(r)]      # desk 22 Dec (models)
         mark("G1b", "ok", f"{len(found['gemini']['roles'])} roles read")
     except Exception as e:
         log(f"Gemini model list failed: {scrub(e)}", "WARN"); mark("G1b", "blind", scrub(e)[:160])
@@ -371,7 +372,7 @@ def discover(dead=(), get=None):
         for provider, key in (("anthropic", "claude"), ("google", "gemini")):
             for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
-    found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
+    found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in tuple(dead) + tuple(found.get("unlisted") or ()) if r}}
     for maker, key in (("google", "gemini"), ("anthropic", "claude")):      # desk 22 Dec (models): priced on the maker's own page and offered to the roles; one maker's fault never stops the other's
         try: _offer(found, cur, maker, key)
         except Exception as e: log(f"drift: the models of {maker} were not offered to a role: {type(e).__name__}: {scrub(e)[:160]}", "WARN")
@@ -504,15 +505,19 @@ def _proof_inr(role):
     from whatifs import filmjudge as FJ
     return FJ.CALIB_MOST_INR if role == "gem_pro" else S("STILLS_PROOF_MOST_INR", float)
 
-def hold(role, to, why):
+def hold(role, to, why, newer=False):
     """K2: True = a paid proof stands on the role's present model, so an AUTOMATIC move of it is not made (his own 'Go back' is never held). One
-    Model_Changes row (kind "held") and one line to him for each model in use, never again."""
+    Model_Changes row (kind "held") and one line to him for each model in use, never again. newer = `to` is a newer model: not held while it may be
+    proven beside the one in use (reproof.may_upgrade); it then moves only with its own proof (decide)."""
     if not proofs_on(role): return False
+    if newer:
+        from whatifs import reproof as RP
+        if RP.may_upgrade(role, to)[0]: return False
     mid = _current().get(role) or ""; key = f"drift|held|{role}|{mid}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return True
     log_change(role, mid, to, "held", why)
     NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} stays on {mid}: {why}. It is proven on this model; on any other one no Short or video "
-            f"could be made until a new proof is paid for (at most Rs {_proof_inr(role):.0f}). It is changed only when its maker stops serving {mid}. Nothing for you to do.",
+            f"could be made until a new proof is paid for (at most Rs {_proof_inr(role):.0f}). It is changed only when a newer one has passed the same proof beside it, or when its maker stops serving {mid}. Nothing for you to do.",
             default=f"it stays on {mid}", dedupe_key=key)
     return True
 
@@ -526,10 +531,13 @@ def still_served(role, mid):
 def _fell(role, old, new, proofs):
     """K2: after a move that had to be made (or his own tap): one Model_Changes row (kind "proof_fell") for each proof that stood on the old model - what
     a later job that starts the new proof by itself will read - and the plain words his one card carries. "" = no proof fell."""
-    if not proofs or old == new: return ""
+    if not proofs or old == new or proofs_on(role): return ""                  # desk 22 Dec (models): the new one brought its own proof (reproof.carry)
+    from whatifs import reproof as RP
+    _put(role, reproof=iso(), lost=old)
     for p in proofs: log_change(role, old, new, "proof_fell", f"the proof of {PROOFS[role][1]} was made on {old}; on {new} it must be made again", json.dumps(p, sort_keys=True))
-    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. That is one run of 'Calibrate the film judge' "
-            f"on GitHub (Actions; form D, mode {PROOFS[role][2]}), at most Rs {_proof_inr(role):.0f}; the pipeline does not start it by itself yet.")
+    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. "
+            + (f"The pipeline starts that proof by itself (at most Rs {_proof_inr(role):.0f}, inside the month's money). Nothing for you to do." if RP.on() else
+               f"That is one run of 'Calibrate the film judge' on GitHub (Actions; form D, mode {PROOFS[role][2]}), at most Rs {_proof_inr(role):.0f}; the pipeline does not start it by itself (cell PROOF_SELF_ON)."))
 
 def propose(role, old, new, found=None):
     """A newer model for a role is a CANDIDATE, never a switch (step 7): TEXT_MODEL_STATE[role] starts its walk price -> canary -> probation ->
@@ -544,12 +552,12 @@ def propose(role, old, new, found=None):
     if dead: price_known(cand) or price_missing(role, cand, tier="now")         # step 14: one card per id; models.ask's chain carries on (note_degraded)
     if dead and not price_known(cand): return None
     if dead: return _emergency(role, old, cand)
-    if (st.get("cand") == new and st.get("state") != "as_good") or new in st.get("rejected", ()): return False
+    if (st.get("cand") == new and st.get("state") != "as_good") or new in st.get("rejected", ()) or st.get("state") == "proof": return False      # desk 22 Dec (models): "proof" = one candidate waits for its paid proof, the next one after it
     allst[role] = {**st, "state": "price", "cand": new, "cur": old, "since": iso()}
     set_setting("TEXT_MODEL_STATE", json.dumps(allst, sort_keys=True))
     caps = ((found or {}).get("claude") or {}).get("caps", {}).get(new)
     log_change(role, old, new, "candidate", f"a newer model is listed for {role}; it is priced and tested before any switch", json.dumps(caps)[:300] if caps else "")
-    if hold(role, new, f"a newer model is listed ({new})"): return True      # K2: no promise of a test that will not be made
+    if hold(role, new, f"a newer model is listed ({new})", newer=True): return True      # K2: no promise of a test that will not be made
     if any(r.get("dedupe_key") == f"drift|cand|{role}|{new}" for r in store().rows("Owner_Actions")): return True      # told once: a model that waited for its price is no news
     NT.send("text_model_new", f"A newer model is listed for {role}: {new} (in use: {old}). Nothing is switched: it is priced and tested in the "
             "shadow first, and you get a card before it ever answers for a video.", default="the model in use stays until the new one passes its test",
@@ -1313,6 +1321,8 @@ def decide(role, cand, rows):
     cur = (_tstate().get(role) or {}).get("cur") or _current().get(role) or ""; why = _too_dear(role, cur, cand, rows)
     if why:                                                                  # not rejected: the test stands, and it is taken without a second one when it costs no more
         _put(role, state="as_good"); log_change(role, cur, cand, "dearer", why); return "DEARER"
+    if proofs_on(role):                                                      # K2 and desk 22 Dec (models): it moves only with its own paid proof - reproof.tick starts that and reads it
+        _put(role, state="proof"); log_change(role, cur, cand, "proof_due", f"{cand} passed its shadow test; it is proven beside {cur} before it takes its place"); return "PROOF"
     switch_text(role, cand, "its shadow test passed"); return "PASS"
 
 def _too_dear(role, cur, cand, rows):
@@ -1330,10 +1340,12 @@ def switch_text(role, cand, why):
     st = store(); old = (_tstate().get(role) or {}).get("cur") or _current().get(role) or ""; stood = proofs_on(role)      # K2: read before the move
     if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": cand, "chosen_at": iso()})
     else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": cand, "chosen_at": iso()}])
-    _put(role, state="probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0)
+    from whatifs import reproof as RP
+    RP.carry(role); proven = old != cand and bool(proofs_on(role))              # desk 22 Dec (models): the model and its own proof change together
+    _put(role, state="settled" if proven else "probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0, **({"reproof": ""} if proven else {}))
     log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
-    return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
-                   "failures roll it back by themselves. 'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
+    return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} " + ("It has the same paid proof as the older one. " if proven else f"It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
+                   "failures roll it back by themselves. ") + "'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
                    default="the new model stays", expires_h=72, dedupe_key=f"drift|switch|{role}|{cand}", **({"tier": "now"} if fell else {}))
 
 def _go_back(row, choice):
@@ -1346,11 +1358,12 @@ def roll_back(role, why):
     model to go back to), the candidate joins `rejected`, one Model_Changes row (kind "rollback") and the card text_model_back (tier "now")."""
     from whatifs.models import CLAUDE_FAMILIES
     s = _tstate().get(role) or {}; prev, cand = s.get("prev"), s.get("cand") or _current().get(role) or ""
-    st = store(); back = bool(prev) and not s.get("prev_retired"); stood = proofs_on(role); fell = ""      # K2: read before the move
+    st = store(); back = bool(prev) and not s.get("prev_retired") and not not_found(role, prev); stood = proofs_on(role); fell = ""      # K2: read before the move
     if back:
         if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": prev, "chosen_at": iso()})
         else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": prev, "chosen_at": iso()}])
-        log_change(role, cand, prev, "rollback", why); fell = _fell(role, cand, prev, stood)
+        from whatifs import reproof as RP
+        RP.carry(role); log_change(role, cand, prev, "rollback", why); fell = _fell(role, cand, prev, stood)      # desk 22 Dec (models): the older model's own proof comes back with it
     else: log_change(role, cand, cand, "rollback_none", why)
     _put(role, state="rolled_back" if back else "stuck", cur=prev if back else cand, prev=None, rejected=sorted(set(s.get("rejected") or []) | {cand}))
     NT.send("text_model_back", f"{role} went back from {cand} to {prev}: {why}.{fell}" if back else
@@ -1485,7 +1498,7 @@ def advance(now=None, ask=None, discover=None):
                 out[role] = "price"; continue
             _put(role, state="canary"); state = "canary"
         if state == "canary":
-            if hold(role, cand, f"a newer model is listed ({cand})"): out[role] = "held"; continue      # K2: no paid test of a move that will not be made
+            if hold(role, cand, f"a newer model is listed ({cand})", newer=True): out[role] = "held"; continue      # K2: no paid test of a move that will not be made
             past = _tests_of(role, s.get("cur"), cand); stands = bool(past) and canary_verdict(past[-1]) == "PASS"      # tested against this very model already: the test is not paid for twice
             if not stands and canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue
             past = _tests_of(role, s.get("cur"), cand); out[role] = decide(role, cand, past[-1] if past else [])

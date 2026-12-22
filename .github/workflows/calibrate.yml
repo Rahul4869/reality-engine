@@ -1,7 +1,7 @@
 name: Calibrate the film judge
 # JOB 28 (STAGE 1): the ONE hand-started proof of the film judge. Run workflow -> form = D. It reads the named top Shorts by their public addresses, our own
 # rejected films from Drive (found from the Specials tab), plants faults on copies of ours, looks twice at every film, and writes ONE row on Feature_Ledger
-# (judge_calibrated). No schedule: only his tap. It runs while the pipeline is paused. The bound is Rs 600, asked of the money door before the first call.
+# (judge_calibrated). No schedule: his tap, or the pipeline's own start (whatifs/reproof.py) when a judge's model changes. By hand it runs while the pipeline is paused. The bound is Rs 600, asked of the money door before the first call.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +16,11 @@ on:
         default: door
         type: choice
         options: [door, design, stills]
+      model:
+        description: "leave empty: the model in use is proven. The pipeline fills it when it proves another one (whatifs/reproof.py); its rows then stand apart until it passes"
+        required: false
+        default: ""
+        type: string
 permissions:
   contents: read
 jobs:
@@ -44,6 +49,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       JUDGE_FORM: ${{ inputs.form }}
       JUDGE_MODE: ${{ inputs.mode }}
+      JUDGE_MODEL: ${{ inputs.model }}
     steps:
       - name: The judge's clock starts (it starts no look 100 minutes after this, inside the job's 120)
         run: echo "JUDGE_T0=$(date +%s)" >> "$GITHUB_ENV"
