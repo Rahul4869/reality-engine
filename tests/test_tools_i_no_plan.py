@@ -120,6 +120,23 @@ def test_his_taps_and_the_first_of_the_month(posted, setting):
     assert BLD.start_waiting(nxt) == [ka] and len(posted) == 1 and posted[0][1]["inputs"]["spec"] == SPEC and BLD.waiting() == [] and len(_build_rows()) == 1
     setting("BUILDS_ON", "FALSE"); assert BLD.start_waiting(nxt) == []
 
+@pytest.mark.parametrize("kind", ["repair", "tweak", "feature"])
+@pytest.mark.parametrize("pause", ["on", "until a date", "unread"])
+def test_his_pause_keeps_a_waiting_build_waiting_and_his_resume_lets_it_go_on(posted, setting, monkeypatch, kind, pause):
+    """The read of 22 Dec: the paused tick calls machine_time.each_tick too, and it started what waited for the 1st - a paid build in his pause."""
+    from whatifs import machine_time as MT, manage as MG
+    setting("SHORTS_PER_MONTH", "0"); now = core.now_utc(); nxt = BLD._first_of_next_month(now); ins = {"spec": "REPAIR. a traceback" if kind == "repair" else SPEC, "kind": kind}
+    q = [{"key": BLD._key(ins), "month": now.strftime("%Y-%m"), "inputs": ins}]; core.set_setting("BUILD_WAITING", json.dumps(q)); real = MG.paused
+    if pause == "on": setting("PAUSED", "TRUE")
+    elif pause == "until a date": setting("PAUSED_UNTIL", core.iso(nxt + dt.timedelta(days=9)))
+    else:
+        def unread(): raise RuntimeError("Sheets busy after retries")
+        monkeypatch.setattr(MG, "paused", unread)
+    assert BLD.start_waiting(nxt) == []; MT.each_tick(nxt)                                             # as the paused tick calls it
+    assert posted == [] and BLD.waiting() == q and _build_rows() == [] and _rows("build_wait") == []   # nothing bought, its row as it was, no card
+    monkeypatch.setattr(MG, "paused", real); setting("PAUSED", "FALSE"); setting("PAUSED_UNTIL", "")
+    assert BLD.start_waiting(nxt) == [q[0]["key"]] and len(posted) == 1 and posted[0][1]["inputs"]["kind"] == kind and BLD.waiting() == [] and len(_build_rows()) == 1
+
 def test_a_change_held_for_machine_time_is_never_started_twice(posted, setting):
     _full_month(setting); ins = {"spec": SPEC, "kind": "tweak"}; core.set_setting("MACHINE_HELD_BUILDS", json.dumps([ins]))
     assert not BLD.dispatch("claude-build.yml", ins) and json.loads(core.S("MACHINE_HELD_BUILDS")) == [] and len(BLD.waiting()) == 1
