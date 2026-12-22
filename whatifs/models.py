@@ -187,6 +187,7 @@ ROUTES = {
     "scene_judge": ("board_g", "judge"),      # v12 B8 step 16 (R1 101): the drawn scenes' blind judge - the Board's own Gemini chain (strong, one family, no cheap fall-back; the writer's role "scene" is Claude first)
     "scene_turn": ("board_g", "judge"),      # v12 F305: the same judge's second look at a free-written scene (another slot, a planted picture beside it) - a role of its own, so its cost line is counted apart
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
+    "facts_second": ("board_c", "judge"),     # LESSONS 2 (22 Dec 2026): the other maker's search on a Short's science, after a look that came back without a source (shortfacts.look) - strong, one family
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
