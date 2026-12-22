@@ -1,3 +1,13 @@
+# FELT_INSIDE, VERSION 2 (23 Dec 2026). THIS HEAD STANDS ABOVE EVERYTHING BELOW IT.
+WHY: the study BRIEFS/WATCHED_GIANTS.md (40 hits against 40 lows of the same channel, titles hidden; 11 other channels) found: inside views in 14 of 40 hits and 12 of 40 lows; still time the same in hits and flops. They are a style, not the reason a Short wins. Reach was tested, not feeling.
+CHANGED:
+1. NO QUOTA of inside rungs. An inside view is used when the ANSWER of the topic is inside (the body, the ground, the thing); then the cut-open is ordered into the first picture or by second 3, outside and inside in one frame. Else the rungs stay outside, on the body.
+2. STILL TIME: over 10% = mend it (ours was 26%, no winner is near that). Under 10% earns nothing and is never a score of quality.
+3. ALLOWED AND WANTED: one shot of 6 seconds or more in which the THING changes (clips joined end frame to first frame). Do not cut it up for the pace gate; that gate is being ruled again.
+4. ONE THING followed from the first picture to the last; the BIGGEST moment in the last 12% of the film, not at 60-75%.
+STAYS: one thing done to one body, each rung worse than the last; nothing stands still for long; the owner's own eye decides whether a scene is felt.
+A builder who has already made the quota: switch it off (cell, default off), do not delete it.
+
 # FELT_INSIDE (23 Dec 2026): part of FELT_BRIEF, and above it where they differ. From the owner's own eye: "see how zack d films shows every aspect from inside out making us feel".
 Seven of his Shorts were watched after FELT_RULING was written (table below). The ruling has NO inside shot. It must.
 
