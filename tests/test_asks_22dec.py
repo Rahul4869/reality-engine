@@ -453,3 +453,47 @@ def test_the_sweep_walks_his_two_screens_with_the_one_rule_on(setting, monkeypat
     from tools import sweep as SW
     setting("TWO_SCREENS_ON", "TRUE"); setting("CARDS_RULE_ON", "TRUE"); _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     ok, words = SW.screens_of(core, ["EPONE"]); assert ok and "1 morning, 1 needs" in words, words
+
+# ------------------------------------------------------------------ the replay of his real pattern (8 Nov to 22 Dec 2026)
+def _pattern(setting, monkeypatch):
+    """The 108 of his 185 rows whose kind is known (40 changes, 22 advisor, 15 pages, 15 clip families, 11 models, and the five he answered), each by its own
+    sender where that is one call, else in its words, taps and hours; spread evenly over the 45 days."""
+    from whatifs import builds as BD
+    D0 = dt.datetime(2026, 11, 8, 9, 0, tzinfo=NT.IST).astimezone(dt.timezone.utc); talk = lambda x: [("Discuss", f"DISCUSS {x}"), ("Noted", "NOTED")]
+    def put(kind, i, n, text, buttons, hours, default, ep=""):
+        t = D0 + dt.timedelta(days=45 * (i + 0.5) / n); _card(kind, buttons, hours=(t + dt.timedelta(hours=hours) - NOW).total_seconds() / 3600, created=t, text=text, default=default, ep=ep, key=f"{kind}|{i}")
+    for i in range(40):
+        aid = BD.build_ready(str(100 + i), "tweak"); t = D0 + dt.timedelta(days=45 * (i + 0.5) / 40)
+        core.store().update("Owner_Actions", "id", aid, {"created": _iso(t), "expires_at": _iso(t + dt.timedelta(hours=24))})
+    for i in range(22): put("advisor", i, 22, "This week: the first second of the last Shorts moved less than the ones before.", [("Discuss", "DISCUSS advisor"), ("OK", "OK")], 144, "noted")
+    for i in range(15): put("platform_change", i, 15, f"A platform page changed: https://support.google.com/youtube/answer/{i}.", talk("facts"), 168, "noted")
+    for i in range(15): put("clip_family_new", i, 15, f"A clip model family the build does not know appeared: family-{i}; it is not used.", talk("clip family"), 168, "noted")
+    for i in range(11): put("model_new", i, 11, f"A newer video model appeared: clip-{i}, but its price or inputs could not be read safely. Want it tested? (Discuss)", [("Discuss", f"DISCUSS model {i}")], 144, "ignored for now")
+    for i in range(2): put("special_ready", i, 2, "Your new Short waits for your Approve (nothing is posted yet). If you do nothing for 72 hours it is posted by your silence, and Remake makes a new one instead.", [("Approve", f"SPECIAL APPROVE S{i}"), ("Remake", "SPECIAL REMAKE short")], 72, "posted after 72 hours when its checks passed", ep=f"S{i}")
+    put("credit_line", 0, 1, "Has your Claude credit arrived?", [("Yes, it arrived", "CREDIT YES"), ("Not yet", "CREDIT NO")], 168, "asked again")
+    put("push", 0, 3, "A push to the launch: more money for three weeks.", [("Start", "PUSH START"), ("Keep present plan", "PUSH KEEP")], 72, "the present plan stays")
+    put("budget", 2, 3, "Rs 15,000 this month does not pay every new tool, so these wait.", [("Set Rs 18,000", "BUDGETSET 18000"), ("OK", "OK")], 240, "Rs 15,000 stays")
+    return D0
+
+def _replay(setting, monkeypatch, sent, rule):
+    """Walk the 45 evenings: (asks in all, evening lists sent, lines in them, the most rows that asked in one week)."""
+    core._store.d["Owner_Actions"] = []; sent["mails"].clear(); setting("CARDS_RULE_ON", rule); setting("NEEDS_WEEK_AIM", "5"); setting("NEEDS_SENT", ""); setting("NEEDS_SAID", ""); clock = [NOW]
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); D0 = _pattern(setting, monkeypatch); rows = core.store().rows("Owner_Actions"); asks = {}
+    for m in (NT, DG, WA, D): monkeypatch.setattr(m, "now_utc", lambda: clock[0])
+    n0 = len(sent["mails"]); lines = 0
+    for d in range(46):
+        clock[0] = D0 + dt.timedelta(days=d, hours=9, minutes=5)                                     # 18:05 India time
+        up = [dict(r) for r in rows if core.parse_iso(r["created"]) <= clock[0] < core.parse_iso(r["expires_at"])]; core._store.d["Owner_Actions"] = up      # a row past its time closed by itself, as his did
+        for r in (NT.waiting() if rule == "TRUE" else NT.needs()): asks.update({x["id"]: x["created"] for x in r.get("rows") or [r]})
+        if DG.needs_tick(now=clock[0]): lines += len(NT.waiting())
+    week = [sum(1 for c in asks.values() if D0 + dt.timedelta(days=7 * w) <= core.parse_iso(c) < D0 + dt.timedelta(days=7 * w + 7)) for w in range(7)]
+    return len(asks), len(sent["mails"]) - n0, lines, max(week)
+
+def test_the_replay_of_his_six_weeks(on, sent, monkeypatch):
+    old = _replay(on, monkeypatch, sent, "FALSE"); new = _replay(on, monkeypatch, sent, "TRUE")
+    print("REPLAY old", old, "new", new, "a week", [round(x / (45 / 7), 1) for x in old[:3]], [round(x / (45 / 7), 1) for x in new[:3]])
+    assert old[0] >= 40 and old[1] >= 40 and new[0] == 3 and new[3] <= 3 and new[1] <= 5 and new[2] <= 5      # his aim: at most three asks a week in a normal week
+
+def test_a_dashboard_that_does_not_update_is_told_outside_the_dashboard(on, sent):
+    aid = NT.send("dash_down", "Your dashboard is not updating: its store refused the last 6 updates, so it still shows the last numbers it got.", tier="now", dedupe_key="dash_down")
+    assert any("not updating" in str(m) for m in sent["mails"]) and aid not in _flat(NT.waiting())      # his mail, once; nothing for him to decide
