@@ -5,6 +5,7 @@ from whatifs import anim as ANIM, formats as FMT, looks as LK, shortab as AB, sh
 from tests import test_s1d_look as LT
 
 BEGUN = "The movement has already begun in the first frame. The camera holds still. "
+NEVER = " no morphing faces, no extra fingers, no text, no lip movement, no camera cuts."      # form D's own list: its look is realistic, so it never says "no realistic human skin, no glossy plastic look"
 
 
 def _full(text): return text if text.endswith((".", "!", "?")) else text + "."
@@ -17,12 +18,12 @@ def test_a_form_d_clip_is_asked_with_a_still_camera(monkeypatch, tmp_path, setti
     assert LT.CLIPS
     for c in LT.CLIPS:
         assert "The camera holds still" in c["text"] and "moves around" not in c["text"] and "stays close" not in c["text"], c["text"]
-        assert c["text"] == BEGUN + _full(shots[c["i"]]["picture"]) + f" {ANIM.AVOID}.", c["text"]
+        assert c["text"] == BEGUN + _full(shots[c["i"]]["picture"]) + NEVER, c["text"]
 
 
 @pytest.mark.parametrize("end, said", [("a lump of water on his face", "a lump of water on his face."), ("The corn sinks.", "The corn sinks."), ("a road, ", "a road."), ("Look!", "Look!")])
 def test_the_pictures_words_end_with_one_full_stop(end, said):
-    assert LK.clip_words({"picture": end}) == BEGUN + said + f" {ANIM.AVOID}."
+    assert LK.clip_words({"picture": end}) == BEGUN + said + NEVER
 
 
 def test_every_other_form_keeps_its_words():
@@ -58,7 +59,7 @@ def _sc(moves, **more):
     return dict(LT.SC, beats=[dict(b, **({"move": moves[i]} if i in moves else {})) for i, b in enumerate(LT.SC["beats"])], **more)
 
 
-def _said(shot, move=""): return (move + ". " if move else "") + BEGUN + _full(shot["picture"]) + f" {ANIM.AVOID}."
+def _said(shot, move=""): return (move[0].upper() + move[1:] + ". " if move else "") + BEGUN + _full(shot["picture"]) + NEVER
 
 
 def _tl(sc, s=3.8): return {"duration": round(s * len(sc["beats"]) + 0.5, 2), "units": [{"text": b["line"], "start": round(i * s, 2), "end": round(i * s + s - 0.3, 2)} for i, b in enumerate(sc["beats"])]}
@@ -132,7 +133,7 @@ def test_a_picture_written_anew_leaves_its_old_move(monkeypatch, tmp_path):
     monkeypatch.setattr(M, "ask", lambda *a, **k: {"picture": "a white cloud tower over dry fields"}); monkeypatch.setattr(MD, "still", lambda *a, **k: None)
     monkeypatch.setattr(SH, "_budget_ok", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_picture_eye", lambda *a, **k: {"ok": True, "why": ""})
     got = SH._picture_road(LT.SC, s, str(tmp_path / "f1.png"), "words", s["picture"], s["said"], "SHCW4", 96, 128, {}); assert got["road"] == "anew", got
-    assert LK.clip_words(s) == BEGUN + f"a white cloud tower over dry fields. {ANIM.AVOID}."
+    assert LK.clip_words(s) == BEGUN + "a white cloud tower over dry fields." + NEVER
 
 
 def test_a_rewrite_never_loses_the_move_of_a_picture_it_keeps():
@@ -144,3 +145,16 @@ def test_a_rewrite_never_loses_the_move_of_a_picture_it_keeps():
     slate = _sc({0: JERK}); slate["beats"][0]["slate"] = "1-thundercloud"
     fx = _sc({0: "the man waves"}); fx["beats"][0]["picture"] = "the man on a beach"
     b = SH._carried(slate, fx)["beats"][0]; assert b["picture"] == slate["beats"][0]["picture"] and b["move"] == JERK      # a slate's first picture comes back with ITS move
+
+
+# ------------------------------------------------------------------ commit 3: form D's own list of what must not happen, and a sentence that begins as one
+def test_a_form_d_clip_is_never_told_against_its_own_look():
+    for shot in ({"picture": "the man in the rain"}, {"picture": "the man in the rain", "doing": JERK}):
+        t = LK.clip_words(shot); assert "skin" not in t and "plastic" not in t and t.endswith(NEVER), t
+    old = "no morphing faces, no extra fingers, no text, no lip movement, no camera cuts, no realistic human skin, no glossy plastic look"
+    assert ANIM.AVOID == old and SH._sight_motion("a kettle floats", "close").endswith(f" a kettle floats. {old}.") and SH._motion_prompt("a kettle floats", "chain").endswith(f" a kettle floats. {old}.")      # every other form and the long videos: as before
+
+
+def test_a_move_begins_its_sentence_with_a_capital():
+    assert LK.clip_words({"picture": "the man in the rain", "doing": JERK}).startswith("The updraft jerks the man upward. " + BEGUN)
+    assert LK.clip_words({"picture": "x", "doing": "NASA's probe spins"}).startswith("NASA's probe spins. ")      # only the first letter is touched
