@@ -1388,7 +1388,7 @@ DEFAULTS = {
  "PRICE_FABLE_CACHE_W5": ("1.25", "5-minute cache write multiple, Fable"), "PRICE_FABLE_CACHE_W1H": ("2", "1-hour cache write multiple, Fable"),
  "VISUALS_PROTECTED": ("TRUE", "TRUE = a higher AI-writing estimate (v8.11 Opus routing) never makes the planner trim stills, living stills or Kling clips: tiers are chosen as if the AI allowance were still AI_TIER_BASE_INR. Real spend still counts in full and the cap is never passed [FALSE = the whole estimate decides the tier]"),
  "AI_TIER_BASE_INR": ("198", "the AI allowance the visual tiers were sized with (v8.10: LLM_EST_INR 148 + THINK_EST_INR 30 + ROOM_EXTRA_EST_INR 20)"),
- "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, premise judge, memos, objections, Director, hooks, packager, reels) run at medium effort; the script, rewrites and every edit of the script keep their EFFORT_* level"),
+ "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, memos, objections, Director, immersion) run at medium effort; the first line, the topic judge and the package do not (23 Dec 2026); the script, rewrites and every edit of the script keep their EFFORT_* level"),
  "BELOW_BAR_MAIL_ON": ("TRUE", "TRUE = one email per video that was made from a below-the-bar premise or script (scores attached); never an email for normal videos"),
  "TREND_CHANNELS": ("@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast", "channels watched weekly"),
  # v12: the Knowledge Palace (whatifs/org/palace.py)
