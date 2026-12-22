@@ -346,8 +346,9 @@ def each_tick(now=None):
     try:
         kept = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
         if isinstance(kept, list) and kept and S("BUILDS_ON", bool) and room("build", now)[0]:
-            from whatifs import builds as BLD
-            if BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
+            from whatifs import builds as BLD, core, manage as MG
+            if core.settings(refresh=True) and MG.paused(): pass      # MEND 3 (the read of 22 Dec): the paused tick comes here too - as builds.start_waiting, his order stays kept; a pause that cannot be read raises: not started
+            elif BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
     except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")
     try:                                                    # item 630 (TOOLS I2, AMENDMENT 1): a build that waited for the 1st starts at the first tick of a later month, through the build money door again
         from whatifs import builds as BLD
