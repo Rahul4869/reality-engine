@@ -563,9 +563,29 @@ def _balance(provider):
         c = FIN.lane()
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
+TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together
+TRIAL_LAST_INR = 25.0          # no order starts in the last rupees: the dearest single one (a 5 s clip at its bound, about Rs 21) still ends inside
+_TRIAL = {}                    # {"from": the month's spend when the trial began} - set by trial_starts, only in the trial's own job
+
+def trial_starts():
+    """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
+    has used TRIAL_MOST_INR less TRIAL_LAST_INR. What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
+    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("slate") or "").strip()}
+    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids)
+    _TRIAL["from"] = month_spend() - past
+    return trial_left_inr()
+
+def trial_left_inr():
+    """What the trial may still spend, None outside a trial."""
+    return None if "from" not in _TRIAL else round(TRIAL_MOST_INR - TRIAL_LAST_INR - (month_spend() - _TRIAL["from"]), 2)
+
 def monthly_cap_reached(maintenance=False):
     """Stop starting new paid generations once logged/active-session costs hit the monthly cap.
     maintenance=True (trend scout / policy watch / playbook research, learning, brief) may use the BUDGET_MAINT_RESERVE_INR kept INSIDE the cap (v8.7)."""
+    left = trial_left_inr()
+    if left is not None and left <= 0:
+        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"the trial Short has used its Rs {TRIAL_MOST_INR:.0f}: no new paid call is started", "WARN")
+        return True
     return (remaining_inr() if maintenance else production_room_inr()) <= 0      # v8.7: maintenance may use the reserve, never more than the cap itself
 
 def premium_images():
