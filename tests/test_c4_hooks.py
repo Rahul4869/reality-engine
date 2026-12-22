@@ -83,3 +83,54 @@ def test_a_script_whose_only_fault_is_its_kind_reaches_the_jury(desk):
     assert len(desk["jury"][0][1]) == 3 and out["beats"][0]["line"] == WHEN and desk["rounds"] == []
     desk["outs"][1] = script("Welcome back, a storm fills your house."); desk["jury"].clear(); SH.write(STORM, "D", "number", "SV3", hist)
     assert len(desk["jury"][0][1]) == 2                                                                  # a script with a fault of its own stays out while clean ones stand
+
+
+# ------------------------------------------------------------------ section 6: the ending is told by the last scene alone
+ENDS_EARLY = ("how it ends for you", "The first sentence says this ending", "the end scene 1's sentence names")
+
+
+def test_first_sentence_never_tells_the_ending():
+    """Red until 22 Dec: the brief ordered the first sentence to say "how it ends for you" - told in second 2, a viewer has no reason to stay."""
+    b = FMT.short_brief("D", "when", [], outcome="survives")
+    slate = FMT.short_brief("D", "when", [], outcome="survives", fixed={k: "x" for k in SH.SLATE_TEXT})
+    for t in (b, slate):
+        assert not [w for w in ENDS_EARLY if w in t]
+        assert "says the condition AND its answer" in t and "the one true thing about it that nobody would guess" in t and "never how it ends" in t
+    assert "you survive it. Only the ending scene tells this; the first sentence never does." in b             # the outcome the code picked, and where it is told
+    assert "only the ending scene tells how it ends" in slate                                              # the slate's own first sentence stays; the end is still the last scene's
+    ask = next(i for i in FMT.variety_issues(script("Would your house bend?"), "D", []) if i.startswith("THE FIRST SENTENCE IS A QUESTION"))
+    assert not [w for w in ENDS_EARLY if w in ask] and "statement" in ask and "nobody would guess" in ask      # nor does the fix round ask it back
+
+
+def at(n, second):
+    """A form-D script of `n` scenes whose second surprise is scene `second` (counted from 1)."""
+    return {"title": "What if your roof hummed?", "beats": [{"role": "count", "line": "It hums.", **({"surprise": 1} if i == 3 else {"surprise": 2} if i == second else {})} for i in range(1, n + 1)]}
+
+
+def test_surprise_2_in_the_last_quarter():
+    """The brief says it, and code reads it: scene 10 of 12 begins the last quarter, scene 16 of 20. Advice in words, for form D alone."""
+    d = FMT.SHORT_BRIEF["D"]; assert 'mark the first with "surprise": 1 and the later one with "surprise": 2' in d and "the second one in the last quarter of the scenes" in d
+    for n, ok, early in ((12, 10, 9), (13, 11, 10), (16, 13, 12), (20, 16, 15)):
+        assert FMT.free_advice(at(n, ok), "D") == [], (n, ok)
+        said = FMT.free_advice(at(n, early), "D"); assert len(said) == 1 and said[0].startswith("THE SECOND SURPRISE COMES EARLY") and f"scene {early} of {n}" in said[0]
+    assert FMT.free_advice(at(12, 0), "D") == [] and FMT.free_advice(at(12, 6), "A") == [] and FMT.free_advice({}, "D") == [] and FMT.free_advice(None, "D") == []      # none marked, another form, no script
+
+
+def surprised(second):
+    """The offline writer's script with its second surprise on the scene `second` from the end."""
+    s = script(); n = len(s["beats"])
+    for i, b in enumerate(s["beats"]): b.pop("surprise", None); b.update({4: {"surprise": 1}, n - second: {"surprise": 2}}.get(i, {}))
+    return s
+
+
+def test_the_advice_is_never_a_gate_and_never_a_round(desk):
+    """An early second surprise is no measured problem: the seat does not name it, so it holds nothing, costs no line its place and starts no round. It rides
+    on the round that a measured problem or the judges' note is paying for anyway."""
+    s = surprised(6); assert FMT.free_advice(s, "D") and names(s, []) == []
+    desk["outs"] = [s] * 3; out = SH.write(STORM, "D", "number", "SV3", [])
+    assert desk["rounds"] == [] and out["_write"]["left"] == 0 and desk["calls"].count("short_writer") == 3
+    desk["notes"] = {"short": ["the middle sags"]}; SH.write(STORM, "D", "number", "SV3", [])
+    assert len(desk["rounds"]) == 1; p = desk["rounds"][0][1]                                             # the judges' note pays for ONE round, as before
+    assert p.index("the middle sags") < p.index("THE SECOND SURPRISE COMES EARLY") < p.index("\nThe Short:\n") and "ADVICE" in p
+    desk["rounds"].clear(); desk["outs"] = [surprised(2)] * 3; SH.write(STORM, "D", "number", "SV3", [])
+    assert len(desk["rounds"]) == 1 and "ADVICE" not in desk["rounds"][0][1]                              # nothing to advise: the round's words as before
