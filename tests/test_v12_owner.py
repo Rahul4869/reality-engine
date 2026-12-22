@@ -1863,6 +1863,8 @@ def test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_ti
     assert len(card) == 1 and [v for _l, v in json.loads(card[0]["buttons"])] == ["DISCUSS policy", "BUILDFIX policy", "RESUME"], card
     assert len(cell()) == 3 and untold() == [] and len(_alarms_told()) == 3, (cell(), _alarms_told())
     MG.tick(); assert len(pol()) == 3 and len(_alarms_told()) == 3                                       # a paused tick on the ordinary road: nothing
+    n = len(cell()); crit["change"] = "Reused AI clips are no longer monetised"; MG.trend_scout()       # 22 Dec 2026: a scout that meets a pause asks nothing paid and is owed (the first tick after it starts it)
+    assert len(cell()) == n and core.S("TRENDS_OWED") == "TRUE" and NT.answer(card[0]["id"], "RESUME") == "resumed"
     core.set_setting("GUARDIAN_SEEN", "|".join(f"{i:010d}" for i in range(40)) + "|untold@" + core.iso())   # 40 sigs and an element
     crit["change"] = "Repetitive AI clips are no longer monetised"; monkeypatch.setattr(CT, "policy_rescue", cut)
     with pytest.raises(SystemExit): MG.trend_scout()

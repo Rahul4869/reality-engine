@@ -215,7 +215,9 @@ def main():
         elif cmd == "release1":                                         # the long video's release step (v12 V2c-b2b: one step - no cut-down reels follow)
             from whatifs.manage import release; release(sys.argv[2], cmd)
         elif cmd == "trends":
-            from whatifs.manage import trend_scout, m_trends; from whatifs.org import runner as ORG10; ORG10.work("D2", "trends", "", lambda b: trend_scout(), measure=m_trends)
+            from whatifs.manage import trend_scout, m_trends; from whatifs.org import runner as ORG10; from whatifs.models import learn_paused
+            if learn_paused(): trend_scout()                             # his pause: its free looks alone - no department run, so no run is judged for what it was not let to ask
+            else: ORG10.work("D2", "trends", "", lambda b: trend_scout(), measure=m_trends)
         elif cmd == "learn":
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run

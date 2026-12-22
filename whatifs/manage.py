@@ -526,6 +526,11 @@ def tick():
                 from whatifs import premise as PR_; set_setting("PREMISE_REFILL_OWED", "")      # cleared first: a refill is tried once, never at every tick
                 PR_.refill_bench(force=owed == "FORCE" and not PR_.bench_rows())      # setup's forced fill only while the bench is still empty
         except Exception as x: log(f"owed bench refill skipped: {scrub(x)}", "WARN")
+        try:                                                    # the week's look at the niche a pause held (trend_scout): its own job, once - the cell is cleared there, and tried again at the next tick only when GitHub refused
+            if str(S("TRENDS_OWED") or "").strip().upper() == "TRUE":
+                from whatifs import builds as BLD
+                if BLD.dispatch("trends.yml", {}): set_setting("TRENDS_OWED", "")
+        except Exception as x: log(f"owed look at the niche skipped: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (S-2): the seed's one-time judging, paid only outside a pause - at the first tick after his Resume / Start,
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
@@ -848,6 +853,12 @@ def trend_scout():
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
     try: DR.run("weekly")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
+    from whatifs.models import learn_paused                      # his pause (22 Dec 2026: Rs 30.74 were paid here on 21 December, paused): the free looks above ran, nothing below is paid
+    owed = str(S("TRENDS_OWED") or "").strip().upper() == "TRUE"
+    if learn_paused("the week's look at the niche"):
+        if not owed: set_setting("TRENDS_OWED", "TRUE")          # the first tick after his Resume starts this job once: the writers read its week for 13 days at most
+        flush_log(); return {}
+    if owed: set_setting("TRENDS_OWED", "")
     found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
     if not FAKE:
         try:
@@ -2408,6 +2419,8 @@ def money_check():
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
+    from whatifs.models import learn_paused
+    if learn_paused("the monthly brief"): flush_log(); return
     rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
