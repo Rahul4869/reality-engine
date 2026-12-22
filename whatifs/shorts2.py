@@ -45,18 +45,19 @@ MAKING_STALE_MIN = 60                   # special.yml's timeout-minutes: a MAKIN
 
 VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the Shorts' voice could not speak it - script kept, voiced again after its wait
 VOICE_WAIT_H = (1, 3, 6, 12, 24)        # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; after the last one it is set aside
+_TRIAL = set()                          # THE TRIAL SHORT (his item 1021): the one Short of this job his pause lets be made (run(rehearse=True)); never read by anything that sends a film
 
 def _voice_tries(r):
     try: return max(1, int(float(r.get("voice_tries") or 1)))
     except (TypeError, ValueError): return 1
 
-def voice_waiting(now=None):
+def voice_waiting(now=None, slate=False):
     """THIRD PR T9 (TV-b, ruling A), item 874: the oldest Short whose voice could not be had, that keeps its script (status VOICE_WAITING) and whose
-    wait since its last try (VOICE_WAIT_H) is over - the next run voices it first; None when there is none."""
+    wait since its last try (VOICE_WAIT_H) is over - the next run voices it first; None when there is none. slate = only a launch slate's Short, its hours not asked (the trial, started by hand)."""
     now = now or now_utc()
     def due_(r):
         t = parse_iso(r.get("ts")); return not t or (now - t).total_seconds() >= 3600 * VOICE_WAIT_H[min(_voice_tries(r), len(VOICE_WAIT_H)) - 1]
-    w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and due_(r)]
+    w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and (str(r.get("slate") or "").strip() if slate else due_(r))]
     return min(w, key=lambda r: str(r.get("ts") or "")) if w else None
 
 def _resumed(row):
@@ -193,9 +194,9 @@ def cadence(now=None, skip_wait=False):
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
-    held = [t for t, h, _ in mine if h]
-    from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     fresh = parse_iso(S("RESUMED_AT"))
+    held = [t for t, h, _ in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
@@ -2343,10 +2344,13 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     return sc2, v2, pl2, g2
 
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
-def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
-    the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute."""
+    the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute.
+    rehearse = THE TRIAL SHORT (his item 1021; cli --rehearse, by hand, only while he is paused): the launch slate's first open row, made and handed over
+    like any Short although he is paused; the money, the clock, the stills look and the judge stop it as any other, and the pause itself (release._release)
+    keeps it off every platform until his Resume."""
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
@@ -2359,7 +2363,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
-            if LA.due_check(): LA.upload_check()
+            if LA.due_check() and not rehearse: LA.upload_check()      # a trial sends nothing to YouTube, the test clip included; the lock still stops it
             if LA.lock_state() == "on": log("upload lock is on: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
         except Exception as e:                                                    # PATCH1 B5 (MED8): a check that could not run never lets an unproven lock through to the paid work
             try: open_ = bool(LA.uploads_open())                                  # the door the upload itself asks (release.py)
@@ -2368,11 +2372,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    wait = None if episode_id else voice_waiting(now)                               # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
-    order = {} if wait else order_due(now)                                       # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
+    one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
+    if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
+    wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
+    order = {} if wait or rehearse else order_due(now)                            # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              follow-up comes before the cadence (its clock is running)
     from whatifs import push as PU
-    if not wait and not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
+    if not wait and not order and not episode_id and not rehearse: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
     if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
     if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
@@ -2385,8 +2391,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == order.get("video_key")), "")) if brk else ""
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
-        topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
-        if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+        if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
+        else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
+        if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
@@ -2405,6 +2412,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {})}      # JOB 57: a slate row's id on its Short's row - never picked again once made, tried twice at most
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
+    if rehearse: _TRIAL.add(ep)
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=_voice_tries(wait) + 1)      # its next try
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
@@ -2475,7 +2483,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             left, stop = time_left_min(), None
             if left is not None and left < MAKE_MIN: stop = ("time", f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid")      # REVIEW1 S2 (as episode.fits)
             from whatifs.manage import paused
-            if not stop and paused(): stop = ("paused", "the engine was paused while it was written: no picture paid")      # REVIEW1 S7: a pause set mid-way stops the paid pictures too (due() asked only at the start)
+            if not stop and ep not in _TRIAL and paused(): stop = ("paused", "the engine was paused while it was written: no picture paid")      # REVIEW1 S7: a pause set mid-way stops the paid pictures too (due() asked only at the start)
             if stop:                                                 # nothing is bought for its pictures and clips: on record as a crash (the cadence waits HELD_WAIT_H)
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)

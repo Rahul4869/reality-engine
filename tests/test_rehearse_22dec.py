@@ -1,0 +1,225 @@
+"""THE TRIAL SHORT (his item 1021; the desk, 22 Dec 2026): one Short started by hand WHILE he is paused (special.yml `rehearse`, cli --rehearse) is made to
+the end, judged in the same job and put on his card, and nothing of it is sent anywhere until his Resume. It takes the launch slate's first open row,
+whatever else waits; a second one is not bought while the first stands; one that fails leaves the first Shorts after his Resume free. Fake mode, no keys."""
+import datetime as dt
+import glob
+import json
+import os
+import subprocess
+import sys
+import pytest
+import yaml
+from whatifs import cli, core, formats as FMT, launch as LA, manage as MG, publicdoor as PD, publish as PUB, release as REL, shorts2 as SH
+from tests.s1j_kit import GOOD
+from tests.test_s1d_clips import _d_run
+from tests.test_s1d_joins import YES, _looks
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+H = lambda n: dt.timedelta(hours=n)
+FIRST = json.load(open(os.path.join(ROOT, "whatifs", "data", "launch_slate.json"), encoding="utf-8"))[0]
+
+
+def _shorts(): return [r for r in core.store().rows("Specials") if r.get("kind") == "short"]
+def _paid(): core.flush_costs(); return [r for r in core.store().rows("Cost_Log") if r.get("basis") != "summary"]
+def _cards(sid): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]
+
+def _cli(monkeypatch, capsys, *args):
+    monkeypatch.setattr(sys, "argv", ["whatifs.cli", *args]); cli.main()
+    return capsys.readouterr().out.strip().splitlines()[-1]
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    """Every call that would put a film on a platform, or open one there (each still answers as the offline one does)."""
+    out = []
+    for name in ("yt_upload", "ig_reel", "fb_reel", "yt_set_privacy"):
+        def spy(*a, _n=name, _r=getattr(PUB, name), **k): out.append(_n); return _r(*a, **k)
+        monkeypatch.setattr(PUB, name, spy)
+    return out
+
+
+@pytest.fixture
+def ready(monkeypatch, tmp_path, setting):
+    """Form D can be made, its judge and the stills look are proven, uploads are open - and he is paused. The topic is picked by the real pick."""
+    pick = SH.pick_topic; _d_run(monkeypatch, tmp_path, setting); monkeypatch.setattr(SH, "pick_topic", pick)
+    setting("UPLOAD_LOCK", "off"); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE")
+    for k in ("TWO_SCREENS_ON", "SHORT_EYE_ON"): setting(k, "TRUE")
+
+
+@pytest.fixture
+def topic(ready, monkeypatch):
+    """A run up to its writer: [(topic, form)] of each Short that was really started."""
+    out = []
+    def write(t, fmt, *a, **k): out.append((t, fmt)); raise RuntimeError("the test stops at the writer")
+    monkeypatch.setattr(SH, "write", write); return out
+
+
+def _told(monkeypatch):
+    """The offline writer never reads its brief: here it does what the brief of the slate's first row says (as in tests/test_slate_22dec.py)."""
+    from whatifs import models as M
+    def told(o):
+        if isinstance(o, dict) and o.get("beats"):
+            o["beats"][-1]["line"] = "And the thundercloud is still there when you look back."; n = len(o["beats"]) - 1
+            lo, _, unit = (FIRST["count_from"] or "100 metres").partition(" "); hi = float((FIRST["count_to"] or "9000 metres").split()[0])
+            for k, x in enumerate(o["beats"][1:]): x["label"] = f"{float(lo) + (hi - float(lo)) * k / (n - 1):.1f} {unit}"
+        return o
+    many, one = M.ask_many, M.ask
+    monkeypatch.setattr(M, "ask_many", lambda jobs, **k: [told(o) for o in many(jobs, **k)]); monkeypatch.setattr(M, "ask", lambda *a, **k: told(one(*a, **k)))
+
+
+# ------------------------------------------------------------------ the whole road: made, judged, on his card - and nowhere else
+def test_paused_with_rehearse_it_is_made_judged_and_on_his_card_and_nothing_is_uploaded(monkeypatch, capsys, ready, sent, setting):
+    """The real command, the real making (every gate, picture and clip offline), the real hand-over and door; only the judge's looks are stood in. Then his
+    silence, then his Good, both still paused: nothing leaves. After his Resume the same film goes out - so the stop was the pause, nothing else."""
+    from whatifs import filmjudge as FJ, specials as SP
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": dict(GOOD)); looks = _looks(monkeypatch, [YES])      # the offline pictures are plain: as in tests/test_s1d_whole.py
+    monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True)                                    # the lock is no help here: the pause alone must hold it
+    _told(monkeypatch)
+    _cli(monkeypatch, capsys, "special", "--kind", "short"); assert not _shorts() and not _paid() and looks == []      # paused, without it: nothing made, nothing paid
+    out = json.loads(_cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse"))
+    r, = _shorts(); sid = r["id"]
+    assert out["id"] == sid and r["slate"] == FIRST["id"] and r["title"] == FIRST["title"] and r["made"] and r["format"] == "D", (out, r["status"])
+    assert r["status"] == "AWAITING_APPROVAL" and r["checks"] == "pass" and PD.verdict(sid) == ("pass", r["sha"]) and len(looks) == 2, r
+    card, = _cards(sid); assert card["kind"] == "special_ready" and card["status"] in ("OPEN", "QUEUED") and "Watch: https://" in card["text"], card
+    assert sent == [] and REL.records(sid) == [] and not r.get("yt_id")
+    core.store().update("Owner_Actions", "id", card["id"], {"expires_at": core.iso(core.now_utc() - H(1))})      # his silence is over, still paused
+    for _ in range(3): assert MG.tick() == {"action": "paused"}
+    assert "paused" in SP._ready_silence(_cards(sid)[0])                                             # asked by hand, his silence itself says no
+    assert "paused" in SP.approve(sid)                                                              # his Good: queued, not sent
+    for _ in range(2): MG.tick()
+    r, = _shorts(); assert sent == [] and not r.get("yt_id") and r["status"] == "UPLOAD_WAITING (the pipeline is paused)", (sent, r)
+    setting("PAUSED", "FALSE"); MG.tick(); r, = _shorts()
+    assert "yt_upload" in sent and r["yt_id"] and r["status"] == "POSTED", (sent, r)
+
+
+def test_with_his_eye_off_a_judged_short_goes_to_publishing_and_waits_there_for_his_resume(monkeypatch, ready, sent, setting, tmp_path):
+    """SHORT_EYE_ON FALSE and three Shorts reviewed: no card is asked, the Short goes straight to Publishing - which asks the pause too."""
+    from tests.s1j_kit import make_film
+    from tests.test_s1d_joins import _made
+    monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); setting("SHORT_EYE_ON", "FALSE"); setting("SHORTS_REVIEW_FIRST_N", "0")
+    f = str(tmp_path / "f.mp4"); make_film(f, seconds=40.0); _made("SHRHP", f, status="MADE"); core.store().update("Specials", "id", "SHRHP", {"checks": "pass", "title": "t"})
+    row = next(r for r in _shorts() if r["id"] == "SHRHP"); PD.record("SHRHP", "pass", {}, row["sha"])
+    SH._route(row, "t", ["One line."], f, None, 0, core.now_utc()); MG.tick()
+    r, = _shorts(); assert sent == [] and not r.get("yt_id") and r["status"] == "UPLOAD_WAITING (the pipeline is paused)", (sent, r)
+    setting("PAUSED", "FALSE"); REL.short("SHRHP", path=f); assert "yt_upload" in sent, _shorts()     # the same film, the same call, not paused: it goes
+
+
+def test_no_test_clip_goes_up_either_and_a_shut_lock_still_stops_it(topic, monkeypatch, setting):
+    ran = []; monkeypatch.setattr(LA, "upload_check", lambda *a, **k: ran.append(1)); setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", "")
+    assert LA.due_check(); SH.run(force=True, rehearse=True); assert ran == [] and len(topic) == 1
+    SH.run(force=True); assert ran == [1]                                                            # any other Short: the check as before
+    setting("UPLOAD_LOCK", "on"); assert SH.run(force=True, rehearse=True)["skipped"] == "upload_lock" and len(topic) == 2
+
+
+# ------------------------------------------------------------------ the start
+def test_not_paused_or_another_kind_is_refused_in_plain_words_and_nothing_is_paid(monkeypatch, capsys, setting):
+    from whatifs import judgejob as JJ, specials as SP, spinoff as SPO
+    for mod, name in ((SH, "run"), (SP, "run"), (SPO, "run"), (SPO, "compile_month"), (JJ, "here")): monkeypatch.setattr(mod, name, lambda *a, _n=name, **k: pytest.fail(f"{_n} was started"))
+    setting("PAUSED", "FALSE")
+    for kind in ("short", "special", "cast_intro", "casefiles", "compilation", "judge"):
+        assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
+    setting("PAUSED", "TRUE")
+    for kind in ("special", "cast_intro", "casefiles", "compilation", "judge"):
+        assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
+    monkeypatch.setattr(MG, "paused", lambda: (_ for _ in ()).throw(RuntimeError("the Sheet did not answer")))      # the pause was not READ: no trial
+    with pytest.raises(RuntimeError): _cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse")
+    assert _paid() == []
+
+
+def test_only_the_trial_passes_the_pause_that_stops_a_short_half_way(monkeypatch, ready, setting):
+    """The two places that ask the pause while a Short is written (the free checks before its voice, the pictures) let the trial by and nobody else."""
+    from whatifs import shorthook as SHH
+    sc = json.loads(__import__("whatifs.fakes", fromlist=["x"]).fake_reply("short_script", "PREMISE: x\nSHORT FORMAT: D\n"))
+    assert SHH.free_text(sc, "D", "SHRHX")[0][0] == "paused"
+    monkeypatch.setattr(SH, "_TRIAL", {"SHRHT"}); assert "paused" not in [f for f, _w in SHH.free_text(sc, "D", "SHRHT")] and SHH.free_text(sc, "D", "SHRHX")[0][0] == "paused"
+    monkeypatch.setattr(SH, "time_left_min", lambda: 5.0); assert SHH.free_text(sc, "D", "SHRHT")[0][0] == "time"      # every other stop stays
+
+
+def test_the_money_door_the_judge_and_the_stills_proof_still_stop_it(topic, monkeypatch, setting):
+    door = SH._budget_ok; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 5 left after this")); assert SH.run(force=True, rehearse=True)["skipped"] == "budget"
+    monkeypatch.setattr(SH, "_budget_ok", door)
+    PD._put(PD.STILLS_EP, PD.STILLS_PROOF, "fail", {"version": "x"}); r = SH.run(force=True, rehearse=True); assert r["skipped"] == "judge_void" and "stills" in r["why"], r
+    assert topic == [] and not _shorts() and not _paid()
+
+
+# ------------------------------------------------------------------ its topic
+def _waits(sid, slate="", n=5):
+    core.store().append("Specials", [{"ts": core.iso(core.now_utc() - H(n)), "id": sid, "kind": "short", "title": "old", "format": "A", "status": SH.VOICE_WAITING, "made": "", "premise": "What if snow were hot?",
+                                      "slate": slate, "voice_tries": 1, "draft": json.dumps({"sc": {"title": "old", "beats": []}, "topic": {"premise": "What if snow were hot?", "slate_id": slate}, "choice": {"level": "when"}})}])
+
+
+def test_it_takes_the_slates_first_open_row_whatever_else_waits(topic, monkeypatch):
+    from whatifs import push as PU
+    _waits("SHRHV"); order = {"video_key": "SHWIN", "premise": "What if snow were hot?"}
+    monkeypatch.setattr(SH, "order_due", lambda now=None: dict(order)); monkeypatch.setattr(PU, "order_due", lambda now=None: dict(order, push=True)); monkeypatch.setattr(FMT, "short_pick", lambda *a, **k: "A")
+    SH.run(force=True, rehearse=True); (t, fmt), = topic
+    assert t["slate_id"] == FIRST["id"] == "1-thundercloud" and t["title"] == FIRST["title"] and fmt == "D", (t, fmt)
+    assert next(r for r in _shorts() if r["id"] == "SHRHV")["status"] == SH.VOICE_WAITING            # the one that waits is left as it was
+
+
+def test_a_trial_whose_voice_failed_once_is_the_one_that_goes_on(topic, monkeypatch):
+    _waits("SHRHO", n=9); _waits("SHRHS", slate=FIRST["id"], n=2); got = []
+    monkeypatch.setattr(SH, "_resumed", lambda w: got.append(w["id"]) or (_ for _ in ()).throw(RuntimeError("stop")))
+    with pytest.raises(RuntimeError): SH.run(force=True, rehearse=True)
+    assert got == ["SHRHS"] and topic == []                                                         # its kept script: never written, nor paid, twice
+
+
+def test_with_no_open_row_nothing_is_started(topic, monkeypatch, tmp_path):
+    p = tmp_path / "s.json"; p.write_text("[]"); monkeypatch.setattr(SH, "SLATE_PATH", str(p))
+    assert SH.run(force=True, rehearse=True)["skipped"] == "no topic" and topic == [] and not _shorts()
+
+
+def test_one_trial_is_bought_while_it_stands_another_is_refused(topic):
+    t = core.iso(core.now_utc() - H(2)); core.store().append("Specials", [{"ts": t, "id": "SHRH1", "kind": "short", "format": "D", "status": "AWAITING_APPROVAL", "made": t, "slate": FIRST["id"], "premise": "p"}])
+    r = SH.run(force=True, rehearse=True); assert r["skipped"] == "trial_made" and "SHRH1" in r["why"] and topic == [] and len(_shorts()) == 1, r
+    core.store().update("Specials", "id", "SHRH1", {"status": "FILE_HELD (film_verdict)"})          # the judge's no: it stands no more; its row is used, the next one is open
+    SH.run(force=True, rehearse=True); assert topic[0][0]["slate_id"] == "2-space-leak"
+
+
+# ------------------------------------------------------------------ the judge in the same job
+def test_the_judge_looks_at_the_trial_alone_the_others_keep_waiting(monkeypatch, ready, tmp_path):
+    from whatifs import filmjudge as FJ, judgejob as JJ
+    from tests.test_s1d_joins import _made
+    f = tmp_path / "f.mp4"; f.write_bytes(b"film"); asked = []
+    for sid in ("SHRHA", "SHRHB"): _made(sid, f, status="AWAITING_APPROVAL")
+    monkeypatch.setattr(FJ, "film_verdict", lambda fid, kind, path=None: asked.append(fid) or ("pass", {"digest": "d"}))
+    assert JJ.here() == {"judged": [], "lost": []} and asked == []                                  # a pause: nobody looks
+    assert JJ.here("SHRHB")["judged"] == ["SHRHB"] and asked == ["SHRHB"] and PD.verdict("SHRHA")[0] == "void"
+
+
+# ------------------------------------------------------------------ a trial that fails
+def _resume(monkeypatch, at):
+    from whatifs import caretaker as CT
+    monkeypatch.setattr(CT, "now_utc", lambda: at); assert CT._policy_answer({}, "RESUME") == "resumed"
+
+
+@pytest.mark.parametrize("status,made,nxt", [("FAILED (the clip seller did not answer)", False, "1-thundercloud"), ("HELD (short_open)", False, "1-thundercloud"), ("FILE_HELD (film_verdict)", True, "2-space-leak")])
+def test_a_failed_trial_does_not_hold_the_first_short_after_his_resume(monkeypatch, setting, status, made, nxt):
+    for k, v in (("SPLIT_ON", "FALSE"), ("REPAIR_LOOP_ON", "TRUE"), ("ORG_ON", "TRUE"), ("PALACE_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_START_HOUR_IST", "0"), ("PAUSED", "TRUE")): setting(k, v)
+    now = dt.datetime(2026, 12, 26, 6, 0, tzinfo=dt.timezone.utc); t = now - H(20)                  # the trial 20 hours ago (the India day before), his Resume an hour ago
+    for i in range(3): core.store().append("Specials", [{"ts": core.iso(now - H(24 * (9 - i))), "id": f"SHOLD{i}", "kind": "short", "status": "HELD (short_plain)", "made": "", "premise": f"p{i}"}])      # what stood before it
+    core.store().append("Specials", [{"ts": core.iso(t), "id": "SHTRIAL", "kind": "short", "format": "D", "status": status, "made": core.iso(t) if made else "", "slate": FIRST["id"], "premise": "p"}])
+    _resume(monkeypatch, now - H(1))
+    assert SH.cadence(now) == (True, "") and SH.due(now) and SH.made_this_month(now) == 0            # no wait, no stop, and December does not count it
+    assert SH.pick_topic(None, now, "D")["slate_id"] == nxt                                         # not made: one of its row's two tries is gone; made: its row is used
+    core.store().append("Specials", [{"ts": core.iso(now - H(.5)), "id": "SHNEW", "kind": "short", "status": "HELD (short_plain)", "made": "", "premise": "q"}])
+    assert "a Short was held or failed" in SH.cadence(now)[1]                                       # one that fails after his Resume: the day's wait as before
+
+
+# ------------------------------------------------------------------ who can set it
+def test_only_a_hand_start_of_special_yml_can_ask_for_it():
+    wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "special.yml"), encoding="utf-8")); on = wf.get("on", wf.get(True))
+    i = on["workflow_dispatch"]["inputs"]["rehearse"]; assert (i["required"], i["default"], i["type"]) == (False, "false", "string")
+    for job in ("due", "special"): assert wf["jobs"][job]["env"]["SPECIAL_REHEARSE"] == "${{ inputs.rehearse }}"
+    step = next(s for s in wf["jobs"]["special"]["steps"] if "whatifs.cli special" in str(s.get("run")))["run"]; assert "${{" not in step
+    bash = next(p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p))
+    for kind, re_, sw, want in (("short", "true", "false", "special --kind short --rehearse"), ("short", "true", "true", "special --kind short --rehearse"), ("short", "false", "false", "special --kind short"),
+                                ("short", "", "true", "special --kind short --skip-wait"), ("short", "TRUE", "", "special --kind short"), ("cast_intro", "true", "", "special --kind cast_intro"),
+                                ("special", "true", "", "special --kind special"), ("", "", "", "special --kind special --if-due")):
+        out = subprocess.run([bash, "-c", "python() { echo \"$@\"; }\n" + step], env=dict(os.environ, SPECIAL_KIND=kind, SPECIAL_REHEARSE=re_, SPECIAL_SKIP_WAIT=sw), capture_output=True, text=True)
+        assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, re_, sw, out.stdout, out.stderr)
+    files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
+    names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/shorts2.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    calls = [l for f in files if f.endswith(".py") for l in open(f, encoding="utf-8").read().splitlines() if "dispatch(" in l and "special.yml" in l]
+    assert calls and not [l for l in calls if "rehearse" in l], calls

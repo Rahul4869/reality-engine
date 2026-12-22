@@ -102,7 +102,7 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
     from whatifs.manage import paused
     left = S2.time_left_min()
     if left is not None and left < S2.MAKE_MIN: return [("time", f"the job's time ran out before its voice: {left:.0f} minutes were left, {S2.MAKE_MIN} are needed; nothing paid")]
-    if paused(): return [("paused", "the engine was paused while it was written: nothing paid")]
+    if ep not in S2._TRIAL and paused(): return [("paused", "the engine was paused while it was written: nothing paid")]
     probes = [p for fid, stg, p, _w in CON.FEATURES if stg == "short" and fid in TEXT_ONLY]
     g = CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "last": list(hist or ()), "text_only": True}}, ep, write=False, only=probes)
     out = list(g["failed"]) if not g["ok"] else []

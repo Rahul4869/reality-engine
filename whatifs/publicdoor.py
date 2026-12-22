@@ -491,14 +491,14 @@ def _not_passed(sid, now):
     except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
 
 
-def sweep(now=None, paused=False):
+def sweep(now=None, paused=False, only=""):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
-    lost and owed, with one grouped line. Returns {"judged": [...], "lost": [...]}."""
+    lost and owed, with one grouped line. only = the one film asked about (the trial Short of a pause: judgejob.here). Returns {"judged": [...], "lost": [...]}."""
     from whatifs.core import S
     from whatifs import notify as NT
     now = now or now_utc(); out = {"judged": [], "lost": []}
-    films = waiting(now)
+    films = [f for f in waiting(now) if not only or f[0] == only]
     if not films:                                              # JOB 26 T12 follow-up (test_third_t13): with no film waiting the hours count for none - no stamp is written every
         rs = _rows("SWEEP", WAITED)                            # idle tick; it is cleared ONCE, so the next film that waits starts from its own first sweep
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
