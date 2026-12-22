@@ -70,12 +70,12 @@ def test_the_months_turn_carries_what_was_lost_only_when_the_new_months_money_ho
     assert MU.short_terms(T("2027-01-10 12:00"), 3, 12, 4)[1] == 14                   # P1 (job 26): carried until made - not only through the first week
     assert MU.carried("2027-02") == (0, 0)
 
-def test_the_carry_waits_for_nothing_when_the_new_months_money_does_not_hold_it(plan):
+def test_what_the_new_months_money_does_not_hold_is_written_off_in_one_line(plan):
     shorts(*[(f"2026-12-{d:02d} 12:00", True) for d in (1, 3, 5, 8, 10)], ("2026-12-02 18:00", False))
     plan["fits"] = False
-    assert MU.turn(T("2027-01-01 12:00")) == (7, 0) and core.S("MAKEUP_CARRY") == "2027-01:7:0"      # P1 (job 26): carried (12 less 5 made), never dropped ...
-    assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]
-    assert len([r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]) == 1      # ... they wait for his word on one figure
+    assert MU.turn(T("2027-01-01 12:00")) == (0, 0) and core.S("MAKEUP_CARRY") == "2027-01:0:0"      # MENDS 22 Dec 2: was (7, 0) - carried until made, a debt without an end
+    told = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "carry"]; assert len(told) == 1 and "7 Shorts" in told[0] and "written off" in told[0], told
+    assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]      # and no card asks money for it
 
 # ------------------------------------------------------------------ long videos
 def eps(*rows):

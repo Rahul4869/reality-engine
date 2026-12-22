@@ -1,7 +1,7 @@
 """P1 of job 26 (the desk's rulings of 18 Dec; DUET/JOB26/TAP_FIGURES.md section 2, ruling G24): after a pause the month owes its count less what was
 made, whatever the reason a place was not made. At most 3 Shorts an India day, each at least 4 hours after the last, and only while what is owed in the
-days left needs it. What a month does not make is carried until it is made. Owed Shorts the month's money cannot hold wait for his word on ONE figure;
-nothing is dropped. HELD_WAIT_H and every other door still ask."""
+days left needs it. What a month does not make the next one takes over while its own money pays it (MENDS 22 Dec 2: the rest is written off, once -
+tests/test_mends_22dec_carry.py). Owed Shorts of THIS month the money cannot hold wait for his word on ONE figure. HELD_WAIT_H and every other door still ask."""
 import datetime as dt, json, collections
 import pytest
 from whatifs import core, makeup as MU, shorts2 as SH, governor as G, notify as NT
@@ -84,28 +84,29 @@ def _december_of(made_n, lost=()):
     rows = [{"kind": "short", "id": f"D{i}", "ts": iso(T(f"2026-12-{i + 1:02d} 06:00")), "status": "POSTED", "made": iso(T(f"2026-12-{i + 1:02d} 06:40"))} for i in range(made_n)]
     core.store().append("Specials", rows)
 
-def test_what_a_month_does_not_make_is_carried_until_made(his_plan):
-    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): January's count is its own 23 (MOVED BY JOB 53: was 27) and the 5. On 15 Jan, 2 of them still owed are still
-    owed. RED: only LOST places were carried, and only through the first week."""
-    _december_of(13)
+def test_what_a_month_does_not_make_is_owed_by_the_next_while_its_money_pays(his_plan):
+    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): with the push over, January's count is its own 12 and the 5, the whole month. MOVED BY
+    MENDS 22 Dec 2: while the push runs January's number is his 23 and takes over none (it was 23 + 5)."""
+    _december_of(13); core.set_setting("PUSH_UNTIL", "2026-12-31")
     jan = T("2027-01-01 02:00")
     assert MU.turn(jan)[0] == 5 and MU.carried("2027-01")[0] == 5      # P2: this fixture has no long video in December - 19 and 26 Dec are P2's
-    assert MU.month_count("2027-01", jan) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
+    assert MU.month_count("2027-01", jan) == 12 + 5
     core.store().append("Specials", [{"kind": "short", "id": f"J{d}", "ts": iso(T(f"2027-01-{d:02d} 06:00")), "status": "POSTED", "made": iso(T(f"2027-01-{d:02d} 06:40"))} for d in range(1, 4)])
-    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
+    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 12 + 5
 
 def _owed_cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]
 
-def test_a_carried_short_the_money_cannot_hold_waits_with_one_figure_line(his_plan):
-    """month_fit false: ONE card with ONE figure, one button; the 5 are still owed (carried), nothing dropped. RED: (0, 0) and a log line."""
+def test_shorts_owed_this_month_the_money_cannot_hold_wait_with_one_figure_line(his_plan):
+    """ONE card with ONE figure, one button (the cadence sends it while the moving opening does not share the money). MOVED BY MENDS 22 Dec 2: the month's
+    turn sends none - what the new month's money does not pay is written off."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 28      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 32. P2: the long videos of this fixture are P2's
-    cards = _owed_cards()
+    assert MU.turn(jan)[0] == 0 and not _owed_cards()
+    assert MU.owed_card(5, jan); cards = _owed_cards()
     assert len(cards) == 1, cards
     fig = MU.owed_figure(5)
     assert fig == int(round(5 * G.short_inr())) and fig > 0
-    assert cards[0]["text"] == f"5 Shorts owed from December cost Rs {fig:,} more than this month's money holds; they are made when you say so.", cards[0]["text"]
+    assert cards[0]["text"] == f"5 Shorts owed this month cost Rs {fig:,} more than this month's money holds; they are made when you say so.", cards[0]["text"]
     assert json.loads(cards[0]["buttons"]) == [[f"Add Rs {fig:,}", f"OWEDMONEY 2027-01 {fig}"]]
     assert sum(ch.isdigit() for ch in cards[0]["text"].replace(f"{fig:,}", "")) == 1      # one figure (and the count)
     MU.owed_card(5, jan); assert len(_owed_cards()) == 1                                      # one card a month
@@ -116,7 +117,7 @@ def test_his_tap_on_that_figure_makes_them(clock, his_plan):
     jan = T("2027-01-01 02:00")
     core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203")
     clock[0] = jan
-    MU.turn(jan); card = _owed_cards()[0]; fig = MU.owed_figure(5)
+    MU.owed_card(5, jan); card = _owed_cards()[0]; fig = MU.owed_figure(5)
     was = core.now_utc
     cap = G.cap_inr()
     assert NT.answer(card["id"], json.loads(card["buttons"])[0][1], who="dash")
@@ -134,7 +135,7 @@ def test_his_tap_on_that_figure_makes_them(clock, his_plan):
 def test_a_job_cannot_tap_the_figure(clock, his_plan):
     """Only the exact choice, only from his dashboard."""
     _december_of(13); his_plan["fits"] = False
-    clock[0] = T("2027-01-01 02:00"); MU.turn(clock[0]); card = _owed_cards()[0]
+    clock[0] = T("2027-01-01 02:00"); MU.owed_card(5, clock[0]); card = _owed_cards()[0]
     before = core.S("MONTH_CAP_OVERRIDES")
     assert NT.answer(card["id"], json.loads(card["buttons"])[0][1], who="tick").startswith(NT.UNDONE)
     assert core.S("MONTH_CAP_OVERRIDES") == before

@@ -867,7 +867,7 @@ def motion_on():
 def _shorts_owed(now, made, count=None):
     """P1 (P1_RULING break 2): the Shorts the month's money is shared over - the month's OWN count (`count`, or the push's: push.terms) less those made,
     never more than the days left can make (the first looks.FIRST_D form-D Shorts one a day, then makeup.OWED_DAY_MAX a day); once its own are
-    made, the Shorts carried into it."""
+    made, the Shorts carried into it (none while his push runs: makeup._carry_m)."""
     from whatifs import push as PU, makeup as MU, looks as LK, shorts2 as SH
     n = max(0, S("SHORTS_PER_MONTH", int))
     if not MU.on(): return max(0, (int(count) if count is not None else push_shorts(n, now)) - made)
@@ -950,10 +950,12 @@ def opening_tell(now=None):
     import calendar
     now = now or now_utc(); sh = share_now(now); mk = now.strftime("%Y-%m"); last = calendar.monthrange(now.year, now.month)[1]
     if sh is None or sh["owed"] <= 0 or (sh["door"] and sh["pays"] >= sh["owed"]): return ""
+    from whatifs import push as PU
     nxt = calendar.month_name[now.month % 12 + 1]; here = calendar.month_name[now.month]
+    then = f"{nxt} keeps its own number" if PU.on(now.replace(day=last) + dt.timedelta(days=1)) else f"{nxt} takes over only what its own money pays"      # MENDS 22 Dec 2: the next month's turn (makeup.turn) decides so - never "carried", which it may not be
     if not sh["door"]:
         key = f"split|{mk}|opening"; n = max(sh["owed"], MU.month_count(mk, now) - sh["made"]); later = sh["pays"] if sh["kept"] and _long_shut() else 0; n -= later
-        gone = f"{n} {'is' if n == 1 else 'are'} carried to {nxt}."
+        gone = f"{n} {'is' if n == 1 else 'are'} left over: {then}."
         text = f"Shorts wait: this month's money no longer pays a moving opening. {gone}"
         if later > 0:                                             # the shut long video's money comes to the Shorts in the month's last days: said as it will be
             text = (f"Shorts wait: the rest of this month's money is kept for one long video until {last - S('LONG_RELEASE_DAYS', int) + 1} {here}. It then pays {later} more "
@@ -961,7 +963,7 @@ def opening_tell(now=None):
     elif not AI.done():
         key = f"split|{mk}|tap"
         text = (f"{here}'s money as it stands (Rs {limit_inr():,.0f}) pays about {sh['made'] + sh['pays']} of its {sh['made'] + sh['owed']} Shorts with a moving opening; the rest are "
-                f"carried to {nxt}. Your Rs 20,000 for the month is not set yet.")
+                f"left over ({then}). Your Rs 20,000 for the month is not set yet.")
     else: return ""
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)

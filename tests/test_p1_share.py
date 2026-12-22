@@ -1,7 +1,7 @@
 """P1 A - THE SHARE (22 Dec 2026): how many real clips a form-D Short gets from what the month's money still holds (governor.motion_share), fixed once a
 Short; the long videos' kept money while no long video may start (governor.long_kept); January's 27 also needs the money. The count, the caps and
 his cells are never touched, and no card asks him for money. Fake mode, made-up keys, nothing is bought."""
-import datetime as dt, json, sys
+import calendar, datetime as dt, json, sys
 import pytest
 from whatifs import core, costguard as CG, governor as G, looks as LK, makeup as MU, notify as NT, publicdoor as PD, push as PU, shorts2 as SH
 from whatifs.org import finance as FIN, shortseat as SEAT
@@ -38,7 +38,7 @@ def month(setting, monkeypatch):
 def _price(k):
     with G.assume((), None, k * LK.clip_s()): return CG.total(CG.lines("short", fmt="D"))
 
-def _reserve(now): return core.S("MONTH_RESERVE_INR", float) * (31 - now.day + 1) / 31
+def _reserve(now): n = calendar.monthrange(now.year, now.month)[1]; return core.S("MONTH_RESERVE_INR", float) * (n - now.day + 1) / n
 
 def _room_for(per, owed, now, kept=1, full=1108.0): return per * owed + kept * full * core.S("BUDGET_SAFETY_MARGIN", float) + _reserve(now)      # the room that leaves `per` rupees for each Short owed
 
@@ -86,15 +86,15 @@ def test_a_resumed_short_is_planned_priced_and_bought_on_one_share(month):
 
 
 def test_carried_shorts_share_what_is_left(month):
-    month.setting("MAKEUP_CARRY", "2027-01:3:0"); now = month.at("2027-01-20 12:00"); month.made(23)
+    month.setting("MAKEUP_CARRY", "2027-02:3:0"); now = month.at("2027-02-20 12:00"); month.made(12)      # MOVED BY MENDS 22 Dec 2: February - January's number is his, no old debt rides on it
     month.room(_room_for(_price(5) + 1, 3, now)); sh = G.motion_share()
     assert sh["owed"] == 3 and sh["clips"] == 5, sh                                                    # not 12 for the first and nothing for the third
 
 
 def test_carry_does_not_thin_the_share(month):
-    now = month.at("2027-01-02 12:00"); month.room(_room_for(_price(6) + 1, 23, now)); a = G.motion_share()
-    month.setting("MAKEUP_CARRY", "2027-01:5:0"); month.fresh(); b = G.motion_share()
-    assert MU.month_count("2027-01", now) == 28 and (a["owed"], a["clips"]) == (b["owed"], b["clips"]) == (23, 6), (a, b)
+    now = month.at("2027-02-02 12:00"); month.room(_room_for(_price(6) + 1, 12, now)); a = G.motion_share()      # MOVED BY MENDS 22 Dec 2: February
+    month.setting("MAKEUP_CARRY", "2027-02:5:0"); month.fresh(); b = G.motion_share()
+    assert MU.month_count("2027-02", now) == 17 and (a["owed"], a["clips"]) == (b["owed"], b["clips"]) == (12, 6), (a, b)
 
 
 def test_december_shares_over_what_its_days_can_make(month):
@@ -176,19 +176,19 @@ def test_a_walked_january_never_passes_the_room(month):
 
 def test_untapped_january_refuses_the_last_shorts_and_says_so_once(month):
     month.at("2027-01-01 08:00"); G.split_tell(); tap = month.told("split")
-    assert len(tap) == 1 and "January" in tap[0] and "Rs 20,000" in tap[0] and "carried to February" in tap[0] and "Rs 9,260" in tap[0], tap
+    assert len(tap) == 1 and "January" in tap[0] and "Rs 20,000" in tap[0] and "left over (February takes over only what its own money pays)" in tap[0] and "Rs 9,260" in tap[0], tap
     ks, why = _walk(month, "2027-01", JAN_DAYS)
     assert 14 <= len(ks) < 23 and set(ks) == {3} and why, (ks, why)                                  # the opening moves in every one; the last wait
     G.split_tell(); said = month.told("split"); assert len(said) == 2, said
     left = 23 - len(ks); assert said[1] == ("Shorts wait: the rest of this month's money is kept for one long video until 27 January. It then pays 3 more Shorts with a moving opening; "
-                                            f"{left} are carried to February."), (said, len(ks))         # said on the 25th - and true at the month's end
+                                            f"{left} are left over: February takes over only what its own money pays."), (said, len(ks))         # said on the 25th - and true at the month's end
     assert not month.told(MU.OWED_KIND) and all("Add Rs" not in t for t in said)                       # no card asks for money
     rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "split"]; assert all(json.loads(r["buttons"] or "[]") in ([], [["OK", "OK"]]) for r in rows), rows
 
 
-def test_a_month_with_nothing_kept_says_its_last_shorts_are_carried(month):
+def test_a_month_with_nothing_kept_says_its_last_shorts_are_left_over(month):
     month.setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); month.at("2027-01-28 12:00"); month.made(20); month.room(100); aid = G.opening_tell()
-    assert aid and month.told("split") == ["Shorts wait: this month's money no longer pays a moving opening. 3 are carried to February."] and G.opening_tell() == ""
+    assert aid and month.told("split") == ["Shorts wait: this month's money no longer pays a moving opening. 3 are left over: February takes over only what its own money pays."] and G.opening_tell() == ""
 
 
 def test_the_freed_money_is_the_clips_never_a_builds(month):
@@ -214,7 +214,7 @@ def test_owed_shorts_ask_him_for_no_money_while_the_share_decides(month):
     now = month.at("2027-01-20 12:00"); month.made(4, T("2027-01-05 12:00")); month.room(200)
     ok, why = SH.cadence(now); assert not ok and "money pays 4 Shorts" in why and "Add Rs" not in why, why
     month.setting("MAKEUP_CARRY", ""); month.setting("SHORTS_PER_MONTH", "12"); month.at("2027-02-01 12:00"); left = MU.turn(month.now)[0]
-    line = month.told("carry"); assert left > 0 and len(line) == 1 and "after this month's own" in line[0] and not month.told(MU.OWED_KIND), (left, line)
+    line = month.told("carry"); assert left == 0 and len(line) == 1 and "written off" in line[0] and not month.told(MU.OWED_KIND), (left, line)      # MOVED BY MENDS 22 Dec 2: February's small money pays its own alone
 
 
 # ------------------------------------------------------------------ his Google credit, and January's 27

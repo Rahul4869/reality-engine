@@ -166,6 +166,8 @@ def test_the_judges_no_closes_the_card_at_once_and_the_place_is_owed(monkeypatch
 
 
 def test_the_judges_no_in_the_next_month_carries_the_place(monkeypatch, short):
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "month_fit", lambda *a, **k: {"fits": True, "free_inr": 1.0})      # MENDS 22 Dec 2: an old place is taken over only while the new month's money pays it (tests/test_mends_22dec_carry.py)
     sid = "SHK222"; core.set_setting("MAKEUP_ON", "TRUE"); _at(monkeypatch, NOW + 14 * D); short(sid, now=NOW + 14 * D)
     t = NOW + 16 * D; _at(monkeypatch, t); MU.turn(t); c0 = MU.carried(t.strftime("%Y-%m"))[0]
     _judged(monkeypatch, "fail"); DOOR.sweep(t); assert MU.carried(t.strftime("%Y-%m"))[0] == c0 + 1      # it had counted as made when its month turned

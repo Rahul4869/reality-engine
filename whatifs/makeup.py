@@ -1,4 +1,4 @@
-"""The buffer (ROLES B3, his item 636): a Short or a long video that failed or was held does not lose the month its place - it is made up in the same month at the next free slot while the month's money holds it; what the month's end leaves is carried into the next month until it is made (P1 of job 26: owed Shorts the money cannot hold wait for his word on ONE figure), and he gets ONE line with the count. See docs/CURRENT/SYSTEM.md."""
+"""The buffer (ROLES B3, his item 636): a Short or a long video that failed or was held does not lose the month its place - it is made up in the same month at the next free slot while the month's money holds it; of what the month's end leaves the next month takes over only what its own money pays beside its own count, the rest is written off, and he gets ONE line with the count (MENDS 22 Dec 2: his month's number while the push runs is never lifted by it). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import calendar, datetime as dt, math
 from zoneinfo import ZoneInfo
@@ -58,6 +58,9 @@ def lost_late(r, now=None):
     now = now or now_utc(); mk = _mk(now); made_mk = str(r.get("ts") or "")[:7]
     if not made_mk or made_mk >= mk or SH._followup(r) or not SH._made(r) or _lost_made(r) or SH._kept(r): return False
     if not str(S("MAKEUP_CARRY") or "").startswith(mk + ":"): return False
+    try: k = _takes(1, now, mk)
+    except Exception as e: k = 0; log(f"make-up: the month's money could not be read ({scrub(e)[:100]})", "WARN")
+    if not k: log(f"make-up: Short {r.get('id')} of {made_mk} was given up in {mk}; its place is written off ({mk} keeps its own number, or its money pays no more)", episode=r.get("id")); return False      # MENDS 22 Dec 2
     c, l = carried(mk); set_setting("MAKEUP_CARRY", f"{mk}:{c + 1}:{l}")
     log(f"make-up: Short {r.get('id')} of {made_mk} was given up in {mk}; its place is carried into {mk} ({c + 1} Shorts carried)", episode=r.get("id"))
     return True
@@ -121,18 +124,17 @@ def long_figure(n):
     from whatifs import governor as G
     return int(round(max(0, n) * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)))
 
-def owed_card(n, now=None, from_month=None, longs=0):
+def owed_card(n, now=None, longs=0):
     """D-P1: ONE card a month, ONE figure, ONE button: the Shorts (P2: or long videos) owed that the month's money cannot hold wait for his word (nothing
     is dropped). Returns the card's id, or '' (nothing owed, or the line could not be sent)."""
     now = now or now_utc(); mk = _mk(now); n, longs = max(0, n), max(0, longs)
     if n <= 0 and longs <= 0: return ""
     fig = owed_figure(n) + long_figure(longs)
-    where = f"from {calendar.month_name[int(from_month[5:7])]}" if from_month else "this month"
-    if not longs: text = f"{n} Short{'s' if n != 1 else ''} owed {where} cost Rs {fig:,} more than this month's money holds; they are made when you say so."
+    if not longs: text = f"{n} Short{'s' if n != 1 else ''} owed this month cost Rs {fig:,} more than this month's money holds; they are made when you say so."
     else:
         what = " and ".join(x for x in (f"{n} Short{'s' if n != 1 else ''}" if n else "", f"{longs} long video{'s' if longs != 1 else ''}") if x)
         one = n + longs == 1
-        text = f"{what} owed {where} {'costs' if one else 'cost'} Rs {fig:,} more than this month's money holds; {'it is' if one else 'they are'} made when you say so."
+        text = f"{what} owed this month {'costs' if one else 'cost'} Rs {fig:,} more than this month's money holds; {'it is' if one else 'they are'} made when you say so."
     try:
         from whatifs import notify as NT
         return NT.send("owed_money", text, [(f"Add Rs {fig:,}", f"OWEDMONEY {mk} {fig}")], tier="now", default="they wait: nothing is dropped", expires_h=24 * _ist_days_left(now), dedupe_key=f"{OWED_KIND}|{mk}")      # P1 follow-up (job 26): the kind is written as a word, so the register can see it (tests/test_v12_owner.py); its clock is the month it is for (_answer takes the tap only in its month)
@@ -196,10 +198,20 @@ def short_left_over(mk):
     return max(0, month_count(mk) - short_made(mk))
 
 def _carry_m(mk, now, per_w, per_m):
-    """T4 (job 26): the month's count with the Shorts carried into it - P1: the whole month, until they are made (what the month does not make is
-    carried again by the next turn)."""
+    """T4 (job 26): the month's count with the Shorts carried into it, the whole month, until they are made. MENDS 22 Dec 2: while his push runs the
+    month's number is his (December 18, January 23 or 27) - an old debt never lifts it, whatever the cell holds."""
+    from whatifs import push as PU
     c, _l = carried(mk)
-    return per_m + c
+    return per_m if PU.on(now) else per_m + c
+
+def _takes(n, now, mk, longs=0):
+    """MENDS 22 Dec 2: how many of n Shorts an earlier month did not make month mk takes over - the most its own money pays beside its own count (and
+    `longs` long videos taken over) at the month's own prices (governor.month_fit); none while his push runs (his number stands). Raises when the money
+    cannot be read."""
+    from whatifs import governor as G, push as PU
+    if n <= 0 or PU.on(now): return 0
+    own = month_count(mk, now); extra = longs * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
+    return next((k for k in range(n, 0, -1) if G.month_fit(G.max_long_videos(), own + k, extra_inr=extra, now=now)["fits"]), 0)
 
 def month_count(mk, now=None):
     """T4 (job 26): THE count of Shorts of month mk - SHORTS_PER_MONTH, the push's count while it runs (push.terms) and its carry (P1: until made). The
@@ -365,41 +377,36 @@ def long_left_over(mk, eps=None, now=None):
 
 # ------------------------------------------------------------------ the month's turn
 def turn(now=None):
-    """At the first look of a month: what the month before owed and did not make is carried into this month. P1 (job 26): every Short it owed is
-    carried and stays owed until it is made; when this month's free money (governor.month_fit) cannot hold them, they wait for his word on ONE
-    figure (owed_card) - never dropped. A long video is carried as before: only as much as the money holds. He gets ONE line. Once a month
-    (MAKEUP_CARRY). Returns (Shorts, long videos) carried; None when off."""
+    """At the first look of a month: of the Shorts the month before owed and did not make this month takes over what its own money pays beside its own
+    count (_takes; none while his push runs) - the rest is written off, once: no debt travels on from month to month and no card asks money for it
+    (MENDS 22 Dec 2; it was carried until made). A long video is carried as before: only as much as the money holds. He gets ONE line. Once a month
+    (MAKEUP_CARRY); when the money cannot be read nothing is written and the next look asks again. Returns (Shorts, long videos) carried; None when off."""
     if not on(): return None
     now = now or now_utc(); mk = _mk(now)
     if str(S("MAKEUP_CARRY") or "").startswith(mk + ":"): return carried(mk)
-    from whatifs import governor as G
-    pm = _prev(mk); sh, lg = short_left_over(pm), long_left_over(pm, now=now); took_l = 0; holds = not sh
-    def fits(s_, l_):
-        return G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int) + s_, extra_inr=l_ * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float), now=now)["fits"]
+    from whatifs import governor as G, push as PU
+    pm = _prev(mk); sh, lg = short_left_over(pm), long_left_over(pm, now=now)
     try:
-        if sh and lg and fits(sh, lg): took_l, holds = lg, True
-        else:
-            if lg and fits(0, lg): took_l = lg
-            if sh and fits(sh, 0 if not took_l else took_l): holds = True
-    except Exception as e: log(f"make-up: the month's money could not be read ({scrub(e)[:100]}) - the long video not carried; the Shorts are carried and wait for the money's word", "WARN")
-    took = (sh, took_l)
+        took_l = lg if lg and G.month_fit(G.max_long_videos(), month_count(mk, now), extra_inr=lg * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float), now=now)["fits"] else 0
+        took = (_takes(sh, now, mk, took_l), took_l)
+    except Exception as e: log(f"make-up: the month's money could not be read ({scrub(e)[:100]}) - nothing is carried or written off yet; the next look asks again", "WARN"); return 0, 0
     set_setting("MAKEUP_CARRY", f"{mk}:{took[0]}:{took[1]}")
     if sh or lg: log(f"make-up: {pm} left {sh} Short(s) ({short_lost(pm)} of its places lost to a held or failed making) and {lg} long video(s) not made; carried into {mk}: {took[0]} and {took[1]}")
-    moving = bool(sh) and G.motion_on()      # P1 (the moving opening): the month's money is shared over its own Shorts first - the carried ones come after them, and no card asks for money
-    if sh and not holds and not moving: owed_card(sh, now, from_month=pm)
-    if moving:
-        try:
-            from whatifs import notify as NT
-            NT.send("carry", f"Last month made {sh} Short{'s' if sh != 1 else ''} fewer than its count. {'They come' if sh != 1 else 'It comes'} after this month's own, from the money left then; "
-                    "what it does not pay is carried on. Nothing to do.", tier="week", dedupe_key=f"carry|{mk}|shorts")
-        except Exception as e: log(f"make-up: the carry line was not sent: {scrub(e)[:100]}", "WARN")
-    told = (sh if holds and not moving else 0, took_l)
-    if any(told):
-        try:
-            from whatifs import notify as NT
-            what = " and ".join(x for x in (f"{told[0]} Short{'s' if told[0] != 1 else ''}" if told[0] else "", f"{told[1]} long video{'s' if told[1] != 1 else ''}" if told[1] else "") if x)
-            many = sum(told) > 1
-            NT.send("carry", f"Last month made {what} fewer than its count. This month's money holds {'them' if many else 'it'}, so {'they are' if many else 'it is'} "
-                    "made this month, beside this month's own. Nothing to do.", tier="week", dedupe_key=f"carry|{mk}")
-        except Exception as e: log(f"make-up: the carry line was not sent: {scrub(e)[:100]}", "WARN")
+    if not sh and not took_l: return took
+    n_of = lambda s_, l_: " and ".join(x for x in (f"{s_} Short{'s' if s_ != 1 else ''}" if s_ else "", f"{l_} long video{'s' if l_ != 1 else ''}" if l_ else "") if x)
+    off = sh - took[0]; was, here = calendar.month_name[int(pm[5:7])], calendar.month_name[now.month]
+    if not off:
+        many = sum(took) > 1
+        text = (f"Last month made {n_of(sh, took_l)} fewer than its count. This month's money holds {'them' if many else 'it'}, so {'they are' if many else 'it is'} "
+                "made this month, beside this month's own. Nothing to do.")
+    else:
+        they = "they are" if sh != 1 else "it is"
+        if took[0]: rest = f"{here}'s money pays {took[0]} of them beside its own; the other {off} {'are' if off != 1 else 'is'} written off: nothing more is owed."
+        elif PU.on(now): rest = f"{here} keeps its own number, so {they} written off: nothing is owed."
+        else: rest = f"{here}'s money pays {'none of them' if sh != 1 else 'no more'} beside its own, so {they} written off: nothing is owed."
+        text = f"{was} made {n_of(sh, 0)} fewer than its count. {rest}" + (f" {n_of(0, took_l)} not made then {'is' if took_l == 1 else 'are'} made this month." if took_l else "") + " Nothing to do."
+    try:
+        from whatifs import notify as NT
+        NT.send("carry", text, tier="week", dedupe_key=f"carry|{mk}")
+    except Exception as e: log(f"make-up: the carry line was not sent: {scrub(e)[:100]}", "WARN")
     return took
