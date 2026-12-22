@@ -1,0 +1,96 @@
+name: Newest parts
+# desk 22 Dec 2026 (SAFECHANGE 4): once a month the newest image, Python and packages are tried on the free rehearsal. Red = noted, nothing changes.
+# Green for the second month (or an end date nearer than 120 days, drift.probe_machine starts it early) = one pull request with the move, its Checks and one card.
+on:
+  schedule:
+    - cron: "37 2 9 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest          # the one job that is meant to meet the newest image; it holds no key of any kind
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: What would be the newest (exact versions inside our written bounds, wheels only)
+        id: r
+        run: |
+          pip install -q uv
+          python tools/newest.py resolve out
+      - uses: actions/upload-artifact@v6          # kept before anything new is installed: a package that is only being tried can never write the offer
+        with:
+          name: newest
+          path: out
+          retention-days: 7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ steps.r.outputs.python }}
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - name: Every package any job uses, in the newest versions
+        run: |
+          pip install -q -r out/packages.lock --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          python -c "import cv2, docx, kokoro, numpy, PIL, requests, skia, soundfile, torch, transformers"
+      - name: Fonts (the rehearsal judges a Short in its own font)
+        run: |
+          mkdir -p fonts
+          curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
+      - name: The picture tools still give the sizes and sounds we count on, then the free rehearsal (fake AI, full pipeline)
+        env:
+          WI_FAKE: "1"
+          WI_SMALL: "1"
+          WI_WORK: rh
+        run: |
+          python -m pytest tests/test_safechange_parts.py -q
+          python -m whatifs.cli rehearsal
+  offer:
+    needs: try          # red = this job never runs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" --constraint=packages.lock
+      - uses: actions/download-artifact@v7
+        with:
+          name: newest
+          path: tried
+      - name: Green for the second month = one pull request, its Checks and one card; else a line in the log
+        run: python tools/newest.py offer tried

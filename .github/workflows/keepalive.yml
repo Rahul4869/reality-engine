@@ -9,7 +9,7 @@ permissions:
   contents: write
 jobs:
   keep:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       WI_CRASH_FILE: last_error.txt       # every job that uploads the crash record names where it is (the drill's record; tests/test_v12_b10.py)
     steps:

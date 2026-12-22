@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   bake:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
@@ -34,7 +34,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
       - run: |
-          pip install -q -r requirements.txt
+          pip install -q -r requirements.txt --constraint=packages.lock
       - run: python -m whatifs.cli bakeoff
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

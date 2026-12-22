@@ -13,7 +13,7 @@ permissions:
 jobs:
   preview:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:
       group: preview
@@ -45,8 +45,8 @@ jobs:
           cache: pip
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --constraint=packages.lock
+          pip install -q -r requirements.txt --constraint=packages.lock
       - name: Write the preview (no pictures, no voice, nothing published)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -61,7 +61,7 @@ jobs:
           retention-days: 3
   decide:
     if: github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (startsWith(github.event.issue.title, 'APPROVE DRAFT') || startsWith(github.event.issue.title, 'REJECT DRAFT') || startsWith(github.event.issue.title, 'PICK EP') || startsWith(github.event.issue.title, 'APPROVE SHEET') || startsWith(github.event.issue.title, 'REDO SHEET') || startsWith(github.event.issue.title, 'MODE ') || startsWith(github.event.issue.title, 'ACT A'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5" --constraint=packages.lock
       - name: Record the decision
         id: rec
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)

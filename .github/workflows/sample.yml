@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
       - name: The gate (main's code; the card, the past spend, the ceiling, BUY's copy of the card - no paid call)
         id: gate
         env:
@@ -70,7 +70,7 @@ jobs:
   buy:
     needs: gate
     if: needs.gate.outputs.ok == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
       - name: buy
         id: buy
         if: github.run_attempt == '1'
@@ -137,7 +137,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
       - name: The books (cost rows only, each ledger key once; earlier unbooked ledgers first)
         id: book
         env:
@@ -150,7 +150,7 @@ jobs:
   assemble:
     needs: [gate, buy, book]
     if: always() && needs.gate.outputs.ok == 'true' && needs.book.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
@@ -188,7 +188,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
       - name: The assembler (the branch's tools/sample_maker.py, no key - it cuts, joins and labels; without it the bought files go under their own names)
         run: |
           mkdir -p bought prev out/small out/full
@@ -232,7 +232,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock
       - name: His private copy (only the files for_owner.json names; nothing when it is missing; stage 1 of run 1 sends nothing, S3)
         id: send
         env:

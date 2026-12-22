@@ -9,7 +9,9 @@ SAMPLE_YML = os.path.join(ROOT, ".github", "workflows", "sample.yml")
 GATE_KEYS = {"SHEET_ID", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"}
 BUY_KEYS = {"FAL_KEY", "GEMINI_KEY"}
 SEND_KEYS = {"G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH_DRIVE"}
-PIP = 'pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"'
+PIP = 'pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=packages.lock'          # desk 22 Dec (SAFECHANGE 4): every package line is held to the lock (a pin moved BY DESIGN)
+from tools import newest as NW          # the image and the actions the workflows name today: a monthly move changes them in one place
+IMG, ACT = NW.current()["image"], NW.current()["actions"]
 SHA, ONE = "${{ github.sha }}", "github.run_attempt == '1'"
 
 
@@ -30,7 +32,7 @@ def test_the_sample_workflow_has_no_inputs_and_five_jobs():
     ok = "always() && needs.gate.outputs.ok == 'true'"
     assert j["book"]["if"] == ok and j["assemble"]["if"] == ok + " && needs.book.result == 'success'"      # N7: the rows are in his Sheet before any branch code runs
     assert j["send"]["if"] == ok + " && needs.gate.outputs.step != 'r1s1'"                          # S3: run 1's stage 1 sends nothing to his Drive
-    assert {n: (j[n]["runs-on"], j[n]["timeout-minutes"]) for n in j} == {"gate": ("ubuntu-slim", 10), "buy": ("ubuntu-latest", 60), "assemble": ("ubuntu-latest", 45),
+    assert {n: (j[n]["runs-on"], j[n]["timeout-minutes"]) for n in j} == {"gate": ("ubuntu-slim", 10), "buy": (IMG, 60), "assemble": (IMG, 45),
                                                                          "send": ("ubuntu-slim", 10), "book": ("ubuntu-slim", 10)}
     assert {MT.klass("Sample", n) for n in j} == {"base"}                                      # machine_time.py:47-51: base time, never a video's
     assert j["gate"]["outputs"] == {"ok": "${{ steps.ok.outputs.ok }}", "step": "${{ steps.gate.outputs.step }}", "prev": "${{ steps.gate.outputs.prev }}"}
@@ -95,7 +97,7 @@ def test_artifacts_and_retention():
     assert {k: v["with"]["retention-days"] for k, v in ups.items()} == {("gate", "sample-prev"): 1, ("gate", "sample-gate-${{ github.run_attempt }}"): 90,
                                                                        ("buy", "sample-ledger-${{ github.run_attempt }}"): 90, ("buy", "sample-bought"): 3,
                                                                        ("assemble", "sample-small"): 3, ("assemble", "sample-full"): 3}
-    assert all(s["uses"] == "actions/upload-artifact@v6" for s in ups.values())
+    assert all(s["uses"] == f"actions/upload-artifact@v{ACT['actions/upload-artifact']}" for s in ups.values())
     later = {k: v for k, v in ups.items() if k[0] in ("buy", "assemble")}
     assert {k: v["with"]["path"] for k, v in later.items()} == {("buy", "sample-ledger-${{ github.run_attempt }}"): "out/ledger/", ("buy", "sample-bought"): "out/bought/",
                                                                 ("assemble", "sample-small"): "out/small/", ("assemble", "sample-full"): "out/full/"}
@@ -108,7 +110,7 @@ def test_artifacts_and_retention():
     downs = {(n, s["with"]["name"]): s for n in j for s in _uses(j[n], "actions/download-artifact")}
     assert set(downs) == {("buy", "sample-gate-1"), ("buy", "sample-prev"), ("assemble", "sample-bought"), ("assemble", "sample-prev"), ("send", "sample-full"),
                           ("book", "sample-ledger-1")}                                         # S1: BOOK takes attempt 1's ledger by its literal name - a re-run books it
-    assert all(s["uses"] == "actions/download-artifact@v7" for s in downs.values()) and not [k for k in downs if "run_attempt" in k[1]]
+    assert all(s["uses"] == f"actions/download-artifact@v{ACT['actions/download-artifact']}" for s in downs.values()) and not [k for k in downs if "run_attempt" in k[1]]
     assert not [s for n in j for s in j[n]["steps"] if "continue-on-error" in s]                  # S6: nothing bought, or not fetched, is a red run
     assert "if" not in downs[("assemble", "sample-bought")] and downs[("assemble", "sample-prev")]["if"] == "needs.gate.outputs.prev == 'true'"
     assert {k: v["with"]["path"] for k, v in downs.items() if k[0] in ("assemble", "send", "book")} == {

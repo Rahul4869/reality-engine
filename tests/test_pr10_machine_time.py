@@ -8,6 +8,9 @@ import pytest
 import yaml
 from whatifs import core, machine_time as MT, notify as NT
 from tools import tree_seen as TS
+from tools import newest as NW          # desk 22 Dec (SAFECHANGE 4): the image, Python and actions the workflows name today
+HERE = NW.current()
+def _act(a): return f"actions/{a}@v{HERE['actions']['actions/' + a]}"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINCE = dt.datetime(2026, 12, 5, 3, 39, 36, tzinfo=dt.timezone.utc)          # the shipped MACHINE_COUNT_FROM: the repo went private
@@ -194,7 +197,7 @@ def test_t6_the_workflows():
                            ("special.yml", "special", "python -m whatifs.cli special --kind special --if-due --check | tail -n 1")):
         w = _wf(f); d, h = w["jobs"]["due"], w["jobs"][heavy]
         assert d["runs-on"] == "ubuntu-slim" and d["timeout-minutes"] == 10 and d["env"] == h["env"] and d["outputs"] == {"due": "${{ steps.check.outputs.due }}"}, f
-        assert h["needs"] == "due" and h["if"] == HEAVY_IF and h["runs-on"] == "ubuntu-latest", f
+        assert h["needs"] == "due" and h["if"] == HEAVY_IF and h["runs-on"] == HERE["image"], f
         st = next(s for s in d["steps"] if s.get("id") == "check"); assert look in st["run"] and "${{" not in st["run"], f
     assert "if" not in _wf("preprod.yml")["jobs"]["due"] and _wf("special.yml")["jobs"]["due"]["if"] == "github.event_name == 'schedule'"
     pl = _wf("pipeline.yml"); tick = pl["jobs"]["tick"]
@@ -205,7 +208,8 @@ def test_t6_the_workflows():
     assert 'grep -q "guard_and_rehearsal"' in run and run.index("guard_and_rehearsal") < run.index("gh pr merge")
     files = sorted(f for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml"))
     machines = {(f, n): j.get("runs-on") for f in files for n, j in _wf(f)["jobs"].items()}
-    assert len(files) == 27 and set(machines.values()) <= {"ubuntu-latest", "ubuntu-slim"}, machines      # the two rates of MACHINE_RATES cover every job; 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
+    assert machines.pop(("newest.yml", "try")) == "ubuntu-latest"          # the monthly trial alone meets the newest image
+    assert len(files) == 28 and set(machines.values()) <= {HERE["image"], "ubuntu-slim"}, machines      # 28 = + newest.yml (SAFECHANGE 4, a pin moved BY DESIGN); the two rates of MACHINE_RATES cover every job; 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
 
 
 # ------------------------------------------------------------------ T7: a tree tested once
@@ -625,12 +629,12 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
     tick = _wf("pipeline.yml")["jobs"]["tick"]; steps = tick["steps"]
     uses = [s.get("uses", "") for s in steps]
     i_cache = next(i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache@"))
-    i_py = uses.index("actions/setup-python@v6")
+    i_py = uses.index(_act("setup-python"))
     i_pip = next(i for i, s in enumerate(steps) if str(s.get("run", "")).startswith("pip install"))
-    assert uses[0] == "actions/checkout@v6" and 0 < i_cache < i_py < i_pip, uses
-    c = steps[i_cache]; assert c["uses"] == "actions/cache@v5" and c["with"]["path"] == "${{ runner.tool_cache }}/Python" and c.get("id") == "pycache"
+    assert uses[0] == _act("checkout") and 0 < i_cache < i_py < i_pip, uses
+    c = steps[i_cache]; assert c["uses"] == _act("cache") and c["with"]["path"] == "${{ runner.tool_cache }}/Python" and c.get("id") == "pycache"
     assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
-    assert steps[i_py]["with"] == {"python-version": "3.11"}
+    assert steps[i_py]["with"] == {"python-version": HERE["python"]}
     assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
     assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
     assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
@@ -659,5 +663,5 @@ def test_m9_9_a_failing_tick_uploads_its_last_error_before_it_exits():
     wf = _wf("pipeline.yml")["jobs"]; tick = wf["tick"]
     assert tick["env"]["WI_CRASH_FILE"] == "last_error.txt"
     last = tick["steps"][-1]; prod = wf["produce"]["steps"][-1]
-    assert last == prod and last["if"] == "failure()" and last["uses"] == "actions/upload-artifact@v6", (last, prod)
+    assert last == prod and last["if"] == "failure()" and last["uses"] == _act("upload-artifact"), (last, prod)
     assert last["with"] == {"name": "error-${{ github.run_id }}", "path": "last_error.txt", "retention-days": 3}
