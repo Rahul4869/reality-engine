@@ -81,10 +81,12 @@ def _refresh_models(role=None):
     except Exception as e: log(f"model refresh failed: {e}", "WARN")
 _rediscovered = [False]
 PROVING = {}             # desk 22 Dec (models): role -> the CANDIDATE a proof run of calibrate.yml looks through (reproof.begin); in that one process alone, never on tab Models
+OLDER = {}               # SAFECHANGE (22 Dec 2026): role -> the model it ran on before, for the ONE Short whose topic is made once more (changes.use_old); in that process alone, never on tab Models
 def proving(): return "_cand" if PROVING else ""      # what a proof run's row carries behind its name while it looks through a candidate (reproof.CAND): no door reads it
 def model(role):
     global _models
     if role in PROVING: return PROVING[role]
+    if role in OLDER: return OLDER[role]
     if _models is None:
         _models = {r["role"]: r["model"] for r in store().rows("Models") if r.get("model")} or discover_models()
     if role not in _models and role in CLAUDE_FAMILIES and not _rediscovered[0]:      # v8.11: a Models tab from before Haiku / Fable were routed
@@ -975,11 +977,12 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
             except Exception as e:
+                was_old = r in OLDER                                   # SAFECHANGE: the older model of a second try failed - the one in use goes on, and nothing is said against it
                 last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
                 if _refusal(prov, e, r): break                         # JOB 19 (12, F6): not asked again, no wait
                 time.sleep(3 + 5 * attempt)
-                if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
+                if not refreshed and not was_old and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")

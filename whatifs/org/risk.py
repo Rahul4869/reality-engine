@@ -281,6 +281,16 @@ def _act_drift(f, now, st):
     if done: return _say_drift(f, f"The newest change of the last 4 weeks was undone: {', '.join(r['target'] + ' (' + r['dept'] + ')' for r in done)}.{tail} The next reading is in a week.", now)
     return _say_drift(f, "Nothing in the last 4 weeks could be undone, so the memo to D8 stays open." + tail, now)
 
+# ------------------------------------------------------------------ the Shorts after a change (D14; SAFECHANGE, 22 Dec 2026)
+def short_results(now=None, st=None):
+    """The newest Shorts against those before the machine's own newest change (whatifs/changes.py). Fixed point: the change; read once with every new Short."""
+    from whatifs import changes as CH
+    return CH.watch(now, st) if on() and CH.on() else []
+
+def _act_short(f, now, st):
+    from whatifs import changes as CH
+    CH.take_back(f["change"], f["said"], now, st)
+
 # ------------------------------------------------------------------ the department line (D1): five departments, ONE viewer number each (V4c step 9, owner's item 139)
 # (name, what the number is, the Analytics column). Every read is from tab `Analytics`; a number is compared only with its OWN kind, never a proxy [R4-32].
 DEPT_NUMBERS = {"D5": ("packaging", "click-through", "ctr"), "D4": ("opening", "the 30-second hold", "ret30"), "D13": ("holding", "relative retention", "rel_avg"),
@@ -414,6 +424,7 @@ REGISTER_SEED = (
     {"id": "RSK-upload_mix", "risk": "the upload mix drifts from the plan", "dept": "D9", "likelihood": 3, "damage": 3, "warning": "upload_mix", "threshold": "", "kind": "lever", "mitigation": "SHORTS_PER_WEEK"},
     {"id": "RSK-pace_slip", "risk": "the Shorts pace slips", "dept": "D14", "likelihood": 3, "damage": 3, "warning": "pace_slip", "threshold": "", "kind": "lever", "mitigation": "SHORTS_PER_WEEK"},
     {"id": "RSK-drift", "risk": "quality drifts from the launch baseline", "dept": "D8", "likelihood": 3, "damage": 4, "warning": "drift", "threshold": "", "kind": "lever", "mitigation": "DRIFT_BAND_SLOP"},
+    {"id": "RSK-short_results", "risk": "a change the machine made by itself makes the Shorts worse", "dept": "D14", "likelihood": 3, "damage": 4, "warning": "short_results", "threshold": "", "kind": "experiment", "mitigation": "every change is a trial against the Shorts before it and goes back by itself"},
     {"id": "RSK-dept_line", "risk": "one department falls behind the others", "dept": "D1", "likelihood": 3, "damage": 3, "warning": "dept_line", "threshold": "", "kind": "lever", "mitigation": "DEPT_LINE_N"},
     {"id": "RSK-register", "risk": "a registered risk's own number crosses its line unseen", "dept": "D1", "likelihood": 2, "damage": 3, "warning": "register", "threshold": "", "kind": "lever", "mitigation": "ORG_SLA_HOURS"},
     {"id": "RSK-money", "risk": "the organisation's own money for the month runs out", "dept": "D11", "likelihood": 2, "damage": 4, "warning": "money_guard", "threshold": "", "kind": "lever", "mitigation": "MONTH_RESERVE_INR"},   # read daily by the WATCH money_guard (CR-D12 R1)
@@ -578,6 +589,7 @@ WATCH = (
     {"id": "upload_mix", "owner": "D9", "measure": upload_mix, "memo": True},
     {"id": "pace_slip", "owner": "D14", "measure": pace_slip, "memo": True},
     {"id": "drift", "owner": "D8", "measure": drift, "memo": True, "act": _act_drift},
+    {"id": "short_results", "owner": "D14", "measure": short_results, "memo": False, "act": _act_short},      # SAFECHANGE: the Shorts before and after the machine's own changes
     {"id": "dept_line", "owner": "D1", "measure": dept_watch, "memo": True, "act": _act_dept_line},
     {"id": "register", "owner": "D1", "measure": register_watch, "memo": True},
     {"id": "money_guard", "owner": "D11", "measure": money_guard, "memo": True},      # V4c step 12 (CR-D12 R1): the money guard, read daily      # V4c step 12: the register's metric warnings, read daily

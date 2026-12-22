@@ -2665,6 +2665,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
     from whatifs import push as PU
     if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
+    from whatifs import changes as CH                                            # SAFECHANGE: a topic the film judge refused while a new writer or picture maker is on trial is made once more
+    again = CH.second_try(now, wait) if not rehearse and (wait or not (order or episode_id)) else {}      # with the old one, in the place the refused one left (its money is this Short's own)
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
     if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
         for k_ in json.loads(wait["draft"]).get("spent") or []: {"open": _OPEN_RETRIED, "mend": _GATE_MENDED, "ear": _EAR_HEARD}[k_].add(ep)
@@ -2672,15 +2674,20 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
         ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
         hit = None if order or episode_id or rehearse else planned_follow(now)        # the hit join (22 Dec): this planned Short tells the follow-up of a hit - its subject and its mark; it is paid as the planned Short it is (brk stays False)
-        hist = history(); topic = pick_topic(order or hit, now) if order or hit else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
+        if hit: again = {}                                                            # G3: a hit's follow-up is dated, so it goes first; the refused topic keeps its place for the next Short
+        old_slate = str((again.get("row") or {}).get("slate") or "").strip()          # G3: a refused LAUNCH topic comes back through the slate's own road below (its fixed lines, facts and clothes, and its two noes) - here only the older model is added
+        hist = history(but={again["row"]["id"]} if again else ())                     # SAFECHANGE: not held as a copy of the one refused
+        topic = pick_topic(order or hit, now) if order or hit else {"premise": again["row"]["premise"], "origin": "bench"} if again and not old_slate else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
         fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == (order or hit).get("video_key")), "")) if order or hit else ""
+        if again and again["row"].get("format") in FMT.short_shares(): fmt = again["row"]["format"]      # SAFECHANGE
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()) and (brk or est_inr(won) <= est_inr(fmt)): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+        if old_slate and topic.get("slate_id") != old_slate: again = {}               # G3: another launch row is due first - the refused one waits, nothing of it is noted on this Short
         if topic.get("refused"): hist = history(but=_refused_films(topic["slate_id"]))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
@@ -2710,6 +2717,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
     try:
+        if again: _STEPS_SEEN.setdefault(ep, {}).update(again_of=again["row"]["id"], old=again["old"]); CH.use_old(again["change"])      # SAFECHANGE
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
@@ -2885,6 +2893,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                         + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
             except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
         log(f"Short failed (nothing posted): {scrub(e)[:200]}", "WARN", ep); return {"ok": False, "why": scrub(e)[:200]}
+    finally: CH.use_old(None)
 
 def _ev(e, n=150, tail=70):
     """A check's words for his card: whole when they fit; else their start and their END, ' ... ' between - a check says last what was tried."""

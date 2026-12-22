@@ -235,6 +235,13 @@ def await_proof(mid, until, ref, st=None, now=None):
     st.update(TAB, "id", mid, {"status": "in_progress", "sla_due": iso(until), "links": dict(m["links"], awaiting=str(ref)[:40]), "acks": dict(m["acks"], engine=iso(now)), "updated": iso(now)})
     return _need(mid, st)
 
+def await_turn(mid, until, st=None, now=None):
+    """SAFECHANGE (22 Dec 2026): a ticket whose change waits while another one is on trial (whatifs/changes.py) is not late: its resolve clock moves to `until`,
+    never further out than its type may wait for proof."""
+    st = st or store(); now = now or now_utc(); m = _need(mid, st); lim = TYPES[m["type"]].get("await_days") or 0
+    if m["status"] in TERMINAL or until > now + dt.timedelta(days=lim): raise MemoError(f"{mid}: it cannot wait for its turn until {iso(until)}")
+    st.update(TAB, "id", mid, {"status": "in_progress", "sla_due": iso(until), "updated": iso(now)}); return _need(mid, st)
+
 def reject(mid, by, reason, st=None, now=None):
     """Say no, with a reason. The owner's own instruction can be dropped only by the owner."""
     st = st or store(); now = now or now_utc(); m = _need(mid, st); reason = str(reason or "").strip()
