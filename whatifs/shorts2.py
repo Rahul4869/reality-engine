@@ -1503,7 +1503,7 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
         est += BEAT.FIRST_LOOKS * look
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
-    return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": ""}
+    return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": "", "brk": bool(brk), "pic_inr": ((MD.still_usd(w, h) if usd is None else usd) * u), "look_inr": look}      # JOB 54 item 3: what the other road of a faulty picture is priced at, and its door
 
 def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     """PICTURE MEND 15 Dec: one MADE picture of a Short, in its final form, looked at by the eye BEFORE its clip is bought; not ok -> made again on the
@@ -1519,6 +1519,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     from whatifs.core import cost_mark
     pic, say = _scene_words(sc, s)
     n = unread = 0; ns = nc = False
+    eye.setdefault("order", []).append(s["i"])                                                         # JOB 54 item 3: the pictures in the order they were looked at (a neighbour is the one before)
     for k in range(PICTURE_FIX_TRIES + PICTURE_LAST_TRIES + 1):
         left = time_left_min()                                                                         # PICTURE CLOCK 15 Dec: None (a laptop, the sweep, a test) = no clock, nothing changes
         if left is not None and left < PICTURE_EYE_LEFT_MIN:
@@ -1535,8 +1536,10 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
             unread += 1
             if unread >= 2 or k >= PICTURE_FIX_TRIES: eye.setdefault("unread", set()).add(s["i"]); return n
             continue
-        if r["ok"]: return n
+        if r["ok"]: eye.setdefault("passed", set()).add(s["i"]); return n                            # JOB 54 item 3: a picture that passed the eye can stand in for its neighbour
         if k == PICTURE_FIX_TRIES + PICTURE_LAST_TRIES:
+            got = _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still)                  # JOB 54 item 3: another road, each once, before the Short is held
+            if got["ok"]: return n + got["bought"]
             eye["faulty"] += 1
             step(ep, "stills", "h")                                                               # STAGE 1B J8
             raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes and a last simpler one ({r['why']}): held before its clip was bought")      # T7 (F13) | STAGE 1B item 3
@@ -1550,6 +1553,92 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
         n += 1; eye["remade"] += not k
         log(f"Short {ep}: picture {s['i'] + 1} made again ({r['why']}) - " + ("its last try, in simpler words" if last else f"{k + 1} of {PICTURE_FIX_TRIES}"), "INFO", ep)
     return n
+
+# ------------------------------------------------------------------ JOB 54 item 3 (22 Dec): one faulty picture no longer loses the whole Short
+PICTURE_ANEW = ('You write the picture for ONE scene of a short vertical video. An image maker could not draw its first picture cleanly, after several tries. '
+                'Write a DIFFERENT picture that is EASIER to draw and means the SAME as the narrator\'s words: one plain subject in one place, simple shapes and '
+                'surfaces, no text or signs, no hands or faces close up. Name only what to draw, in positive words, in one sentence of at most 30 words. '
+                'Return JSON only: {"picture": "<one sentence>"}')      # the director's words for that sentence, written anew (road a)
+NEIGHBOUR_ZOOM = 1.35                # road (b): the neighbour's picture seen closer - the middle of its upper part filling the frame
+NEIGHBOUR_UP = 0.42                  # road (b): where that closer look sits, as a share of the picture's height from its top (0.5 = the middle)
+
+def _the_point(sc, s):
+    """Is shot `s` the scene that is the Short's whole point? Its payoff sentence (payoff_at) when the payoff can stand; with no payoff, its last beat."""
+    try:
+        pay = SEAT.payoff_of(sc); sights = _sights_of(sc)
+        if pay and 1 <= pay["at"] <= len(sights): return " ".join(str(s.get("said") or "").split()) == " ".join(str(sights[pay["at"] - 1][1]).split())
+    except Exception: pass
+    beats = [b for b in (sc or {}).get("beats") or [] if isinstance(b, dict)]
+    return isinstance(s.get("beat"), int) and s["beat"] >= max(len(beats), len(FMT.short_lines(sc) or [])) - 1
+
+def _neighbour(s, eye):
+    """The picture looked at just before shot `s` in this make, when it passed the picture eye; else None."""
+    order = [i for i in eye.get("order") or [] if i != s["i"]]
+    before = [i for i in order if i < s["i"]]
+    return before[-1] if before and before[-1] in (eye.get("passed") or ()) else None
+
+def _reframe(src, dst, w, h):
+    """Road (b): the neighbour's picture in another framing - seen closer (NEIGHBOUR_ZOOM, centred NEIGHBOUR_UP down), at the picture's own size."""
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB"); W_, H_ = im.size; cw, ch = W_ / NEIGHBOUR_ZOOM, H_ / NEIGHBOUR_ZOOM
+        x0 = (W_ - cw) / 2; y0 = min(max(0.0, H_ * NEIGHBOUR_UP - ch / 2), H_ - ch)
+        im.crop((round(x0), round(y0), round(x0 + cw), round(y0 + ch))).resize((int(w or W_), int(h or H_)), Image.LANCZOS).save(dst, "PNG")
+    return dst
+
+def _anew_words(s, words, made_with, still):
+    """The words road (a)'s picture is bought with: the scene's new picture in the shot's own frame (its view; a form-D picture: the look's words)."""
+    if still is not None:
+        from whatifs import looks as LK
+        base = LK.words(dict(s, picture=words))
+    else: base = _view_prompt(words, s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(words)
+    return base + (FIRST_LIGHT if not s["i"] and made_with.endswith(FIRST_LIGHT) else "")
+
+def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
+    """JOB 54 item 3: a picture still faulty after its re-makes and its last simpler try gets another road, each tried once, before the Short is held:
+    (a) the director's words for its sentence written anew (short_writer: a different, easier picture of the same meaning), made once and looked at once -
+    through the money door (one writer call, one picture, one look; a push or breakout Short pays from its own part); (b) still a no, or (a) shut: the
+    picture of the scene just before it that passed the eye, in another framing (code, Rs 0) - never for the opening scene or the scene that is the Short's
+    whole point (_the_point). Neither open: the caller holds the Short as before. A picture that failed the eye never reaches the film.
+    Returns {"ok", "bought" (pictures bought here), "road"}."""
+    from whatifs import media as MD, models as M
+    from whatifs.core import cost_mark
+    bought = 0
+    est = round(S("SHORT_VARIANT_EST_INR", float) + float(eye.get("pic_inr") if eye.get("pic_inr") is not None else MD.still_usd(w, h) * S("USD_INR", float))
+                + float(eye.get("look_inr") or (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)), 2)
+    left = time_left_min()
+    if left is not None and left < PICTURE_EYE_LEFT_MIN: ok, why = False, f"{left:.0f} minutes of the job are left"
+    elif eye.get("brk"):
+        from whatifs import governor as G, push as PU
+        ok, why = G.extras_allowed(est, kind=PU.kind(ep))
+    else: ok, why = _budget_ok(est)
+    if not ok: log(f"Short {ep}: picture {s['i'] + 1} is not written anew - {why} (Rs {est:.2f} at most)", "WARN", ep)
+    else:
+        try:
+            with cost_mark(PICTURE_MEND):
+                out = M.ask("short_writer", PICTURE_ANEW, f'THE NARRATOR\'S WORDS OVER THIS SCENE: "{say}"\nTHE PICTURE THE IMAGE MAKER COULD NOT DRAW CLEANLY: "{pic}"',
+                            episode=ep, fake_key="short_picture_anew", max_tokens=300, temperature=0.9)
+            new = _show((out or {}).get("picture") if isinstance(out, dict) else "")
+            if not new or new.lower() == pic.rstrip(". ").lower(): raise ValueError("no new picture was written")
+            with cost_mark(PICTURE_MEND): (still or MD.still)(_anew_words(s, new, made_with, still), img, ep, seed=f"{ep}|{s['i']}|anew", w=w, h=h, **({} if s["i"] else _f1l()))
+            bought += 1
+            with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, new, ep)
+            if isinstance(r, dict) and r.get("ok"):
+                eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"
+                log(f"Short {ep}: picture {s['i'] + 1} written anew as an easier picture of the same words, and it passed the eye", "INFO", ep)
+                return {"ok": True, "bought": bought, "road": "anew"}
+            log(f"Short {ep}: picture {s['i'] + 1} written anew did not pass the eye (" + (r["why"] if isinstance(r, dict) else "the eye could not read it") + ")", "WARN", ep)
+        except Exception as e: log(f"Short {ep}: picture {s['i'] + 1} could not be written anew ({scrub(e)[:100]})", "WARN", ep)
+    nb = None if not s["i"] or _the_point(sc, s) else _neighbour(s, eye)
+    if nb is not None:
+        try:
+            _reframe(os.path.join(os.path.dirname(img), f"f{nb}.png"), img, w, h)
+            eye.setdefault("roads", {})[s["i"]] = f"neighbour {nb}"
+            log(f"Short {ep}: picture {s['i'] + 1} shows picture {nb + 1}, which passed the eye, seen closer - its own picture never passed", "INFO", ep)
+            return {"ok": True, "bought": bought, "road": "neighbour"}
+        except Exception as e: log(f"Short {ep}: picture {nb + 1} could not stand in for picture {s['i'] + 1} ({scrub(e)[:100]})", "WARN", ep)
+    else: log(f"Short {ep}: no picture stands in for picture {s['i'] + 1}: " + ("it is the opening scene" if not s["i"] else "it is the scene the Short is about" if _the_point(sc, s) else "the picture before it did not pass the eye"), "WARN", ep)
+    return {"ok": False, "bought": bought, "road": ""}
 
 def _scene_words(sc, s):
     """(what a shot's picture was asked to show, the words the voice speaks over its scene) as the picture eye is told them: a plan without 'said'
@@ -2774,6 +2863,9 @@ def relook(now=None):
     again. A shut money door spends no try. Cell SHORT_RELOOK_ON (FALSE = kept, as before). Never raises. Returns the ids handed over."""
     from whatifs import stranger as STRG, contract as CON, specials as SP
     if not S("SHORT_RELOOK_ON", bool): return []
+    import shutil
+    if shutil.which("ffmpeg") is None:      # JOB 54 item 4: the tick's machine has no ffmpeg - a look here could not read the film; no try is counted, nothing is asked
+        log("Shorts kept because a look could not run are not looked at again on this machine: it has no ffmpeg (no try counted, nothing asked)", "INFO"); return []
     now = now or now_utc(); st = store(); done = []
     for r in [x for x in _rows() if _made(x) and str(x.get("status") or "").startswith("HELD (")]:
         ep = str(r["id"])
@@ -2785,6 +2877,8 @@ def relook(now=None):
             if tries >= RELOOK_TRIES or (last and now - last < dt.timedelta(hours=RELOOK_GAP_H)): continue
             gates = _gates_on_record(ep); todo = _to_relook(gates)
             if not todo: continue
+            from whatifs.org import look as LOOK
+            if "short_look" in todo and not LOOK.on(): log(f"Short {ep}: kept because the look bar could not run - not looked at again: the look bar is switched off (no try counted)", "INFO", ep); continue      # JOB 54 item 1: nothing passes without a look that ran
             est = _relook_inr(todo, float(r.get("sec") or 0)); ok, why = _budget_ok(est)
             if not ok: log(f"Short {ep}: kept because a look could not run - not looked at again this tick: the month's money refused Rs {est:.2f} ({why})", "WARN", ep); continue
             steps["relook"] = {"tries": tries + 1, "at": iso(now)}; st.update("Specials", "id", ep, {"steps": json.dumps(steps, separators=(",", ":"), sort_keys=True)})      # counted BEFORE the look: a crash spends its try
@@ -2800,7 +2894,7 @@ def relook(now=None):
                 st.update("Specials", "id", ep, {"stranger": STRG.record(r.get("stranger"), "eye", ctx["stranger"])})
             if "short_look" in todo:
                 from whatifs.org import runner as ORG, look as LOOK
-                ctx["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short"), measure=LOOK.m_run))
+                ctx["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short", again=True), measure=LOOK.m_run))      # JOB 54 item 1: asked again, past LOOK_MAX_VOID
             res = CON.run("short_file", ctx, ep, only=[pr for fid_, stg, pr, _w in CON.FEATURES if stg == "short_file" and fid_ in todo])
             redone = {x["feature"]: x for x in res["rows"]}
             gates = (gates[0], {"rows": [redone.get(x.get("feature"), x) for x in gates[1]["rows"]]})
@@ -2852,7 +2946,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     seen = " ".join(x for x in (seen, SP.voice_line(rec.get("voice")), BEAT.card(ep)) if x)      # JOINB J4 (TV-b): the ready card says when the stand-by voice spoke | THE BEAT SHEET (22 Dec 2026): and its one line
     if reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
         ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
-        wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
+        wait = S("SHORT_EYE_WAIT_H", float) if (reviewed >= S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye())) else None      # JOB 54 item 2: under his eye the first ones wait SHORT_EYE_WAIT_H like the rest (was 72 h); his Approve card (eye off) as before
         if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)

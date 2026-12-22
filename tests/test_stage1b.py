@@ -381,8 +381,8 @@ def test_item2_a_look_bar_that_could_not_look_is_asked_again_through_its_own_ses
     core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_look", "status": CON.NA, "evidence": "void by its canary", "promise": ""}])
     seen, asked = [], []
     monkeypatch.setattr(LOOK, "on", lambda: True); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (True, ""))[1])      # desk A3: the stand-in takes the run's day
-    monkeypatch.setattr(LOOK, "run", lambda b, ep, master, out, kind, fixed="": (seen.append((ep, kind, os.path.isfile(master))), Out(output={"status": "pass", "why": "7 of 8 look points"}, memo_actions={}, measures={}))[1])
-    assert SH.relook() == [sid] and seen == [(sid, "short", True)] and calls == [], (seen, calls)          # the look bar alone, on the film from Drive; the stranger had passed
+    monkeypatch.setattr(LOOK, "run", lambda b, ep, master, out, kind, fixed="", again=False: (seen.append((ep, kind, os.path.isfile(master), again)), Out(output={"status": "pass", "why": "7 of 8 look points"}, memo_actions={}, measures={}))[1])      # JOB 54 item 1: relook asks with again=True (past LOOK_MAX_VOID)
+    assert SH.relook() == [sid] and seen == [(sid, "short", True, True)] and calls == [], (seen, calls)          # the look bar alone, on the film from Drive; the stranger had passed
     assert asked == [SH.S("LOOK_EST_INR", float)] and _status(sid) == "AWAITING_APPROVAL", (asked, _status(sid))
 
 
