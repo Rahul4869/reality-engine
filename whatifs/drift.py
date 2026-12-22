@@ -423,12 +423,13 @@ def proofs_on(role):
     if role not in PROOFS: return []
     from whatifs import publicdoor as DOOR, filmjudge as FJ, stillsproof as SPF
     if role == "gem_flash": return [{"proof": "stills_look", "version": SPF.version()}] if DOOR.stills_proven()[0] else []
-    ver, last = DOOR._judge_version(), {}
+    last = {}
     for r in store().rows("Feature_Ledger"):
         if r.get("stage") == DOOR.STAGE and r.get("feature") == DOOR.CALIBRATED: last[str(r.get("episode_id") or "")] = r      # the newest row of each form
-    good = [r for r in last.values() if ver and str(DOOR._ev(r).get("version") or "") == ver
+    now = {k: DOOR.version_of(k[6:]) for k in last}                                                                          # each form's row against the version of its own judge
+    good = [r for k, r in last.items() if now[k] and str(DOOR._ev(r).get("version") or "") == now[k]
             and (str(r.get("status") or "").strip().lower() == "pass" or FJ.door_minus_design(DOOR._ev(r)))]                # as publicdoor.judge_ready reads it
-    return [{"proof": "film_judge", "version": ver}] if good else []
+    return [{"proof": "film_judge", "version": str(DOOR._ev(sorted(good, key=lambda r: DOOR.own_judge(str(r.get("episode_id") or "")[6:]))[0]).get("version"))}] if good else []
 
 def _proof_inr(role):
     from whatifs import filmjudge as FJ

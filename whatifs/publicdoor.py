@@ -350,14 +350,15 @@ def judge_ready(form=None):
     """(ok, why): ok when the newest row stage "public_door", feature "judge_calibrated" (written only by the judge's calibration run) is of the judge's CURRENT
     version and passes on everything except design (a pass, or filmjudge.door_minus_design), AND the newest stills proof row passed (stills_proven).
     STAGE 1 D12: the run proves the judge for ONE form, so with a `form` only that form's own rows are read (episode_id "JUDGE-<form>"); without one, the
-    newest row of any form. JOB 45 item 2 (desk, 20 Dec): M4 moved to the stills - the film-level design row (filmjudge.design_ready) is no longer asked."""
+    newest row of any form judged by the one table (filmjudge.table: a form with a table of its own - the second form - opens and shuts nothing but itself).
+    JOB 45 item 2 (desk, 20 Dec): M4 moved to the stills - the film-level design row (filmjudge.design_ready) is no longer asked."""
     rs = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == CALIBRATED
-          and (form is None or str(r.get("episode_id") or "") == f"JUDGE-{form}")]
+          and (not own_judge(str(r.get("episode_id") or "")[6:]) if form is None else str(r.get("episode_id") or "") == f"JUDGE-{form}")]
     if not rs:
         if LEGACY: return True, "legacy test: no calibration row"
         return False, "the film judge is not calibrated yet" if form is None else f"the film judge is not calibrated for form {form} yet"
     r = rs[-1]
-    v, cur = str(_ev(r).get("version") or ""), _judge_version()
+    v, cur = str(_ev(r).get("version") or ""), version_of(form)
     try:
         from whatifs import filmjudge as FJ
         minus = FJ.door_minus_design(_ev(r))      # a row that fails on M4's design part ALONE passes everything the door now reads from it
@@ -367,6 +368,21 @@ def judge_ready(form=None):
     ok_s, why_s = stills_proven()
     if not ok_s: return False, why_s
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
+
+
+def own_judge(form):
+    """True when a form is judged by a table of its own (filmjudge.JUDGES): its proof is its own row, and no other form reads it."""
+    try:
+        from whatifs import filmjudge as FJ
+        return str(form or "") in FJ.JUDGES
+    except Exception: return False
+
+
+def version_of(form=None):
+    """The version a proof of `form` must be of: that of its own table, else the film judge's one version (_judge_version)."""
+    if not own_judge(form): return _judge_version()
+    from whatifs import filmjudge as FJ
+    return FJ.version(form)
 
 
 def _judge_version():

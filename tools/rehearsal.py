@@ -30,7 +30,7 @@ def stand_in_judge(stack=None, hold=()):
     from whatifs import formats as F
     from whatifs import filmjudge as FJ_D          # JOB 39: the design row below
     for f in [x for x in F.SHORTS if x != "D"] + ["D"]:      # STAGE 1 D12: a Short asks the judge of its OWN form - the stand-in is calibrated for every form of the table (form D's row the newest)
-        D._put("JUDGE-" + f, D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
+        D._put("JUDGE-" + f, D.CALIBRATED, "pass", {"form": "stand-in", "version": D.version_of(f) or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
         D._put(f"JUDGE-{f}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f, "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "rehearsal"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
     from whatifs import stillsproof as SPF_R; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_R.version(), "marks": "test", "rupees": 0, "run": "rehearsal"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
     kinds = D.JUDGED_KINDS; D.JUDGED_KINDS = kinds + tuple(k for k in ("long", "compilation", "casefiles") if k not in kinds)      # C2: the stand-in passes every kind at the door, so every kind may start here

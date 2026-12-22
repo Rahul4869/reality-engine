@@ -1,0 +1,104 @@
+{
+ "note": "FORM E (the counted event, 22 Dec 2026). Ids, channels, view counts and lengths ONLY: nothing of theirs is stored. 'recorded' = each top's own measured length (SECOND_FORM.md section 1); the light of its first frame and its fade were not measured film by film and stay null (the row says 'm1_range_only'). 'not_measured' = two model films named by the design whose lengths nobody measured: never looked at, never beside our film, until a length is recorded here (a change of this file is a new version: unproven).",
+ "tops": [
+  {
+   "id": "_r241oHIzMk",
+   "channel": "nerlfield",
+   "views": 31588833,
+   "recorded": {
+    "length_s": 30.5,
+    "frame0_light": null,
+    "fade": null
+   }
+  },
+  {
+   "id": "dBxxCIT2GsU",
+   "channel": "Ouranos",
+   "views": 8577689,
+   "recorded": {
+    "length_s": 50.9,
+    "frame0_light": null,
+    "fade": null
+   }
+  },
+  {
+   "id": "9KLW4rp-ou8",
+   "channel": "LunarzoneAnimates",
+   "views": 5119181,
+   "recorded": {
+    "length_s": 64.9,
+    "frame0_light": null,
+    "fade": null
+   }
+  },
+  {
+   "id": "CTDUI1NuBIQ",
+   "channel": "OuterSpacejourney",
+   "views": 3544385,
+   "recorded": {
+    "length_s": 19.7,
+    "frame0_light": null,
+    "fade": null
+   }
+  },
+  {
+   "id": "bYnmt2etzsA",
+   "channel": "LunarzoneAnimates",
+   "views": 1755887,
+   "recorded": {
+    "length_s": 64.8,
+    "frame0_light": null,
+    "fade": null
+   }
+  }
+ ],
+ "design_tops": [],
+ "pairs": [
+  {
+   "pair": "E1",
+   "channel": "LunarzoneAnimates",
+   "hit": "9KLW4rp-ou8",
+   "hit_views": 5119181,
+   "flop": "nSdB0392LOw",
+   "flop_views": 73437
+  },
+  {
+   "pair": "E2",
+   "channel": "OuterSpacejourney",
+   "hit": "CTDUI1NuBIQ",
+   "hit_views": 3544385,
+   "flop": "qQqLPJ0er9c",
+   "flop_views": 17640
+  },
+  {
+   "pair": "E3",
+   "channel": "Ouranos",
+   "hit": "dBxxCIT2GsU",
+   "hit_views": 8577689,
+   "flop": "n608-CvK9Co",
+   "flop_views": 46224
+  },
+  {
+   "pair": "E4",
+   "channel": "nerlfield",
+   "hit": "_r241oHIzMk",
+   "hit_views": 31588833,
+   "flop": "ivct0Bt0Zwo",
+   "flop_views": 15986
+  }
+ ],
+ "not_measured": [
+  {
+   "id": "GEM6Mx0d8Zc",
+   "channel": "Ouranos",
+   "views": 940820,
+   "why": "its length is not measured"
+  },
+  {
+   "id": "Svv2-x4YDb0",
+   "channel": "OuterSpacejourney",
+   "views": 939647,
+   "why": "its length is not measured"
+  }
+ ]
+}

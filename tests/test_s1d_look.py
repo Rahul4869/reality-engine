@@ -37,7 +37,7 @@ def _rows(ep):
 def calibrated(form="D", status="pass", version=None):
     """STAGE 1 D12: THE ROW the film judge's check writes for one form (DUET/STAGE1/PLAN.md), at the judge's current version unless one is given."""
     from whatifs import publicdoor as PD
-    PD._put("JUDGE-" + form, PD.CALIBRATED, status, {"form": form, "version": PD._judge_version() if version is None else version, "mark": 6.5,
+    PD._put("JUDGE-" + form, PD.CALIBRATED, status, {"form": form, "version": PD.version_of(form) if version is None else version, "mark": 6.5,
                                                     "marks": {"M5": "7/8 (8 readable)"}, "rupees": 0, "run": "test"})
     design_proven(form, version)
 

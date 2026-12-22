@@ -155,12 +155,20 @@ def _sound_line(fmt, sec):
     return [_line("sound", "the Short's share of the month's sound line: the library's variety pieces still to buy (music, rise, hit), bought once and kept", 1,
                   usd * S("USD_INR", float), "sound", "", "eleven_sound", None)] if usd > 0 else []
 
+def _event(fmt):
+    from whatifs import formats as FMT
+    return FMT.event(fmt)
+
 def _picture_lines(fmt, shots, pics, u):
     """The pictures of one Short as lines. STAGE 1 D5 (the desk, 18 Dec 2026): a form-D Short buys them from the sellers' kinds at their bounds -
     a picture that shows the figure from looks.FIGURE_KIND, one without him from the maker cell SHORT_PLAIN_KIND names (`shots` = its real plan:
     each shot says which it is; frame 1's one remake is counted with the figure's). Before the plan exists nobody knows which shots are without
-    the figure: every picture is counted at the dearer of the two makers (the estimate may only err upward). Every other form: as before."""
+    the figure: every picture is counted at the dearer of the two makers (the estimate may only err upward). FORM E: nobody is on screen, and every
+    picture comes from the maker that takes the first one as its reference (looks.buyer). Every other form: as before."""
     from whatifs import media as MD, shorts2 as SH
+    if _event(fmt):
+        from whatifs import looks as LK
+        return [_line("pictures", "the picture of each shot, from the maker that takes the first one as the reference of all the others (and one remake of the first)", pics, LK.plan_usd() * u, "visuals", "", "image", {"sell:" + LK.FIGURE_KIND: pics})]
     if fmt != "D": return [_line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics})]
     from whatifs import looks as LK
     free = sum(1 for s in (shots or []) if s.get("src") == "picture" and s.get("figure") is False); fig = pics - free
@@ -173,8 +181,8 @@ def _voice_line(fmt, sec):
     """The guide's voice of one Short as a line. STAGE 1 D8: a form-D Short is priced with the engine and model its own cell SHORT_VOICE_D names
     (looks.voice_force); an unreadable cell breaks no estimate (the general pick's price stands; the Short itself is not started). Others: as before."""
     def line(): return _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})
-    if fmt != "D": return line()
     from whatifs import looks as LK
+    if fmt not in LK.FORMS: return line()
     try: force = LK.voice_force(fmt)
     except ValueError: return line()
     with force: return line()
@@ -182,8 +190,8 @@ def _voice_line(fmt, sec):
 def _hero_line(fmt, n_clips, hero_s, hero_inr):
     """The paid clips of one Short as a line. STAGE 1 D2: a form-D Short buys them in the kind the cell SHORT_CLIP_KIND names, each at the kind's
     bound and booked with the kind's own seconds (sellers.buy), so the line counts seconds as Cost_Log does. Every other form: as before."""
-    if fmt != "D": return _line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips})
     from whatifs import looks as LK
+    if fmt not in LK.FORMS: return _line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips})
     secs = LK.clip_s()
     return _line("hero_clips", f"{n_clips} clips of the kind the cell SHORT_CLIP_KIND names, each counted at the kind's bound", n_clips * secs, LK.clip_usd() / secs * S("USD_INR", float),
                  "visuals", "s", "hero_clip", {"sell:" + LK._clip_row(): n_clips})
@@ -202,6 +210,9 @@ def short_shots(fmt):
             from whatifs import looks as LK
             from whatifs import governor as G                             # P1: + the pictures its opening's cuts add (governor.open_splits)
             n = LK.clip_count(); return n, LK.clip_s(), int(FMT.SHORTS[fmt]["scenes"][1]) + 1 + G.open_splits(n), sec
+        if FMT.event(fmt):                                                # FORM E: every scene of the most scenes is a whole clip on its own picture, the first scene two (shortab.event_plan); the month's share never thins it
+            from whatifs import looks as LK
+            n = int(FMT.SHORTS[fmt]["scenes"][1]) + FMT.event(fmt)["open_pics"] - 1; return n, LK.clip_s(), n + 1, sec
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
     if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
         return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward
@@ -382,7 +393,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
             _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend" + (f"; under the bar scored again after each rewrite, at most {tries} (worst case)" if tries else ""),
                                   1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:flash": 1 + tries}))
             if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
-        if FMT.pace(fmt or FMT.short_current()):                         # JOB 30 E2 (stage 1 D12): a form made to the film judge's own table (formats.pace) is the form the judge is proven for - its looks at the finished Short before it may go public (filmjudge.film_verdict)
+        if FMT.pace(fmt or FMT.short_current()) or FMT.event(fmt or FMT.short_current()):      # FORM E: judged by its own table (filmjudge.JUDGES), at the same looks | JOB 30 E2 (stage 1 D12): a form made to the film judge's own table (formats.pace) is the form the judge is proven for - its looks at the finished Short before it may go public (filmjudge.film_verdict)
             from whatifs import filmjudge as FJ
             ones, n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD, FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_PAIRS      # JOB 36 item 3 (d), JOB 35's mend 4: THE PUBLISH GATE buys 13 looks at most - 3 at the finished Short (the proving run's MEASURED price) and 10 pair looks beside the tops (ESTIMATED: none is measured yet); ONE line, its key kept (finance's Google lines read it). JOB 53 item 1: JOB 45 (#38) moved the design looks (M4) to the stills, so film_verdict buys none - 13, not JOB 39's 16
             _short_L.append(_line("film_judge", f"the film judge's publish gate before the finished Short may go public: at most {FJ.LIVE_LOOKS + FJ.LIVE_THIRD} looks at it and {FJ.LIVE_PAIRS} pair looks beside the top Shorts", n, (ones * FJ._look_inr() + FJ.LIVE_PAIRS * FJ._pair_inr()) / n, "ai_writing", "", None, {"video:gem_pro": n}))

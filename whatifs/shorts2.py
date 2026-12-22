@@ -460,6 +460,15 @@ def _unfit(fmt, b):
     fit = (FMT.SHORTS.get(fmt) or {}).get("fits"); fam = str(b.get("family") or "")
     return 1 if fit and fam in FAMILIES and fam not in fit else 0
 
+def _own_family(fmt, b):
+    """FORM E: is this bench row a premise of the form's own families (its row's "fits")? A row whose family nobody told is not."""
+    return str((b or {}).get("family") or "") in ((FMT.SHORTS.get(fmt) or {}).get("fits") or ())
+
+def plain_form():
+    """FORM E's place is taken by this form when E may not have it (a winner's follow-up, no premise of its families): the form with the largest share that is no counted event, else form D."""
+    sh = {k: v for k, v in FMT.short_shares().items() if not FMT.event(k)}
+    return max(sh, key=sh.get) if sh else "D"
+
 def pick_topic(order=None, now=None, fmt=None):
     """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
     best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
@@ -475,6 +484,8 @@ def pick_topic(order=None, now=None, fmt=None):
     slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
     if slate: return slate
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
+    ev = bool(FMT.event(fmt))                                           # FORM E: only a judged premise of its own families is one of its topics; none = None, and run() gives its place to form D
+    if own and ev and not any(b.get("bench_id") == own.get("bench_id") and _own_family(fmt, b) for b in st.rows("Premise_Bench")): return None
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
         s = _series(dropped)
@@ -483,6 +494,7 @@ def pick_topic(order=None, now=None, fmt=None):
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
     from whatifs import touches as TO
     bench = TO.weigh_picks(bench)                                       # PART O O2: his weekly picks weigh the choice (the same list when he picked nothing)
+    if ev: bench = [b for b in bench if _own_family(fmt, b)]
     week = None; order_ = sorted(_lean_order(bench), key=lambda b: _unfit(fmt, b))      # COMPANY C1: stable - inside each kind the bench order and its lean stay
     if _cold() == "topic":                                              # UPDATE 1 U5: in cold start (the TOPIC fails) a premise that answers a small channel's hit of the last 14 days comes first (stable)
         from whatifs import coldstart as RSK
@@ -2449,8 +2461,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == order.get("video_key")), "")) if brk else ""
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
+        if brk and FMT.event(fmt): fmt = plain_form()                                  # FORM E: never a winner's follow-up, whatever form won
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
+        if not topic and FMT.event(fmt):                                               # FORM E: the bench holds no judged premise of its families - this Short is form D's
+            log(f"Shorts: no judged premise on the bench is one of form {fmt}'s families - this Short is made in form {plain_form()}"); fmt = plain_form(); topic = pick_topic(order, now, fmt)
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
@@ -2655,17 +2670,18 @@ def _film_pace(path, script, fmt, ep):
     the stranger are paid: the judge fails this very file for certain on them (film_verdict asks them first, for free), so a miss buys no look. Returns
     [(check, evidence)] - frame 1's light as short_first, in the words _code_fix mends by code (the judge's floor is 75, that check's 70); every other miss as
     film_pace, held. [] = inside them, a form without the judge's pace (formats.pace), or a file that could not be measured: the road goes on as before."""
-    if not FMT.pace(fmt): return []
     from whatifs import filmjudge as FJ
+    own = FJ._own(fmt); GATES = FJ.table(fmt)["gates"]      # FORM E: its own table's gates, before a look is paid
+    if not FMT.pace(fmt) and not own: return []
     def rng(k):
-        lo, hi = FJ.GATES[k]; return f"at least {lo:g}" if hi is None else f"at most {hi:g}" if lo is None else f"{lo:g} to {hi:g}"
+        lo, hi = GATES[k]; return f"at least {lo:g}" if hi is None else f"at most {hi:g}" if lo is None else f"{lo:g} to {hi:g}"
     def num(x): return ", ".join(num(y) for y in x) if isinstance(x, (list, tuple)) else "not read" if x is None else f"{x:g}"
     try:
-        m = FJ.measures(path, script); bad = FJ.code_gates(m); out = []
+        m = FJ.measures(path, script); bad = FJ.code_gates(m, *own); out = []
         if "frame0_light" in bad:
             r = SEAT.light_of(path)
-            out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {FJ.GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))
-        says = ["its ending could not be read for a fade" if k == "fade" and m.get(k) is None else FILM_PACE_SAYS[k].format(num(m.get(k))) + (f" ({rng(k)})" if k in FJ.GATES else "") for k in bad if k != "frame0_light"]
+            out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))
+        says = ["its ending could not be read for a fade" if k == "fade" and m.get(k) is None else FILM_PACE_SAYS[k].format(num(m.get(k))) + (f" ({rng(k)})" if k in GATES else "") for k in bad if k != "frame0_light"]
         return out + ([("film_pace", "; ".join(says))] if says else [])
     except Exception as e:
         log(f"Short {ep}: its finished file could not be measured before its looks ({scrub(e)[:100]}) - they go on; the film judge measures it again", "WARN", ep); return []

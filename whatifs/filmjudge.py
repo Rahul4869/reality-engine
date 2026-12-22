@@ -104,21 +104,40 @@ DESIGN_MOST_INR = 125.0      # the design run's own bound through the money door
 DESIGN_PLANTS = (("splice", "base_heygen_v1", "base_heygen_v2"), ("splice", "base_h3turbo_v1", "base_heygen_v2"), ("hue", "base_heygen_v1", "base_heygen_v1"))
 DESIGN_SHOT_S, DESIGN_SHOTS, DESIGN_HUE = 1.2, 6, 150      # a plant is 6 shots of 1.2 s
 
+# ---- THE SECOND FORM'S OWN TABLE (22 Dec 2026: form E "the counted event") --------------------------------------------------------------------------------
+# A form named here is judged by its own gates, bar, door, named films and plant clips, and its run has its own money stop; every other form by form D's, above.
+# None of this is hashed into form D's version(). Two of form E's model films are ONE take, so form D's shot gates cannot be asked of it: its door stands on the
+# pair looks (M6), the plants (M3) and position (M8). TYPED BEFORE ANY LOOK. Its lengths are the measured tops' own (19.7 to 64.9 s); the grey is "not a blank frame".
+_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+JUDGES = {"E": {"gates": {"length_s": (19.0, 66.0), "frame0_light": (20.0, None)}, "bar": dict(BAR, M1=(5, 5)), "proven_on": ("length_s",), "door": ("M1", "M3", "M6", "M8"), "most_inr": 320.0,
+                "set": os.path.join(_DATA, "judge_set_E.json"), "bases": os.path.join(_DATA, "judge_bases_E"),
+                "weaker": "weaker than form D's proof: no shot gate is asked, and M2 (our rejected films fail a code gate) and M4 (the tops' model rows) are printed, not asked"}}
+
+def table(form="D"):
+    """What a Short of `form` is judged by: its own row of JUDGES, else form D's own constants (read when asked)."""
+    return JUDGES.get(form) or {"gates": GATES, "bar": BAR, "proven_on": M1_PROVEN_ON, "door": ("M1", "M2", "M3", "M4", "M6", "M8"), "most_inr": CALIB_MOST_INR, "set": SET_PATH, "bases": BASES_DIR, "weaker": ""}
+
+def _own(form):
+    """(form,) for a form with a table of its own, () for every other: the arguments its readers are called with."""
+    return (form,) if form in JUDGES else ()
+
 def _model():
     """The model id behind LOOK_ROLE now (the Models tab: models.model); "" when it cannot be read - a version no pass was written under."""
     from whatifs import models as M
     try: return str(M.model(LOOK_ROLE) or "")
     except Exception: return ""
 
-def version():
+def version(form="D"):
     """12 hex digits of everything that makes the judge THIS judge: the gate table, the bar, the question, the role AND the model behind it, the caps and the set.
-    A change of any is unproven."""
-    try: raw = open(SET_PATH, "rb").read()
+    A change of any is unproven. A form with a table of its own (JUDGES) has a version of its own: the same words and caps, with its table, its set and its clips."""
+    t = table(form)
+    try: raw = open(t["set"], "rb").read()
     except OSError: raw = b""
-    try: raw += open(os.path.join(BASES_DIR, "SHA256SUMS"), "rb").read()          # JOB 35 P5: the banked clips the plants are made on
+    try: raw += open(os.path.join(t["bases"], "SHA256SUMS"), "rb").read()          # JOB 35 P5: the banked clips the plants are made on
     except OSError: pass
-    body = json.dumps([GATES, NO_FADE, SCENE_T, BAR, QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES,
-                       PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS, PAIR_QUESTION, MIN_VERSUS, MIN_POSITION, POSITION_WITHIN, VERSUS_LEAST, POSITION_LEAST, PUBLISH_TOPS, PUBLISH_PASS],
+    body = json.dumps([t["gates"], NO_FADE, SCENE_T, t["bar"], QUESTION, SYSTEM, LOOK_ROLE, _model(), ANSWER_TOK, THINK_TOK, PLANT_KINDS, PLANTED, MIN_OURS, MIN_PLANTS, FADE_TAIL_S, FADE_USUAL_MIN, MIN_BASES,
+                       PLANT_TEXT, THIRD_FIELDS, PUBLISH_ROWS, PAIR_QUESTION, MIN_VERSUS, MIN_POSITION, POSITION_WITHIN, VERSUS_LEAST, POSITION_LEAST, PUBLISH_TOPS, PUBLISH_PASS]
+                      + [[f, t["proven_on"], t["door"]] for f in _own(form)],
                       sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
@@ -133,14 +152,14 @@ def design_version():
                        THIRD_FIELDS["design"], DESIGN_CLEAN], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
-def load_set():
-    return json.load(open(SET_PATH, encoding="utf-8"))
+def load_set(form="D"):
+    return json.load(open(table(form)["set"], encoding="utf-8"))
 
-def bases(folder=None):
+def bases(folder=None, form="D"):
     """JOB 35 P5: OUR OWN clips the text and the fade plants are made on - the banked form-D sample clips (AI-made, no captions), as [(name, path)] in name
     order: every clip SHA256SUMS names, each the very file its typed sha256 names. ValueError when the list names fewer than MIN_BASES clips, or a clip is
     missing or is not the banked one: the run then stops before any paid call - it never plants on something else."""
-    folder = folder or BASES_DIR; want = {}
+    folder = folder or table(form)["bases"]; want = {}
     try: lines = open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8").read().split("\n")
     except OSError: lines = []
     for line in lines:
@@ -201,10 +220,10 @@ def measures(path, script=""):
             "third_rate_per_10s": rates, "first_change_s": round(cuts[0] if cuts else dur, 2), "last_shot_s": round(shots[-1], 2),
             "frame0_light": round(_frame0(path), 1), "fade": _ends_in_fade(path, dur), "words_per_s": round(words / dur, 2) if script else None}
 
-def code_gates(m):
-    """The names of the gates a film's numbers fail (a number that is missing fails its gate: a check that could not look is not a pass)."""
+def code_gates(m, form="D"):
+    """The names of the gates a film's numbers fail (a number that is missing fails its gate: a check that could not look is not a pass). `form`: its own table (JUDGES)."""
     bad = []
-    for k, (lo, hi) in GATES.items():
+    for k, (lo, hi) in table(form)["gates"].items():
         v = m.get(k)
         vs = v if isinstance(v, (list, tuple)) else [v]
         for x in vs:
@@ -212,10 +231,10 @@ def code_gates(m):
     if NO_FADE and (m.get("fade") is not False): bad.append("fade")
     return bad
 
-def failed_measured(m):
+def failed_measured(m, form="D"):
     """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
     there = lambda k: m.get(k) is True if k == "fade" else all(x is not None for x in (m.get(k) if isinstance(m.get(k), (list, tuple)) else [m.get(k)]))
-    return [k for k in code_gates(m) if there(k)]
+    return [k for k in code_gates(m, *_own(form)) if there(k)]
 
 # ---- THE MODEL HALF -----------------------------------------------------------------------------------------------------------------------------
 _YES = {"yes": True, "no": False}
@@ -569,11 +588,11 @@ def clean_passed(ls):
     return settled(ls, "captions_ok") is True and settled(ls, "ends_clean") is True
 
 # ---- THE MARKS -----------------------------------------------------------------------------------------------------------------------------------
-def m1(tops):
+def m1(tops, form="D"):
     """M1 (free): every top passes each code gate it has a RECORDED value for. A gate the design gives the tops a range for, but no value of each film's own
     (outside M1_PROVEN_ON), never fails a top here; a missing value on a gate of M1_PROVEN_ON does. A top with no recorded numbers is unproven: the run does not start."""
-    held = lambda r, k: k in M1_PROVEN_ON or r.get(k) is not None
-    ok = [t["id"] for t in tops if isinstance(t.get("recorded"), dict) and not [k for k in code_gates(t["recorded"]) if held(t["recorded"], k)]]
+    t_ = table(form); held = lambda r, k: k in t_["proven_on"] or r.get(k) is not None
+    ok = [t["id"] for t in tops if isinstance(t.get("recorded"), dict) and not [k for k in code_gates(t["recorded"], *_own(form)) if held(t["recorded"], k)]]
     return len(ok), len(tops), ok
 
 def mark_between(top_scores, ours_scores):
@@ -584,7 +603,7 @@ def mark_between(top_scores, ours_scores):
 def _mean(xs):
     return sum(xs) / len(xs)
 
-def judge_marks(S_):
+def judge_marks(S_, form="D"):
     """Marks M2 to M8 from what the two runs and the pair looks read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
     "ours": {id: {"m": measures, "a": [look, look]}}, "bases": {name: {"m": measures, "a": [look, look]}} - our own banked clips (JOB 35 P5; in no mark of their own),
     JOB 35 P3: a film's [look, look] may carry its ONE third look after them - every yes/no field is read through settled(); a score is of the first two looks alone.
@@ -594,7 +613,7 @@ def judge_marks(S_):
     yes = lambda ls, *ks: all(settled(ls, k) is True for k in ks)
     tops, ours, reads = S_["tops"], S_["ours"], S_["reads"]
     # M2: each rejected film fails at least one code gate on its own file - on a number that was READ from it
-    f2 = [i for i, o in ours.items() if failed_measured(o["m"])]; out["M2"] = (len(f2), len(ours))
+    f2 = [i for i, o in ours.items() if failed_measured(o["m"], *_own(form))]; out["M2"] = (len(f2), len(ours))
     # M3: planted faults flagged, the clean half (the tops' own looks: no copy, no new look) passed - BOTH runs must agree (a coin that flags once does not count)
     # A plant COUNTS only on a base clean on the field that flags it (Y4: base_clean); the others are left out of M3_planted and counted in M3_left_out
     made_on = dict(S_.get("bases") or {}, **ours)
@@ -636,20 +655,22 @@ def judge_marks(S_):
     out["M7"] = (sum(1 for t in tm.values() for f in flops if f in fm and t > fm[f]), sum(1 for t in tops.values() if not t.get("design")) * len(flops))
     return out
 
-def verdict(m1res, marks):
+def verdict(m1res, marks, form="D"):
     """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1 and P2, help desk 3 after proving run 3): the run PASSES only on M1, M2,
     M3, M4, M6 - THE PAIRWISE MARK: each pair of a rejected film of ours and a pro ONE decision over both orders, no pair to ours and the pairs for the pro
     at least BAR["M6_pro"] as a share, on at least MIN_VERSUS comparisons - and M8 - the film shown
     first chosen inside position_band(n), on at least MIN_POSITION looks read. A mark that could not be read fails. M5 (a channel's hit above the SAME channel's flop) and M7 (the tops above the known flops) are printed as
-    before and never read here: they are 'picking' (picking()). The gate's job is quality beside named top Shorts, not picking hits."""
+    before and never read here: they are 'picking' (picking()). The gate's job is quality beside named top Shorts, not picking hits.
+    A form with a table of its own (JUDGES): its own bar, and only the marks its `door` names; the others are printed."""
+    t = table(form); bar = t["bar"]
     need = lambda k, c: marks[k][0] >= c[0] and marks[k][1] >= c[1]
     lo, hi = position_band(marks["M8"][1])
     share = lambda k, c: marks[k][1] > 0 and c[1] * marks[k][0] >= c[0] * marks[k][1]      # M3: (9, 10) as a share - at least 90 in 100 of the distinct observations there are
-    ok = {"M1": m1res[0] >= BAR["M1"][0] and m1res[1] == BAR["M1"][1],
+    ok = {"M1": m1res[0] >= bar["M1"][0] and m1res[1] == bar["M1"][1],
           "M2": marks["M2"][1] >= MIN_OURS and marks["M2"][0] == marks["M2"][1],
-          "M3": marks["M3_planted"][1] >= MIN_PLANTS and share("M3_planted", BAR["M3_planted"]) and share("M3_clean", BAR["M3_clean"]),
-          "M4": need("M4_tops", BAR["M4_tops"]) and need("M4_figure", BAR["M4_figure"]) and need("M4_design", BAR["M4_design"]),
-          "M6": 2 * marks["M6_pro"][1] >= MIN_VERSUS and marks["M6_ours"] <= BAR["M6_ours"] and share("M6_pro", BAR["M6_pro"]),
+          "M3": marks["M3_planted"][1] >= MIN_PLANTS and share("M3_planted", bar["M3_planted"]) and share("M3_clean", bar["M3_clean"]),
+          "M4": need("M4_tops", bar["M4_tops"]) and need("M4_figure", bar["M4_figure"]) and need("M4_design", bar["M4_design"]),
+          "M6": 2 * marks["M6_pro"][1] >= MIN_VERSUS and marks["M6_ours"] <= bar["M6_ours"] and share("M6_pro", bar["M6_pro"]),
           "M8": marks["M8"][1] >= MIN_POSITION and lo <= marks["M8"][0] <= hi}
     text = {"M1": f"{m1res[0]}/{m1res[1]}", "M2": f"{marks['M2'][0]}/{marks['M2'][1]}", "M3": f"{marks['M3_planted'][0]}/{marks['M3_planted'][1]} planted, {marks['M3_left_out']} left out: base not clean, {marks['M3_clean'][0]}/{marks['M3_clean'][1]} clean"
                   + (f"; too few clean bases ({marks['M3_planted'][1]})" if marks["M3_planted"][1] < MIN_PLANTS else ""),
@@ -658,7 +679,7 @@ def verdict(m1res, marks):
             "M6": f"{marks['M6_pro'][0]}/{marks['M6_pro'][1]} pairs to the pro, {marks['M6_ours']} to ours, {marks['M6_agree'][0]}/{marks['M6_agree'][1]} orders agree" + (f"; too few comparisons ({2 * marks['M6_pro'][1]})" if 2 * marks["M6_pro"][1] < MIN_VERSUS else ""),
             "M7": f"{marks['M7'][0]}/{marks['M7'][1]} tops above flops",
             "M8": f"{marks['M8'][0]}/{marks['M8'][1]} first-shown chosen (band {lo}-{hi})" + (f"; too few looks read ({marks['M8'][1]})" if marks["M8"][1] < MIN_POSITION else "")}
-    return all(ok.values()), text
+    return all(ok[k] for k in t["door"]), text
 
 def picking(marks):
     """The word of the row's own key 'picking' (picking among good films). JOB 33 Y2: M5 - a channel's hit above the SAME channel's flop, all 8 pairs readable
@@ -698,7 +719,9 @@ def door_marks(ev):
 
 def door_minus_design(ev):
     """Would the door row's marks pass with the design PART of M4 read from the design row instead of from this row? verdict() itself, on the marks read back from the row's text (door_marks), with
-    M4's design part set to its own bar: every other mark - M1, M2, M3, M4's tops and figure, M6, M8 - must stand as the row says. False when the row cannot be read."""
+    M4's design part set to its own bar: every other mark - M1, M2, M3, M4's tops and figure, M6, M8 - must stand as the row says. False when the row cannot be read.
+    A form whose own door does not read M4 (JUDGES) has nothing to leave out: its row's status is its word."""
+    if _own((ev or {}).get("form") if isinstance(ev, dict) else ""): return False
     r = door_marks(ev)
     if r is None: return False
     return verdict(r[0], dict(r[1], M4_design=BAR["M4_design"]))[0]
@@ -715,7 +738,7 @@ def design_ready(rows, form="D"):
     word = lambda r: str(r.get("status") or "").strip().lower()
     dr = pick(FEATURE, f"JUDGE-{form}")
     if not dr: return False, f"the film judge is not calibrated for form {form} yet"
-    v = version()
+    v = version(*_own(form))
     if str(_ev(dr[-1]).get("version") or "") != v: return False, "the film judge changed since its last calibration"
     if word(dr[-1]) != "pass" and not door_minus_design(_ev(dr[-1])): return False, "the film judge's newest calibration did not pass"
     ds = pick(DESIGN_FEATURE, f"JUDGE-{form}-design")
@@ -730,8 +753,10 @@ def write_row(form, status, mark, marks_text, rupees, why="", picking="fail", **
     """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise ''].
     The status is THE DOOR's (verdict). The evidence's key 'picking' is M5's own word (picking()): 'pass' only when told so, 'fail' on every other row - a run
     that stopped has not proven it. extra = the run's own counts (ours_found, ours_read, m5_opening_picks), into the evidence as they are."""
-    ev = {"form": form, "version": version(), "model": _model(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
-          "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON], "picking": "pass" if picking == "pass" else "fail"}
+    t = table(form)
+    ev = {"form": form, "version": version(*_own(form)), "model": _model(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
+          "m1_proven_on": list(t["proven_on"]), "m1_range_only": [k for k in list(t["gates"]) + ["fade"] if k not in t["proven_on"]], "picking": "pass" if picking == "pass" else "fail"}
+    if t["weaker"]: ev["weaker"] = t["weaker"]          # the second form: what its proof does not say, on its own row
     if why: ev["why"] = str(why)[:160]
     ev.update(extra)
     row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
@@ -803,21 +828,22 @@ def _tell(row, looked=0):
     """His one line: 'was checked' only when the run looked at a film (looked = its calls); a stop before any look says 'was not checked' and why. Keyed by
     the run (GITHUB_RUN_ID, else the row's time), so a second run's line is its own row, never swallowed by an earlier one still open."""
     ev = json.loads(row["evidence"]); m6 = re.match(r"(\d+)/(\d+) pairs to the pro", str((ev.get("marks") or {}).get("M6") or ""))          # JOB 35 P2: the door's sentence is the pairwise mark's
-    text = (f"The film judge was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} pairs, each pair seen in both orders)." if row["status"] == "pass" and m6
-            else "The film judge was checked: it passed." if row["status"] == "pass"
-            else f"The film judge was checked and did not pass: {ev.get('why') or ev.get('marks')}. Nothing new is made or posted until it does." if looked
-            else f"The film judge was not checked: {ev.get('why')}. Nothing new is made or posted until it is.")
+    who, shut = ("The film judge of the second kind of Short", "No Short of that kind is made") if _own(str(ev.get("form") or "")) else ("The film judge", "Nothing new is made or posted")
+    text = (f"{who} was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} pairs, each pair seen in both orders)." if row["status"] == "pass" and m6
+            else f"{who} was checked: it passed." if row["status"] == "pass"
+            else f"{who} was checked and did not pass: {ev.get('why') or ev.get('marks')}. {shut} until it does." if looked
+            else f"{who} was not checked: {ev.get('why')}. {shut} until it is.")
     try:
         from whatifs import notify; notify.send("advisor", text + f" Cost Rs {ev['rupees']:.0f}.", episode=row["episode_id"], dedupe_key=f"advisor|{row['episode_id']}|{ev.get('run') or row['ts']}")
     except Exception as e: log(f"film judge: the owner's line was not sent: {scrub(str(e))[:120]}", "WARN", public="film judge: the owner's line was not sent (the reason is in the run log)")
 
-def run_bound():
+def run_bound(form="D"):
     """The run's bound: CALIB_MOST_INR, or less when the month's growth allowance (GROWTH_ALLOWANCE_INR, the door's own line) has less left (Rs 1 kept
     aside). The door is asked for this, and every money stop of the run holds to it: the run fits what is left and never needs a bigger allowance
     (18 Dec: Rs 181 of Rs 700 used refused a Rs 600 ask). Never more than CALIB_MOST_INR; never below 0."""
     from whatifs import governor as G
     left = S("GROWTH_ALLOWANCE_INR", float) - G.month_spend_of(G._prefixes("GROWTH_ITEMS")) - 1.0
-    return max(0.0, min(CALIB_MOST_INR, float(int(left))))
+    return max(0.0, min(table(form)["most_inr"], float(int(left))))
 
 def calibrate(form="D", now=None, work=None):
     """THE RUN. Stops before any paid call when: a top has no recorded numbers (M1), fewer than MIN_OURS of our films have a master, a banked clip of ours
@@ -827,14 +853,14 @@ def calibrate(form="D", now=None, work=None):
     before every call, the money so far + the most one more call can cost is held to the run's bound (run_bound: CALIB_MOST_INR or what the growth
     allowance has left); after LOOKS_BEFORE_PRICE calls, the measured price x the calls left is held to it too. Writes ONE row; returns it."""
     from whatifs import governor as G
-    st = store(); js = load_set(); tops = js["tops"]
-    r1 = m1(tops)
+    st = store(); js = load_set(*_own(form)); tops = js["tops"]
+    r1 = m1(tops, *_own(form))
     if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
     ours = _ours(st)
     if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
-    try: clips = bases()          # JOB 35 P5: before the door is asked - the plants are made on these and on nothing else
+    try: clips = bases(form=form) if _own(form) else bases()          # JOB 35 P5: before the door is asked - the plants are made on these and on nothing else
     except ValueError as e: return _tell_ret(_stop(form, f"bases: {e}"))
-    most = run_bound()
+    most = run_bound(*_own(form))
     ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
@@ -980,7 +1006,7 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     except _Void as v:
         return _stop(form, f"void: the first 3 looks by {v} were void - Google did not read that road ({calls} looks made)", spent, **seen)
     for what, line in kept(set_): log(line, public=f"film judge: the answers of {what} are kept (in the run log)")          # W1: BEFORE the marks; the public line holds no id and no answer
-    marks = judge_marks(set_); passed, text = verdict(r1, marks)
+    marks = judge_marks(set_, *_own(form)); passed, text = verdict(r1, marks, *_own(form))
     return write_row(form, "pass" if passed else "fail", marks["mark"], text, spent, picking=picking(marks), m5_opening_picks=f"{marks['M5_opening'][0]}/{marks['M5_opening'][1]}",
                      picking_hit_chosen=f"{marks['hit_chosen'][0]}/{marks['hit_chosen'][1]}", **seen)          # JOB 35 P2: which of hit and flop the pair looks chose - under picking, never the door
 
@@ -1020,6 +1046,7 @@ def calibrate_design(form="D", work=None):
     seconds), the six DESIGN_CLEAN tops (the clean half: SECONDS) and the 3 DESIGN_PLANTS, each looked at twice by the design look, one third look where the two differ; the marks and the verdict by DESIGN_BAR. Before every
     call the money so far + the most one more call can cost is held to the bound, and after LOOKS_BEFORE_PRICE calls the measured price x the calls left too - the door's own two stops, the same words. One row."""
     from whatifs import governor as G
+    if _own(form): return _tell_design(_stop_design(form, f"the door of form {form} does not read the design look: nothing is bought for it"))
     js = load_set(); tops, dtops = [{"id": i} for i in DESIGN_CLEAN], js.get("design_tops", [])          # the clean half is DESIGN_CLEAN, never the door set's tops
     if not tops or not dtops: return _tell_design(_stop_design(form, "the set has no top or no changed-design top"))
     dr = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE and r.get("feature") == FEATURE and str(r.get("episode_id") or "") == f"JUDGE-{form}"]
@@ -1150,14 +1177,14 @@ def film_verdict(film_id, kind, path=None):
     fails the film, held for a remake; a void or missing one waits, nothing bought), and the pair looks stop once publish_choice's verdict is decided (publicdoor.choice_early)."""
     import shutil
     from whatifs import publicdoor as PD, formats as FMT
-    fid, v = str(film_id or ""), version()
+    fid = str(film_id or ""); row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
+    form = str((row or {}).get("format") or ""); v = version(*_own(form))          # the judge of ITS form
     def void(why, **ev):
         log(f"film judge: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"film judge: {fid} is not judged (the reason is in the run log)")
         return "void", dict(ev, why=scrub(str(why))[:160], version=v)
     if kind != "short": return void("the film judge is proven on Shorts only")
-    row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
     if not row: return void("no Short of this id is on record")
-    form = str(row.get("format") or ""); ok, why = PD.judge_ready(form)
+    ok, why = PD.judge_ready(form)
     if not ok: return void(f"no proven judge for a Short of form {form or '?'} ({why})")
     try:
         from whatifs import release as REL
@@ -1166,7 +1193,7 @@ def film_verdict(film_id, kind, path=None):
     try: m = measures(p, str(row.get("script") or ""))
     except Exception as e: return void(f"its master could not be measured: {e}", digest=digest)
     ev = {"form": form, "digest": digest, "version": v, "measures": m}
-    bad = code_gates(m)
+    bad = code_gates(m, *_own(form))
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))
@@ -1179,7 +1206,7 @@ def film_verdict(film_id, kind, path=None):
     ev["stills"] = "pass"
     tries = len(PD._rows(fid, TRIED))
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
-    try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
+    try: tops = [address(t["id"]) for t in load_set(*_own(form))["tops"][:PUBLISH_TOPS]]
     except Exception as e: return void(f"the judge's set could not be read: {e}", digest=digest)
     if len(tops) < PUBLISH_TOPS: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
     try:
