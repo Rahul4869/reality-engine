@@ -593,14 +593,26 @@ def _tell(row, now=None, text=None):
     return wamid
 
 
+def _tell_together(rows, now):
+    """DESK Q1: the alarms owed in one tick as ONE WhatsApp message (`wa.push("alarm", [rows])`), stamped on every one of them. A push that did not go stamps
+    nothing: the next tick says them again. Never raises; returns how many were told. A NEW alarm never waits for this: `_alarm` pushes it at once."""
+    from whatifs import wa as WA
+    try: wamid = WA.push("alarm", rows, now=now)
+    except Exception as e: log(f"{len(rows)} alarms were not pushed on WhatsApp ({type(e).__name__})", "WARN"); return 0
+    if not wamid: return 0
+    for r in rows: store().update("Owner_Actions", "id", r["id"], {"delivered_at": iso(now)})
+    return len(rows)
+
+
 def alarm_retry(now=None):
     """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no 24-hour repeat is owed (CA3-16); every
     open alarm not yet told is pushed again at every tick - no cap, no quiet hours. Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
-    The switch TWO_SCREENS_ON FALSE: nothing (the older path). Returns how many were told now."""
+    The switch TWO_SCREENS_ON FALSE: nothing (the older path). DESK Q1 (22 Dec 2026; his items 570, 638): an alarm whose matter is settled is not said
+    again (settle.settled), and several owed in one tick go as ONE message. Returns how many were told now."""
     if not _on(): return 0
-    from whatifs import wa as WA
+    from whatifs import settle as SETTLE, wa as WA
     if not (WA.configured() or FAKE): return 0
-    now = now or now_utc(); last, recent = {}, {}; n = 0
+    now = now or now_utc(); last, recent, due = {}, {}, []
     for x in store().rows("WA_Outbox"):                                # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
         if not x.get("wamid"): continue
         last[x.get("action_id")] = x; t = parse_iso(x.get("ts"))
@@ -611,10 +623,12 @@ def alarm_retry(now=None):
         owed = bool(given and fired and (fired - given).total_seconds() >= ALARM_REGROUP_H * 3600)      # a 24-h repeat whose push returned '' (`_alarm`): fired a day after the push he was given, none taken since
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
+        if SETTLE.settled(r): continue                                 # DESK Q1: its matter is gone - SETTLE.run closes it later in this tick
         k = int(r.get("count") or 1)
         words = f"x{k} since {his_time(parse_iso(r.get('created')) or now)}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None      # TOOLS PART B W7
-        if _tell(r, now, words): n += 1
-    return n
+        due.append((r, words))
+    if len(due) > 1: return _tell_together([dict(r, text=w) if w else r for r, w in due], now)
+    return sum(1 for r, w in due if _tell(r, now, w))
 
 
 # ------------------------------------------------------------------ JOB 4 (a): every message reads on a phone (cell PHONE_SHAPE_ON)
