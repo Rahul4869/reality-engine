@@ -622,11 +622,13 @@ def test_a_stuck_item_stays_on_his_list_while_it_is_open(setting):
     memo was still LIVE. One card at a time, no clock: the new reminder takes the older card's place; a memo that leaves LIVE clears its card."""
     setting("TWO_SCREENS_ON", "TRUE"); t0 = now()
     a = MEM.write(owner_memo(), now=t0)["id"]; b = MEM.write(problem(dedupe_key="cr2b2"), now=t0)["id"]
-    mine = lambda mid: [r for r in NT.needs() if r["kind"] == "org_stuck" and r["dedupe_key"].startswith(f"org_stuck|{mid}|")]
+    mine = lambda mid: [r for r in (NT.needs() if mid == a else NT.open_rows()) if r["kind"] == "org_stuck" and r["dedupe_key"].startswith(f"org_stuck|{mid}|")]
+    # G2 (22 Dec 2026): his own instruction asks him ("Needs you"); a department's stuck memo is the organisation's own (CARDS 2) - its row stays open all the same
     for k in (1, 2, 3):                                                                    # both start at level 0 (D4 can act): one pass climbs them to 2 and tells him today; a pass more if the Council is ever wired
         MEM.watchdog(now=t0 + 30 * H * k)
         if mine(a) and mine(b): break
     assert len(mine(a)) == 1 == len(mine(b)) and mine(a)[0]["expires_at"] == "" == mine(b)[0]["expires_at"], (mine(a), mine(b))
+    assert mine(b)[0]["id"] not in {r["id"] for r in NT.needs()}
     assert mine(a)[0]["default_action"] == "nothing is done until you answer" and mine(b)[0]["default_action"] == "nothing changes; the organisation works around it"
     NT.expire_defaults(t0 + 300 * H)                                                                   # past every clock these cards once had (72 h)
     assert len(mine(a)) == 1 == len(mine(b))
@@ -636,7 +638,7 @@ def test_a_stuck_item_stays_on_his_list_while_it_is_open(setting):
     assert mine(b) == [] and len(mine(a)) == 1
     x = NT.send("org_stuck", "planted", [("Keep pushing", "KEEP M0")], default="d", expires_h=72, dedupe_key="org_stuck|M0|0")     # a caller's hours are dropped; M0 is on no record
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == x)["expires_at"] == ""
-    MEM.watchdog(now=t0 + 1700 * H); assert x in {r["id"] for r in NT.needs()}                       # never cleared by a guess
+    MEM.watchdog(now=t0 + 1700 * H); assert x in {r["id"] for r in NT.open_rows()}                   # never cleared by a guess
     card = mine(a)[0]["id"]; assert NT.answer(card, f"KEEP {a}").startswith("kept") and mine(a) == []                 # CA3-4 (R1-104 (2)): his Keep on the LAST reminder
     MEM.watchdog(now=t0 + 3000 * H)                                                                                     # its new window has passed: he is told once more
     assert MEM.get(a)["reminders"] == 3 and len(mine(a)) == 1 and mine(a)[0]["id"] != card, mine(a)
