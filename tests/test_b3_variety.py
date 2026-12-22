@@ -14,7 +14,7 @@ DAYS, MINUTES = ("Day 1", "Day 3", "Day 9"), ("1 minute", "4 minutes", "9 minute
 
 def sc(line, stake="home", labels=DAYS, last="The kettle is still warm."):
     """A small form-D script: what the variety check reads of it (the first line, the stake, the labels, the last line)."""
-    return {"title": "Your House", "beats": [{"role": "condition", "line": line, "picture": "p", "stake": stake}]
+    return {"title": "What If Your House Moved?", "beats": [{"role": "condition", "line": line, "picture": "p", "stake": stake}]
             + [{"role": "count", "line": f"Step {i} is here.", "picture": "p", "label": x} for i, x in enumerate(labels)]
             + [{"role": "ending", "line": last, "picture": "p", "label": labels[-1]}]}
 

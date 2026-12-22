@@ -11,13 +11,13 @@ from whatifs.org import shortseat as SEAT
 
 SHIPPED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "launch_slate.json")      # the file in the repo
 NOW = dt.datetime(2026, 12, 22, 6, 0, tzinfo=dt.timezone.utc)
-ROWS = [{"id": "L1", "premise": "What if rain fell upward?", "title": "Rain Falls Up Over Your House",
+ROWS = [{"id": "L1", "premise": "What if rain fell upward?", "title": "What If Rain Fell Up Over Your House?",
          "first_picture": "the man on his porch as raindrops rise from the grass into a grey sky", "first_sentence": "When rain falls up, your roof goes first.",
          "count_from": "1 minute", "count_to": "1 hour"},
-        {"id": "L2", "premise": "What if the Moon came twice as close?", "title": "The Moon Comes Twice As Close To You",
+        {"id": "L2", "premise": "What if the Moon came twice as close?", "title": "What If the Moon Came Twice As Close to You?",
          "first_picture": "a huge moon filling the kitchen window over the sink", "first_sentence": "If the Moon doubled in size, your sea would climb.",
          "count_from": "", "count_to": ""},
-        {"id": "L3", "premise": "What if your shadow could not leave you at night?", "title": "Your Shadow Stays All Night",
+        {"id": "L3", "premise": "What if your shadow could not leave you at night?", "title": "What If Your Shadow Stayed All Night?",
          "first_picture": "a dark shadow standing up from a bedroom floor", "first_sentence": "This shadow stays awake, so you never sleep alone.",
          "count_from": "10 pm", "count_to": "6 am"}]
 
@@ -147,10 +147,11 @@ def test_a_row_that_breaks_the_opening_rules_is_red():
            "sentence": dict(ROWS[0], first_sentence="Rain falls up. Your roof goes first."),
            "greeting": dict(ROWS[0], first_sentence="Hey guys, rain now falls up today."),
            "stay-away": dict(ROWS[0], first_sentence="When rain falls up, your skin melts first."),
-           "city": dict(ROWS[0], title="Rain Falls Up Over London"),
-           "question": dict(ROWS[0], title="Would Your Roof Survive Rain Falling Up?"),
-           "long title": dict(ROWS[0], title="Rain Falls Up Over Your House And Then Over The Whole Long Street"),
-           "one end": dict(ROWS[0], count_to=""), "empty": dict(ROWS[0], first_picture=" "), "not ascii": dict(ROWS[0], title="Rain Falls Up \u2014 Your House"),
+           "city": dict(ROWS[0], title="What If Rain Fell Up Over You in London?"),
+           "statement": dict(ROWS[0], title="Rain Falls Up Over Your House"),      # the desk, 22 Dec: form D's title is the plain what-if question (JOB 56)
+           "another question": dict(ROWS[0], title="Would Your Roof Survive Rain Falling Up?"),
+           "long title": dict(ROWS[0], title="What If Rain Fell Up Over Your House And Then Over The Whole Long Street?"),
+           "one end": dict(ROWS[0], count_to=""), "empty": dict(ROWS[0], first_picture=" "), "not ascii": dict(ROWS[0], title="What If Rain Fell Up \u2014 Over Your House?"),
            "not text": dict(ROWS[0], count_from=5)}
     for name, row in bad.items(): assert SH.slate_issues(row), name
     assert SH.slate_issues("a row") == ["the row is not an object"]

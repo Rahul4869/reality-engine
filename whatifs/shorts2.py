@@ -516,12 +516,13 @@ def launch_slate(path=None):
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows): raise ValueError("it is not a list of rows")
         return rows
     except Exception as e:
-        log(f"Shorts: the launch slate was not read ({scrub(e)[:100]}) - no slate row is picked, the topic is chosen as before", "WARN"); return []
+        log(f"Shorts: the launch slate was not read ({scrub(e)[:100]}) - no slate row is picked, the topic is chosen as before", "WARN")
+        _slate_alarm("file", f"The list of your launch Shorts could not be read ({type(e).__name__}), so none of them is made now; the next Short takes its topic from the bank."); return []
 
 def slate_issues(row):
     """JOB 57: what keeps a slate row from being a Short's first picture and first sentence ([] = nothing): the fields, plain text, the code's own
     opening rules (shortseat.open_report: one sentence of at most SHORT_HOOK_WORDS_MAX words, no greeting), the topic gate's free step 0 (its words cap,
-    English, its stay-away list) and form D's title (a plain statement of at most 60 characters, never a question)."""
+    English, its stay-away list) and form D's ONE title rule (formats.d_title_issues, the rule form D's own check reads)."""
     from whatifs import topicgate as TPG
     if not isinstance(row, dict): return ["the row is not an object"]
     p = [f"no {k}" for k in ("id", "premise", "title", "first_picture", "first_sentence") if not str(row.get(k) or "").strip()]
@@ -534,10 +535,21 @@ def slate_issues(row):
     if op["hook"].strip() != first: p.append(f"the first sentence is more than one sentence: the hook heard is '{op['hook'][:60]}'")
     why, _score = TPG.step0(title, first, row["premise"])
     if why: p.append(f"the topic gate's step 0: {why}")
-    if len(title) > 60: p.append(f"the title has {len(title)} characters (form D: at most 60)")
-    if "?" in title: p.append("the title is a question (form D's title is a plain statement)")
+    p += FMT.d_title_issues(title)                                     # the desk, 22 Dec: one rule, never a second one here
     if bool(str(row.get("count_from") or "").strip()) != bool(str(row.get("count_to") or "").strip()): p.append("the count names only one end (give count_from and count_to, or neither)")
     return p
+
+def _slate_alarm(sid, text):
+    """The desk, 22 Dec (slate, point 5): a launch Short that is not made is TOLD to him - an alarm (notify kind "pipeline_stop", one of his fixed list)
+    that names the row and the reason, beside the log line. Once a row and reason: one still open is counted on it (notify._alarm), one he has closed is
+    not sent again for the same words. Never raises, never blocks the rows behind it."""
+    import hashlib
+    key = f"pipeline_stop|slate|{sid}|{hashlib.sha1(str(text).encode()).hexdigest()[:8]}"
+    try:
+        from whatifs import notify as NT
+        if any(r.get("dedupe_key") == key and r.get("status") not in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions")): return
+        NT.send("pipeline_stop", text, tier="now", urgent=True, dedupe_key=key)
+    except Exception as e: log(f"Shorts: the alarm of launch slate row {sid} was not sent ({scrub(e)[:100]}): {text[:200]}", "WARN")
 
 def slate_fixed(topic):
     """JOB 57: the fixed texts a slate topic hands to the writer ({} for any other topic)."""
@@ -557,9 +569,14 @@ def _slate_topic(fmt):
         sid = str(row.get("id") or "").strip(); had = tries.get(sid, [])
         if any(_made(r) for r in had): continue                                         # used: never again, also after a restart (it is on the Sheet)
         bad = slate_issues(row)
-        if bad: log(f"Shorts: launch slate row {sid or '?'} is passed over ({'; '.join(bad)[:160]})", "WARN"); continue
+        if bad:
+            log(f"Shorts: launch slate row {sid or '?'} is passed over ({'; '.join(bad)[:160]})", "WARN")
+            _slate_alarm(sid or "?", f"The launch Short '{str(row.get('title') or '')[:80]}' (row {sid or '?'} of the launch list) is not made: {'; '.join(bad)[:400]}. "
+                         "Nothing was paid for it; the next row takes its place."); continue
         if len(had) >= SLATE_TRIES:
-            log(f"Shorts: launch slate row {sid} is passed over - its Short was held or failed {len(had)} times ({', '.join(str(r.get('id')) for r in had)})", "WARN"); continue
+            log(f"Shorts: launch slate row {sid} is passed over - its Short was held or failed {len(had)} times ({', '.join(str(r.get('id')) for r in had)})", "WARN")
+            _slate_alarm(sid, f"The launch Short '{row['title'].strip()}' (row {sid} of the launch list) was tried {len(had)} times and is given up: "
+                         + "; ".join(f"{r.get('id')} {str(r.get('status') or '')[:100]}" for r in had[-SLATE_TRIES:]) + ". The next row takes its place."); continue
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
         return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT}}

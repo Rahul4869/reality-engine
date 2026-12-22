@@ -778,6 +778,18 @@ def _ends(line):
     from whatifs.org import audience as AUD
     w = _W3.findall(AUD.spoken(line).lower()); return {"first " + " ".join(w[:TURNS["words"]]), "last " + " ".join(w[-TURNS["words"]:])} if w else set()
 
+D_TITLE_MAX = 60             # the characters of form D's title (SHORT_JSON_SCENES says the same number to the writer)
+
+def d_title_issues(title):
+    """Desk order of 22 Dec 2026 (slate, point 1): FORM D'S ONE TITLE RULE, as its brief says it (JOB 56) - one plain question, 'What if ...?', spoken to
+    the viewer ('you' or 'your' in it), at most D_TITLE_MAX characters. Read by form D's own check (variety_issues: advice for the writer, never a hold)
+    and by the launch slate's (shorts2.slate_issues). [] = the title keeps it."""
+    t = " ".join(str(title or "").split()); p = []
+    if not re.match(r"what if\b", t, re.I) or not t.endswith("?") or t.count("?") != 1: p.append("the title is not ONE plain question 'What if ...?'")
+    if not re.search(r"\byours?\b|\byou\b", t, re.I): p.append("the title does not speak to the viewer ('you' or 'your' in it)")
+    if len(t) > D_TITLE_MAX: p.append(f"the title has {len(t)} characters (at most {D_TITLE_MAX})")
+    return p
+
 def variety_issues(sc, fmt, last=()):
     """What makes this Short like the ones just before it, each as ONE instruction a rewrite can follow ([] = nothing, or a form without "vary"). ADVICE for
     the writer's existing fix rounds, never a gate: a repeat that is left goes on (shorts2.write says it in the log) and the next Short keeps away from it."""
@@ -795,6 +807,8 @@ def variety_issues(sc, fmt, last=()):
     if any(_ends(lines[-1]) & _ends(p["last"]) for p in past): out.append("SAME LAST LINE AGAIN: the last line begins or ends with the same three words as an earlier Short's. Close in other words")
     if stake and stake != "life" and _DEATH.search(lines[0] + "\n" + lines[-1]):
         out.append(f"NOT THE STAKE IT NAMES: the stake is '{stake}', but the first or the last line is about the viewer's own death or survival. Say there what becomes of that stake")
+    t = str((sc or {}).get("title") or ""); bad = d_title_issues(t)
+    if bad: out.append(f"THE TITLE: '{t[:80]}' - " + "; ".join(bad) + ". Write it as one plain what-if question to the viewer")      # the desk, 22 Dec: the slate's rule and form D's are one
     first = _first_sentence(lines[0]).rstrip(" \"')")      # JOB 56: the title asks the what-if; the first SPOKEN sentence answers it (advice for the fix rounds, never a gate)
     if first.endswith("?"):
         out.append(f"THE FIRST SENTENCE IS A QUESTION: '{first[:80]}'. The title asks the question; the first spoken sentence is a statement that says the condition and how it ends for you, with a full stop")
