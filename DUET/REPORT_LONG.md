@@ -2,6 +2,7 @@
 **PROBE (GitHub's own machine, pull request 58, run 51043151409, MEASURED): GO.** 4 cores. The drawing library does NOT import as the machine comes; it does (144.1) after libegl1, libgl1, fontconfig.
 The 20-second sample, 600 frames: **68.8 s on 4 cores, 90.0 s on 2** (bar 120 s); 0.435 s a frame for one process with its encoder, 0.055 to 0.213 s to draw alone; 41.5 MB. A 9-minute film: about 31 min on 4 cores, 40 on 2 (INFERRED).
 **POINTS 1 to 5: built and pushed.** The three proof versions before = after (CHECKED): film judge 6c6385c10ac3, stills look 08c469298573, topic gate fd6dc0647683.
+**Nothing of a Short changed (MEASURED):** the same offline Short on the base and on this branch sent the same 33 requests in the same order (words, 4 pictures, 3 clips, voice). shorts2, release, filmjudge, stillsproof, topicgate: not one line touched.
 
 ## The live caller of each new thing (CHECKED, file:line)
 - Turn map: room.py:444 asks for it, enforce.py:185 puts a miss into the one fix, episode.py:205 names the chapters. No new paid call for a good plan (33 text calls), one more for a bad one (34) (MEASURED offline).
@@ -26,7 +27,7 @@ Whole suite (7,583 tests, run here once over commit ccc5640b): STILL RUNNING whe
 ## Decisions I took (nobody was asked)
 - Every flat film waits for his Approve, also after the third, until a machine is proven for long films. The ruling speaks of the first three; the look itself was never allowed to post alone.
 - The two lines of ruling 2.3 go to him ONCE, when the look is on and a film may start, not on merge day: with the look off they would not be true.
-- Only the door writes a pass (publicdoor.his_pass), only for the very file the code half passed, only from his own tap. The test that guards this was not touched.
+- Only the door writes a pass (publicdoor.his_pass), only for the very file the code half passed, only from his own tap (longdoor.approved). The test that guards this was not touched.
 - Old tests moved by design: the one that wanted the "Add Rs" card for a long video; the count of his card kinds (83 to 84).
 ## What in the papers was wrong or missing
 - "skia imports on GitHub's machine": only after libegl1 and libgl1 are installed; both workflows (checks, pipeline) now name them (it brings its own fontconfig). The launch pair (Part 1 and Part 2) is not in the papers: a kept Approve of Part 1 counts as his answer, or Part 2 could never be made.
