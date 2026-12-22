@@ -317,7 +317,7 @@ def _guard_alert():
     if str(S("BUDGET_GUARD_ALERTED") or "") == mk: return
     try:
         from whatifs import notify as NT
-        NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():.0f} of Rs {cap_inr():.0f} spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
+        NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():,.0f} of Rs {cap_inr():,.0f} for AI and services spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
                 "are paused; scheduled long episodes keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
     except Exception: pass
     set_setting("BUDGET_GUARD_ALERTED", mk)
@@ -1051,12 +1051,8 @@ def yield_tell(now=None):
     if "voice_long" in off: said.append("the new voice (Google's voice speaks)" if "voice_short" in off else "the new voice on long videos (Google's voice speaks them)")
     if "short_music" in off: said.append("music for Shorts (none on file yet: the code-made sound plays)" if no_bed else "new music for Shorts (the music on file still plays)")
     if "clip_sound" in off: said.append("real sound under the clips")
-    allin = f"Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included."
-    most = f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most"
-    try:                                                                       # T28 of job 26 (line 3): while his Rs 20,000 card waits, the line names it
-        from whatifs import allin as AI28
-        if AI28.waits(): most = " " + AI28.WAIT_LINE.rstrip(".")
-    except Exception as e: log(f"his Rs 20,000 card was not read for the money line: {str(e)[:100]}", "WARN")
+    from whatifs import allin as AI28                                          # MONEY SCREEN (his item 1014): the whole Rs 20,000 is said by allin alone; T28 of job 26: while his Rs 20,000 card waits, the line names it
+    allin = AI28.month_sum(now, ai=fig); most = " " + AI28.most_line().rstrip(".")
     if br:                                                                     # the desk's ruling: the plan itself is short - the facts, the count kept, the tap, what it brings back
         n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers the gap"
         rest = br["short_inr"] > 0.5                                             # his phone shows three sentences: the gap and the count, how it is bridged, the tap
@@ -1087,14 +1083,10 @@ def cap_reached_tell(why):
     lim = limit_inr(); fig = cells_most_inr()                                  # the most his all-in order lets the cells hold
     can = fig > lim + 0.5
     head = f"This month's money for AI and services (Rs {lim:,.0f}) is used up: new videos wait for the 1st; videos already made still publish."
-    tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included);"
-            f" Keep Rs {lim:,.0f} leaves it as it is until the 1st."      # JOINB J8 (W-b, the cards proof of 0424ca0): his second button said too
-            if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
-    try:                                                                       # T28 of job 26 (line 3): while his Rs 20,000 card waits, the alarm names it
-        from whatifs import allin as AI28
-        if not can and AI28.waits(): tail = " " + AI28.WAIT_LINE
-    except Exception as e: log(f"his Rs 20,000 card was not read for the money alarm: {str(e)[:100]}", "WARN")
-    if can: tail = tail.replace(" to go on now (", " to go on now: it becomes your budget for this month and every month after, until you change it (", 1)      # DUET 20 (14): the tap writes the cap cells (eleven._budget_answer) - the alarm says it is his budget for every later month too; a line of its own, so the tools head's lines stay whole (THIRD PR: merges into main without a conflict)
+    from whatifs import allin as AI28                                          # MONEY SCREEN (his item 1014): the whole Rs 20,000 is said by allin alone; T28 of job 26: while his Rs 20,000 card waits, the alarm names it
+    tail = (f" Tap Set Rs {fig:,} to go on now: it becomes your budget for this month and every month after, until you change it;"      # DUET 20 (14): the tap writes the cap cells (eleven._budget_answer)
+            f" Keep Rs {lim:,.0f} leaves it as it is until the 1st. {AI28.month_sum(ai=fig)}"      # JOINB J8 (W-b, the cards proof of 0424ca0): his second button said too
+            if can else " " + AI28.most_line())
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
     log(f"the month's money is used up ({str(why)[:200]}): his one alarm is sent", "WARN")      # JOINB J8 (W's words rule): the reason stays in the log - the alarm says it once, in its own sentence
     aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",

@@ -878,10 +878,10 @@ def budget_card():
     need, fig = month_need_inr(); now = G.limit_inr()
     if fig <= now + 0.5: return ""
     set_setting("ELEVEN_BUDGET_AT", iso())
-    nl, ns = G.max_long_videos(), max(0, S("SHORTS_PER_MONTH", int)); allin = S("BUDGET_ALL_IN_INR", float)
+    nl, ns = G.max_long_videos(), max(0, S("SHORTS_PER_MONTH", int))
+    from whatifs import allin as AI
     text = (f"Set Rs {fig:,} a month for AI and services: it buys the new voice on all {nl} long videos and {ns} Shorts, real sound on the clips and music on "
-            f"the Shorts. Already done to keep it down: music reused from a library, two old monthly agents off; Rs {fig:,} + GitHub's machines = your "
-            f"Rs {allin:,.0f} all-in. Until you tap, the present voice speaks (now Rs {now:,.0f}).")      # his phone: the first two sentences and what his silence does
+            f"the Shorts. {AI.month_sum(ai=fig)} Already done to keep it down: music reused from a library, two old monthly agents off. Until you tap, the present voice speaks (now Rs {now:,.0f}).")      # his phone: the first two sentences and what his silence does
     return NT.send("voice_budget", text, [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {now:,.0f}", "BUDGETSET KEEP")], tier="now",
                    default=f"Rs {now:,.0f} stays and the present voice speaks", expires_h=72, dedupe_key="voice_budget|" + iso())
 

@@ -1049,6 +1049,8 @@ def learn():
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
         from whatifs import push as PU; PU.daily()
     except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
+    try: money_screen_move(st)                                   # MONEY SCREEN (his item 1014): the plan he buys himself and December's own GitHub bill on his Sheet (once)
+    except Exception as x: log(f"MONEY SCREEN move skipped: {scrub(x)}", "WARN")
     try:                                                         # T27 of job 26: his one Rs 20,000 tap, sent once (in a pause too)
         from whatifs import allin as AI; AI.card()
     except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
@@ -1604,6 +1606,20 @@ def update1_move(st):
     kept = [f"{k}={have[k]}" for k in UPDATE1_CELLS + tuple(k for k, _o in UPDATE1_FLIPS) if k in have and k not in done]
     set_setting("UPDATE1_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; kept " + ",".join(kept) if kept else ""))
     if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+    return done
+
+DEC_BILL = {"m": "2026-12", "usd": 26.93, "at": "2026-12-22T05:34:11Z"}      # what GitHub's own bill charged for Actions in December, read by the build on that minute (the jobs' tokens may not read it); USD 0.00 a day since the code is public
+
+def money_screen_move(st):
+    """ONE time (MONEY SCREEN, his item 1014; its own done cell MONEY_SCREEN_DONE), paused or not: OWN_PLANS_INR reaches his Sheet as a row of its own,
+    so he can change or end the plan he buys himself, and December's own GitHub bill replaces the count (which priced the public code's free minutes in
+    full). A row he already has is never overwritten; no money cell is touched. The roles' rule row "Money: Rs 20,000 a month" moves by itself in the
+    same job (palace.ensure_seed). Returns the cells written."""
+    if str(S("MONEY_SCREEN_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    if "OWN_PLANS_INR" not in have: set_setting("OWN_PLANS_INR", DEFAULTS["OWN_PLANS_INR"][0]); done.append("OWN_PLANS_INR")
+    if now_utc().strftime("%Y-%m") == DEC_BILL["m"] and not have.get("GITHUB_BILL"): set_setting("GITHUB_BILL", json.dumps(DEC_BILL)); done.append("GITHUB_BILL")
+    set_setting("MONEY_SCREEN_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 
 UPDATE1_FLIPS = UPDATE1_FLIPS + (("ELEVEN_MONTH_USD", ("6", "6.0")),)      # THE ONE PR V1 (13 Dec): the month's ElevenLabs stop 6 -> 10 on a Sheet still at 6 (a re-take counted on every narration: USD 7.36 to 9.36 a month)
@@ -2333,7 +2349,7 @@ def money_check():
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
-            NT.mail("headroom", "Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:.0f} of Rs {h['cap_inr']:.0f}; a full video costs about Rs {h['per_video_inr']:.0f} "
+            NT.mail("headroom", "Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:,.0f} of Rs {h['cap_inr']:,.0f} this month for AI and services; a full video costs about Rs {h['per_video_inr']:.0f} "
                       f"(TTS and thinking included).</p><p>{prop}</p>")
     except Exception as x: log(f"headroom / Gemini credit check skipped: {scrub(x)}", "WARN")
     if S("GREENLIGHT_TIERS_ON", bool):                           # v9: report only - measured savings vs the estimate over the last videos

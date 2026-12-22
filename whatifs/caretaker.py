@@ -208,9 +208,10 @@ def advisor(now=None):
         from whatifs import microscope as MS; rules = len(MS.active_rules())
     except Exception: pass
     if rules: tips.append(f"{rules} retention rule(s) from your own data are guiding the writers now (see the Lab tab).")
-    text = (f"This week: spend Rs {spent:.0f} of Rs {G.cap_inr():.0f} ({G.budget_mode()} mode)"
+    from whatifs import allin as AI                                                          # MONEY SCREEN (his item 1014): the figure is the MONTH's (it said "This week"), and the whole Rs 20,000 after it
+    text = (f"This month so far: Rs {spent:,.0f} of Rs {G.cap_inr():,.0f} for AI and services ({G.budget_mode()} mode)"
             + (f", about Rs {cover:.0f} covered by free credits" if cover > 0 else "")
-            + (f"; about Rs {per_video:.0f} per long video" if per_video else "") + ". " + " ".join(tips[:2]))
+            + (f"; about Rs {per_video:.0f} per long video" if per_video else "") + f". {AI.month_tile()} " + " ".join(tips[:2]))
     return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 
 # ------------------------------------------------------------------ Health (dashboard)

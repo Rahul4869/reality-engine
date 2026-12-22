@@ -317,7 +317,7 @@ ROAD = [
     (14, "manage.py audit_nudge", "api_audit", "Reminder: send the YouTube API audit form", "row", "api_audit", {"buttons": [["Done", "OK"]]}, _r14),
     (15, "manage.py audit_nudge", "api_audit_wait", "Waiting for the YouTube API audit", "row", None, {}, _r15),
     (16, "manage.py _produce_slot", "contract_hold", "Reminder: a video is waiting for your fix click", "copy", None, {}, _r16),
-    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {"text": "This month's money for AI and services (Rs 6,370) is used up: new videos wait for the 1st; videos already made still publish. Tap Set Rs 6,375 to go on now (Rs 6,375 + GitHub's machines = your Rs 6,500, everything included); Keep Rs 6,370 leaves it as it is until the 1st."}, _r17),      # the tools join part B (W5): the row's own words carry the budget card's tap
+    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {"text": "This month's money for AI and services (Rs 6,370) is used up: new videos wait for the 1st; videos already made still publish. Tap Set Rs 6,375 to go on now: it becomes your budget for this month and every month after, until you change it; Keep Rs 6,370 leaves it as it is until the 1st. {whole}"}, _r17),      # the tools join part B (W5): the row's own words carry the budget card's tap
     (18, "manage.py release", "uploads_private", "Video not public yet", "row", "uploads_private|EPROW18", {}, _r18),
     (19, "manage.py release", "live", "We're live", "row", None, {}, _r19),
     (20, "manage.py pr_ready", "build_ready", "Change ready to merge: #7", "row", "build|7",
@@ -369,6 +369,9 @@ def test_every_row_of_the_table(site, monkeypatch, setting):
     if how == "copy":                                                          # no row from the mail; only the rows the site itself makes beside it (row 37: its card)
         assert sorted(r["kind"] for r in new) == sorted(want.get("others", [])) and not any(r["text"].startswith(subject) for r in new), \
             (place, [(r["kind"], r["text"][:60]) for r in new]); return
+    if "{whole}" in want.get("text", ""):                                      # MONEY SCREEN (his item 1014): the running month's Rs 20,000, whole (its words: tests/test_money_screen.py)
+        from whatifs import allin as AI, governor as G
+        want = dict(want, text=want["text"].replace("{whole}", AI.month_sum(ai=G.cells_most_inr()))); assert "Your Rs 20,000 for " in want["text"]
     mine = [r for r in new if r["kind"] == kind]
     assert len(mine) == 1 and kind in NT.KINDS and mine[0]["text"].startswith(want.get("text", subject)), (place, [(r["kind"], r["text"][:60]) for r in new])
     if key:

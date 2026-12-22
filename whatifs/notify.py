@@ -981,6 +981,10 @@ def digest(now=None, force=False):
         lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · Your money this month: Rs {spent:.0f} of Rs {G.cap_inr():.0f}." + (f" Claude credit paid another Rs {cover:.0f}." if cover > 0 else "") + "</p>")
     else: lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · <b>spend this month:</b> Rs {spent:.0f} of Rs {G.cap_inr():.0f}"
                        + (f" (about Rs {cover:.0f} of it covered by free credits)" if cover > 0 else "") + "</p>")
+    try:                                                                                   # MONEY SCREEN (his item 1014): his whole Rs 20,000, part by part
+        from whatifs import allin as AI
+        lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
+    except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
     lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:

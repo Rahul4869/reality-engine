@@ -971,7 +971,7 @@ function glancePart() {      // four tiles, each one tap from its view
   const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
   const rem = (S.balances || {}).reminder, rb = rem ? balRows().find(x => x.id === rem.id) : null;
   const money = `<div class="glance ${rb ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "", "Money")}
-    <b class="gbig">${spent != null ? inr(spent) : "-"}</b><span class="gline muted">${capv ? "of " + inr(capv) + " this month" : "spent this month"}</span>
+    <b class="gbig">${spent != null ? inr(spent) : "-"}</b><span class="gline muted">${capv ? "of " + inr(capv) + " this month" : "spent this month"}</span>${m.tile ? `<span class="gline muted">${esc(m.tile)}</span>` : ""}
     ${capv && spent != null ? `<div class="bar ${spent >= capv ? "bad" : ""}"><i style="width:${Math.min(100, spent / capv * 100).toFixed(2)}%"></i></div>` : ""}
     ${rb ? `<span class="gline"><b>${esc(rb.name)}</b> ${rb.state === "EMPTY" ? "has run out" : rb.until ? "runs out about " + esc(dateWord(rb.until)) : "runs low"}</span>${rechargeLink(rb)}`
       : balRows().length ? `<span class="gline muted">No recharge is due.</span>` : ""}</div>`;
@@ -1152,16 +1152,18 @@ function partMoney() {
   const legend = lines.map((l, i) => `<span><i class="sw" style="background:${PALETTE[i % PALETTE.length]}"></i>${esc(l.label)}</span><span>${inr(l.inr)}</span>`).join("");
   const banner = rem && (rem.text || rem.by) ? `<div class="banner ${rem.state === "EMPTY" ? "bad" : ""}">${ICON.bell}<p><b>Recharge reminder</b><br>${esc(reminderText(rem))}</p></div>`
     : balRows().length ? `<div class="banner ok">${ICON.check}<p><b>No recharge is due.</b><br>${esc(B.next || "Every balance the pipeline counts lasts beyond the next two weeks.")}</p></div>` : "";
-  const keys = B.keys;
+  const keys = B.keys, mp = Array.isArray(m.parts) ? m.parts : [], sum = k => mp.reduce((a, p) => a + (Number(p[k]) || 0), 0);      // his whole Rs 20,000, part by part (allin.month_parts)
+  const all = mp.length ? `<div class="card" id="allin"><p class="sub" style="margin:0 0 8px">${esc(m.parts_head || "")}</p><div class="list">${mp.map(p => `<div class="li"><p>${esc(p.label)}<br><small>${esc(p.note || "")}</small></p><b class="num">${esc(String(p.show || "").replace(/Rs /g, RS))}</b></div>`).join("")}
+      <div class="li"><p><b>In all</b><br><small>${esc(m.read_line || "")}</small></p><b class="num">${inr(sum("spent"))} of ${inr(sum("most"))}</b></div></div></div>` : "";
   return `<div class="blk"><div class="sec-head"><h2>Money</h2><span>${capv ? "this month" : ""}</span></div>
     ${banner}
     <div class="card"><div class="row"><div><span class="small muted">Spent this month</span><div class="big">${spent != null ? inr(spent) : "-"}</div></div>
       <div style="text-align:right"><span class="small muted">of the month's money${m.label ? " for " + esc(m.label) : ""}</span><div class="num" style="font-weight:700">${capv ? inr(capv) : "-"}</div></div></div>
       <div class="stackbar" role="img" aria-label="Spent by line">${stack}</div>
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
-      ${[m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
+      ${[mp.length ? "" : m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
       ${m.whole ? `<p class="small" style="margin:6px 0 0">${esc(m.whole)}</p>` : ""}
-      ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div></div>
+      ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div>${all}</div>
     <div class="blk">${balancesBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>
       <div class="keyd"><b class="num">${esc(dateWord(keys.date))}</b><br><small>${known(keys.days) ? "in " + plural(keys.days, "day") : ""}</small></div></div></div>` : ""}
@@ -1333,7 +1335,7 @@ function tilesPart() {        // four tiles, each one tap from its view
   const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
   const low = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
   const money = `<div class="glance ${low.length ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "Money")}
-    <b class="gbig">${spent != null ? inr(spent) : "-"}${capv ? `<small class="muted"> of ${inr(capv)}</small>` : ""}</b>
+    <b class="gbig">${spent != null ? inr(spent) : "-"}${capv ? `<small class="muted"> of ${inr(capv)}</small>` : ""}</b>${m.tile ? `<span class="gline muted">${esc(m.tile)}</span>` : ""}
     <span class="gline ${low.length ? "" : "ok"}">${low.length ? esc(low.map(b => b.name + (b.state === "EMPTY" ? " has run out" : " runs low")).join("; ")) : balRows().length ? "All balances are enough" : "Balances come with the next reading"}</span></div>`;
   const g = S.goal || {}, bars = (Array.isArray(g.bars) ? g.bars : []).filter(b => b && typeof b === "object");
   const grow = `<div class="glance" data-go="growth" data-anchor="">${head("growth", "Growth")}

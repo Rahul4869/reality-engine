@@ -38,7 +38,8 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 
 ## C. MONEY (decided)
 - November 2026: Rs 4,000 approved for the rest of the month on top of ~Rs 1,226 spent -> cap 2026-11 = Rs 5,226 (MONTH_CAP_OVERRIDES, written once).
-- 6 Dec 2026: Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); 4 long videos and 12 Shorts a month (his item 547). The Settings defaults now seed a new Sheet with 6370 (the cap cells) and 12 (Shorts a month).
+- 18 Dec 2026, IN FORCE: Rs 20,000 a month for everything, no raise is ever put to him (his items 814 and 830). From January 2027 Google AI Ultra, which he buys himself, is Rs 6,500 of it (`OWN_PLANS_INR`); while the code is public the rest is Rs 13,250 for AI and services and at most Rs 250 for GitHub's machines. December 2026: Rs 15,203 and at most Rs 4,797. The cells hold these only after his tap Set Rs 20,000/month; every screen says the whole part by part (his item 1014, `whatifs/allin.py` `month_parts`).
+- 6 Dec 2026 (replaced on 18 Dec): Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); 4 long videos and 12 Shorts a month (his item 547). The Settings defaults now seed a new Sheet with 6370 (the cap cells) and 12 (Shorts a month).
 - From 1 Dec 2026: Rs 5,000/month all-in; Rs 5,200 by his item 379; Rs 5,350 by his item 395 (2 Dec 2026). No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
   picked by value from the table `CLIP_MODELS` and bought by the second - batch V2d-a, section H; stills brought to life by a model of the same table, licensed for commercial use - batch V2d-b; FLUX stills), ffmpeg, GitHub Actions, Google Sheet + Drive,
   Cloudflare Worker, WhatsApp, Meta.

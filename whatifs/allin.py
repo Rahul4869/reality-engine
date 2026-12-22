@@ -1,7 +1,7 @@
 """His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub
+import datetime as dt, functools, json
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, scrub
 
 KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
@@ -21,13 +21,16 @@ def cells(public="read"):
     return (("BUDGET_ALL_IN_INR", ALL_IN), ("GITHUB_MONTH_MOST_INR", gh), ("BUDGET_FLOOR_INR", cap), ("BUDGET_CEILING_INR", cap), ("ELEVEN_MONTH_USD", "20"))
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
-def _text(head, has):
-    cap = int(dict(cells())["BUDGET_FLOOR_INR"])
-    return (f"{head}: the pipeline {has} Rs {cap:,} a month for AI and services (Rs {int(OVERRIDES['2026-12']):,} this December); "
-            "GitHub's machines and your Gemini Ultra are counted inside the Rs 20,000.")
+TOTAL = 20000                                           # his Rs 20,000 a month for everything, Google AI Ultra inside it (his item 830)
+def _text(head):
+    """The card's words: every part of his Rs 20,000, the month the tap names first, then every month from January (his item 1014)."""
+    c = dict(cells()); gh = int(c["GITHUB_MONTH_MOST_INR"]); mk = _clock().strftime("%Y-%m")
+    dec = "".join(f" {_month_name(m)}: AI and services Rs {int(v):,}, GitHub's machines at most Rs {TOTAL - int(v):,}." for m, v in OVERRIDES.items() if m >= mk)
+    return (f"{head}.{dec} {'From January' if dec else 'Every month'}: AI and services Rs {int(c['BUDGET_FLOOR_INR']):,}, GitHub's machines at most Rs {gh:,}, "
+            f"Google AI Ultra Rs {TOTAL - int(ALL_IN):,}.")
 
-def card_text(): return _text("Set Rs 20,000 a month for everything", "gets")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
-def done_text(): return _text("Rs 20,000 a month for everything is set", "has")
+def card_text(): return _text("Set Rs 20,000 a month for everything")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
+def done_text(): return _text("Rs 20,000 a month for everything is set")
 CREDIT_FLOOR = "990"                                    # USD 10 (it was 2,970; his item 837: he reported the credit pays; item 811): written by the one tap while the Claude lane is open
 CREDIT_LANE_END = "2027-01-10"                          # the USD 200 line's last day: a tap after it leaves the credit's two cells as they are
 CREDIT_CELLS = ("CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR")
@@ -56,6 +59,117 @@ def waits():
     """T28 of job 26: his Rs 20,000 card is open and not yet tapped."""
     if done(): return False
     return any(r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions"))
+
+# THE MONEY SCREEN (his item 1014, 22 Dec 2026): the ONE place that says his Rs 20,000, part by part. Every screen, card, alarm and weekly line takes its words here.
+def _clock(now=None):
+    """The month cap's own clock (governor's), so a month's name and its figures are never of two months."""
+    from whatifs import governor as G
+    return now or G.now_utc()
+
+def _month_name(mk): return dt.date(int(mk[:4]), int(mk[5:7]), 1).strftime("%B")
+
+def own_plans(mk):
+    """The plan he buys himself in month `mk`, in rupees (OWN_PLANS_INR "YYYY-MM=INR": an entry stands from its month until a later one)."""
+    out = 0
+    for k, v in sorted(_parse(S("OWN_PLANS_INR")).items()):
+        if k > mk: break
+        try: out = max(0, int(round(float(v))))
+        except ValueError: log(f"OWN_PLANS_INR: the entry of {k} is not a number - the one before it stands", "WARN")
+    return out
+
+def _github_most(mk):
+    """The most GitHub's machines may cost in month `mk`: what the month the tap names leaves for them; else the cell - before his tap never less
+    than the tap's own figure for the code as it is now (public or private)."""
+    if mk in OVERRIDES: return TOTAL - int(OVERRIDES[mk]) - own_plans(mk)
+    cell = int(round(max(0.0, S("GITHUB_MONTH_MOST_INR", float))))
+    if done(): return cell
+    from whatifs import machine_time as MT
+    return max(cell, int(GH_MOST[MT.repo_public() is True]))
+
+def _read_at(at, now):
+    from whatifs import notify as NT
+    t = parse_iso(at)
+    return f"read {NT.his_time(at)}" + (", more than a day ago" if t is None or (now - t).total_seconds() > 24 * 3600 else "")
+
+def _ai_part(now):
+    from whatifs import governor as G
+    from whatifs.org import finance as FI
+    own, everything, google = G.own_spend_inr(now), G.month_spend(), FI.google_cover(now); claude = everything - own - google
+    paid = [f"{who} paid Rs {x:,.0f}" for who, x in (("the Claude credit", claude), ("Google's credit", google)) if x >= 0.5]
+    note = f"Everything cost Rs {everything:,.0f}: Rs {own:,.0f} was your money, " + " and ".join(paid) + "." if paid else "All of it your money." if everything >= 0.5 else "Nothing spent yet."
+    return {"id": "ai", "label": "AI and services", "spent": int(round(own)), "most": int(round(G.cap_inr())), "note": note + " From the pipeline's own list of costs."}
+
+def _github_part(now, mk):
+    from whatifs import machine_time as MT
+    c = MT.month_cost(now); most = _github_most(mk); fx = S("USD_INR", float) or 117.0; spent = None
+    if not c["at"]: note = "Not counted yet."
+    elif c["real"]:
+        spent = int(round((c["usd"] + c["since"]) * fx)); more = c["since"] * fx
+        note = f"GitHub's own bill, {_read_at(c['at'], now)}" + (f", with Rs {more:,.0f} more counted since." if more >= 0.5 else ".")
+    else:
+        inr = c["usd"] * fx; spent = int(round(min(inr, most)))
+        note = ("Counted by the pipeline, not GitHub's own bill; " + ("at most this, GitHub stops there; " if inr > most else "") + _read_at(c["at"], now) + ".")
+    if MT.repo_public() is True: note += " The code is public, so its standard machines cost nothing now."      # ruling 8.3: the run's ONE visibility read
+    return {"id": "github", "label": "GitHub's machines", "spent": spent, "most": most, "note": note}
+
+def _ultra_part(mk):
+    x = own_plans(mk); later = next(((k, v) for k, v in sorted(_parse(S("OWN_PLANS_INR")).items()) if k > mk and v.strip("0. ")), None)
+    show = f"from {_month_name(later[0])}" if later and not x else ""
+    if x or not later: note = "A fixed price; you buy it yourself and the pipeline cannot see that bill." if x else "Not in this month's money."
+    else: note = f"Rs {float(later[1]):,.0f} a month from {_month_name(later[0])}; you buy it yourself."
+    return {"id": "ultra", "label": "Google AI Ultra", "spent": x, "most": x, "note": note, "show": show}
+
+def month_parts(now=None):
+    """The running month's whole Rs 20,000: {"month", "parts": [{"id", "label", "spent", "most", "note", "show"}], "spent", "most", "total", "over", "read",
+    "tile"}. The parts' "most" add up to Rs 20,000 in every month and state: what no part holds is a part of its own ("rest": before his tap it waits
+    for the tap); a month above it says by how much ("over"). Pure: it reads cells and rows, never the network. A figure not read is None, never 0."""
+    from whatifs import notify as NT
+    now = _clock(now); mk = now.strftime("%Y-%m")
+    parts = [_ai_part(now), _github_part(now, mk), _ultra_part(mk)]; most = sum(p["most"] for p in parts)
+    if most < TOTAL:
+        parts.append({"id": "rest", "label": "Not set for anything" if done() else "Waits for your tap", "spent": 0, "most": TOTAL - most,
+                      "note": "No part of the pipeline may use it." if done() else f"Not in use until you tap {BUTTON[0]}."})
+    for p in parts:                                       # the figure as a screen or a mail shows it
+        p["show"] = p.get("show") or (f"Rs {p['most']:,}" if p["id"] == "rest" else f"Rs {p['spent']:,} of Rs {p['most']:,}" if p["spent"] is not None else f"at most Rs {p['most']:,}")
+    spent = sum(p["spent"] or 0 for p in parts); unread = [p["label"] for p in parts if p["spent"] is None]
+    return {"month": _month_name(mk), "parts": parts, "spent": spent, "most": max(TOTAL, most), "total": TOTAL, "over": max(0, most - TOTAL), "read": f"Read {NT.his_time(now)}.",
+            "tile": f"In all Rs {spent:,} of your Rs {TOTAL:,}" + (f"; {unread[0]} not counted yet" if unread else "")}
+
+def _told(fn):
+    """A sentence added to a card or an alarm never stops it: when its figures cannot be read it is left out, and the log says so."""
+    @functools.wraps(fn)
+    def run(*a, **k):
+        try: return fn(*a, **k)
+        except Exception as e: log(f"the Rs {TOTAL:,} sentence {fn.__name__} was left out: {scrub(e)[:120]}", "WARN"); return ""
+    return run
+
+@_told
+def month_tile(now=None):
+    """The whole month in one short sentence: what is spent in all, of his Rs 20,000."""
+    return month_parts(now)["tile"] + "."
+
+@_told
+def month_sum(now=None, ai=None):
+    """One sentence: the parts of the running month's Rs 20,000 at their most (`ai`: another figure for AI and services - what a budget tap would set)."""
+    now = _clock(now); mk = now.strftime("%Y-%m"); by = {p["id"]: p["most"] for p in month_parts(now)["parts"]}
+    a = int(round(by["ai"] if ai is None else ai)); rest = TOTAL - a - by["github"] - by["ultra"]
+    return (f"Your Rs {TOTAL:,} for {_month_name(mk)}: AI and services Rs {a:,}, GitHub's machines at most Rs {by['github']:,}"
+            + (f", Google AI Ultra Rs {by['ultra']:,}" if by["ultra"] else "")
+            + (f", {'not set for anything' if done() else 'kept for your Rs 20,000 tap'} Rs {rest:,}" if rest > 0 else "")
+            + (f". That is Rs {-rest:,} above your Rs {TOTAL:,}." if rest < 0 else "."))
+
+@_told
+def most_line():
+    """What a money line says when the month already holds the most the cells allow: his open card, or whose limit it is."""
+    if waits(): return WAIT_LINE
+    return f"It is the most your Rs {TOTAL:,} a month leaves for AI and services." if done() else f"It is the most until your Rs {TOTAL:,} a month is set."
+
+def month_lines(now=None):
+    """The same as plain lines for a mail or a role: the whole first, then each part with what is spent, its most and its note."""
+    p = month_parts(now)
+    return ([f"{p['tile']} for {p['month']}. {p['read']}"]
+            + [f"{x['label']}: {x['show']}. {x['note']}" for x in p["parts"]]
+            + ([f"That is Rs {p['over']:,} above your Rs {TOTAL:,}."] if p["over"] else []))
 
 WAIT_LINE = "Your Rs 20,000 a month (your word of 18 Dec) waits for one tap: Set Rs 20,000/month on your dashboard."
 
@@ -91,7 +205,10 @@ def card(now=None):
         return ""
     if done():
         follow(now); return ""
-    if str(S("BUDGET_ALL_CARD_AT") or "").strip(): return ""
+    if str(S("BUDGET_ALL_CARD_AT") or "").strip():
+        for r in st.rows("Owner_Actions"):                # MONEY SCREEN: the card that still waits says today's words and figures (it was written once, on the day it was sent)
+            if r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") and str(r.get("text") or "") != card_text(): st.update("Owner_Actions", "id", r["id"], {"text": card_text()})
+        return ""
     aid = NT.send("budget_all", card_text(), [BUTTON], tier="now", default="nothing changes: the present caps stay", dedupe_key="budget_all|20000")
     set_setting("BUDGET_ALL_CARD_AT", iso(now))
     return aid
