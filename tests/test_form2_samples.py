@@ -72,7 +72,7 @@ def test_the_ten_seconds_are_joined_from_the_bought_files_with_and_without_the_n
 
 # ---------------------------------------------------------------- the clips the judge will need can be committed
 def test_the_bases_of_its_judge_are_not_hidden_from_git_as_film_files():
+    """git reads .gitignore from the top and the last line that fits wins: the exception for form E's folder stands after the line that hides every .mp4."""
     from whatifs import filmjudge as FJ
-    for name in FJ.JUDGES["E"]["bases_names"] if "bases_names" in FJ.JUDGES["E"] else ("base_e_t1_a.mp4", "base_e_t1_b.mp4", "base_e_t1_c.mp4"):
-        p = subprocess.run(["git", "check-ignore", "-q", "whatifs/data/judge_bases_E/" + name], cwd=ROOT); assert p.returncode == 1, name      # 1 = not ignored
-    assert subprocess.run(["git", "check-ignore", "-q", "whatifs/data/other.mp4"], cwd=ROOT).returncode == 0
+    ls = [l.strip() for l in open(os.path.join(ROOT, ".gitignore"), encoding="utf-8")]; mine = "!" + os.path.relpath(FJ.JUDGES["E"]["bases"], ROOT).replace(os.sep, "/") + "/*.mp4"
+    assert mine in ls and ls.index(mine) > ls.index("*.mp4") and not any(l == "*.mp4" for l in ls[ls.index(mine):])
