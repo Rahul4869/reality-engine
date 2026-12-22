@@ -1492,6 +1492,9 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     est = n * ((1 + PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * look + (PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound) | STAGE 1B item 3: + the last simple try
     if S("SHORT_STILLS_LOOK_ON", bool) and n >= 2:               # STAGE 1B J4/J5: + the look over all of them (as many tokens in a picture as a look of the eye, one answer out) and its re-makes, each looked at once | DESK B1b: + the second look, after them
         est += STILLS_LOOKS * (n * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
+    if usd is not None and S("SHORT_BEAT_ON", bool):               # THE BEAT SHEET (22 Dec 2026): a form-D Short's first picture as a stranger sees it (its re-makes are inside the tries counted above)
+        from whatifs import beat as BEAT
+        est += BEAT.FIRST_LOOKS * look
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)      # the opening retry's door, as asked there
     if not ok: log(f"Short {ep}: its pictures are not looked at as made - the month's money refused the look (Rs {est:.0f} at most; {why}); the finished film's gate judges them", "WARN", ep)
     return {"open": bool(ok), "looked": 0, "remade": 0, "faulty": 0, "closed": ""}
@@ -1745,7 +1748,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     STAGE 1B J4/J5: two passes - first EVERY picture the Short buys (frame 1's light, the picture eye), then ONE look over all of them together
     (_stills_mend, cell SHORT_STILLS_LOOK_ON), and only then the clips: no clip is bought before its Short's pictures were judged.
     DESK B1b: a no on the figure or the style that stands after that stops the Short there (StillsHeld): its clips are not bought."""
-    from whatifs import specials as SP, media as MD, looks as LK
+    from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
@@ -1776,10 +1779,15 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             n = _picture_mend(sc, s, img, pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), ep, sw, sh, eye, **({"still": still} if sheet else {})) if eye["open"] else 0; pics += n      # PICTURE MEND 15 Dec: every re-made picture counted
             if not eye["open"] and eye["closed"]: eye.setdefault("unread", set()).add(s["i"])      # T7 (DH): after the eye was closed for time or slowness no picture is read
             if n and not s["i"] and first: first = dict(_first_light(img), **({"remade": True} if first.get("remade") else {}))      # PICTURE MEND 15 Dec: frame 1's light read again on the picture its clip is bought from
-        own[s["i"]] = {"img": img, "words": pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else ""), "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
+            if n and not s["i"] and first and first["luma"] < first_floor(first): first = _lift_first(img, first_floor(first), first, ep)      # CLIP START (22 Dec 2026): ... and held to the floor, as the picture before it was - lifted by code, Rs 0
+        said = pp + (FIRST_LIGHT if not s["i"] and (first or {}).get("remade") else "")
+        if first and not s["i"] and eye and eye["open"] and s["i"] not in eye.get("unread", ()) and BEAT.on(pl.get("format")):      # THE BEAT SHEET (22 Dec 2026), rows 1 and 6: is the danger or wonder itself in plain sight, large and light - made again inside the tries left, never a hold
+            k, first, said = BEAT.first_picture(pl, sc, s, img, said, ep, sw, sh, still, first, n); pics += k
+        own[s["i"]] = {"img": img, "words": said, "still": still, "seed": f"{ep}|{s['i']}" + ("|file" if again else "")}
     if own and eye and eye["open"] and S("SHORT_STILLS_LOOK_ON", bool):      # STAGE 1B J4/J5: ONE look over all the pictures together, behind the same money door; below the bar only the named ones are made again, once
         n, new = _stills_mend(sc, shots, own, wd, ep, sw, sh, eye); pics += n
         if 0 in new and first: first = dict(_first_light(own[0]["img"]), **({"remade": True} if first.get("remade") else {}))      # frame 1's light read again on the picture its clip is bought from
+        if 0 in new and (pl.get("beat") or {}).get("first_picture"): pl["beat"]["first_picture"] = dict(BEAT.look(own[0]["img"], pl.get("premise") or sc.get("title"), ep) or {}, tries=pl["beat"]["first_picture"]["tries"], new=True)      # THE BEAT SHEET, row 1: the record says what the picture that stands shows
     if own:
         a = _stills_record(ep, eye, redo)          # JOB 45 item 1: the same figure / one style answer (pass / fail / void) on the Short's record - the door reads it (filmjudge.film_verdict)
         if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it (a void answer goes on, as before)
@@ -2333,6 +2341,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                     log(f"Short {ep}: its plan costs Rs {est2:.0f} (Rs {est:.0f} was estimated) and the month cannot pay it - not made, no picture paid ({why})", "WARN", ep)
                     return {"ok": False, "skipped": "budget", "why": why, "id": ep}
             if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
+            pl["premise"] = topic["premise"]                         # THE BEAT SHEET: what the look at the first picture is told (beat.look)
             left, stop = time_left_min(), None
             if left is not None and left < MAKE_MIN: stop = ("time", f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid")      # REVIEW1 S2 (as episode.fits)
             from whatifs.manage import paused
