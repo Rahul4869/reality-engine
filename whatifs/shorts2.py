@@ -1091,10 +1091,12 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     seen = lambda s: (FMT.rota_free if chosen else list)(_slate_free(SEAT.script_issues(s, fmt, hist), pin))
     left = seen(sc); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
-    if left or jn:
+    from whatifs import wordcheck as WC
+    hurt = WC.issue(sc, fmt)                                            # the open rows, row 7 (23 Dec 2026): words that hurt us ride on this round, or are its one reason - written again ONCE
+    if left or jn or hurt:
         t_ask = time.monotonic()                                       # JOB 24 A2: the writer's own time, measured on its first fix (the clock of a later round)
         tips = FMT.free_advice(sc, fmt)                                # the desk, 22 Dec (section 6): rides on this round, which is paid anyway - never a reason for one
-        fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left) if left else "REWRITE this Short once. Keep the idea and what works.")
+        fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left + [hurt] * bool(hurt)) if left or hurt else "REWRITE this Short once. Keep the idea and what works.")
                  + ("\nTHE BLIND JUDGES FOUND THIS WEAKEST IN IT - mend it too:\n- " + "\n- ".join(jn) if jn else "")
                  + ("\nADVICE (only where all of the above stays mended):\n- " + "\n- ".join(tips) if tips else "")
                  + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))

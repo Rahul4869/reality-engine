@@ -110,7 +110,7 @@ def free_text(sc, fmt, ep, hist=(), arch=""):
 def hard_text(sc, fmt, ep, hist=(), arch=""):
     """THE HARD RULES (open rows, row 4, 23 Dec 2026), read on the script alone: what a later gate holds the film for. The short gate's text checks (numbers, expert words, AI
     phrases: short_plain; the format's beats and ending, one voice, no courtroom, no earlier Short again: short_kept; the story its title asks: short_story), the first
-    sentence (short_open), and of short_shape what no voice and no picture can mend: an ask, and a word count no pace of the judge fits into the format's seconds. [] = none is broken."""
+    sentence (short_open), the words that hurt us (short_words: wordcheck.hard), and of short_shape what no voice and no picture can mend: an ask, and a word count no pace of the judge fits into the format's seconds. [] = none is broken."""
     from whatifs import contract as CON
     probes = [p for fid, stg, p, _w in CON.FEATURES if stg == "short" and fid in TEXT_ONLY]
     g = CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "last": list(hist or ()), "text_only": True}}, ep, write=False, only=probes)
@@ -127,6 +127,9 @@ def hard_text(sc, fmt, ep, hist=(), arch=""):
             (a, b), (lo, hi) = FJ.GATES["words_per_s"], r["band"]
             if not lo * a <= r["words"] <= hi * b: p.append(f"the Short has {r['words']} words: at {a:g} to {b:g} words a second it cannot last {lo:g} to {hi:g} s")
         if p: out.append(("short_shape", "; ".join(p)[:380]))
+    from whatifs import wordcheck as WC                               # row 7: unsafe words that stayed after their one rewrite
+    w = WC.hard(sc) if WC.on(fmt) else []
+    if w: out.append(("short_words", "; ".join(f"{k}: {x}" for k, x in w)[:380]))
     return out
 
 
