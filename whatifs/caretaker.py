@@ -155,20 +155,60 @@ def _ours_only(tab, row):
         row = dict(row, demand_json=json.dumps({"comment_id": cid}) if cid else "")
     return row
 
+def _plus(n, row, cols):
+    """[rows, filled cells] of a tab with one row more (the open rows, row 17): what a backup is counted by."""
+    n = n or [0, 0]; return [n[0] + 1, n[1] + sum(1 for k in cols if str(row.get(k, "")) not in ("", "None"))]
+
+def rebuild(path, st):
+    """Writes every tab of a backup zip into the EMPTY store `st` and returns what then stands in it: {tab: [rows, filled cells]}. The proof uses a file of its own; a lost Sheet is brought back with it too."""
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            tab = n[:-4]
+            if tab in TABS: st.append(tab, list(csv.DictReader(io.StringIO(z.read(n).decode("utf-8"), newline=""))))
+    out = {}
+    for tab, cols in TABS.items():
+        for r in st.rows(tab): out[tab] = _plus(out.get(tab), r, cols)
+    return out
+
+def backup_proof(now=None):
+    """The open rows, row 17 (23 Dec 2026): a backup nobody ever opened is no backup. Once a month the newest one is read back, rebuilt into an empty store and counted against what was written; a
+    difference (or a file that does not come back) = one card, and each later week asks again until one is whole. Never raises; the real Sheet is only read. Returns "whole", "not whole" or ""."""
+    from whatifs import core as C, notify as NT, publish as PUB
+    if not S("BACKUP_PROOF_ON", bool): return ""
+    month = f"{now or now_utc():%Y-%m}"
+    if S("BACKUP_PROVEN").startswith(month + "|") and S("BACKUP_PROVEN").endswith("|whole"): return ""
+    b = next((r for r in reversed(store().rows("Backups")) if str(r.get("counts") or "").strip()), None)
+    if not b: return ""
+    work = os.environ.get("WI_WORK", "work"); path = os.path.join(work, "proof_" + b["name"]); again = os.path.join(work, "proof_store.json")
+    try:
+        os.makedirs(work, exist_ok=True)
+        if os.path.exists(again): os.remove(again)
+        got = rebuild(os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path), C.LocalStore(again)); want = json.loads(b["counts"]); bad = sorted(t for t in {*want, *got} if want.get(t) != got.get(t))
+        why = f"{len(bad)} tab(s) came back different, the first is {bad[0]}" if bad else ""
+    except Exception as e: log(f"the backup {b['name']} was not read back: {scrub(e)[:140]}", "WARN"); why = "the file did not come back whole from Google Drive"
+    finally:
+        for p in (path, again):
+            if os.path.exists(p): os.remove(p)
+    set_setting("BACKUP_PROVEN", f"{month}|{b['name']}|{'not whole' if why else 'whole'}")
+    if not why: NT.close_key("backup_bad|", "a newer backup is whole", prefix=True); log(f"the backup {b['name']} was rebuilt and counted: whole"); return "whole"
+    NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
+            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key=f"backup_bad|{b['name']}")
+    return "not whole"
+
 def backup(now=None):
     """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
     Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
     if not S("SHEET_BACKUP_ON", bool): return ""
     now = now or now_utc(); name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
     if any(r.get("name") == name for r in st.rows("Backups")): return ""
-    buf = io.BytesIO()
+    buf = io.BytesIO(); counts = {}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for tab, cols in TABS.items():
             if tab in ("WA_Chat",) or tab in BACKUP_LEFT_OUT: continue      # the private chat is not copied around; others' figures neither
             s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(cols), extrasaction="ignore"); w.writeheader()
             for r in st.rows(tab):
                 r = _ours_only(tab, r)
-                if r is not None: w.writerow({k: r.get(k, "") for k in cols})
+                if r is not None: w.writerow({k: r.get(k, "") for k in cols}); counts[tab] = _plus(counts.get(tab), r, cols)
             z.writestr(f"{tab}.csv", s.getvalue())
     path = os.path.join(os.environ.get("WI_WORK", "work"), name); os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     open(path, "wb").write(buf.getvalue())
@@ -176,7 +216,7 @@ def backup(now=None):
     if not FAKE:
         from whatifs import publish as PUB
         fid, _url = PUB.drive_upload(path, name, public=False)
-    st.append("Backups", [{"ts": iso(), "name": name, "file": fid}])
+    st.append("Backups", [{"ts": iso(), "name": name, "file": fid, "counts": json.dumps(counts, separators=(",", ":"))}])
     rows = st.rows("Backups"); keep = S("BACKUP_KEEP", int)
     for old in rows[:-keep] if len(rows) > keep else []:
         if not FAKE and str(old.get("file", "")).strip() and not str(old.get("file")).startswith("FAKE"):
