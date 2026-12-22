@@ -625,6 +625,9 @@ def tick():
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
+        from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
+    except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
