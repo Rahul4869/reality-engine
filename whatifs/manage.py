@@ -535,7 +535,8 @@ def tick():
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
                 from whatifs import machine_time as MT, publicdoor as DOOR
-                if not DOOR.may_start("short")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26: no Short is dispatched
+                ok_s, why_s = DOOR.may_start("short")
+                if not ok_s: raise _NotStarted(why_s)      # T12 of job 26: no Short is dispatched
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
                 if not ok_m: MT.held("short", why_m)
@@ -2025,7 +2026,7 @@ def _top_up(st):
         have = {r["name"] for r in st.rows("Strategies")}; new = [r for r in strategy_rows() if r["name"] not in have]
         if have and new: st.append("Strategies", new); log(f"{len(new)} new strategy option(s) added to the Strategies tab")
     except Exception as x: log(f"strategy top-up skipped: {scrub(x)}", "WARN")
-    try:                                                         # 22 Dec 2026: the owner's own lock on a paid trial needs its row, or he has no cell to set; what stands there is never touched
+    try:                                                         # 22 Dec 2026: the owner's own lock on paid Shorts needs its row, or he has no cell to set; what stands there is never touched
         keys = {r.get("key") for r in st.rows("Settings")}
         if keys and "SCENE_FELT_OK" not in keys: st.append("Settings", [{"key": "SCENE_FELT_OK", "value": DEFAULTS["SCENE_FELT_OK"][0], "note": DEFAULTS["SCENE_FELT_OK"][1]}])
     except Exception as x: log(f"the row SCENE_FELT_OK was not added: {scrub(x)}", "WARN")
