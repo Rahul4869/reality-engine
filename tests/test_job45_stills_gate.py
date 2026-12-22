@@ -179,9 +179,9 @@ def test_the_rule_is_in_the_stills_look_and_in_the_proofs_question():
 
 
 def test_the_proof_set_is_the_desks():
-    assert SPF.POSITIVES == ("yFdXrZv39fs",) and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
-    assert SPF.SCORED == ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 51.0 <= 53.0          # JOB 52 (his ruling, 21 Dec): the set's worst case with our plants by Flash alone, inside the room of about Rs 53 left
+    assert SPF.POSITIVES == () and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg")
+    assert SPF.SCORED == ("yFdXrZv39fs", "YM9hir6xUbQ", "-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2          # JOB 55 (rulings of 22 Dec): yFdXrZv39fs and YM9hir6xUbQ are scored, our own sets are in (test_job55_own_pair.py)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 55.0          # JOB 55: the set's worst case with our own three sets in (was 51, JOB 52)
     keys = list(core.DEFAULTS); assert keys[keys.index("SHORT_STILLS_LOOK_ON") + 1] == "STILLS_PROOF_MOST_INR"
 
 
@@ -207,9 +207,10 @@ def test_a_look_that_names_an_insert_does_not_flag_and_a_figure_no_does():
 def _offline_run(monkeypatch, tmp_path, answers, most=None, room=600.0):
     from whatifs import governor as G
     films = {**{v: ("pos", v) for v in SPF.POSITIVES}, **{f"plant {i}": ("pos", ["x"] * 6) for i in range(3)},
-             **{v: ("neg", v) for v in SPF.NEGATIVES}, **{v: ("scored", v) for v in SPF.SCORED}}          # their films by address (an id), our plants as frames
+             **{v: ("neg", v) for v in SPF.NEGATIVES}, **{v: ("scored", v) for v in SPF.SCORED}, **SPF.own_sets()}          # their films by address (an id), our plants as frames, our own sets (JOB 55)
     monkeypatch.setattr(SPF, "_films", lambda work, clips: dict(films)); monkeypatch.setattr(FJ, "bases", lambda folder=None: [(n, "x") for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)])
-    monkeypatch.setattr(FJ, "run_bound", lambda: room); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(FJ, "_spent_inr", lambda: 0.5)
+    monkeypatch.setattr(FJ, "run_bound", lambda: room); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(core, "now_utc", lambda: dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc))          # JOB 55: priced at December's cells - Flash doubles on 1 Jan 2027, and unpinned these runs would refuse from that day
     if most is not None: core.set_setting("STILLS_PROOF_MOST_INR", str(most))
     order = [f for f in films if SPF.SCORED_LOOKED or films[f][0] != "scored"]; seen = []          # JOB 51: the run looks at the scored films only when SCORED_LOOKED
     def look(src, ep):
@@ -220,15 +221,15 @@ def _offline_run(monkeypatch, tmp_path, answers, most=None, room=600.0):
 def test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": [], "inserts": [1] if role == "neg" else []})
-    assert row["status"] == "pass" and row["episode_id"] == PD.STILLS_EP and row["feature"] == PD.STILLS_PROOF and len(seen) == 2 * 8, (row, seen)          # JOB 51: the 3 scored films are left out of this run
+    assert row["status"] == "pass" and row["episode_id"] == PD.STILLS_EP and row["feature"] == PD.STILLS_PROOF and len(seen) == 2 * 9, (row, seen)          # JOB 51: the scored films are left out of this run; JOB 55: 3 negatives, 3 plants, our own 3 sets
     assert json.loads(row["evidence"])["version"] == SPF.version() and PD.stills_proven()[0] is True
 
 
 def test_the_scored_films_never_fail_the_proof(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     monkeypatch.setattr(SPF, "SCORED_LOOKED", True)          # JOB 51: they are left out of this run; when they are looked at again they still never count
-    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []}, most=90)          # all 11 films: Rs 87.86 with the worst one more look
-    assert row["status"] == "pass" and "3/3 flagged (not counted)" in json.loads(row["evidence"])["marks"]["scored"]
+    row, _ = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role in ("pos", "scored") else yes, "remake": []}, most=90)          # all 14 films: Rs 78.36 with the worst one more look (JOB 55)
+    assert row["status"] == "pass" and "5/5 flagged (not counted)" in json.loads(row["evidence"])["marks"]["scored"]
 
 
 def test_the_run_refuses_to_start_with_fewer_than_three_negatives_and_on_a_short_room(monkeypatch, tmp_path):
@@ -241,7 +242,7 @@ def test_the_run_refuses_to_start_with_fewer_than_three_negatives_and_on_a_short
 
 def test_a_set_that_does_not_fit_its_bound_buys_nothing(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=50)          # JOB 52: priced Rs 39.76 + the worst one more look Rs 10.91 (our plants by Flash alone): Rs 50 does not hold it
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, r: {"answers": yes}, most=48)          # JOB 55: priced Rs 37.28 + the worst one more look Rs 10.91: Rs 48 does not hold it
     assert row["status"] == "fail" and "the set is priced" in json.loads(row["evidence"])["why"] and seen == []
 
 
@@ -302,9 +303,9 @@ def test_the_address_question_is_the_stills_question_but_for_its_opening():
 def test_the_set_is_priced_at_the_address_road_inside_the_bound(monkeypatch):
     import datetime as _dt
     monkeypatch.setattr(core, "now_utc", lambda: _dt.datetime(2026, 12, 21, tzinfo=_dt.timezone.utc))          # JOB 51: priced at the cells of 21 Dec (Flash doubles on 1 Jan 2027)
-    srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}          # JOB 51: the scored films are left out of this run
-    plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 16
-    assert 39.0 < plan["priced"] < 40.5 and plan["priced"] + plan["spare"] <= 51.0, plan                                     # about Rs 39.76 priced + Rs 10.91 the worst one more look
+    srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}, **{f: p for f, (_r, p) in SPF.own_sets().items()}}          # JOB 51: the scored films are left out of this run
+    plan = SPF.size(srcs, core.S("STILLS_PROOF_MOST_INR", float)); assert plan is not None and plan["looks"] == 18
+    assert 37.0 < plan["priced"] < 37.6 and plan["priced"] + plan["spare"] <= 55.0, plan                                     # JOB 55: Rs 37.28 priced + Rs 10.91 the worst one more look
     assert 2.9 < SPF.look_inr("x") < 3.1 and SPF.worst_inr("x") > SPF.worst_inr(["x"] * 6)                                   # JOB 52: an address look at HIGH and our frames both ask gem_flash alone
 
 
