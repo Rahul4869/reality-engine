@@ -91,7 +91,7 @@ def test_the_spent_side_says_whose_money_it_was_and_when_it_was_read(his):
     _spent(his, 2653, credit=391); _bill(his, 20.0, "2026-12-22T04:00:00Z"); p = AI.month_parts(his["now"])
     by = {x["id"]: x for x in p["parts"]}
     assert by["ai"]["spent"] == 2262 and by["github"]["spent"] == 2340 and p["spent"] == 2262 + 2340, p
-    assert "Everything cost Rs 2,653: Rs 2,262 was your money, the Claude credit paid Rs 391." in by["ai"]["note"], by["ai"]
+    assert "This is your own money; the Claude credit paid another Rs 391." in by["ai"]["note"], by["ai"]
     assert "GitHub's own bill" in by["github"]["note"] and NT.his_time("2026-12-22T04:00:00Z") in by["github"]["note"] and "more than a day" not in by["github"]["note"]
     assert p["read"] == "Read " + NT.his_time(his["now"]) + "." and p["tile"] == "In all Rs 4,602 of your Rs 20,000", p
 
@@ -193,9 +193,11 @@ def test_a_sentence_that_cannot_be_read_never_stops_an_alarm(his, monkeypatch):
 
 def test_the_open_card_is_kept_to_todays_words(his):
     AI.card(); row = _acts("budget_all")[0]; core.store().update("Owner_Actions", "id", row["id"], {"text": "the words of the day it was sent"})
-    assert AI.card() == "" and _acts("budget_all")[0]["text"] == AI.card_text() and len(_acts("budget_all")) == 1
+    assert AI.fresh() == 1 and _acts("budget_all")[0]["text"] == AI.card_text() and len(_acts("budget_all")) == 1 and AI.fresh() == 0 and AI.card() == ""
     t = AI.card_text(); assert "December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797." in t and "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250, Google AI Ultra Rs 6,500." in t, t
     lines, _cut = NT.phone_lines(t); assert all(len(l) <= NT.PHONE_LINE_CHARS for l in lines) and "6,500" in " ".join(lines), lines
+    from whatifs import plain as PL
+    w = PL.words(_acts("budget_all")[0]); assert w["cost"] == "Rs 20,000 a month in all. " + t.partition(". ")[2] and "Google AI Ultra Rs 6,500" in w["cost"], w      # the Home list says the parts too
     his["now"] = T("2027-01-02 06:00"); assert "December" not in AI.card_text() and "Every month: AI and services Rs 13,250" in AI.card_text()
 
 
@@ -204,7 +206,7 @@ def test_the_digest_the_advisor_and_the_spend_mail_say_the_whole(his, monkeypatc
     from whatifs.org import finance as FIN
     _spent(his, 7000); box = []; monkeypatch.setattr(NT, "_digest_due", lambda now=None: True)
     CT.advisor(his["now"]); a = _acts("advisor")[0]
-    assert a["text"].startswith("This month so far: Rs 7,000 of Rs 7,775 for AI and services (") and AI.month_tile(his["now"]) in a["text"], a["text"]
+    assert a["text"].startswith("This month so far: spend Rs 7,000 of Rs 7,775 for AI and services (") and AI.month_tile(his["now"]) in a["text"], a["text"]
     assert SE.advisor_settled(dict(a, dedupe_key=f"advisor|{his['now']:%G-W%V}")) == ""                   # settle still reads the month's figure in it
     monkeypatch.setattr(CG, "month_spend", lambda: 7100.0); monkeypatch.setattr(FIN, "wide_cover", lambda now=None: 100.0)
     assert CG.spend_monitor() == [70, 90]; m = _acts("budget_pct")[0]["text"]
@@ -263,4 +265,8 @@ def test_the_one_time_move_writes_the_plan_and_decembers_bill_once_and_no_money_
     core.set_setting("MONEY_SCREEN_DONE", ""); core.set_setting("GITHUB_BILL", ""); his["now"] = T("2027-01-03 06:00")
     assert MG.money_screen_move(core.store()) == [] and not core.S("GITHUB_BILL")                              # after December its bill is not written
     from whatifs.org import strategy as STR; assert "OWN_PLANS_INR" in STR.OWNER_ONLY
-    src = open(MG.__file__, encoding="utf-8").read(); assert src.count("money_screen_move(st)") == 2           # defined, and called by the daily job
+    import inspect
+    tick = inspect.getsource(MG.tick); a, b = tick.split("money_screen_fresh()")[0], tick.split("money_screen_fresh()")[1:]      # called in a pause and out of it, each time before the snapshot
+    assert len(b) == 2 and "if paused():" in a and all("DS.publish()" in x for x in b) and "DS.publish()" not in a, tick[:200]
+    core.set_setting("MONEY_SCREEN_DONE", ""); AI.card(); core.store().update("Owner_Actions", "id", _acts("budget_all")[0]["id"], {"text": "old"})
+    MG.money_screen_fresh(); assert core.S("MONEY_SCREEN_DONE") and _acts("budget_all")[0]["text"] == AI.card_text()

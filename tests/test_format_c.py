@@ -405,7 +405,7 @@ def test_mix_no_title_of_a_or_c_carries_a_part_or_day_number(setting):
 
 # ------------------------------------------------------------------ C10: the whole-story line on the budget card, read from cell WHOLE_CARRIED
 def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setting, tmp_path):
-    import shutil, subprocess
+    import html, shutil, subprocess
     from whatifs import dash as DS
     mk = core.now_utc().strftime("%Y-%m"); mix(setting)
     def card(cell): setting("WHOLE_CARRIED", cell); return DS._money()["whole"]
@@ -424,7 +424,7 @@ def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setti
                              text=True, encoding="utf-8", timeout=60)
         lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:] + run.stderr[-600:]
         seen.append(json.loads(lines[-1])["money"])
-    assert "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month for AI, services and GitHub's machines would carry all 4." in seen[0], seen[0][:800]
+    assert "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month for AI, services and GitHub's machines would carry all 4." in html.unescape(seen[0]), seen[0][:800]
     assert "Whole-story" not in seen[1] and "WHOLE_CARRIED" not in seen[0]
 
 

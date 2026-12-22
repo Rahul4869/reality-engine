@@ -458,6 +458,7 @@ def tick():
             try:                                                       # T28 of job 26: the duties' clocks in a pause too: a duty whose cells changed closes by code
                 from whatifs.org import duties as DUT28; DUT28.sweep()
             except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
+            money_screen_fresh()
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -610,6 +611,7 @@ def tick():
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
+    money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
@@ -1015,8 +1017,6 @@ def learn():
     try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
         from whatifs import push as PU; PU.daily()
     except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
-    try: money_screen_move(st)                                   # MONEY SCREEN (his item 1014): the plan he buys himself and December's own GitHub bill on his Sheet (once)
-    except Exception as x: log(f"MONEY SCREEN move skipped: {scrub(x)}", "WARN")
     try:                                                         # T27 of job 26: his one Rs 20,000 tap, sent once (in a pause too)
         from whatifs import allin as AI; AI.card()
     except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
@@ -1546,11 +1546,19 @@ def update1_move(st):
 
 DEC_BILL = {"m": "2026-12", "usd": 26.93, "at": "2026-12-22T05:34:11Z"}      # what GitHub's own bill charged for Actions in December, read by the build on that minute (the jobs' tokens may not read it); USD 0.00 a day since the code is public
 
+def money_screen_fresh():
+    """MONEY SCREEN (his item 1014): each tick, paused or not, before the dashboard's snapshot - the one-time move, then his open Rs 20,000 card is kept to
+    today's words and figures. Never raises."""
+    try:
+        money_screen_move(store())
+        from whatifs import allin as AI; AI.fresh()
+    except Exception as x: log(f"MONEY SCREEN step skipped: {scrub(x)}", "WARN")
+
 def money_screen_move(st):
     """ONE time (MONEY SCREEN, his item 1014; its own done cell MONEY_SCREEN_DONE), paused or not: OWN_PLANS_INR reaches his Sheet as a row of its own,
     so he can change or end the plan he buys himself, and December's own GitHub bill replaces the count (which priced the public code's free minutes in
     full). A row he already has is never overwritten; no money cell is touched. The roles' rule row "Money: Rs 20,000 a month" moves by itself in the
-    same job (palace.ensure_seed). Returns the cells written."""
+    daily job (palace.ensure_seed). Returns the cells written."""
     if str(S("MONEY_SCREEN_DONE") or "").strip(): return []
     have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
     if "OWN_PLANS_INR" not in have: set_setting("OWN_PLANS_INR", DEFAULTS["OWN_PLANS_INR"][0]); done.append("OWN_PLANS_INR")
