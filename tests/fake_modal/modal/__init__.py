@@ -46,8 +46,7 @@ class Volume:
     def listdir(self, path, **k):
         _say(f"listing a volume of {WORKSPACE}")
         if CFG.get("no_weights") and not os.path.exists(os.environ["FAKE_MODAL_LOG"] + ".fetched"): return []
-        import __main__
-        return [_Entry(__main__.MARK)]
+        return [_Entry(sys.modules["__main__"].MARK)]
 
 
 class Function:
