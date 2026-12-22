@@ -1,0 +1,42 @@
+"""G2 step 5 (22 Dec 2026), break 2 of the test life: the whole Google sign-in ends. Every job dies at its first Sheet read, long before the pre-flight
+check that holds the alarm which needs no Google - so nothing was made, posted or said, for ever. The job itself now sends that alarm as it dies."""
+import json, sys
+import pytest
+from tests.test_v12_drift import _FakeKV
+from whatifs import cli, core, dash as D, manage as MG, notify as NT, wa as WA
+
+DEAD = 'Google sign-in failed (400): {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}'
+
+
+@pytest.fixture
+def dead(monkeypatch):
+    """Google refuses the sign-in: no Setting and no tab can be read or written; WhatsApp's wire and the dashboard's store are stand-ins."""
+    w = type("W", (), {})(); w.kv = _FakeKV({"alarms": [], "docket": []}); w.sent = []; w.err = core.GoogleSignInDead(DEAD)
+    monkeypatch.setattr(core, "_settings_cache", None, raising=False)
+    monkeypatch.setattr(D, "_kv", lambda: w.kv); monkeypatch.setattr(NT, "_OOB_SENT", set()); monkeypatch.setattr(core, "_logbuf", [])
+    monkeypatch.setattr(WA, "wire_raw", lambda version, body: w.sent.append(body["template"]["components"][0]["parameters"][1]["text"]) or "wamid.OOB")
+    def boom(*a, **k): raise w.err
+    for mod, attr in ((MG, "tick"), (MG, "paused"), (core, "settings"), (core, "store"), (NT, "store"), (NT, "S")): monkeypatch.setattr(mod, attr, boom)
+    monkeypatch.setattr(sys, "argv", ["cli", "tick"])
+    return w
+
+
+def test_a_job_that_dies_of_the_dead_sign_in_tells_him_without_google_once_a_day(dead):
+    with pytest.raises(core.GoogleSignInDead): cli.main()                      # the job is still red
+    assert len(dead.sent) == 1 and "Google sign-in is dead" in dead.sent[0] and "Google Sign-in (one time)" in dead.sent[0], dead.sent      # what to press, in GitHub's own words
+    assert json.loads(dead.kv.d["snapshot"])["alarms"][0]["id"] == "OOB-google_signin_dead"
+    NT._OOB_SENT.clear()                                                        # the next job of the day is another machine: the key in KV holds it
+    with pytest.raises(core.GoogleSignInDead): cli.main()
+    assert len(dead.sent) == 1
+
+
+@pytest.mark.parametrize("err", [RuntimeError("Google sign-in failed (500): backend_error"), KeyError("x")])
+def test_any_other_crash_is_no_dead_sign_in(dead, err):
+    dead.err = err
+    with pytest.raises(type(err)): cli.main()
+    assert dead.sent == [] and "alarm_oob:google_signin_dead" not in dead.kv.d
+
+
+def test_the_alarm_never_hides_the_first_error(dead, monkeypatch):
+    monkeypatch.setattr(NT, "out_of_band", lambda *a, **k: 1 / 0)
+    with pytest.raises(core.GoogleSignInDead): cli.main()
