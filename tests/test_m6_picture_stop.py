@@ -33,6 +33,7 @@ def test_an_unreadable_look_is_looked_at_again_within_its_looks(tmp_path, monkey
 def test_a_picture_still_faulty_stops_before_its_clip(tmp_path, monkeypatch, setting):
     """F13: a picture still faulty after its re-makes went on to its paid clip; now the Short stops there (PictureHeld) and that clip is never bought."""
     ep = "SHM6B"; k = {}
+    monkeypatch.setattr(SH, "_picture_road", lambda *a, **kw: {"ok": False, "bought": 0, "road": ""})      # JOB 54 item 3: both other roads shut - the hold as before (the roads: tests/test_job54_short_mends.py)
     def answer(i, n, mk):
         k["i"] = _kling(mk)["i"]; return DIRTY if i == k["i"] else FINE
     try: _make(tmp_path, monkeypatch, setting, ep, answer=answer, whole=True); err = None

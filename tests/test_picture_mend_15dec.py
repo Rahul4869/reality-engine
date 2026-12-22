@@ -92,6 +92,7 @@ def test_c_never_more_than_two_remakes_then_the_short_stops_before_that_pictures
     """T7 (F13, job 26): still faulty after its 2 re-makes, the picture stops the Short before its clip is bought (before: the clip was bought on it).
     STAGE 1B item 3 (F11 change 5): before it stops, ONE last try in simpler words (one figure, no hands, no lettering) - then the hold."""
     ep = "SHPMC"; k = {}; looks = []
+    monkeypatch.setattr(SH, "_picture_road", lambda *a, **kw: {"ok": False, "bought": 0, "road": ""})      # JOB 54 item 3: both other roads shut - the hold as before (the roads: tests/test_job54_short_mends.py)
     def answer(i, n, mk):
         k["i"] = _kling(mk)["i"]; looks.append(i)
         return {"shows": False, "clean": False, "why": "garbled letters on a sign"} if i == k["i"] else FINE
