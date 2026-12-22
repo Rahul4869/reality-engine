@@ -369,6 +369,17 @@ def judge_ready(form=None):
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
 
 
+def tops_ready():
+    """(ok, why) - desk 22 Dec (A1): enough of the judge's top Shorts (the set's, then the spares: judgetops.usable) are still public for the publish gate. Not enough: no
+    film can be judged - none is started, one that waits is neither looked at nor lost. Kept apart from judge_ready: a proof is no less a proof (and the money
+    door's 'precondition', governor.extras_allowed, must not open for it)."""
+    from whatifs import filmjudge as FJ, judgetops as JT
+    try: n = len(JT.usable())
+    except Exception as e: return False, f"the film judge's top Shorts could not be read ({type(e).__name__})"
+    if n < FJ.PUBLISH_TOPS: return False, f"only {n} of the top Shorts it compares ours with are still public on YouTube, {FJ.PUBLISH_TOPS} are needed"
+    return True, f"{n} top Shorts are still public"
+
+
 def _judge_version():
     """The film judge's current version (whatifs.filmjudge.version(), job 28), or "" while that module is not in this code."""
     try:
@@ -399,6 +410,14 @@ def may_start(kind, now=None, form=None):
         if kind == "long":
             try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
             except Exception: pass
+        ok_n, why_n = tops_ready()                                      # desk 22 Dec (A1): said BEFORE the script is written, not after the film is paid for
+        if not ok_n:
+            log(f"{kind}: not started - {why_n}", "WARN")
+            try: NT.send("judge_void", VOID_LINE.format(why=why_n), dedupe_key=f"{VOID_KEY}|tops")
+            except Exception as x: log(f"the line that nothing is made was not sent: {scrub(x)[:120]}", "WARN")
+            return False, why_n
+        try: NT.close_key(f"{VOID_KEY}|tops", "enough top Shorts are public again")
+        except Exception: pass
         if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
             if TPG.proven():
@@ -504,7 +523,7 @@ def sweep(now=None, paused=False):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    if paused or not judge_ready()[0] or not tops_ready()[0]: return out
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

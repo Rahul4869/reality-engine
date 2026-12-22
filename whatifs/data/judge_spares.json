@@ -1,0 +1,12 @@
+{
+ "note": "SPARES for the film judge's publish gate (whatifs/judgetops.py): the Short that takes the place of one of data/judge_set.json's tops once that one is no longer public on YouTube. Ids, channels, view counts, kind and source ONLY (nothing of theirs is stored). Strongest first: they are taken in this order. Views are the figures of this project's own papers (22 Dec 2026 at the latest), not read through YouTube's Data API. Each was public on 22 Dec 2026 (YouTube's oEmbed address). Never part of filmjudge.version(): the judge's proof stands on data/judge_set.json alone.",
+ "spares": [
+  {"id": "2FGshBIdFjs", "channel": "AfterMindClips", "views": 2100000, "kind": "realistic 3D, one figure", "source": "LAUNCH_SLATE_22DEC"},
+  {"id": "LDnruaH2TjU", "channel": "KekLolFilms", "views": 754000, "kind": "3D, one figure", "source": "WINNERS 10"},
+  {"id": "96UvK3WLSJY", "channel": "blipstory", "views": 681000, "kind": "realistic 3D, one figure", "source": "WINNERS 13"},
+  {"id": "_CZc2rhQwZw", "channel": "worldsupclose", "views": 511000, "kind": "realistic 3D, no figure", "source": "WINNERS 1"},
+  {"id": "yqHUi3iHDEA", "channel": "ObservableZoom", "views": 478608, "kind": "realistic 3D, no figure", "source": "judge_set.json P6"},
+  {"id": "F52q3YmVZMg", "channel": "TheWhatIfAnimator", "views": 398424, "kind": "3D, one figure", "source": "judge_set.json P7"},
+  {"id": "ZLJ_6r2EztA", "channel": "AfterMindClips", "views": 230000, "kind": "realistic 3D, one figure", "source": "LAUNCH_SLATE_22DEC"}
+ ]
+}

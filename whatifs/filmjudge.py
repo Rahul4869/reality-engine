@@ -835,25 +835,28 @@ def calibrate(form="D", now=None, work=None):
     before every call, the money so far + the most one more call can cost is held to the run's bound (run_bound: CALIB_MOST_INR or what the growth
     allowance has left); after LOOKS_BEFORE_PRICE calls, the measured price x the calls left is held to it too. Writes ONE row; returns it."""
     from whatifs import governor as G
-    st = store(); js = load_set(); tops = js["tops"]
+    from whatifs import judgetops as JT
+    st = store(); js, away = JT.for_proof(load_set()); tops = js["tops"]; left_out = {"gone": away} if away else {}          # desk 22 Dec (A1): a film that is gone from YouTube is left out, and the row says so
+    if len(tops) < BAR["M4_tops"][1]: return _tell_ret(_stop(form, f"only {len(tops)} of its {BAR['M4_tops'][1]} tops are still public on YouTube: the proof needs them all", **left_out))
+    if len(js["pairs"]) < POSITION_LEAST: return _tell_ret(_stop(form, f"only {len(js['pairs'])} of its {len(load_set()['pairs'])} pairs are still public on YouTube: the proof needs {POSITION_LEAST}", **left_out))
     r1 = m1(tops)
-    if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate"))
+    if r1[0] < r1[1]: return _tell_ret(_stop(form, f"M1: only {r1[0]} of {r1[1]} tops have recorded numbers that pass every code gate", **left_out))
     ours = _ours(st)
-    if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})"))
+    if len(ours) < MIN_OURS: return _tell_ret(_stop(form, f"fewer than {MIN_OURS} of our films have a master file ({len(ours)})", **left_out))
     try: clips = bases()          # JOB 35 P5: before the door is asked - the plants are made on these and on nothing else
-    except ValueError as e: return _tell_ret(_stop(form, f"bases: {e}"))
+    except ValueError as e: return _tell_ret(_stop(form, f"bases: {e}", **left_out))
     most = run_bound()
     ok, why = G.extras_allowed(most, kind="extra")
     if not ok:          # the door's reason carries the month's figures: the private run log only (the repository and its logs are public)
         log(f"film judge: the money door said no: {why}", "WARN", public="film judge: the money door said no (door); the reason is in the run log")
-        return _tell_ret(_stop(form, "the money door said no"))
+        return _tell_ret(_stop(form, "the money door said no", **left_out))
     work = work or tempfile.mkdtemp(prefix="judge_"); os.makedirs(work, exist_ok=True)
-    tally = {"spent": 0.0, "calls": 0, "most": most}
+    tally = {"spent": 0.0, "calls": 0, "most": most, "left_out": left_out}
     try:
         with cost_mark(COST_MARK): return _tell_ret(_paid_run(form, js, tops, r1, ours, clips, work, tally), tally["calls"])
     except Exception as e:
         log(f"film judge: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="film judge: the run broke (the reason is in the run log)")
-        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"]), tally["calls"])
+        return _tell_ret(_stop(form, f"the run broke: {type(e).__name__}", tally["spent"], **left_out), tally["calls"])
 
 def _paid_run(form, js, tops, r1, ours, clips, work, tally):
     """The paid part of calibrate (after the free stops and the money door). Returns THE ROW; what was spent so far stands in tally['spent'] if it breaks.
@@ -904,7 +907,7 @@ def _paid_run(form, js, tops, r1, ours, clips, work, tally):
         fp, sp = os.path.join(work, f"{sid}_master.mp4"), os.path.join(work, f"{sid}.mp4")
         try: P.drive_download(fid, fp); ms[sid] = measures(fp, script); ST.small_copy(fp, sp); mine[sid] = (sp, script)      # a master that cannot be fetched, read or copied is not read
         except Exception as e: log(f"film judge: master of {sid} not fetched or not readable: {scrub(str(e))[:120]}", "WARN", public="film judge: a master was not fetched or not readable (the reason is in the run log)")
-    ids = sorted(mine); seen = dict(ours_found=len({o[0] for o in ours}), ours_read=len(mine))      # found = distinct films (a row twice is one film)
+    ids = sorted(mine); seen = dict(tally.get("left_out") or {}, ours_found=len({o[0] for o in ours}), ours_read=len(mine))      # found = distinct films (a row twice is one film)
     log(f"film judge: our films read: {', '.join(ids)}; found and not read: {', '.join(sorted({o[0] for o in ours} - set(ids))) or 'none'}",
         public=f"film judge: {len(ids)} of our {seen['ours_found']} films were read (their ids are in the run log)")
     if two: return _stop(form, "two masters for one id", **seen)          # found and not read (R4): never a pass without it
@@ -1149,7 +1152,7 @@ def film_verdict(film_id, kind, path=None):
     kept in Drive, and only the file whose hash is on the Short's record (release.master) - and a film that fails a code gate fails there, for free. The MODEL
     half is THE PUBLISH GATE (JOB 35 P2 and P3; JOB 36 item 3 b), on its small copy. First its ROWS: LIVE_LOOKS looks, and the ONE third look when the two
     differ on a row that counts, must settle every row of PUBLISH_ROWS a yes (publish_rows; a form with a figure: never 'the figure changes') - a settled no
-    fails the film there and no pair look is bought. Then its CHOICE: LIVE_PAIRS pair looks beside the first PUBLISH_TOPS tops of the judge's set, top by top,
+    fails the film there and no pair look is bought. Then its CHOICE: LIVE_PAIRS pair looks beside the first PUBLISH_TOPS tops of the judge's set that are still public (judgetops), top by top,
     ours shown first and then the top shown first; publish_choice's word is the verdict. Before any look the month's production money must hold the most all
     of them can cost (_worst_inr: a pair look carries our film and the top's first SECONDS seconds). A try that ends void - a look not read, rows the looks
     do not settle (a hold), a pair look not read - is a TRY (TRIED), at most LIVE_TRIES a film: a hold is never a verdict, and never bought again on every
@@ -1187,16 +1190,35 @@ def film_verdict(film_id, kind, path=None):
     ev["stills"] = "pass"
     tries = len(PD._rows(fid, TRIED))
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
-    try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
+    try:
+        from whatifs import judgetops as JT
+        tops = [t["id"] for t in JT.usable()[:PUBLISH_TOPS]]          # desk 22 Dec (A1): the first PUBLISH_TOPS that are still public - the set's own in their order, then the spares
     except Exception as e: return void(f"the judge's set could not be read: {e}", digest=digest)
-    if len(tops) < PUBLISH_TOPS: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
+    if len(tops) < PUBLISH_TOPS: return void(f"{len(tops)} of the judge's top Shorts are still public: the publish gate needs {PUBLISH_TOPS}", digest=digest)
     try:
         from whatifs import governor as G
-        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + LIVE_PAIRS * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
+        one, two = _worst_inr(m["length_s"]), _worst_inr(m["length_s"] + SECONDS)          # the most a look, and a pair look, can cost
+        most, room = (LIVE_LOOKS + LIVE_THIRD) * one + LIVE_PAIRS * two, G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
     figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, choice = [], None
-    work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
+    work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4"); bought = []
+    def beside(top, ours_first):
+        """One pair look of our film and this top (who it chose; None = void). None too, and nothing bought, when it could take the film past what the door was asked for (most)."""
+        if len(looks) * one + (len(bought) + 1) * two > most + 0.01: _VOID["why"] = "money"; return None
+        bought.append(top); a = pair_look(*((small, address(top)) if ours_first else (address(top), small)), episode=fid)
+        return _chose(a, "second" if ours_first else "first")
+    def ask(i):
+        """Look i of the publish gate: top by top, ours shown first and then the top shown first. Desk 22 Dec (A1): void because that top is gone from YouTube (asked free) - the
+        pair is asked again beside the next one, in both orders where the first was read already; every other answer stays."""
+        k, ours_first = i // 2, i % 2 == 0; a = beside(tops[k], ours_first)
+        while a is None:
+            t = JT.instead(tops[k], tops)
+            if t is None: return None
+            log(f"film judge: {fid}: {tops[k]} is gone from YouTube, {t} stands in", "WARN", fid, public="film judge: a top Short is gone from YouTube, the next one stands in"); tops[k] = t
+            a = beside(t, True)
+            if a == "ours" and not ours_first: a = beside(t, False)
+        return a
     try:
         from whatifs import stranger as ST
         ST.small_copy(p, small)
@@ -1207,8 +1229,7 @@ def film_verdict(film_id, kind, path=None):
             if third_due(looks, fields): looks.append(look(small, m["length_s"], episode=fid))
             word, rows = publish_rows(looks, figure)
             if word == "pass":          # the rows are settled: only now the pair looks are bought - top by top, ours shown first and then the top shown first
-                order = [x for t in tops for x in ((small, t, "second"), (t, small, "first"))]
-                choice = PD.choice_early(lambda i: _chose(pair_look(order[i][0], order[i][1], episode=fid), order[i][2]))          # JOB 45 item 4: no pair look once publish_choice's verdict is decided; a void one ends it
+                choice = PD.choice_early(ask)          # JOB 45 item 4: no pair look once publish_choice's verdict is decided; a void one ends it
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
     finally: shutil.rmtree(work, ignore_errors=True)
     read = [a for a in looks if a is not None]
