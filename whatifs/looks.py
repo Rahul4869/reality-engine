@@ -62,15 +62,15 @@ def plain_kind(now=None):
 def _plain_pick(now=None):
     """JOB 30 E5 (his pick, by date): the maker of a form-D picture WITHOUT the figure. A kind he typed in SHORT_PLAIN_KIND wins. While that cell
     holds its shipped value: pic_plain from the moment a form-D Short after the first FIRST_D was planned short of moving shots, to the end of
-    that month (SHORT_PLAIN_SINCE, written by note_moving); else the month's entry of SHORT_PLAIN_BY_MONTH (January 2027: pic_plain); else the cell
-    (pic_google: December 2026, and from 1 February 2027). An entry that names no maker is not followed: the cell stands."""
+    that month (SHORT_PLAIN_SINCE, written by note_moving); else the newest entry of SHORT_PLAIN_BY_MONTH up to this month (January 2027: pic_plain -
+    FOREVER 6: it stands until another entry, never one month only); else the cell (pic_google: December 2026). An entry that names no maker is passed over."""
     from whatifs.core import DEFAULTS, now_utc
     cell = str(S("SHORT_PLAIN_KIND") or "").strip()
     if cell != DEFAULTS["SHORT_PLAIN_KIND"][0]: return cell
     mk = (now or now_utc()).strftime("%Y-%m")
     if str(S("SHORT_PLAIN_SINCE") or "").strip()[:7] == mk: return YIELD_KIND
-    dated = str(_by_month("SHORT_PLAIN_BY_MONTH").get(mk) or "").strip()
-    return dated if dated in PLAIN_KINDS else cell
+    dated = [v for m, v in sorted((m, str(v or "").strip()) for m, v in _by_month("SHORT_PLAIN_BY_MONTH").items()) if m <= mk and v in PLAIN_KINDS]
+    return dated[-1] if dated else cell
 
 def moving_shots(pl):
     """The shots of a plan that show a paid clip moving (its first view, its later views, the loop): what he sees move, counted as the film judge
@@ -198,7 +198,7 @@ def plan_usd(figure=True):
     """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
     file, else its bound (usd). The money doors before a buy keep the bound."""
     k = figure_kind() if figure else plain_kind()
-    return MEASURED_USD.get(k, usd(figure))
+    return MEASURED_USD.get(k, float(SK.KINDS[k]["bound"]) * MK.times(k) if k in PLAIN_KINDS else usd(figure))      # FOREVER 6: at the seller's price of today
 
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
@@ -214,7 +214,7 @@ def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
     k = clip_kind(); return k if k in CLIP_KINDS else max(CLIP_KINDS, key=lambda x: float(SK.KINDS[x]["bound"]))
 
-def clip_usd(): return float(SK.KINDS[_clip_row()]["bound"])      # STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound
+def clip_usd(): return float(SK.KINDS[_clip_row()]["bound"]) * MK.times(_clip_row())      # FOREVER 6: at the seller's price of today; STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound
 
 def clip_s():
     """The seconds one clip of the cell's kind is booked with (sellers.SECONDS: what the kind's request buys)."""

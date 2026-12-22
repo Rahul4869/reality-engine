@@ -28,7 +28,7 @@ def model_of(kind):
 
 def bound(kind):
     """USD one piece of this maker is counted at before it is bought."""
-    return S("PRICE_GEM_IMAGE_USD", float) if kind == ROLE else float(SK.KINDS[kind]["bound"])
+    return S("PRICE_GEM_IMAGE_USD", float) if kind == ROLE else float(SK.KINDS[kind]["bound"]) * max(1.0, times(kind))      # FOREVER 6: a dearer price of the seller's list counts at once; a cheaper one never lowers a door
 
 def is_gone(kind):
     m = model_of(kind); e = marks().get(m)
@@ -148,7 +148,71 @@ def weekly(seen, now=None):
         if e.get("back") or int(e.get("n") or 0) >= TIMES or m not in kinds or (i is not None and (i.get("status") != "ok" or i.get("retire_on"))): continue
         if there(kinds[m]) is True: e["back"] = now.strftime("%Y-%m-%d"); log(f"makers: {m} is there again - it takes its work back", "WARN")
     if d != marks(): set_setting("MAKERS_GONE", json.dumps(d))
-    look(now)
+    look(now); prices(now)
+
+
+# ------------------------------------------------------------------ FOREVER 6: what they cost, read weekly from fal's price list
+MOVE = 0.10                     # a price counts as moved from here on
+ODD = 3.0                       # a price more than so many times up or down is no price move: the list counts something else
+
+def _list():
+    """{model: {base, unit, typed, x, on}} of cell MAKER_PRICES: the list's figure when the typed price was first compared, and x = how many times it the seller asks now."""
+    try: d = json.loads(str(S("MAKER_PRICES") or "").strip() or "{}")
+    except ValueError: return {}
+    return d if isinstance(d, dict) else {}
+
+def times(kind):
+    """How many times its typed price a maker costs now (1.0 = as typed). The list's own figure is a base price, wrong for our setting (PLATFORM_FACTS): only its MOVE is used."""
+    if kind not in SK.KINDS or not S("MAKER_PRICES_ON", bool): return 1.0
+    e = _list().get(SK.KINDS[kind]["model"]) or {}
+    try: return float(e.get("x") or 1.0) if float(e.get("typed") or 0) == float(SK.KINDS[kind]["bound"]) else 1.0
+    except (TypeError, ValueError): return 1.0
+
+def prices(now=None):
+    """Weekly, free: fal's price list for the makers of the Shorts in use and their voice (Google has no such list). The first reading is the base; a move of
+    MOVE or more goes into every estimate, the plan and - when dearer - the doors and the books, and he is told once a move. Another unit or a price more
+    than ODD times away is not followed: said once. Returns the models whose price was followed. Never raises."""
+    if not S("MAKER_PRICES_ON", bool): return []
+    moved = []
+    try:
+        from whatifs import eleven as EL, looks as LK, scout as SC, shorts2 as SH
+        now = now or now_utc(); day = now.strftime("%Y-%m-%d"); who = {}
+        for j, k in used():
+            if k in SK.KINDS and SK.KINDS[k]["provider"] == "fal": who.setdefault(model_of(k), (k, JOBS[j]))
+        v = LK.VOICE_KINDS.get(LK.voice_pick()[0])
+        if v and v[0] == "eleven": who[EL.model_id(v[1])] = ("", "the voice")
+        got = SC.fal_prices(sorted(who)) or {}; d = _list()
+        for m, (k, job) in who.items():
+            p = got.get(m) or {}; new, unit = p.get("unit_price"), str(p.get("unit") or "")
+            if isinstance(new, bool) or not isinstance(new, (int, float)) or new <= 0: continue
+            typed = float(SK.KINDS[k]["bound"]) if k else EL.usd_1k(m); e = d.get(m)
+            if not e or float(e.get("typed") or 0) != typed: d[m] = {"base": new, "unit": unit, "typed": typed, "x": 1.0, "on": day}; continue
+            r, x = new / float(e["base"]), float(e.get("x") or 1.0)
+            if unit != e.get("unit") or not 1 / ODD <= r <= ODD:
+                if e.get("odd") != [new, unit]: e["odd"] = [new, unit]; _tell_odd(m, job)
+                continue
+            if abs(r / x - 1) < MOVE - 1e-9: continue
+            was = SH.est_inr("D")
+            if k: e.update(x=round(r, 4), on=day)
+            else:
+                cell = "PRICE_ELEVEN_TURBO_USD_1K" if "turbo" in m else "PRICE_ELEVEN_V4_USD_1K"; to = f"{typed * r:.4g}"
+                set_setting(cell, to); d[m] = {"base": new, "unit": unit, "typed": float(to), "x": 1.0, "on": day}
+            set_setting("MAKER_PRICES", json.dumps(d)); moved.append(m); _tell_price(m, job, r / x, was, SH.est_inr("D"), day)
+        if d != _list(): set_setting("MAKER_PRICES", json.dumps(d))
+    except Exception as x: log(f"makers: fal's price list was not read ({scrub(x)[:100]}) - the prices stay as they are", "WARN")
+    return moved
+
+def _tell_price(m, job, r, was, now_, day):
+    from whatifs import notify as NT
+    pct = f"{abs(r - 1) * 100:.0f}% {'more' if r > 1 else 'less'}"
+    NT.send("scout_price", f"The seller of {job} of your Shorts now asks {pct}. The month's plan counts with it from today: a Short costs about Rs {now_:.0f} instead of Rs {was:.0f}. "
+            "The month's money limit stays as it is. Nothing for you to do.", [("OK", "OK")], tier="week", default="the plan uses the new price", expires_h=24 * 6, dedupe_key=f"price|{m}|{day}")
+
+def _tell_odd(m, job):
+    from whatifs import notify as NT
+    log(f"makers: the price list's figure for {m} cannot be compared with the one before - not followed", "WARN")
+    NT.send("scout_price", f"The seller of {job} of your Shorts changed how it lists the price ({m}), so the new price could not be read. The plan keeps the old price. "
+            "Open Claude, paste this message and ask it to read the seller's price page and to mend the price.", [("OK", "OK")], tier="week", default="the plan keeps the old price", expires_h=24 * 6, dedupe_key=f"price|{m}|odd")
 
 
 # ------------------------------------------------------------------ the buy
