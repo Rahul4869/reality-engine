@@ -1,7 +1,7 @@
 """THE MONEY SCREEN (his item 1014, 22 Dec 2026: "pipeline and dashboard figures should also be real and updated"): allin.month_parts / month_lines /
 month_sum are the ONE place that says his Rs 20,000 a month, part by part, each with what is spent, the most it may be and the time it was read.
 No figure of a real account is in this file; every row is planted. Fake mode, no keys."""
-import datetime as dt, json, re
+import datetime as dt, json, re, sys
 import pytest
 from whatifs import core, governor as G, notify as NT, push as PU, allin as AI, machine_time as MT
 
@@ -15,15 +15,19 @@ BEFORE = (("PAUSED", "TRUE"), ("BUDGET_FLOOR_INR", "6375"), ("BUDGET_CEILING_INR
 @pytest.fixture
 def his(monkeypatch):
     from whatifs.org import finance as FIN
-    box = {"now": T("2026-12-22 05:00"), "credit": 0.0}
-    for mod in (G, PU, NT): monkeypatch.setattr(mod, "now_utc", lambda: box["now"])
+    box = {"now": T("2026-12-22 05:00"), "credit": 0.0}; real = core.now_utc
+    def clock(): return box["now"]
+    def turn(old, new):                                # every loaded module's clock, so no test here hangs on the hour it is run at
+        for n, m in list(sys.modules.items()):
+            if (n == "whatifs" or n.startswith("whatifs.")) and getattr(m, "now_utc", None) is old: m.now_utc = new
+    turn(real, clock)
     monkeypatch.setattr(G, "breakout_fund_inr", lambda: 0.0); monkeypatch.setattr(G, "last_month_revenue", lambda: 0.0)
     for k in ("wide_cover", "google_cover"): monkeypatch.setattr(FIN, k, lambda now=None: 0.0)
     monkeypatch.setattr(FIN, "cover", lambda now=None: box["credit"])
     core.store().replace("Settings", [{"key": k, "value": v, "note": ""} for k, v in BEFORE]); core._settings_cache = None
     core.store().replace("Cost_Log", []); MT._VIS.clear()
-    yield box
-    MT._VIS.clear()
+    try: yield box
+    finally: MT._VIS.clear(); turn(clock, real)
 
 def _spent(box, inr, credit=0.0):
     core.store().append("Cost_Log", [{"ts": box["now"].strftime("%Y-%m-%dT%H:%M:%SZ"), "provider": "fal", "item": "clip", "role": "clip", "inr": inr}]); box["credit"] = credit
@@ -149,7 +153,6 @@ def _page(snap_money, tmp_path, name, monkeypatch, setting):
     ("2027-01-05 06:00", True, ("13,250", "250", "6,500", "20,000", "Google AI Ultra"), ("13,500", "Waits for your tap"))])
 def test_the_money_tab_and_the_home_tile_show_every_part_and_the_total(his, monkeypatch, setting, tmp_path, when, tap, has, never):
     his["now"] = T(when)
-    for m in ("dash", "core"): monkeypatch.setattr(__import__("whatifs." + m, fromlist=[m]), "now_utc", lambda: his["now"])
     if tap: _tap()
     else: AI.card()
     _spent(his, 2262); _counted(his, 17.0); snap, page = _page(None, tmp_path, "ms" + when[:7] + str(tap), monkeypatch, setting)
@@ -256,7 +259,7 @@ def test_the_roles_rule_row_says_20000_with_ultra_inside_and_the_live_row_moves_
 
 def test_the_one_time_move_writes_the_plan_and_decembers_bill_once_and_no_money_cell(his, monkeypatch):
     from whatifs import manage as MG
-    monkeypatch.setattr(MG, "now_utc", lambda: his["now"]); cells = lambda: {r["key"]: r["value"] for r in core.store().rows("Settings")}
+    cells = lambda: {r["key"]: r["value"] for r in core.store().rows("Settings")}
     before = cells(); caps = (G.cap_inr(), G.cells_most_inr(), AI.cells(True), AI.cells(False), dict(AI.OVERRIDES))
     assert MG.money_screen_move(core.store()) == ["OWN_PLANS_INR", "GITHUB_BILL"]; after = cells()
     assert {k for k in after if after[k] != before.get(k)} == {"OWN_PLANS_INR", "GITHUB_BILL", "MONEY_SCREEN_DONE"} and after["OWN_PLANS_INR"] == "2027-01=6500"
