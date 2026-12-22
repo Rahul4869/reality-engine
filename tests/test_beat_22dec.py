@@ -227,7 +227,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
             assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
             if isinstance(r, Exception): raise r
             return r
-        if " ".join(SC["beats"][0]["picture"].split()) not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
+        if f'show: "{" ".join(SC["beats"][0]["picture"].split())}"' not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
         n["eye"] += 1; return eye(n["eye"])
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(M, "ask_vision", vision)
     monkeypatch.setattr("whatifs.looks.clip", lambda img, mo, out, *a, **k: ev.append(("clip", os.path.basename(out))))
@@ -378,9 +378,14 @@ def test_the_kept_shorts_row_carries_the_line_too_and_no_gate_door_or_judge_read
     for f in ("contract.py", "publicdoor.py", "filmjudge.py", "release.py", "topicgate.py", "stillsproof.py"): assert "beat_sheet" not in open(os.path.join(root, f), encoding="utf-8").read(), f
     assert "import beat" not in open(CON.__file__, encoding="utf-8").read()                                                        # no check of any gate asks the sheet
 
-def test_what_the_proofs_were_given_for_has_not_moved():
+def test_nothing_of_the_beat_sheet_moves_what_the_paid_proofs_were_given_for(setting):
+    """A changed version() voids a paid proof. The values themselves belong to the jobs that own them (they are printed in DUET/REPORT_BEAT.md): this sheet can move none."""
     from whatifs import filmjudge as FJ, stillsproof as SPF, topicgate as TPG
-    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "6531934f93dd", "fd6dc0647683")      # printed on main before this build: a changed hash would void a paid proof
+    said = []
+    for on, by, aim in (("TRUE", "3.6", "10"), ("FALSE", "3", "8")):
+        setting("SHORT_BEAT_ON", on); setting("SHORT_HOOK_BY_S", by); setting("SHORT_HOOK_WORDS_AIM", aim); said.append((FJ.version(), SPF.version(), TPG.version()))
+    assert said[0] == said[1] and all(said[0])
+    for m in (FJ, SPF, TPG): assert "import beat" not in open(m.__file__, encoding="utf-8").read(), m.__name__
 
 def _led(ep): return [r for r in core.store().rows("Feature_Ledger") if r["episode_id"] == ep and r["stage"] == BEAT.STAGE]
 
