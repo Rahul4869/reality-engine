@@ -202,8 +202,8 @@ def test_9_the_kit_is_filed_hashed_from_the_command_and_the_pre_flight_says_when
     monkeypatch.setattr(sys, "argv", ["cli", "look_kit", f"{big}|mahadev|frame,light,glitter", f"{good}|skit|light, caption"]); cli.main()
     printed = capsys.readouterr().out; cell = json.loads(core.S("LOOK_REFS"))
     assert [e["name"] for e in cell] == ["mahadev", "skit"] and [e["keys"] for e in cell] == [["frame", "light", "glitter"], ["light", "caption"]], cell
-    assert all(e["grid"] == [4, 3] and e["made"] and e["file"] in printed and e["sha"] in printed for e in cell), (cell, printed)
-    assert "http" not in printed and "drive.google" not in printed                                  # names, ids and hashes - never a link
+    assert all(e["grid"] == [4, 3] and e["made"] and e["file"] not in printed and e["sha"] in printed for e in cell), (cell, printed)
+    assert "http" not in printed and "drive.google" not in printed                                  # names and hashes - never a Drive id (G2, 22 Dec 2026: the run's log is public), never a link
     for i, e in enumerate(cell):                                                                    # the filed file IS the hashed one: a JPEG, at most 1280 on its long side
         p = PUB.drive_download(e["file"], str(tmp_path / f"back{i}.jpg")); im = Image.open(p)
         assert REL.sha(p) == e["sha"] and im.format == "JPEG" and max(im.size) <= 1280, (e, im.format, im.size)

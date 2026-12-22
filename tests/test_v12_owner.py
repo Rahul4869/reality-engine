@@ -61,6 +61,7 @@ T0 = dt.datetime(2026, 11, 20, 5, 0, tzinfo=dt.timezone.utc)
 
 def test_the_second_inform_is_not_swallowed(monkeypatch, setting):
     """R17 (4): an inform row has no button and no expiry, so its key kept it OPEN for ever and the next week's digest reached no screen."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): one matter is one row across weeks now, its words the newest (CARDS 5, tests/test_asks_22dec.py); this pins a row a day
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(NT, "now_utc", lambda: T0)
     a = NT.send("comments_digest", "Weekly comments digest: 12 questions")
     assert NT.send("comments_digest", "Weekly comments digest, sent twice") == a                               # twice on one India day = one row
@@ -80,7 +81,7 @@ def test_needs_you_is_one_list(monkeypatch, setting):
     monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append((subj, html)) or True)
     unk = NT.send("zz_never_registered", "A message of a kind nobody registered")                               # no button: still never silent
     hold = NT.send("contract_hold", "Video held: the final check failed", episode="EP1")
-    card = NT.send("bakeoff", "Pick the clip model", [("Pick A", "PICK A"), ("Pick B", "PICK B")], default="A is used", expires_h=48)
+    card = NT.send("budget", "Pick the clip model", [("Pick A", "PICK A"), ("Pick B", "PICK B")], default="A is used", expires_h=48)
     NT.send("budget_pct", "Budget: 80% of the cap"); NT.send("strategy", "Strategy moved one lever")
     NT.send("voice_pick", "Voice samples are in your e-mail", [("Noted", "NOTED")], default="voice A is used", expires_h=72)      # a card that asks nothing
     assert _ids(NT.needs()) == {unk, hold, card}
@@ -357,6 +358,7 @@ def test_every_row_of_the_table(site, monkeypatch, setting):
     """PART 2, ONE ROAD (item 149: e-mail is only the copy): with the switch on, each mail site of the table, driven by the smallest call that reaches
     it, leaves ONE mail (the copy, his storage) AND one Owner_Actions row of its kind with the mail's words - or, where the table says copy, one mail
     and no new row. A site put back to PUB.email leaves no row; `screens` forced False in notify.mail leaves none either."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this pins one mail a site; what the pipeline decides itself sends none now - the next test drives the same table with the rule on
     from whatifs import publish as PUB
     n, place, kind, subject, how, key, want, drive = site
     setting("TWO_SCREENS_ON", "TRUE"); box = []
@@ -381,6 +383,19 @@ def test_every_row_of_the_table(site, monkeypatch, setting):
         if f == "buttons": assert json.loads(mine[0]["buttons"]) == v, (place, mine[0]["buttons"])
         elif f not in ("level", "others"): assert mine[0][f] == v, (place, f, mine[0][f])
     if "text" in want: assert subject.strip() not in mine[0]["text"], (place, mine[0]["text"])      # rows 32, 38: the mail's words (a script, an unreleased premise) never reach a screen
+
+
+@pytest.mark.parametrize("site", ROAD, ids=[f"row{r[0]}" for r in ROAD])
+def test_every_row_of_the_table_with_the_one_rule_on(site, monkeypatch, setting):
+    """G2 (22 Dec 2026): the same table as it ships (CARDS_RULE_ON): the row always stands; a mail of its own goes only where the pipeline does not decide the matter itself."""
+    from whatifs import publish as PUB
+    n, place, kind, subject, how, key, want, drive = site
+    setting("TWO_SCREENS_ON", "TRUE"); assert core.S("CARDS_RULE_ON", bool); box = []
+    monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append(str(subj)) or True)
+    before = _ids(core.store().rows("Owner_Actions")); drive(monkeypatch, setting)
+    new = [r for r in core.store().rows("Owner_Actions") if r["id"] not in before and r["kind"] == kind]; mails = [m for m in box if m.startswith(subject)]
+    assert new or how == "copy", place
+    assert len(mails) == (0 if new and NT.own(new[-1]) else 1), (place, kind, new and NT.reason(new[-1]), box)      # "copy": the card beside the mail says whose matter it is
 
 # ------------------------------------------------------------------ step 2b: THE MAIL SCAN and THE CARD SCAN (the build refuses what the run time would only repair)
 MAIL_FILES = ("whatifs/notify.py", "whatifs/digests.py", "whatifs/publish.py")      # the copy of the morning message and of a row, and the definition
