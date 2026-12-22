@@ -40,7 +40,7 @@ def _price(k):
 
 def _reserve(now): return core.S("MONTH_RESERVE_INR", float) * (31 - now.day + 1) / 31
 
-def _room_for(per, owed, now, kept=1, full=1108.0): return per * owed + kept * full * core.S("BUDGET_SAFETY_MARGIN", float) + _reserve(now)      # the room that leaves `per` rupees for each Short owed
+def _room_for(per, owed, now, kept=0, full=1108.0): return per * owed + kept * full * core.S("BUDGET_SAFETY_MARGIN", float) + _reserve(now)      # the room that leaves `per` rupees for each Short owed
 
 
 # ------------------------------------------------------------------ the share itself
@@ -122,13 +122,14 @@ def test_other_forms_keep_the_cell(month):
 
 
 # ------------------------------------------------------------------ the long videos' kept money
-def test_long_door_shut_keeps_one_long_not_four(month):
-    month.at("2027-01-01 12:00"); assert G.episodes_left_this_month() >= 4 and G.long_kept() == 1
-    assert G.split()["long_left"] == 1 and G.month_fit(4, 23)["long_left"] == 1
+def test_long_door_shut_keeps_nothing_and_an_open_one_all_four(month):
+    """TROUBLES 9 (the desk's brief of 22 Dec 2026, over P1_RULING's one kept long video): money is kept only while a long video can really start."""
+    month.at("2027-01-01 12:00"); assert G.episodes_left_this_month() >= 4 and G.long_kept() == 0
+    assert G.split()["long_left"] == 0 and G.month_fit(4, 23)["long_left"] == 0
     month.mp.setattr(PD, "JUDGED_KINDS", ("short", "long")); assert G.long_kept() == 4 == G.split()["long_left"]
     month.mp.delattr(PD, "JUDGED_KINDS"); assert G.long_kept() == 4                                 # without pull request 44 nothing stops a long video: its money is kept as before
     room = G.production_room_inr(); full = G.full_episode_inr()
-    for kinds, n in ((("short",), 1), (("short", "long"), 4)):
+    for kinds, n in ((("short",), 0), (("short", "long"), 4)):
         month.mp.setattr(PD, "JUDGED_KINDS", kinds, raising=False); ok, why = SH._budget_ok(100)
         assert f"for {n} long slot(s)" in why and ok == (room - 100 >= n * full), why
 
@@ -140,7 +141,16 @@ def test_long_kept_leaves_the_doctor_lane_and_the_calendar(month):
     assert "episodes_left_this_month" in inspect.getsource(FIN) and "long_kept" not in inspect.getsource(FIN)
 
 
+def test_an_open_door_keeps_only_the_long_videos_the_money_can_still_start(month):
+    """TROUBLES 9: what the month can no longer pay is no reason to keep a Short from its money."""
+    month.at("2027-01-01 12:00"); month.mp.setattr(PD, "JUDGED_KINDS", ("short", "long")); one = G.min_episode_cost_inr() * core.S("BUDGET_SAFETY_MARGIN", float)
+    for room, n in ((one * 9, 4), (one * 2.5, 2), (one - 1, 0), (-50, 0)):
+        month.room(room); assert G.long_kept() == n == G.split()["long_left"] and f"kept for {n} long slot(s)" in SH._budget_ok(1)[1], (room, n, G.long_kept())
+    month.room(one - 1); assert G.month_fit(4, 0)["long_left"] == 4, "a plan for other counts is asked what they cost, never what is left"
+
+
 def test_long_money_released_in_the_last_5_days(month):
+    month.setting("LONG_SHUT_MONTH", "2027-01"); month.mp.setattr(PD, "JUDGED_KINDS", ("short", "long"))
     month.at("2027-01-26 12:00"); assert G.long_kept() == 1
     month.at("2027-01-27 12:00"); assert G.episodes_left_this_month() == 1 and G.long_kept() == 0
 
@@ -180,8 +190,7 @@ def test_untapped_january_refuses_the_last_shorts_and_says_so_once(month):
     ks, why = _walk(month, "2027-01", JAN_DAYS)
     assert 14 <= len(ks) < 23 and set(ks) == {3} and why, (ks, why)                                  # the opening moves in every one; the last wait
     G.split_tell(); said = month.told("split"); assert len(said) == 2, said
-    left = 23 - len(ks); assert said[1] == ("Shorts wait: the rest of this month's money is kept for one long video until 27 January. It then pays 3 more Shorts with a moving opening; "
-                                            f"{left} are carried to February."), (said, len(ks))         # said on the 25th - and true at the month's end
+    left = 23 - len(ks); assert said[1] == f"Shorts wait: this month's money no longer pays a moving opening. {left} are carried to February.", (said, len(ks))         # and true at the month's end
     assert not month.told(MU.OWED_KIND) and all("Add Rs" not in t for t in said)                       # no card asks for money
     rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "split"]; assert all(json.loads(r["buttons"] or "[]") in ([], [["OK", "OK"]]) for r in rows), rows
 
@@ -224,7 +233,7 @@ def test_credit_ahead_capped_by_google_lines(month):
     now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(4) + 1, 23, now)); base = G.motion_share(); assert base["ahead_inr"] == 0.0
     with G.assume((), None): gs, gl = G.google_parts()
     _credit(month, 900000); month.fresh(); sh = G.motion_share(count=23)                        # (at the push's own count this much money would raise January to 27: P1 B)
-    assert sh["ahead_inr"] == pytest.approx(23 * gs + gl) and sh["free_inr"] == pytest.approx(base["free_inr"] + sh["ahead_inr"])      # never more than the lines Google bills
+    assert sh["ahead_inr"] == pytest.approx(23 * gs) and sh["free_inr"] == pytest.approx(base["free_inr"] + sh["ahead_inr"])      # never more than the lines Google bills
     _credit(month, 1000); month.fresh(); assert G.motion_share()["ahead_inr"] == pytest.approx(1000)
 
 
@@ -248,17 +257,21 @@ def test_jan_is_not_decided_on_decembers_last_rupees(month):
     assert PU.jan_decide(month.now) is None and PU.jan_decision() is None
 
 
-def test_a_wait_the_split_makes_is_said_too(month):
-    """G2 (22 Dec 2026), the 70-day test life before his tap: the share's door was open ("pays 4") while the split let no Short start from 9 to 24 February - 15 days, not one word."""
+def test_the_split_and_the_share_give_one_answer(month):
+    """TROUBLES 9: the 70-day test life before his tap - the share said "pays 4" while the split let no Short start from 9 to 24 February for a long video nobody could make."""
     month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-09 12:00"); month.made(12); month.room(1690)
-    sh, sp = G.share_now(), G.split(); assert sh["door"] and sh["pays"] >= sh["owed"] > 0 and not sp["fits"] and sp["made"] >= sp["fit"]      # the two readings of one month
-    assert not SH.cadence(core.now_utc())[0]; G.split_tell(); G.split_tell()
-    assert month.told("split") == ["Shorts wait: the rest of this month's money is kept for one long video until 24 February. It then pays 4 more Shorts with a moving opening."]
+    sh, sp = G.share_now(), G.split(); assert sh["door"] and sh["pays"] >= sh["owed"] > 0 and sp["fits"] and sp["fit"] == 16, (sh, sp)
+    G.split_tell(); assert month.told("split") == []                                                 # nothing waits: nothing is said
+    for room in (1100, 700, 380, 200, 0, -40):
+        month.room(room); month.fresh(); sh, sp = G.share_now(), G.split(); assert sp["fit"] == sp["made"] + sh["pays"] and sp["fits"] == (sh["pays"] >= sh["owed"]), (room, sh, sp)
 
 
-def test_shorts_spread_far_apart_are_said_and_a_near_one_is_not(month):
-    """One more fits: the cadence makes it at the end of the days left (312 hours apart in the life) - said. A Short due in a day or two is no wait."""
-    month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-08 12:00"); month.made(12); month.room(1950); month.at("2027-02-16 12:00")
+def test_shorts_spread_far_apart_are_said_with_his_tap_and_without(month):
+    """One more fits: the cadence makes it at the end of the days left (312 hours apart in the life) - said, his Rs 20,000 set or not (TROUBLES 9: with it set he was told nothing)."""
+    from whatifs import allin as AI
+    month.setting("SHORTS_PER_MONTH", "16"); month.setting("SHORTS_PER_WEEK", "4"); month.at("2027-02-08 12:00"); month.made(12); month.room(500); month.at("2027-02-16 12:00")
     sp = G.split(); assert sp["fit"] == 13 and "hours apart" in SH.cadence(core.now_utc())[1], (sp, SH.cadence(core.now_utc()))
-    G.split_tell(); assert len(month.told("split")) == 1 and month.told("split")[0].startswith("Shorts wait: ")
+    for tap in (False, True):
+        core.store().d["Owner_Actions"] = []; month.mp.setattr(AI, "done", lambda: tap); G.split_tell(); G.split_tell()
+        (t,) = month.told("split"); assert "pays about 13 of its 16 Shorts" in t and "carried to March" in t and ("Rs 20,000" in t) is (not tap), t
     core.store().d["Owner_Actions"] = []; month.room(90000); month.fresh(); G.split_tell(); assert month.told("split") == [], month.told("split")

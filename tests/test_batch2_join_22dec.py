@@ -54,11 +54,11 @@ def test_a_limit_he_typed_is_left_and_a_move_that_fails_never_stops_the_short(mo
 
 
 # ------------------------------------------------------------------ the month's money: the moving opening's share reads batch 1's own list of the kinds a judge can pass
-def test_the_months_money_is_kept_for_one_long_video_not_four(monkeypatch):
+def test_the_months_money_is_kept_for_long_videos_only_while_one_can_start(monkeypatch):
     from whatifs import governor as G, publicdoor as DOOR
     monkeypatch.setattr(DOOR, "LEGACY", False); now = dt.datetime(2027, 1, 1, 12, 0, tzinfo=dt.timezone.utc)      # January 2027: five Saturdays, four long videos at most
-    assert DOOR.JUDGED_KINDS == ("short",) and G.long_kept(now, 4) == 1                                # the list as batch 1 ships it, nothing put in its place
-    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long")); assert G.long_kept(now, 4) == 4      # 4: the month's long videos still to come, as each caller counts them (left out, the real day of the test would count them)
+    assert DOOR.JUDGED_KINDS == ("short",) and G.long_kept(now, 4) == 0                                # the list as batch 1 ships it, nothing put in its place
+    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long")); monkeypatch.setattr(G, "production_room_inr", lambda: 13000.0); assert G.long_kept(now, 4) == 4      # 4: the month's long videos still to come, as each caller counts them (left out, the real day of the test would count them)
 
 
 # ------------------------------------------------------------------ job 54's stand-in picture (a faulty picture shows its passed neighbour, seen closer) meets the opening's count

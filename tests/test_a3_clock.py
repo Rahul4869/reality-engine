@@ -53,7 +53,7 @@ def test_budget_ok_asks_the_governor_for_the_run_s_own_day(monkeypatch):
     assert seen == [day] and ok and "kept for 3 long slot(s)" in why, (seen, why)
     SH._budget_ok(50.0); assert seen[1:] == [None], seen                         # no day given: the governor's own clock, as before
     monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short",)); monkeypatch.setattr(DOOR, "LEGACY", False)
-    assert "kept for 1 long slot(s)" in SH._budget_ok(50.0, day)[1] and seen[2:] == [day], seen              # P1: no long video may start: one is kept, and the day asked is still the run's own
+    assert "kept for 0 long slot(s)" in SH._budget_ok(50.0, day)[1] and seen[2:] == [day], seen              # TROUBLES 9: no long video may start: nothing is kept, and the day asked is still the run's own
 
 
 def test_the_count_of_long_slots_follows_the_day_given(monkeypatch, setting):
@@ -61,8 +61,8 @@ def test_the_count_of_long_slots_follows_the_day_given(monkeypatch, setting):
     nov, late = dt.datetime(2026, 11, 2, 12, 0, tzinfo=UTC), dt.datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
     assert "kept for 4 long slot(s)" in SH._budget_ok(50.0, nov)[1], SH._budget_ok(50.0, nov)      # Saturdays 7, 14, 21, 28 Nov are still to come
     assert "kept for 1 long slot(s)" in SH._budget_ok(50.0, late)[1], SH._budget_ok(50.0, late)    # none left in December after the 26th: the governor answers at least 1
-    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short",)); monkeypatch.setattr(DOOR, "LEGACY", False)      # P1: no long video may start - one is kept, and none in the month's last days (LONG_RELEASE_DAYS), both by the day given
-    assert "kept for 1 long slot(s)" in SH._budget_ok(50.0, nov)[1] and "kept for 0 long slot(s)" in SH._budget_ok(50.0, late)[1], (SH._budget_ok(50.0, nov), SH._budget_ok(50.0, late))
+    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short",)); monkeypatch.setattr(DOOR, "LEGACY", False)      # TROUBLES 9: no long video may start - nothing is kept
+    assert "kept for 0 long slot(s)" in SH._budget_ok(50.0, nov)[1] and "kept for 0 long slot(s)" in SH._budget_ok(50.0, late)[1], (SH._budget_ok(50.0, nov), SH._budget_ok(50.0, late))
 
 
 def test_a_short_run_given_its_own_day_asks_the_money_door_on_that_day(setting, monkeypatch):

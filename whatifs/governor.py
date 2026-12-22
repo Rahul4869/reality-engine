@@ -448,19 +448,20 @@ def _long_shut():
         return "long" not in getattr(PD, "JUDGED_KINDS", ("long",)) and not PD.LEGACY
     except Exception as e: log(f"the long videos' door was not read ({str(e)[:100]}) - their money is kept as before", "WARN"); return False
 
-def long_kept(now=None, left=None):
-    """P1 (P1_RULING section 3, breaks 5 a-c): how many long videos the month's money sums keep money for. `left` = those still to come as the reader
-    counts them (None: the publishing days left, at most the month's count less those made) - and while no long video may start (_long_shut), at most
-    LONG_KEPT_SHUT of them, 0 in the month's last LONG_RELEASE_DAYS days. A door opened inside a month (LONG_SHUT_MONTH holds it) raises nothing
-    before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed."""
+def long_kept(now=None, left=None, paid=True):
+    """P1 (P1_RULING section 3) | TROUBLES 9 (the desk's brief of 22 Dec 2026): how many long videos the month's money sums keep money for - only those that can
+    really START this month, else it is the Shorts'. `left` = those still to come as the reader counts them (None: the publishing days left, at most the month's
+    count less those made). While no long video may start (_long_shut): 0. A door opened inside a month (LONG_SHUT_MONTH holds it) keeps LONG_KEPT_SHUT, less what
+    was made since, 0 in its last LONG_RELEASE_DAYS days. Never more than the room left can start (can_start_episode's own price); `paid` False = a plan for other
+    counts (month_fit) asks what they cost, not what is left. The publishing calendar itself (episodes_left_this_month) is not changed."""
     now = now or now_utc()
+    if _long_shut(): return 0
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
-    shut = _long_shut()
-    if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
-    import calendar
-    days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
-    return min(left, keep)
+    if str(S("LONG_SHUT_MONTH") or "").strip() == now.strftime("%Y-%m"):
+        import calendar
+        days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
+        left = min(left, 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - long_videos_this_month(now)))
+    return min(left, max(0, int(production_room_inr() // max(1.0, min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float))))) if paid and left > 0 else left
 
 def long_shut_note(now=None):
     """P1: the tick writes the month in which long videos were last shut (LONG_SHUT_MONTH), once a month; a read never writes."""
@@ -486,7 +487,7 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
     long = full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
-    long_left = long_kept(now, max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now))))
+    long_left = long_kept(now, max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now))), paid=False)
     short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     need = long_left * long + short_left * one + reserve + float(extra_inr or 0.0); room = production_room_inr()
@@ -942,7 +943,7 @@ def motion_share(now=None, count=None):
             if price(n) <= most + 1e-6: k = n; break
     open_ = floor <= door + 1e-6
     return {"clips": k, "owed": owed, "made": made, "kept": kept, "room_inr": room, "ahead_inr": ahead, "free_inr": free, "floor_inr": floor, "clips_inr": price(k), "door": open_,
-            "pays": min(owed, max(0, int((room + ahead - (0.0 if _long_shut() else long_)) // floor))) if floor > 0 else owed}
+            "pays": min(owed, max(0, int((room + ahead - long_) // floor))) if floor > 0 else owed}
 
 def share_now(now=None):
     """P1 (P1_RULING break 1): the share, FIXED ONCE A SHORT - one reading a month and made count in this process (a Short's own pictures lower the
@@ -984,39 +985,24 @@ def open_splits(clips):
     five pictures need two cuts more. 0 with the switch off (costguard.short_shots: the estimate may only err upward)."""
     return 2 + max(0, open_pics(clips) - 3) if S("SHORT_MOTION_ON", bool) else 0
 
-SPLIT_WAIT_H = 72      # a wait for the next Short that is worth a line to him: over three days
-
-def _split_waits(now):
-    """G2: does the month's split hold the next Short back for days? As many as it pays are made, or the cadence spreads the ones left SPLIT_WAIT_H or more apart."""
-    from whatifs import shorts2 as SH
-    sp = split(now) if S("SPLIT_ON", bool) else {"fits": True}
-    if sp["fits"]: return False
-    m = re.search(r"made (\d+) hours apart", SH.cadence(now)[1])
-    return sp["made"] >= sp["fit"] or bool(m and int(m.group(1)) >= SPLIT_WAIT_H)
-
 def opening_tell(now=None):
     """P1 (P1_RULING 1.6 and section 5 A): two plain lines, each at most once a month, none asks for money - (1) the month's money no longer pays a
-    moving opening: the Shorts not made wait for the next month; (2) his Rs 20,000 tap is not made and the money as it stands pays fewer Shorts than
-    the month still owes. Returns the row's id, '' when nothing is said."""
+    moving opening: the Shorts not made wait for the next month; (2) the money as it stands pays fewer Shorts than the month still owes (and, while his
+    Rs 20,000 tap is not made, that too). TROUBLES 9: split() counts with this same share, so a month never waits for a reason nobody tells him.
+    Returns the row's id, '' when nothing is said."""
     from whatifs import notify as NT, allin as AI, makeup as MU
     import calendar
-    now = now or now_utc(); sh = share_now(now); mk = now.strftime("%Y-%m"); last = calendar.monthrange(now.year, now.month)[1]
+    now = now or now_utc(); sh = share_now(now); mk = now.strftime("%Y-%m")
     if sh is None or sh["owed"] <= 0: return ""
-    if sh["door"] and sh["kept"] and sh["pays"] > 0 and _long_shut() and _split_waits(now): sh = dict(sh, door=False)      # G2 (22 Dec 2026): the split lets none start though the share's door is open - the same wait, said in the same words
     if sh["door"] and sh["pays"] >= sh["owed"]: return ""
     nxt = calendar.month_name[now.month % 12 + 1]; here = calendar.month_name[now.month]
     if not sh["door"]:
-        key = f"split|{mk}|opening"; n = max(sh["owed"], MU.month_count(mk, now) - sh["made"]); later = sh["pays"] if sh["kept"] and _long_shut() else 0; n -= later
-        gone = f"{n} {'is' if n == 1 else 'are'} carried to {nxt}."
-        text = f"Shorts wait: this month's money no longer pays a moving opening. {gone}"
-        if later > 0:                                             # the shut long video's money comes to the Shorts in the month's last days: said as it will be
-            text = (f"Shorts wait: the rest of this month's money is kept for one long video until {last - S('LONG_RELEASE_DAYS', int) + 1} {here}. It then pays {later} more "
-                    f"Short{'s' if later != 1 else ''} with a moving opening" + (f"; {gone}" if n > 0 else "."))
-    elif not AI.done():
+        key = f"split|{mk}|opening"; n = max(sh["owed"], MU.month_count(mk, now) - sh["made"])
+        text = f"Shorts wait: this month's money no longer pays a moving opening. {n} {'is' if n == 1 else 'are'} carried to {nxt}."
+    else:
         key = f"split|{mk}|tap"
         text = (f"{here}'s money as it stands (Rs {limit_inr():,.0f}) pays about {sh['made'] + sh['pays']} of its {sh['made'] + sh['owed']} Shorts with a moving opening; the rest are "
-                f"carried to {nxt}. Your Rs 20,000 for the month is not set yet.")
-    else: return ""
+                f"carried to {nxt}." + ("" if AI.done() else " Your Rs 20,000 for the month is not set yet."))
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
     return NT.send("split", text, [("OK", "OK")], tier="week", default="ok", expires_h=left_h, dedupe_key=key)
@@ -1178,6 +1164,7 @@ def split(now=None):
     try: br = yields(now).get("bridge")
     except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
     if short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
+    elif sh: fit = max(made, plan) if sh["pays"] >= sh["owed"] else min(plan, made + sh["pays"])      # TROUBLES 9: the share decides, so the split counts what it counts (opening_tell says the same figure) - before: the split saw none where the share saw four
     else: fit = made + min(max(0, plan - made), more)                            # money really SPENT past the whole reserve and past the plan's own gap: as on head (the money stop, his tap)
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
