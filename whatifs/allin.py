@@ -95,8 +95,8 @@ def _ai_part(now):
     from whatifs import governor as G
     from whatifs.org import finance as FI
     own, everything, google = G.own_spend_inr(now), G.month_spend(), FI.google_cover(now); claude = everything - own - google
-    paid = [f"{who} paid Rs {x:,.0f}" for who, x in (("the Claude credit", claude), ("Google's credit", google)) if x >= 0.5]
-    note = f"Everything cost Rs {everything:,.0f}: Rs {own:,.0f} was your money, " + " and ".join(paid) + "." if paid else "All of it your money." if everything >= 0.5 else "Nothing spent yet."
+    paid = [f"{who} paid another Rs {x:,.0f}" for who, x in (("the Claude credit", claude), ("Google's credit", google)) if x >= 0.5]
+    note = "This is your own money; " + " and ".join(paid) + "." if paid else "All of it your money." if everything >= 0.5 else "Nothing spent yet."
     return {"id": "ai", "label": "AI and services", "spent": int(round(own)), "most": int(round(G.cap_inr())), "note": note + " From the pipeline's own list of costs."}
 
 def _github_part(now, mk):
@@ -192,6 +192,13 @@ def limit(mk, ov):
     return top if ov is None else min(ov, top)
 
 
+def fresh():
+    """MONEY SCREEN: the card that still waits says today's words and figures (it was written once, on the day it was sent). Returns how many changed."""
+    if done(): return 0
+    st = store(); old = [r for r in st.rows("Owner_Actions") if r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") and str(r.get("text") or "") != card_text()]
+    for r in old: st.update("Owner_Actions", "id", r["id"], {"text": card_text()})
+    return len(old)
+
 def card(now=None):
     """Once, from the daily learning job: the one card with the one tap. Never sent when the cells already say it; an open card closes by
     itself once they do. Returns the card's id, or ''."""
@@ -205,10 +212,7 @@ def card(now=None):
         return ""
     if done():
         follow(now); return ""
-    if str(S("BUDGET_ALL_CARD_AT") or "").strip():
-        for r in st.rows("Owner_Actions"):                # MONEY SCREEN: the card that still waits says today's words and figures (it was written once, on the day it was sent)
-            if r.get("kind") == KIND and r.get("status") in ("OPEN", "QUEUED") and str(r.get("text") or "") != card_text(): st.update("Owner_Actions", "id", r["id"], {"text": card_text()})
-        return ""
+    if str(S("BUDGET_ALL_CARD_AT") or "").strip(): return ""
     aid = NT.send("budget_all", card_text(), [BUTTON], tier="now", default="nothing changes: the present caps stay", dedupe_key="budget_all|20000")
     set_setting("BUDGET_ALL_CARD_AT", iso(now))
     return aid

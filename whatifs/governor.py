@@ -317,7 +317,7 @@ def _guard_alert():
     if str(S("BUDGET_GUARD_ALERTED") or "") == mk: return
     try:
         from whatifs import notify as NT
-        NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():,.0f} of Rs {cap_inr():,.0f} for AI and services spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
+        NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():.0f} of Rs {cap_inr():.0f} for AI and services spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
                 "are paused; scheduled long episodes keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
     except Exception: pass
     set_setting("BUDGET_GUARD_ALERTED", mk)
