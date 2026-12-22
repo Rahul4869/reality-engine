@@ -108,7 +108,7 @@ class World:
     def google_models(self):
         g = lambda n, tail: J(("gemini", n) + tuple(tail))
         rows = [g("3.1", ["pro", "preview"]), g("3.8", ["flash"]), g("3.1", ["flash", "lite"]), g("3.0", ["flash"]), g("3.1", ["flash", "tts"]), g("3.1", ["flash", "image"]), g("nano-banana", ["3"]), g("omni", ["1.2", "flash"])]
-        return [{"name": "models/" + n, "displayName": n, "inputTokenLimit": 1048576, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent", "countTokens"]} for n in rows if n not in self.retired]
+        return [{"name": "models/" + n, "displayName": n, "inputTokenLimit": 1048576, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent", "countTokens"]} for n in rows + ([g("3.2", ["pro", "preview"])] if self.f("successor") else []) if n not in self.retired]
 
     # --- faults: self.faults[name] = value while it holds (tools/livesim.py turns them on and off by day)
     def f(self, name, default=None): return self.faults.get(name, default)
@@ -389,7 +389,7 @@ class World:
 
     # --- GitHub
     def github(self, t, job, m, p, q, h, b, hint):
-        if self.f("github401"): return js({"message": "Bad credentials", "documentation_url": "https://docs.github.com/rest"}, 401)
+        if self.f("github401") and "merge" in str(dict(h)).lower(): return js({"message": "Bad credentials", "documentation_url": "https://docs.github.com/rest"}, 401)
         g = re.match(r"/repos/[^/]+/[^/]+(/.*)?$", p); r = (g.group(1) or "") if g else None
         if p == "/rate_limit": return js({"resources": {"core": {"limit": 5000, "remaining": 4990, "reset": int(t) + 3000}}, "rate": {"limit": 5000, "remaining": 4990}})
         if r is None: return None
@@ -563,7 +563,10 @@ class World:
             ids = [x for x in (q.get("id") or q.get("forHandle") or "UCother").split(",") if x]; return js({"items": [{"id": i if i.startswith("UC") else "UC" + i.strip("@"), "snippet": {"title": i, "publishedAt": "2020-01-01T00:00:00Z"}, "statistics": {"viewCount": "90000000", "subscriberCount": str(int(1e5 + 2e6 * h01(i))), "videoCount": "200", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UU" + i[2:]}}} for i in ids]})
         if p.endswith("/playlistItems"):
             if m == "POST": return js({"id": "pi1"})
-            ids = [k for k, v in self.videos.items()][::-1] if q.get("playlistId") == "UUours" else [hashlib.md5(f"{q.get('playlistId')}{i}{int(t // 604800)}".encode()).hexdigest()[:11] for i in range(12)]
+            if q.get("playlistId") == "UUours":                              # our own uploads, newest first, each with its own title and time (invented titles once hid a film from the run that looked for it)
+                own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items()][::-1]
+                return js({"items": [{"id": k, "snippet": {"title": n, "publishedAt": d, "resourceId": {"videoId": k}}, "contentDetails": {"videoId": k, "videoPublishedAt": d}} for k, n, d in own[:int(q.get("maxResults") or 5)]], "pageInfo": {"totalResults": len(own)}})
+            ids = [hashlib.md5(f"{q.get('playlistId')}{i}{int(t // 604800)}".encode()).hexdigest()[:11] for i in range(12)]
             return js({"items": [{"id": i, "snippet": {"title": f"What if {i[:4]}?", "publishedAt": dt.datetime.fromtimestamp(t - 86400 * (n + 1), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "resourceId": {"videoId": i}}, "contentDetails": {"videoId": i, "videoPublishedAt": dt.datetime.fromtimestamp(t - 86400 * (n + 1), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}} for n, i in enumerate(ids[:int(q.get("maxResults") or 5)])], "pageInfo": {"totalResults": len(ids)}})
         if p.endswith("/playlists"):
             if m == "POST": n = json.loads(b)["snippet"]["title"]; self.playlists[n] = f"PL{len(self.playlists)}"; return js({"id": self.playlists[n]})
