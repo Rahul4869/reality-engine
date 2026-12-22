@@ -907,6 +907,11 @@ def approved(sid, kept_ok=False):
     store().update("Specials", "id", sid, upd)
     out = short(sid) or {}
     if out.get("refused"): return f"{sid} is not posted: {out['refused']}"
+    if out.get("held") and not out.get("yt_id"):                       # K2 (S3): the door's own answer, never "the upload did not go through"
+        from whatifs import publicdoor as DOOR
+        word = DOOR.verdict(sid)[0]
+        if word == "fail": return f"{sid} is not posted: {DOOR.NOT_PASSED}"
+        return f"{sid} is approved and waits for the film judge; it is posted by itself when the judge passes it" if word == "void" else f"{sid} is not posted: {out['held']}"
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
 def settle(now=None):

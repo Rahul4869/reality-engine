@@ -462,6 +462,21 @@ def _lose(film_id, kind, now):
         st.update("Episodes", "episode_id", film_id, {"status": "SKIPPED", "notes": note, "updated": iso(now)})
 
 
+NOT_PASSED = "the film judge did not pass it, so a new Short is made in its place this month if the money holds"
+
+def _not_passed(sid, now):
+    """K2 (S3): the judge said no to a Short that waits - its card closes at once in plain words, it no longer counts as made, and its place is owed
+    (one it held in an ended month is carried: makeup.lost_late). Never raises: the verdict is on record already, and the door holds the film."""
+    from whatifs import notify as NT, makeup as MU
+    st = store()
+    try:
+        row = next((r for r in st.rows("Specials") if str(r.get("id") or "") == sid), {})
+        st.update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
+        MU.lost_late(row, now)
+        NT.close_key(f"special|{sid}", NOT_PASSED)
+    except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
+
+
 def sweep(now=None, paused=False):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -483,6 +498,7 @@ def sweep(now=None, paused=False):
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
+                if status == "fail" and kind == "short": _not_passed(fid, now)
                 out["judged"].append(fid); continue
         if _add_wait(fid, gap, now) >= most: _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:
