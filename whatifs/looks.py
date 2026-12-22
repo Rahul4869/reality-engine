@@ -10,6 +10,11 @@ FIGURE_KIND = "pic_google"                       # a shot that SHOWS the figure:
 PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the makers of a shot WITHOUT the figure
 CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # cell SHORT_CLIP_KIND (D7): the clip kinds of the sellers' table, every one a valid value
 VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
+# RFT-1 (22 Dec 2026): THE ONE TABLE of the seconds a syllable takes, by the voice of cell SHORT_VOICE_D - measured on the FIRST sentence (14 syllables by tts_gemini.syllables,
+# a comma in it, as our hooks have) of the eight takes of 18 Dec. One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
+SYLLABLE_S = {"voice_el_v4|Brian": 0.212, "voice_el_v4|Chris": 0.218, "voice_el_v4|Eric": 0.214, "voice_el_v4|George": 0.221, "voice_el_v4|Liam": 0.209, "voice_el_v4|Will": 0.226,
+              "voice_google|Fenrir": 0.201, "voice_google|Puck": 0.224}
+SYLLABLE_S_UNMEASURED = 0.246                    # any other voice: the slowest of all 56 sentences of those takes
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
 PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
@@ -75,6 +80,10 @@ def voice_pick():
     """(voice kind, voice name) of cell SHORT_VOICE_D, written '<voice kind>|<name>'."""
     k, _, n = str(S("SHORT_VOICE_D") or "").partition("|"); return k.strip(), n.strip()
 
+def syllable_s():
+    """The seconds a syllable takes on form D's voice (SYLLABLE_S), the careful value for a voice nobody measured."""
+    return SYLLABLE_S.get("|".join(voice_pick()), SYLLABLE_S_UNMEASURED)
+
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
     cell SHORT_VOICE_D names (eleven.forcing, the voice trial's own switch). Any other form, and a long video: nothing is picked, the voice job
@@ -133,7 +142,9 @@ def room(shot, tail=""):
 def picture_most(figure=True, clothes=""):
     """RFT-1 (22 Dec 2026): THE ONE NUMBER form D's writer is told (formats.short_brief) and his pictures are asked for (shortseat.picture_issues) - the room of
     the tightest picture a Short orders, its FIRST: the light words of SHORT_FIRST_LIGHT stand behind it. A later picture's spare room is for the words
-    of a second view (shortab.MORE_SHOTS) or of a mend. `clothes` = a slate row's own."""
+    of a second view (shortab.MORE_SHOTS) or of a mend. `clothes` = a slate row's own. A look the cell does not know: the least (such a Short is stopped by `ready`,
+    never by the writing of its brief)."""
+    if look() not in card()["looks"]: return SHOT_LEAST
     return max(SHOT_LEAST, room({"figure": figure, "clothes": clothes}, S("SHORT_FIRST_LIGHT")))
 
 def _fit(shot, tail=""):
