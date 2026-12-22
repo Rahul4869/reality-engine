@@ -272,3 +272,12 @@ def test_the_same_break_three_times_is_told_with_its_own_words(monkeypatch, sett
     for n in range(3): _short(f"SHT{n}", f"FAILED (the seller refused picture {n + 1}: account locked)", made=False, ago=100 - 10 * n)
     said = _said(monkeypatch); SH.cadence(NOW - H(75))
     t = [x for k, x in said if k == "slot_skipped"]; assert len(t) == 1 and "account locked" in t[0] and "Nothing for you to do" not in t[0], said
+
+
+def test_three_shorts_whose_science_could_not_be_looked_up_are_one_card_that_says_so(monkeypatch, setting):
+    """LESSONS 2's own danger: a search that gives its sources back no more stops every Short - he must be told that, not "Nothing for you to do"."""
+    setting("REPAIR_LOOP_ON", "TRUE")
+    for n in range(3): _short(f"SHT{n}", f"FAILED ({SH.NO_LOOK})", made=False, ago=100 - 10 * n)
+    said = _said(monkeypatch); monkeypatch.setattr(core, "now_utc", lambda: NOW - H(75)); SH.cadence(NOW - H(75)); SH.due(NOW)
+    t = [x for k, x in said if k in (SH.BREAKER, "slot_skipped")]
+    assert len(t) == 1 and SH.NO_LOOK[:40] in t[0] and "Nothing for you to do" not in t[0] and "Claude" in t[0], said
