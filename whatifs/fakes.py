@@ -1014,6 +1014,8 @@ FAKE_ANTHROPIC = FakeAnthropic()
 FAKE_DRIFT = {      # book row id -> its canned reply
     "V1": ("ok", "fake: the Claude API version is served"), "V3": ("ok", "fake: the search tool is served"), "V8": ("ok", "fake: the Facebook Graph version is served"),
     "V9": ("ok", "fake: the WhatsApp Graph version is served"), "K2": ("ok", "fake: every key is dated"), "K3": ("ok", "fake: the Page key is dated"),
+    **{i: ("ok", "fake: " + w) for i, w in (("V7", "YouTube's numbers are answered"), ("V11", "Drive answers"), ("V12", "Gmail sends"), ("V13", "GitHub serves our version"), ("O1", "trends are read"),      # TOOLS 2 (toolwatch.py)
+       ("O3", "the dollar is counted right"), ("E1", "the voice is on the list"), ("E2", "the sounds are on the list"), ("M1", "every maker is there"), ("M2", "fal has money"), ("D1", "the downloads answer"))},
 }
 FAKE_DRIFT_FAULTS = {}      # {book row id: "changed" | "blind"} - a test plants one; it answers instead of the probe, whatever the probe said
 

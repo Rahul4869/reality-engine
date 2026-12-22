@@ -13,9 +13,9 @@ S4_CELLS = ("TEXT_CANARY_ON", "TEXT_CANARY_MONTH_INR", "TEXT_CANARY_EVERY_DAYS",
 S6_CELLS = ("ANTH_VERSION", "ANTH_VERSION_NEXT", "ANTH_SEARCH_TOOL_NEXT", "DRIFT_KNOWN", "DRIFT_PROBE_CAP_INR")
 S7_CELLS = ("YT_QUOTA_ON", "YT_QUOTA_BUCKETS", "YT_QUOTA_COSTS", "YT_QUOTA_RESERVE", "YT_QUOTA_LEDGER", "YT_SEARCH_MAIN_UNITS", "PAID_DECLARE_ON", "YT_PAID_PLACEMENT")
 G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
-PROBE_NONE = ("G1", "G1b", "G2", "G3a", "G3b", "G4", "G5", "G6", "G7", "V2", "V4", "V5", "V6", "V7", "V11", "V12",
-              "V13", "V14", "P1", "P2", "P3", "P4", "P5", "T2", "Q1", "Q2", "Q3", "K1", "K4", "F1", "F2", "F3", "F4", "F5", "O1",
-              "O2", "O3", "R1", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
+PROBE_NONE = ("G1", "G1b", "G2", "G3a", "G3b", "G4", "G5", "G6", "G7", "V2", "V4", "V5", "V6",
+              "V14", "P1", "P2", "P3", "P4", "P5", "T2", "Q1", "Q2", "Q3", "K1", "K4", "F1", "F2", "F3", "F4", "F5",
+              "O2", "R1", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
 
 @pytest.fixture(autouse=True)
 def _drift_on(fresh_store):
@@ -68,12 +68,12 @@ def test_a_drift_card_that_cannot_be_written_keeps_its_row_due(monkeypatch):
 
 def test_every_outside_host_in_code_has_a_book_row(tmp_path):
     from whatifs import truth as T
-    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 48 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
+    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 53 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
     assert _missing() == []
     assert all(callable(r["probe"]) or hasattr(DR, r["probe"]) for r in DR.BOOK if r["probe"])
     assert all(r["kind"] in NT.KINDS for r in DR.BOOK if r["kind"] is not None) and all(r["kind"] for r in DR.BOOK if r["probe"])
-    assert len(DR.NOT_A_DEPENDENCY) == DR.NOT_A_DEPENDENCY_MAX == 21 and set(DR.NOT_A_DEPENDENCY) <= set(DR.hosts()) and not set(DR.NOT_A_DEPENDENCY) & {h for r in DR.BOOK for h in r["hosts"]}, sorted(set(DR.NOT_A_DEPENDENCY) - set(DR.hosts()))      # RUL-U3G (READERS_U3G sf F3 + tg F2): the ratchet is pinned here as UNWATCHED_MAX is - a raise or a strike is a test edit; an excused host the code no longer names is red, never swapped for a new one
-    assert sum(r["watch"] == "none" for r in DR.BOOK) <= DR.UNWATCHED_MAX == 8
+    assert len(DR.NOT_A_DEPENDENCY) == DR.NOT_A_DEPENDENCY_MAX == 20 and set(DR.NOT_A_DEPENDENCY) <= set(DR.hosts()) and not set(DR.NOT_A_DEPENDENCY) & {h for r in DR.BOOK for h in r["hosts"]}, sorted(set(DR.NOT_A_DEPENDENCY) - set(DR.hosts()))      # RUL-U3G (READERS_U3G sf F3 + tg F2): the ratchet is pinned here as UNWATCHED_MAX is - a raise or a strike is a test edit; an excused host the code no longer names is red, never swapped for a new one
+    assert sum(r["watch"] == "none" for r in DR.BOOK) <= DR.UNWATCHED_MAX == 2
     assert sorted(r["id"] for r in DR.BOOK if r["probe"] is None) == sorted(PROBE_NONE)
     assert all({r[0]: r[4] for r in DR._B}[i] in ("daily", "weekly") for i in DR.PROBES), DR.PROBES      # RULINGS_U3c 4: a probed row is a row run walks
     for r in DR.BOOK:                                                                       # a guard names code that exists
@@ -1301,8 +1301,9 @@ def test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs(monkeypatch):
     from whatifs import manage as MG, fakes as FK, preflight as PF
     monkeypatch.setattr(OR, "heavy_allowed", lambda now=None, what="job": True)
     want = {r["id"] for r in DR.BOOK if r["probe"] and r["when"] in ("daily", "weekly")}
-    assert want == {"V1", "V3", "V8", "V9", "V10", "K2", "K3", "W1", "T1"} and DR._state() == {}
-    MG.money_check(); assert set(DR._state()) == {"V10"} and DR._state()["V10"]["at"]                  # the daily job: the store's look
+    daily = {"V10", "E1", "M2"}      # TOOLS 2 (22 Dec 2026): the voice and fal's money are looked at every day
+    assert want == daily | {"V1", "V3", "V8", "V9", "K2", "K3", "W1", "T1", "V7", "V11", "V12", "V13", "O1", "O3", "E2", "M1", "D1"} and DR._state() == {}
+    MG.money_check(); assert set(DR._state()) == daily and DR._state()["V10"]["at"]                  # the daily job: the store's look
     MG.trend_scout(); st = DR._state()
     assert set(st) == want and all(st[i]["at"] and st[i]["status"] in DR.STATUSES for i in want), st    # the weekly job: every weekly row
     assert all(st[i]["status"] == "ok" for i in want), st               # the canned replies of fakes.FAKE_DRIFT; V10, W1, T1 answer offline (RULINGS_DRIFT10 3)

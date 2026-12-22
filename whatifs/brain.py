@@ -239,6 +239,7 @@ def _short_ids():
         if p.get("yt_id"): out.append((p.get("id"), p.get("yt_id"), p.get("ts"), p.get("hook", ""), p.get("premise", "")))
     return out
 
+SHORT_METRICS = "views,engagedViews,averageViewPercentage,shares,subscribersGained"      # what a Short's day is read by; the watch book asks YouTube for the same names every week (toolwatch.probe_yt_numbers)
 LATENCY_DAYS = 3        # YouTube Analytics is 48 to 72 hours late (its Data Model page, Sep 2026): a day that ended this long ago is processed, even when it shows no row
 PACIFIC_H = 8           # the API's days are Pacific days: a Short's first day starts up to this many hours before its UTC date
 
@@ -264,7 +265,7 @@ def _short_days(yt_id, t, now):
     import requests
     from whatifs.publish import gheaders
     p = {"ids": "channel==MINE", "startDate": day0.strftime("%Y-%m-%d"), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id}", "dimensions": "day", "sort": "day",
-         "metrics": "views,engagedViews,averageViewPercentage,shares,subscribersGained"}
+         "metrics": SHORT_METRICS}
     a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
     if a.get("error"): return None
     out = []
