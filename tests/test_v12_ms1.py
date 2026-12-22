@@ -306,6 +306,7 @@ def test_ms1_a_test_winner_is_not_switched_back_by_the_weekly_pick(setting, monk
 
 def test_ms1_a_ranked_winner_is_ruled_by_the_pick_again(setting, monkeypatch):
     """Once the ranking knows the winner (it has an elo) the guard lets go: the weekly pick rules and moves a better ranked model into the seat."""
+    setting("ONE_CHANGE_ON", "FALSE")      # moved by design (SAFECHANGE 2): the winner is on trial itself, and the next change waits for that (tests/test_safechange_book.py)
     rows = _seat(setting, monkeypatch, win_row=_row(WIN, 0.07, elo=1000, ci=10))
     assert ST.won_paid_test(WIN, rows) is False
     CL.review()
@@ -315,6 +316,7 @@ def test_ms1_a_ranked_winner_is_ruled_by_the_pick_again(setting, monkeypatch):
 def test_ms1_a_test_winner_is_held_at_most_56_days_or_until_stale(setting, monkeypatch):
     """F10, bounded: held through day 56 and not on day 57; not when its listed price moved (stale); not when its price is over the month's line; not when the newest hero row is
     not its own 'tested better'; a check that raises is False."""
+    setting("ONE_CHANGE_ON", "FALSE")      # moved by design (SAFECHANGE 2), as above
     rows = _seat(setting, monkeypatch, days=56)
     assert ST.TEST_HOLD_DAYS == 56 and ST.won_paid_test(WIN, rows, T0) is True
     assert ST.won_paid_test(WIN, rows, T0 + D) is False                                                       # day 57: the pick rules

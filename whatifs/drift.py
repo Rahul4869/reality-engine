@@ -794,7 +794,12 @@ def _av_price(mid):
 def answer_new(row, choice):
     """His tap on a step-16 model_new card (steward._answer, the kind's one handler, hands "USENEW <role>" / "KEEPNEW <role>" here): 'Use the new
     one' switches the role's tested candidate by switch_text (its own "Go back" card) when its price is known; 'Keep' changes nothing."""
-    c = str(choice).split(); role = c[1].lower() if len(c) > 1 else ""; cand = (_tstate().get(role) or {}).get("cand")
+    c = str(choice).split(); role = c[1].lower() if len(c) > 1 else ""
+    if role in ("eleven_v4", "eleven_turbo"):                      # SAFECHANGE 7: a newer version of the ElevenLabs voice (eleven._newer), the id on the button
+        from whatifs import eleven as EL
+        if c[0].upper() != "USENEW" or len(c) < 3 or not EL.listed(c[2]): return "the voice in use stays"
+        EL.take(role.split("_")[1], c[2], "the owner's tap on 'Use the new one'"); return "switched"
+    cand = (_tstate().get(role) or {}).get("cand")
     if c[0].upper() != "USENEW" or role not in ("gem_tts", "gem_image") or not cand: return "the current voice / picture model stays"
     if not free_price(cand, "google"): price_missing(role, cand, tier="now"); return f"the price of {cand} is not known: the current model stays"
     switch_text(role, cand, "the owner's tap on 'Use the new one'"); return "switched"

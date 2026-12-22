@@ -570,6 +570,10 @@ def close_key(key, why, prefix=False):
     return n
 
 
+def told(key):
+    """Was a card with this key ever sent, open or closed? (send itself knows only the open ones.)"""
+    return any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions"))
+
 def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False, hushed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of

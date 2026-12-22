@@ -96,6 +96,7 @@ def test_a_newer_model_that_fails_the_proof_is_never_taken_and_nothing_stops(des
 
 
 def test_at_most_one_upgrade_proof_a_month_over_both_judges(desk, monkeypatch):
+    core.set_setting("ONE_CHANGE_ON", "FALSE")      # moved by design (SAFECHANGE 2): two changes within four weeks is not this test's matter; the second waits: tests/test_safechange_book.py
     _public(5); _tested_and_waiting(desk, monkeypatch, ids=(PRO, FLASH, HELIUM, LITHIUM)); states = {r: _st(r)["state"] for r in ("gem_pro", "gem_flash")}
     assert states == {"gem_pro": "proof", "gem_flash": "proof"} and _st("gem_flash")["cand"] == LITHIUM, DR._tstate()
     for _ in range(3): desk.tick(); desk.day += H

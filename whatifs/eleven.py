@@ -18,7 +18,7 @@ import numpy as np
 from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
 SR = 24000
-TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the pinned stand-by ids (the live listing is read first: model_id)
+TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the pinned stand-by ids (what is in use: in_use)
 SFX = "elevenlabs/sound-effects/v3"
 MUSIC = "elevenlabs/music/v2.5"
 TEXT_MAX = 5000                                         # the schema's maxLength of `text`
@@ -96,12 +96,47 @@ def sound_on():
 
 # ---------------------------------------------------------------- the model, found live
 _LIVE = {}
+def in_use(kind):
+    """The endpoint the kind speaks with (cell ELEVEN_IDS; empty = the pinned one, TTS)."""
+    try: x = json.loads(S("ELEVEN_IDS") or "{}")
+    except (TypeError, ValueError): x = {}
+    return str((x if isinstance(x, dict) else {}).get(kind) or TTS[kind])
+
+def listed(mid):
+    """Does fal still offer this model? (free)"""
+    from whatifs import scout as SC
+    return (SC.fal_status([mid]) or {}).get(mid) == "active"
+
+def use(kind, mid):
+    """From now on the kind speaks with `mid`."""
+    x = {k: in_use(k) for k in TTS}; x[kind] = mid; set_setting("ELEVEN_IDS", json.dumps({k: v for k, v in x.items() if v != TTS[k]}, sort_keys=True)); _LIVE[kind] = mid
+
+def take(kind, mid, why):
+    """The kind moves to `mid`: the cell, and one line of the book (whatifs/changes.py), so the Shorts after it are read against those before."""
+    from whatifs import changes as CH
+    was = in_use(kind); use(kind, mid); CH.note(f"eleven_{kind}", was, mid, why, "switch", "", now_utc()); log(f"the ElevenLabs voice ({kind}) is {mid} now, before it was {was}: {why}", "WARN")
+
+def _newer(kind, ids):
+    """SAFECHANGE 7 (desk, 22 Dec 2026): which model speaks, of the active ones on fal's listing (newest first). A newer version never speaks by itself while the one in
+    use is there: no code can hear whether it says the numbers rightly, and its fault would be in every Short - ONE card asks for his ear, as for Google's voice
+    (drift.mechanical_only). One that fal no longer offers is followed at once."""
+    cur = in_use(kind)
+    if not ids or ids[0] == cur: return cur
+    if cur in ids or listed(cur):
+        from whatifs import notify as NT
+        key = f"drift|avnew|eleven_{kind}|{ids[0]}"
+        if not NT.told(key): NT.send("model_new", f"A newer version of the ElevenLabs voice is there: {ids[0]} (in use: {cur}). Nobody has heard it on our Shorts, and its price was not read. Nothing changes without your tap: 'Use the new one' lets it speak, "
+                "and it goes back by itself when its Shorts are refused more often.", buttons=(("Use the new one", f"USENEW eleven_{kind} {ids[0]}"), ("Keep", f"KEEPNEW eleven_{kind} {ids[0]}")), default="the voice in use stays",
+                expires_h=168, dedupe_key=key)
+        return cur
+    take(kind, ids[0], f"{cur} is no longer offered"); return ids[0]
+
 def model_id(kind=None):
-    """The endpoint of the voice model `kind` ('v4' | 'turbo'; None = his pick, cell ELEVEN_MODEL): the newest such ElevenLabs model active on fal's
-    listing (read once a process), else the pinned stand-by (TTS)."""
+    """The endpoint of the voice model `kind` ('v4' | 'turbo'; None = his pick, cell ELEVEN_MODEL): the one in use, looked for once a process on fal's
+    listing (_newer); a listing that cannot be read changes nothing."""
     f = _forced(); kind = str(kind or (f[1] if f and f[1] else "") or S("ELEVEN_MODEL") or "v4").strip().lower()
     kind = "turbo" if kind == "turbo" else "v4"
-    if FAKE: return TTS[kind]
+    if FAKE: return in_use(kind)
     if kind not in _LIVE:
         try:
             from whatifs import scout as SC
@@ -110,9 +145,9 @@ def model_id(kind=None):
             pat = re.compile(r"^elevenlabs/tts/eleven-v(\d+(?:\.\d+)?)" + ("-turbo$" if kind == "turbo" else "$"))
             c = [(float(pat.match(m["endpoint_id"]).group(1)), m["endpoint_id"]) for m in ms if pat.match(str(m.get("endpoint_id") or ""))
                  and str((m.get("metadata") or {}).get("status") or "active") == "active"]
-            _LIVE[kind] = max(c)[1] if c else TTS[kind]
+            _LIVE[kind] = _newer(kind, [i for _v, i in sorted(c, reverse=True)])
         except Exception as e:
-            log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]}) - {TTS[kind]} is used", "WARN"); _LIVE[kind] = TTS[kind]
+            log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]}) - {in_use(kind)} is used", "WARN"); _LIVE[kind] = in_use(kind)
     return _LIVE[kind]
 
 def _schema_input(mid):

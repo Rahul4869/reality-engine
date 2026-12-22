@@ -159,8 +159,9 @@ def offer(out, root=ROOT, now=None):
                                     "To undo: revert this pull request (the old lock comes back with it). To stop these offers: cell NEWEST_ON FALSE.\n\n" + "\n".join(diff[:80]), [{"path": f, "mode": "100644", "type": "blob", "content": t} for f, t in files.items()])
     except RuntimeError as e:          # its key may not change workflow files: said once a year, never tried in silence for years
         from whatifs import notify as NT
-        NT.send("platform_change", f"The newest image, Python and packages passed their test, but GitHub did not let the pipeline make the change ({core.scrub(e)[:140]}). Nothing changed, and the videos go on as they are. "
-                "The key GH_MERGE_TOKEN needs Contents, Pull requests and Workflows on \"write\".", [("OK", "OK")], tier="now", urgent=False, default="it stays as it is", expires_h=168, dedupe_key=f"newest|refused|{now:%Y}")
+        key = f"newest|refused|{now:%Y}"
+        if not NT.told(key): NT.send("platform_change", f"The newest image, Python and packages passed their test, but GitHub did not let the pipeline make the change ({core.scrub(e)[:140]}). Nothing changed, and the videos go on as they are. "
+                "The key GH_MERGE_TOKEN needs Contents, Pull requests and Workflows on \"write\".", [("OK", "OK")], tier="now", urgent=False, default="it stays as it is", expires_h=168, dedupe_key=key)
         return no(f"GitHub refused the offer: {core.scrub(e)[:120]}")
     BLD.build_ready(pr, "the newest image, Python and packages", br, note=why + " Nothing changes until you tap.")
     return {"pr": pr, "why": why}
