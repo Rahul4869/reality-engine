@@ -122,3 +122,9 @@ def test_a_year_without_a_hand(lived):
     else:
         assert not x.cell("SHORTS_PER_MONTH") and all(x.shorts(m) == 12 for m in months[2:4]) and not x.asks                                # nothing climbs, nothing is asked of a model
         assert all(x.shorts(m) <= 4 for m in months[5:13]) and "(its money pays " in x.lines["07-01"]                                   # NOT mended here, it is main's own: the open long door starves his untapped month, and his line says so
+
+
+def test_the_tired_order_stands_as_data_for_the_live_simulator():
+    from tools import livesim_years as LY
+    v = LY.LIVES["y"]["views"]; got = lambda day: [v(None, None, {"sha": f"{i:064x}"}, LY.START + day * 86400) for i in range(60)]
+    assert 20 <= sum(x >= 3000 for x in got(34.9)) <= 40 and set(got(34.9)) == {500, 4000} and set(got(35)) == {300}      # half its views come in two days: 4,000 is tested, 500 is not
