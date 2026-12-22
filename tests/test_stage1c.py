@@ -128,7 +128,7 @@ def test_3_the_outcome_changes_only_its_own_line_the_hook_and_look_stay(monkeypa
     extra = [l for l in told.splitlines() if l not in plain.splitlines()]
     assert len(extra) == 1 and extra[0].startswith("OUTCOME") and FMT.outcome_words("a twist") in extra[0], extra
     assert [l for l in told.splitlines() if l != extra[0]] == plain.splitlines()             # the hook archetype line and every other line unchanged
-    assert "HOOK ARCHETYPE (for the first sentence): you_pov" in told
+    assert "HOOK ARCHETYPE (for the first sentence): if_flip" in told      # DESK B3+ (pin moved BY DESIGN): you_pov is no kind of form D any more, its own first kind is told instead
     setting("SHORT_LOOK", "ink"); look = LK.look()
     _made_short("SWIN", "survives")
     seen = {}
