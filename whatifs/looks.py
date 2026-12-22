@@ -111,6 +111,10 @@ def _cut(text, most):
     if len(text) <= most: return text
     return text[:max(0, most) + 1].rsplit(" ", 1)[0].rstrip(" ,;:-") if most > 0 else ""
 
+def _stop(said):
+    """`said` ended as a sentence: a full stop behind it where it has none ('' stays '')."""
+    return said if not said or said.rstrip("\"')").endswith((".", "!", "?")) else said.rstrip(" ,;:-") + "."
+
 FIGURE_KEEPS = "the same face, hair and build, "      # the figure's sentence (looks.json) up to here is the man himself; what follows is his fixed clothes
 
 def figure_words(shot):
@@ -128,7 +132,7 @@ def words(shot, tail=""):
     lead = _lead(shot); tail = plain(tail)
     room = SK.TEXT_MOST - len(lead) - 1 - (len(tail) + 2 if tail else 0)
     said = _cut(plain(shot.get("picture")), max(SHOT_LEAST, room))
-    if tail and said and not said.rstrip("\"')").endswith((".", "!", "?")): said = said.rstrip(" ,;:-") + "."      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
+    if tail: said = _stop(said)      # BATCH 2 (the desk, 22 Dec): the shot's words end before the light or mend words begin
     return _cut(" ".join(x for x in (lead, said, tail) if x), SK.TEXT_MOST)
 
 MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026): the mean of the 14 measured sample_pic_google rows of the sample runs SMP50242251003 and SMP50246249182 (his Cost_Log, 18 Dec 2026: Rs 69.69 at Rs 99 a dollar, Rs 4.51 to 5.44 each); the maker's bound stays 0.06
@@ -290,6 +294,14 @@ def buyer(shot, sheet_path):
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 
+
+CLIP_BEGUN = "The movement has already begun in the first frame. The camera holds still."      # P1 part C: how every form-D clip is asked - the thing moves, never the camera (the sample clips of 18 Dec 2026 were bought so)
+
+def clip_words(shot):
+    """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - its movement already begun, the camera still, then what its picture shows (as a
+    sentence of its own) and what must not happen."""
+    from whatifs import anim as ANIM
+    return " ".join(x for x in (CLIP_BEGUN, _stop(plain((shot or {}).get("picture"))), ANIM.AVOID + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
