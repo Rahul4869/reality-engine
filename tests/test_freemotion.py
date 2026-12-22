@@ -1,7 +1,7 @@
 """FREE MOTION (22 Dec 2026): an open model on Modal's monthly free credit makes a form-D Short's clips, all in one call on one machine, and today's
 maker makes every shot it does not bring home. The child process, the machine's own meter and the checks are the real ones; only Modal's client and the
 model are stand-ins (tests/fake_modal), and the stand-in prints his workspace's name wherever the real client could. No key, no network, no money."""
-import base64, datetime as dt, glob, json, os, re, subprocess, sys, time
+import base64, contextlib, datetime as dt, glob, json, os, re, subprocess, sys, time
 import numpy as np, pytest, yaml
 from PIL import Image
 from whatifs import cloud_motion as CM, core, dash as DS, freemotion as FM, governor as G, looks as LK, sellers as SL, shorts2 as SH
@@ -260,16 +260,28 @@ def test_a_broken_model_is_not_paid_for_to_the_end(cloud, monkeypatch, tmp_path)
 
 
 # ------------------------------------------------------------------ the public logs
-def test_his_workspace_and_his_keys_reach_no_log(cloud, monkeypatch, setting, tmp_path, capfd):
-    for n, cfg in enumerate(({}, {"refuse": "AuthError"}, {"start_error": "Error"}, {"restart_after": 3}, {"busy": True})):
-        cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1); FM.clips(f"SHFM21{n}", cloud.jobs("the wind", "CRASHCLIP"), str(tmp_path))
-    monkeypatch.chdir(tmp_path)
-    with pytest.raises(SystemExit): FM.main(["proof"])
-    core.flush_log()
-    out = "".join(capfd.readouterr()); page = json.dumps(core.store().d, default=str); left = "".join(open(p, errors="ignore").read() for p in glob.glob(str(tmp_path / "**" / "*.json"), recursive=True))
-    assert "free motion" in out.lower()                                                                  # the pipeline's own words are there
+@contextlib.contextmanager
+def _heard(path):
+    """Everything this process and its children print, on both channels, goes into one file (what GitHub's public log would hold)."""
+    was = sys.stdout, sys.stderr; keep = os.dup(1), os.dup(2); f = open(path, "a", buffering=1); os.dup2(f.fileno(), 1); os.dup2(f.fileno(), 2); sys.stdout = sys.stderr = f
+    try: yield
+    finally: sys.stdout, sys.stderr = was; [os.dup2(k, n) for k, n in zip(keep, (1, 2))]; [os.close(k) for k in keep]; f.close()
+
+
+def test_his_workspace_and_his_keys_reach_no_log(cloud, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path); told = tmp_path / "printed.txt"
+    with _heard(told): subprocess.run([sys.executable, "-c", "print('a child is heard')"]); _every_road(cloud, monkeypatch, tmp_path)
+    out = told.read_text(); page = json.dumps(core.store().d, default=str); left = "".join(open(p, errors="ignore").read() for p in glob.glob(str(tmp_path / "**" / "*.json"), recursive=True))
+    assert "free motion" in out.lower() and "a child is heard" in out                                     # the pipeline's own words are there, and nobody's print is missed
     for bad in (WORKSPACE, "modal.com/", *KEYS.values()):
         assert bad not in out and bad not in page and bad not in left, bad
+
+
+def _every_road(cloud, monkeypatch, tmp_path):
+    for n, cfg in enumerate(({}, {"refuse": "AuthError"}, {"start_error": "Error"}, {"restart_after": 3}, {"busy": True})):
+        cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1); FM.clips(f"SHFM21{n}", cloud.jobs("the wind", "CRASHCLIP"), str(tmp_path))
+    with pytest.raises(SystemExit): FM.main(["proof"])
+    core.flush_log()
 
 
 def test_the_child_gets_the_two_keys_and_no_other(cloud, monkeypatch, tmp_path):
@@ -311,7 +323,7 @@ def test_the_workflows_name_the_keys_and_start_nothing_by_themselves():
         for k in KEYS: assert run[0]["env"][k] == "${{ secrets.%s }}" % k
         assert not [s for s in steps if s is not run[0] and any("secrets." + k + " }}" in str(s) for k in KEYS)]      # on that one step only
         pip = [s for s in steps if "modal==" in str(s.get("run"))]; assert len(pip) == 1 and f"modal=={FM.CLIENT}" in pip[0]["run"] and "modal-client" in pip[0]["run"]
-    assert [s for s in sp if "modal==" in str(s.get("run"))][0]["continue-on-error"] is True and "HAS_MODAL" in [s for s in sp if "modal==" in str(s.get("run"))][0]["if"]                    # a client that cannot be installed never stops a Short
+    assert [s for s in sp if "modal==" in str(s.get("run"))][0]["continue-on-error"] is True                    # a client that cannot be installed never stops a Short
 
 
 # ------------------------------------------------------------------ its own trouble

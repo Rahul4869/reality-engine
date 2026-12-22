@@ -2,8 +2,8 @@
 import time
 T0 = time.time()                    # on the machine: the moment our code starts there
 import base64, io, json, os, signal, sys, threading
-try: import modal
-except ImportError: modal = None    # the pipeline reads this file's sums; the client lives in a folder of its own (whatifs/freemotion.py `_py`)
+if __package__: modal = None        # inside the pipeline: only this file's sums are read, the client is never asked for (it lives in a folder of its own, whatifs/freemotion.py `_py`)
+else: import modal
 
 # ---- the money (modal.com/pricing, read 22 Dec 2026: USD a second, billed for the card, the cores and the memory together)
 B200, CORE, GIB = 0.002081, 0.0000131, 0.00000222
