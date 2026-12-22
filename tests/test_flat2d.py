@@ -203,7 +203,7 @@ def test_a_plate_goes_through_our_palette_and_never_carries_the_figure(tmp_path)
     with_you = K.still({"thing": "wreck", "place": "plate", "who": "you", "camera": "mid", "side": "left"}, src, 1.0, 3.0, size=(640, 360))
     alone = K.still({"thing": "wreck", "place": "plate", "who": "nobody", "camera": "mid"}, src, 1.0, 3.0, size=(640, 360))
     assert (np.abs(with_you.astype(int) - alone).max(axis=2) > 30).mean() > 0.05                            # the figure is drawn over it by code
-    assert "no people" in FL.plate_words("shipwreck", "A shipwreck stands up.") and "no text" in FL.plate_words("shipwreck", "x")
+    assert FL.plate_words("shipwreck", "a dry sea floor") == "shipwreck, a dry sea floor" and "no people" in FL.LOOK_WORDS and "no text" in FL.LOOK_WORDS
 
 
 # ------------------------------------------------------------------ the pieces of a film: a pool of processes, one file each, as long as asked
@@ -234,3 +234,16 @@ def test_the_two_machines_that_draw_install_what_the_kit_needs():
         steps = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", wf), encoding="utf-8"))["jobs"][job]["steps"]
         extra = " ".join(str((s.get("with") or {}).get("extra", "")) for s in steps if "actions/ffmpeg" in str(s.get("uses")))
         assert {"libegl1", "libgl1", "fonts-dejavu-core"} <= set(extra.split()), (wf, extra)
+
+
+@pytest.mark.parametrize("line", ["The kitchen is cold and the kitchen stays dark.", "On your street nobody moves.", "The city, the city and only the city.", "A shipwreck lies there."])
+def test_the_places_rule_is_kept_by_the_plan_even_when_every_line_names_one_place(line):
+    """Ruling 1.4 is decided before a rupee is spent: whatever the script or the Director names, no place holds over a quarter of the film, the first minute has five
+    and a chapter opens somewhere else - otherwise check flat_film would hold a paid film."""
+    from whatifs import flatfilm as FF
+    units = [{"i": i, "text": line, "start": i * 3.1, "end": (i + 1) * 3.1} for i in range(80)]; want = [{"unit": i, "scenes": [{"thing": line.split()[1].strip(",."), "where": "a dry sea floor"}] * 3} for i in range(80)]
+    for plan in (want, []):
+        shots = FL.normalise(plan, units, (25, 50)); st = [dict(p, scene=p["scene"]) for p in FL.pieces(shots, units, 248.0)]; at = [FF._place(s, shots[s["i"]]) for s in st]
+        assert max(at.count(p) for p in set(at)) <= 0.25 * len(at), {p: at.count(p) for p in set(at)}
+        assert len({p for p, s in zip(at, st) if s["t0"] < 60}) >= 5 and all(FL.shown(s["scene"], shots[s["i"]]) for s in st)
+        for c in (25, 50): j = next(k for k, s in enumerate(st) if s["i"] == c); assert at[j] != at[j - 1], (c, at[j - 1:j + 1])

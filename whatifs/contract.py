@@ -187,8 +187,28 @@ def p_verdict_line(ctx):
     if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
     return (PASS, "verdict opens with 'Here's what's true'") if re.search(r"(?i)here[\u2019']s what[\u2019']s true", _script_text(ctx)) else (FAIL, "Nana's verdict line \"Here's what's true\" is missing")
 
+FLAT_NA = "a film in the flat 2D look: every picture is drawn moving, none is bought as a clip (check flat_film measures the film)"
+def _flat(ctx):
+    from whatifs import flat2d as FL
+    return FL.is_flat(ctx.get("d") if isinstance(ctx.get("d"), dict) else {})
+
+def p_flat(ctx):
+    """C7 (ruling 1.4 to 1.8, D6): A DRAWN FILM, MEASURED ON ITS FINISHED FILE against the render's own record - the picture changes at least every 2.6 s in
+    the first minute and never stands still, five places in that minute, a new one at each chapter, none over a quarter of the film; every picture shows its
+    line's thing, its words stand clear, the eye looked at every finished picture, and the file is not too big."""
+    if not _flat(ctx): return NA, "this film is not in the flat 2D look (LONG_LOOK)"
+    from whatifs import flatfilm as FF, motion as MOT
+    rec, m = ctx.get("flat") or {}, ctx.get("master")
+    if rec.get("unseen"): return FAIL, f"{rec['unseen']} finished pictures were not looked at (no judge answered)"
+    if not m or not os.path.exists(m): return FAIL, "no finished video to measure"
+    try: fr, dur = MOT._read(m, (0.0, 1.0, 0.0, 1.0))
+    except Exception as e: return FAIL, f"the finished film could not be measured: {str(e)[:120]}"
+    ok, why = FF.report(fr, FF.READ_FPS, dur, rec, ctx.get("shots") or [], ctx.get("chapters") or (), mb=os.path.getsize(m) / 1e6)
+    return (PASS if ok else FAIL), why[:380]
+
 def p_promise_paid(ctx):
     """v11 (K158): the packaging promise is ON SCREEN early (the promise shot starts by PROMISE_BY_SEC)."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import breakout as BRK
     if not S("PROMISE_SHOT_ON", bool): return NA, "promise shot off (owner setting)"
     shots, units = ctx.get("shots") or [], ctx.get("units") or []
@@ -347,7 +367,7 @@ def p_visual_change(ctx):
             step = float(b) - float(a); bounds.append(float(a))
             if step < 1.0: fast.append(float(a))
             if clip and short: continue                            # a stretch of the Short's own footage was cut and judged as a Short
-            lim = S("VISUAL_ANIMATED_MAX_S", float) if typ in ("graphic", "reaction") else mx * (2 if clip else 1)
+            lim = S("VISUAL_ANIMATED_MAX_S", float) if typ in ("graphic", "reaction", "flat") else mx * (2 if clip else 1)
             if step > lim + 0.05 and step - lim > worst: worst, where = step - lim, f"{float(a):.0f}s ({'a playing clip' if clip else typ}, {step:.1f} s as one picture state)"
         facts = [float(u.get("start", 0) or 0) for u in units if re.search(r"\d", str(u.get("text", "")))]
         units = []                                                 # nothing is recomputed below
@@ -412,6 +432,7 @@ def p_music(ctx):
     return (PASS, f"bed under pauses at {db} dBFS") if db >= S("CONTRACT_MUSIC_MIN_DB", float) else (FAIL, f"pauses are near-silent ({db} dBFS): no music/ambience bed")
 
 def p_animation(ctx):
+    if _flat(ctx): return NA, FLAT_NA
     clips = [c for c in (ctx.get("clips") or []) if c and os.path.exists(c)]
     need = S("ANIM_MIN_SEC", float)
     if need <= 0: return NA, "no animation minimum set"
@@ -420,6 +441,7 @@ def p_animation(ctx):
     return PASS, f"{len(clips)} animated scenes, {secs:.0f} s"
 
 def p_motion(ctx):
+    if _flat(ctx): return NA, FLAT_NA
     src = ctx.get("scenes") if ctx.get("scenes") is not None else ctx.get("clips")      # v12 V2d-b: the animated SCENES (a still brought to life moves gently by design: check moving_share judges it on the film)
     clips = [c for c in (src or []) if c and os.path.exists(c)]
     if not clips: return NA, "no animated scenes"
@@ -742,6 +764,7 @@ def p_camera_path(ctx):
     """v12 V2b (the camera path, D6): on the shot list, BEFORE any picture is paid - every shot of an act carries its mark, every act opens on a picture of
     its own (episode.anchors_for: what the asset step will make), every picture whose angle code assigned is at eye level, every still and living prompt
     holds its act's place, and the acts were joined (none shorter than ACT_MIN_S beside another, no more changes of place than the allowance)."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import path as PATH, episode as EP
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}; units = ctx.get("units") or []; shots = ctx.get("shots") or []
     why = PATH.why_na(str(d.get("format") or ""), units)
@@ -775,6 +798,7 @@ def p_drawn_shown(ctx):
 def p_camera_shown(ctx):
     """v12 V2b (the camera path, D6): on what the RENDER recorded (ctx['path_states']), never the plan - every still state of an act showed a picture of
     its own act, moved one of the path's moves (never backwards, never rolled, always recorded) and travelled in its act's direction."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import path as PATH
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}
     why = PATH.why_na(str(d.get("format") or ""), ctx.get("units") or [])
@@ -811,6 +835,7 @@ def p_topic_ladder(ctx):
 def p_opening_footage(ctx):
     """v12 V2c-b2b (the opening, D6): a long video about a promoted Short opens on THAT Short's kept footage - judged on the shot list, before any
     picture is paid: the archive of its ladder row was fetched whole, the first shots carry it and nothing else, laid as the rule says."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import opening as OPEN
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}
     ok, why = OPEN.plan_report(d, ctx.get("shots") or [], ctx.get("units") or [], ctx.get("opening"))
@@ -819,6 +844,7 @@ def p_opening_footage(ctx):
 def p_one_story(ctx):
     """v12 V1c (one story, D5): the thumbnail a viewer taps is the picture this video opens on - the first picture of the Short whose footage opens it - and
     its runner-up is another look at the same scene; judged on the package and the opening at the script gate, before any picture is paid."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import story as STORY
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}
     ok, why = STORY.report(d, ctx.get("pkg"), ctx.get("opening"), ctx.get("shots"))
@@ -827,6 +853,7 @@ def p_one_story(ctx):
 def p_opening_shown(ctx):
     """v12 V2c-b2b (the opening, D6): the FINISHED film opens on its Short's footage - the opening clips are the files cut from that Short's
     archive and frames of the master match them. A video the owner approved without its footage (opening_footage waived) is not judged again."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import opening as OPEN
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}
     if OPEN.source(d)[0] == "short" and not OPEN.marked(ctx.get("shots")) and _waived(ctx.get("ep"), "opening_footage"):
@@ -905,6 +932,7 @@ def p_moving_share(ctx):
     """v12 V2d-b (the motion ladder, D6): THE SHARE OF THE FINISHED FILM THAT REALLY MOVES. Measured on the file: a half second counts where the
     renderer played a clip made by a model (its Short's footage, an animated scene, a still brought to life) AND the film's picture changes there.
     The video is held under the floor MOVING_SHARE_MIN_LONG, and when it shows less than MOVING_SEEN_MIN_PCT of the seconds of clip it paid for."""
+    if _flat(ctx): return NA, FLAT_NA
     from whatifs import motion as MOT
     if not MOT.on(): return NA, "the motion ladder is switched off (MOTION_LADDER_ON; it needs CLIP_VALUE_ON)"
     m = ctx.get("master")
@@ -1407,6 +1435,7 @@ FEATURES = [
     ("stock_share",   "final",  p_stock_share,  "real footage (NASA, Pexels) is a short anchor: STOCK_SHARE_MAX_PCT of the film at most, never the first picture, never two in a row, changed, no clip whose title names a person, every credit in the description"),
     ("viewer_floor",  "final",  p_viewer_floor, "the judged floor: two strong first-time viewers of two model families named the first minute of this film over the video the owner rejected in every look, and kept the planted ladder - a film they cannot tell from it is held (the judged floor)"),
     ("film_stranger", "final",  p_film_stranger, "a stranger who sees ONLY the first LONG_STRANGER_S seconds of the finished long video, with its sound (one call), says what it is about, understood it by LONG_GET_IT_BY_S, heard a clear voice and would keep watching at least LONG_WATCH_MIN of 10 - a miss or a call that could not look keeps the film from his silence (private, his review card); never a hold of the upload, never a repair"),
+    ("flat_film",     "final",  p_flat,         "a film in the flat 2D look, measured on its finished file: a new picture at least every 2.6 s in the first minute and none standing still, five places in that minute, a new place at each chapter and none over a quarter of the film, every line's thing shown, its words clear, every finished picture looked at, the file not too big"),
     ("look_bar",      "final",  p_look_bar,     "the look bar for a long video: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the film's own flattened picture did not; its free fix is one more render with more light, a livelier place and more changes of framing; a long video still below the bar after it is kept and waits for his tap on its own card, never more than LOOK_HOLDS_MAX_RUN in a row"),      # v12 DRAWN-b (L3): the look bar for a long video (D13)
     ("makers_line",   "final",  p_makers_line,  "the maker's line: a film that carries his line ends on it word for word after its lead-in, over the film's last picture, with the line on his record and in the description that is sent; a film without one speaks and writes none (the maker's line)"),
     ("takeaways_written", "final", p_takeaways_written, "every department run of this episode finished its six steps and wrote a valid takeaway"),
@@ -1687,7 +1716,7 @@ STAGE_WORDS = {"script": "script", "final": "finished film", "quality": "final q
 CHECK_WORDS = {"retention": "a fresh hook every few seconds and every opened question answered", "viewer_promise": "the thumbnail's promise on screen early",
                "viewer_breath": "a real pause in the voice every few seconds", "idea_evidence": "an idea backed by a video that broke out",
                "joke_density": "a punchline every few seconds", "visual_change": "a new picture every few seconds", "breakout_bar": "a high enough breakout score",
-               "moving_share": "enough of the film really moving", "stock_share": "only a little real stock footage", "look_bar": "the look of its pictures",
+               "moving_share": "enough of the film really moving", "stock_share": "only a little real stock footage", "look_bar": "the look of its pictures", "flat_film": "how its drawn pictures move and change",
                "strategy_live": "the plan reviewed on time", "black_frames": "no black frames in the picture"}      # FACE2 T1: the checks whose own description names a Settings cell
 
 def check_words(code):

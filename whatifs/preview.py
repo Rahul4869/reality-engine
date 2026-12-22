@@ -188,6 +188,9 @@ def take_approved(ep):
         try: data = _unpack(r.get("room_json"))
         except Exception as e:
             log(f"approved draft {r.get('draft_id')} unreadable ({scrub(e)[:80]}) - skipped", "WARN"); st.update("Script_Previews", "draft_id", r["draft_id"], {"status": "BROKEN"}); continue
+        from whatifs import flat2d as FL
+        if FL.on() and str((data.get("d") or {}).get("format") or "F1") not in FL.FORMATS_2D:      # C7: a courtroom draft waits - it is not used up - while long videos are drawn flat
+            log(f"approved draft {r.get('draft_id')} is a courtroom story: it waits while long videos are drawn flat", "WARN"); continue
         if not ((data.get("room") or {}).get("org_session")) and _palace_in_prompts():    # v12 B6a: written before the Palace reached the writers
             if is_pre:                                                                  # an automatic draft is written again, with the Palace
                 log(f"pre-production draft {r.get('draft_id')} was written without the Palace in its prompts - not adopted (production writes the script under D4)", "WARN")

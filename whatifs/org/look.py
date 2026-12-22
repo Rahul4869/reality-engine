@@ -147,12 +147,13 @@ def door(text, fetch=None):
     make_kit([(p, f"picture {i}", [k for k, _q, _l in RUBRIC]) for i, p in enumerate(got, 1)], grid=(1, 1))
     return DOOR_SAYS.format(n=len(got), est=S("LOOK_EST_INR", float), cap=S("LOOK_CAP_PER_FILM_INR", float), runs=S("LOOK_HOLDS_MAX_RUN", int))
 
-def kit(out):
+def kit(out, flat=False):
     """(refs, why): refs = [{name, pics, keys}] - the first LOOK_REFS_MAX sheets of the kit whose file still has its filed hash
     (never more than len(LETTERS) - 3: N, Z and C take three of the letters - CR-DRAWN-b 4); [] and the reason when none."""
     from whatifs import publish as PUB, release as REL
     d = os.path.join(out, "look"); os.makedirs(d, exist_ok=True)
-    raw = str(S("LOOK_REFS") or "").strip()
+    raw = str((S("LOOK_REFS_FLAT") if flat else S("LOOK_REFS")) or "").strip()
+    if flat and not raw: return [], NO_KIT                             # C7: a drawn film is never judged beside the sheets of another look
     if not raw:
         if FAKE: return [{"name": f"stand-in {i}", "pics": stand_ref(os.path.join(d, f"stand{i}"), f"stand-in {i}"), "keys": list(ASKED["canary"])} for i in (1, 2)], ""
         return [], NO_KIT
@@ -318,7 +319,7 @@ def held_run(kind, ep):
 def _logged(r, note):
     return dict(verdict(r), session=str(r.get("session_id") or ""), sha=str(r.get("sha") or ""), row=r, fix=str(r.get("fix") or ""), view=str(r.get("view") or ""), notes=[note])
 
-def run(brief, ep, master, out, kind, fixed="", again=False):
+def run(brief, ep, master, out, kind, fixed="", again=False, flat=False):
     """D13's `look` run (the shape of floor.run): the log first, outside any try - a pass is never asked again; the newest fail stands when it was judged
     after its fix or when no fix is given (the caller fixes, then calls again with `fixed`); LOOK_MAX_VOID void sessions are the last. Then ONE try (any
     exception = a void result): the month's cap, the kit, the film's pictures, the rejected video's, one session.
@@ -356,7 +357,7 @@ def run(brief, ep, master, out, kind, fixed="", again=False):
         spent, cap = G.month_spend_of([ROLE]), month_cap()
         if spent >= cap: res = {"status": "void", "why": f"the month's look money is spent (Rs {spent:.0f} of Rs {cap:.0f})"}
         else:
-            refs, why = kit(out)
+            refs, why = kit(out, flat) if flat else kit(out)
             if not refs: res = {"status": "void", "why": why, **({"kit": NO_KIT} if why == NO_KIT else {})}      # K2: no kit filed is told apart where it is written (a kit filed but unread stays a void)
             else:
                 d_ = os.path.join(out, "look"); os.makedirs(d_, exist_ok=True)

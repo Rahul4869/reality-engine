@@ -229,10 +229,11 @@ def rule(check, fmt=None):
 # ------------------------------------------------------------------ which format an episode gets
 def shares():
     """{format: share} of the formats that can be picked now: switched on, share above 0, and - for a format that needs the trial layer - SHOW_MODE = auto."""
-    from whatifs import show as SHOW
+    from whatifs import show as SHOW, flat2d as FL
     out = {}
     for k, f in FORMATS.items():
         if f["status"] != "on" or (f["show"] and not SHOW.leads_on()): continue
+        if FL.on() and k not in FL.FORMATS_2D: continue          # C7 (ruling 1.7): the courtroom is at 0 while long videos are drawn flat
         v = max(0, S(f["share"], int))
         if v: out[k] = v
     return out
@@ -250,9 +251,10 @@ def pick(episode, draw=None, st=None):
     a Sheet is drawn by its id."""
     if not on(): return ""
     if (draw or {}).get("salvo"): return "F1"                      # v12 V4b (step 3a): the launch pair is made in F1 - before the Deep Trial and any forced format
-    if (draw or {}).get("deep_trial"): return "F2"
+    from whatifs import flat2d as FL
+    if (draw or {}).get("deep_trial") and not FL.on(): return "F2"      # C7: no courtroom while the look is flat
     force = str(os.environ.get("WI_FORMAT") or S("FORMAT_FORCE") or "").strip().upper()          # the env var wins (a rehearsal or a sweep of one format)
-    if force in FORMATS and FORMATS[force]["status"] == "on": return force
+    if force in FORMATS and FORMATS[force]["status"] == "on" and (not FL.on() or force in FL.FORMATS_2D): return force
     sh = shares(); total = sum(sh.values())
     if not total: return "F1"
     rows = (st or store()).rows("Episodes"); hist = []

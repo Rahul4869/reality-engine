@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from whatifs.core import S, log
 
-PICTURES = ("still", "living", "kling")                    # shot types that show a made picture (a graphic is drawn numbers, stock is somebody else's footage)
+PICTURES = ("still", "living", "kling", "flat")                    # shot types that show a made picture (a graphic is drawn numbers, stock is somebody else's footage)
 SLACK = 1.25                                               # the voice is judged on the real timeline; the pauses are planned on an estimate of it
 _SMALL = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
           "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "dozen", "half", "twice", "double", "triple")

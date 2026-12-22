@@ -869,7 +869,26 @@ def critic(spine, script, ctx, episode):
     v["mean"] = round(sum(vals) / len(vals), 2)
     return v
 
+def _flat_shots(room, units, draw, episode):
+    """C7: the Director of a film in the flat 2D look: every picture of every line from the kit's closed list; code counts the pictures, keeps the places
+    changing and makes each one show its line (flat2d.normalise). No clip, no reaction cutaway, no camera effect: every picture is drawn moving."""
+    from whatifs import flat2d as FL
+    opens = FL.chapters_of(units, draw); n = FL.counts(units); size = 24; chunks = [units[i:i + size] for i in range(0, len(units), size)]; fix = str((room.get("bible") or {}).get("look") or "").partition(" | fix: ")[2]
+    dpack = {"rules": FL.rules(), "notes": TR.notes_text(room.get("director_notes", [])) + "\nEPISODE SPINE: " + _j(room.get("spine", {}), 1800) + (f"\nTHE CONTINUITY JUDGE ASKS: {fix[:1500]}" if fix else "")}
+    jobs = []
+    for ch in chunks:
+        U = "\n".join(f'{u["i"]}: (x{n[u["i"]]}) {"NEW CHAPTER: " if u["i"] in opens else ""}{u["text"]}' for u in ch)
+        jobs.append(dict(role="director", system=P.pack(P.FLAT_DIRECTOR, episode=dpack, labels={"rules": "THE CLOSED LISTS"}),
+                         prompt=f"The pictures of the flat 2D film for lines {ch[0]['i']}-{ch[-1]['i']} (use these exact line numbers as \"unit\").\nTHE LINES:\n{U}", episode=episode, fake_key="director", max_tokens=8000))
+    shots = []
+    for res in ask_many(jobs, workers=3): shots += [x for x in (res or {}).get("shots") or [] if isinstance(x, dict)]
+    out = FL.normalise(shots, units, opens); sc = [(s, c) for s in out for c in s["scenes"]]; how = [FL.shown(c, s) for s, c in sc]
+    log(f"flat 2D: {len(sc)} pictures for {len(out)} lines: {how.count('kit')} drawn by the kit, {how.count('plate')} on {len({s['plate_thing'] for s in out if s['plate_thing']})} bought back(s), {how.count('words')} with the line's own words", episode=episode)
+    return out
+
 def plan_shots(room, units, draw, plan, episode):
+    from whatifs import flat2d as FL
+    if FL.is_flat(draw): return _flat_shots(room, units, draw, episode)      # C7: this film is drawn flat (the mark it took with its plan)
     look = room["bible"].get("look", "cinematic, deep shadows, single cold key light, fine film grain")
     size = 40; chunks = [units[i:i + size] for i in range(0, len(units), size)]; n = len(chunks); peaks = RX.peak_units(units)
     jobs = []; extra = _director_extra(draw)      # v8.7: computed once per shot list

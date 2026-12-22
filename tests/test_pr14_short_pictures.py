@@ -151,7 +151,7 @@ def test_the_two_checks_are_promises_about_the_show_owned_by_the_audience_seat()
     from whatifs.org import registry as REG, rnd as RND
     stage = {f[0]: f[1] for f in CON.FEATURES}; assert (stage["short_sights"], stage["short_first"]) == ("short", "short_file")
     assert [REG.check_owner(k) for k in ("short_sights", "short_first")] == ["D13", "D13"]
-    assert RND.SHOW_CHECKS == 82 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("short_sights", "short_first"))  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
+    assert RND.SHOW_CHECKS == 83 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("short_sights", "short_first"))  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
 
 def test_the_real_production_makes_a_short_of_sights_that_passes_both_new_checks(monkeypatch, setting):
     import datetime as dt

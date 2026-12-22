@@ -121,7 +121,7 @@ def reuse_runs(shots, own):
     best = run = 0
     for i, s in enumerate(shots):
         if s.get("maker"): run = 0; continue                       # v12 V1c: his k stills are ONE held picture by design, never 'the same picture k times'
-        if i in own or s["type"] in ("stock", "graphic", "living", "kling"): run = 0 if (i in own or s["type"] != "still") else run + 1; continue
+        if i in own or s["type"] in ("stock", "graphic", "living", "kling", "flat"): run = 0 if (i in own or s["type"] != "still") else run + 1; continue
         run += 1; best = max(best, run)
     return best
 

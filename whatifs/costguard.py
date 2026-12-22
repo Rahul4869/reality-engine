@@ -337,13 +337,14 @@ def _outlier_lines():
     return [_line(OLB.LINE, "the Outlier Lab: the first minute of a few small channels' hits a day, watched at low resolution (an extra: the growth allowance pays it)",
                   n, OLB.watch_inr(), "ai_writing", "", "gemini_flash", {"text:" + OLB.LINE: n})]
 
-def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
+def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None, flat=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
     it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
-    is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
+    is in the drawn arm), False (it is not) or None (no video is named: the share's expected value). C7: flat = True (this film is drawn flat: no clip,
+    no start picture; bought backs, the longer list of pictures and the eye on every sheet), False (it is not) or None (the cell LONG_LOOK: the next film)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
@@ -395,6 +396,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
                                   {"text:" + TPG.JUDGE_ROLE: TPG.RUNS, "text:" + TPG.CLAIM_ROLE: 1}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
+    from whatifs import flat2d as FL                                     # C7: a drawn film pays for what it shows - whatever count the caller names for clips and pictures
+    flat = FL.on() if flat is None else bool(flat)
+    if flat: kling = living = living_s = 0; stills = max(0, S("FLAT_PLATES_MAX", int))
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
     if ladder: k = max(0, k - 1)                                          # the scene at second 0 is the Short's footage: paid when the Short was made
     st_n = full[2] if stills is None else int(stills); lv = min(full[3], S("LIVING_STILLS", int)) if living is None else int(living)
@@ -403,7 +407,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         ls = int(G.moving_floor(kind)["living_s"] if living_s is None else living_s); lc = ls // max(1, int(lr.get("min_s") or CL.SCENE_S)); st_n += lc
         live = _line("living_clips", "stills brought to life: seconds of a clip model of the market", ls, CL.usd_s(lr) * u, "visuals", "s", "living_clip", {"clip": lc})
     else: live = _line("living_clips", "living stills", lv, S("PRICE_LIVING_USD", float) * u, "visuals", "", "living_clip", {"clip": lv})
-    if S("CAMERA_PATH_ON", bool):                                       # v12 V2b: one picture an act beyond the budget (an act's first picture is a guarantee), at most the allowance + 1
+    if S("CAMERA_PATH_ON", bool) and not flat:                          # v12 V2b: one picture an act beyond the budget (an act's first picture is a guarantee), at most the allowance + 1
         from whatifs import path as PATH
         st_n += PATH.allowance(S("RUNTIME_MAX_SEC", float)) + 1
     L = [_line("hero_clips", "animated scenes of the hero model", CL.paid_s(CL.SCENE_S, k), hero_inr, "visuals", "s", "hero_clip", {"clip_kling": k}),
@@ -429,13 +433,14 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import floor as FLOOR                                # v12 V1c: the judged floor's session (two looks of each judge) - its estimate, not a bill
     if FLOOR.on(): L.append(_line("floor", "the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's", 1,
                                   S("VIEW_FLOOR_EST_INR", float), "ai_writing", "", None, {"watch:floor_gemini": 2, "watch:floor_claude": 2}))
-    rr_ = CL.restyle(within_line=False)                                   # v12 DRAWN-b (3.5): the restyle arm - a line ONLY while it can fire (within_line=False: the line is computed FROM this table)
+    if flat: L += FL.cost_lines()
+    rr_ = None if flat else CL.restyle(within_line=False)                                   # v12 DRAWN-b (3.5): the restyle arm - a line ONLY while it can fire (within_line=False: the line is computed FROM this table)
     if rr_ is not None: L.append(_line("restyle", "reaction cutaways restyled through the clip market's restyle row: an experiment arm", S("RESTYLE_EST_S", float),
                                        CL.usd_s(rr_) * u, "visuals", "s", "restyle_clip", None))
     if rr_ is not None: L.append(_line("restyle_identity", "the identity check of each restyled piece: one vision judgement a piece (a bound, not a bill)",      # v12 DRAWN-b (C8)
                                        int(S("RESTYLE_EST_S", float) // max(1, int(rr_.get("min_s") or 1))), S("RESTYLE_ID_EST_INR", float), "ai_writing", "", None, {"vision": None}))
     from whatifs import living as LV                                      # v12 DRAWN-b (C12): the blink and mouth pictures still to buy and their judge - lines ONLY where a picture can still be bought
-    n = LV.variant_room()
+    n = 0 if flat else LV.variant_room()
     if n > 0:
         L.append(_line("living_variants", "the talking cast: blink and mouth pictures still to buy", n, S("PRICE_GEM_IMAGE_USD", float) * u, "visuals", "",
                        "image_ref", {"image_ref": n}))
@@ -448,7 +453,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
     if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
     from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
-    if SCN.on() and S("DRAWN_SHARE_PCT", int) > 0:
+    if SCN.on() and S("DRAWN_SHARE_PCT", int) > 0 and not flat:
         share = min(100, S("DRAWN_SHARE_PCT", int))
         n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
         if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,

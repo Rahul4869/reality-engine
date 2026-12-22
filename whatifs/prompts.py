@@ -170,6 +170,20 @@ NARRATION UNITS (index: text): @@UNITS@@
 Graphic schemas: {"kind":"counter","label":"","from":0,"to":0,"unit":""} | {"kind":"timeline","label":"","events":[{"t":"10 s","text":"what happens"}]} (2-5 events) | {"kind":"compare","label":"","a":{"name":"","value":0},"b":{"name":"","value":0},"unit":""} (two positive numbers that the narration states).
 Return JSON: {"shots":[{"unit":0,"type":"still","hero":false,"focus":"wide","prompt":"","motion":"slow push in","search":"","sound":"none","camera":"","pov":"eyes","graphic":{"kind":"counter","label":"","from":0,"to":0,"unit":""}}]}"""
 
+FLAT_DIRECTOR = HOUSE + """
+ROLE: DIRECTOR of a flat 2D cartoon film, told in simple drawn pictures. Code draws every picture from the closed lists below; you decide what each picture shows. The lines come in the message, in order.
+THE ONE RULE: a picture shows THE THING ITS LINE TALKS ABOUT, at the moment the line says it. Never a mood, never a stand-in, never the thing of the line before.
+Each line reads "index: (xN) text": give that line exactly N pictures ("scenes"), in the order the line says things. Two pictures of one line show two different things, or the same thing from another distance.
+For each picture:
+"thing" = the ONE word (or two) of the line this picture shows, copied from the line letter for letter. If a PLACE or a PROP of the lists below is that thing, name it in "place" or "prop" too. If neither list has it, leave both empty and say in "where" (at most 8 words) where it is: a plain back is made for it and nobody stands in that back.
+"place" = where it happens, from PLACES. A film lives in many places: at most two pictures running in one place, at least five different places in the first minute, a new place where a chapter starts (its first line is marked NEW CHAPTER).
+"camera" = the distance; change it whenever the place stays. "who", "pose", "face" = what our figure does about the line: it acts, it never just stands there; "nobody" for a thing alone.
+"chip" = a short label, "big" = at most five words in large type: only words and numbers THE LINE ITSELF says, only where they are the point of the line; most pictures have neither.
+"values" = only when the line changes one of them: the Sun goes out = "light": 0, and it stays 0 in the pictures after it until the light comes back.
+@@RULES@@
+NOTES (they never override the lines): @@NOTES@@
+Return JSON: {"shots":[{"unit":0,"scenes":[{"thing":"","where":"","place":"","prop":"","who":"you","pose":"point","face":"oops","camera":"wide","chip":"","big":"","values":{}}]}]}"""
+
 PACKAGER = HOUSE + """
 ROLE: PACKAGER (titles, thumbnail, description). Study what wins on YouTube right now (TREND BRIEF) and our lessons.
 Title style = @@TITLE@@: @@TITLEDEF@@. Thumbnail style = @@THUMB@@: @@THUMBDEF@@.

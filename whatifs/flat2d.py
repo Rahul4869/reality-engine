@@ -9,9 +9,11 @@ CAMERAS = {"far": "the whole place, the figure small in it", "wide": "the place 
 WHO = {"you": "our figure, the viewer", "neighbour": "a neighbour alone", "two": "our figure and a neighbour", "crowd": "our figure among neighbours", "nobody": "nobody"}
 VALUES = {"light": "1 = day, 0 = no Sun", "water": "0 = dry, 1 = up to the neck; on the beach 1 = the sea at your feet, 0 = the sea gone", "weight": "0 = usual, 1 = crushed", "cold": "0 = usual, 1 = frozen"}
 FIELDS = ("thing", "where", "place", "who", "pose", "face", "prop", "camera", "side", "chip", "big", "values", "was", "at", "band")
-PIECE_MIN_S = 0.9          # no picture is shorter: under it a run of tiny lines would flash
+PIECE_MIN_S = 1.05         # no picture is shorter: under it a run of tiny lines would flash (and three changes in two seconds are too many: check visual_change)
 BIG_WORDS = 5              # large type holds at most this many words
 PALETTE = "warm coral, sun yellow, teal, violet and cream on deep indigo"
+LOOK_WORDS = f"flat vector illustration, simple bold shapes, clean edges, calm empty foreground, {PALETTE}, no people, no characters, no text, no letters"      # the words a bought back is asked for with, in place of every other look
+SHEET = 12                 # finished pictures on one sheet of the eye (ruling 1.5)
 _WEAK = {"time", "second", "light", "day", "air", "call", "test", "power", "charge", "cost", "think", "die", "drop", "watch", "ground", "outside", "wall", "floor", "everyone", "nobody", "human", "world", "water", "night", "eat", "grow",
          "burn", "message", "data", "machine", "minute", "hour", "home", "class", "people", "shock", "pole", "wave", "star", "story", "history", "minute", "heat", "cold", "wind", "noon"}      # words a line often says without meaning the thing
 _STOP = set("a an and are as at be been but by can did do does for from had has have he her here him his how i if in into is it its just like me more my no not now of off on one only or our out over she so some than that the their them then there "
@@ -39,6 +41,25 @@ def on(ep=None, fmt=None):
     return not str(ep or "").upper().startswith("SH") and (not fmt or fmt in FORMATS_2D)
 
 def is_flat(d): return bool(isinstance(d, dict) and d.get("look") == "flat2d")          # a film's own mark, set once in its plan: later stages and checks ask this, never the cell
+
+def chapters_of(units, d):
+    """The lines that open a chapter (a beat of the script), from the film's beat map: there the place is new."""
+    at = [float(b[0]) for b in (d or {}).get("beat_map") or [] if isinstance(b, (list, tuple)) and b]
+    return tuple(sorted({next((i for i, u in enumerate(units) if float(u.get("start") or 0) >= t - 0.06), len(units)) for t in at} - {0, len(units)}))
+
+def dress(d, plan, ep=None):
+    """A new film takes its look ONCE, with its plan: the mark in its draw, and no clip, no living second, the backs as its whole picture budget."""
+    if not on(ep, d.get("format")): return
+    d["look"] = "flat2d"; d["stills"] = plan["stills"] = max(0, S("FLAT_PLATES_MAX", int))
+    for x in (d, plan): x["kling"] = x["living"] = 0; x.pop("living_s", None)
+    d.pop("moving", None); log(f"this film is drawn in the flat 2D look: at most {d['stills']} bought backs, no clip", episode=ep)
+
+def cost_lines():
+    """What only a drawn film pays, as lines of the one cost model: the Director's longer list and the eye on every sheet of finished pictures."""
+    from whatifs.costguard import _line, TEXT
+    sec = S("RUNTIME_MAX_SEC", float); n = min(sec, 60) / max(1.2, S("FLAT_PIECE_SEC_FIRST", float)) + max(0.0, sec - 60) / max(1.5, S("FLAT_PIECE_SEC", float))
+    return [_line("flat_plan", "the Director's longer list: every picture of a drawn film named from the closed list", 1, S("FLAT_PLAN_EST_INR", float), "ai_writing", "", None, {t: None for t in TEXT}),
+            _line("flat_eye", f"one look at every sheet of {SHEET} finished pictures", -(-n // SHEET), S("FLAT_EYE_EST_INR", float), "ai_writing", "", None, {"vision": None})]
 
 def ready():
     """'' when this machine can draw the look, else why not in plain words. Asked before the first paid call of a film: a film is never made in the look he
@@ -73,9 +94,11 @@ def _says():
             for n, r in t.items():
                 for w in (*r["says"], n): _SAYS.setdefault(w, (kind, n))
     return _SAYS
+_NOT = {("power", "plant"), ("nuclear", "plant"), ("light", "house"), ("coffee", "table"), ("brain", "drain"), ("sea", "level"), ("fire", "station"), ("green", "house")}      # two words that name another thing than the second one alone
 def lookup(thing):
     """('place' | 'prop', name) of the kit for a thing named in words ("fishing boat" -> boat), or None: then a picture is bought for it."""
     t = _toks(thing); says = _says()
+    if len(t) > 1 and any((t[-2], x) in _NOT for x in _stems(t[-1])): return None
     for w in reversed(t):
         for x in _stems(w):
             if x in says and x != "stage": return says[x]
@@ -84,9 +107,9 @@ def lookup(thing):
 def found(line):
     """The kit's words a line says, the sure ones first: [(the word as the line says it, (kind, name))]. A weak word (light, time, ocean FLOOR) counts only
     in a line that has no sure one."""
-    out = []; says = _says()
-    for w in _toks(line):
-        if w in ("times", "fishing"): continue                            # "10 times gravity" shows no clock, a fishing boat no fish
+    out = []; says = _says(); t = _toks(line)
+    for j, w in enumerate(t):
+        if w in ("times", "fishing") or (j and any((t[j - 1], x) in _NOT for x in _stems(w))): continue                            # "10 times gravity" shows no clock, a fishing boat no fish
         hit = next((x for x in _stems(w) if x in says and x != "stage"), None)
         if hit and not any(o[1] == says[hit] for o in out): out.append((w, says[hit], hit in _WEAK))
     return [(w, k) for w, k, weak in out if not weak] or [(w, k) for w, k, _ in out]
@@ -145,7 +168,8 @@ def _next(cam, prop, seen):
 def normalise(shots, units, chapters=()):
     """The Director's list -> one shot of type `flat` a line: {unit, type, scenes, plate, prompt}. Every picture shows a word of ITS line: drawn by the kit,
     or on a bought plate (`plate` = what to buy), or the line's own words in large type. Code alone counts the pictures, changes the distance, and keeps a place
-    from running on: at most two pictures running, a new one at every chapter, none over a fifth of the film (where the line does not name it)."""
+    from running on: at most two pictures running, a new one at every chapter, five in the first minute, none over a quarter of the film - WHATEVER the lines name
+    (ruling 1.4, decided here before a rupee is spent: a line whose place is used up shows its next word, else its words in large type)."""
     K = _kit(); by = {}; most = max(0, S("FLAT_PLATES_MAX", int)); bought = []; out = []
     for s in shots or []:
         if not isinstance(s, dict): continue
@@ -153,9 +177,11 @@ def normalise(shots, units, chapters=()):
         except (TypeError, ValueError): continue
         sc = s.get("scenes"); by.setdefault(i, []).extend([x for x in sc if isinstance(x, dict)] if isinstance(sc, list) else [])
     n = counts(units); total = max(1, sum(n)); used = {}; prev = None; side = ""; run = 0; cams = []; recent = []; opens = set(int(c) for c in chapters or ()); k = 0
+    early = {}; n1 = sum(c for c, u in zip(n, units) if float(u.get("start") or 0) < 60); cap1 = max(4, -(-n1 // 4) - 1); cap = max(3, int(0.22 * total))
     for i, u in enumerate(units):
         line = str(u.get("text") or ""); got = [clean(x, line) for x in by.get(i, [])][:max(n[i], 1)]; words = found(line); plate = ""; where = ""
         if not got: got = [clean({}, line)]
+        first = float(u.get("start") or 0) < 60; tight = lambda p: first and early.get(p, 0) >= cap1; over = lambda p, new: used.get(p, 0) >= cap or tight(p) or (new and p == prev)      # may this place still be shown?
         for j, sc in enumerate(got):
             if not sc["thing"] and words: w, (kind, name) = words[min(j, len(words) - 1)]; sc["thing"] = w; sc[kind] = name
         spare = [w for w in words if w[0] not in {s["thing"] for s in got}]
@@ -164,22 +190,25 @@ def normalise(shots, units, chapters=()):
             if spare: w, (kind, name) = spare.pop(0); b.update(thing=w, camera="object" if kind == "prop" else "wide"); b["place" if kind == "place" else "prop"] = name; b.update({} if kind == "prop" else {"prop": ""}); b["_free"] = kind == "prop"
             got.append(b)
         for j, sc in enumerate(got):
-            kit = lookup(sc["thing"]) if sc["thing"] else None; new_line = j == 0
+            kit = lookup(sc["thing"]) if sc["thing"] else None; new_line = j == 0; fresh = new_line and i in opens; named = "" if not sc["thing"] or (kit and kit[0] == "prop") else kit[1] if kit else f"plate {sc['thing']}"
+            if named and over(named, fresh):
+                alt = next(((w, x) for w, x in words if w != sc["thing"] and (x[0] == "prop" or not over(x[1], fresh))), None); sc.update(place="", prop="", big="", thing=alt[0] if alt else ""); kit = alt[1] if alt else None
+                if alt: sc[kit[0]] = kit[1]; sc["camera"] = "object" if kit[0] == "prop" else "wide"
             if sc["thing"] and not kit:                                     # not in the kit: one bought back a line, at most FLAT_PLATES_MAX a film
                 if not plate and (sc["thing"] in bought or len(bought) < most): plate, where = sc["thing"], sc["where"]; bought += [plate] if plate not in bought else []
-                if plate: sc.update(thing=plate, place="plate", prop="")
+                if plate and not over(f"plate {plate}", fresh): sc.update(thing=plate, place="plate", prop="")
                 else: sc["thing"] = ""
             if not sc["thing"]:                                             # nothing to show: the line's own words, large, and the figure's face to them
-                sc["big"] = own_words(line) or "..."; sc["thing"] = _toks(sc["big"])[0] if _toks(sc["big"]) else ""; sc.update(prop="", chip="", camera="mid" if j % 2 == 0 else "close")
+                sc["big"] = own_words(line) or "..."; sc["thing"] = _toks(sc["big"])[0] if _toks(sc["big"]) else ""; sc.update(prop="", chip="", camera="mid" if k % 2 == 0 else "close")
             free = sc["place"] != "plate" and not (kit and kit[0] == "place")
             if free:
-                want = sc.pop("_free", False) and "" or sc["place"]; full = lambda p: used.get(p, 0) >= max(3, 0.2 * total); fresh = new_line and i in opens
-                stay = prev and prev != "plate" and run < 2 and not fresh and not full(prev) and (not want or want == prev) and (not new_line or want == prev)
+                want = sc.pop("_free", False) and "" or sc["place"]; full = lambda p: used.get(p, 0) >= max(3, 0.2 * total) or tight(p)
+                stay = prev and not prev.startswith("plate") and run < 2 and not fresh and not full(prev) and (not want or want == prev) and (not new_line or want == prev)
                 if stay: sc["place"] = prev
                 elif not want or (want == prev and (run >= 2 or fresh)) or full(want) or (fresh and want in recent[-3:]):
                     pool = [p for p in (*NEAR.get(sc["prop"], ()), *ROUND) if p != prev and not full(p) and not (fresh and p in recent[-3:])]; near = [p for p in pool if p in NEAR.get(sc["prop"], ()) and p not in recent[-4:]]
                     sc["place"] = min(near or pool or [p for p in ROUND if p != prev], key=lambda p: (used.get(p, 0), (near or pool or list(ROUND)).index(p)))
-            sc.pop("_free", None); here = sc["place"] if sc["place"] != "plate" else "plate"
+            sc.pop("_free", None); here = sc["place"] if sc["place"] != "plate" else f"plate {sc['thing']}"
             if sc["camera"] == "object" and not sc["prop"]: sc["camera"] = "wide"
             if here == prev and cams and sc["camera"] == cams[-1]: sc["camera"] = _next(cams[-1], sc["prop"], cams)
             if sc["camera"] == "object": sc["who"] = "nobody"
@@ -188,8 +217,8 @@ def normalise(shots, units, chapters=()):
             sc["side"] = side = sc["side"] or (side if here == prev and side else K.SIDES[(k // 2) % 2])
             last = (out[-1]["scenes"][-1] if j == 0 and out else got[j - 1] if j else None)
             if last and last["place"] == sc["place"] and any(last["values"].get(v, d) != sc["values"].get(v, d) for v, d in (("light", 1.0), ("water", 1.0 if here == "beach" else 0.0), ("weight", 0.0), ("cold", 0.0))): sc["was"] = {v: last["values"].get(v, d) for v, d in (("light", 1.0), ("water", 1.0 if here == "beach" else 0.0), ("weight", 0.0), ("cold", 0.0))}
-            run = run + 1 if here == prev else 1; prev = here; used[here] = used.get(here, 0) + 1; recent.append(here); cams.append(sc["camera"]); k += 1
-        out.append({"unit": i, "type": "flat", "scenes": [{f: s[f] for f in FIELDS if f in s and s[f] not in ("", None)} | {"values": s["values"]} for s in got], "plate": (plate + (f", {where}" if where else "")) if plate else "", "plate_thing": plate,
+            run = run + 1 if here == prev else 1; prev = here; used[here] = used.get(here, 0) + 1; early[here] = early.get(here, 0) + first; recent.append(here); cams.append(sc["camera"]); k += 1
+        out.append({"unit": i, "type": "flat", "scenes": [{f: s[f] for f in FIELDS if f in s and s[f] not in ("", None)} | {"values": s["values"]} for s in got], "plate": plate_words(plate, where) if plate else "", "plate_thing": plate,
                     "prompt": "; ".join(f"{s['thing']} ({s['place']}, {s['camera']})" for s in got)[:300]})
     return out
 
@@ -221,9 +250,9 @@ def pieces(shots, units, total):
     return out
 
 # ------------------------------------------------------------------ a bought back, and where the words stand
-def plate_words(thing, line, where=""):
-    """What is asked for a bought plate: the thing, where it is, and our look. It is only ever a back, so it holds nobody and no lettering."""
-    return f"{thing}{', ' + where if where else ''}, flat vector illustration, simple bold shapes, clean edges, calm empty foreground, {PALETTE}, no people, no characters, no text, no letters"
+def plate_words(thing, where=""):
+    """What is asked for a bought plate: the thing and where it is (LOOK_WORDS follow it: media.still's `look`). It is only ever a back, so it holds nobody and no lettering."""
+    return f"{thing}{', ' + where if where else ''}"
 def settle(sc, img):
     """Ruling 1.5, once a picture: where its large type and its label stand - the calmest of the places that are clear of every head and of the thing; where
     every one is busy the type gets a ribbon of its own. Kept in the picture (`at`, `band`), so the check judges what was drawn."""

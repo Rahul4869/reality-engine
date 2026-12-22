@@ -67,6 +67,8 @@ def fetch(d, out):
     (free), only its own file names are unpacked, an archive that names another Short is refused, every clip is measured. Returns the manifest
     {short, footage, hook, seconds, clips, track} - or {none: kind, why} when there is nothing to open on (an override, switched off) or the
     footage is missing or broken (then check opening_footage holds the video before any picture is paid). Never raises."""
+    from whatifs import flat2d as FL
+    if FL.is_flat(d): return {"none": "flat", "short": "", "why": "a drawn film shows no Short's footage (that footage is 3D)"}      # C7 (ruling 1.7)
     kind, r = source(d)
     if kind != "short": return {"none": kind, "short": "", "why": none_words(kind, r)}
     sid = str(r["id"]); fid = str(r.get("footage") or "")

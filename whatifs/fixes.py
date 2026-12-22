@@ -26,7 +26,8 @@ def auto_fix(job, chk, paid_cap_inr, recheck, rounds=2):
             paid = [p for p in probs if p["code"] in PAID_CODES]
             if paid and spent < paid_cap_inr:
                 idx = sorted({i for p in paid for i in (p.get("idx") or [])})
-                s = job.repair_assets({p["code"] for p in paid}, idx, paid_cap_inr - spent); spent += s
+                free = getattr(job, "mended", 0); s = job.repair_assets({p["code"] for p in paid}, idx, paid_cap_inr - spent); spent += s
+                if getattr(job, "mended", 0) > free: notes.append("the pictures the judge named now show the line's own words (free)"); changed = True      # C7: a drawn film's repair costs nothing
                 if s > 0: notes.append(f"re-made pictures/clips (Rs {s:.0f})"); changed = True
         except Exception as e:
             log(f"auto-fix step failed: {scrub(e)[:200]}", "WARN"); notes.append("a fix step failed: " + scrub(e)[:80])

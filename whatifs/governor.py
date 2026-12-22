@@ -504,6 +504,8 @@ def tier_saving(tier, full=TIERS[0], living_s=None, floor_s=None):
     with the motion ladder (`living_s` = the living seconds the full tier buys) a smaller tier keeps the FLOOR's living seconds and saves the rest -
     never more: a long video under the floor of moving pictures is not made."""
     u = S("USD_INR", float)
+    from whatifs import flat2d as FL                         # C7: a drawn film's backs do not follow the tier: a smaller tier saves the shorter script alone
+    if FL.on(): return S("LLM_EST_INR", float) * 0.15 * (full[1] - tier[1]) / max(1, full[1])
     from whatifs import media as MD                          # v12 V2d: a still at the price the code really pays (megapixels rounded up), as the cost lines count it
     if living_s is not None:
         from whatifs import clips as CL
@@ -600,7 +602,8 @@ def moving_floor(kind=None, runtime=None):
     floor's living seconds (costguard.lines); it never asks the month's split, so the split can ask it."""
     import math
     from whatifs import clips as CL
-    kind = kind or long_kind(); run = float(runtime or S("RUNTIME_MAX_SEC", float)); usd = living_usd_s()
+    from whatifs import flat2d as FL
+    kind = kind or long_kind(); run = float(runtime or S("RUNTIME_MAX_SEC", float)); usd = 0.0 if FL.on() else living_usd_s()      # C7: a drawn film moves in every picture - it buys no moving second (check flat_film measures it instead)
     k = max(0, S("KLING_CLIPS", int) - (1 if kind == "ladder" else 0)); own = k * CL.SCENE_S + (OPENING_EST_S if kind == "ladder" else 0)
     lo = max(0.0, S("MOVING_SHARE_MIN_LONG", float)); hi = max(lo, S("MOVING_SHARE_LONG", float))
     out = {"on": usd > 0, "kind": kind, "runtime_s": run, "own_s": own, "floor_pct": lo, "target_pct": hi, "floor_s": math.ceil(lo / 100 * run), "target_s": math.ceil(hi / 100 * run)}

@@ -14,6 +14,7 @@ from whatifs.org import runner as ORG, wraps as WR, canon as CANON          # v1
 from whatifs.org import salvo as SAL          # v12 V4b (step 3a): the launch flagship - who it is, and the salvo role of the episode in the making
 from whatifs import format_engine as FE, cta as CTA, formats as FMT
 from whatifs import sound as SD, turnmap as TM
+from whatifs import flat2d as FL, flatfilm as FF      # C7: a long video drawn in the flat 2D look (cell LONG_LOOK; a film carries its mark in its draw)
 from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 
 BLENDS = {        # v8.9 clarity: two voices at most, one dominant, only Kokoro's best-graded voices (am_onyx, graded D, and bm_george removed: they made the mix dense)
@@ -74,7 +75,7 @@ def est_cost_inr(d):
     from whatifs import costguard as CG, opening as OPEN, scenes as SCN
     kind = ("ladder" if OPEN.source(d)[0] == "short" else "long") if d.get("ladder") else G.long_kind()
     i = d.get("episode_id", "")                                  # v12 V4c (P-E): a named video's drawn line follows its arm; a draft has no id and keeps the expected value
-    return CG.total(CG.lines(kind, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on",
+    return CG.total(CG.lines(kind, flat=True if FL.is_flat(d) else None, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on",
                              drawn=(SCN.arm(i) if i else None)))
 
 def chapters(timeline, beats_at, first="Intro"):
@@ -232,7 +233,7 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
             SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
             room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
                             adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
-        FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
+        FMT.use(d.get("format") or ""); SAL.use(d); FL.dress(d, plan, ep)              # C7: the film takes its look once, with its format | v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
         if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
         free_script(room["script"]["script"], d, room, ep, "after the room, before any repair, the doctor or the hook lab")      # T10 (job 26): a fail pays nothing more
         from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
@@ -347,7 +348,7 @@ def _vo_of(S_, out):
 def _assets_state(files):
     b = os.path.basename
     return {"img": {str(i): b(p) for i, p in files["img"].items()}, "clips": {str(i): b(p) for i, p in files["clips"].items()}, "anchors": files["anchors"],
-            "urls": {str(i): u for i, u in (files.get("urls") or {}).items() if u}, "opening": files.get("opening") or {}, "stock": {str(i): r for i, r in (files.get("stock") or {}).items()}}      # v8.9.1: picture URLs survive a resume (no paid re-make just to get a URL)
+            "urls": {str(i): u for i, u in (files.get("urls") or {}).items() if u}, "opening": files.get("opening") or {}, "stock": {str(i): r for i, r in (files.get("stock") or {}).items()}, **({"flat": files["flat"]} if files.get("flat") else {})}      # v8.9.1: picture URLs survive a resume (no paid re-make just to get a URL)
 
 def _load_assets(out):
     """Pictures and clips restored from a checkpoint (paths re-based to this machine)."""
@@ -356,7 +357,7 @@ def _load_assets(out):
     a = json.load(open(p))
     return {"img": {int(i): os.path.join(out, n) for i, n in a["img"].items() if os.path.exists(os.path.join(out, n))},
             "clips": {int(i): os.path.join(out, n) for i, n in a["clips"].items() if os.path.exists(os.path.join(out, n))}, "anchors": a.get("anchors", []),
-            "urls": {int(i): u for i, u in (a.get("urls") or {}).items() if u}, "opening": a.get("opening") or {}, "stock": {int(i): r for i, r in (a.get("stock") or {}).items()}}
+            "urls": {int(i): u for i, u in (a.get("urls") or {}).items() if u}, "opening": a.get("opening") or {}, "stock": {int(i): r for i, r in (a.get("stock") or {}).items()}, **({"flat": a["flat"]} if a.get("flat") else {})}
 
 def anchor_shots(shots, budget, max_run=None, opening=(), firsts=()):
     """Which shots get a NEW picture. Kling and living clips always do; then the Director's hero shots (consequences, new places, peaks); then the rest of the
@@ -474,7 +475,7 @@ class Job:
     def own(self): return set(self.files["img"]) | set(self.files["clips"])
     def qc_ctx(self):
         return {"master": self.master, "duration": self.vo.duration, "fps": self.fps, "wav": self.vo.wav_path, "srt": self.srt, "timeline": self.tl, "units": self.units,
-                "shots": self.shots, "own": self.own(), "delivered": self.files.get("delivered", {}), "kling_min": S("KLING_MIN_CLIPS", int),
+                "shots": self.shots, "own": self.own(), "delivered": self.files.get("delivered", {}), "kling_min": 0 if FL.is_flat(getattr(self, "d", None)) else S("KLING_MIN_CLIPS", int),
                 "missing_images": [i for i in self.files.get("anchors", []) if i not in self.files["img"]], "episode": self.ep,
                 "show_plan": (getattr(self, "d", None) or {}).get("show_plan") if getattr(self, "show_overlay", None) is not None else None,
                 "teacups": getattr(getattr(self, "show_overlay", None), "cups", None), "atmosphere": getattr(self, "atmosphere", None)}
@@ -491,6 +492,7 @@ class Job:
     def rerender_times(self, times, only=None):
         """Re-render only the segments around the given seconds (a black or frozen stretch) with a different crop and grade, then re-stitch.
         v12 DRAWN: only = a set of (i, k) - exactly those states (the drawn scenes' audit); None = every state near the seconds, as before."""
+        if FL.is_flat(getattr(self, "d", None)): FF.again(self, times); return self.rebuild_video()      # C7: a drawn picture is drawn again as itself, never another picture in its place
         self.fixn += 1; fps = self.fps; hit = [m for m in self.segmeta if any(m["f0"] / fps - 1.0 <= t <= (m["f0"] + m["nf"]) / fps + 1.0 for t in times)
                                                and (only is None or (m["i"], m["k"]) in only)]
         RN.set_overlay(self.overlay)
@@ -510,6 +512,9 @@ class Job:
         RN.set_overlay(None); return self.rebuild_video()
     def repair_assets(self, codes, idx, cap_inr):
         """Paid repair, capped in rupees: re-make missing pictures, failed Kling clips and the pictures a vision check flagged; then one free re-render."""
+        if FL.is_flat(getattr(self, "d", None)):                     # C7: a drawn film buys no repair: what the judge named shows the line's own words (free)
+            if FF.mend(self, idx): self.mended = getattr(self, "mended", 0) + 1; self.render_all()
+            return 0.0
         base = month_spend(); done = False; f = self.files; shots, units = self.shots, self.units
         from whatifs import anim as ANIM
         def spent(): return month_spend() - base
@@ -570,11 +575,34 @@ def _restyle_piece(ep, out, i, k, spk_, u_, t0, nf, path, ovl, fxk, f0, wav):
         if os.path.exists(tmp): os.remove(tmp)
     finally: RN.set_overlay(RN.with_fx(ovl, fxk, nf, f"{ep}{i}{k}", f0)); RN.set_cursor(f0)
 
+def _join(job, segs):
+    """The film from its finished pictures: joined on the narration's clock, its sound events, its bed and mix. One tail for both looks (C7: a drawn film's pictures come from flatfilm.draw)."""
+    files, shots, units, vo, out, ep = job.files, job.shots, job.units, job.vo, job.out, job.ep; total = vo.duration
+    RN.set_overlay(None)
+    job.video = RN.concat(segs, os.path.join(out, "video.mp4"))
+    events = []
+    for i, s in enumerate(shots):
+        if s["type"] == "kling" and not (s.get("short") and i): events.append(("boom", units[i]["start"])); events.append(("riser", units[i]["start"]))      # v12 V2c-b2b: the footage opening gets ONE hit, at second 0
+        elif units[i]["tag"] == "reveal": events.append(("whoosh", max(0, units[i]["start"] - 0.3)))
+    if job.rx and S("REACTION_FX_ON", bool): events += RX.sfx_events(job.rx)
+    if S("SOUND_IMMERSIVE_ON", bool):                                  # v8.10: sound events locked to the POV camera events (same clock, same frame)
+        from whatifs import immersion as IM
+        events += IM.camera_sound_events(shots, units)
+    job.events = events; files["events"] = events
+    job.design = SD.design(shots, units, total, getattr(job, "rhythm", None), seed=ep) if S("SOUND_DESIGN_ON", bool) else None
+    if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
+    from whatifs import clipsound as CS
+    job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
+    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
+    aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
+    return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+
 @RN.fixed
 def _render(job):
     """Segment boundaries = narration unit starts (the narration is the master clock). Long units are split into 2-3 shots (wide + detail) to keep a cut every
     ~5-7 s. v8.2: re-used pictures get their own crop (Director 'focus') and colour grade; the speaker tag and reaction effects are blended in by code; every
     segment is recorded in job.segmeta so a fix can re-render just a few of them."""
+    if FL.is_flat(getattr(job, "d", None)): return _join(job, FF.draw(job))      # C7: every picture of a drawn film is drawn by the kit
     files, shots, units, vo, out, ep = job.files, job.shots, job.units, job.vo, job.out, job.ep
     lf_ = set(getattr(job, "look_fix", None) or ())                # v12 DRAWN-b (L3): the levers of the look's free fix for THIS render (empty = as first made)
     total = vo.duration; fps = RN.fps(); bounds = [0.0] + [u["start"] for u in units[1:]] + [total]
@@ -725,24 +753,7 @@ def _render(job):
                                                 "clip": bool(drawn_ and k == 0 and i in files["clips"]),      # v12 V2d-b: what this segment really shows - the checks read the render, never the plan
                                                 "act": (pm_ or {}).get("act"), "src": src_, "move": mv_["m"] if drawn_ else "", "sign": mv_["s"] if drawn_ else 0, "fallback": not drawn_,      # v12 V2b: the camera path's record
                                                 "drawn": bool(drawn_ and dr_ and dr_["ok"])})      # v12 DRAWN: what was really drawn (the audit and drawn_shown read this, never the plan)
-    RN.set_overlay(None)
-    job.video = RN.concat(segs, os.path.join(out, "video.mp4"))
-    events = []
-    for i, s in enumerate(shots):
-        if s["type"] == "kling" and not (s.get("short") and i): events.append(("boom", units[i]["start"])); events.append(("riser", units[i]["start"]))      # v12 V2c-b2b: the footage opening gets ONE hit, at second 0
-        elif units[i]["tag"] == "reveal": events.append(("whoosh", max(0, units[i]["start"] - 0.3)))
-    if job.rx and S("REACTION_FX_ON", bool): events += RX.sfx_events(job.rx)
-    if S("SOUND_IMMERSIVE_ON", bool):                                  # v8.10: sound events locked to the POV camera events (same clock, same frame)
-        from whatifs import immersion as IM
-        events += IM.camera_sound_events(shots, units)
-    job.events = events; files["events"] = events
-    job.design = SD.design(shots, units, total, getattr(job, "rhythm", None), seed=ep) if S("SOUND_DESIGN_ON", bool) else None
-    if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
-    from whatifs import clipsound as CS
-    job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
-    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
-    aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
-    return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+    return _join(job, segs)
 
 
 
@@ -768,6 +779,7 @@ def plan_check(S_, units):
     floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
     if float((S_.get("vo") or {}).get("duration") or 0) < floor: raise RuntimeError("plan check: narration under the floor - nothing spent; will retry")
     if len(shots) != len(units): fixes.append(f"{len(shots)} shots for {len(units)} lines (extra dropped, missing lines get a still)")
+    if FL.is_flat(S_.get("d")) and len(shots) < len(units): shots += FL.normalise([], units)[len(shots):]      # C7: a missing line of a drawn film gets a drawn picture
     shots = (shots + [{"type": "still", "prompt": u["text"], "unit": i} for i, u in enumerate(units)][len(shots):])[:len(units)]
     lock = str(S("STYLE_LOCK") or "").strip()
     for i, x in enumerate(shots):
@@ -810,6 +822,9 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
     from whatifs import publicdoor as DOOR_S
     ok_j, why_j = DOOR_S.may_start("long")                                     # T12 of job 26: THE question before any paid start
     if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
+    why_f = FL.ready() if FL.on() and not fix else ""                          # C7: the drawing kit is tried BEFORE a row is written or a rupee spent - a film is never made in the old look in silence
+    if why_f:
+        log(f"the flat 2D look cannot be drawn on this machine: {why_f} - no long video is started (nothing spent)", "ERROR"); _preflight_mail(why_f); return {"ok": False, "skipped": "flat_kit", "why": why_f}
     try:                                                                       # v9.3.1 (L1): ₹0 upload check before the first paid call
         from whatifs import launch as LA
         if LA.due_check(): LA.upload_check()
@@ -885,6 +900,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         d, plan, shots = S_["d"], S_["plan"], S_["shots"]
         FMT.use(d.get("format") or ""); SAL.use(d)          # v12 V2a: a resumed plan is finished in the format it was written in ('' = written before formats)
         vo = _vo_of(S_, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
+        if FL.is_flat(d) and FL.ready(): raise RuntimeError(f"this film is planned in the flat 2D look and it cannot be drawn on this machine ({FL.ready()}) - no picture is bought; will retry")
         S_ = plan_check(S_, units); shots = S_["shots"]          # v8.9: the last free check before any picture money is spent
         from whatifs import opening as OPEN                     # v12 V2c-b2b: the Short's footage is fetched again where this job runs (free) and the marks are rebuilt from the rule
         from whatifs.org import repairs as RP                   # v12 B7 step 2: ... once more only if the plan stage has not tried it in vain
@@ -896,9 +912,9 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         from whatifs.org import inside as INS                   # v12 V2b (D13): SHOW, THEN TELL - every beat opens on a picture (a graphic or real footage that opens one becomes a still)
         S_["shots"] = shots = INS.open_acts(shots, units)
         from whatifs import path as PATH                        # v12 V2b (D6): THE MARKS COME FIRST - every shot of an act knows its act, place and direction before the scenes and the living seconds are placed
-        S_["shots"], S_["path"] = PATH.mark(shots, units, vo.duration, (S_.get("room") or {}).get("bible") or {}, ep); shots = S_["shots"]
+        if not FL.is_flat(d): S_["shots"], S_["path"] = PATH.mark(shots, units, vo.duration, (S_.get("room") or {}).get("bible") or {}, ep); shots = S_["shots"]
         from whatifs import scenes as SCN                       # v12 DRAWN (D6): the explaining moments of a video in the drawn arm get a scene of the house kit (data; one writer's call a video)
-        if SCN.on():
+        if SCN.on() and not FL.is_flat(d):                       # C7: every picture of a flat film is drawn already
             new_ = "drawn" not in d
             S_["shots"] = shots = ORG.work("D6", "drawn", ep, lambda b: SCN.place(shots, units, ep, d, vo.duration, stage in (None, "plan")), measure=SCN.m_place)
             if new_ and stage in (None, "plan") and os.path.exists(os.path.join(out, "plan.json")):      # the writer's reply survives a resume: the SAME "plan" checkpoint again, with d["drawn"] (C6: none without checkpoints)
@@ -939,10 +955,10 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         have = _load_assets(out) if stage in ("assets", "hold") else None
         try: refresh_spend()
         except Exception: pass
-        files = ORG.work("D6", "assets", ep, lambda b: _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have, footage=S_.get("opening")),
+        files = ORG.work("D6", "assets", ep, lambda b: FF.assets(shots, units, out, ep, have=have, save=lambda f_: CK.save(out, ep, "assets", {"assets.json": _assets_state(f_)})) if FL.is_flat(d) else _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have, footage=S_.get("opening")),
                          measure=lambda f_: dict(WR.m_assets(f_), **OPEN.m_cut(f_)))
         from whatifs import clipsound as CS; CS.prefetch(shots, units, files, ep)      # TOOLS S1: each bought clip's own sound, kept beside it before the checkpoint (never raises; off = nothing)
-        need_img = files["anchors"]; miss = [i for i in need_img if i not in files["img"]]
+        need_img = files["anchors"]; S_["shots"] = shots; miss = [i for i in need_img if i not in files["img"]]
         log(f"images: {len(files['img'])} for {len(shots)} shots (budget {d['stills'] + plan['living'] + plan['kling']}, Kling delivered {files['delivered']['kling']}/{plan['kling']})")
         if need_img and len(miss) / len(need_img) > 0.15:
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})        # keep what was made: the retry only makes the rest
@@ -1150,16 +1166,17 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     from whatifs.org import look as LOOK                          # v12 DRAWN-b (L3): the look bar of the long video (D13) - a later pass renders ONCE, under the levers its stored verdict was given to
     if LOOK.on(): job.look_fix = {x for x in LOOK.logged_fix(ep) if x != "grade"}
     t_r0 = time.time(); master = ORG.work("D6", "render", ep, lambda b: job.render_all(), measure=WR.m_render); RN.srt(tl, job.srt)
-    lk_ = None                                                   # v12 DRAWN-b (L3): looked at BEFORE QC - a fix re-renders the film, and every measure after this reads the file that is published
+    lk_ = None; flat_ = {"flat": True} if FL.is_flat(d) else {}      # C7: a drawn film is only ever compared with drawn reference sheets (cell LOOK_REFS_FLAT)
+                                                                 # v12 DRAWN-b (L3): looked at BEFORE QC - a fix re-renders the film, and every measure after this reads the file that is published
     if LOOK.on():
-        lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long"), measure=LOOK.m_run))
+        lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long", **flat_), measure=LOOK.m_run))
         if lk_.get("status") == "fail" and not lk_.get("fix"):
-            fx_ = [x for x in LOOK.fix_of(lk_) if x != "grade" and _look_lever_acts(x, ep)]      # a lever that cannot act is not counted as a fix; none left = the second look confirms ("none")
+            fx_ = [x for x in LOOK.fix_of(lk_) if x != "grade" and _look_lever_acts(x, ep) and not FL.is_flat(d)]      # a lever that cannot act is not counted as a fix; none left = the second look confirms ("none")
             prev_, made_ = set(getattr(job, "look_fix", None) or ()), False          # RULINGS_U2k 3 + RULINGS_U3d 8: the levers the first film was made under; did the fix render make the film?
             try:
                 if fx_:
                     job.look_fix = set(fx_); master = ORG.work("D6", "look_fix", ep, lambda b: job.render_all(), measure=WR.m_render); made_ = True; RN.srt(tl, job.srt)
-                lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long", fixed=",".join(fx_) or "none"), measure=LOOK.m_run))
+                lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long", fixed=",".join(fx_) or "none", **flat_), measure=LOOK.m_run))
             except Exception as e:
                 if made_: lk_ = {"status": "void", "why": f"its free fix ({', '.join(fx_)}) was rendered and is the film; the second look could not run ({type(e).__name__}), so nothing is held"}
                 log(f"the look fix of {ep} failed ({scrub(e)[:100]}) - " + (("the first film is rendered again under its own levers" if fx_ else "the film stays as rendered") if not made_ else "the fixed film stands, not looked at again"), "WARN", ep)
@@ -1242,7 +1259,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
             "holds": holds, "qc_info": chk.get("info") or {}, "thumb": thumb, "thumb_b": thumb_b, "thumb_ok": okt, "pkg": pkg, "chapters": chs,
             "shots": S_.get("shots"), "units": units, "opening": files.get("opening"),
             "moving": moving_, "moving_paid_s": sum(cs_.values()), "scenes": [files["clips"][i] for i in own_ if shots[i].get("type") == "kling"],
-            "states": [t_(m_) + (m_.get("type"), bool(m_.get("clip")), bool(m_.get("short"))) for m_ in sm_] if MOT.on() else None,
+            "states": [t_(m_) + (m_.get("type"), bool(m_.get("clip")), bool(m_.get("short"))) for m_ in sm_] if MOT.on() or FL.is_flat(d) else None, **({"flat": FF.record(job)} if FL.is_flat(d) else {}),
             "stock": {"spans": stock_, "records": files.get("stock") or {}, "description": desc}, "absent": getattr(job, "absent", 0),          # v11: the promise check reads the shot plan; v12 V2c-b2b: and check opening_shown the opening's record
             "chips": list(getattr(job, "chips", None) or []),                                                                            # v12 V2b: the name chips the render drew
             "path_states": [{"t0": t_(m_)[0], "t1": t_(m_)[1], "i": m_["i"], "type": m_.get("type"), "act": m_.get("act"), "src": m_.get("src"), "move": m_.get("move", ""),
@@ -1405,7 +1422,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     try:                                                          # v12 V2d: what this video really paid for pictures and clips against the lines of its estimate (one summary row in Cost_Log)
         from whatifs import opening as _OP
         _kind = ("ladder" if _OP.source(d)[0] == "short" else "long") if d.get("ladder") else "long"
-        CG.reconcile(ep, CG.lines(_kind, kling=d.get("kling"), stills=d.get("stills"), living=d.get("living"), living_s=d.get("living_s")), _kind)
+        CG.reconcile(ep, CG.lines(_kind, flat=FL.is_flat(d), kling=d.get("kling"), stills=d.get("stills"), living=d.get("living"), living_s=d.get("living_s")), _kind)
     except Exception as e: log(f"cost lines not reconciled: {scrub(e)[:120]}", "WARN", ep)
     CG.ladder_mail(ep)                                            # v9: one email if the AI-side overrun ladder was used
     try:

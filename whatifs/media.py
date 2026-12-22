@@ -202,10 +202,11 @@ def video_args(model, image_url, prompt, hero=False):
 
 RETIRED_MODELS = ("fal-ai/veo3.1", "fal-ai/kling-video/v2.1/")          # v10.1: retired or being retired on fal (Nov 2026)
 
-def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None, tail=""):      # tail: THE ONE PR F1L - words that go LAST, after the style lock (a Short's first picture)
+def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None, tail="", look=None):      # tail: THE ONE PR F1L - words that go LAST, after the style lock (a Short's first picture)
     w = w or S("STILL_W", int); h = h or S("STILL_H", int)
     from whatifs import v91 as V91
-    if V91.on("LIGHTING_DIRECTIVE_ON"):                      # v9.1: lighting + composition directive (the style lock is added after it, never cut)
+    if look is not None: prompt = prompt.rstrip(". ") + ". " + look      # C7: a flat 2D film's back - these words STAND IN PLACE OF the lighting directive, the style lock and the show's look (None = byte for byte as before)
+    elif V91.on("LIGHTING_DIRECTIVE_ON"):                    # v9.1: lighting + composition directive (the style lock is added after it, never cut)
         with V91.guard("LIGHTING_DIRECTIVE_ON"):
             from whatifs.atmosphere import with_directive
             lock_ = str(S("STYLE_LOCK") or "").strip()
@@ -222,11 +223,11 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
     watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off
-    lock = str(S("STYLE_LOCK") or "").strip()
+    lock = "" if look is not None else str(S("STYLE_LOCK") or "").strip()
     if not premium and lock and lock not in prompt: prompt = prompt.rstrip(". ") + ". " + lock      # v8.9: repair stills keep the same look
     try:                                                     # v10.2: the show's ONE look (ART_STYLE) on every picture, thumbnails included
         from whatifs.anim import style_words
-        sw = style_words()
+        sw = "" if look is not None else style_words()
         if sw and sw not in prompt: prompt = prompt.rstrip(". ") + ". " + sw
     except Exception: pass
     if str(tail or "").strip() and not premium: prompt = prompt.rstrip(". ") + ". " + str(tail).strip()      # THE ONE PR F1L: after the lock and the look, so they win for this picture
