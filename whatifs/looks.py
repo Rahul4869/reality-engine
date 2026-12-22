@@ -297,11 +297,26 @@ def buyer(shot, sheet_path):
 
 CLIP_BEGUN = "The movement has already begun in the first frame. The camera holds still."      # P1 part C: how every form-D clip is asked - the thing moves, never the camera (the sample clips of 18 Dec 2026 were bought so)
 
+MOVE_MOST = 160                                   # the most characters of a scene's move: one clause
+NOT_A_MOVE = re.compile(r"\b(?:camera\w*|zoom\w*|pan(?:s|ned|ning)?|doll(?:y|ies|ied|ying)|tracking shot|then)\b|[.!?;]\s", re.I)      # words that name the camera, or a second action
+
+def move_of(beat):
+    """CLIP WORDS (22 Dec 2026): the ONE motion the writer gave a form-D scene (its beat's "move"), as its clip is asked with it. "" = none, or one
+    that names the camera or tells more than one clause: the clip is then asked as one without a move, and nothing is held or bought for it."""
+    m = beat.get("move"); m = plain(m).rstrip(" .,;:-") if isinstance(m, str) else ""
+    return "" if len(m) > MOVE_MOST or NOT_A_MOVE.search(m) else m
+
+def shows_move(move, picture):
+    """Do these picture words hold what moves - a thing both name, or a person in both?"""
+    from whatifs.shortab import _content
+    return bool(_content(move) & _content(picture)) or bool(PERSON.search(move) and PERSON.search(picture))
+
 def clip_words(shot):
-    """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - its movement already begun, the camera still, then what its picture shows (as a
-    sentence of its own) and what must not happen."""
+    """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - what moves in it (the shot's "doing": shortab.plan) where its scene has a move, its
+    movement already begun, the camera still, then what its picture shows (each a sentence of its own) and what must not happen."""
     from whatifs import anim as ANIM
-    return " ".join(x for x in (CLIP_BEGUN, _stop(plain((shot or {}).get("picture"))), ANIM.AVOID + ".") if x)
+    s = shot or {}
+    return " ".join(x for x in (_stop(plain(s.get("doing"))), CLIP_BEGUN, _stop(plain(s.get("picture"))), ANIM.AVOID + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
