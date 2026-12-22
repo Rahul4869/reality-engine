@@ -223,7 +223,7 @@ def test_the_proving_run_asks_the_money_door_and_stops_at_its_bound(monkeypatch)
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (asked.append((est, kind)), (False, "no room"))[1])
     monkeypatch.setattr(TG, "_score", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call after the door said no")))
     row = TG.calibrate(fetch=fetch)
-    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == [(most, "extra")]
+    assert row["status"] == "void" and "money door" in json.loads(row["evidence"])["why"] and asked == [(most, "extra")]      # desk 22 Dec (A2): nothing was looked at - no fail
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "room")); monkeypatch.setattr(TG, "_score", real_score)
     fetch = _world(monkeypatch); n = []
     real = TG._ask
@@ -236,7 +236,7 @@ def test_the_proving_run_asks_the_money_door_and_stops_at_its_bound(monkeypatch)
     n.clear(); row = TG.calibrate(fetch=fetch)
     assert asked == [(90.0, "extra")] and len(n) == 2 and row["status"] == "fail" and "Rs 90" in json.loads(row["evidence"])["why"], (asked, len(n), row)
     monkeypatch.setattr(FJ, "run_bound", lambda: 0.0); n.clear(); asked.clear(); row = TG.calibrate(fetch=fetch)
-    assert n == [] and asked == [] and row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"]      # no room at all: no call is made
+    assert n == [] and asked == [] and row["status"] == "void" and "money door" in json.loads(row["evidence"])["why"]      # no room at all: no call is made
 
 
 def test_with_fewer_than_twelve_pairs_to_read_nothing_is_paid(monkeypatch):
@@ -247,7 +247,7 @@ def test_with_fewer_than_twelve_pairs_to_read_nothing_is_paid(monkeypatch):
     row = TG.calibrate(fetch=lambda ids: gone)
     assert row["status"] == "fail" and json.loads(row["evidence"])["why"] == "only 10 of 15 pairs have both titles to read"
     row = TG.calibrate(fetch=lambda ids: (_ for _ in ()).throw(RuntimeError("quota")))
-    assert row["status"] == "fail" and json.loads(row["evidence"])["why"] == "the titles could not be read"
+    assert row["status"] == "void" and json.loads(row["evidence"])["why"] == "the titles could not be read"      # desk 22 Dec (A2): nothing was looked at - an hour in which YouTube does not answer is no fail of the judge
 
 
 # ---- the bank, the pick ------------------------------------------------------------------------------------------------------------------
@@ -336,7 +336,8 @@ def test_before_it_is_proven_the_voice_step_is_as_it_was(monkeypatch):
 
 
 # ---- the door, the cost, the workflow, the spacing ---------------------------------------------------------------------------------------
-def test_the_door_asks_the_topic_gate_only_once_it_is_proven(monkeypatch):
+def test_the_topic_gate_stops_no_start_proven_or_not(monkeypatch):
+    """Desk, 22 Dec 2026 (A2): once proven and later not ready, it is advice only - before that ruling this test pinned that the door then started no Short or long video."""
     from whatifs import publicdoor as PD, notify as NT
     monkeypatch.setattr(PD, "judge_ready", lambda form=None: (True, "the film judge is calibrated"))
     monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long", "compilation", "produce"))          # C2 (22 Dec): the topic gate's part of the question - every kind asked here has its judge (tests/test_c2_long_stop.py: the kinds that have none)
@@ -345,10 +346,8 @@ def test_the_door_asks_the_topic_gate_only_once_it_is_proven(monkeypatch):
     _calib("fail"); assert PD.may_start("short")[0] and not sent                                   # checked and not proven: still not asked
     _calib("pass"); assert PD.may_start("short")[0] and PD.may_start("long")[0]
     _calib("fail")
-    ok, why = PD.may_start("short")
-    assert ok is False and why == "the topic gate's newest calibration did not pass" and PD.may_start("long")[0] is False
-    assert len(sent) == 2 and sent[0][0] == "judge_void" and "topic" in sent[0][1] and sent[0][2] == PD.VOID_KEY + "|topic"
-    _calib("pass", version="an older judge"); assert PD.may_start("short") == (False, "the topic gate changed since its last calibration")
+    assert PD.may_start("short")[0] and PD.may_start("long")[0] and not sent
+    _calib("pass", version="an older judge"); assert PD.may_start("short")[0] and not sent
     assert PD.may_start("compilation")[0] and PD.may_start("produce")[0]                           # a kind that voices no new first line is not the topic gate's
     monkeypatch.setattr(PD, "judge_ready", lambda form=None: (False, "the film judge is not calibrated yet"))
     assert PD.may_start("short") == (False, "the film judge is not calibrated yet")                # the film judge's answer comes first

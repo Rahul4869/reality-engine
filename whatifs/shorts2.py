@@ -491,7 +491,7 @@ def pick_topic(order=None, now=None, fmt=None):
         ok, why = _viewer_ok(b)
         if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
         return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
-    if order_ and TPG.proven() and not TPG.bank("short"): log("Shorts: no premise on the bench has passed the topic gate - none is picked, none is made", "WARN")      # JOB 30 E9: the bank is empty
+    if order_ and TPG.in_force() and not TPG.bank("short"): log("Shorts: no premise on the bench has passed the topic gate - none is picked, none is made", "WARN")      # JOB 30 E9: the bank is empty
     return None
 
 def _owner_topic(made, dropped):
