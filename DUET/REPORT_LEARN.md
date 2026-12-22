@@ -23,11 +23,11 @@ Version values, before = after (CHECKED): film judge 6c6385c10ac3, stills look 0
 ## Tests (WI_FAKE=1, this container)
 - Rehearsal (WI_FAKE=1 WI_SMALL=1): GREEN on 5db980bb. My five files: 83 cases green. Four breaks made on purpose in D and E were each caught.
 - 51 nearest files on 5db980bb: 1109 passed, 2 red. One was mine and is mended (test_v91_matrix: E's move had to stand on its list; 30 of 30 now). The other, test_v12_owner row27, passes alone three times here and on be5691f4: red only beside other tests, no line of its road is changed here (INFERRED: not mine).
-- 234 further files that name anything I touched: RUNNING when this was pushed; the result follows in a second commit.
-- Red, not mine: tests/test_job3_short_formats.py::test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_passes_every_check_of_its_file fails the same way on be5691f4 here (CHECKED).
+- 234 further files that name anything I touched: 4108 passed, 3 red, none mine (CHECKED). test_job3_short_formats (a made Short of format B) and test_onepr_g (s1, the name mark's height) fail the same way on be5691f4 here; test_integration (no model names) trips over my scratch folder's path and is green in the repo.
 - Pins moved by design: test_v11_brain (6 -> 7 Shorts), test_b3_variety, test_job57_slate, test_v12_release (last columns of Specials), test_update_shorts (long rules in a Short), test_v87 (a public long video), test_v91_matrix. Plan guard GREEN, docs regenerated.
 
 ## NOT CHECKED
+- The other test files (about 270) did not run here; the machine is too small for the whole suite.
 - Everything against the real YouTube and the real Sheet: the author's channel id in a comment, the comment quota, the one-time moves on his live cells, the new columns. Whether the eight handles still exist.
 - Comment_Queue (long videos' comments, asleep) still keeps names and words past 21 days: not touched. A subject made from a comment stays (the cleaned words and the comment's id).
 - Others touch the same places: shorts2.run and the end of ENFORCEMENT_MATRIX.md (desk/hit-22dec), core.py, manage.py.
