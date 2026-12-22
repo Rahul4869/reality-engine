@@ -46,14 +46,14 @@ def test_the_proofs_plant_look_asks_flash_alone_and_a_failed_look_is_void_while_
     asked.clear(); assert SH._stills_eye(pics, "EPJ52") is None and asked == list(M.VISION_ROLES) == ["gem_flash", "gem_pro", "gem_flash"]      # the live gate: Flash, Pro, Flash as before
 
 
-def test_the_set_is_priced_at_flash_and_fits_51_and_the_pro_fallback_would_not(monkeypatch):
+def test_the_set_is_priced_at_flash_and_fits_55_and_the_pro_fallback_would_not(monkeypatch):
     monkeypatch.setattr(core, "now_utc", lambda: DEC21)
-    counted = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}}
+    counted = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}, **{f: p for f, (_r, p) in SPF.own_sets().items()}}          # JOB 55: our own three sets in, the bound 51 -> 55
     assert round(SPF.worst_inr(["x"] * 6), 2) == 9.50 and round(SPF.worst_inr("yFdXrZv39fs"), 2) == 10.91
-    plan = SPF.size(counted, 51.0); assert plan == {"looks": 16, "priced": 39.76, "spare": 10.91}, plan
-    assert round(plan["priced"] + plan["spare"], 2) == 50.67 <= core.S("STILLS_PROOF_MOST_INR", float) == 51.0
-    monkeypatch.setattr(SPF, "PLANT_ROLES", ("gem_flash", "gem_pro"))                         # the Pro fallback back in: Rs 69.76, over the bound - the run would refuse at Rs 0
-    assert round(SPF.worst_inr(["x"] * 6), 2) == 30.0 and SPF.size(counted, 51.0) is None
+    plan = SPF.size(counted, 55.0); assert plan == {"looks": 20, "priced": 43.32, "spare": 10.91}, plan
+    assert round(plan["priced"] + plan["spare"], 2) == 54.23 <= core.S("STILLS_PROOF_MOST_INR", float) == 55.0
+    monkeypatch.setattr(SPF, "PLANT_ROLES", ("gem_flash", "gem_pro"))                         # the Pro fallback back in: Rs 73.32, over the bound - the run would refuse at Rs 0
+    assert round(SPF.worst_inr(["x"] * 6), 2) == 30.0 and SPF.size(counted, 55.0) is None
 
 
 def _cell(key): return {r["key"]: str(r["value"]) for r in core.store().rows("Settings")}.get(key)
@@ -69,19 +69,19 @@ def test_his_live_bound_moves_once_from_70_to_51_and_a_typed_figure_is_left(monk
     src = open(MG.__file__, encoding="utf-8").read(); assert src.count("try: stillscap51_upgrade(st)") == src.count("try: stillscap_upgrade(st)") == 2      # at both call sites
 
 
-def test_the_run_moves_his_70_to_51_before_it_reads_it_and_runs_on_a_room_of_53(monkeypatch, tmp_path):
+def test_the_run_moves_his_70_to_51_to_55_before_it_reads_it_and_runs_on_a_room_of_57(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     core.set_setting("STILLSCAP_FLIPS_DONE", "stamped"); core.set_setting("STILLS_PROOF_MOST_INR", "70"); core.set_setting("STILLSCAP51_DONE", "")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=53.0)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 51.0 and row["status"] == "pass" and len(seen) == 16, (row, seen)
-    monkeypatch.setattr(MG, "stillscap51_upgrade", lambda st: [])                            # the move left out: Rs 70 over a room of Rs 53 refuses at Rs 0
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=57.0)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 55.0 and row["status"] == "pass" and len(seen) == 20, (row, seen)          # JOB 55: 51 -> 55, our own three sets in
+    monkeypatch.setattr(MG, "stillscap51_upgrade", lambda st: [])                            # the move left out: Rs 70 over a room of Rs 57 refuses at Rs 0
     core.set_setting("STILLS_PROOF_MOST_INR", "70")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=53.0)
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=57.0)
     assert row["status"] == "fail" and "room is under" in json.loads(row["evidence"])["why"] and seen == []
 
 
 def test_a_redrawn_main_figure_named_an_insert_is_still_flagged_when_the_look_says_no_and_the_pass_rule_is_unchanged():
     yes = {k: "yes" for k in SH.stills_asked()}
     assert SPF.flagged({"answers": dict(yes, figure="no"), "remake": [], "inserts": [23, 46, 47]}, 99) is True      # inserts never excuse a figure no in code
-    assert SPF.POSITIVES == ("yFdXrZv39fs",) and SPF.PLANTS_FLAGGED is True and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
+    assert SPF.POSITIVES == () and SPF.PLANTS_FLAGGED is True and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")
     assert SPF.PASSES == 2 and SPF.MIN_NEGATIVES == 3 and SPF.ADDRESS_ROAD == "high" and SPF.SCORED_LOOKED is False

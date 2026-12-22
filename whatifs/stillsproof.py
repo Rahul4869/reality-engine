@@ -1,14 +1,21 @@
-"""The stills proof (M4 moved to the stills): the known films by their public address and our design plants frame by frame, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
+"""The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, shutil, sys, tempfile, time
-from whatifs.core import S, log, store, iso, scrub, cost_mark
+from whatifs.core import S, DEFAULTS, COST_TAPS, log, set_setting, store, iso, scrub, cost_mark
 
 # JOB 45 (desk, 20 Dec): THE RULE is shorts2.STILLS_RULE - the SAME figure drawn the same in every shot where it appears; deliberate inserts (diagrams, thermal or
 # camera views, graphics, a stand-in) are NAMED, never failed. The proof asks the stills look's own question (shorts2.stills_prompt) with the rule in it, word for word.
-POSITIVES = ("yFdXrZv39fs",)          # the man's face and hair redrawn shot to shot: the look must flag it on both passes ...
-PLANTS_FLAGGED = True                 # ... and every design plant of filmjudge.DESIGN_PLANTS (made on our own banked clips: the same thing drawn two ways, or its colours turned)
+POSITIVES = ()                        # their films the look must flag on both passes: none (JOB 55: yFdXrZv39fs is scored, below) ...
+PLANTS_FLAGGED = True                 # ... every design plant of filmjudge.DESIGN_PLANTS must be (made on our own banked clips: the same thing drawn two ways, or its colours turned), and our own bad sets (OWN_SETS)
 NEGATIVES = ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg", "YM9hir6xUbQ")          # SETTLED 20 Dec by the desk's dense Rs 0 re-check: one figure drawn the same - never flagged
-SCORED = ("-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA")          # looked at and kept in the run log, never part of the verdict (small object models change; a sharper face in close-ups; no figure)
+SCORED = ("yFdXrZv39fs", "-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA")          # looked at and kept in the run log, never part of the verdict (JOB 55, ruling of 22 Dec: his hair and face do change, but wind and back-light in the story explain it - borderline, so it proves nothing either way; small object models change; a sharper face in close-ups; no figure)
+# JOB 55 (ruling of 22 Dec): OUR OWN STILLS, looked at by the live look itself (look_of -> shorts2._stills_eye). ONE table: the five pictures every set shares, in the order a viewer
+# sees them, then (set, role, its sixth picture). neg = never flagged, as any negative; pos = a "figure" no on both passes - a no on style alone does not count (flagged). The
+# pictures, their labels and whose eye gave them: data/stills_bases/README.txt. To change one: its name here or its file, and its line in SHA256SUMS.
+OWN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "stills_bases")
+OWN_SHARED = ("own1_storm", "own2_face", "own3_plain", "own4_run", "own5_car")
+OWN_SETS = (("own same", "neg", "own6_back"), ("own cheap maker", "pos", "own6_cheap"), ("own tee recoloured", "pos", "own6_tee"))
+OWN_NAMES = tuple(name for name, _role, _last in OWN_SETS)
 SCORED_LOOKED = False                 # JOB 51 (21 Dec, his ruling): the scored films are left OUT of this run so the set fits the room left with margin (they are never counted)
 MIN_NEGATIVES = 3                     # fewer negatives on the list: the run refuses to start and says why
 PASSES = 2                            # every film looked at twice: the whole first pass before any of the second
@@ -58,14 +65,17 @@ def _model():
 def version():
     """12 hex digits of everything that makes the stills look THIS look and its proof THIS proof: the look's system line, its question template, its own two
     questions and THE RULE, the look bar's still points it asks (as look.RUBRIC words them), the picture size, what is recorded (STILLS_ONE), the model behind
-    the role it asks first, the proof's lists, its passes, how frames are cut, the design plants and the banked clips they are made on. A change of any is unproven."""
+    the role it asks first, the proof's lists, its passes, how frames are cut, the design plants and the banked clips they are made on, our own sets and their
+    pictures. A change of any is unproven."""
     from whatifs import shorts2 as SH, filmjudge as FJ
     from whatifs.org import look as LOOK
     try: raw = open(os.path.join(FJ.BASES_DIR, "SHA256SUMS"), "rb").read()
     except OSError: raw = b""
+    try: raw += open(os.path.join(OWN_DIR, "SHA256SUMS"), "rb").read()
+    except OSError: pass
     body = json.dumps([SH.STILLS_SYSTEM, SH.STILLS_LOOK, SH.STILLS_OWN, SH.STILLS_RULE, SH.STILLS_POINTS, SH.STILLS_ONE, SH.STILLS_LOOK_SIDE, SH.STILLS_LOOK_MOST,
                        [(k, t) for k, t, _l in LOOK.RUBRIC if k in SH.STILLS_POINTS], _model(), POSITIVES, PLANTS_FLAGGED, NEGATIVES, SCORED, MIN_NEGATIVES, PASSES,
-                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS, SCORED_LOOKED, PLANT_ROLES], sort_keys=True, default=str).encode()
+                       FJ.SCENE_T, FJ.DESIGN_PLANTS, FJ.DESIGN_SHOT_S, FJ.DESIGN_SHOTS, FJ.DESIGN_HUE, ROLE, ADDRESS_ROAD, ADDRESS_LEAD, ANSWER_ROOM, FJ.SECONDS, PLANT_CUTS, SCORED_LOOKED, PLANT_ROLES, OWN_SHARED, OWN_SETS], sort_keys=True, default=str).encode()
     return hashlib.sha256(body + raw).hexdigest()[:12]
 
 
@@ -112,19 +122,38 @@ def look_of(src, ep=EP):
     return address_look(src, ep) if isinstance(src, str) else SH._stills_eye(src, ep, roles=PLANT_ROLES)
 
 
+def own_sets():
+    """JOB 55: OUR OWN sets of six pictures, {set: (role, [paths])} as OWN_SETS names them - each picture the very file its line in SHA256SUMS names. ValueError when one is
+    missing or is not the banked one: the run then stops before any paid look."""
+    try: want = {name.lstrip("*"): sha for sha, name in (x.split() for x in open(os.path.join(OWN_DIR, "SHA256SUMS"), encoding="utf-8").read().splitlines() if x.strip())}
+    except (OSError, ValueError): want = {}
+    def one(name):
+        p = os.path.join(OWN_DIR, name + ".jpg")
+        try: same = hashlib.sha256(open(p, "rb").read()).hexdigest() == want.get(name + ".jpg")
+        except OSError: same = False
+        if not same: raise ValueError(f"our own picture {name} is missing or is not the banked one")
+        return p
+    return {name: (role, [one(x) for x in OWN_SHARED + (last,)]) for name, role, last in OWN_SETS}
+
+
 # ---- THE RULE IN CODE -------------------------------------------------------------------------------------------------------------------------------
-def flagged(r, n):
-    """What ONE look's answer `r` over n frames says under the stills look's own reading (shorts2.stills_verdict, then shorts2.stills_answer: the same figure
-    and one style): True = flagged (the gate would fail it), False = not flagged (an insert it named is never a flag; JOB 52: a shot that shows the main figure is
-    never an insert - shorts2.STILLS_RULE), None = void (not read)."""
+def _answer(r, n):
+    """The stills look's own reading of ONE look's answer `r` over n frames (shorts2.stills_verdict, then shorts2.stills_answer: the same figure and one style)."""
     from whatifs import shorts2 as SH
-    if not isinstance(r, dict): return None
-    a = SH.stills_answer(SH.stills_verdict(r, n))["answer"]
-    return None if a == "void" else a == "fail"
+    return SH.stills_answer(SH.stills_verdict(r, n) if isinstance(r, dict) else None)
+
+
+def flagged(r, n, figure=False):
+    """What ONE look's answer `r` over n frames says (_answer): True = flagged (the gate would fail it), False = not flagged (an insert it named is never a flag;
+    JOB 52: a shot that shows the main figure is never an insert - shorts2.STILLS_RULE), None = void (not read). figure=True (JOB 55, our own bad sets): only a no
+    on the FIGURE question is a flag - a no on style alone is not."""
+    a = _answer(r, n)
+    if a["answer"] == "void": return None
+    return "figure" in a["noes"] if figure else a["answer"] == "fail"
 
 
 def proof_verdict(pos, neg):
-    """(passed, text) by THE PASS RULE (desk, 20 Dec): every positive (yFdXrZv39fs and each design plant) flagged on BOTH passes, AND no negative flagged, with
+    """(passed, text) by THE PASS RULE (desk, 20 Dec): every positive (each design plant and, JOB 55, each of our own bad sets) flagged on BOTH passes, AND no negative flagged, with
     at least MIN_NEGATIVES negatives. pos / neg = {film: [flag of each pass]} (True / False / None). A void look counts against: a positive is flagged only when
     both passes read it and flagged it, and a negative counts as clean only when both passes read it and neither flagged it. The scored films are not asked here."""
     pf = sum(len(f) == PASSES and all(x is True for x in f) for f in pos.values())
@@ -149,7 +178,7 @@ def _prices(role):
 
 def look_inr(src):
     """What ONE look is priced at when the set is sized: ROLE's price, _tokens_in in and OUT_TOK out. Estimated: the first run measures it (after
-    filmjudge.LOOKS_BEFORE_PRICE looks the measured price x the looks left holds the run)."""
+    filmjudge.LOOKS_BEFORE_PRICE looks the measured price against this one holds the run)."""
     pin, pout = _prices(ROLE)
     return (_tokens_in(src) * pin + OUT_TOK * pout) / 1e6 * S("USD_INR", float)
 
@@ -200,23 +229,40 @@ def _tell(row, looked=0):
 
 
 # ---- THE RUN -----------------------------------------------------------------------------------------------------------------------------------------
+BOUND_OLD = 51.0                      # JOB 52's STILLS_PROOF_MOST_INR (16 looks); the new one is the cell's own default (core.DEFAULTS)
+
+def bound_upgrade(st):
+    """JOB 55, ONE time, after manage.stillscap51_upgrade and as it: his live STILLS_PROOF_MOST_INR moves from 51 to its new default (our own sets in: 20 looks), only
+    where it still holds 51. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped (STILLSCAP55_DONE); never runs twice. It is here and
+    not in the daily upgrade: calibrate alone reads the cell."""
+    if str(S("STILLSCAP55_DONE") or "").strip(): return []
+    new = DEFAULTS["STILLS_PROOF_MOST_INR"][0]; raw = next((str(r.get("value", "")).strip() for r in st.rows("Settings") if r.get("key") == "STILLS_PROOF_MOST_INR"), None); done = []
+    try: v = float(raw)
+    except (TypeError, ValueError): v = None
+    if v == BOUND_OLD: set_setting("STILLS_PROOF_MOST_INR", new); done.append("STILLS_PROOF_MOST_INR")
+    elif raw is not None and v != float(new): log(f"stills proof: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 51 nor the new {new}: left as it is - the run is bound at that figure until it is changed", "WARN", public="stills proof: the bound's cell holds a figure of his own: left as it is (the figures are in the run log)")
+    set_setting("STILLSCAP55_DONE", iso() + " " + (",".join(done) or "none")); return done
+
+
 def calibrate(work=None, look=None):
     """THE RUN (calibrate.yml, mode stills; the desk starts it). Free stops first, each a row 'fail' with its why and Rs 0: fewer than MIN_NEGATIVES negatives on the
     list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR; the money door says no; a plant that cannot
-    be cut into frames; the priced set and the worst one more look do not fit the bound. Then every film is looked at PASSES times (the whole first pass first):
-    their films by their public address (address_look - nothing downloaded), our plants' frames by the live stills look itself (shorts2._stills_eye); before every
-    look the money so far + the most one more look can cost is held to the bound, and after filmjudge.LOOKS_BEFORE_PRICE looks the measured price x the looks left
-    too; no look starts after filmjudge.CLOCK_STOP_S. Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end)."""
+    be cut into frames; a picture of our own sets missing or changed; the priced set and the worst one more look do not fit the bound. The room and the bound are in
+    the run log on every one of these roads. Then every film is looked at PASSES times (the whole first pass first): their films by their public address
+    (address_look - nothing downloaded), our plants' frames and our own sets by the live stills look itself (shorts2._stills_eye); before every
+    look the money so far + the most one more look can cost is held to the bound, and after filmjudge.LOOKS_BEFORE_PRICE looks what is left of the priced set, at the
+    measured price, too; no look starts after filmjudge.CLOCK_STOP_S. Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end)."""
     from whatifs import governor as G, filmjudge as FJ
     look = look or look_of
+    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51); JOB 55: and once more (51 -> 55)
+        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store()); bound_upgrade(store())
+    except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
+    most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
+    log(f"stills proof: the room is Rs {room:.0f}, the run's bound Rs {most:.0f}", public="stills proof: the room and the run's bound are read (the figures are in the run log)")          # JOB 55: on every road, before any stop
     if len(NEGATIVES) < MIN_NEGATIVES: return _tell(_stop(f"the run refuses to start: {len(NEGATIVES)} negatives on the list, the rule needs at least {MIN_NEGATIVES}"))
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
     if {n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell(_stop("bases: a banked clip a design plant is made on is missing"))
-    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51)
-        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store())
-    except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
-    most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
     if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only
         log(f"stills proof: the room is Rs {room:.0f}, under its bound of Rs {most:.0f}: nothing is asked or bought", "WARN", public="stills proof: the room is under the run's bound (the figures are in the run log)")
         return _tell(_stop("money: the room is under the run's bound"))
@@ -237,16 +283,26 @@ def calibrate(work=None, look=None):
 
 def _films(work, clips):
     """Every film the run looks at, made ready BEFORE any paid look: {film: (role, src)} - role 'pos', 'neg' or 'scored'; src = THEIR film's public address id (read
-    by address_look) or OUR plant's frames (one a shot, cut at the plant's known shot edges: filmjudge.design_plant on the SMALL copy of each banked clip, as the design run makes them). A plant that cannot
-    be cut into frames raises (the run stops at Rs 0)."""
+    by address_look) or OUR plant's frames (one a shot, cut at the plant's known shot edges: filmjudge.design_plant on the SMALL copy of each banked clip, as the design run makes them)
+    or OUR OWN six stills (own_sets). A plant that cannot be cut into frames, or a picture that is not the banked one, raises (the run stops at Rs 0)."""
     from whatifs import filmjudge as FJ, stranger as ST
+    own = own_sets()          # first: a picture that is not ours to the byte stops the run before any film is cut
     out = {vid: (role, vid) for role, ids in (("pos", POSITIVES), ("neg", NEGATIVES), ("scored", SCORED)) for vid in ids}
     small = {}
     for name in sorted({n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)}): small[name] = os.path.join(work, f"{name}.mp4"); ST.small_copy(clips[name], small[name])
     for i, (k, a, b) in enumerate(FJ.DESIGN_PLANTS):
         p = FJ.design_plant(small[a], small[b], k, os.path.join(work, f"plant{i}_{k}.mp4"))
         out[f"plant {i} ({k})"] = ("pos", frames(p, os.path.join(work, f"plant_frames_{i}"), shots=FJ.DESIGN_SHOTS))          # ours: cut at its known shot edges
-    return out
+    out.update(own); return out
+
+
+def _billed(look, src):
+    """(the look's answer, the rupees it was billed): the cost rows written while it ran, on whatever thread (core.COST_TAPS). JOB 55: the live look asks its model on
+    a thread of its own, so filmjudge._spent_inr - this thread's last call - counted a look at OUR pictures at the price of the film looked at before it."""
+    rows = []; tap = lambda inr, *_a: rows.append(inr); COST_TAPS.append(tap)
+    try: r = look(src, EP)
+    finally: COST_TAPS.remove(tap)
+    return r, round(sum(rows), 2)
 
 
 def _paid(work, clips, most, tally, look):
@@ -259,19 +315,19 @@ def _paid(work, clips, most, tally, look):
         log(f"stills proof: the set ({len(films)} films) is priced Rs {need:.2f} with the last look's worst case, over its bound of Rs {most:.0f}: nothing is bought",
             "WARN", public="stills proof: the set does not fit its bound (the figures are in the run log)")
         return _stop(f"money: the set is priced Rs {need:.0f} with the last look's worst case, over the bound of Rs {most:.0f}")
-    spent, calls, dearest, t0 = 0.0, 0, 0.0, FJ._started(); plan_calls = plan["looks"]
+    spent, calls, dearest, t0 = 0.0, 0, 0.0, FJ._started(); due = 0.0          # due = what the looks made so far were priced at
     flags = {f: [] for f in films}
     for p in range(PASSES):
         for f, (role, src) in films.items():
             n = SHOTS_NAMED if isinstance(src, str) else len(src)
             if spent + max(worst_inr(src), dearest) > most: return _stop(f"money: the most one more look can cost would take the run past Rs {most:.0f} ({calls} looks made)", spent, looks=calls)
             if time.time() - t0 > FJ.CLOCK_STOP_S: return _stop(f"time: the job's {FJ.CLOCK_STOP_S // 60} minutes are up ({calls} looks made)", spent, looks=calls)
-            r = look(src, EP); c = FJ._spent_inr(); spent += c; calls += 1; dearest = max(dearest, c); tally.update(spent=spent, calls=calls)
-            fl = flagged(r, n); flags[f].append(fl)
+            r, c = _billed(look, src); spent += c; due += look_inr(src); calls += 1; dearest = max(dearest, c); tally.update(spent=spent, calls=calls)
+            fl = flagged(r, n, figure=role == "pos" and f in OWN_NAMES); flags[f].append(fl); noes = ", ".join(_answer(r, n)["noes"])
             ins = (r or {}).get("inserts") if isinstance(r, dict) else None
             log(f"stills proof: kept look {calls} ({role} {f}, pass {p + 1}, {'by its address' if isinstance(src, str) else f'{n} frames'}): {'void' if fl is None else 'flagged' if fl else 'not flagged'}"
-                + (f"; inserts named: {ins}" if ins else "") + f"; Rs {c:.2f}", public="stills proof: a look is kept (in the run log)")
-            if calls >= FJ.LOOKS_BEFORE_PRICE and spent + (spent / calls) * max(0, plan_calls - calls) > most:
+                + (f" (no on: {noes})" if noes else "") + (f"; inserts named: {ins}" if ins else "") + f"; Rs {c:.2f}", public="stills proof: a look is kept (in the run log)")
+            if calls >= FJ.LOOKS_BEFORE_PRICE and spent + spent / due * max(0.0, plan["priced"] - due) > most:          # JOB 55: measured against priced, look for look - a mean would stop a set whose dear looks come first
                 return _stop(f"money: the measured price of {calls} looks would take the run past Rs {most:.0f}", spent, looks=calls)
     pos = {f: flags[f] for f, (r, _p) in films.items() if r == "pos"}; neg = {f: flags[f] for f, (r, _p) in films.items() if r == "neg"}
     scored = {f: flags[f] for f, (r, _p) in films.items() if r == "scored"}
