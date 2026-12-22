@@ -313,9 +313,9 @@ def test_to6_a_short_whose_record_lost_its_pass_is_not_posted_by_silence(ready):
 
 def test_to6_the_first_three_shorts_wait_72_hours_for_his_eye(ready):
     sid, n, card = ready("SHTO603", first_n="3")
-    assert len(card) == 1 and "If you do nothing for 72 hours" in card[0]["text"], card
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert n == NONE and _sp(sid)["status"] == "AWAITING_APPROVAL"
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=73)); assert n == ONE and _sp(sid)["status"] == "POSTED" and _release_rows(sid) == [("release_sheet", "PASS")]
+    assert len(card) == 1 and "If you do nothing for 24 hours" in card[0]["text"], card      # JOB 54 item 2: the first ones wait SHORT_EYE_WAIT_H like the rest (was 72 hours)
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=23)); assert n == NONE and _sp(sid)["status"] == "AWAITING_APPROVAL"
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert n == ONE and _sp(sid)["status"] == "POSTED" and _release_rows(sid) == [("release_sheet", "PASS")]
 
 def test_to6_dont_publish_posts_nothing_anywhere_and_the_month_makes_its_count_without_it(ready, setting):
     from whatifs import release as REL, specials as SP, shorts2 as SH, makeup as MU
