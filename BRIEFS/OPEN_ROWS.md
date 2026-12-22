@@ -14,6 +14,9 @@ For every row: red test first, live caller at file:line, cell and default, and w
 9. NO RAISE IS EVER PUT TO HIM (his items 814, 830). makeup.py:138 and shorts2.py:201 still send "Add Rs ...". Wanted: no such card; owed Shorts are made when the month's money allows, or lapse with one line in the weekly mail.
 10. TAKEN AWAY (22 Dec 21:25Z): WhatsApp's price and currency are being built by the desk on desk/g2small-22dec. Do not build it.
 
+10b. THE EAR'S "NO" DOES SOMETHING (added 22 Dec 21:45Z). Today a "sounds like a machine" or "flat" changes nothing and the pictures are bought. Wanted: before any picture is paid, a "no" buys ONE new take of the voice, with the next lasting voice in line (about Rs 7, inside the Short's own money); the better of the two by the same ear goes on. The ear is not proven (it praised a film the owner found dead), so it never holds a Short.
+10c. EVERY COST ROW NAMES ITS JOB: the workflow or job that paid stands on each Cost_Log row (a new last column; old rows stay empty), so that a payment made while paused is found in one look.
+
 ## BLOCK 2: for the years
 11. DAILY LOOK AT OUR OWN PUBLIC FILMS (free YouTube read): refused, made private, blocked in countries, age-limited, or gone; and the channel itself closed. A change = one card with the film and one plain sentence; a closed channel also stops every paid step and rings the alarm that needs no Google. A copyright claim that blocks nothing cannot be read by us: say so in the report.
 12. A FACT FOUND WRONG AFTER PUBLISHING: the fact check of a later film that meets a public film's claim and finds it false = one card (take down or leave). No new paid call.
