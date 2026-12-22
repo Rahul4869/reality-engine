@@ -14,7 +14,8 @@ PURGE_DAYS = 30                # the platform's own limit for data read without 
 PURGE_AT = 21                  # three weeks: with a weekly round and one missed week no row reaches the platform's 30 days
 AGREE_MIN = 0.8
 NO_ROOM_SECOND = "the cap had no room left to watch the twice-watched video again"          # FIX-V5c (CODEREVIEW_V5_2 5): the self-check's second watch found no room
-NO_ANSWER = "no room under the cap or no answer"                                                          # RULINGS_U2i 1: a row nobody could watch
+NO_ANSWER, CUT, NO_ROOM = "no answer", "no answer (cut)", "no room under the cap"          # RULINGS_U2i 1: a row nobody could watch - TEACHER T1: with its real cause (it was one line for all three)
+OLD_CAUSE = "no room under the cap or no answer"                                                          # what a row of before 22 Dec 2026 says
 TWICE = "unwatched twice: " + NO_ANSWER                                                     # RULINGS_U2k 8.B: a pair that gave no answer twice is never carried again
 NO_SECOND = "the watcher gave no answer when the twice-watched video was watched again"          # FIX-V5a (CR 7): a void in its own words
 MIN_PAIRS = 10                 # the redesign's floor (10.5 point 4): no lever moves it
@@ -215,7 +216,7 @@ def waiting(st=None, now=None):
     """The pairs picked earlier and still not watched, oldest first - only rows that still hold both ids (the purge empties them at PURGE_AT);
     a pair that gave no answer twice is not carried again (RULINGS_U2k 8.B)."""
     st = st or store()
-    return sorted((r for r in st.rows(TAB) if str(r.get("state") or "") != "watched" and not r.get("purged") and str(r.get("state") or "") != TWICE and str(r.get("hit_id") or "").strip()
+    return sorted((r for r in st.rows(TAB) if str(r.get("state") or "") != "watched" and not r.get("purged") and not str(r.get("state") or "").startswith("unwatched twice") and str(r.get("hit_id") or "").strip()
                    and str(r.get("sib_id") or "").strip()), key=lambda r: (str(r.get("collected") or ""), str(r.get("id"))))
 
 
@@ -303,7 +304,7 @@ def schedule_issues(st=None, now=None):
     if not typed: return p0 + ["OBSERVATORY_ON is TRUE and OBS_WATCHLIST names no channel: nothing is watched"]
     if room(st, now) < 3: return p0
     old = now - dt.timedelta(days=S("OBS_EVERY_DAYS", float) + 2)
-    stuck = [r for r in waiting(st, now) if str(r.get("state") or "").startswith("unwatched: ") and not str(r.get("state")).endswith(NO_ANSWER) and (parse_iso(str(r.get("collected") or "")) or now) < old]
+    stuck = [r for r in waiting(st, now) if str(r.get("state") or "").startswith("unwatched: ") and str(r.get("state"))[11:] not in (NO_ANSWER, CUT, NO_ROOM, OLD_CAUSE) and (parse_iso(str(r.get("collected") or "")) or now) < old]
     p = p0 + ([f"{len(stuck)} pair(s) of a week the Observatory's watcher voided, picked before {iso(old)[:10]}, are still not watched while its cap has room"] if stuck else [])
     last = _last_run(st)
     if last is None: return p + ["the Observatory's weekly run is missing while its cap has room"]
@@ -515,15 +516,17 @@ def run(brief):
     used, void, watched, checked = 0.0, "", 0, False
     for i, r in enumerate(rows):
         first = "hit" if int(hashlib.sha1(r["id"].encode("utf-8")).hexdigest(), 16) % 2 else "sib"
-        got, inr = {}, 0.0
+        got, inr, why = {}, 0.0, ""
         for side in ((first, "sib" if first == "hit" else "hit") if not void else ()):
-            got[side], c = watch(r[side + "_id"], st, now, used); used += c; inr += c
+            M.forget_call(); short = room(st, now, used) < 1; got[side], c = watch(r[side + "_id"], st, now, used); used += c; inr += c
+            if got[side] is None and not why: why = NO_ROOM if short or M.last_call().get("cap") else CUT if M.last_call().get("cut") else NO_ANSWER          # TEACHER T1: the first side nobody could watch names the cause
         if not checked and not void and got.get(first) is not None:          # FIX-V5a (CR 7): the first row whose first watch answered, not row 0
             checked = True; short = room(st, now, used) < 1; again, c = watch(r[first + "_id"], st, now, used); used += c; inr += c
             if again is None: void = NO_SECOND if not short else NO_ROOM_SECOND          # FIX-V5c (CODEREVIEW_V5_2 5): a second watch the cap had no room for is said as the cap
             elif agree(got[first], again) < AGREE_MIN: void = "the watcher disagreed with itself on the twice-watched video"
         ok = not void and got.get("hit") is not None and got.get("sib") is not None
-        st.update(TAB, "id", r["id"], {"state": "watched" if ok else (TWICE if not void and str(r.get("state") or "") == "unwatched: " + NO_ANSWER else "unwatched: " + (void or NO_ANSWER)),          # RULINGS_U2k 8.B
+        twice = why in (NO_ANSWER, CUT) and str(r.get("state") or "") in ["unwatched: " + x for x in (NO_ANSWER, CUT, OLD_CAUSE)]          # TEACHER T1: a pair the cap had no room for was not asked: it waits on
+        st.update(TAB, "id", r["id"], {"state": "watched" if ok else (TWICE if not void and twice else "unwatched: " + (void or why)),          # RULINGS_U2k 8.B
                                        "sheet_hit": json.dumps(got["hit"], sort_keys=True) if ok else "",
                                        "sheet_sib": json.dumps(got["sib"], sort_keys=True) if ok else "", "inr": f"{inr:.2f}"})
         watched += ok

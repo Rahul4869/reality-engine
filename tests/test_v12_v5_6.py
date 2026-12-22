@@ -184,12 +184,12 @@ def _plant(monkeypatch, answer):
     monkeypatch.setattr(M, "ask_sheet", ask); return calls
 
 @pytest.mark.parametrize("blank", ["empty", "unclear"])
-def test_a_watch_that_answers_nothing_is_no_watch(obs, monkeypatch, blank):
+def test_a_watch_that_answers_nothing_is_no_watch(obs, monkeypatch, blank):          # TEACHER T1: the row names its real cause (it said "no room under the cap or no answer")
     a = next(x for x in ASP.ASPECTS if any(t["aspect"] == x["id"] for t in ASP.TRAITS))
     _plant(monkeypatch, lambda n, s: {} if blank == "empty" else {k: "unclear" for k in s})
     core.set_setting("OBS_WATCHLIST", "lane:UCobs01,lane:UCobs02")
     with pytest.raises(RuntimeError, match="watched none of its 4 pair"): OBS.run(Brief())          # FIX-V5b: moved BY DESIGN (RULINGS_U2i 1 b) - 4 pairs, none watched, not void: not a good run
-    assert {r["state"] for r in rows()} == {"unwatched: no room under the cap or no answer"} and ASP.evidence_date(a) is None
+    assert {r["state"] for r in rows()} == {"unwatched: no answer"} and ASP.evidence_date(a) is None
 
 def test_the_self_check_falls_to_the_first_row_whose_first_watch_answered(obs, monkeypatch):
     calls = _plant(monkeypatch, lambda n, s: {} if n == 1 else s)

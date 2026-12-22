@@ -95,7 +95,7 @@ def test_the_room_is_the_cap_less_the_measured_rupees_of_this_months_observe_run
 def test_the_request_asks_for_low_resolution_the_first_seconds_and_a_small_thinking_room(real):
     out, inr = M.ask_sheet(OBS.SYSTEM, OBS.prompt(), URL + "obsH01", 60)
     body = real[0][1]; gc = body["generationConfig"]
-    assert gc["mediaResolution"] == "MEDIA_RESOLUTION_LOW" and gc["maxOutputTokens"] == 3500 and gc["temperature"] == 0.0
+    assert gc["mediaResolution"] == "MEDIA_RESOLUTION_LOW" and gc["maxOutputTokens"] == 7500 and gc["temperature"] == 0.0          # TEACHER T1 (22 Dec 2026): pin moved BY DESIGN - 1,500 + 6,000 at the low thinking level (3,500 was eaten by the default thinking: 2 of 9 watches cut)
     vp = body["contents"][0]["parts"][0]
     assert vp["fileData"]["fileUri"] == URL + "obsH01" and vp["videoMetadata"]["endOffset"] == "60s"
     assert body["contents"][0]["parts"][1]["text"] == OBS.prompt() and body["systemInstruction"]["parts"][0]["text"] == OBS.SYSTEM
@@ -152,12 +152,13 @@ def test_a_sheet_watch_says_its_cap_spends_what_was_charged_and_leaves_the_tags(
 
 
 def test_a_reply_cut_at_its_limit_is_charged_to_the_watch(real, monkeypatch):
-    """FIX-V5c (CODEREVIEW_V5_2 4, round-1 13): a Gemini reply cut at maxOutputTokens is charged (its Cost_Log row), so ask_sheet spends that charge."""
+    """FIX-V5c (CODEREVIEW_V5_2 4, round-1 13): a Gemini reply cut at maxOutputTokens is charged (its Cost_Log row), so ask_sheet spends that charge - TEACHER T1: of
+    both its calls (a cut reply is asked once more)."""
     cut = _R({"candidates": [{"content": {"parts": [{"text": "{"}]}, "finishReason": "MAX_TOKENS"}],
               "usageMetadata": {"promptTokenCount": 20000, "candidatesTokenCount": 200, "thoughtsTokenCount": 800}})
     monkeypatch.setattr(M.requests, "post", lambda *a, **k: cut)
     sheet, inr = M.ask_sheet(OBS.SYSTEM, OBS.prompt(), URL + "obsH01", 60)
-    assert sheet is None and inr > 0 and inr == round(M.last_call()["usd"] * core.S("USD_INR", float), 2), (sheet, inr, M.last_call())
+    assert sheet is None and inr > 0 and inr == round(2 * round(M.last_call()["usd"] * core.S("USD_INR", float), 2), 2), (sheet, inr, M.last_call())
 
 def test_a_sheet_watch_with_no_tags_before_it_leaves_none(real):
     """FIX-V5c (CODEREVIEW_V5_2 6 c): when neither task tag was set before the watch, none is left after it."""

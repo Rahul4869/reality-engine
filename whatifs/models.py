@@ -158,6 +158,7 @@ OUT_CEILING = 64000
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 _NO_SAMPLING = set()              # models that rejected temperature once: not sent to them again in this job (saves a refused request per call)
 _NO_EFFORT = set()                # v8.11: models that rejected output_config.effort once (an older model): sent without it from then on
+_NO_THINK_LEVEL = set()           # TEACHER T1: Gemini models that refused thinkingLevel once: sent without it from then on
 _NO_PREWARM = set()               # v8.11: models that rejected a zero-output warm-up: the first job of a fan-out runs serially instead
 _PER_MSG_OFF = [False]            # v8.11: per-message effort (beta) rejected once in this job
 _SEARCH_NEXT = [False]            # v12 DRIFT S6 step 18: ANTH_SEARCH_TOOL was refused and ANTH_SEARCH_TOOL_NEXT answered in this job - the job keeps it
@@ -726,7 +727,7 @@ def _half_post(post, body, room, episode, unread):
     log(f"a look at half price: {why} - asked at the full price", "INFO", episode); return None
 
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
-def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None, half=None):
+def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None, level=None, half=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
     vparts = []
@@ -738,13 +739,19 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
+    if level and mid not in _NO_THINK_LEVEL: body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": level}      # TEACHER T1: how much this call may think (never beside a thinkingBudget: Google refuses the two together); None = nothing is sent, the model's own default
     _t0 = time.time()
     def post(b, wait): return requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=b, timeout=wait)
     def unread():                                                          # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
         est = (len(str(system)) + len(str(prompt or ""))) // 4; pin, _pout, pro = _gem_prices(answered, mid)
         _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est)
     r = _half_post(post, body, half, episode, unread) if half else None    # G3c: a look that may wait asks at half price first
-    try: r = r if r is not None else post(body, 600)
+    try:
+        r = r if r is not None else post(body, 600)
+        if r.status_code == 400 and "thinkingConfig" in body["generationConfig"] and re.search(r"think", r.text, re.I):      # as _NO_EFFORT: a model without this level is asked once more without it, and so for the rest of the job
+            from whatifs import drift as DR
+            _NO_THINK_LEVEL.add(mid); body["generationConfig"].pop("thinkingConfig"); log(f"{mid} refused the thinking level {level} - sent without it for the rest of this job", "WARN", episode)
+            DR.fell_back("thinking_level", mid, episode); r = post(body, 600)
     except requests.exceptions.ReadTimeout: unread(); raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code == 404 and not getattr(FORCED, "ids", {}).get(role): _suspect(answered, mid)      # desk 22 Dec (models): the judges ask here directly, so no refresh follows as in ask()
@@ -762,7 +769,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
         log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
     chunks = [x.get("web") or {} for x in ((c.get("groundingMetadata") or {}).get("groundingChunks") or []) if isinstance(x, dict)]
     _note_call("gemini", answered, mid, usd, (), [{"url": str(w.get("uri") or ""), "title": str(w.get("title") or "")[:200], "page_age": ""} for w in chunks if w.get("uri")])
-    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
+    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": _CALL.last["cut"] = True; raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
     return "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []))
 
 MAINTENANCE_JOBS = ("trends", "learn", "brief", "research", "money", "setup", "voices")     # may use the small reserve above the cap (policy guard, learning)
@@ -1156,23 +1163,30 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
         return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
+SHEET_ROOM, SHEET_THINK, SHEET_THINK_AGAIN = 1500, 6000, 12000      # TEACHER T1: a sheet's answer, its thinking, and the thinking of the one retry of a cut reply (was 1,500 + 2,000 with no thinking level sent: the default thinking ate the room and 2 of 9 watches were cut, 22 Dec 2026)
+
 def ask_sheet(system, prompt, youtube_url, seconds=60):
     """v12 V5 (the Observatory): Gemini Flash watches the first `seconds` of ONE public video at low resolution and answers the closed sheet.
-    Returns (the parsed JSON or None, the rupees it cost). Never raises."""
+    Returns (the parsed JSON or None, the rupees it cost). Never raises. TEACHER T1: it thinks at the level "low"; a reply that was cut is asked ONCE more with
+    double the thinking room, both charged. With no answer last_call() says why: "cut" (every reply was cut) or "cap" (the month's AI cap: nothing was asked)."""
     if FAKE:
         from whatifs.fakes import fake_sheet
         return parse_json(fake_sheet(youtube_url)), 0.0
     from whatifs.governor import monthly_cap_reached
-    if monthly_cap_reached(maintenance=False): log("sheet watch skipped: the month's AI cap is reached", "WARN"); return None, 0.0          # FIX-V5b (CR 13): said, never silent
+    if monthly_cap_reached(maintenance=False): _CALL.last = {"cap": True}; log("sheet watch skipped: the month's AI cap is reached", "WARN"); return None, 0.0          # FIX-V5b (CR 13): said, never silent
     def spent():
         try: return round(float(last_call().get("usd") or 0) * S("USD_INR", float), 2)
         except Exception: return 0.0
     was = (getattr(_CUR, "task", None), getattr(_CALL, "task", None)); _CALL.last = {}          # FIX-V5b (CR 13): only this call's charge is read
-    _CUR.task = "obs_watch"; _CALL.task = "obs_watch"
+    _CUR.task = "obs_watch"; _CALL.task = "obs_watch"; out, inr = None, 0.0
     try:
-        out = parse_json(_gemini("gem_flash", system, prompt, 1500, 0.0, False, True, video=(youtube_url, seconds, "low"), think=2000)); inr = spent()
+        for think in (SHEET_THINK, SHEET_THINK_AGAIN):
+            try: out = parse_json(_gemini("gem_flash", system, prompt, SHEET_ROOM, 0.0, False, True, video=(youtube_url, seconds, "low"), think=think, level="low")); inr = round(inr + spent(), 2); break
+            except Truncated as e:
+                inr = round(inr + spent(), 2); log(f"sheet watch: {str(e)[:120]}" + (" - asked once more with double the room" if think == SHEET_THINK else " again: no sheet"), "WARN")
+                if think == SHEET_THINK: _CALL.last = {}          # only the second call's charge is read next
     except Exception as e:
-        log(f"sheet watch failed: {str(e)[:160]}", "WARN"); out, inr = None, spent()          # FIX-V5b (CR 13): a call charged before the fault is spent
+        log(f"sheet watch failed: {str(e)[:160]}", "WARN"); out, inr = None, round(inr + spent(), 2)          # FIX-V5b (CR 13): a call charged before the fault is spent
     finally:
         for o, v in ((_CUR, was[0]), (_CALL, was[1])): o.__dict__.pop("task", None) if v is None else setattr(o, "task", v)          # FIX-V5b (CR 13): the tags as before the call
     return out, inr
