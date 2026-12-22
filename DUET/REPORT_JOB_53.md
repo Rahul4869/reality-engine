@@ -42,8 +42,14 @@ COMMITS
 - 60fd6cbc tests/test_s1z_fit.py: the pinned figures follow 13 looks and 23 Shorts.
 - this report (and the docs/CURRENT regeneration and the merge of origin/main, see below).
 
-ONE FILE OUTSIDE THE JOB'S LIST: tests/test_m_p4_january.py, one line (its assertion that January counts 27 with nothing measured). It pins
-exactly what his order changes and cannot stay green with item 2 done; it now says 23 with a MOVED BY JOB 53 comment. Nothing else changed in it.
+FOUR TEST FILES OUTSIDE THE JOB'S LIST, only the lines that pin January at 27 Shorts with nothing measured - exactly what his order changes, so
+none of them can stay green with item 2 done. Each now says 23 (or the figure that follows from 23) with a MOVED BY JOB 53 comment:
+- tests/test_m_p4_january.py: terms (6, 27, 24.0) -> (6, 23, 24.0).
+- tests/test_m_p1_owed.py: January's count with December's 5 carried: 27 + 5 -> 23 + 5 (twice), 32 -> 28; its docstring.
+- tests/test_partb_to.py (the year walk): January makes ceil(6 x 31 / 7) = 27 -> 23 (push.JAN_LOW), the rate still 6.
+- tests/test_tools_partb_money.py h8 (A/B Shorts, the push's Rs 9,000 January): 27 Shorts -> 23, need Rs 12,030 -> Rs 11,270, uncovered
+  Rs 576.33 -> Rs 149.65; its docstring.
+GitHub's Checks on 713d7e13 found the last three (parts 2 and 6: 4 failures, all these pins); no other test failed there.
 
 TESTS (WI_FAKE=1, from the repo root)
 tests/test_job53_janfit.py - RED on a git-archive copy of ad9bcee1 (9 failed, 4 passed), GREEN after (13 passed):
@@ -81,9 +87,15 @@ CHECKS.YML STEPS, LOCALLY (Python 3.13, numpy 2.5 / pillow 13 from the workspace
 - python tools/gen_docs.py: no change to docs/CURRENT/ (origin/main is still ad9bcee1, nothing to merge in).
 - The job's own and nearby tests, with the real packages: tests/test_job53_janfit.py, test_s1d_joins.py, test_s1z_fit.py, test_m_p4_january.py:
   36 passed; test_m3_thirteenth.py, test_roles_b5.py, test_m_t5d_december.py: green.
-- The whole unit suite (6,895 tests, WI_NO_SKIPS=1) locally in 8 parts: still running when this report was first pushed (the workspace is slow on the video tests); its result is written here when it ends.
-- Free rehearsal: run after the local suite (the machine is full while it runs); result written here.
-- GitHub's own Checks on this pull request run the whole suite in its 6 parts and the rehearsal.
+- The whole unit suite (6,895 tests, WI_NO_SKIPS=1) locally in 8 parts: the workspace ran about 200 tests a 10 minutes and restarted after
+  1 h 40 min, which ended the run. Part 3 of 8 finished green (856 passed); parts 1, 2 and 4 had one failure each when they were cut (their
+  names were not printed yet); 5 to 8 never started. So the whole suite's verdict is GitHub's (below), as in earlier jobs.
+- GitHub's Checks on 713d7e13 (the PR's first head): parts 1, 3, 4, 5 green; parts 2 and 6 red with 4 failures, all the January-27 pins listed
+  above. Free rehearsal (part 1): REHEARSAL: GREEN. Locally, after the fix: those 4 files and every other test file that turns the push on or
+  reads his 18 Dec Sheet (test_m3_thirteenth, test_m_allin_tap, test_m_t5d_december, test_roles_b5, test_s1z_fit, test_job53_janfit,
+  test_m_p4_january, test_dash1_figures, test_job23_needs, test_third_t14, test_v12_repair_4, test_v12_v4c_2, test_v12_v4c_7): all green.
+- Local rehearsal: 11 stages ok (setup to trends) before my 9-minute limit; the font step cannot fetch Anton here (the workspace's network
+  does not reach that repository), so GitHub's rehearsal is the verdict.
 
 WHAT IS LEFT
 - The clips mapping (step "file") is my reading of how stage 1b stores the steps; if the desk means another measure, it is one line in
