@@ -451,14 +451,16 @@ SHORT_BRIEF = {
           "with its label: where the count ends, and the only one that tells how it ends for the viewer. The numbers live in the labels (the hook "
           "may say one)."),
 }
-SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said, in the viewer's own world (a phone screen in daylight "
-                  "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
-                  "him as 'the man' and say what he does and where he stands; never describe his face, his hair or his clothes (the pictures take them from his "
-                  "own sheet), and never put a second person beside him. A scene whose picture has NO person in it - the thing itself, close and bright, a cutaway "
-                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.\n"
-                  "MOVE. Each picture becomes a moving clip while the camera holds still. Give every scene a \"move\": who or what in ITS picture does what, one "
-                  "clause of at most 12 words, ONE physical motion that is seen within half a second (the updraft jerks the man upward; water creeps over his "
-                  "eye) - never a camera move, never a second action.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
+SHORT_SCENES_D = ("PICTURES. One picture a SCENE: the one moment its sentence tells, in the viewer's own world (a phone screen in daylight shows it plainly), never the "
+                  "same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in, never with a second person beside him. "
+                  "Write him as 'the man'. In every picture of him say where he is, what his BODY does and what his FACE shows, both answering that scene's sentence "
+                  "(falling, arms flung out, shocked open mouth): afraid or straining in a danger and never calm in it, amazed at a wonder, relieved only once he is safe. "
+                  "His looks - features, hair, build, clothes - come from his own sheet: never describe them. A scene whose picture has NO person in it - the thing "
+                  "itself, close and bright, a cutaway or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a "
+                  "picture, no courtroom.\n"
+                  "MOVE. Each picture is the first frame of a moving clip; the camera holds still. Give every scene a \"move\": the action of ITS picture going on - who or "
+                  "what in it does what, one clause of at most 12 words, ONE physical motion seen within half a second (his legs kick under the parachute: the updraft "
+                  "jerks the man upward) - never a camera move, never a second action, never one the picture has not begun.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D). RFT-1 (22 Dec 2026): his body and face are ordered - five first pictures of a calm man were bought because no word named them
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -951,7 +953,7 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
-                 .replace('"picture": "what the scene shows"', '"picture": "what the scene shows", "move": "who or what in that picture does what: one motion"')
+                 .replace('"picture": "what the scene shows"', '"picture": "what the scene shows; with the man in it, what his body does and his face shows", "move": "that action going on: one motion"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
