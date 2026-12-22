@@ -151,6 +151,95 @@ def head(v, floor_s):
     return dict(v, timeline=dict(tl, units=units, duration=d), seconds=d, beat={**(v.get("beat") or {}), "head_cut_s": cut})
 
 
+# ------------------------------------------------------------------ rows 1 and 6 at the picture step (shorts2.make asks here, for picture 1 alone, before any clip is paid)
+FIRST_LOOK = ('You are shown the FIRST picture of a short vertical video, as a stranger sees it on a phone for a third of a second, without sound. The video\'s premise: "{premise}". '
+              '1. seen - in at most 8 words: the largest thing in the picture and what it is doing. 2. moment - choose one: "happening" (the premise\'s danger or wonder itself is in plain sight), '
+              '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
+              '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {{"seen": "", "moment": "", "size": ""}}')      # the ruling's words (R4), exact: forced choices, and CODE decides (judged). Not proven yet: until it is, a no makes picture 1 again and never stops a Short
+FIRST_MOMENTS, FIRST_SIZES = ("happening", "before", "after", "absent"), ("under a quarter", "a quarter to a half", "over a half")
+FIRST_SHOW = " The danger or wonder itself is already happening in this picture, in plain sight and large: it fills more than half of the height."      # at the END of the words picture 1 is made again with
+FIRST_LOOKS = 4      # the most looks at picture 1 a Short pays for: as made, after each of two tries, and once more when the all-stills look made it again (shorts2._picture_door counts them)
+
+
+def judged(r):
+    """CODE's verdict on one answer of FIRST_LOOK: {ok, seen, moment, size} - ok = happening, and not under a quarter of the height; None = an answer that cannot be read."""
+    if not isinstance(r, dict): return None
+    mo, sz = (" ".join(str(r.get(k) or "").lower().split()) for k in ("moment", "size"))
+    if mo not in FIRST_MOMENTS or (sz not in FIRST_SIZES and mo != "absent"): return None
+    return {"ok": mo == TABLE["first_picture"]["moment"] and sz != TABLE["first_picture"]["small"], "seen": " ".join(str(r.get("seen") or "").split())[:80], "moment": mo, "size": sz}
+
+
+def look(img, premise, ep):
+    """ONE look of the vision model at picture 1 (FIRST_LOOK), marked and timed as the picture eye's (shorts2.PICTURE_MEND, PICTURE_LOOK_S). judged()'s verdict, or None when it
+    could not look, did not answer in time or cannot be read: the row is then not measured, and nothing is made again or held for it."""
+    import base64, threading
+    from whatifs import shorts2 as SH
+    from whatifs.core import cost_mark, scrub
+    from whatifs.models import ask_vision
+    left = SH.time_left_min()
+    if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: return None
+    got = {}
+    def ask():
+        try:
+            with open(img, "rb") as f: raw = f.read()
+            mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"
+            with cost_mark(SH.PICTURE_MEND):
+                got["r"] = ask_vision("You look at the first picture of a short vertical video before its moving clip is bought. Judge only what you see.",
+                                      FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep)
+        except Exception as e: got["e"] = e
+    t = threading.Thread(target=ask, name=f"first-look-{ep}", daemon=True); t.start(); t.join(SH.PICTURE_LOOK_S)
+    r = judged(got.get("r"))
+    if r is None: log(f"Short {ep}: its first picture was not judged as a stranger sees it ({scrub(got['e'])[:100] if 'e' in got else 'no answer that can be read'}) - kept as made, the row is not measured", "WARN", ep)
+    return r
+
+
+def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
+    """ROWS 1 AND 6, before picture 1's clip is bought: a stranger's look at it (look) and its light. A calm place, a result, a small danger = made again, inside the tries
+    that exist (PICTURE_FIX_TRIES less `used`, the picture eye's own re-makes of it); a picture under the sheet's light plus the clip's own loss (FIRST_MARGIN) = made again
+    ONCE in clear light, unless it was already. A new picture takes the place of the old only when the picture eye passes it, its light is over the floor and it
+    is the better one; else the picture that was there is put back. NOTHING HERE STOPS A SHORT: the last word stays with the checks that were there. `words` = what the
+    picture was made with. The answer goes on pl["beat"]. Returns (pictures bought, the light of the picture that stands, the words it was made with)."""
+    import shutil
+    from whatifs import shorts2 as SH
+    from whatifs.core import cost_mark, scrub
+    from whatifs.org import shortseat as SEAT
+    aim = TABLE["light"]["luma"] + SEAT.FIRST_MARGIN; premise = pl.get("premise") or (sc or {}).get("title") or ""; tries = max(0, SH.PICTURE_FIX_TRIES - int(used)); pic, say = SH._scene_words(sc, s)
+    def worth(r, f): return ((r["ok"], r["moment"] == "happening", FIRST_SIZES.index(r["size"]) if r["size"] in FIRST_SIZES else -1) if r else ()) + (min(float(f["luma"]), aim),)
+    r = look(img, premise, ep); n = kept = 0; dim = float(first["luma"]) < aim and not first.get("remade"); was = img + ".was"
+    for k in range(tries):
+        no = r is not None and not r["ok"]
+        if not no and not (dim and not k): break
+        left = SH.time_left_min()
+        if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: break
+        said = words + (FIRST_SHOW if no and FIRST_SHOW not in words else "") + (SH.FIRST_LIGHT if float(first["luma"]) < aim and SH.FIRST_LIGHT not in words else ""); shutil.copyfile(img, was)
+        try:
+            with cost_mark(SH.PICTURE_MEND): still(said, img, ep, seed=f"{ep}|0|beat{k + 1}", w=w, h=h, **SH._f1l())
+            n += 1; f = SH._first_light(img); floor = SH.first_floor(f)
+            if f["luma"] < floor: f = SH._lift_first(img, floor, f, ep)
+            good = f["ok"] and f["luma"] >= floor and f["contrast"] >= f["contrast_min"] + SEAT.FIRST_MARGIN
+            if good:
+                with cost_mark(SH.PICTURE_MEND): e = SH._picture_eye(img, say, pic, ep)
+                good = isinstance(e, dict) and e["ok"]
+            r2 = look(img, premise, ep) if good and r is not None else None
+            good = good and (r is None or r2 is not None) and worth(r2, f) > worth(r, first)
+        except Exception as x:
+            good = False; log(f"Short {ep}: its first picture could not be made again ({scrub(x)[:100]}) - the one it has stands", "WARN", ep)
+        if good: r, first, words, kept = r2, dict(f, **({"remade": True} if SH.FIRST_LIGHT in said else {})), said, kept + 1
+        else: shutil.copyfile(was, img)
+    pl.setdefault("beat", {})["first_picture"] = dict(r or {}, tries=n, new=bool(kept))
+    log(f"Short {ep}: its first picture as a stranger sees it - " + (f"'{r['seen']}', {r['moment']}, {r['size']} of the height" if r else "not measured") + f", mean grey {float(first['luma']):g}"
+        + (f"; made again {n} time(s), " + ("the better one stands" if kept else "none better: the first one stands") if n else ""), "INFO", ep)
+    return n, first, words
+
+
+def picture_row(pl):
+    """Row 1 of a made Short: what the look at its first picture said (first_picture, on the plan)."""
+    r = ((pl or {}).get("beat") or {}).get("first_picture") or {}
+    if "ok" not in r: return _row("first_picture", "nobody looked at the first picture as a stranger", measured=False)
+    return _row("first_picture", f"{r['moment']}, {r['size'] or 'no'} of the height" + (f"; made again {r['tries']} time(s)" if r.get("tries") else ""),
+                [] if r["ok"] else [f"the first picture shows '{r['seen']}' ({r['moment']}, {r['size'] or 'no'} of the height), not the danger or wonder large and in plain sight"])
+
+
 # ------------------------------------------------------------------ row 7 on the caption file
 def caption_row(path):
     """Row 7: when the first caption of the burned-in caption file (shortab.ass) comes on screen."""

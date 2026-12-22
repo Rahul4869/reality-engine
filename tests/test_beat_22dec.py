@@ -197,3 +197,92 @@ def test_a_loop_too_short_to_be_seen_starts_a_little_earlier(setting, last, off,
     setting("SHORT_BEAT_ON", "TRUE"); s, pl = end(); assert s == on_                                                              # 1.2 where the last scene keeps LAST_SCENE_S; a last scene too short for both stays as it was, on record
     assert {r["row"]: r["state"] for r in BEAT.plan_rows(pl, None, "D")}["last_shot"] == ("pass" if on_ >= 1.2 else "miss")
     if on_ == 1.2: setting("SHORT_LOOP_S", "0.8"); assert end()[0] == 0.8                                                          # a loop he set shorter himself stays his
+
+
+# ------------------------------------------------------------------ rows 1 and 6: the first picture, before its clip is bought (form D's real make, to the end of its pictures and clips)
+YES = {"seen": "a tornado tearing a road apart", "moment": "happening", "size": "over a half"}
+CALM = {"seen": "a man on an empty road", "moment": "before", "size": "over a half"}
+SMALL = {"seen": "a thin tornado far away", "moment": "happening", "size": "under a quarter"}
+
+class Stop(Exception): pass
+
+def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=None, door=None):
+    """form D's make() to its captions. looks = the answers of the first picture's own look, in order (the last one repeats); lumas = the grey of picture 1 as it is
+    made, in order; eye(n) = the picture eye's n-th answer on picture 1. Returns (events of picture 1 and of every clip, plan, what stands in f0.png)."""
+    import cv2
+    from tests.test_clipstart_22dec import _picture
+    from tests.test_s1d_look import _png
+    from whatifs import models as M, sellers as SL
+    setting("SHORT_SIGHTS_ON", "TRUE"); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "FALSE"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png"))
+    wd = str(tmp_path / ep); os.makedirs(wd); ev = []; n = {"look": 0, "eye": 0, "pic": 0}; real = SL.buy
+    with FMT.short_using("D"): v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
+    pl["premise"] = "What if a tornado reached you in sixty seconds?"
+    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
+        real(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed)
+        if os.path.basename(str(path)) == "f0.png":
+            y = lumas[min(n["pic"], len(lumas) - 1)]; n["pic"] += 1; cv2.imwrite(str(path), _picture(1280, 720, y)); ev.append(("picture", seed, text, y))
+        return path
+    def vision(system, prompt, images, episode=None):
+        if "You are shown the FIRST picture" in prompt:
+            assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
+            if isinstance(r, Exception): raise r
+            return r
+        if " ".join(SC["beats"][0]["picture"].split()) not in prompt or not eye: return {"shows": True, "clean": True, "why": "fine"}
+        n["eye"] += 1; return eye(n["eye"])
+    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(M, "ask_vision", vision)
+    monkeypatch.setattr("whatifs.looks.clip", lambda img, mo, out, *a, **k: ev.append(("clip", os.path.basename(out))))
+    for cut in ("_sight_still", "_closer", "_reverse"): monkeypatch.setattr(SH, cut, lambda *a, **k: None)                       # the views and the loop are not looked at here (their own tests: tests/test_s1d_clips.py)
+    if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)
+    monkeypatch.setattr(AB, "ass", lambda *a, **k: (_ for _ in ()).throw(Stop()))
+    with FMT.short_using("D"), pytest.raises(Stop): SH.make(SC, v, pl, ep, wd)      # nothing here ever stops the Short: every case reaches its captions
+    pics = [e for e in ev if e[0] == "picture"]; at = next(i for i, e in enumerate(ev) if e[0] == "clip"); assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
+    return pics, sum(e[0] == "look" for e in ev), pl, SEAT.light_of(os.path.join(wd, "f0.png"))["luma"]
+
+def _row1(pl): return BEAT.picture_row(pl)
+
+def test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip(tmp_path, monkeypatch, setting):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP1", looks=(CALM, YES), lumas=(100, 110))
+    assert [p[1] for p in pics] == ["SHBP1|0", "SHBP1|0|beat1"] and looks == 2 and luma == 110 and BEAT.FIRST_SHOW.strip() in pics[1][2] and BEAT.FIRST_SHOW.strip() not in pics[0][2]
+    r = _row1(pl); assert r["state"] == "pass" and "happening" in r["is"] and "made again" in r["is"], r
+
+@pytest.mark.parametrize("ans", [CALM, SMALL])
+def test_still_a_no_after_its_two_tries_goes_on_with_the_miss_on_record(tmp_path, monkeypatch, setting, ans):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP2", looks=(ans,), lumas=(100, 110, 120))
+    assert len(pics) == 1 + SH.PICTURE_FIX_TRIES and looks == 3 and luma == 100                                                    # no better: the picture that was there first stands
+    r = _row1(pl); assert r["state"] == "miss" and ans["seen"] in r["miss"][0], r
+
+def test_a_remade_first_picture_the_picture_eye_fails_is_set_aside(tmp_path, monkeypatch, setting):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP3", looks=(CALM, YES), lumas=(100, 110, 120), eye=lambda n: {"shows": n == 1, "clean": True, "why": "a beach"})
+    assert len(pics) == 3 and looks == 1 and luma == 100 and _row1(pl)["state"] == "miss"                                          # never PictureHeld from here, and never a picture the eye did not pass
+
+def test_the_eyes_own_remakes_are_counted_in_the_same_two_tries(tmp_path, monkeypatch, setting):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP4", looks=(CALM,), eye=lambda n: {"shows": n == 3, "clean": True, "why": "a beach"})
+    assert [p[1] for p in pics] == ["SHBP4|0", "SHBP4|0|eye1", "SHBP4|0|eye2"] and looks == 1
+
+@pytest.mark.parametrize("bad", [None, {"moment": "maybe", "size": "over a half"}, RuntimeError("no answer")])
+def test_a_look_that_cannot_be_read_is_not_measured_and_nothing_is_made_again(tmp_path, monkeypatch, setting, bad):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP5", looks=(bad,)); assert len(pics) == 1 and looks == 1 and _row1(pl)["state"] == "not measured"
+
+def test_a_first_picture_under_80_and_the_margin_is_made_again_once_and_the_brighter_stands(tmp_path, monkeypatch, setting):
+    floor, aim = SH.first_floor({"luma_min": 70.0}), BEAT.TABLE["light"]["luma"] + SEAT.FIRST_MARGIN; assert (floor, aim) == (81, 86)
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP6", lumas=(83, 95)); assert len(pics) == 2 and luma == 95 and SH.FIRST_LIGHT.strip() in pics[1][2] and BEAT.FIRST_SHOW.strip() not in pics[1][2]
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP7", lumas=(83, 60)); assert len(pics) == 2 and luma == 83     # darker: lifted to the floor by code it is still no brighter than the first
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP8", lumas=(86, 95)); assert len(pics) == 1 and luma == 86
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBP9", lumas=(78, 83)); assert [p[1] for p in pics] == ["SHBP9|0", "SHBP9|0|light"] and luma == 83      # made again for its light already: once, not twice
+
+def test_nothing_is_asked_with_the_cell_off_or_the_money_door_shut(tmp_path, monkeypatch, setting):
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPA", looks=(CALM,), lumas=(83,), door=(False, "no money")); assert len(pics) == 1 and looks == 0 and _row1(pl)["state"] == "not measured"
+    setting("SHORT_BEAT_ON", "FALSE"); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPB", looks=(CALM,), lumas=(83,)); assert len(pics) == 1 and looks == 0
+
+def test_a_first_picture_the_eye_made_again_too_dark_is_lifted_before_its_clip(tmp_path, monkeypatch, setting):
+    """THE HOLE beside part 1: the light of picture 1 was read again after the picture eye's re-make and then not held to anything - its clip was bought at 77."""
+    setting("SHORT_BEAT_ON", "FALSE")
+    pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPC", lumas=(100, 77), eye=lambda n: {"shows": n == 2, "clean": True, "why": "a beach"})
+    assert [p[1] for p in pics] == ["SHBPC|0", "SHBPC|0|eye1"] and luma >= SH.first_floor({"luma_min": 70.0}), luma
+
+def test_the_first_look_asks_the_rulings_words_and_code_decides():
+    assert BEAT.FIRST_LOOK.format(premise="X") == ('You are shown the FIRST picture of a short vertical video, as a stranger sees it on a phone for a third of a second, without sound. The video\'s premise: "X". '
+        '1. seen - in at most 8 words: the largest thing in the picture and what it is doing. 2. moment - choose one: "happening" (the premise\'s danger or wonder itself is in plain sight), '
+        '"before" (only the place or a person, nothing unusual to see yet), "after" (only its result), "absent". 3. size - how much of the picture\'s height the danger or wonder fills: '
+        '"under a quarter", "a quarter to a half", "over a half". Return ONLY JSON: {"seen": "", "moment": "", "size": ""}')
+    assert [BEAT.judged(x)["ok"] for x in (YES, CALM, SMALL, dict(YES, size="a quarter to a half"), dict(YES, moment="after"))] == [True, False, False, True, False] and BEAT.judged({}) is None and BEAT.judged("x") is None
