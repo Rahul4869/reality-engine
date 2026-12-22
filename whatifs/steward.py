@@ -273,7 +273,8 @@ def watch(fetch=None, now=None):
     if not S("MODEL_STEWARD_ON", bool) or (FAKE and fetch is None): return {}
     sanitize()                                                # v10.1b: repairs state written by the old parser (idempotent)
     fetch = fetch or _fetch; now = now or now_utc(); h = health(); planned = {}; found = []
-    ids = {e.get("id") for es in ladders().values() for e in es} | {current(r) for r in ROLE_SETTINGS}
+    from whatifs import makers as MK
+    ids = {e.get("id") for es in ladders().values() for e in es} | {current(r) for r in ROLE_SETTINGS} | MK.watch_ids()      # FOREVER 2: and the makers of the Shorts
     seen = {}
     for mid in sorted(i for i in ids if i and i != CODE_MOTION):
         try: seen[mid] = parse_page(fetch(f"https://fal.ai/models/{mid}"), mid)
@@ -294,6 +295,7 @@ def watch(fetch=None, now=None):
         if info.get("retire_on"): e["retire_on"] = info["retire_on"]
         if info.get("usd"): e["usd_seen"] = info["usd"]
     _save(h)
+    MK.weekly(seen, now)                                      # FOREVER 2: a maker of the Shorts that is retired, or soon is, gives way to the next
     try:                                                      # v12 DRIFT S9 (F2): a page unread 2 weeks in a row makes book row F2 blind (one watch_blind card)
         from whatifs import drift as DR
         if DR.on():

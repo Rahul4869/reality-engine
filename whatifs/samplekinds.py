@@ -2,7 +2,7 @@
 # Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 # call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
-import base64, io, os, time, wave
+import base64, io, os, re, time, wave
 from urllib.parse import urlsplit
 import requests
 
@@ -32,6 +32,14 @@ VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012345678
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
 _sleep, _clock = time.sleep, time.monotonic      # tests hand their own
+
+
+GONE = "the seller no longer has this model"      # FOREVER 2: the one refusal the next fitting maker answers (whatifs/makers.py); every other 4xx is about the request, the key or the balance
+_GONE_RX = re.compile(r"\b(models?|endpoint|application|app)\b.{0,160}?\b(is not found|does not exist|is no longer (available|supported)|(is|was|has been) (deprecated|retired|discontinued|shut down|removed))\b", re.I | re.S)
+
+def _gone(r):
+    """': <GONE>' when a refusal says that the model itself is missing or retired, else ''."""
+    return ": " + GONE if r.status_code in (404, 410) or (r.status_code in (400, 422) and _GONE_RX.search(str(getattr(r, "text", "") or "")[:2000])) else ""
 
 
 def _key(provider):
@@ -123,7 +131,7 @@ def _fal(model, args, http):
     try: r = http.post(FAL + model, headers=h, json=args, timeout=(10, 60))
     except requests.exceptions.ConnectTimeout: return "failed", None, "fal: no connection"
     except Exception as e: return "unsettled", None, "fal submit unanswered (%s): it may be queued and billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code
+    if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code + _gone(r)
     if not 200 <= r.status_code < 300: return "unsettled", None, "fal submit answered %d: it may be queued and billed" % r.status_code
     try: j = r.json(); st, res = j.get("status_url"), j.get("response_url")
     except Exception: return "unsettled", None, "fal took the job; its answer is unreadable"
@@ -143,7 +151,7 @@ def _fal(model, args, http):
         except Exception: res_r = None
         if res_r is not None and res_r.status_code < 500: break
         if a < 2: _sleep(5 * (a + 1))
-    if res_r is None or not 200 <= res_r.status_code < 300: return "unsettled", None, "fal result %s" % (getattr(res_r, "status_code", None) or "unanswered")
+    if res_r is None or not 200 <= res_r.status_code < 300: return "unsettled", None, "fal result %s" % (getattr(res_r, "status_code", None) or "unanswered") + (": " + GONE if getattr(res_r, "status_code", 0) == 410 else "")
     try:
         j = res_r.json()
         if isinstance(j, dict): return "paid", j, ""
@@ -157,7 +165,7 @@ def _gem(body, http):
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code + _gone(r)
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
         j = r.json()
