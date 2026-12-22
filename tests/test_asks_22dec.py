@@ -494,7 +494,8 @@ def test_the_replay_of_his_six_weeks(on, sent, monkeypatch):
     print("REPLAY old", old, "new", new, "a week", [round(x / (45 / 7), 1) for x in old[:3]], [round(x / (45 / 7), 1) for x in new[:3]])
     assert old[0] >= 40 and old[1] >= 40 and new[0] == 3 and new[3] <= 3 and new[1] <= 5 and new[2] <= 5      # his aim: at most three asks a week in a normal week
 
-def test_a_dashboard_that_does_not_update_is_told_outside_the_dashboard(on, sent):
+def test_a_dashboard_that_does_not_update_is_told_outside_the_dashboard(on, sent, monkeypatch):
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)      # G2: by day (at night the mail waits for the morning; this test was red from 22:00 to 08:00 India time)
     aid = NT.send("dash_down", "Your dashboard is not updating: its store refused the last 6 updates, so it still shows the last numbers it got.", tier="now", dedupe_key="dash_down")
     assert any("not updating" in str(m) for m in sent["mails"]) and aid not in _flat(NT.waiting())      # his mail, once; nothing for him to decide
 

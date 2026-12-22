@@ -22,7 +22,7 @@ def cf(monkeypatch):
     """The dashboard set up (the three Cloudflare lines a job carries) and its publish recorded: each call notes the open rows that ask him."""
     from whatifs import dash as DS
     for k in CF: monkeypatch.setenv(k, "planted")
-    seen = []; monkeypatch.setattr(DS, "publish", lambda: seen.append([r["id"] for r in NT.needs()]) or True)
+    seen = []; monkeypatch.setattr(DS, "publish", lambda: seen.append([r["id"] for r in NT.open_rows() if r in NT.needs() or NT.optional(r)]) or True)      # G2 (22 Dec 2026): his optional taps are published at once too
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     del NT._ASKED[:]; yield seen; del NT._ASKED[:]
 
@@ -124,6 +124,7 @@ def test_12_a_subject_is_cut_at_a_sentence_or_a_word_never_inside_one():
 def test_12_a_specials_subject_names_the_short_and_his_tap_first(setting, monkeypatch):
     """The Short's card as he gets it in his inbox: "[Reality Engine] URGENT: Your new Short waits for your Approve (nothing is posted yet)." - the
     thing and his tap in its first words, whole, on both settings of TWO_SCREENS_ON."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): a checked Short posts itself, so its card is no mail of its own (notify.OWN_BY); this pins the words of the older mail
     from whatifs import specials as SP
     box = []; monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append(str(subj)) or True)
     monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(PUB, "drive_upload", lambda path, name, public=False: ("FID", None))
@@ -213,6 +214,7 @@ def _row(home, cid):
 def test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row(monkeypatch, setting, tmp_path):
     """BROKEN (item 596's card): a card with two answers (the Short's Approve, Remake) showed none on its row - two taps to answer. MENDED: one or
     two answers sit on the row itself (two: side by side under the title); three or more open the card, as before; the cover pick stays a picker."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this pins the rows of the older Home; a Short's taps sit on its own row now (dash._optional_list, tests/test_asks_22dec.py)
     setting("TWO_SCREENS_ON", "TRUE"); setting("NEEDS_LIST_ON", "FALSE")      # JOB 23: this pins the older Home's rows; the one list's rows are pinned in tests/test_job23_needs.py
     two = NT.send("special_ready", "Your new Short waits for your Approve (nothing is posted yet).", TWO, tier="week", episode="SPD1",
                   default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SPD1")
