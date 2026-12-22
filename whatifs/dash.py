@@ -760,6 +760,8 @@ def build_snapshot():
     info, older = _info_list(on, needs)
     snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
     opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
+    from whatifs import changes as CH
+    snap["changes"] = _section(lambda on_: CH.lines(), on) or []                              # SAFECHANGE 6: what the pipeline changed by itself, one line each
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)

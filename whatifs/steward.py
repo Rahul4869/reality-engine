@@ -20,8 +20,8 @@ def health():
 
 def _save(h): set_setting("MODEL_HEALTH", json.dumps(h)[:45000])
 
-def _log(role, frm, to, why, kind=""):
-    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind}])
+def _log(role, frm, to, why, kind="", inr=""):
+    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind, "inr": inr}])
     if kind == "rollback": from whatifs import changes as CH; CH.went_back(role, frm)      # SAFECHANGE: the change it ends is closed in the book
 
 def usable(mid, today=None):
@@ -134,9 +134,11 @@ def next_candidate(role, after=None):
 def switch(role, to_entry, why, tier="now", kind=""):
     key, pk = ROLE_SETTINGS[role]; frm = S(key)
     if not to_entry or to_entry.get("id") == frm: return frm
+    from whatifs import changes as CH
+    inr = CH.cells_inr({key: frm, **({pk: S(pk)} if pk else {})}, {key: to_entry["id"], **({pk: S(pk) if to_entry.get("usd") is None else to_entry["usd"]} if pk else {})}) if kind != "rollback" else ""      # SAFECHANGE 6: said on his page
     set_setting(key, to_entry["id"])
     if pk and to_entry.get("usd") is not None: set_setting(pk, str(to_entry["usd"]))
-    _log(role, frm, to_entry["id"], why, kind); log(f"model steward: {role} {frm} -> {to_entry['id']} ({why})", "WARN")
+    _log(role, frm, to_entry["id"], why, kind, inr); log(f"model steward: {role} {frm} -> {to_entry['id']} ({why})", "WARN")
     try:
         from whatifs import notify as NT
         NT.send("model_switch", f"The {role} picture/video model was switched from {frm} to {to_entry['id']} ({why}). Price per clip: ${to_entry.get('usd', '?')}. "
