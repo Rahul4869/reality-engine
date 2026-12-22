@@ -65,7 +65,7 @@ TABS = {
                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
                   "uploaded_at", "public_at", "hd_gate", "voice"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid"],      # v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
+                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job"],      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
@@ -1713,6 +1713,7 @@ DEFAULTS = {
  "VOICE_TRIAL_AT": ("", "auto: when the voice trial was made (empty = not yet; it is made once - clear the cell to make it once more)"),
  "VOICE_TRIAL_VOICES": ("Sadachbia|lively, quick and clear, like telling a friend something amazing;Sulafat|warm, clear and quick;Achird|friendly, quick and clear", "JOB 4B F4, K12 V5: the second voice of the trial, 'Voice|style;...' (Gemini prebuilt voices of the same model; the first that is not the Short's own voice is sample 3)"),
  "SHORT_GUIDE_VOICE": ("", "JOB 4B F4: the voice the guide of a Short speaks in, 'Voice|style' (his pick from the voice trial); empty = today's voice, the guide's own (the Characters tab). Long videos keep their own voices"),
+ "SHORT_EAR_RETAKE_ON": ("TRUE", "The open rows, row 10b (23 Dec 2026): TRUE = when the ear says a Short's voice sounds like a machine or flat, ONE new take in the next lasting voice (eleven.SHORT_PICKS) is bought before any picture, about Rs 7 of the second take the voice's line already counts and one more hearing (about Rs 4 at most); the better of the two by the same ear goes on. The ear is not proven, so it never holds a Short. FALSE = the ear's no changes nothing, as before"),
  "SHORT_VOICE_A": ("Pulcherrima|an urgent, close storyteller", "K12 V3: the guide's voice and base style of a format A Short, 'Voice|style' (a Gemini prebuilt voice: Google calls Pulcherrima 'Forward'); every line is directed on top of it and the Short is spoken as one take. His pick (SHORT_GUIDE_VOICE) wins; empty = the guide's own voice as before"),
  "SHORT_VOICE_B": ("Schedar|a calm guide whose voice tightens", "K12 V3: the same for a format B Short (Google calls Schedar 'Even')"),
  "SHORT_VOICE_OTHER": ("Pulcherrima|an urgent, close storyteller", "K12 V3: the same for every other Short format"),
@@ -2189,6 +2190,10 @@ class cost_mark:
     def __init__(self, name): self.name = str(name or "")
     def __enter__(self): self.was = getattr(COST_MARK, "name", ""); COST_MARK.name = self.name; return self
     def __exit__(self, *exc): COST_MARK.name = self.was; return False
+def paid_by():
+    """Row 10c: who pays, as each Cost_Log row says it: "<the workflow>: <the command>" ("by hand" outside a workflow)."""
+    return f"{str(os.environ.get('GITHUB_WORKFLOW') or 'by hand')[:40]}: {str(JOB.get('name') or 'job')[:18]}"
+
 def cost(item, provider, units, usd, episode=None, **detail):
     """detail (v8.11, optional): model, in_tok, cache_read_tok, cache_write_tok, out_tok, basis - measured token detail for the Cost_Log row."""
     inr = round(usd * S("USD_INR", float), 2)
@@ -2197,7 +2202,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
-                              cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
+                              job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
         _session[provider] = _session.get(provider, 0) + inr
         due = len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45
     for _fn in COST_TAPS:

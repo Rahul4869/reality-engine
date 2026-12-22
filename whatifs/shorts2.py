@@ -1335,8 +1335,9 @@ def m_write(sc):
     return dict(w, words=len(" ".join(FMT.short_lines(sc)).split()), hook_words=len(hk.split()))
 
 # ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
-def voice(sc, ep, wd, sub="voice"):
-    """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
+def voice(sc, ep, wd, sub="voice", who=""):
+    """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule.
+    who (the open rows, row 10b) = this take is spoken by that lasting voice, not by the cell's."""
     from whatifs import episode as EPI, topicgate as TPG
     TPG.voice_guard((FMT.short_lines(sc) or [""])[0], ep)               # JOB 30 E9 (D-TG): the voice step - a first line the topic gate did not judge and pass for this Short buys nothing
     from whatifs.voice import narrate, Blend
@@ -1346,7 +1347,9 @@ def voice(sc, ep, wd, sub="voice"):
     fv, fs = SV.guide(SV.fmt_of(sc))                                     # K12 V3: the format's own voice (a cell), spoken as one take; his pick still wins (voice.short_pick)
     from whatifs import looks as LK
     force = LK.voice_force(SV.fmt_of(sc))                                # STAGE 1 D8: a form-D Short speaks with the engine, model and voice of its own cell (any other form: nothing is picked)
-    if SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
+    if who:
+        from whatifs import eleven as EL; force = EL.forcing("eleven", (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4", who)
+    elif SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
@@ -2537,6 +2540,14 @@ def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
             + ("passed" if not held else "held: " + "; ".join(f"{f}: {' '.join(str(e).split())[:90]}" for f, e in held[:4])), episode=ep)
     return sc, held
 
+def _seat_gate(sc, v, ep, fmt, arch, hist):
+    """What follows every new voice take, all of it free: the plan and the seat, and the whole short gate on every line. Returns (plan, the gate's word)."""
+    from whatifs import contract as CON
+    from whatifs.org import runner as ORG, wraps as WR
+    pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
+    ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
+    return pl, ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+
 def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     """QC MEND 15 Dec: THE ONE ROAD of a rewritten Short (the opening retry, the gate mend and the ear rewrite), in the first pass's order: the psyche
     tags again (the paid call, when `psy`), the voice again WHOLE in its own folder `sub`, the plan and the seat, the whole short gate on every line -
@@ -2548,9 +2559,7 @@ def _road_again(sc2, ep, fmt, arch, hist, wd, topic, psy, sub):
     t_road = time.monotonic()                                         # JOB 24 A2: a later road's time counts too (the longest is the clock)
     if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
     v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, sub), measure=m_voice)
-    pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
-    ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
-    g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    pl2, g2 = _seat_gate(sc2, v2, ep, fmt, arch, hist)
     _ROAD_S[ep] = max(_ROAD_S.get(ep, 0.0), time.monotonic() - t_road)
     return v2, pl2, g2
 
@@ -2620,6 +2629,7 @@ def _gate_mend_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
 
 # ------------------------------------------------------------------ K14 (MEND list; the Short audit's S-c): THE EAR TEST - the stranger hears the voice take alone, before any picture is paid
 EAR_REWRITE = "short_ear_rewrite"    # the Cost_Log mark of the ear rewrite's paid calls (core.cost_mark), episode = the Short's id
+EAR_VOICE = "short_ear_voice"        # row 10b (23 Dec 2026): the mark of the second take the ear's no to a voice buys, and of its hearing
 _EAR_HEARD = set()                   # the Short ids heard in this job: at most ONE hearing and ONE ear rewrite a Short
 _BRIEF = {}                          # the writer's own brief of each Short id (write(): its system and its base) - the ear rewrite asks the same writer, the same way
 
@@ -2675,6 +2685,43 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
         return sc, v, pl, g
     log(f"Short {ep}: the stranger's ear missed it ({res.get('why')}), so the writer rewrote it once from the stranger's own words; the rewrite passed the whole short gate and is made", episode=ep)
     return sc2, v2, pl2, g2
+
+_NEW_VOICE = set()                    # row 10b: the Short ids that had their one new take in this job
+
+def _ear_voice(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
+    """The open rows, row 10b (23 Dec 2026): the ear's "no" to the VOICE (like a machine, or flat) buys ONE new take with the next lasting voice of his order
+    (eleven.stand_in) BEFORE any picture; the same ear hears it, and it goes on only when it passes more of the form's voice questions AND the whole short gate
+    (its timeline is another). Anything else - no money, no time, no key, a refused voice, an ear that could not hear - and the take of before goes on: the ear
+    is not proven, so it never holds a Short. Returns (v, pl, g)."""
+    if not S("SHORT_EAR_RETAKE_ON", bool) or not g.get("ok") or ep in _NEW_VOICE: return v, pl, g
+    from whatifs import stranger as STRG, eleven as EL, looks as LK
+    try: ans = (json.loads(rec.get("stranger") or "{}").get("ear") or {}).get("answer")
+    except (ValueError, AttributeError): ans = None
+    no = STRG.voice_no(ans)
+    if not no: return v, pl, g
+    _NEW_VOICE.add(ep); now_ = EL.spoken(EL.voice_name(LK.voice_pick()[1])); who = EL.stand_in([now_], short=True)
+    try:
+        from whatifs import contract as CON, costguard as CG, governor as G
+        from whatifs.core import cost_mark
+        from whatifs.org import runner as ORG
+        with EL.forcing("eleven", "v4", who): had = bool(who) and EL.picked()
+        if not had: log(f"Short {ep}: the ear says its voice sounds {no}; no other lasting voice can speak here - this take goes on", "WARN", ep); return v, pl, g
+        sec = float(v.get("seconds") or 0); est = EL.voice_inr(sec) + STRG.inr(sec, picture=False)
+        rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+        ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
+        if not ok: log(f"Short {ep}: the ear says its voice sounds {no}, and the month's money refused a second take (Rs {est:.0f}; {why}) - this take goes on", "WARN", ep); return v, pl, g
+        if not _road_fits(ep, "second voice"): return v, pl, g
+        with cost_mark(EAR_VOICE):
+            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc, ep, wd, "voice_next", who=who), measure=m_voice)
+            res = STRG.hear(v2.get("wav"), topic["premise"], sc.get("title", ""), ep)
+        rec["stranger"] = STRG.record(rec.get("stranger"), "ear2", res); a, b = STRG.voice_points(ans), STRG.voice_points(res.get("answer"))
+        if b <= a: log(f"Short {ep}: the ear says its voice sounds {no}; {who} spoke it once more and was not better ({b} of 6 against {a}) - the first take goes on", episode=ep); return v, pl, g
+        pl2, g2 = _seat_gate(sc, v2, ep, fmt, arch, hist); g2 = _late_goes_on(sc, v2, pl2, g2, ep, fmt, arch, hist)
+        if not g2["ok"]:
+            CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}, ep)      # the ledger's newest rows are the made version's again
+            log(f"Short {ep}: {who}'s take was better to the ear but the short gate held it ({', '.join(f for f, _ in g2['failed'])}) - the first take goes on", "WARN", ep); return v, pl, g
+        log(f"Short {ep}: the ear says its voice sounds {no}; {who} speaks it instead ({b} of 6 voice questions against {a})", episode=ep); return v2, pl2, g2
+    except Exception as e: log(f"Short {ep}: the second take of its voice failed ({scrub(e)[:120]}) - the first take goes on", "WARN", ep); return v, pl, g
 
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
 def _judged_form(fmt):
@@ -2816,6 +2863,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             sc, v, pl, g = _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)       # QC MEND 15 Dec: still held -> the writer mends exactly the gate's words, the whole road again
             g = _late_goes_on(sc, v, pl, g, ep, fmt, arch, hist)     # ruling b (22 Dec 2026): the rewrites are over - a late end alone no longer stops a form-D Short
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
+            v, pl, g = _ear_voice(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # the open rows, row 10b: its "no" to the voice buys one take of the next voice, before any picture
             step(ep, "gate", "h" if not g["ok"] else ("1" if g_first and sc is sc_first else "m"))      # STAGE 1B J8: a retry, a mend or an ear rewrite = after a mend
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)), hook=FMT.said_opening(sc, fmt, arch))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
