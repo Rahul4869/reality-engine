@@ -1168,6 +1168,12 @@ def _goal():
             "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""), "odds": PROGRAMME_ODDS,
             "income": {"inr": round(inc), "src": "Revenue_Log", "earning": inc > 0}}
 
+def _life(vid):
+    """Desk M1: the plain words on a video's life so far (lifetime.life); "" = not measured yet, or the tab could not be read - the list never falls with it."""
+    from whatifs import lifetime as LIFE
+    try: return (LIFE.life(vid) or {}).get("verdict", "")
+    except Exception as e: log(f"dashboard: a video's life was not read: {scrub(e)[:120]}", "WARN"); return ""
+
 def _videos():
     from whatifs import governor as G
     now = now_utc(); longs, shorts = _released_long(now), _released_shorts()
@@ -1179,7 +1185,7 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]),
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)
