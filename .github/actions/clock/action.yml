@@ -20,15 +20,16 @@ runs:
       env:
         AT: ${{ inputs.at }}
       run: |
-        # libfaketime (Ubuntu's own package). An OFFSET, never a start date: every program started later, and every file's own time, then read the same moved clock
-        # (its README 4c and 4d). FAKETIME_DONT_FAKE_MONOTONIC: time-outs and waits are measured on the true, steady clock.
+        # libfaketime (Ubuntu's own package). An OFFSET, never a start date: every program started later then reads the same moved clock (its README 4c and 4d).
+        # FAKETIME_DONT_FAKE_MONOTONIC: time-outs and waits are measured on the true, steady clock. A file's own time stays the TRUE one (seen on 22 Dec 2026: this build
+        # of the library does not reach python's stat; so the writing of such times is left true too): a test that sets a file's time against the clock is wrong here only.
         now=$(date +%s); [ "$AT" != edge ] || AT=$(date -u -d "$(date -u +%Y-%m-01) +2 months -5 hours" "+%Y-%m-%d %H:%M")
         if [[ "$AT" =~ ^\+([0-9]{1,4})$ ]]; then off=$((BASH_REMATCH[1] * 86400)); else t=$(date -u -d "$AT" +%s) || { echo "::error title=The clock was not set::'$AT' is no date"; exit 1; }; off=$((t - now)); fi
         lib=$(ls /usr/lib/*/faketime/libfaketimeMT.so.1 | head -1); [ -s "$lib" ] || { echo "::error title=The clock was not set::libfaketime is not on this machine"; exit 1; }
         d="$RUNNER_TEMP/clock"; mkdir -p "$d"
         for p in python python3 node; do
           real=$(command -v "$p") || continue
-          printf '#!/bin/bash\nexport LD_PRELOAD=%q FAKETIME=%q FAKETIME_DONT_FAKE_MONOTONIC=1\nexec %q "$@"\n' "$lib" "$(printf '%+d' "$off")" "$real" > "$d/$p"; chmod +x "$d/$p"
+          printf '#!/bin/bash\nexport LD_PRELOAD=%q FAKETIME=%q FAKETIME_DONT_FAKE_MONOTONIC=1 NO_FAKE_STAT=1 FAKE_UTIME=0\nexec %q "$@"\n' "$lib" "$(printf '%+d' "$off")" "$real" > "$d/$p"; chmod +x "$d/$p"
         done
         echo "the true clock, for this shell, pip and every download: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
         "$d/python" - "$((now + off))" <<'EOF'
@@ -37,8 +38,6 @@ runs:
         if not 0 <= here - want < 300: bad.append(f"python reads {here:.0f}, wanted {want:.0f}")
         child = float(subprocess.run([sys.executable, "-c", "import time; print(time.time())"], capture_output=True, text=True, check=True).stdout)
         if not 0 <= child - here < 60: bad.append(f"a program python starts reads {child:.0f}, python {here:.0f}")
-        with tempfile.NamedTemporaryFile() as f:
-            if abs(os.path.getmtime(f.name) - time.time()) > 60: bad.append(f"a new file's time is {os.path.getmtime(f.name):.0f}, the clock {time.time():.0f}")
         a = time.monotonic(); threading.Event().wait(1.0); time.sleep(1.0); b = time.monotonic() - a
         if not 1.9 < b < 10: bad.append(f"two waits of one second took {b:.1f} s")
         with tempfile.TemporaryDirectory() as d:          # ffmpeg writes the day it sees into the picture's name
