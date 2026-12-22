@@ -57,6 +57,7 @@ POSITION_WITHIN = (9, 10)  # the band a judge with NO position bias falls inside
 VERSUS_LEAST, POSITION_LEAST = 4, 4      # the least set: this many tops beside each film of ours, this many pro pairs (size_set); under it the run buys nothing
 PUBLISH_TOPS, PUBLISH_PASS = 5, (1, 5)   # THE PUBLISH GATE's rule (JUDGE FIX, 19 Dec): a new film beside 5 named tops in both orders (10 looks exactly) passes when it wins BOTH orders beside at least 1 of the 5 (publish_choice)
 LOOK_USD = 154.28 / 99.0 / 68            # proving run 3's MEASURED price of one look: Rs 154.28 over 68 looks (the desk's reading of Cost_Log), booked at Rs 99 a dollar - the set is sized from it
+LOOK_AT = (2.0, 12.0)      # the price (USD per million tokens in / out) of the model that look was measured on
 CALIB_MOST_INR = 600.0     # the run's bound through the money door (ruling D2)
 LOOKS_BEFORE_PRICE = 3     # after this many calls the measured price x the calls left is held to the bound
 CLOCK_STOP_S = 100 * 60    # no look starts this long after the job started (JUDGE_T0, calibrate.yml's first step): a look in flight (600 s at most) and the row fit in its 120 minutes
@@ -384,8 +385,12 @@ def _worst_inr(seconds):
     return (tin * float(pin) + (ANSWER_TOK + THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def _look_inr():
-    """What ONE look is priced at when the set is sized: proving run 3's measured price (LOOK_USD), in the day's rupees a dollar."""
-    return LOOK_USD * S("USD_INR", float)
+    """What ONE look is priced at when the set is sized: proving run 3's measured price (LOOK_USD), in the day's rupees a dollar - more for a model that costs more
+    than the one it was measured on (LOOK_AT), never less (desk 22 Dec, models: a dearer candidate's set is sized at its own price)."""
+    from whatifs import models as M
+    try: k = max(1.0, *(float(p) / at for p, at in zip(M._gem_prices(LOOK_ROLE, M.model(LOOK_ROLE))[:2], LOOK_AT)))
+    except Exception: k = 1.0
+    return LOOK_USD * k * S("USD_INR", float)
 
 def _pair_inr():
     """What ONE pair look is priced at: ESTIMATED (none is measured yet) - one look, and one more film of video in: SECONDS seconds at LOW at the price the call
@@ -730,11 +735,12 @@ def write_row(form, status, mark, marks_text, rupees, why="", picking="fail", **
     """THE ROW: Feature_Ledger [ts, episode_id 'JUDGE-<form>', stage 'public_door', feature 'judge_calibrated', status 'pass'|'fail', evidence JSON, promise ''].
     The status is THE DOOR's (verdict). The evidence's key 'picking' is M5's own word (picking()): 'pass' only when told so, 'fail' on every other row - a run
     that stopped has not proven it. extra = the run's own counts (ours_found, ours_read, m5_opening_picks), into the evidence as they are."""
+    from whatifs import models as M
     ev = {"form": form, "version": version(), "model": _model(), "mark": mark, "marks": marks_text, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
           "m1_proven_on": list(M1_PROVEN_ON), "m1_range_only": [k for k in list(GATES) + ["fade"] if k not in M1_PROVEN_ON], "picking": "pass" if picking == "pass" else "fail"}
     if why: ev["why"] = str(why)[:160]
     ev.update(extra)
-    row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
+    row = {"ts": iso(), "episode_id": f"JUDGE-{form}", "stage": STAGE, "feature": FEATURE + M.proving(), "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
 
 def _ours(st):
@@ -802,6 +808,8 @@ def _stop(form, why, rupees=0.0, mark=None, marks=None, **extra):
 def _tell(row, looked=0):
     """His one line: 'was checked' only when the run looked at a film (looked = its calls); a stop before any look says 'was not checked' and why. Keyed by
     the run (GITHUB_RUN_ID, else the row's time), so a second run's line is its own row, never swallowed by an earlier one still open."""
+    from whatifs import models as M
+    if M.proving(): return          # a candidate's proof: the judge in use did not change (reproof)
     ev = json.loads(row["evidence"]); m6 = re.match(r"(\d+)/(\d+) pairs to the pro", str((ev.get("marks") or {}).get("M6") or ""))          # JOB 35 P2: the door's sentence is the pairwise mark's
     text = (f"The film judge was checked: it passed (beside our rejected films it chose the pro Short in {m6.group(1)} of {m6.group(2)} pairs, each pair seen in both orders)." if row["status"] == "pass" and m6
             else "The film judge was checked: it passed." if row["status"] == "pass"
@@ -1227,10 +1235,12 @@ if __name__ == "__main__":      # python -m whatifs.filmjudge calibrate D
     import signal
     from whatifs.cli import _on_stop
     from whatifs.core import flush_costs, flush_log
+    from whatifs import reproof
     signal.signal(signal.SIGTERM, _on_stop); signal.signal(signal.SIGINT, _on_stop)      # a cancel or GitHub's time limit: the spend and the log are written first, as every cli job
     code = 2
     try:
-        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
+        if len(sys.argv) >= 2 and sys.argv[1] == "calibrate" and not reproof.begin("film_judge"): code = 0; print("not run")
+        elif len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
             row = _cli(sys.argv); code = 0 if row["status"] == "pass" else 1
             log(f"film judge: the row's evidence: {row['evidence']}", public="film judge: the row is in the ledger (its evidence is in the run log)")      # R5: the Actions log is public
             print(row["status"], json.loads(row["evidence"]).get("run", ""))

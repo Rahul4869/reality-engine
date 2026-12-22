@@ -27,6 +27,7 @@ def discover_models(write=True, dead=()) -> dict:
         chosen = {"gem_image": "fake-image", "opus": "fake-opus", "sonnet": "fake-sonnet", "haiku": "fake-haiku", "fable": "fake-fable", "gem_pro": "fake-pro", "gem_flash": "fake-flash", "gem_tts": "fake-tts"}
     elif DR.on():                                                   # v12 DRIFT S2: the lists to their last page, the providers' own fields
         found = DR.discover(dead=dead); chosen = dict(found["chosen"])
+        dead = tuple(dead) + tuple(k for k in found.get("unlisted") or () if k not in dead)      # desk 22 Dec (models): a proven model that left its maker's list is asked below, as after a 'not found'
         for k in [k for k, v in chosen.items() if DR.not_found(k, v)]: chosen.pop(k)      # JOB 2B N3 (LIVE_AUDIT C9): an id that answered 'not found' is never picked again (a role missing keeps its row)
     else:
         try:
@@ -79,8 +80,11 @@ def _refresh_models(role=None):
     try: _models = None; discover_models(dead=(role,) if role else ()); log("model list refreshed after a 'not found' error", "WARN")
     except Exception as e: log(f"model refresh failed: {e}", "WARN")
 _rediscovered = [False]
+PROVING = {}             # desk 22 Dec (models): role -> the CANDIDATE a proof run of calibrate.yml looks through (reproof.begin); in that one process alone, never on tab Models
+def proving(): return "_cand" if PROVING else ""      # what a proof run's row carries behind its name while it looks through a candidate (reproof.CAND): no door reads it
 def model(role):
     global _models
+    if role in PROVING: return PROVING[role]
     if _models is None:
         _models = {r["role"]: r["model"] for r in store().rows("Models") if r.get("model")} or discover_models()
     if role not in _models and role in CLAUDE_FAMILIES and not _rediscovered[0]:      # v8.11: a Models tab from before Haiku / Fable were routed
@@ -683,6 +687,13 @@ def _flash_cells(now=None):
         except (TypeError, ValueError): pass
     return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
 
+def _suspect(role, mid):
+    """A model a paid proof stands on answered 'not found' to a direct look: noted on its role; the tick (reproof.tick) asks it once more and replaces it. Never raises."""
+    try:
+        from whatifs import drift as DR
+        if DR.on() and role in DR.PROOFS and role not in PROVING and mid == DR._current().get(role): DR._put(role, suspect=mid)
+    except Exception as e: log(f"a 'not found' was not noted: {type(e).__name__}", "WARN")
+
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
@@ -702,6 +713,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
         est = (len(str(system)) + len(str(prompt or ""))) // 4; pin, _pout, pro = _gem_prices(answered, mid)
         _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est); raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
+    if r.status_code == 404 and not getattr(FORCED, "ids", {}).get(role): _suspect(answered, mid)      # desk 22 Dec (models): the judges ask here directly, so no refresh follows as in ask()
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
     j = r.json(); c = (j.get("candidates") or [{}])[0]; usd = 0.0
     mid = _served(answered, mid, j.get("modelVersion"))                   # v12 DRIFT S5 step 15: Gemini names the model that served in modelVersion
