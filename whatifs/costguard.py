@@ -357,6 +357,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         n = 0 if TCH.on() else round((S("OBS_PAIRS_PER_WEEK", int) * 2 + 1) * 30 / 7)      # TEACHER T5: it only purges while the breakout teacher is on (observatory.run)
         return [_line("obs_watch", "the first minute of each hit and of its sibling, watched at low resolution (one video a week twice)", n,
                       S("OBS_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:obs_watch": n})]
+    if kind == "teacher_exam":                                                # TEACHER T6: the exam that comes back (teacherproof.reexam), inside the teacher's own month (TEACH_CAP_INR) - never a line of a video
+        from whatifs import teacherproof as TPR
+        return [_line("teacher_exam", "the watcher of the breakouts examined again on our own films", TPR.AGAIN, S("TEACH_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:teacher": TPR.AGAIN})]
     if kind == "short":
         from whatifs import shorts2 as SH, formats as FMT                 # PART B C: the writing of a format of more scenes costs more (formats.short_scale)
         if shots is not None:

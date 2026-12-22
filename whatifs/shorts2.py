@@ -840,7 +840,8 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     PR14 step 3: a views or payoff reason the writer's script already had does not count against the challenger's line (the one remake repairs it)."""
     from whatifs import models as M, room2 as R2, teacher as TCH      # TEACHER T4: the challenger is told the breakout's first sentence as technique too ("" without a recipe)
     from whatifs.org import salvo as SAL
-    if not M.challenger("short", ep): return sc
+    proof = str(ep).startswith("CRD-")                                 # TEACHER T6: a proof (teacherproof) writes one premise twice - one draw for both sides, and no row of the learning core
+    if not M.challenger("short", str(ep).rsplit("-", 1)[0] if proof else ep): return sc
     lines = FMT.short_lines(sc); beats = (sc or {}).get("beats") or []
     if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
     try:
@@ -855,6 +856,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
         ch = dict(sc); ch["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; ch["beats"][0]["line"] = new
         was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF", "THE PICTURES"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
         if not [i for i in FMT.rota_free(SEAT.script_issues(ch, fmt, hist)) if i not in was]: sc, took = ch, True      # the desk, 22 Dec: a stronger line is never refused for its kind of opening alone
+    if proof: return sc
     try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
     except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
     try:                                   # v12 B8b step 2 point 3 (CARD SHORT): the duel of the two chains; `win` = the jury's index when ITS line was applied (the writer's stays when it won; the challenger's only when `took`)

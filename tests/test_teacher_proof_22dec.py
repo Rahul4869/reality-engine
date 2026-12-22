@@ -177,8 +177,19 @@ def test_the_real_writer_is_given_the_recipe_on_one_side_only(monkeypatch, setti
     monkeypatch.setattr(FIN, "wide_why", lambda now=None: ""); setting("LEARN_LOOP_ON", "TRUE")
     with T.till("teacher_help", P.HELP_INR, on=True): res = P._pair({"premise": "What if the Moon left tonight?", "origin": "bench"}, "A", 1, [], NOW)
     ps = spy["prompts"]["short_script"]; k = core.S("SHORTS_VARIANTS", int); assert len(ps) == 2 * k and all("RECIPE FROM" not in p for p in ps[:k]) and all("RECIPE FROM 1 BREAKOUT " in p for p in ps[k:]) and res["taught"] == "1 hit, 1 near, sibling"
+    a, b = (next(p for p in side if "Variant 1 of" in p) for side in (ps[:k], ps[k:])); at = b.index("RECIPE FROM"); end = b.index("\n", b.index("\n", at) + 1); cut = b[:at] + b[b.index("Variant 1 of"):]; assert b[at:end] and cut == a          # the recipe is the ONLY difference between the two sides
     from whatifs.org import learning as LRN
     assert not [r for r in core.store().rows(LRN.CONTESTS) if str(r.get("episode_id")).startswith("CRD-")]          # a proof's scripts teach the learning core nothing
+
+
+def test_both_sides_get_the_first_line_contest_or_neither_and_it_is_no_row_of_the_learning_core(monkeypatch, setting):
+    from tests.test_qc_mend_15dec import _writer, _a
+    from whatifs.org import learning as LRN
+    core.store().append("Small_Watch", [_row("A", "A moon of iron falls", 2, ts=core.iso(), published=core.iso())]); monkeypatch.setattr(T, "TRUSTED", tuple(IDS)); T._KEPT.clear(); spy = _writer(monkeypatch, _a())
+    monkeypatch.setattr(FIN, "wide_why", lambda now=None: ""); setting("LEARN_LOOP_ON", "TRUE"); keys = []; monkeypatch.setattr(M, "challenger", lambda card, key, now=None: keys.append(key) or True)
+    with T.till("teacher_help", P.HELP_INR, on=True): P._pair({"premise": "What if the Moon left tonight?", "origin": "bench"}, "A", 1, [], NOW)
+    assert len(keys) == 2 and len(set(keys)) == 1 and len(spy["prompts"]["challenger_line"]) == 2          # one draw for the pair: never an extra shot at a first line on one side alone
+    assert not core.store().rows("Contests") and not core.store().rows(LRN.CONTESTS)
 
 
 # ------------------------------------------------------------------ the exam that comes back: the learn job, every TEACH_EXAM_DAYS days
@@ -209,6 +220,17 @@ def test_an_exam_that_could_not_be_held_is_red_and_never_paid_again_every_day(li
 def test_an_exam_with_no_kept_film_costs_nothing_and_is_tried_the_next_day(live):
     was = core.store().rows("Specials"); core.store().replace("Specials", []); assert P.reexam(NOW) is None and not live["asked"]
     core.store().append("Specials", was); assert P.reexam(NOW + dt.timedelta(days=1))["ok"] is True
+
+
+def test_the_monthly_exam_is_a_line_of_the_one_cost_table_and_never_starts_without_room_for_the_whole_of_it(live):
+    from whatifs import costguard as CG
+    L = CG.lines("teacher_exam"); assert len(L) == 1 and L[0]["calls"] == {"text:teacher": 2} and CG.total(L) == 8.0
+    core.cost("gemini_flash", "google", 1, 243.0 / core.S("USD_INR", float), "SHT-9", role="teacher", basis="measured"); assert P.reexam(NOW) is None and not live["asked"] and P._due(NOW + dt.timedelta(days=1))          # Rs 243 + 8 is over 250: not half an exam
+
+
+def test_the_repair_bot_never_edits_the_teacher():
+    from tools import repair
+    assert {"whatifs/teacher.py", "whatifs/teacherproof.py"} <= set(repair.PROTECTED)          # a money stop and the list of what the watcher may be believed on
 
 
 def test_a_failed_exam_stays_failed_while_a_new_one_cannot_be_held(live):

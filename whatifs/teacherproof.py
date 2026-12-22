@@ -287,13 +287,14 @@ def reexam(now=None):
     exam's, where nothing of ours says it). Under AGAIN_PCT % right the teacher teaches nothing ('watcher failed its exam') until it passes; a failed one is tried again after RETRY_D
     days. {ok, right, of} or None (not due, off, paused, or it could not be held: then the step is red, what the last exam said stands, and it is tried again - tomorrow when nothing
     was paid, else after RETRY_D days). Never raises."""
-    from whatifs import manage as MG
+    from whatifs import costguard as CG, manage as MG
     now = now or now_utc()
     try:
         if not S("TEACH_ON", bool) or not T.TRUSTED or MG.paused() or not _due(now): return None
         have = _exam_rows(); work = tempfile.mkdtemp(prefix="teacher_again_"); right = of = paid = 0
         try:
-            for r, path, t in _ready(_kept(have), AGAIN, work):
+            fits = T.spent() + CG.total(CG.lines("teacher_exam")) <= S("TEACH_CAP_INR", float)          # room for the whole of it, or none of it is paid
+            for r, path, t in _ready(_kept(have), AGAIN, work) if fits else []:
                 sheet, inr = T.watch(path, f"TCX-{now:%Y%m%d}"); paid += inr
                 if not sheet: continue
                 old = [T._sheet_of(have.get(_exam_id(r["id"], n)) or {}) for n in (0, 1)]
