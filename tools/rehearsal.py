@@ -21,6 +21,17 @@ class ToneVoice:
 
 from whatifs.core import S, TABS
 
+def near_a_hit(rows, now=None):
+    """List 2, row 4 (23 Dec 2026): the offline world has a live hit of others too - these bench rows answer it, or the topic road (whatifs/topicroad.py) rightly makes nothing while its judge
+    has no proof. The families stay as they are."""
+    from whatifs.core import now_utc, store
+    now = now or now_utc(); vid = "standinhit1"
+    if not any(r.get("video_id") == vid for r in store().rows("Small_Watch")):
+        store().append("Small_Watch", [{"id": "SWstandin", "ts": iso_of(now), "ring": "seed", "channel": "stand-in", "video_id": vid, "title": "Stand-in hit", "length_s": 50, "age_d": 9, "views": 3000000, "usual": 300000, "multiple": 10, "published": iso_of(now - dt.timedelta(days=9))}])
+    return [dict(r, demand_json=json.dumps({"video_id": vid, "multiple": 10})) for r in rows]
+
+def iso_of(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 def stand_in_judge(stack=None, hold=()):
     """JOB 26 T11/T12: the offline stand-in of the film judge (fake mode only - the real judge is its own job). It writes the calibration row the
     starts ask for (form "stand-in") and, at the door, a pass for the cut about to go out, unless the film is in `hold` (that film meets the door with
@@ -241,11 +252,11 @@ def run(ep_id=None):
         from whatifs.org import craftbook as CARDS; CARDS.seed(store())          # FX-RS (as FX-G2 in tools/demo.py): the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); the rehearsal goes to EP.produce directly, on its fresh Sheet
         st = store(); r0 = EP.produce(slot, episode_id=epid)
         assert r0.get("skipped") == "ladder" and not st.rows("Episodes") and not [c for c in st_rows("Cost_Log") if (c.get("item"), c.get("episode_id"), c.get("role")) not in (("whatsapp", "owner", "morning"), ("whatsapp", "owner", "needs"))] and any(x.get("kind") == "ladder" for x in st.rows("Owner_Actions")), ("a long video started without a promoted Short", r0, {"episodes": len(st.rows("Episodes")), "rows counted": [(c.get("item"), c.get("episode_id"), c.get("role"), c.get("inr")) for c in st_rows("Cost_Log") if (c.get("item"), c.get("episode_id"), c.get("role")) not in (("whatsapp", "owner", "morning"), ("whatsapp", "owner", "needs"))], "ladder row": any(x.get("kind") == "ladder" for x in st.rows("Owner_Actions"))})      # v12 B-OWNER (R1-112, R1-136): nothing is spent ON A VIDEO, and only the owner's two clock pushes pass - the morning message and the "Needs you" list (wa._bill: item "whatsapp", episode "owner", role "morning" or "needs"); an alarm's row counts
-        st.append("Premise_Bench", [{"bench_id": f"BREH{i}", "premise": p, "headline": h, "family": f, "ptype": "collective", "status": "READY", "claude_score": 9.7 - i / 10, "gemini_score": 9.5 - i / 10, "combined": 9.6 - i / 10, "added": iso_now()}
+        st.append("Premise_Bench", near_a_hit([{"bench_id": f"BREH{i}", "premise": p, "headline": h, "family": f, "ptype": "collective", "status": "READY", "claude_score": 9.7 - i / 10, "gemini_score": 9.5 - i / 10, "combined": 9.6 - i / 10, "added": iso_now()}
                                     for i, (p, h, f) in enumerate((("What if your shadow arrived one second late?", "Your Shadow Is Late", "F08_rules"),
                                                                    ("What if rain fell upward for an hour?", "The Rain Goes Up", "F06_nature"),
                                                                    ("What if every mirror showed tomorrow?", "The Mirror Shows Tomorrow", "F01_body"),
-                                                                   ("What if the wind kept every word you said?", "The Wind Remembers", "F09_space")))])
+                                                                   ("What if the wind kept every word you said?", "The Wind Remembers", "F09_space")))], now_utc() - dt.timedelta(days=7)))
         set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here each waits SHORT_EYE_WAIT_H for his eye (PART O O3) and goes out by his Good
         set_setting("HD_GATE_ON", "TRUE")                                           # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the rehearsal walks it - its Shorts go up private and out through the gate
         t12 = now_utc() - dt.timedelta(days=7)
