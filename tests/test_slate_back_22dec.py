@@ -82,6 +82,35 @@ def test_a_fault_or_a_stop_burns_no_try_of_a_launch_row(slate, monkeypatch, how)
     short("SH2", status="HELD (short_open)", made=False, h=2); assert pick()["slate_id"] == "row1" and not alarms()      # and beside them one real no: one more try is left
     short("SH3", status="HELD (short_open)", made=False, h=3); assert pick()["slate_id"] == "row2" and "refused by a judge 2 times" in alarms()[0]
 
+STILLS = "FAILED (pictures not one set (the same figure and one style): held before its clips were bought)"
+
+def test_a_no_on_its_pictures_together_is_a_judges_no_and_its_reason_goes_to_the_writer(slate):
+    """The desk's ruling on open point 4: the judge LOOKED at all its pictures and said no (StillsHeld on "fail"). RED before: a job that broke off, so one row paid for its pictures up to four times."""
+    short("SH1", status=STILLS, made=False); t = pick()
+    assert t["slate_id"] == "row1" and t["refused"] == "in its pictures the figure is not drawn the same and the style is not the same" and not alarms()
+    assert f"was refused because: {t['refused']}. Do not repeat it." in FMT.short_brief("D", "when", [], fixed=SH.slate_fixed(t))
+    short("SH2", status=STILLS.replace("the same figure and ", ""), made=False, h=30); assert pick()["slate_id"] == "row2" and "refused by a judge 2 times" in alarms()[0] and "SH1" in alarms()[0] and "SH2" in alarms()[0]
+
+def test_beside_it_a_job_that_broke_off_is_still_no_try_and_the_newest_no_is_the_one_told(slate):
+    for i in range(3): short(f"SH{i}", status="FAILED (KeyError)", made=False, h=i)
+    short("SH3", status=STILLS, made=False, h=3); assert pick()["slate_id"] == "row1" and not alarms()                  # three that broke off and one no: one more start is left
+    short("SH5", "row2"); refused("SH6", "row3", h=4); short("SH7", "row1", h=5)
+    assert pick()["slate_id"] == "row3" and pick()["refused"] == WHY                                                   # the film judge's own words, as before
+
+def test_the_words_the_make_stops_with_are_the_words_the_row_is_read_by(slate, tmp_path, monkeypatch, setting):
+    """The real make, stopped by the real rule: what run() writes of it on the Short's row is counted as the no it is - and a look that gave no answer is not."""
+    from tests.test_stage1b import _stills
+    from tests.test_b1b_second_look import NO
+    got = []
+    class Seen(SH.StillsHeld):
+        def __init__(self, why, say): got.append((why, say)); super().__init__(why, say)
+    monkeypatch.setattr(SH, "StillsHeld", Seen)
+    for k, look in enumerate((lambda n: NO, lambda n: None)):
+        (tmp_path / str(k)).mkdir(); _stills(tmp_path / str(k), monkeypatch, setting, f"SHMAKE{k}", look=look, ends=Seen)
+    (no, say), (void, _s) = got; row = lambda why: {"id": "SHX", "made": "", "status": ("FAILED (" + core.scrub(why)[:90] + ")")[:120]}
+    assert SH._stills_no(row(no)) and SH._failed(row(no)) and not SH._stills_no(row(void)) and SH._failed(row(void)), got
+    assert say.startswith(SH._refusal(row(no))), (say, SH._refusal(row(no)))                                           # he and the writer read the same reason
+
 def test_a_trial_the_gate_held_is_one_no_and_the_row_has_one_more(world, slate, monkeypatch):
     """The trial Short of a pause takes the same row by the same rule: held once = tried once more, a second hold = the next row; it is never a second trial beside a waiting one."""
     from whatifs.org import runner as ORG

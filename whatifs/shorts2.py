@@ -614,7 +614,7 @@ SLATE_TEXT = ("title", "first_picture", "first_sentence", "count_from", "count_t
 SLATE_MORE = ("facts", "clothes", "seen")      # the desk, 22 Dec: what a row may bring beside them - the facts and limits its writer keeps to, and the man's own clothes in EVERY picture of this Short ("" or absent = his fixed ones); RFT-1: the words of its first picture that say where the camera stands (';' between two), left out of a further picture of that scene
 SLATE_FILE = ("kept_picture", "kept_sha256")      # ... and its first picture as he approved it: a file of SLATE_PICTURES and that file's sha256 (slate_picture)
 SLATE_PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slate")
-SLATE_TRIES = 2              # a row a judge refused this many times is passed over (one log line and its alarm), never blocking the rows behind it: the short gate's hold before a film, the film judge's fail on a made one (the desk, 22 Dec: only a judge's no is a try)
+SLATE_TRIES = 2              # a row a judge refused this many times is passed over (one log line and its alarm), never blocking the rows behind it: the short gate's hold, the no on all its pictures together, the film judge's fail on a made one (the desk, 22 Dec: only a judge's no is a try)
 SLATE_CRASHES = 4            # ... and a row whose job broke off this many times: no try, but the stop after SHORT_STOP_AFTER in a row (cadence) only lets such a row wait SHORT_STOP_WAIT_H hours between tries, it never ends it
 REFUSED_CHARS = 160          # the film judge's reason, as the writer of the row's second film reads it, is at most this long
 
@@ -695,13 +695,20 @@ def _film_no(r):
     from whatifs import publicdoor as DOOR
     return _file_held(r) and DOOR.verdict(r.get("id"))[0] == "fail"
 
+STILLS_NO = "pictures not one set ("      # how a Short's stop begins when the judge of all its pictures together said NO (StillsHeld on a "fail"); a look that gave no answer ends in other words
+def _stills_no(r):
+    """The desk's ruling, 22 Dec: did the judge that LOOKED at all this Short's pictures together say no? The job stopped there (_failed), but it is a judge's
+    no about the row, as the film judge's is. A void look, the money or the clock is none."""
+    return _failed(r) and str(r.get("status") or "").startswith("FAILED (" + STILLS_NO)
+
 def _refused_films(sid):
     """The ids of the films of launch slate row `sid` the film judge refused: nobody saw them, so the row's second film is held against every other Short, never against them."""
     sid = str(sid or "").strip()
     return {str(r.get("id")) for r in _rows() if str(r.get("slate") or "").strip() == sid and _film_no(r)} if sid else set()      # no launch row: nothing is read
 
 def _refusal(r):
-    """The film judge's own reason (its verdict row's `why`) in one short plain line for the writer of the row's second film."""
+    """The judge's own reason in one short plain line for the writer of the row's second film: the film judge's (its verdict row's `why`), or what the look at all its pictures together said no to."""
+    if _stills_no(r): return "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k, said in STILLS_SAYS.items() if said in str(r.get("status")))
     from whatifs import publicdoor as DOOR
     rs = DOOR._rows(r.get("id"), DOOR.VERDICT); why = scrub(str(DOOR._ev(rs[-1]).get("why") or "")) if rs else ""
     why = " ".join("".join(c for c in why if " " <= c <= "~" or c.isspace()).replace('"', "").split())
@@ -711,7 +718,8 @@ def _slate_topic(fmt):
     """JOB 57: the topic of the first slate row no made Short carries (Specials "slate"); None while the slate is empty or done, and for a form whose brief
     does not take the fixed lines (formats.SLATE_FORMS): the slate waits for the next form-D Short. The desk, 22 Dec (points 6, 4b): a made film the film
     judge refused leaves its row open - the owed Short tells it again, with the judge's reason ("refused"); a row in the making or waiting for its voice is
-    not started a second time; given up after SLATE_TRIES noes of a judge (the short gate's holds and the film judge's fails together) or SLATE_CRASHES jobs that broke off."""
+    not started a second time; given up after SLATE_TRIES noes of a judge (the short gate's holds, the no on its
+    pictures together and the film judge's fails, all counted as one) or SLATE_CRASHES jobs that broke off."""
     rows = launch_slate()
     if not rows: return None
     tries = {}
@@ -728,7 +736,8 @@ def _slate_topic(fmt):
             log(f"Shorts: launch slate row {sid or '?'} is passed over ({'; '.join(bad)[:160]})", "WARN")
             _slate_alarm(sid or "?", f"The launch Short '{str(row.get('title') or '')[:80]}' (row {sid or '?'} of the launch list) is not made: {'; '.join(bad)[:400]}. "
                          "Nothing was paid for it; the next row takes its place."); continue
-        noes = [r for r in had if r in no or _held(r)]; broke = [r for r in had if _failed(r)]
+        told = [r for r in had if r in no or _stills_no(r)]                              # the noes with a reason the writer can use
+        noes = [r for r in had if r in told or _held(r)]; broke = [r for r in had if _failed(r) and r not in told]
         if len(noes) >= SLATE_TRIES or len(broke) >= SLATE_CRASHES:
             last, how = (noes, "was refused by a judge") if len(noes) >= SLATE_TRIES else (broke, "broke off")
             log(f"Shorts: launch slate row {sid} is passed over - its Short {how} {len(last)} times ({', '.join(str(r.get('id')) for r in last)})", "WARN")
@@ -737,7 +746,7 @@ def _slate_topic(fmt):
         if fmt not in FMT.SLATE_FORMS:
             log(f"Shorts: launch slate row {sid} waits - this Short is form {fmt}, the slate's fixed lines are written for form {'/'.join(FMT.SLATE_FORMS)}"); return None
         return {"premise": row["premise"].strip(), "origin": "slate", "slate_id": sid, **{k: str(row.get(k) or "").strip() for k in SLATE_TEXT},
-                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(no[-1])} if no else {})}
+                **{k: str(row[k]).strip() for k in SLATE_MORE if str(row.get(k) or "").strip()}, **({"refused": _refusal(told[-1])} if told else {})}
     return None
 
 def owner_day(k=0, now=None):
@@ -2086,7 +2095,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
                              next((said for k, said in STILLS_VOID_SAYS if a["why"].startswith(k)), "the check of all its pictures together gave no answer, even when it was asked once more"))
         if a["answer"] == "fail":                  # DESK B1b: the door fails this Short for certain on that answer - no clip is bought on it
             step(ep, "stills", "h")                # STAGE 1B J8
-            raise StillsHeld(f"pictures not one set ({' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
+            raise StillsHeld(f"{STILLS_NO}{' and '.join(STILLS_SAYS[k] for k in a['noes'])}): held before its clips were bought",
                              "in its pictures " + " and ".join(STILLS_HELD_SAYS[k] for k in a["noes"]) + (", even after some of them were drawn again" if a.get("remade") else ""))
     if pl.get("open") and (redo is not None or any("stands" in s for s in shots)):      # BATCH 2 (P1 beside job 54): the opening on the Short's row counts the DIFFERENT pictures it shows - a neighbour's picture seen closer is no second one
         from whatifs import shortab as AB
