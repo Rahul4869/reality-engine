@@ -182,7 +182,7 @@ def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None, floor
 def arm_targets(rule, prefix, items, p1, omin, noun, now=None, st=None):
     """{key: target entry}: the newest judgement's target (unless the decision toward it was undone: then the cell); thin evidence -> the cell, counted."""
     rows = _rows(st); out = {}
-    arms = sorted({k[len(prefix):] for k in DEFAULTS if k.startswith(prefix)})
+    arms = sorted({k[len(prefix):] for k in DEFAULTS if k.startswith(prefix) and rule_of(k)})      # FORM E: a share no rule may move (SHORT_SHARE_E) counts toward no decision
     for arm in arms:
         key = prefix + arm; cell = _cell(key); js = _judged(rows, rule, key); mine = [x for x in items if x[0] == arm]
         if js:

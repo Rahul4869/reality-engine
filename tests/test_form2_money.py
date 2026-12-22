@@ -71,3 +71,11 @@ def test_it_never_makes_a_winner_s_follow_up_whatever_form_won(e_turn, monkeypat
 
 def test_it_never_takes_a_row_of_the_launch_slate(e_turn, monkeypatch):
     monkeypatch.undo(); assert "E" not in FMT.SLATE_FORMS and SH.launch_slate() and SH._slate_topic("E") is None and SH._slate_topic("D")
+
+
+def test_the_daily_brief_counts_no_share_that_no_rule_may_move(setting):
+    """SHORT_SHARE_E is no lever: the form turns on by its own count (coldstart), never by a strategy decision - so his brief never says it counts toward one, and says what it said before."""
+    from whatifs.org import strategy as STR
+    setting("STRATEGY_ON", "TRUE"); said = STR.targets(core.now_utc()); shares = {k for k in said if k.startswith("SHORT_SHARE_")}
+    assert "SHORT_SHARE_E" not in STR.PORTFOLIO and shares == {k for k in STR.PORTFOLIO if k.startswith("SHORT_SHARE_")}
+    assert not any(c.startswith("E ") for c in STR.counting(core.now_utc())) and any(c.startswith("D ") for c in STR.counting(core.now_utc()))
