@@ -127,8 +127,12 @@ def _red_before():
 
 def main():
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
-    from whatifs.core import scrub
+    from whatifs.core import scrub, machine_fault
     err = scrub(err)
+    ff = machine_fault(err)          # MEND 5: a failure of ffmpeg (a time-out, a kill, a broken file) is no fault of the code: the job stays red, nothing is bought
+    if ff:
+        if _red_before(): main_failed(f"this job stopped twice in a row, and the last time {ff}, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
+        print("no repair is bought:", ff); return 0
     import hashlib
     sig = "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))

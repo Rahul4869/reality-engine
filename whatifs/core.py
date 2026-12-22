@@ -2046,6 +2046,28 @@ def _swallowed():
         with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub("".join(traceback.format_exception(type(e), e, e.__traceback__))))
     except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
 
+_FF_END = re.compile(r"Command '\['(?:[^' ]*[/\\])?ff(?:mpeg|probe)(?:\.exe)?'|ffmpeg pipe failed for |\(ffmpeg -?\d+\)|^BrokenPipeError\b")      # how a failure of ffmpeg / ffprobe ends a traceback (render._pipe: a dead ffmpeg closes the pipe we feed)
+_FF_OPTION = re.compile(r"Unrecognized option|(?:Option|Filter|Encoder|Decoder) not found|No such filter|Unknown (?:encoder|decoder)|Error splitting the argument list|Undefined constant|Cannot parse expression|Error parsing (?:a )?filter", re.I)
+_FF_INPUT = re.compile(r"Invalid data found when processing input|moov atom not found|Cannot allocate memory|No space left|Input/output error", re.I)
+_FF_CODE = re.compile(r"exit status (-?\d+)|\(ffmpeg (-?\d+)\)")
+def machine_fault(text):
+    """MEND 5 (the read of 22 Dec): did this traceback end in a failure of ffmpeg or ffprobe that no change of the code mends? "" = no (it may be repaired),
+    else the reason in plain words. COUNTED: a time-out, a kill (a signal: the machine's memory), a broken input (exit 183, "Invalid data found"), memory
+    or disk run out, and any other end that names no argument. STAYS A FAULT OF THE CODE: an option, filter or encoder ffmpeg does not know (exit 8),
+    "Invalid argument" (exit 234, the end of a filter written wrong), a file our code named that is not there (exit 254). What ended the run decides:
+    of `raise X from e` the first cause, of an error met while another was handled the later one."""
+    part = str(text or "").split("During handling of the above exception, another exception occurred:")[-1].split("The above exception was the direct cause of the following exception:")[0]
+    lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", l) for l in part.splitlines() if l.strip() and "##[" not in l]      # a job's log (repair.yml, no record kept) carries its job, step and time in front of each line
+    i = next((i for i in range(len(lines) - 1, -1, -1) if re.match(r"[\w.]+(?:: |$)", lines[i])), len(lines)); end = (lines[i:] or [""])[0]; said = "\n".join(lines[i:])      # the line that names the error, and what ffmpeg said after it
+    if not _FF_END.search(end) or (end.startswith("BrokenPipeError") and "in _pipe" not in part): return ""
+    if "timed out after" in end: return "ffmpeg took too long and was stopped"
+    if "died with" in end: return "ffmpeg was killed by the machine"
+    m = _FF_CODE.search(end); code = int(m.group(1) or m.group(2)) if m else 0; code = code & 255 if code > 0 else code
+    if _FF_OPTION.search(said) or code == 8: return ""
+    if _FF_INPUT.search(said) or code == 183: return "ffmpeg could not read a broken file, or the machine ran out of room"
+    if re.search(r"Invalid argument|No such file or directory", said, re.I) or code in (234, 254): return ""
+    return "ffmpeg stopped on the machine"
+
 def _plain(t): return re.sub(r"\s{4,}", "   ", re.sub(r"[\r\n\t]+", " ", re.sub(r"<[^>]+>", "", str(t or "")))).strip()      # v12 B-OWNER: an html text as one plain line (tags gone) - the ONE definition: WhatsApp's messages and the rows notify.mail writes (moved from wa.py)
 
 def log(msg, level="INFO", episode=None, public=None):
