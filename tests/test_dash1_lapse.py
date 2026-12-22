@@ -74,6 +74,7 @@ def test_the_one_line_appears_once_on_both_screens_and_leaves_by_itself(monkeypa
     assert NT.group_rows("decided", later) == [] and DS._decided_two(later) == []                       # 48 hours, then it leaves
 
 def test_paused_no_stale_card_is_listed_and_a_late_one_has_no_live_tap(monkeypatch, setting):
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): with the one rule a card past its deadline leaves the list (notify.asks_him); this pins the words the older list shows on it
     setting("PAUSED", "TRUE"); setting("TWO_SCREENS_ON", "TRUE")      # the shipped value (the older tests run with it off: conftest OLD_SCREENS)
     old = _card("special_ready", 24 * 25); late = _card("scout_price", 5, default="the price is kept", buttons=(("Use it", "USE"), ("Keep", "KEEP")), ep="")
     week = _card("week_pick", 24 * 20, default="", buttons=(("Topic 1", "WATCH B1"), ("Topic 2", "WATCH B2")), ep="")

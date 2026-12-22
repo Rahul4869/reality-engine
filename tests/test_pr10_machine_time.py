@@ -427,6 +427,7 @@ def test_r2_a_repair_of_the_count_or_the_tree_proof_is_never_merged_alone(monkey
 
 @pytest.mark.parametrize("screens", ["TRUE", "FALSE"])
 def test_r3_a_count_that_cannot_be_made_is_mailed_once_a_day_not_each_tick(monkeypatch, setting, screens):
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): machine time is the pipeline's own matter now, no mail of its own (notify.OWN_BY); this pins the once-a-day rule of the older mail
     from whatifs import publish as PUB
     mails = []; setting("TWO_SCREENS_ON", screens); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": mails.append(subj) or True)
     monkeypatch.setattr(MT, "FAKE", False)

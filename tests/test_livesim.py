@@ -72,3 +72,13 @@ def test_the_longest_gap_is_read_from_every_upload():
     assert C.longest([5 * d, 1.5 * d, 2 * d], d, 6 * d) == 3.0      # in any order; 2 -> 5
     assert C.longest([2 * d], d, 9 * d) == 7.0                      # the silence at the end
     assert C.longest([], d, 4 * d) == 3.0
+
+
+def test_the_words_of_the_pipelines_own_stops_are_heard():
+    """G2 (22 Dec 2026): the first life on the joined code called two told stops silent - the kept Shorts' card and the card of Google's balance."""
+    from tools import livesim_checks as C
+    from whatifs import publicdoor as DOOR
+    kept = "Shorts are being kept: 3 of the last 3 Shorts were made and kept, not posted. The film judge has not passed it, so it is not posted. The next Short is made after a 72-hour wait. Nothing for you to do."
+    assert C.SILENCE.search(kept) and C.SILENCE.search(DOOR.GOOGLE_LINE) and C.SILENCE.search(DOOR.GOOGLE_UNTOLD)
+    src = open(os.path.join(ROOT, "whatifs", "shorts2.py"), encoding="utf-8").read(); assert "The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait." in src      # the sender's own words
+    assert not C.SILENCE.search("Your new Short is ready, nothing is posted yet: Good posts it")

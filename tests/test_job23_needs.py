@@ -72,15 +72,16 @@ def test_three_plain_lines_carry_his_figures():
 def test_only_what_his_tap_changes_enters_needs_you(on):
     ins = {"alarm": _card("risk_lock", [("Open the uploads", "RISK OPEN v1")]),
            "hold": _card("contract_hold", [("Approve", "APPROVE EP1"), ("Keep it private", "HOLDREVIEW EP1")], hours=10, ep="EP1"),
-           "link": _card("api_audit", text="Send the form: https://support.google.com/youtube/contact/yt_api_form")}
+           "link": _card("api_audit", text="Send the form: https://support.google.com/youtube/contact/yt_api_form"),
+           "nolink": _card("api_audit", text="Send the form.")}      # G2: with the one rule a step only he can do is on his list, address or not (it was hidden before: REPORT_ASKS)
     outs = {"seen": _card("clip_price", [("OK", "OK")], hours=10), "talk": _card("advisor", [("Discuss", "DISCUSS advisor"), ("OK", "OK")]),
             "decision": _card("strategy", [("Undo", "STRATEGY UNDO x")]), "desk": _card("desk", [("Read", "DESK x")]),
-            "closed": _card("replan", [("Approve all", "REPLAN GO")], status="ANSWERED"),
-            "stale": _card("replan", [("Approve all", "REPLAN GO")], hours=-100), "nolink": _card("api_audit", text="Send the form.")}
+            "closed": _card("push", [("Start", "PUSH START")], status="ANSWERED"), "stale": _card("push", [("Start", "PUSH START")], hours=-100),      # G2 (22 Dec 2026): of a kind that asks when it is open (a changed plan is the pipeline's own now)
+            "own": _card("replan", [("Approve all", "REPLAN GO")])}
     got = {n["id"] for n in D._needs_list(True)}
     assert set(ins.values()) <= got and not (set(outs.values()) & got), (got, ins, outs)
     info = {i["id"] for i in D._info_list(True, D._needs_list(True))[0]}
-    assert outs["seen"] in info and outs["talk"] in info and outs["nolink"] in info
+    assert outs["seen"] in info and outs["talk"] in info
     assert not ({outs["decision"], outs["desk"], outs["closed"], outs["stale"]} & info)                      # the pipeline's own and the desk's never reach either list
 
 def test_information_shows_five_newest_and_the_rest_under_settled(on):
@@ -90,11 +91,12 @@ def test_information_shows_five_newest_and_the_rest_under_settled(on):
     assert [s["id"] for s in D._settled_list(True, older) if s["why"] == "for your information"] == ids[5:]
 
 def test_the_order_is_his(on, monkeypatch):
+    on("NEEDS_WEEK_AIM", "0")      # G2 (22 Dec 2026): seven asks at once are one line with the one rule (notify.joined, tests/test_asks_22dec.py); here their order is pinned
     monkeypatch.setattr(D, "_balance_rows", lambda: [{"id": "fal", "name": "fal.ai", "state": "LOW", "until": "2026-12-20", "url": "https://fal.ai/dashboard/billing"},
                                                      {"id": "google", "name": "Google", "state": "OK", "until": "", "url": ""}])
-    late = _card("replan", [("Approve all", "REPLAN GO")], hours=30)
-    soon = _card("replan", [("Approve all", "REPLAN GO")], hours=3)
-    free = _card("visual_idea", [("Build it", "VISUAL v1")])
+    late = _card("push", [("Start", "PUSH START")], hours=30, key="push|late")      # G2 (22 Dec 2026): his money - a changed plan and an idea are the pipeline's own now
+    soon = _card("push", [("Start", "PUSH START")], hours=3, key="push|soon")
+    free = _card("push", [("Start", "PUSH START")], key="push|free")
     ok2 = _card("special_ready", [("Approve", "SPECIAL APPROVE S2")], hours=20, ep="S2")
     ok1 = _card("special_ready", [("Approve", "SPECIAL APPROVE S1")], hours=8, ep="S1")
     alarm = _card("risk_lock", [("Open the uploads", "RISK OPEN v1")])
@@ -165,9 +167,9 @@ def test_the_settle_switch_off_closes_nothing(on):
     on("SETTLE_ON", "TRUE"); assert SE.run() == 1 and _row(pub)["status"] == "ANSWERED"
 
 def test_a_card_answered_on_whatsapp_or_mail_leaves_and_says_how(on):
-    aid = _card("replan", [("Approve all", "REPLAN GO"), ("Not now", "REPLAN NO")], hours=10)
+    aid = _card("push", [("Start", "PUSH START"), ("Not now", "PUSH KEEP")], hours=10)      # G2 (22 Dec 2026): a kind that asks (it was a changed plan)
     assert aid in {n["id"] for n in D._needs_list(True)}
-    NT.answer(aid, "REPLAN NO")                                                                            # his WhatsApp or e-mail answer (channel "owner")
+    NT.answer(aid, "PUSH KEEP")                                                                            # his WhatsApp or e-mail answer (channel "owner")
     assert aid not in {n["id"] for n in D._needs_list(True)}
     assert {s["id"]: s["why"] for s in D._settled_list(True, [])}[aid] == "you answered Not now"
     d = _card("replan", [("Approve all", "REPLAN GO")], status="DEFAULTED", answered_at=_iso(NOW), answer="the plan you have stays")
