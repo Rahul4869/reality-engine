@@ -223,3 +223,58 @@ def test_the_weekly_message_says_in_one_line_what_was_done_by_itself(on, sent):
 def test_a_week_in_which_nothing_changed_has_no_line(on):
     _card("advisor", SEEN, text="This month so far: spend Rs 900.")
     assert NT.done_by_itself(NOW) == [] and "Done by itself" not in DG.head("weekly", NOW)
+
+# ------------------------------------------------------------------ 5. no repeats, no daily nagging
+def test_the_same_page_model_or_key_is_one_row_across_weeks(on):
+    for wk in ("2026-W50", "2026-W51", "2026-W52"):                                                # the same page changes every week
+        NT.send("platform_change", f"A platform page changed ({wk}).", [("Noted", "NOTED")], default="noted", expires_h=24 * 7, dedupe_key=f"facts|https://a.example/x|{wk}")
+    rows = _rows(kind="platform_change")
+    assert len(rows) == 1 and "2026-W52" in rows[0]["text"] and rows[0]["dedupe_key"].endswith("2026-W52") and int(rows[0]["count"]) == 3 and rows[0]["status"] == "OPEN"
+    NT.send("platform_change", "Another page changed.", [("Noted", "NOTED")], default="noted", expires_h=24 * 7, dedupe_key="facts|https://a.example/y|2026-W52")
+    assert len(_rows(kind="platform_change")) == 2                                                  # another page is another matter
+    a = NT.send("clip_family_new", "A new clip maker is listed.", SEEN, default="it is not used", expires_h=24, dedupe_key="newfam|abc")
+    core.store().update("Owner_Actions", "id", a, {"status": "EXPIRED"})
+    assert NT.send("clip_family_new", "A new clip maker is listed.", SEEN, default="it is not used", expires_h=24, dedupe_key="newfam|abc") == a and _row(a)["status"] == "OPEN"      # the same model, after its row closed by time
+
+def test_what_he_answered_is_never_written_over_and_a_film_keeps_its_own_rows(on):
+    a = NT.send("platform_change", "A platform page changed.", [("Noted", "NOTED")], default="noted", expires_h=24, dedupe_key="facts|https://a.example/x|2026-W50")
+    core.store().update("Owner_Actions", "id", a, {"status": "ANSWERED", "answer": "NOTED", "channel": "dash"})
+    b = NT.send("platform_change", "A platform page changed.", [("Noted", "NOTED")], default="noted", expires_h=24, dedupe_key="facts|https://a.example/x|2026-W51")
+    assert a != b and _row(a)["answer"] == "NOTED"
+    c = NT.send("special_ready", "Ready.", [("Good", "SPECIAL GOOD S1")], episode="S1", default="posted", expires_h=6, dedupe_key="special|S1")
+    core.store().update("Owner_Actions", "id", c, {"status": "DEFAULTED", "answer": "posted"})
+    assert NT.send("special_ready", "Ready.", [("Good", "SPECIAL GOOD S1")], episode="S1", default="posted", expires_h=6, dedupe_key="special|S1") != c and _row(c)["status"] == "DEFAULTED"
+
+def _evening(d): return EVENING + dt.timedelta(days=d)
+
+def test_the_evening_list_goes_only_when_something_new_needs_him_or_a_deadline_is_near(on, sent):
+    a = _card("budget", GO, hours=24 * 6 + 12)                                                      # a decision with six days to go
+    said = [DG.needs_tick(now=_evening(d)) for d in range(3)]
+    assert said == [True, False, False] and len(sent["mails"]) == 1                                 # said once, never daily
+    b = _card("contract_hold", GO, hours=None, key="hold|x")
+    assert DG.needs_tick(now=_evening(3)) is True and "2 decisions" in sent["mails"][-1][0]         # something new: the whole list, once
+    assert DG.needs_tick(now=_evening(4)) is False
+    core.store().update("Owner_Actions", "id", a, {"expires_at": _iso(_evening(5) + dt.timedelta(hours=20))})
+    assert [DG.needs_tick(now=_evening(d)) for d in (5, 6)] == [True, False]                        # its deadline falls within 24 hours: once more
+    assert _row(b)["status"] == "OPEN"
+
+def test_what_stops_the_videos_or_the_money_is_said_again_every_third_day_and_nothing_else_is(on, sent, monkeypatch):
+    _card("model_dead", [("Discuss", "DISCUSS x")], hours=None, text="The hero model stopped working. Videos continue with what still works; please choose a model (Discuss).")
+    assert [DG.needs_tick(now=_evening(d)) for d in range(7)] == [True, False, False, True, False, False, True]
+    for r in _rows(kind="model_dead"): core.store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED"})
+    assert DG.needs_tick(now=_evening(9)) is False                                                  # settled: nothing is open, nothing is said
+    b = {"id": "fal", "name": "fal", "state": "LOW", "until": "", "url": ""}; monkeypatch.setattr(D, "_balance_rows", lambda: [b])
+    assert [DG.needs_tick(now=_evening(d)) for d in (10, 11)] == [True, False]
+    b["state"] = "EMPTY"
+    assert [DG.needs_tick(now=_evening(d)) for d in (12, 13, 14, 15)] == [True, False, False, True]      # from low to empty is new; then every third day
+
+def test_the_top_up_mail_is_no_daily_mail(on, sent):
+    import time_machine
+    for d in range(7):
+        with time_machine.travel(NOW + dt.timedelta(days=d), tick=False):
+            NT.mail("topup", "Top-up reminder", f"<p>fal runs out in about {9 - d} days.</p>", dedupe_key=f"topup|{NT._india_day()}")
+    assert len(sent["mails"]) == 3 and len(_rows(kind="topup")) == 1 and "about 3 days" in _rows(kind="topup")[0]["text"]      # days 0, 3 and 6; the row says today's state
+
+def test_a_broken_memory_of_what_was_said_never_silences_the_list(on, sent):
+    _card("budget", GO, hours=None); core.set_setting("NEEDS_SAID", "x=yesterday,,A=2026-99-99," + ",".join(f"{r['id']}=soon" for r in _rows()))
+    assert DG.needs_tick(now=EVENING) is True and len(sent["mails"]) == 1

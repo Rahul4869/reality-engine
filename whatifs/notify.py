@@ -221,6 +221,37 @@ def done_by_itself(now=None, most=5):
     said = lambda k, rs: (f"A small change of the pipeline went in after its checks: {rs[0]['answer']}" if k == "build_ready" else subject(rs[0].get("text"), 110)).rstrip(" .") + (f" (and {len(rs) - 1} more)" if len(rs) > 1 else "") + "."
     return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
 
+AGAIN_DAYS = 3        # CARDS 5: an open matter that stops his videos or his money is said again once in this many days; nothing else is
+STOPS = ("recharge", "balance_empty", "balance_low", "google_cap", "money_stop", "risk_lock", "uploads_private", "google_signin_dead", "api_audit")      # ... beside every row whose reason is "stopped"
+
+def stops(row):
+    """CARDS 5: does this open matter stop his videos or his money?"""
+    return reason(row) == STOPPED or row.get("kind") in STOPS
+
+_STAMP = re.compile(r"\|\d{4}-(?:W\d{2}|\d{2}-\d{2}(?:T\S*)?)$")      # a week, a day or a time at the end of a key
+
+def matter(key):
+    """CARDS 5: what a row is about - its key without the week or day it was sent in, so the same page, model or key is ONE matter across weeks."""
+    return _STAMP.sub("", str(key or ""))
+
+def _said_row(kind, key, episode):
+    """CARDS 5: the row this matter already has: the newest of its kind with the same `matter`, not one he answered himself. Never a video's own
+    row, an alarm or a held film (each has its own rule), nor a kind whose silence runs something (its closed row is the record of what ran)."""
+    if not cards_on() or episode or klass(kind) in (ALARM, HOLD): return None
+    if klass(kind) == INFORM and matter(key) == key: return None                # a note of what happened is an event; only one that is sent by the day or the week is a matter
+    rows = [r for r in store().rows("Owner_Actions") if r.get("kind") == kind and matter(r.get("dedupe_key")) == matter(key) and r.get("status") != "ANSWERED"]
+    if rows: _ensure_handlers()                                                 # which kinds have a silence that runs something is known only once their modules are registered
+    if kind in DEFAULTS: return None
+    return max(rows, key=lambda r: str(r.get("created") or "")) if rows else None
+
+def _again(old, row, fresh=True):
+    """CARDS 5: the matter's row updated in place - today's words, taps and clock, how often it came - and open again. `fresh` False: he was told in the
+    last AGAIN_DAYS days, so its first time stays."""
+    put = {k: row[k] for k in ("text", "buttons", "default_action", "expires_at", "dedupe_key", "tier", "urgent")}
+    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": int(float(old.get("count") or 1)) + 1, "last_at": row["created"],
+                                                      **({"created": row["created"]} if fresh else {})})
+    return old["id"]
+
 def cards_on():
     """CARDS (22 Dec 2026): the one rule for what may ask him (cell CARDS_RULE_ON); FALSE = each screen's own rule, as before."""
     return _on() and S("CARDS_RULE_ON", bool)
@@ -507,7 +538,7 @@ def close_key(key, why, prefix=False):
     return n
 
 
-def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False):
+def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False, hushed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
@@ -528,7 +559,9 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     row = {"id": aid, "created": iso(), "tier": tier, "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
            "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in buttons]), "default_action": default or "", "expires_at": exp,
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
-    st.append("Owner_Actions", [row])
+    old = _said_row(kind, key, episode)
+    if old: aid = row["id"] = _again(old, row, fresh=not hushed)      # CARDS 5: one matter = one row, updated in place
+    else: st.append("Owner_Actions", [row])
     if tier == "now" and not own(row): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own
     if env("CF_KV_TOKEN") and needs([row]):                         # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it
         _ASKED.append(aid)
@@ -642,6 +675,9 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     if not _on(): return PUB.email(subject, html, kind=level)
     if own({"kind": kind, "text": text or html, "buttons": json.dumps([list(b) for b in buttons]), "dedupe_key": dedupe_key}):      # CARDS 4: no mail of its own; its row is on the dashboard
         return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key) if screens else False
+    said = _said_row(kind, dedupe_key, episode) if matter(dedupe_key) != str(dedupe_key or "") else None; t0 = when((said or {}).get("created"))      # CARDS 5: a mail that is sent by the day (the top-up reminder)
+    if screens and t0 and now_utc() - t0 < dt.timedelta(days=AGAIN_DAYS) - dt.timedelta(hours=2):      # he was told in the last three days: the row says today's words, no mail (two hours of play: a daily job never starts at the same second)
+        return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key, hushed=True)
     went = False                                           # FINISHED BY FABLE (CA3-14, R1-105): "mailed" = the mail WENT - PUB.email answering False (Gmail >= 400, no OPERATOR_EMAIL) is not mailed
     try: sent = PUB.email(subject, html, kind=level); went = bool(sent)
     except Exception:                                      # R22 (10): the copy failed; the row is sent all the same

@@ -189,14 +189,30 @@ def _send_new(kind="daily", now=None):
     sent = "whatsapp" if took else ("email" if mailed else "none")
     log(f"{kind} message sent ({sent})"); return {"kind": kind, "via": sent, "chars": len(text), "chart": False}
 
+def _due_again(rows, now, day):
+    """CARDS 5: is there a reason to send the list today? A row he was not told of yet, a deadline within the next 24 hours, or an open matter that stops
+    his videos or his money last said notify.AGAIN_DAYS days ago. Returns (yes or no, what the cell NEEDS_SAID holds afterwards: "<row>=<day>" a row still open)."""
+    from whatifs import notify as NT
+    said = {a: b for a, _e, b in (x.partition("=") for x in str(S("NEEDS_SAID") or "").split(",")) if parse_iso(f"{b}T00:00:00Z")}      # what cannot be read counts as not said
+    rows = [x for r in rows for x in (r.get("rows") or [r])]; k = lambda r: f"{r.get('id')}:{r['kind']}" if str(r.get("id")).startswith("bal:") else str(r.get("id"))      # a balance that goes from low to empty is new
+    def why(r):
+        last = said.get(k(r)); end = parse_iso(r.get("expires_at"))
+        if not last or (end and now <= end <= now + dt.timedelta(hours=24)): return True
+        return NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
+    go = any([why(r) for r in rows])
+    return go, ",".join(f"{k(r)}={day.isoformat() if go else said[k(r)]}" for r in rows if go or k(r) in said)
+
 def needs_tick(now=None):
     """The "Needs you" list: at the first tick at or after NEEDS_HOUR_IST (India time), once a day, only when a decision is open - ONE WhatsApp push
-    and its mail. No decision open = no message."""
+    and its mail. No decision open = no message. CARDS 5: and only on a day with a reason (`_due_again`), never every day."""
     from whatifs import wa as WA, notify as NT, publish as PUB
     now = now or now_utc(); loc = now.astimezone(IST)
     if loc.hour < S("NEEDS_HOUR_IST", int) or str(S("NEEDS_SENT") or "")[:10] == loc.date().isoformat(): return False
     rows = NT.waiting()
     if not rows: return False
+    go, said = _due_again(rows, now, loc.date()) if NT.cards_on() else (True, None)
+    if said is not None and said != str(S("NEEDS_SAID") or ""): set_setting("NEEDS_SAID", said)
+    if not go: return False
     try: WA.push("needs", now=now)
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
     try: PUB.email(f"Reality Engine: {len(rows)} decision{'s' if len(rows) != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
