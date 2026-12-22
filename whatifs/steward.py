@@ -1,7 +1,7 @@
 """Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, re
-from whatifs.core import S, log, store, iso, now_utc, set_setting, DEFAULTS, FAKE, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, DEFAULTS, FAKE, scrub
 
 ROLE_SETTINGS = {"hero": ("FAL_HERO_MODEL", "PRICE_KLING_USD"), "living": ("FAL_LIVING_MODEL", "PRICE_LIVING_USD"),
                  "still": ("FAL_STILL_MODEL", None), "premium": ("FAL_PREMIUM_MODEL", "PRICE_THUMB_USD")}
@@ -33,7 +33,7 @@ def usable(mid, today=None):
 # JOB 19 (1): A PROVIDER'S MONEY RUNS OUT. A refusal of the ACCOUNT - no money left, or a key it will not take - is never the model's fault: it is never
 # counted against the model, never a step down the ladder, and an empty balance is ONE "recharge" card per provider (switch ACCOUNT_FAULT_ON).
 _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
-                "payment required", "out of credit", "balance is too low", "balance too low")
+                "payment required", "out of credit", "balance is too low", "balance too low", "credits are depleted")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
            "claude": "Your Shorts go on: Google's models write and check them until it is topped up. Only the weekly improvements that need Claude's own opinion wait.",
@@ -44,14 +44,60 @@ def account_fault(err):
     the model's own failure). The switch ACCOUNT_FAULT_ON FALSE: always None (every failure is the model's, as before)."""
     if not S("ACCOUNT_FAULT_ON", bool) or not err: return None
     t = " " + str(err).lower()
-    if any(w in t for w in _MONEY_WORDS) or re.search(r"\b402\b", t): return "money"
+    if any(w in t for w in _MONEY_WORDS) or google_capped(t) or re.search(r"\b402\b", t): return "money"
     if re.search(r"\b40[13]\b", t) or any(w in t for w in _KEY_WORDS): return "key"
     return None
+
+# MENDS 22 Dec 2026 point 4 (his item 1034): GOOGLE'S OWN MONTHLY SPEND CAP comes as the same 429 as a busy minute; only its words differ. It is the
+# account's money, so Google is closed for EVERY job until the hold is over (cell GOOGLE_STOP_AT), then asked once again by itself; no paid start meanwhile.
+_CAP_WORDS = re.compile(r"\bspend(?:ing)?[ _-]?cap\b", re.I)
+CAP_PAGE = "https://aistudio.google.com/spend"          # Google's billing page: AI Studio, Spend, Monthly spend cap, Edit spend cap (PLATFORM_FACTS, 22 Dec 2026)
+
+class GoogleWaits(RuntimeError):
+    """Google was NOT asked: its last answer was a money stop and the hold is not over. Nothing was sent, nothing is billed."""
+
+def google_capped(err): return bool(_CAP_WORDS.search(str(err or "")))
+
+def google_waits(now=None):
+    """True while Google said a money stop (its monthly cap, an empty balance) less than GOOGLE_STOP_MIN minutes ago - kept in the Sheet, so the next job knows it too."""
+    t, m = parse_iso(S("GOOGLE_STOP_AT")), S("GOOGLE_STOP_MIN", float)
+    return bool(t) and m > 0 and ((now or now_utc()) - t).total_seconds() < m * 60
+
+def google_door():
+    """Asked by every call to Google's models and picture maker right before it is sent: raises GoogleWaits while Google is stopped."""
+    if google_waits(): raise GoogleWaits("Google is not asked: it said its monthly spending cap or its balance is used up, and it is asked again by itself")
+
+def google_ready(now=None):
+    """(ok, why) for a paid start (publicdoor.may_start). No stop on record: (True, '') and nobody is asked. Inside the hold: no. After it ONE short
+    question goes to Google first, so a script is never paid to find out: the money answer again = no (the hold starts anew); any other answer = yes."""
+    if not str(S("GOOGLE_STOP_AT") or "").strip() or S("GOOGLE_STOP_MIN", float) <= 0: return True, ""
+    if not google_waits(now) and not FAKE:
+        from whatifs import models as M
+        try: M._gemini("gem_flash", "Answer with one word.", "Say OK.", 1, 0.0, False, False, think=0)
+        except Exception as e: log(f"Google was asked whether it works again: {scrub(e)[:120]}", "WARN")
+    return (False, "Google says its monthly spending cap or its balance is used up; it is asked again by itself") if google_waits(now) else (True, "")
+
+def google_answers():
+    """Google answered a paid call: its stop, if one stands, is over and its card leaves by itself."""
+    if not str(S("GOOGLE_STOP_AT") or "").strip(): return False
+    set_setting("GOOGLE_STOP_AT", ""); log("Google answers again: its money stop is over")
+    from whatifs import notify as NT
+    try: NT.close_key("google_cap", "Google answers again")
+    except Exception as e: log(f"Google's cap card was not closed: {scrub(e)[:120]}", "WARN")
+    _ANSWERED.discard("google"); account_ok("google"); return True
 
 def tell_account(provider, err):
     """ONE card per provider when its balance ran out (`account_fault` "money"): what stops, the provider's recharge page (dash.recharge_urls) and what
     his silence does. A second refusal while the card is open is the same card (its key). Never raises. Returns True when the refusal was the money's."""
     try:
+        if provider == "google" and account_fault(err) == "money": set_setting("GOOGLE_STOP_AT", iso())
+        if provider == "google" and google_capped(err) and account_fault(err) == "money":
+            from whatifs import notify as NT
+            NT.send("google_cap", "Google stopped answering: the monthly spend cap of your Google project is used up. Nothing is lost: what is made waits, and no new "
+                    f"video starts until Google answers. On Google's page open Monthly spend cap, then Edit spend cap, and set it higher: {CAP_PAGE} If you do nothing, "
+                    "it opens again by itself on the 1st.", [("Seen", "SEEN")], tier="now",
+                    default="nothing is raised: Google is asked again by itself every hour, and the work goes on once it answers", expires_h=72, dedupe_key="google_cap")
+            log(f"Google's own monthly spend cap is reached: the owner is told once ({scrub(err)[:120]})", "WARN"); return True
         if provider == "google":                                   # ruling 9 (b): a Google billing or quota error pauses his Google credit at once (one line)
             from whatifs.org import finance as FIN
             if FIN.google_pause(err): _ANSWERED.discard(provider)

@@ -157,7 +157,10 @@ def _gem(body, http):
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if 400 <= r.status_code < 500:
+        from whatifs.steward import google_capped, account_fault            # MENDS 4: a money stop is named (words only), so the sellers' door closes Google
+        cap, money = google_capped(r.text), account_fault(r.text) == "money"
+        return "failed", None, "Google refused the request (%d)" % r.status_code + (": its monthly spending cap is reached" if cap else ": its balance is too low" if money else "")
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
         j = r.json()

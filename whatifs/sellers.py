@@ -65,7 +65,10 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
+    from whatifs import steward as STW
+    if k["provider"] == "google": STW.google_door()                         # MENDS 4: not sent while Google's monthly cap (or its balance) is used up
     r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    if k["provider"] == "google": (STW.tell_account("google", r.get("why")) if r["state"] == "failed" else STW.google_answers() if r["state"] == "paid" else None)
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
         cost(item(kind), k["provider"], units(kind), k["bound"], ep, model=r.get("model") or k["model"], basis="unsettled")
