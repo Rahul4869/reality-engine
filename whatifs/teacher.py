@@ -291,6 +291,11 @@ def recipe(topic, ep=None, now=None):
     _KEPT[ep] = r; return r
 
 
+def text(ep):
+    """The recipe kept for this Short, as shorts2.write puts it into its writers' prompt ("" = none: the prompt is as before)."""
+    return str((_KEPT.get(str(ep)) or {}).get("text") or "")
+
+
 def line_one(ep):
     """The breakout's first sentence as technique, for a maker that rewrites this Short's first line ("" = no recipe, or a slate topic: its first line is fixed)."""
     s = str((_KEPT.get(str(ep)) or {}).get("line_one") or ""); return "\n" + s if s else ""
@@ -300,6 +305,33 @@ def row_text(r):
     """What a Short's row says of its recipe (Specials, last column teach): counts and a reason of the closed list, never a film."""
     c = r["record"]
     return f"{c['n']} hit{'s' if c['n'] != 1 else ''}, {c['near']} near" + (", sibling" if c["sibling"] else "") + (f", {c['weak']} weak" if c["weak"] else "") if c["n"] else "none: " + str(r["why"] or NO_ANSWER)
+
+
+RED_AFTER = 3                # Shorts in a row without a recipe before the teacher's step turns red on the dashboard
+
+def for_short(topic, ep, rec, now=None):
+    """shorts2.run's one call, once its row is on record and before it is written: the recipe asked for and kept for the Short (text, line_one), what it is made of on the
+    Short's row (`teach`). Without one: ONE line in the log with the reason, and after RED_AFTER in a row the step turns red. Never raises, never a hold."""
+    r = recipe(topic, ep, now); rec["teach"] = row_text(r)
+    if not on(): return r
+    try:
+        if r["why"]:
+            log(f"Short {ep}: no breakout teaches it ({rec['teach']}) - it is written as before", "WARN", ep)
+            said = [str(x.get("teach") or "") for x in store().rows("Specials") if x.get("kind") == "short" and str(x.get("id")) != str(ep) and str(x.get("teach") or "") not in ("", "none: off")]
+            last = (said + [rec["teach"]])[-RED_AFTER:]
+            if len(last) == RED_AFTER and all(x.startswith("none: ") for x in last): core.status(ROLE, False, f"the last {RED_AFTER} Shorts were written without a breakout's recipe ({r['why']})")
+        else: core.status(ROLE, True, rec["teach"])
+    except Exception as e: log(f"the teacher's state was not written ({scrub(e)[:100]})", "WARN", ep)
+    return r
+
+
+def beside(ep, pl, fmt):
+    """beat.record's extra of a Short that was taught: {row, hit: the nearest hit's p1, p2, c1, c3, ours: the same of our own film (the first look; beat.numbers)}. A record: no
+    row of the beat sheet counts it and nothing is held by it. None while the teacher is off or never asked about this Short."""
+    r = _KEPT.get(str(ep))
+    if not on() or not r or r["why"] == "off": return None
+    one = ((pl or {}).get("beat") or {}).get("first_picture") or {}; n = BEAT.numbers(pl, fmt)
+    return {"row": row_text(r), "hit": r["record"]["first"], "ours": {"p1": one.get("moment"), "p2": one.get("size"), "c1": n["first_s"], "c3": n["begun"]}}
 
 
 def _recipe(t, ep, now):

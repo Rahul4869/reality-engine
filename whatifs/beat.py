@@ -312,20 +312,25 @@ def record(ep, made, v, pl, fmt, gate=None):
     from whatifs import release as REL
     from whatifs.core import iso, scrub, store
     try:
+        from whatifs import teacher as TCH
         rows = file_rows(made, pl, v.get("timeline"), fmt, (gate or {}).get("rows") or ()); said = line(rows); fp = (pl.get("beat") or {}).get("first_picture") or {}
         mended = dict(v.get("beat") or {}, **({"first_picture": fp["tries"]} if fp.get("tries") else {}))
+        taught = TCH.beside(ep, pl, fmt)      # TEACHER T4: the hit's first look and pace beside ours - a record of its own, in no count of this sheet (None = not taught: the row as before)
         store().append("Feature_Ledger", [{"ts": iso(), "episode_id": ep, "stage": STAGE, "feature": SHEET, "status": RECORD,
-                                           "evidence": json.dumps({"line": said, "file": REL.sha(made["path"]), "rows": rows, "mended": mended}, ensure_ascii=True, separators=(",", ":")),
+                                           "evidence": json.dumps({"line": said, "file": REL.sha(made["path"]), "rows": rows, "mended": mended, **({"teacher": taught} if taught else {})}, ensure_ascii=True, separators=(",", ":")),
                                            "promise": "the beat sheet: a record, never a hold"}])
-        off = "; ".join(m for r in rows for m in r["miss"] + r["aims"])
+        said = _said({"line": said, "teacher": taught}); off = "; ".join(m for r in rows for m in r["miss"] + r["aims"])
         log(f"Short {ep}: {said}" + (f" Off: {off}." if off else ""), "INFO", ep); return said
     except Exception as e:
         log(f"Short {ep}: its beat sheet was not written ({scrub(e)[:120]}) - the Short goes on", "WARN", ep); return ""
+
+
+def _said(e): return str(e["line"]) + (f" Taught by {e['teacher']['row']}." if e.get("teacher") else "")
 
 
 def card(ep):
     """The line on his card, read from the Short's newest row on the record ("" without one: the card is as it was)."""
     import json
     from whatifs.core import store
-    try: return next((str(json.loads(r["evidence"])["line"]) for r in reversed(store().rows("Feature_Ledger")) if r.get("episode_id") == ep and r.get("stage") == STAGE and r.get("feature") == SHEET), "")
+    try: return next((_said(json.loads(r["evidence"])) for r in reversed(store().rows("Feature_Ledger")) if r.get("episode_id") == ep and r.get("stage") == STAGE and r.get("feature") == SHEET), "")
     except Exception: return ""

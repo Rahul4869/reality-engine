@@ -46,10 +46,11 @@ def score(sc, ep):
 def rewrite(sc, ep, fmt, was):
     """ONE new first sentence from the hook lab's own writer ('' when it gave none). Raises when the call fails."""
     from whatifs.models import ask
+    from whatifs import teacher as TCH
     from whatifs.org import shortseat as SEAT
     aim = min(S("SHORT_HOOK_WORDS_AIM", int), S("SHORT_HOOK_WORDS_MAX", int))
     out = ask("hooks", REWRITE.format(aim=aim), f"SHORT FORMAT: {fmt}\nTHE SHORT'S LINES:\n" + "\n".join(FMT.short_lines(sc))
-              + f"\nITS FIRST SENTENCE SCORED {was:g} OF 10 WITH THE HOOK JUDGE; THE BAR IS {S('CONTRACT_HOOK_MIN_SCORE', float):g}." + SEAT.hook_ask(fmt),
+              + f"\nITS FIRST SENTENCE SCORED {was:g} OF 10 WITH THE HOOK JUDGE; THE BAR IS {S('CONTRACT_HOOK_MIN_SCORE', float):g}." + SEAT.hook_ask(fmt) + TCH.line_one(ep),      # TEACHER T4: "" without a recipe
               episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.8)
     return str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
 

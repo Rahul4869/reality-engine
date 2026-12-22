@@ -838,14 +838,14 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     second jury (R2.jury of [the writer's first line, the challenger's]) picks; the challenger's line replaces the first line ONLY when SEAT.script_issues of
     the changed script is empty (the hook's length and the hand-back still hold), else the writer's line stays. ONE Contests row; nothing else changes.
     PR14 step 3: a views or payoff reason the writer's script already had does not count against the challenger's line (the one remake repairs it)."""
-    from whatifs import models as M, room2 as R2
+    from whatifs import models as M, room2 as R2, teacher as TCH      # TEACHER T4: the challenger is told the breakout's first sentence as technique too ("" without a recipe)
     from whatifs.org import salvo as SAL
     if not M.challenger("short", ep): return sc
     lines = FMT.short_lines(sc); beats = (sc or {}).get("beats") or []
     if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
     try:
         out = M.ask(M.challenger_role(), 'You write ONE new first sentence for the Short below: a different angle that makes a scrolling viewer stop. Do not change the idea. Return JSON only: {"line": "<one sentence>"}',
-                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines) + SEAT.hook_ask(fmt), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
+                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines) + SEAT.hook_ask(fmt) + TCH.line_one(ep), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
         new = str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
         if not new or new == lines[0]: return sc
         win, info = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")
@@ -895,7 +895,8 @@ def _company(topic, ep, rs=None):
         from whatifs import craft as CR
         nb = CR.notebook(limit=600)
         if nb: out.append(cap("THE OWNER'S CRAFT NOTEBOOK (follow it): " + nb, 160))
-        tq = CR.techniques_text(topic=str(topic.get("premise") or "")).split("\n", 1)
+        from whatifs import teacher as TCH
+        tq = [] if TCH.text(ep) else CR.techniques_text(topic=str(topic.get("premise") or "")).split("\n", 1)      # TEACHER T4: a Short with a recipe hears it in place of the one technique card
         if len(tq) > 1 and tq[1].strip(): out.append(cap("TECHNIQUES THAT FIT THIS PREMISE (observed in top videos; a tool, never a rule; never copy a scene): " + tq[1], 200))
         d = topic.get("demand") or {}
         if str(d.get("multiple") or "").strip(): out.append(f"DEMAND: a video on this premise drew {float(d['multiple']):.1f} times its channel's usual views: viewers already want it.")
@@ -1028,6 +1029,8 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
             won = next((str(r.get("outcome") or "") for r in _rows() if r.get("id") == topic.get("follow_of")), "")
             base += (f"THE WINNER ended with: {FMT.outcome_words(won)}. " if FMT.outcome_words(won) else "") + f"This follow-up keeps the series frame (title frame, look, narrator) with a different ending: {FMT.outcome_words(outcome)}.\n"
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
+    from whatifs import teacher as TCH
+    if TCH.text(ep): base += TCH.text(ep) + "\n"                        # TEACHER T4: what breakouts near this subject do, watched whole - for this script and every rewrite of it (run asked for it: teacher.for_short; nothing with TEACH_ON FALSE)
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
     base += _small_offer()                                              # UPDATE 1 U2 (b): the small channels' hits of this week, an offer taken only when it fits
@@ -2658,6 +2661,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
+            from whatifs import teacher as TCH
+            if not wait: TCH.for_short(topic, ep, rec, now)      # TEACHER T4: the breakouts near this subject, watched whole before the script is written; its row says what taught it or why nothing did - never a hold
             sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
                   ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist, title=choice.get("title_form") or "", brk=brk, outcome=rec.get("outcome") or ""), measure=m_write, topic=fmt))
             from whatifs import shorthook as SHH

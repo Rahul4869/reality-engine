@@ -23,7 +23,8 @@ LINE = "outlier_lab"          # REST M2: the name of the lab's line (costguard.l
 
 def month_watches():
     """REST M2: the watches a month may make - OUTLIER_LAB_DAILY a day for 30 days while the lab can run (the cells run() reads), else 0."""
-    if not S("OUTLIER_LAB_ON", bool) or (S("OBS_LAB_ENDS_ON", bool) and not S("SMALL_WATCH_ON", bool)): return 0
+    from whatifs import teacher as TCH
+    if TCH.on() or not S("OUTLIER_LAB_ON", bool) or (S("OBS_LAB_ENDS_ON", bool) and not S("SMALL_WATCH_ON", bool)): return 0      # TEACHER T4: run() watches nothing while the teacher is on
     return max(0, S("OUTLIER_LAB_DAILY", int)) * 30
 
 class _booked:
@@ -42,6 +43,8 @@ def watch_inr():
     return S("OBS_WATCH_EST_INR", float) * S("OUTLIER_LAB_SECONDS", int) / 60.0
 
 def run():
+    from whatifs import teacher as TCH
+    if TCH.on(): log("Outlier Lab: no video is watched - the breakout teacher watches the ones near each Short's subject instead (TEACH_ON)"); return []      # TEACHER T4
     small = S("OBS_LAB_ENDS_ON", bool)                                         # v12 V5 step 6: the wide daily search has ended (FALSE = the lab as built)
     if small and not S("SMALL_WATCH_ON", bool): return []                      # UPDATE 1 U4: with it ended the lab watches only the small channels' hits, an extra that yields first
     if not S("OUTLIER_LAB_ON", bool): return []

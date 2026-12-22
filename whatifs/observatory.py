@@ -298,6 +298,8 @@ def schedule_issues(st=None, now=None):
     """With a watch-list and room for at least 3 watches: a problem when the last good "observe" run is missing or older than OBS_EVERY_DAYS + 2."""
     st = st or store(); now = now or now_utc()
     pf = features_issues(st, now)          # REVIEW CHANGE 12 b, RULINGS_U2k 8.0: asked whatever OBSERVATORY_ON says - ABOVE the guard
+    from whatifs import teacher as TCH
+    if TCH.on(): return pf                                                     # TEACHER T4: a pair nobody means to watch any more is no overdue one
     if not on(): return pf                                                    # FIX-V5b (RULINGS_U2i 3 and 4): these lines sit under on() - silent from the launch to P1
     _, bad, typed = _entries()
     p0 = pf + ([f"OBS_WATCHLIST has {len(bad)} entry(ies) the Observatory cannot read ({', '.join(repr(x) for x in bad[:3])}): each must read ring:channel id, comma separated, rings {', '.join(RINGS)}"] if bad else [])
@@ -511,7 +513,11 @@ def run(brief):
     watch answered that video is watched again, and a watcher that disagrees with itself or gives no second answer voids the week - no further video is watched. Then the count: at most MEMOS_MAX pattern memos to the Review Board, each sent
     once, and every near-pattern refused in words."""
     from whatifs.org.runner import Out
+    from whatifs import teacher as TCH
     brief.take(); st = store(); now = now_utc()
+    if TCH.on():          # TEACHER T4: while the teacher watches the breakouts near each Short, this one only purges - no pair is picked, watched or counted
+        n = purge(st, now); return Out(output={"pairs": 0, "watched": 0, "void": "", "purged": n, "stood_down": "TEACH_ON"}, memos=[], memo_actions={m["id"]: ("deferred", "read by the Observatory: it watches nothing while the breakout teacher is on") for m in brief.memos},
+                                       measures={"obs_pairs": 0, "obs_watched": 0, "obs_void": 0, "obs_inr": 0.0})
     purged = purge(st, now); back = waiting(st, now)[:_n(st, now)]; chans = channels(); new, left = collect(st, now, carry=len(back), chans=chans); rows = back + new          # RULINGS_U2i 1 (a); RULINGS_U2k 8.A: one read of the list a run
     used, void, watched, checked = 0.0, "", 0, False
     for i, r in enumerate(rows):
