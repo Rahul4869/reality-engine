@@ -497,3 +497,6 @@ def test_the_replay_of_his_six_weeks(on, sent, monkeypatch):
 def test_a_dashboard_that_does_not_update_is_told_outside_the_dashboard(on, sent):
     aid = NT.send("dash_down", "Your dashboard is not updating: its store refused the last 6 updates, so it still shows the last numbers it got.", tier="now", dedupe_key="dash_down")
     assert any("not updating" in str(m) for m in sent["mails"]) and aid not in _flat(NT.waiting())      # his mail, once; nothing for him to decide
+
+def test_a_job_whose_switch_is_off_has_no_doer():
+    assert core.DEFAULTS["ORG_BUILDS_ON"][0] == "FALSE" and "org_build_held" in NT.NOBODY and "org_build_held" not in NT.OWN_BY      # nobody builds what the organisation asks for while the switch is off: said, never called done

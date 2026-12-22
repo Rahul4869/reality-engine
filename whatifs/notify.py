@@ -178,12 +178,13 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "ledger_miss": "whatifs.publicdoor:record_adopted", "api_audit_wait": "whatifs.manage:audit_nudge", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
     # the changes of the code, the organisation and what he wrote
     "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "repair_waiting": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief",
-    "org_stuck": "whatifs.org.memos:watchdog", "org_cap": "whatifs.org.runner:work", "org_build_held": "whatifs.org.execute:engine_tick", "dept_line": "whatifs.org.runner:work", "card_rule": "whatifs.notify:send", "audit_p0": "whatifs.org.execute:engine_tick",
+    "org_stuck": "whatifs.org.memos:watchdog", "org_cap": "whatifs.org.runner:work", "dept_line": "whatifs.org.runner:work", "card_rule": "whatifs.notify:send", "audit_p0": "whatifs.org.execute:engine_tick",
     "appetite": "whatifs.org.appetite:fire", "comments_digest": "whatifs.community:process_comments", "region": "whatifs.community:experiment_results", "desk": "whatifs.org.desk:weigh", "desk_late": "whatifs.org.desk:weigh",
     "idea": "whatifs.org.desk:weigh", "readback": "whatifs.touches:tap", "mode_ack": "whatifs.preview:decide", "pick_ack": "whatifs.packaging:apply_pick", "lapsed": "whatifs.notify:expire_defaults",
     "long_rule": "",      # the branch that brings the kind names its doer
 }
 NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in the report, never hidden; the card stays as an optional tap (`OPTIONAL`)
+    "org_build_held": "a code change the organisation asks for is not built while ORG_BUILDS_ON is FALSE: the request stays on its ticket",
     "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen",
     "feature_b": "a switch inside an app that only a person can turn: it is left as it is", "visual_idea": "no code builds a visual idea: it stays parked", "old_private": "no code decides to publish a film older than CARD_OLD_DAYS: it stays private",
 }
