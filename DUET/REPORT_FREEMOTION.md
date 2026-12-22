@@ -2,8 +2,8 @@
 CHECKED = read or run here | MEASURED = a figure from a run | INFERRED | NOT CHECKED. Built and pushed, switched OFF. No pull request, no workflow started, no paid call, no real key.
 
 ## Works now (every live caller, CHECKED)
-- The Short's clips: shorts2.make -> `_free_clips` (whatifs/shorts2.py:1591) -> `freemotion.clips` (:137), one call on one machine, before today's maker buys the first. A clip that comes home is taken in `looks.clip` (whatifs/looks.py:291) at Rs 0, after today's shape check; every other shot is bought by today's own line (shorts2.py:1608). Cell FREE_MOTION_ON, default FALSE, and it needs a passed proof (freemotion.py:20).
-- The USD stop: before a start (freemotion.py:134); written at the run's most BEFORE the machine (`_run` :91, tab Free_Motion); inside the machine (cloud_motion.py:85); Modal's own time-out (:118); our clock (:156); a second start by Modal ends it (:168). Cell FREE_MOTION_USD_MONTH 18; no value lifts it above 30.
+- The Short's clips: shorts2.make -> `_free_clips` (whatifs/shorts2.py:1591) -> `freemotion.clips` (:139), one call on one machine, before today's maker buys the first. A clip that comes home is taken in `looks.clip` (whatifs/looks.py:291) at Rs 0, after today's shape check; every other shot is bought by today's own line (shorts2.py:1608). Cell FREE_MOTION_ON, default FALSE, and it needs a passed proof (freemotion.py:20).
+- The USD stop: before a start (freemotion.py:136); written at the run's most BEFORE the machine (`_run` :91, tab Free_Motion); inside the machine (cloud_motion.py:85); Modal's own time-out (:118); our clock (:156); a second start by Modal ends it (:168). Cell FREE_MOTION_USD_MONTH 18; no value lifts it above 30.
 - Time: the smaller of 20 minutes and what the job has left above 20 (`_limit_s` :52). No machine after 5 minutes = today's maker.
 - Logs: Modal's client runs in its own process, with only its two keys, its output thrown away (`_child` :63). Only our own words and codes are logged.
 - His one line: Videos card (whatifs/dash.py:1193), at most one a month, gone when clips come again.
@@ -15,7 +15,10 @@ CHECKED = read or run here | MEASURED = a figure from a run | INFERRED | NOT CHE
 - First 9 seconds at 1280x720: USD 20.6 for January at 1,170 s. Under the brief's 22, over the stop of 18, so it ships off (cell FREE_MOTION_SHARP_S 0).
 
 ## Tests
-TESTS_LINE
+- My own: tests/test_freemotion.py, 41 tests. RED first (32 failed on empty stubs; each later one red on its own), then green. 17 rules broken one at a time: each turned a test red (MEASURED).
+- The 124 closest files (clip makers, clip checks, costguard, governor): 3,090 passed, 9 failed. 6 were mine (the repository's guards on workflows and imports) and are mended; 3 fail on the base branch too: test_integration `prompts_mention_no_model_names`, test_s1d_look `every_figure_shot_carries_the_sheet` and `est_inr_of_d_counts_the_plain_kind_cell` (CHECKED on 64a14129).
+- 190 more files that name costguard, governor or a workflow: STILL RUNNING when this line was written, 2 failures seen, not yet read.
+- `tools/sweep.py --mode short`, 3 Shorts, switch off: 3 ok. plan_guard GREEN, gen_docs clean. version() before = after: filmjudge 6c6385c10ac3, stillsproof 6531934f93dd, topicgate fd6dc0647683.
 
 ## NOT done, NOT proven
 - Nothing has run on Modal from this code. NOT CHECKED: clips coming home as a stream (the test used files), GitHub's machine, the 5-minute wait, how long Modal keeps a run's pictures itself, what Modal answers when its credit is empty.
