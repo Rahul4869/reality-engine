@@ -128,6 +128,11 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly" and NT.cards_on():                                             # CARDS 4: what the pipeline did itself, in ONE line, once a week; the mail holds each line whole
+        try:
+            did = NT.done_by_itself(now)
+            if did: lines.append(NT.subject("Done by itself this week: " + " ".join(did), 240))
+        except Exception as e: log(f"the weekly head's line of what was done by itself was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # REST W7: his 15-day yardstick - the dashboard's own line (dash._yardstick), word for word
         try:
             from whatifs import dash as DS
@@ -158,12 +163,13 @@ def _send_new(kind="daily", now=None):
     """The morning message: ONE WhatsApp push (`wa.push("morning")`: the head and the eight groups' list, or the one template outside the window) and
     the mail of the WHOLE message. What it showed is stamped only when WhatsApp took the push or the mail went (V4's rule). The weekly message
     replaces the morning message of its day (Sunday): both clocks are stamped."""
-    from whatifs import wa as WA, publish as PUB
+    from whatifs import wa as WA, publish as PUB, notify as NT
     now = now or now_utc(); top = head(kind, now); took = ""
     try: took = WA.push("morning", now=now, text=top)
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
-    try: text = top + "\n\n" + whole(now)
+    did = NT.done_by_itself(now) if kind == "weekly" and NT.cards_on() else []      # CARDS 4
+    try: text = top + ("\n\n*Done by itself this week*\n" + "\n".join("- " + x for x in did) if did else "") + "\n\n" + whole(now)
     except Exception as e: text = top; log(f"the {kind} message's groups were not built - the mail carries the head alone: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA2-12b, R1-101): a raise here left the day unstamped and re-sent the billed push at every tick
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
