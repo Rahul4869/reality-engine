@@ -224,7 +224,7 @@ def _decision(r):
 
 def _decisions():
     from whatifs import notify as NT
-    return sorted(NT.needs(), key=lambda r: (str(r.get("expires_at") or "9999"), str(r.get("created") or "")))      # the earliest expiry first
+    return sorted(NT.waiting(), key=lambda r: (str(r.get("expires_at") or "9999"), str(r.get("created") or "")))      # the earliest expiry first
 
 def _menu_rows():
     from whatifs import notify as NT
@@ -346,6 +346,9 @@ def _own_line(row, lbl):
 def send_card(aid):
     """A reply: one row - its text, what his silence does, and its buttons (more than three: a list whose rows are ACT|<id>|<i>)."""
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
+    if not row and str(aid).startswith("bal:"):                          # CARDS 1: a balance that is empty or low is no row of the Sheet
+        from whatifs import dash as DS
+        row = next((r for r in DS.low_rows() if r["id"] == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
     btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers

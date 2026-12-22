@@ -17,7 +17,7 @@ def _risks(view):
     from whatifs.notify import INFORM_KINDS
     opn = [r for r in store().rows("Owner_Actions") if str(r.get("status", "")).upper() in ("", "QUEUED", "PENDING", "SENT", "OPEN") and r.get("kind") not in INFORM_KINDS]      # v12 V4
     if S("TWO_SCREENS_ON", bool):                                                     # v12 B-OWNER: the count is "Needs you" - one definition (notify.needs)
-        from whatifs import notify as NT; opn = NT.needs()
+        from whatifs import notify as NT; opn = NT.waiting()
     if len(opn) > 2: out.append(f"{len(opn)} open decisions on the dashboard [Owner_Actions]")
     return out or ["No risks flagged [rule-based check of spend, holds and open decisions]"]
 
@@ -117,7 +117,7 @@ def head(kind="daily", now=None):
         except Exception as e: log(f"the weekly head's numbers were not built: {scrub(e)[:120]}", "WARN")
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]:      # DASH1 L: one past its lapse is listed nowhere
         lines.append("ALARM open: " + NT.whole(r.get("text") or "", 120))
-    need = sorted(NT.needs(), key=lambda r: str(r.get("expires_at") or "9999"))
+    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry") and not NT.stale(r)], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
@@ -189,7 +189,7 @@ def needs_tick(now=None):
     from whatifs import wa as WA, notify as NT, publish as PUB
     now = now or now_utc(); loc = now.astimezone(IST)
     if loc.hour < S("NEEDS_HOUR_IST", int) or str(S("NEEDS_SENT") or "")[:10] == loc.date().isoformat(): return False
-    rows = NT.needs()
+    rows = NT.waiting()
     if not rows: return False
     try: WA.push("needs", now=now)
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
