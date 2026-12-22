@@ -135,7 +135,9 @@ def test_the_look_cell_picks_the_style_text(setting):
         LK.buyer(long_shot, "sheet.png")(LK.words(long_shot) + SH.FIRST_LIGHT + SH.PICTURE_NOT_CLEAN, "f0.png", "SHD5L", seed="SHD5L|0|eye1", w=720, h=1280, tail="clear bright light on the subject")
     finally: SL.buy = real
     assert _ascii_one_line(sent[0]) and len(LK.words(long_shot)) <= SK.TEXT_MOST, len(sent[0])
-    assert sent[0].startswith(c["looks"]["B"] + " " + c["figure"] + " the man walking") and sent[0].endswith("clear bright light on the subject") and SH.PICTURE_NOT_CLEAN.strip() in sent[0], sent[0]
+    look = c["looks"]["B"]
+    for g in LK.LOOK_GIVES: look = look.replace(g, "")      # CUTS (22 Dec 2026): a picture made AGAIN with no room left - these four words of the look give way, nothing else of it
+    assert sent[0].startswith(look + " " + c["figure"] + " the man walking") and sent[0].endswith("clear bright light on the subject") and SH.PICTURE_NOT_CLEAN.strip() in sent[0], sent[0]
     assert LK.words({"picture": "a caf\u00e9 \u2014 its door \u201copen\u201d", "figure": False}).endswith("a cafe - its door \"open\"")      # the sellers take plain letters only
 
 

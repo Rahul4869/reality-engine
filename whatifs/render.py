@@ -255,7 +255,8 @@ def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, fo
     if depth is None: depth = depth_map(img_path)
     D = cv2.resize(depth, (sw, sh)).astype(np.float32)
     move = pick_move(move, rng, energy, _LAST["move"], pool); _LAST["move"] = move      # v8.9: a Director suggestion is validated, never trusted blindly
-    if detail and focus in _FOCUS: cx0, cy0 = sw * _FOCUS[focus][0], sh * _FOCUS[focus][1]
+    if isinstance(focus, tuple): cx0, cy0 = sw * focus[0], sh * focus[1]      # CUTS (22 Dec 2026): a Short's still aimed at a place of its picture (shorts2._aim), closer or full
+    elif detail and focus in _FOCUS: cx0, cy0 = sw * _FOCUS[focus][0], sh * _FOCUS[focus][1]
     elif detail:
         fy, fx = np.unravel_index(np.argmax(cv2.GaussianBlur(D, (0, 0), 25)), D.shape)
         cx0, cy0 = float(np.clip(fx, sw * 0.3, sw * 0.7)), float(np.clip(fy, sh * 0.3, sh * 0.7))

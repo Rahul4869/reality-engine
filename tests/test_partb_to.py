@@ -280,7 +280,7 @@ def ready(monkeypatch, setting):
     for k in ("SHORT_EYE_ON", "SHORT_EYE_WAIT_H", "RELEASE_SHEET_ON", "TWO_SCREENS_ON", "OWNER_VERDICT_ON"): setting(k, core.DEFAULTS[k][0])
     n = _count(monkeypatch)
     def make(sid, first_n="0"):
-        r = _short(monkeypatch, setting, sid, review=first_n)
+        r = _short(monkeypatch, setting, sid, review=first_n, now=core.now_utc())      # THE CALENDAR (22 Dec 2026): made at this very moment, never on a fixed day - a Short older than 14 days is not posted by his silence (specials._ready_silence)
         return r["id"], n, [x for x in _rows("special_ready") if x.get("episode_id") == r["id"]]
     yield make
     PUB.FAKE_FAULTS.clear()

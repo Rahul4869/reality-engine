@@ -367,14 +367,14 @@ def opening(rows, cover, upto, pics):
         if not can: break
         i = max(can, key=lambda q: out[q][1] - out[q][0]); a, e, b = out[i]; mid = round((a + e) / 2, 2); out[i:i + 1] = [(a, mid, b), (mid, e, b)]
     return out
-VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
-VIEW_ZOOM_MAX = 1.6
+VIEW_ZOOM = 1.6                  # CUTS (22 Dec 2026): a clip's 2nd view is this much closer, its 3rd full again, its 4th closer. MEASURED on the judge's ruler (a cut = scene score over 0.30): 1.2 closer 0.21 to 0.28 on our real clips - no cut, the trial Short was held for it; 1.6 closer 0.32 to 0.41
+VIEW_SEEN = 1.5                  # ... and a later view of a clip is a cut of the PLAN (pace_report) only when its framing changes at least this much
 
 def views(shots, step=None):
     """UPDATE 1 U17 (SHORT_VIEW_S): the winners show a new view every 1.2 to 2 s, a scenes Short one picture a scene (3 to 4 s). A scene longer than
     1.2 x SHORT_VIEW_S is cut into views of about that length, each the SAME picture or clip in a new framing (src 'same', part 1, 2..., `of` = its
     scene's first view): a moving still's later view is its picture punched in (detail) under the other library move, a clip's later view the clip
-    running on, cropped closer. Nothing is bought: no new picture, no new clip (scene_s keeps the clip the scene buys). 0 = one view a scene."""
+    running on, cropped clearly closer or full again (VIEW_ZOOM). Nothing is bought: no new picture, no new clip (scene_s keeps the clip the scene buys). 0 = one view a scene."""
     from whatifs.org import shortseat as SEAT
     if step is None:                                                # STAGE 1 D6: a form with a pace of its own names its step (paced); the cell and the cold start are no part of it
         step = S("SHORT_VIEW_S", float)
@@ -393,9 +393,22 @@ def views(shots, step=None):
                 v.update(src="same", part=q, of=first, buy=0)
                 if s.get("type") == "still":
                     mv = SEAT.STILL_MOVES; v.update(move=mv[(mv.index(s["move"]) + q) % len(mv)] if s.get("move") in mv else s.get("move"), detail=q % 2 == 1)
-                else: v["zoom"] = round(min(VIEW_ZOOM_MAX, 1.0 + VIEW_ZOOM_STEP * q), 2)
+                else: v["zoom"] = VIEW_ZOOM if q % 2 else 1.0
             out.append(v)
     return out
+
+def as_still(shots, s):
+    """CUTS (22 Dec 2026): shot `s` gets no clip (the trial's money, a picture nobody read): it AND its later views become moved stills of its picture. Before, its
+    later views stayed views of a clip: they were cut from the last 0.3 s of a file as short as the first view, and stood still to their end."""
+    from whatifs.org import shortseat as SEAT
+    mv = SEAT.STILL_MOVES; k = mv.index(s["move"]) if s.get("move") in mv else int(s["i"]); s.update(type="still", move=mv[k % len(mv)])
+    for v in shots:
+        if v.get("src") == "same" and v.get("of") == s["i"]: v.pop("zoom", None); v.update(type="still", move=mv[(k + int(v["part"])) % len(mv)], detail=int(v["part"]) % 2 == 1)
+
+def cut_seen(a, b):
+    """Is the change from planned shot `a` to `b` one the finished file shows? A clip's later view only in a clearly other framing (VIEW_SEEN); every other change yes."""
+    if b.get("src") != "same" or b.get("type") != "kling": return True
+    x, y = (float(s.get("zoom") or 1.0) for s in (a, b)); return max(x, y) / min(x, y) >= VIEW_SEEN - 1e-6
 
 
 def paced(shots, fmt, total):
@@ -419,7 +432,7 @@ def explains(shot):
 
 def pace_report(pl, fmt):
     """STAGE 1 D6: THE PACE OF A PLAN, before any money - the code numbers the film judge reads on the finished file (its median shot, its longest,
-    its first change, its last shot, the changes per 10 s in every third), read here on the plan's shots (a view is a shot: a new framing), and the
+    its first change, its last shot, the changes per 10 s in every third), read here on the plan's shots (a view is a shot: a new framing the file will show, cut_seen), and the
     share of the told shots that explain what is said (explains; the loop is no told shot). {shots, per_60s, median_s, longest_s, first_s, last_s,
     thirds, explain, in_pace, problems}; {'na': why} for a form without a pace of its own. The numbers are the film judge's own table (formats.pace reads
     filmjudge.GATES): never fitted, never typed twice."""
@@ -427,7 +440,7 @@ def pace_report(pl, fmt):
     if not pc: return {"na": f"format {fmt} has no pace of its own"}
     shots = [s for s in (pl or {}).get("shots") or [] if isinstance(s, dict)]; dur = float((pl or {}).get("seconds") or (shots[-1].get("end") if shots else 0) or 0)
     if not shots or dur <= 0: return {"shots": 0, "per_60s": 0.0, "median_s": 0.0, "longest_s": 0.0, "first_s": 0.0, "last_s": 0.0, "thirds": [], "explain": 0.0, "in_pace": False, "problems": ["there is no picture plan"]}
-    cuts = [float(s["start"]) for s in shots[1:] if 0.05 < float(s["start"]) < dur - 0.05]; edges = [0.0] + cuts + [dur]; ln = [b - a for a, b in zip(edges, edges[1:])]
+    cuts = [float(b["start"]) for a, b in zip(shots, shots[1:]) if 0.05 < float(b["start"]) < dur - 0.05 and cut_seen(a, b)]; edges = [0.0] + cuts + [dur]; ln = [b - a for a, b in zip(edges, edges[1:])]
     third = dur / 3.0; rates = [round(10.0 * sum(1 for c in cuts if i * third <= c < (i + 1) * third) / third, 2) for i in range(3)]
     med, longest, first, last = (round(x, 2) for x in (statistics.median(ln), max(ln), cuts[0] if cuts else dur, ln[-1])); (lo, hi), p = pc["median_s"], []
     if not lo <= med <= hi: p.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
