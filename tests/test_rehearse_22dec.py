@@ -151,6 +151,19 @@ def test_the_money_door_the_judge_and_the_stills_proof_still_stop_it(topic, monk
     assert topic == [] and not _shorts() and not _paid()
 
 
+@pytest.mark.parametrize("cell", ["voice_el_v4|George", None])
+def test_the_trials_writer_is_told_darians_pace_though_the_sheet_still_says_george(ready, monkeypatch, setting, cell):
+    """The voice cells move at the start of a run (eleven.LASTING); the order's syllables are read after it. None = a Sheet without the cell."""
+    from whatifs import looks as LK, models as M
+    core.set_setting("VOICE_FLIPS_DONE", "")
+    if cell: core.set_setting("SHORT_VOICE_D", cell)
+    said = []
+    def stop(*a, **k): said.append(json.dumps([a, k], default=str)); raise RuntimeError("the test stops at the writer's order")
+    monkeypatch.setattr(M, "ask_many", stop); monkeypatch.setattr(M, "ask", stop); SH.run(force=True, rehearse=True)
+    order = next(x for x in said if "You write ONE standalone vertical Short" in x)
+    assert "at most 14 syllables" in order and LK.voice_pick() == ("voice_el_v4", "Darian") and LK.syllable_s() == LK.SYLLABLE_S["voice_el_v4|Darian"] == 0.222
+
+
 def _spend(ep, seller, inr): core.cost("clips", seller, 1, inr / core.S("USD_INR", float), episode=ep)
 
 def test_the_trial_has_a_stop_of_its_own_at_his_594_rupees(setting):

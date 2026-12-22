@@ -12,7 +12,7 @@ CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # c
 VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
 # RFT-1 (22 Dec 2026): THE ONE TABLE of the seconds a syllable takes, by the voice of cell SHORT_VOICE_D - measured on the FIRST sentence (14 syllables by tts_gemini.syllables,
 # a comma in it, as our hooks have) of the eight takes of 18 Dec, and for the lasting voices and George again (22 Dec) on slate row 1's (13 syllables, a comma). One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
-# A new voice is ONE line: the cell's own text ("<voice kind>|<voice name>", and the same with the voice's id) and its seconds. Two takes of a voice: the slower.
+# A new voice is ONE line: "<voice kind>|<voice name>" and its seconds (an id in the cell is read as its name). Two takes of a voice: the slower.
 SYLLABLE_S = {
     "voice_el_v4|Brian": 0.212,
     "voice_el_v4|Chris": 0.218,
@@ -20,9 +20,9 @@ SYLLABLE_S = {
     "voice_el_v4|George": 0.239,
     "voice_el_v4|Liam": 0.209,
     "voice_el_v4|Will": 0.226,
-    "voice_el_v4|Darian": 0.222, "voice_el_v4|gOupLcAkjEnguROwi4oS": 0.222,
-    "voice_el_v4|Sawyer": 0.225, "voice_el_v4|8dEUmyPMdDdK91vboYih": 0.225,
-    "voice_el_v4|Eldrin": 0.258, "voice_el_v4|6WwXjDDEMyNmFG95zycZ": 0.258,
+    "voice_el_v4|Darian": 0.222,
+    "voice_el_v4|Sawyer": 0.225,
+    "voice_el_v4|Eldrin": 0.258,
     "voice_google|Fenrir": 0.201,
     "voice_google|Puck": 0.224,
 }
@@ -94,9 +94,9 @@ def voice_pick():
 
 def syllable_s():
     """The seconds a syllable takes on the voice that speaks form D (SYLLABLE_S), the careful value for a voice nobody measured: the cell's voice, or the
-    stand-in that spoke once the seller refused it in this job (eleven.spoken, of the lasting voices' branch; until it is joined, the cell's alone)."""
+    stand-in that spoke once the seller refused it in this job (eleven.spoken)."""
     from whatifs import eleven as EL
-    kind, name = voice_pick(); return SYLLABLE_S.get(f"{kind}|{getattr(EL, 'spoken', str)(name)}", SYLLABLE_S_UNMEASURED)
+    kind, name = voice_pick(); return SYLLABLE_S.get(f"{kind}|{EL.spoken(EL.voice_name(name))}", SYLLABLE_S_UNMEASURED)
 
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
