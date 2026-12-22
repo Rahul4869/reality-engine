@@ -855,7 +855,7 @@ def short_clip_s_max(now=None):
     return b["clip_s_max"] if b and b.get("clip_s_max") is not None else cell
 
 # ------------------------------------------------------------------ P1 (22 Dec 2026): THE MOVING OPENING - how many real clips one form-D Short gets
-SHARE_CELLS = ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR", "MONTH_CAP_OVERRIDES", "SHORT_CLIP_KIND", "SHORT_OPEN_FLOOR", "SHORT_OPEN_PICS", "SHORT_OPEN_PICS_FROM",
+SHARE_CELLS = ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR", "MONTH_CAP_OVERRIDES", "SHORT_CLIP_KIND", "MAKERS_GONE", "SHORT_OPEN_FLOOR", "SHORT_OPEN_PICS", "SHORT_OPEN_PICS_FROM",
                "SHORT_CLIPS_MOST", "PUSH_MONTH_SHORTS", "GOOGLE_CREDIT_MONTH_INR", "GOOGLE_CREDIT_PROVEN_AT", "GOOGLE_CREDIT_PAUSED")      # a tap or a cell of the rule itself: the share is read again
 _SHARE = {}
 

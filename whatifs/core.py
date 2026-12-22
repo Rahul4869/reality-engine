@@ -1980,6 +1980,8 @@ DEFAULTS = {
  "SILENCE_DAYS": ("4", "FOREVER 1 (22 Dec 2026): days the pipeline may run with nothing going public before ONE urgent card tells him so with the reason, again weekly while it lasts (whatifs/silence.py). Counted from his Resume or the last public video, never in a pause, never while the plan has no slot; a plan slower than two days a Short waits its own distance + 2 days. 0 = off"),
  "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
+ "MAKER_NEXT_ON": ("TRUE", "FOREVER 2 (22 Dec 2026): TRUE = a picture or clip maker of the form-D Shorts that its seller no longer has (not found, retired) gives way by itself to the next fitting maker of the same job, through the same money door, at its own price, told once (whatifs/makers.py); asked free of charge before each Short and by the Model Steward every week. FALSE = the Short fails, as before"),
+ "MAKERS_GONE": ("", "auto - FOREVER 2: the makers of the Shorts their sellers no longer have, as JSON {model: {on, why, n, told, back}}; emptying it gives every maker its work back"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None

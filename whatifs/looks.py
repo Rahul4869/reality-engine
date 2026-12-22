@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json, os, re, unicodedata
 from whatifs.core import S
-from whatifs import samplekinds as SK
+from whatifs import makers as MK, samplekinds as SK
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "looks.json")
 LOOKS = ("A", "B")                               # cell SHORT_LOOK: the two looks of the sample card
@@ -34,7 +34,15 @@ def _by_month(cell):
     except ValueError: return {}
     return {str(k): v for k, v in d.items()} if isinstance(d, dict) else {}
 
+def figure_kind():
+    """FOREVER 2: who draws a picture that shows the figure: FIGURE_KIND, or - when Google no longer has it - the next maker that takes his sheet (makers.use)."""
+    return MK.use("figure", FIGURE_KIND)
+
 def plain_kind(now=None):
+    """The maker of a picture without the figure: the picked one (_plain_pick), or the next one while its seller no longer has it (FOREVER 2)."""
+    return MK.use("plain", _plain_pick(now))
+
+def _plain_pick(now=None):
     """JOB 30 E5 (his pick, by date): the maker of a form-D picture WITHOUT the figure. A kind he typed in SHORT_PLAIN_KIND wins. While that cell
     holds its shipped value: pic_plain from the moment a form-D Short after the first FIRST_D was planned short of moving shots, to the end of
     that month (SHORT_PLAIN_SINCE, written by note_moving); else the month's entry of SHORT_PLAIN_BY_MONTH (January 2027: pic_plain); else the cell
@@ -69,7 +77,9 @@ def note_moving(pl, made_before, now=None):
     log(f"form D: a Short is planned with {n} moving shots (under {least}) - to the end of {mk} the pictures without the figure come from {YIELD_KIND}")
     return n
 
-def clip_kind(): return str(S("SHORT_CLIP_KIND") or "").strip()
+def clip_kind():
+    """The maker of every paid clip: the cell's, or the next fitting one while its seller no longer has it (FOREVER 2: makers.use)."""
+    return MK.use("clip", str(S("SHORT_CLIP_KIND") or "").strip())
 
 def voice_pick():
     """(voice kind, voice name) of cell SHORT_VOICE_D, written '<voice kind>|<name>'."""
@@ -90,11 +100,11 @@ def ready():
     """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
     shots without the figure, the clip kind, the voice, the figure's sheet. A cell's value is never guessed or mended."""
     if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
-    if plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
+    if plain_kind() not in PLAIN_KINDS + (MK.ROLE,): return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
     if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
     if voice_pick()[0] not in VOICE_KINDS or not voice_pick()[1]: return f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r} (it is '<voice kind>|<voice name>'; the kind may be {', '.join(VOICE_KINDS)})"
     if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
-    return ""
+    return MK.none_left()
 
 def shows_figure(shot):
     """Does this picture show the figure? Yes - unless its writer marked it figure-free ("figure": false) AND its words name no person (PERSON):
@@ -136,14 +146,18 @@ MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026)
 def plan_usd(figure=True):
     """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
     file, else its bound (usd). The money doors before a buy keep the bound."""
-    k = FIGURE_KIND if figure else (plain_kind() if plain_kind() in PLAIN_KINDS else None)
-    return MEASURED_USD.get(k, usd(figure)) if k else usd(figure)
+    k = figure_kind() if figure else plain_kind()
+    return MEASURED_USD.get(k, usd(figure))
 
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
     mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
-    if figure: return float(SK.KINDS[FIGURE_KIND]["bound"])
-    return float(SK.KINDS[plain_kind()]["bound"]) if plain_kind() in PLAIN_KINDS else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+    if figure: return MK.bound(figure_kind())
+    return MK.bound(plain_kind()) if plain_kind() in PLAIN_KINDS + (MK.ROLE,) else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+
+def pic_item(figure=True):
+    """The Cost_Log item a picture is booked under: image, or image_ref when Google's role model draws it (anim.gemini_image books its own row)."""
+    return "image_ref" if (figure_kind() if figure else plain_kind()) == MK.ROLE else "image"
 
 def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
@@ -280,25 +294,26 @@ def buyer(shot, sheet_path):
     """The one buy of this shot's picture, in the call shape of media.still (make() and the picture check's re-make call it as they call that):
     a shot that shows the figure from FIGURE_KIND with the sheet, any other from the cell's maker with no sheet. Words added behind the shot's
     own (light, mend) are kept; the shot's words give way to them."""
-    from whatifs import sellers as SL
-    fig = shows_figure(shot); kind = FIGURE_KIND if fig else plain_kind(); base = words(shot)
+    fig = shows_figure(shot); base = words(shot)
     def still(prompt, path, episode, seed=None, w=None, h=None, tail=""):
-        if not fig and kind not in PLAIN_KINDS: raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
+        kind = figure_kind() if fig else plain_kind()      # FOREVER 2: asked at every buy - a maker that went with the last picture is not asked again
+        if not fig and kind not in PLAIN_KINDS + (MK.ROLE,): raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
         more = prompt[len(base):] if str(prompt).startswith(base) else ""
         more = (more.strip() + (" " if more.strip() and str(tail or "").strip() else "") + str(tail or "").strip()).strip()
-        return SL.buy(kind, words(shot, more) if more else base, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        return MK.buy("figure" if fig else "plain", kind, words(shot, more) if more else base, episode, path, sheet=sheet_path if fig else None, seed=seed)[0], None
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still
 
 
-def clip(img, text, path, episode, sheet_path, seed=None):
+def clip(img, text, path, episode, sheet_path, seed=None, need=0.0):
     """STAGE 1 D7: one paid clip of a form-D Short, through the sellers' door - the kind the cell SHORT_CLIP_KIND names, started on its own picture
     `img`, with the figure's sheet where the kind takes references; then its shape is measured against its picture (clips.shape_ok): a clip that
-    came back in another shape is no clip of this Short (it raises, as a refused clip does)."""
-    from whatifs import clips as CL, sellers as SL
+    came back in another shape is no clip of this Short (it raises, as a refused clip does). need = the seconds its shot shows: a stand-in for a
+    maker that is gone (FOREVER 2) never gives fewer."""
+    from whatifs import clips as CL
     kind = clip_kind()
     if kind not in CLIP_KINDS: raise ValueError(f"SHORT_CLIP_KIND is {kind!r}: no clip is bought on a guess")
-    SL.buy(kind, _cut(plain(text), SK.TEXT_MOST), episode, path, start=img, refs=[sheet_path] if int(SK.KINDS[kind].get("max_refs") or 0) > 0 else (), seed=seed)
+    _p, kind = MK.buy("clip", kind, _cut(plain(text), SK.TEXT_MOST), episode, path, start=img, sheet=sheet_path, seed=seed, need=need)
     ok, said = CL.shape_ok(path, img)
     if not ok: raise RuntimeError(f"{kind}: the clip came back in another shape than its start picture ({said}) - the Short is not made of it")
     return path

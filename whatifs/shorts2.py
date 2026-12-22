@@ -1937,7 +1937,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             if s.get("type") == "still" or s["i"] in (eye or {}).get("unread", ()): _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code; T7 (DH): a picture nobody read too
             else:
                 p = _clip_shot(shots, s); mo = _sight_motion(p.get("picture") or "", p.get("view")) if s.get("sight") else _motion_prompt(p.get("picture") or "", s.get("src"))
-                if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip")      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
+                if sheet: LK.clip(img, mo, clip, ep, sheet, seed=f"{ep}|{s['i']}|clip", need=max(sec, float(shots[-1]["end"]) - float(shots[-1]["start"]) if not s["i"] and shots[-1].get("loop") else 0.0) / slow_of(s))      # STAGE 1 D7: a form-D clip - the cell's kind, through the sellers' door, its shape measured after
                 else: MD.animate(None, img, mo, clip, ep, hero=True, seconds=sec)      # v12 V2d: bought as long as its shot
                 paid += 1
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
@@ -2391,7 +2391,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
-        from whatifs import looks as LK
+        from whatifs import looks as LK, makers as MK
+        MK.look(now)                                                             # FOREVER 2: free - a maker its seller no longer has gives way BEFORE the script and the voice are paid
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
     ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call

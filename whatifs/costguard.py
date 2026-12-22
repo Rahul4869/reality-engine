@@ -165,8 +165,8 @@ def _picture_lines(fmt, shots, pics, u):
     from whatifs import looks as LK
     free = sum(1 for s in (shots or []) if s.get("src") == "picture" and s.get("figure") is False); fig = pics - free
     return [_line("pictures", "the picture of each scene that shows the figure, bought with his sheet" if shots is not None else "the picture of each scene, counted at the dearer maker until the plan says which show the figure",
-                  fig, (LK.plan_usd() if shots is not None else max(LK.plan_usd(), LK.plan_usd(False))) * u, "visuals", "", "image", {"sell:" + LK.FIGURE_KIND: fig})] + (      # F5: the measured price
-           [_line("pictures_plain", "the picture of each scene without the figure, from the maker the cell SHORT_PLAIN_KIND names", free, LK.plan_usd(False) * u, "visuals", "", "image",
+                  fig, (LK.plan_usd() if shots is not None else max(LK.plan_usd(), LK.plan_usd(False))) * u, "visuals", "", LK.pic_item(), {"sell:" + LK.figure_kind(): fig})] + (      # F5: the measured price
+           [_line("pictures_plain", "the picture of each scene without the figure, from the maker the cell SHORT_PLAIN_KIND names", free, LK.plan_usd(False) * u, "visuals", "", LK.pic_item(False),
                   {"sell:" + LK.plain_kind(): free})] if free else [])
 
 def _voice_line(fmt, sec):

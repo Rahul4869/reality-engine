@@ -14,6 +14,10 @@ class Unsettled(RuntimeError):
     """The seller took the request and may bill it, but gave no file: its row is written at the kind's bound and the Short fails."""
 
 
+class Gone(RuntimeError):
+    """FOREVER 2: the seller no longer has the model (404, 410 or its own words); nothing was billed. whatifs/makers.py takes the next fitting maker."""
+
+
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
     k = SK.KINDS[kind]
@@ -66,7 +70,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
-    if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
+    if r["state"] == "failed": raise (Gone if SK.GONE in str(r.get("why")) else RuntimeError)(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
         cost(item(kind), k["provider"], units(kind), k["bound"], ep, model=r.get("model") or k["model"], basis="unsettled")
         raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {k['bound']:g}")
