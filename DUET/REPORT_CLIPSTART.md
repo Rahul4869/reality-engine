@@ -13,8 +13,7 @@ WHAT WORKS NOW THAT DID NOT
 TESTS (tests/test_clipstart_22dec.py)
 - RED on main, for the right reason: a first picture at 79.8 kept as made (no remake in the list of purchases); 78 - 5.4 is under 75. 2 failed.
 - GREEN after: 2 passed (the remake stands before the first clip in the order of purchases).
-- Beside it, green: test_third_margin, test_stage1b, test_onepr_d (25 passed); test_update_shorts, test_s1d_look, test_pr14_short_pictures,
-  test_onepr_g and test_picture_mend_15dec were still running at this push: their result follows in the next commit.
+- Beside it, green: test_third_margin, test_stage1b, test_onepr_d (25 passed); test_update_shorts, test_s1d_look, test_pr14_short_pictures, test_onepr_g and test_picture_mend_15dec together: 71 passed, 1 failed (CHECKED). The one red, test_onepr_g::test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else_moves, is red on plain origin/main 844a592 on this machine too, with the same numbers ((80, 135): this machine's stand-in font measures 0.6 of a pixel over the band): not from this change.
 - The whole suite was not run here: it runs on GitHub when the pull request opens.
 
 COST: at most one more picture a Short (about Rs 6), only when picture 1 lies between 78 and 81, or its spread between 23 and 26. The estimate
