@@ -6,8 +6,8 @@ from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room
 
 API = "https://api.github.com"
 
-def _h():
-    tok = env("GH_MERGE_TOKEN") or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
+def _h(tok=None):
+    tok = tok or env("GH_MERGE_TOKEN") or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
 def dispatch(workflow, inputs, ref="main"):
@@ -23,8 +23,14 @@ def dispatch(workflow, inputs, ref="main"):
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
-        r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
-        ok = r.status_code < 300
+        def ask(tok=None): return requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(tok), json={"ref": ref, "inputs": inputs}, timeout=30)
+        r = ask(); ok = r.status_code < 300; mine, own = env("GH_MERGE_TOKEN"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
+        if ok and mine: _key_works()
+        elif not ok and r.status_code in (401, 403) and mine and own and own != mine and S("GH_SECOND_KEY_ON", bool):      # FOREVER 4: the pipeline's own key was refused - the job's own token asks once
+            code, spent = r.status_code, str((getattr(r, "headers", None) or {}).get("x-ratelimit-remaining") or "") == "0"
+            log(f"dispatch {workflow}: GitHub refused the pipeline's key ({code}) - this job's own token asks", "WARN")
+            r = ask(own); ok = r.status_code < 300
+            if ok and not spent: _key_ended(code)
         if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
     if ok: _accepted(workflow)
     if ok and est is not None: _book(inputs, est)
@@ -45,6 +51,28 @@ def _refused(workflow, code):
                 "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts.",
                 tier="now", urgent=True, dedupe_key=REFUSED_KEY + workflow)
     except Exception as x: log(f"the refused start of {workflow} was not told: {scrub(x)[:120]}", "WARN")
+
+KEY_ITEM = "GitHub merge key (GH_MERGE_TOKEN)"      # its row of the Expiry_Calendar (caretaker.EXPIRY_SEED): his Done on the card is heard there
+
+def _key_ended(code):
+    """FOREVER 4: GitHub refused the pipeline's own key and took this job's own token: ONE card, once (cell GH_KEY_ENDED_AT) until the key works again."""
+    if str(S("GH_KEY_ENDED_AT") or "").strip(): return
+    try:
+        from whatifs import caretaker as CTK, notify as NT
+        how = next((r for n, _d, r in CTK.EXPIRY_SEED if n == KEY_ITEM), "make it again on GitHub and paste it as the secret GH_MERGE_TOKEN")
+        NT.send("expiry", f"The pipeline's GitHub key has {'ended' if int(code) == 401 else 'ended or lost a right'} (GitHub answered {int(code)}). Your Shorts go on: jobs now start with GitHub's own short-lived key. "
+                f"What waits for a new key: putting repairs into use by itself. How to make it new: {how}. Choose the longest time GitHub offers.", [("Done", "RENEWED")], tier="now",
+                default="your Shorts go on; repairs wait for a new key", dedupe_key=f"expiry|{KEY_ITEM}|ended")
+        set_setting("GH_KEY_ENDED_AT", iso())
+    except Exception as x: log(f"the ended GitHub key was not told: {scrub(x)[:120]}", "WARN")
+
+def _key_works():
+    """GitHub took the pipeline's own key: the card of an ended key leaves, and a later end is told again."""
+    if not str(S("GH_KEY_ENDED_AT") or "").strip(): return
+    try:
+        from whatifs import notify as NT
+        NT.close_key(f"expiry|{KEY_ITEM}|ended", "GitHub accepts the key again"); set_setting("GH_KEY_ENDED_AT", "")
+    except Exception as x: log(f"the card of the ended GitHub key was not closed: {scrub(x)[:120]}", "WARN")
 
 def _accepted(workflow):
     """A start GitHub accepted closes the alarm of an earlier refusal of the same workflow (FACE2 F5: the point that saw the cause gone closes it)."""
