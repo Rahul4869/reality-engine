@@ -119,6 +119,11 @@ def filed():
     except ValueError: return 0
     return sum(1 for e in ks if isinstance(e, dict) and e.get("file") and e.get("sha")) if isinstance(ks, list) else 0
 
+def can_look():
+    """MENDS 22 Dec 3: can a look be bought at all? The bar is on and a kit is filed (offline: the stand-in kit) - without one the session stops before its
+    paid call (kit: NO_KIT), so the cost model sets no money aside for it."""
+    return on() and (FAKE or filed() > 0)
+
 def door(text, fetch=None):
     """finish-7dec 8b: the look kit filed ONLINE, from his phone (the hand-started job "Floor kit", task lookkit; its link box holds up to
     LOOK_REFS_MAX picture links separated by spaces, and the word replace to put new pictures over a filed kit). Each picture is fetched by the
