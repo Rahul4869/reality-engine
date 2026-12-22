@@ -1035,6 +1035,9 @@ def learn():
     except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 14 (23 Dec 2026): what a dollar costs him today, from the bank's free file
+        from whatifs import dollar as DOL; DOL.daily()
+    except Exception as x: log(f"the day's dollar was not read: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
@@ -1077,6 +1080,9 @@ def learn():
     try:                                                         # the open rows, row 11 (23 Dec 2026): YouTube's own record of our public films and of the channel - daily, paused or not, Rs 0
         from whatifs.org import risk as RISK; RISK.daily_look()
     except Exception as x: log(f"the look at our own films skipped: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 13 (23 Dec 2026): the Sheet's size once a month, and once a year the one mail about what only he can look at
+        from whatifs import caretaker as CTK; CTK.sheet_room(); CTK.yearly_look()
+    except Exception as x: log(f"the ends nobody sees were not looked at: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

@@ -480,6 +480,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/demand.py | Search-demand score for bench premises from the YouTube search API (no scraping). |
 | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
+| whatifs/dollar.py | What a dollar costs him in rupees, read once a day from the European Central Bank's free file. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
 | whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
@@ -1155,6 +1156,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
 | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
 | A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
+| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
