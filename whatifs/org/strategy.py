@@ -9,7 +9,7 @@ TAB = "Decisions"
 IN_FORCE = ("decided", "applied")                         # a decision whose ticket the engine has not finished yet
 TAKEN_BACK = ("rolled_back", "refused", "no_effect", "void")
 DECIDED_MAX_H = 26                                        # a row "decided" this long whose ticket is not on tab Memos: its memo is sent again at each review until it is written ("resent"); void when that written ticket is no longer on tab Memos, or at once when it cannot be written (U1b 210)
-OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "PUBLISH_DAYS",
+OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "SCENE_FELT_OK", "PUBLISH_DAYS",
               "CREDIT_COVER_MONTH_MAX_INR", "CREDIT_FLOOR_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now

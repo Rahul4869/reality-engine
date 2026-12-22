@@ -42,6 +42,8 @@ def bank_due():
 def regenerate_bank(force=False, episode=None):
     """One Claude call (about Rs 4-8 a month). Old FRESH seeds (template or last month's) are retired, new ones added. Never raises: on failure the old bank stays."""
     if not (force or bank_due()): return 0
+    from whatifs.models import learn_paused
+    if learn_paused("the month's premise bank"): return 0
     from whatifs.models import ask_batch as ask                   # v9: non-urgent = Message Batches (falls back to a normal call)
     from whatifs.data import FAMILIES, TASTE_LIKED, TASTE_BORING, TASTE_NOTE
     from whatifs import craft as CR

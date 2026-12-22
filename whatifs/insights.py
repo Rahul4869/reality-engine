@@ -128,6 +128,8 @@ def mine_comments():
     if not V91.on("COMMENT_MINING_ON"): return 0
     day = now_utc().strftime("%Y-%m-%d")
     if S("COMMENT_MINING_DAY") == day: return 0
+    from whatifs.models import learn_paused
+    if learn_paused("the reading of viewers' ideas"): return 0
     n = 0
     with V91.guard("COMMENT_MINING_ON"):
         known = [r.get("premise") for r in _rows("Premise_Bench")] + [e.get("premise") or e.get("title") for e in _rows("Episodes")]
@@ -164,6 +166,8 @@ def ai_drafts():
     if not V91.on("COMMENT_AI_DRAFTS_ON"): return 0
     day = now_utc().strftime("%Y-%m-%d")
     if S("COMMENT_DRAFTS_DAY") == day: return 0
+    from whatifs.models import learn_paused
+    if learn_paused("the drafts of replies"): return 0
     n = 0
     with V91.guard("COMMENT_AI_DRAFTS_ON"):
         q = [r for r in _rows("Comment_Queue") if r.get("kind") == "question" and r.get("status") == "QUEUED" and not r.get("draft") and not r.get("sift")][: S("COMMENT_AI_DRAFTS_DAILY_CAP", int)]
