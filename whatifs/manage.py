@@ -1033,6 +1033,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: from whatifs import stillsproof as SPF; SPF.bounds_up(st)      # JOB 55 and desk 22 Dec: then 51 -> 55 -> 100 (the owner's yes), each once
+    except Exception as x: log(f"the stills proof bound's last moves skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -2513,6 +2515,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: from whatifs import stillsproof as SPF; SPF.bounds_up(st)      # JOB 55 and desk 22 Dec: then 51 -> 55 -> 100 (the owner's yes), each once
+    except Exception as x: log(f"the stills proof bound's last moves skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

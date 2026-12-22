@@ -51,7 +51,7 @@ def test_the_set_is_priced_at_flash_and_fits_55_and_the_pro_fallback_would_not(m
     counted = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": ["x"] * 6 for i in range(3)}, **{f: p for f, (_r, p) in SPF.own_sets().items()}}          # JOB 55: our own three sets in, the bound 51 -> 55
     assert round(SPF.worst_inr(["x"] * 6), 2) == 9.50 and round(SPF.worst_inr("yFdXrZv39fs"), 2) == 10.91
     plan = SPF.size(counted, 55.0); assert plan == {"looks": 18, "priced": 37.28, "spare": 10.91}, plan
-    assert round(plan["priced"] + plan["spare"], 2) == 48.19 <= core.S("STILLS_PROOF_MOST_INR", float) == 55.0
+    assert round(plan["priced"] + plan["spare"], 2) == 48.19 <= core.S("STILLS_PROOF_MOST_INR", float) == 100.0          # desk 22 Dec, the owner's yes: was 55
     monkeypatch.setattr(SPF, "PLANT_ROLES", ("gem_flash", "gem_pro"))                         # the Pro fallback back in: Rs 67.29, over the bound - the run would refuse at Rs 0
     assert round(SPF.worst_inr(["x"] * 6), 2) == 30.0 and SPF.size(counted, 55.0) is None
 
@@ -69,11 +69,11 @@ def test_his_live_bound_moves_once_from_70_to_51_and_a_typed_figure_is_left(monk
     src = open(MG.__file__, encoding="utf-8").read(); assert src.count("try: stillscap51_upgrade(st)") == src.count("try: stillscap_upgrade(st)") == 2      # at both call sites
 
 
-def test_the_run_moves_his_70_to_51_to_55_before_it_reads_it_and_runs_on_a_room_of_57(monkeypatch, tmp_path):
+def test_the_run_moves_his_70_to_51_to_55_to_100_before_it_reads_it(monkeypatch, tmp_path):
     yes = {k: "yes" for k in SH.stills_asked()}
     core.set_setting("STILLSCAP_FLIPS_DONE", "stamped"); core.set_setting("STILLS_PROOF_MOST_INR", "70"); core.set_setting("STILLSCAP51_DONE", "")
-    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=57.0)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 55.0 and row["status"] == "pass" and len(seen) == 18, (row, seen)          # JOB 55: 51 -> 55, our own three sets in
+    row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": dict(yes, figure="no") if role == "pos" else yes, "remake": []}, room=107.0)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 100.0 and row["status"] == "pass" and len(seen) == 18, (row, seen)          # JOB 55: 51 -> 55, our own three sets in; desk 22 Dec: 55 -> 100, and Rs 100 of room with it (was 57)
     monkeypatch.setattr(MG, "stillscap51_upgrade", lambda st: [])                            # the move left out: Rs 70 over a room of Rs 57 refuses at Rs 0
     core.set_setting("STILLS_PROOF_MOST_INR", "70")
     row, seen = _offline_run(monkeypatch, tmp_path, lambda f, role: {"answers": yes}, room=57.0)

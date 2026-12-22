@@ -232,19 +232,28 @@ def _tell(row, looked=0):
 
 
 # ---- THE RUN -----------------------------------------------------------------------------------------------------------------------------------------
-BOUND_OLD = 51.0                      # JOB 52's STILLS_PROOF_MOST_INR (16 looks); the new one is the cell's own default (core.DEFAULTS)
+BOUND_OLD = 51.0                      # JOB 52's STILLS_PROOF_MOST_INR (16 looks); it moved to 55 (JOB 55: our own three sets in, 18 looks) and from there to the cell's own default (core.DEFAULTS)
 
 def bound_upgrade(st):
-    """JOB 55, ONE time, after manage.stillscap51_upgrade and as it: his live STILLS_PROOF_MOST_INR moves from 51 to its new default (our own sets in: 18 looks), only
-    where it still holds 51. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped (STILLSCAP55_DONE); never runs twice. It is here and
-    not in the daily upgrade: calibrate alone reads the cell."""
-    if str(S("STILLSCAP55_DONE") or "").strip(): return []
-    new = DEFAULTS["STILLS_PROOF_MOST_INR"][0]; raw = next((str(r.get("value", "")).strip() for r in st.rows("Settings") if r.get("key") == "STILLS_PROOF_MOST_INR"), None); done = []
+    """JOB 55, ONE time, after manage.stillscap51_upgrade and as it: his live STILLS_PROOF_MOST_INR moves from 51 to 55 (our own sets in: 18 looks), only
+    where it still holds 51. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped (STILLSCAP55_DONE); never runs twice. bounds_up calls it."""
+    return [] if str(S("STILLSCAP55_DONE") or "").strip() else _bound_move(st, BOUND_OLD, "55", "STILLSCAP55_DONE")
+
+
+def _bound_move(st, old, new, stamp):
+    raw = next((str(r.get("value", "")).strip() for r in st.rows("Settings") if r.get("key") == "STILLS_PROOF_MOST_INR"), None); done = []
     try: v = float(raw)
     except (TypeError, ValueError): v = None
-    if v == BOUND_OLD: set_setting("STILLS_PROOF_MOST_INR", new); done.append("STILLS_PROOF_MOST_INR")
-    elif raw is not None and v != float(new): log(f"stills proof: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 51 nor the new {new}: left as it is - the run is bound at that figure until it is changed", "WARN", public="stills proof: the bound's cell holds a figure of his own: left as it is (the figures are in the run log)")
-    set_setting("STILLSCAP55_DONE", iso() + " " + (",".join(done) or "none")); return done
+    if v == old: set_setting("STILLS_PROOF_MOST_INR", new); done.append("STILLS_PROOF_MOST_INR")
+    elif raw is not None and v != float(new): log(f"stills proof: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old {old:.0f} nor the new {new}: left as it is - the run is bound at that figure until it is changed", "WARN", public="stills proof: the bound's cell holds a figure of his own: left as it is (the figures are in the run log)")
+    set_setting(stamp, iso() + " " + (",".join(done) or "none")); return done
+
+
+def bounds_up(st):
+    """Desk, 22 Dec 2026 (the owner's yes): 51 -> 55 (bound_upgrade), then 55 -> the cell's default of Rs 100, each ONE time and only where the old figure still stands. Called wherever
+    the cell is read: calibrate, reproof.tick (it asks the bound BEFORE it starts the run, so a move in the run alone would never come), the daily pass and the setup."""
+    if str(S("STILLSCAP100_DONE") or "").strip() or not str(S("STILLSCAP51_DONE") or "").strip(): return []      # never before the older moves: 100 -> 70 is one of them
+    return bound_upgrade(st) + _bound_move(st, 55.0, DEFAULTS["STILLS_PROOF_MOST_INR"][0], "STILLSCAP100_DONE")
 
 
 def calibrate(work=None, look=None):
@@ -257,8 +266,8 @@ def calibrate(work=None, look=None):
     measured price, too; no look starts after filmjudge.CLOCK_STOP_S. Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end)."""
     from whatifs import governor as G, filmjudge as FJ
     look = look or look_of
-    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51); JOB 55: and once more (51 -> 55)
-        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store()); bound_upgrade(store())
+    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51); JOB 55: and once more (51 -> 55); desk 22 Dec: 55 -> 100
+        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store()); bounds_up(store())
     except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
     most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
     log(f"stills proof: the room is Rs {room:.0f}, the run's bound Rs {most:.0f}", public="stills proof: the room and the run's bound are read (the figures are in the run log)")          # JOB 55: on every road, before any stop
