@@ -99,6 +99,8 @@ jobs:
       - name: Plan Guard
         run: python tools/plan_guard.py
       - name: Unit tests (hooks, research evidence, cut map, failure paths; no keys, no network)
+        id: unit
+        continue-on-error: ${{ inputs.clock != '' }}          # the sweep, this side branch only: the rehearsal is wanted after a red suite too; the part still ends red (its last step)
         env:
           WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)
         run: |
@@ -140,6 +142,9 @@ jobs:
           python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
           python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
           exit "$rc"
+      - if: steps.unit.outcome == 'failure'          # the sweep, this side branch only
+        run: exit 1
+
   ready_mail:
     # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
