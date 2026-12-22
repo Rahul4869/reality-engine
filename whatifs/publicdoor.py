@@ -191,9 +191,11 @@ def _shorts_public(mk, but=""):
     except Exception: gate = {}
     try: recs = [r for r in st.rows("Release_Sheet") if r.get("platform") == "youtube" and str(r.get("native_id") or "").strip()]
     except Exception: recs = []
+    try: born = {str(r.get("id") or ""): str(r.get("ts") or "")[:7] or mk for r in st.rows("Specials")}
+    except Exception: born = {}
     for r in recs:
         sid, vid = str(r.get("id") or ""), str(r.get("native_id") or "")
-        if sid == but or sid.startswith(SAMPLE): continue
+        if sid == but or sid.startswith(SAMPLE) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
         g = gate.get(vid)
         if g is not None:
             if g.get("state") in ("PUBLIC", "CAP") and str(g.get("public_at") or "").startswith(mk): n.add(sid)

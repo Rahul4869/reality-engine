@@ -865,7 +865,10 @@ def _no_place(row):
     import calendar
     from whatifs import shorts2 as SH, makeup as MU
     now = now_utc(); t = parse_iso(row.get("ts")); mk = now.strftime("%Y-%m")
-    if t and t.strftime("%Y-%m") < mk: return f"it was made in {calendar.month_name[t.month]}, a month that has ended: its place there is gone"
+    if t and t.strftime("%Y-%m") < mk:
+        from whatifs import publicdoor as DOOR
+        if str(row.get("status") or "") == DOOR.NO_VERDICT: return ""      # K2 (S2): it waits for the film judge, not for a fault - it is its own month's Short, and the door decides on the verdict
+        return f"it was made in {calendar.month_name[t.month]}, a month that has ended: its place there is gone"
     making = sum(1 for r in SH._rows() if not SH._followup(r) and str(r.get("status") or "").startswith(SH.MAKING) and parse_iso(r.get("ts"))
                  and parse_iso(r["ts"]).strftime("%Y-%m") == mk and (now - parse_iso(r["ts"])).total_seconds() < SH.MAKING_STALE_MIN * 60)
     n, cap = SH.made_this_month(now) + making, MU.month_count(mk, now)

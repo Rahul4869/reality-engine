@@ -113,6 +113,38 @@ def test_a_master_that_left_drive_is_still_said_to_be_gone(monkeypatch, short):
     assert all(r["state"] == REL.FAILED for r in _recs(sid).values()) and n["youtube"] == 0
 
 
+# ------------------------------------------------------------------ 2. a verdict that comes in the next month
+def _waits_for_the_judge(short, sid):
+    from whatifs import launch as LA
+    short(sid, now=NOW + 14 * D); assert LA.upload_check() == "passed"      # made on 30 December
+    SP.approve(sid); assert _row(sid)["status"] == DOOR.NO_VERDICT
+
+
+def _at(monkeypatch, t):
+    for m in (core, REL, MU, DOOR, SH, NT): monkeypatch.setattr(m, "now_utc", lambda: t)
+
+
+def test_a_short_that_waits_for_the_judge_over_the_months_turn_waits_on_and_is_posted_on_its_pass(monkeypatch, short):
+    n = _count(monkeypatch); sid = "SHK211"; _at(monkeypatch, NOW + 14 * D); _waits_for_the_judge(short, sid)
+    t = NOW + 16 * D; assert t.month == 1; _at(monkeypatch, t); REL.settle(t)
+    assert _recs(sid)["youtube"]["state"] == REL.QUEUED and not _recs(sid)["youtube"]["checked"], _recs(sid)      # RED: closed for good before the judge spoke
+    DOOR.record(sid, "pass", {}, _row(sid)["sha"], "j1"); REL.settle(t + H)
+    assert _row(sid)["status"] == "POSTED" and n == {"youtube": 1, "instagram": 1, "facebook": 1}
+
+
+def test_a_short_kept_for_a_fault_still_has_no_place_in_a_later_month(monkeypatch, short):
+    sid = "SHK212"; _at(monkeypatch, NOW + 14 * D); _waits_for_the_judge(short, sid); _at(monkeypatch, NOW + 16 * D)
+    assert "a month that has ended" in REL._no_place(dict(_row(sid), status="HELD (short_look)")) and REL._no_place(_row(sid)) == ""
+
+
+def test_a_short_of_last_month_takes_no_place_of_this_months_count(monkeypatch, setting):
+    setting("SHORTS_PER_MONTH", "1"); setting("PUSH_ON", "FALSE"); jan = NOW + 20 * D
+    for sid, made in (("SHK213", NOW + 14 * D), ("SHK214", jan)):
+        core.store().append("Specials", [{"id": sid, "kind": "short", "status": "POSTED", "ts": core.iso(made), "made": core.iso(made)}])
+    core.store().append("Release_Sheet", [{"ts": core.iso(NOW + 17 * D), "id": "SHK213", "platform": "youtube", "kind": "short", "native_id": "V1", "state": "DONE", "sent": "{}"}])
+    assert DOOR.month_full("short", "SHK214", jan) == ""                    # RED: "the month's shorts are all out" - January's own Short, paid, was refused at the door
+
+
 # ------------------------------------------------------------------ 4. the 72-hour stop
 def _runs_on(setting):
     for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")
