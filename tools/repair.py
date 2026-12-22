@@ -125,7 +125,19 @@ def _red_before():
         return [x.get("conclusion") for x in json.loads(out or "[]")] == ["failure", "failure"]
     except Exception: return False
 
+def _went_bad():
+    """SAFECHANGE 5: this job was green, a change was merged, and it has failed twice in a row since = one card with "Go back" (builds.went_bad). Unread = nothing."""
+    try:
+        job = os.environ.get("WF_NAME", ""); red = []
+        runs = json.loads(subprocess.run(["gh", "run", "list", "--workflow", job, "--branch", "main", "--status", "completed", "--limit", "60", "--json", "conclusion,createdAt"], capture_output=True, text=True).stdout or "[]")
+        good = next((x for x in runs if x.get("conclusion") == "success" or red.append(x)), None); red = [x for x in red if x.get("conclusion") == "failure"]
+        if good and len(red) >= 2:
+            from whatifs import builds as BLD
+            BLD.went_bad(f"The job \"{job}\" worked, and has now failed twice in a row.", good["createdAt"], red[-1]["createdAt"])
+    except Exception as e: print("the change before this fault was not looked up:", str(e)[:120])
+
 def main():
+    _went_bad()
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
     from whatifs.core import scrub, machine_fault
     err = scrub(err)

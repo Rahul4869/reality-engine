@@ -1176,6 +1176,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
 | A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| A change broke something | go_back | card | needs | nothing changes; it is reported in the morning message |
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
