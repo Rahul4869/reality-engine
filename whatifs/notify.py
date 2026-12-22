@@ -594,7 +594,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     if old: aid = row["id"] = _again(old, row, fresh=not hushed)      # CARDS 5: one matter = one row, updated in place
     else: st.append("Owner_Actions", [row])
     if tier == "now" and not own(row): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own
-    if env("CF_KV_TOKEN") and needs([row]):                         # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it
+    if env("CF_KV_TOKEN") and (needs([row]) or cards_on() and optional(row)):      # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it - an optional tap of his too (G2: a new Short's Good and Don't publish waited for the next tick)
         _ASKED.append(aid)
         if not DEFER[0]: show()
     return aid
