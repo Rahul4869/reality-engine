@@ -85,8 +85,9 @@ def _touches(said, what, url):
 def _tell(changes):
     """FOREVER 7: ONE plain card a run for the changes that touch money, monetisation, AI videos or the end of something in use - never one a change."""
     from whatifs import notify as NT
-    text = "A page your channel depends on changed. " + " ".join(f"{k}) About {TOUCHES[c['touches']]}: {c['what'].rstrip('.')[:220]}. Page: {c['url']}" for k, c in enumerate(changes[:4], 1))
-    text += (f" And {len(changes) - 4} more, in your Sheet's tab Features." if len(changes) > 4 else "") + " Your videos go on as they are. What you can do: Open Claude, paste this message and ask if the pipeline must change."
+    def one(c): return f"about {TOUCHES[c['touches']]}: {c['what'].rstrip('.')[:220]}."
+    text = f"This is {one(changes[0])} What you can do: Open Claude, paste this message and ask if the pipeline must change. Page: {changes[0]['url']} "      # his phone shows the first lines only
+    text += "".join(f"Also {one(c)} Page: {c['url']} " for c in changes[1:4]) + (f"And {len(changes) - 4} more, in your Sheet's tab Features. " if len(changes) > 4 else "") + "Your videos go on as they are."
     NT.send("platform_change", text, [("Noted", "NOTED")], tier="week", default="your videos go on as they are", expires_h=24 * 7, dedupe_key="platform|" + changes[0]["rid"])
 
 def _measured():
