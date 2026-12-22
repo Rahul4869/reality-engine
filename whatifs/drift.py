@@ -1908,6 +1908,7 @@ def probe_store():
         NT.out_of_band("sheets_dead", why); return "changed", why
 
 TOKEN_KEYS = ("GH_MERGE_TOKEN", "META_TOKEN", "WA_TOKEN")      # step 24, book row K2 (the Meta Page key is K3's: probe_page_key)
+WORKER_COPY = {"WA_TOKEN": ", and at Cloudflare too (Worker re-relay, Settings, secret WA_TOKEN: the alarm outside GitHub writes with it)"}      # OUTSIDE 1
 
 def _gh_get(token):
     """GitHub's rate_limit read with the token (free): (status code, the reply's headers, lower-case). Fake mode never looks live."""
@@ -1959,7 +1960,7 @@ def probe_tokens(keys=TOKEN_KEYS, gh=None, meta=None):
         if r is None: continue
         if end and r.get("expires") != end: st.update("Expiry_Calendar", "item", r["item"], {"expires": end})
         elif not end and "noend" not in str(r.get("reminded") or "").split(","): CT.mark_noend(st, r)
-    if bad: return "changed", "; ".join(f"{k} is no longer valid at Meta - make it again: {(rows.get(k) or {}).get('renew') or 'Business Settings -> System users'}" for k in bad)
+    if bad: return "changed", "; ".join(f"{k} is no longer valid at Meta - make it again: {(rows.get(k) or {}).get('renew') or 'Business Settings -> System users'}{WORKER_COPY.get(k, '')}" for k in bad)
     if not read: return "blind", "; ".join(blind) or f"no key of {', '.join(keys)} is set here"
     return "ok", f"read {', '.join(read)}" + (f"; blind: {'; '.join(blind)}" if blind else "")
 
