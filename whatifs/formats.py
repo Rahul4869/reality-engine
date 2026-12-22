@@ -342,7 +342,8 @@ SHORTS = {
     # STAGE 1 D1 (DUET/STAGE1/PLAN.md): form D, the counted what-if of the named top Shorts - 45 to 75 s in 12 to 20 scenes (a shot every 1.3 to 1.9 s once
     # the plan cuts them), its first sentence the condition and its answer, a counted spine with two marked surprises, captions of one to three words
     "D": {"name": "The counted what-if", "status": "on", "share": "SHORT_SHARE_D", "max_s": "SHORT_MAX_S_D", "min_s": "SHORT_MIN_S_D", "camera": "scenes",
-          "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8, "hooks": ("you_pov",),      # D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
+          "beats": ("condition", "count", "ending"), "ending": "counted", "figure": True, "label": "count", "surprises": 2, "scenes": (12, 20), "caption_words": 3, "caption_margin": 0.30, "top_s": 2.8,
+          "hooks": ("if_flip", "if_command", "when", "number", "this_here"), "vary": True,      # DESK B3+: five kinds of opening, and no Short like the ones just before it (TURNS below). D9: its captions stand at 30% from the bottom (their middle at 60 to 75% of the height)
           "pace": {"explain": 0.25},      # D6: a form with a pace of its own. Its numbers are the film judge's own table, read when asked (pace() below: filmjudge.GATES - no copy is kept here); the row holds only the share of shots that explain, which that table does not
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
@@ -362,11 +363,19 @@ def pace(fmt):
 # second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
 # against 0 of 30 other Shorts; B - 'you/your' (or POV) in the words on screen in the first second, 10 of 30 against 4 of 30, in caption groups of 1-3
 # words, 11 of 30 against 8 of 30. Not in brain.HOOK_ARCHETYPES (the long video's cold opens read that list): the Shorts' own kinds, with SHORT_OPENINGS_2_ON.
+# DESK B3+ (22 Dec 2026): form D's five, the shapes of the 19 English first sentences of top Shorts in NOTES/STEP1_WHAT_WINS/BAR_FIRST_SECOND_18DEC.md
+# (If 8, spoken What if 4, When 2, a number 2, This 2, another 1; the spoken What if is in none of the top 10, so it is no kind of ours).
+_KIND_FIRST = ". This kind decides the first words; 'you' or 'your' may come later in the sentence"
 SHORT_OPENINGS = {
     "eyes_move": ("the first sentence is your own move into your own place: 'you' or 'your' among its first three words and a verb of moving (you open, you "
                   "step, you turn), and the impossible thing is what your eyes meet at its end; the first picture is that move, seen through your eyes, already walking"),
     "pov_words": ("the first sentence begins with 'You' or 'Your' as its very first word and is at most six words, said as two short groups of one to three words "
                   "('Your first breath. No air.'), so that the first words on screen in the first second are yours"),
+    "if_flip": "begin with If: the thing happens to you, and the answer is not what you expect" + _KIND_FIRST,
+    "if_command": "begin with If: the thing happens, then the one thing you must do or never do" + _KIND_FIRST,
+    "when": "begin with When: the moment it happens, and what you feel or miss" + _KIND_FIRST,
+    "number": "begin with a time or a measure of this story, not one an earlier Short opened with (At minus 89, For one second), then what it does to you" + _KIND_FIRST,
+    "this_here": "begin with This: point at the thing in the picture and say what it does to you" + _KIND_FIRST,
 }
 SHORT_OPENING_OF = {"A": "eyes_move", "B": "pov_words"}
 PLATFORM_MAX_S = 178.0       # PART B C (YouTube Help "Understand three-minute YouTube Shorts", read 12 Dec 2026): a vertical video of up to 3 minutes is a Short - ours never over 178 s
@@ -433,7 +442,7 @@ SHORT_BRIEF = {
           "the title is about in \"subject\" (at most four words): every scene's picture shows it. 12 to 20 SCENES, one beat each, each ONE sentence of 8 to 12 "
           "words (about four seconds; the hook shorter), in this order: (1) condition - ONE scene: the what-if already happening to the viewer at second 0, its "
           "sentence spoken to 'you'; that FIRST sentence says the condition AND its answer - what happens, and how it ends for you - so that a viewer who hears "
-          "nothing else knows both; the promise on top of the screen is \"IF THIS ...\" in at most six words, with 'you' or 'your' in it; (2) count - one scene "
+          "nothing else knows both; the promise on top of the screen names the thing and what it does, in at most six words; (2) count - one scene "
           "for each step of what follows, each bigger than the one before; every one carries \"label\": where the count stands - a number with its word or unit "
           "(60 seconds, Day 3, Step 2, or the bare number of a countdown) - moving ONE way from scene to scene, up or down, never back; TWO of the scenes after "
           "the first are the SURPRISES - what the viewer would not have guessed: mark the first with \"surprise\": 1 and the later one with \"surprise\": 2, and "
@@ -684,10 +693,130 @@ OUTCOME_WORDS = {"does not survive": "you do not survive it", "survives": "you s
 def outcome_words(outcome): return OUTCOME_WORDS.get(str(outcome or ""), "")
 
 def pick_outcome(recent, avoid=""):
-    """JOB 38 (G3): the outcome least used among `recent` (the outcomes of the channel's last 8 Shorts; blanks count for none), never `avoid`;
-    ties go to the first in OUTCOMES."""
+    """JOB 38 (G3): the outcome least used among `recent` (the outcomes of the channel's last 8 Shorts, newest first; blanks count for none), never
+    `avoid`; ties go to the one unused longest (DESK B3+: the first in the list alone gave two Shorts running one ending), then to the first in OUTCOMES."""
     seen = [str(o or "") for o in recent]
-    return min((seen.count(o), i, o) for i, o in enumerate(OUTCOMES) if o != avoid)[2]
+    return min((seen.count(o), -_unused(o, seen), i, o) for i, o in enumerate(OUTCOMES) if o != avoid)[3]
+
+def _unused(x, seen):
+    """How many Shorts ago `x` was last seen (`seen`: newest first); never seen = longer ago than all of them."""
+    return seen.index(x) if x in seen else len(seen)
+
+# DESK B3+ (22 Dec 2026): NO SHORT LIKE THE ONES JUST BEFORE IT. YouTube's policy names the same situation told the same way over and over; form D had one
+# opening, one stake (the viewer's life) and one count, so five in a row felt like one. A form whose row says "vary" takes another opening, stake and
+# count each time. The code only NAMES a repeat, for the writer's existing fix rounds (short_kept_issues); nothing below may ever hold a Short, or be read
+# by short_kept_report (the gate). That turning the OPENING wins views is NOT proven; the stake and the ending rest on the policy's own words.
+TURNS = {"opening": 2,       # a kind of opening rests for this many Shorts: of five kinds three stay free, room to pick one that is true (a judgment)
+         "stake": 2,         # the same for a stake, for the same reason
+         "count": 1,         # a unit of the count rests for one Short: a story truly has two or three units, not five (a judgment)
+         "back": 10,         # opening + stake + count together, and the last line, against this many Shorts: the window short_kept_report compares scripts in
+         "words": 3,         # so many words at either end of the last line: opener()'s three words
+         "topics": 5,        # the bench's first so many premises may change places for another scene: wide enough to find one, still the judges' best (a judgment)
+         "families": 2}      # ... whose premise family is none of the last so many Shorts'
+STAKES = {"life": "whether you live", "body": "what it does to your body", "home": "your home and the people near you",
+          "day": "how your ordinary day breaks", "sight": "a sight nobody gets to see"}
+_UNIT = (("years", r"\b(?:year|centur|month)"), ("days", r"\b(?:day|week|hour|night)"), ("minutes", r"\b(?:minute|second)"), ("steps", r"\b(?:step|kilomet|met(?:re|er)|km\b|mile|floor|degree)"))
+_COMMAND = (r",\s*(?:then\s+|just\s+)?(?:don't|do not|never|always|do|get|go|run|walk|stay|stop|keep|hold|grab|take|leave|move|drop|lie|sit|stand|turn|climb|jump|swim|step|cover|close|open|"
+            r"shut|lock|look|listen|watch|count|charge|call|breathe|drink|eat|pack|pull|push|put|save|bring|find|follow|hide|check|touch|wait|warn|tell|try|use|wear)\b")
+_NUM = (r"(?:\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|a hundred|hundred|a thousand|"
+        r"thousand|a million|noon|midnight|dawn|dusk|sunrise|sunset)\b)")
+_OPENS = (("what_if", r"what if\b"), ("if_command", r"if\b.*" + _COMMAND), ("if_flip", r"if\b"), ("when", r"when\b"),
+          ("number", r"(?:(?:in|for|at|on|by|after|every|within)\s+)?(?:(?:about|just|only|minus|day|hour|minute|night|week|year)\s+)?" + _NUM), ("this_here", r"(?:this|these|that)\b"))
+_DEATH = re.compile(r"\byou\b[^.,;!?]*\b(?:die|dead|killed|survive)\b|\bkills? you\b", re.I)      # the viewer's own end - a house that does not survive is the home's stake
+
+def opening_of(line):
+    """The kind of opening a Short really has, read from its first sentence by code (never the writer's word for it): one of form D's five kinds, "what_if"
+    (spoken), "plain" for any other, "" for none."""
+    from whatifs.org import shortseat as SEAT
+    t = re.sub(r"^\W+", "", SEAT.hook({"beats": [{"line": line}]}).lower().replace("\u2019", "'"))
+    return next((k for k, rx in _OPENS if re.match(rx, t)), "plain") if t else ""
+
+def count_kind(sc):
+    """What a Short counts in, read from the labels of its count: "countdown" (bare numbers), years, days, minutes, steps, else the labels' own first word
+    ("tonnes"); "" with no label."""
+    labels = [str(b.get("label") or "").strip().lower() for b in ((sc or {}).get("beats") or []) if isinstance(b, dict) and b.get("role") == "count"]
+    t = " ".join(labels)
+    if any(labels) and not re.search(r"[a-z]", t): return "countdown"
+    return next((k for k, rx in _UNIT if re.search(rx, t)), "") or (re.findall(r"[a-z]+", t) or [""])[0]
+
+def _stake(sc):
+    b = next(iter((sc or {}).get("beats") or []), None); k = str(b.get("stake") or "").strip().lower() if isinstance(b, dict) else ""
+    return k if k in STAKES else ""
+
+def turns_text(sc, fmt):
+    """What a Short's row says it was (Specials "turns": the script cell keeps the spoken lines only); "" for a form without "vary"."""
+    return f"stake={_stake(sc)};count={count_kind(sc)}" if (SHORTS.get(fmt) or {}).get("vary") else ""
+
+def past_turns(last=None):
+    """[{opening, stake, count, last}] of the Shorts before (`last`: rows {id, script}, newest first; None = shorts2.history()): opening and last line from
+    the words spoken, stake and count from the row's "turns". What a row does not say is "", and "" never counts as a repeat. Never raises."""
+    row = {}
+    try:
+        from whatifs import shorts2 as SH
+        if last is None: last = SH.history()
+        row = {str(r.get("id")): str(r.get("turns") or "") for r in SH._rows()}
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"the last Shorts' stakes and counts were not read ({scrub(e)[:100]}) - a repeat of them is not named", "WARN")
+    out = []
+    for r in [r for r in last or () if isinstance(r, dict)][:TURNS["back"]]:
+        said = [x for x in str(r.get("script") or "").splitlines() if x.strip()]; t = dict(p.split("=", 1) for p in row.get(str(r.get("id")), "").split(";") if "=" in p)
+        out.append({"opening": opening_of(said[0]) if said else "", "stake": t.get("stake", ""), "count": t.get("count", ""), "last": said[-1] if said else ""})
+    return out
+
+def free_openings(fmt, last=(), past=None):
+    """The kinds of opening the next Short of a "vary" form may take: none that the last TURNS["opening"] Shorts really opened with, the one unused longest
+    first (so the five take equal turns, whichever way shorts2.hook_for draws); [] for any other form."""
+    if not (SHORTS.get(fmt) or {}).get("vary"): return []
+    seen = [p["opening"] for p in (past_turns(last) if past is None else past)]
+    return sorted((h for h in short_hooks(fmt) if h not in seen[:TURNS["opening"]]), key=lambda h: -_unused(h, seen))
+
+def _free_stakes(past): return "; ".join(f"{k} ({w})" for k, w in STAKES.items() if k not in [p["stake"] for p in past[:TURNS["stake"]]])
+
+def _ends(line):
+    from whatifs.org import audience as AUD
+    w = _W3.findall(AUD.spoken(line).lower()); return {"first " + " ".join(w[:TURNS["words"]]), "last " + " ".join(w[-TURNS["words"]:])} if w else set()
+
+def variety_issues(sc, fmt, last=()):
+    """What makes this Short like the ones just before it, each as ONE instruction a rewrite can follow ([] = nothing, or a form without "vary"). ADVICE for
+    the writer's existing fix rounds, never a gate: a repeat that is left goes on (shorts2.write says it in the log) and the next Short keeps away from it."""
+    if not (SHORTS.get(fmt) or {}).get("vary"): return []
+    lines = short_lines(sc) or [""]; past = past_turns(last); op, stake, count = opening_of(lines[0]), _stake(sc), count_kind(sc); out = []
+    taken = lambda k, v: bool(v) and v in [p[k] for p in past[:TURNS[k]]]
+    if taken("opening", op):
+        out.append(f"SAME OPENING AGAIN: one of the last {TURNS['opening']} Shorts opened this way too ({op}). Begin the first sentence another way: "
+                   + "; ".join(f"{k} - {SHORT_OPENINGS[k].split('. ')[0]}" for k in free_openings(fmt, past=past)))
+    if not stake: out.append(f"NO STAKE: the first beat has no \"stake\" of the list. Write on it the id of the one this premise truly has: {_free_stakes(past)}")
+    elif taken("stake", stake): out.append(f"SAME STAKE AGAIN: one of the last {TURNS['stake']} Shorts had the stake '{stake}' too. Tell what else is truly at stake here and write its id on the first beat: {_free_stakes(past)}")
+    if taken("count", count): out.append(f"SAME COUNT AGAIN: the last Short's labels ran in {_unit_words(count)} too. Run this count in another unit the story truly has (bare numbers counting down, minutes, days, years, steps)")
+    if not out and all((op, stake, count)) and (op, stake, count) in [(p["opening"], p["stake"], p["count"]) for p in past]:
+        out.append(f"SAME THREE AGAIN: an earlier Short had this opening ({op}), this stake ({stake}) and this count ({count}) together. Change one of the three")
+    if any(_ends(lines[-1]) & _ends(p["last"]) for p in past): out.append("SAME LAST LINE AGAIN: the last line begins or ends with the same three words as an earlier Short's. Close in other words")
+    if stake and stake != "life" and _DEATH.search(lines[0] + "\n" + lines[-1]):
+        out.append(f"NOT THE STAKE IT NAMES: the stake is '{stake}', but the first or the last line is about the viewer's own death or survival. Say there what becomes of that stake")
+    return out
+
+def _unit_words(count): return "bare numbers" if count == "countdown" else count
+
+def _turn_brief(past):
+    """The brief's line for a "vary" form: the stakes and the count the last Shorts leave free."""
+    c = past[0]["count"] if past else ""
+    return (f"\nSTAKE (write its id as \"stake\" on the FIRST beat): pick the one this premise truly has, from: {_free_stakes(past)}. The OUTCOME is the outcome of THIS stake, not always "
+            "a death: with any stake but life, the thing at stake is what does or does not survive." + (f" COUNT: not in {_unit_words(c)} (the last Short's); in another unit this story truly has." if c else ""))
+
+def fresh_scene(fmt, bench):
+    """The bench's premises with another SCENE first, for a "vary" form: inside the first TURNS["topics"] only, those of a family that the last
+    TURNS["families"] made Shorts did not have come first (stable); a premise HE picked never steps back. Another form, or rows that cannot be read: the
+    bench as it is."""
+    if not (SHORTS.get(fmt) or {}).get("vary"): return bench
+    try:
+        from whatifs import shorts2 as SH, touches as TO
+        n = TURNS["topics"]; mine = TO.picks(); fam = {str(b.get("premise") or "").strip().lower(): str(b.get("family") or "") for b in store().rows("Premise_Bench")}
+        late = [fam.get(str(r.get("premise") or "").strip().lower()) for r in reversed(SH._rows()) if SH._made(r)][:TURNS["families"]]
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"the last Shorts' scenes were not read ({scrub(e)[:100]}) - the bench keeps its order", "WARN"); return bench
+    return sorted(bench[:n], key=lambda b: bool(b.get("family")) and b["family"] in late and b.get("bench_id") not in mine) + bench[n:]
 
 def title_text(key, form=""):
     """UPDATE 1 U7: the format's brief with its title sentence in `form` (statement = TITLE_STATEMENT's; anything else = the brief as it is)."""
@@ -713,6 +842,7 @@ def short_brief(key, hook="", avoid=(), title="", outcome=""):
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
     if outcome_words(outcome): arch += f"\nOUTCOME (the code picked it; keep it): {outcome_words(outcome)}. The first sentence says this ending and the ending scene shows it."      # JOB 38 (G3)
+    if SHORTS[key].get("vary"): arch += _turn_brief(past_turns())      # DESK B3+: the stake and the count the last Shorts leave free
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
@@ -720,7 +850,8 @@ def short_brief(key, hook="", avoid=(), title="", outcome=""):
         if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - a statement for a title, no verdict stamp, and which scenes show no person
             j = (j.replace("the plain question", "the plain statement, no question mark").replace("the thing the title asks about", "the thing the title is about")
-                 .replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene"'))
+                 .replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
+                 .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
@@ -813,7 +944,7 @@ def short_kept_report(sc, fmt, hook="", last=()):
         if lk >= lim: alike.append(str(r.get("id") or "")); p.append(f"it reads like Short {r.get('id')}: {lk:.0%} of the three-word phrases are the same (limit {lim:.0%})")
         elif op and op == opener(other): alike.append(str(r.get("id") or "")); p.append(f"it opens with the same three words as Short {r.get('id')} ('{op}')")
     taken = [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]
-    if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
+    if hook and len(short_hooks(fmt)) > 1 and not SHORTS[fmt].get("vary") and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # DESK B3+: never for a "vary" form (a Short resumed after two others would be HELD for its opening). COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
     rep = subject_repeat(sc)                                                # F9: a winner's follow-up never carries a subject already used in its frame
     if rep: p.append(rep)
@@ -821,8 +952,8 @@ def short_kept_report(sc, fmt, hook="", last=()):
 
 def short_kept_issues(sc, fmt, last=()):
     """For the writers' one fix: what a rewrite can repair about the format and the likeness ([] = none). The rotation of format and hook is the pick's
-    duty, not the writer's, so it is never handed to him."""
-    r = short_kept_report(sc, fmt, "", last)
-    if not r["problems"]: return []
+    duty, not the writer's, so it is never handed to him; what a "vary" form repeats of the last Shorts is (DESK B3+: variety_issues, here and nowhere else)."""
+    r = short_kept_report(sc, fmt, "", last); more = variety_issues(sc, fmt, last)
+    if not r["problems"]: return more
     return [f"NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format {fmt} \"{short_name(fmt)}\" - " + "; ".join(r["problems"])
-            + ". Keep exactly the format's beats and ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"]
+            + ". Keep exactly the format's beats and ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"] + more
