@@ -106,10 +106,11 @@ def test_nothing_is_bought_for_scene_1_and_its_clip_starts_on_the_approved_bytes
 def test_the_look_over_all_stills_sees_it_and_never_redraws_it(tmp_path, monkeypatch, setting, approved):
     pic, write = approved; setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "TRUE"); sets = []
     monkeypatch.setattr(SH, "_stills_eye", lambda paths, ep, roles=None: sets.append([_sha(p) for p in paths]) or {})
-    monkeypatch.setattr(SH, "stills_verdict", lambda r, n: {"ok": False, "noes": ["figure"], "named": [(0, "figure", ""), (1, "figure", "")]})
+    said = iter([{"ok": False, "noes": ["figure"], "named": [(0, "figure", ""), (1, "figure", "")]}])
+    monkeypatch.setattr(SH, "stills_verdict", lambda r, n: next(said, {"ok": True, "noes": [], "named": []}))      # DESK B1b (batch 1): the set with a new picture in it is looked at once more, and that answer stands
     monkeypatch.setattr(SH, "_picture_eye", lambda *a, **k: {"ok": True, "shows": True, "clean": True, "why": ""})
     bought, shots, _, err = _made(tmp_path, monkeypatch, setting, write(), "SHLOOK", first=SH.slate_picture("1-thundercloud")); assert err is None, err
-    assert len(sets) == 1 and sets[0][0] == _sha(pic)                                              # picture 1 of the set is his
+    assert len(sets) == 2 and [s[0] for s in sets] == [_sha(pic)] * 2 and sets[0] != sets[1]        # picture 1 of the set is his, in both looks
     again = [b["i"] for b in bought if str(b["seed"]).endswith("|look")]; assert len(again) == 1 and again[0] != 0 and 0 not in [b["i"] for b in bought]
     assert open([x for x in LT.CLIPS if x["i"] == 0][0]["start"], "rb").read() == open(pic, "rb").read()
 
