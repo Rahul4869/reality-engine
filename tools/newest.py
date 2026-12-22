@@ -129,6 +129,14 @@ def moved(root, here, m, text, actions=False):
         out[LOCK] = text; out[p] = re.sub(r"\n# packages\.lock: .*\n$", "\n", out.get(p) or _read(root, p)).rstrip("\n") + "\n" + stamp + "\n"
     return out
 
+def propose(br, title, body, entries, main=""):
+    """One pull request onto main made through GitHub's own data calls (nothing is checked out, Rs 0), with its Checks started. `entries`: the files as git/trees takes them. Returns its number."""
+    from whatifs import builds as BLD
+    main = main or _api("GET", "git/ref/heads/main")["object"]["sha"]
+    tree = _api("POST", "git/trees", {"base_tree": _api("GET", f"git/commits/{main}")["tree"]["sha"], "tree": entries})["sha"]
+    sha = _api("POST", "git/commits", {"message": title, "tree": tree, "parents": [main]})["sha"]; _api("POST", "git/refs", {"ref": "refs/heads/" + br, "sha": sha})
+    pr = _api("POST", "pulls", {"title": title, "head": br, "base": "main", "body": body})["number"]; BLD.dispatch("checks.yml", {}, ref=br); return pr
+
 def offer(out, root=ROOT, now=None):
     """The trial was green. Green last month too, or an end date nearer than SOON_DAYS = ONE pull request with the move, its checks started, one card (his Merge); else nothing.
     Returns {"pr", "why"}."""
@@ -144,14 +152,16 @@ def offer(out, root=ROOT, now=None):
     if any(str((p.get("head") or {}).get("ref") or "").startswith("claude/newest-") for p in _api("GET", "pulls?state=open&per_page=100")): return no("an offer is open already")
     if not ends and not _green_last_month(now): return no("green for the first month: noted")
     why = "They passed the free rehearsal two months in a row." if not ends else "They passed the free rehearsal, and " + ", ".join(f"{k} is supported only until {d}" for k, d in ends.items()) + "."
-    br = f"claude/newest-{now:%Y-%m-%d-%H%M}"; main = _api("GET", "git/ref/heads/main")["object"]["sha"]
-    tree = _api("POST", "git/trees", {"base_tree": _api("GET", f"git/commits/{main}")["tree"]["sha"], "tree": [{"path": f, "mode": "100644", "type": "blob", "content": t} for f, t in files.items()]})["sha"]
-    title = f"The machine's newest parts: {m['image']}, Python {m['python']}, packages of {now:%d %b %Y}"
-    sha = _api("POST", "git/commits", {"message": title, "tree": tree, "parents": [main]})["sha"]; _api("POST", "git/refs", {"ref": "refs/heads/" + br, "sha": sha})
+    br = f"claude/newest-{now:%Y-%m-%d-%H%M}"; title = f"The machine's newest parts: {m['image']}, Python {m['python']}, packages of {now:%d %b %Y}"
     was, new = read_lock(_read(root, LOCK)), read_lock(text); diff = [f"- {n} {was.get(n, 'new')} -> {v}" for n, v in new.items() if was.get(n) != v]
-    pr = _api("POST", "pulls", {"title": title, "head": br, "base": "main", "body": f"{why}\n\nImage {here['image']} -> {m['image']}, Python {here['python']} -> {m['python']}. Cost: Rs 0. "
-                                "To undo: revert this pull request (the old lock comes back with it). To stop these offers: cell NEWEST_ON FALSE.\n\n" + "\n".join(diff[:80])})["number"]
-    BLD.dispatch("checks.yml", {}, ref=br)
+    try:
+        pr = propose(br, title, f"{why}\n\nImage {here['image']} -> {m['image']}, Python {here['python']} -> {m['python']}. Cost: Rs 0. "
+                                    "To undo: revert this pull request (the old lock comes back with it). To stop these offers: cell NEWEST_ON FALSE.\n\n" + "\n".join(diff[:80]), [{"path": f, "mode": "100644", "type": "blob", "content": t} for f, t in files.items()])
+    except RuntimeError as e:          # its key may not change workflow files: said once a year, never tried in silence for years
+        from whatifs import notify as NT
+        NT.send("platform_change", f"The newest image, Python and packages passed their test, but GitHub did not let the pipeline make the change ({core.scrub(e)[:140]}). Nothing changed, and the videos go on as they are. "
+                "The key GH_MERGE_TOKEN needs Contents, Pull requests and Workflows on \"write\".", [("OK", "OK")], tier="now", urgent=False, default="it stays as it is", expires_h=168, dedupe_key=f"newest|refused|{now:%Y}")
+        return no(f"GitHub refused the offer: {core.scrub(e)[:120]}")
     BLD.build_ready(pr, "the newest image, Python and packages", br, note=why + " Nothing changes until you tap.")
     return {"pr": pr, "why": why}
 

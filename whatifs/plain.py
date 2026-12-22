@@ -51,6 +51,7 @@ TABLE = {
     "breakout": (DEADLINE, "A video is taking off", "{labels}", "the follow-ups come from the month's money", "{default}"),
     "expiry": (DEADLINE, "Something expires soon", "renew it on its own page, then tap Done", FREE, "it stops working on its date"),
     "build_ready": (DEADLINE, "A change to the pipeline is ready", "Merge puts it in; Reject drops it", FREE, "{default}"),
+    "go_back": (DEADLINE, "A change of the pipeline may have broken something", "Go back makes the change that takes it out", FREE, "it stays as it is"),      # SAFECHANGE 5
     "build_wait": (DEADLINE, "A change waits for next month's build money", "{labels}", "the amount on the button, from the build money", "{default}"),
     "ladder": (DEADLINE, "The next long video", "{labels}", FREE, "{default}"),
     "occasion": (DEADLINE, "An occasion special", "{labels}", FREE, "{default}"),

@@ -2259,6 +2259,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
         try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
+        if not isinstance(e, (PictureHeld, NewVoiceOnce)):          # SAFECHANGE 5: the first Short after a merge lost to an error of the code = one card with "Go back"
+            try: from whatifs import builds as BLD_; BLD_.short_lost(ep, e, now)
+            except Exception as x: log(f"the change before this fault was not looked up: {scrub(x)[:120]}", "WARN", ep)
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words
             try:
                 from whatifs import notify as NT

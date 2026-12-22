@@ -501,9 +501,78 @@ def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
                    default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
 
+# ------------------------------------------------------------------ SAFECHANGE 5 (desk, 22 Dec 2026): a merged change that turned out bad - one card, one tap "Go back"
+NOT_CODE = r"""Sheets busy after retries|credit is empty|images failed|quota|(sign-in failed \(|sheets |fal submit |claude |gemini |youtube (start|chunk) |reschedule failed |http |status[ :=]+)(401|403|429|500|502|503|504|529)\b|overloaded|rate limit|Google sign-in failed|timed out|policy risk|not public yet|uploadLimitExceeded|forbidden|monthly budget|budget cap|scout failed|all models failed|fact check|character voice|No space left|pre-flight|slot .* already has"""          # repair.yml's own list (a test holds the two together): a provider that is down is no fault of the code
+
+def _merges():
+    """main's newest 100 commits, newest first: [{n (its pull request, "" = none), sha, before, at, title, back (the numbers it takes back)}]."""
+    from tools import newest as NW
+    out = []
+    for c in NW._api("GET", "commits?sha=main&per_page=100"):
+        m = str(c["commit"]["message"]); top = m.split("\n", 1)[0]; back = re.search(r"(?m)^Go back: changes? ((?:#\d+(?:, )?)+)", m)
+        n = re.findall(r"\(#(\d+)\)", top)[-1:] or re.findall(r"^Merge pull request #(\d+)\b", top)
+        out.append({"n": (n or [""])[0], "sha": c["sha"], "before": (c.get("parents") or [{}])[0].get("sha", ""), "at": str(c["commit"]["committer"]["date"]), "title": re.sub(r"\s*\(#\d+\)$", "", top)[:80], "back": re.findall(r"\d+", back.group(1)) if back else []})
+    return out
+
+def _way_back(n, log_=None):
+    """(the changes that go out together, oldest first; the files as they were before change n). A later change that touched one of these files goes out with it: nothing is mixed by a guess."""
+    from tools import newest as NW
+    log_ = log_ or _merges(); i = next(k for k, c in enumerate(log_) if c["n"] == str(n)); held = {}
+    def files(sha):
+        if sha not in held:
+            t = NW._api("GET", f"git/trees/{sha}?recursive=1")
+            if t.get("truncated"): raise RuntimeError("GitHub did not list every file")
+            held[sha] = {e["path"]: (e["mode"], e["sha"]) for e in t["tree"] if e["type"] == "blob"}
+        return held[sha]
+    def touched(c): a, b = files(c["before"]), files(c["sha"]); return {p for p in {*a, *b} if a.get(p) != b.get(p)}
+    out, paths, grew = [log_[i]], touched(log_[i]), True
+    while grew:
+        grew = False
+        for c in reversed(log_[:i]):
+            if c not in out and touched(c) & paths: out.append(c); paths |= touched(c); grew = True
+    was, now_ = files(log_[i]["before"]), files(log_[0]["sha"])
+    return sorted(out, key=lambda c: -log_.index(c)), [{"path": p, "mode": (was.get(p) or now_[p])[0], "type": "blob", "sha": was[p][1] if p in was else None} for p in sorted(paths) if was.get(p) != now_.get(p)]
+
+def went_bad(what, good, bad):
+    """The newest change merged between two moments (it worked at `good`, it was bad at `bad`) = ONE card for ever with ONE tap. "" = no change came in between, or it could not be looked at."""
+    from whatifs import notify as NT
+    if not S("GO_BACK_ON", bool): return ""
+    try:
+        log_ = _merges(); gone = {x for c in log_ for x in c["back"]}
+        c = next((c for c in log_ if c["n"] and not c["back"] and c["n"] not in gone and good < c["at"] <= bad), None)
+        if not c or any(str(r.get("dedupe_key") or "") == f"goback|{c['n']}" for r in store().rows("Owner_Actions")): return ""
+        more = [f"#{x['n']}" if x["n"] else x["title"] for x in _way_back(c["n"], log_)[0][1:]]
+    except Exception as e: log(f"the change before this fault was not looked up ({scrub(e)[:140]})", "WARN"); return ""
+    ensure_registered()
+    return NT.send("go_back", f"{what} Before that, change #{c['n']} ({c['title']}) came into the pipeline, and it may be the cause. \"Go back\" makes the change that takes it out again, for Rs 0; it goes in after its checks and your Merge."
+                   + (f" {', '.join(more)} changed the same files later and would go out with it." if more else ""), [("Go back", f"GOBACK {c['n']}")], tier="now", urgent=False,
+                   default="it stays as it is", expires_h=24 * 14, dedupe_key=f"goback|{c['n']}")
+
+def short_lost(ep, err, now):
+    """A new Short was lost to an error of the code (shorts2.run): the first one after a merge, and the Short before it was made = the card above."""
+    prev = max((r for r in store().rows("Specials") if r.get("kind") == "short" and r.get("id") != ep), key=lambda r: str(r.get("ts") or ""), default=None)
+    if not prev or not prev.get("made") or re.search(NOT_CODE, str(err), re.I): return ""
+    return went_bad(f"The first new Short after a change of the pipeline was lost to an error ({scrub(err)[:90]}).", str(prev["ts"]), iso(now))
+
+def go_back(n):
+    """Change #n taken out of main as ONE pull request, its checks started, and its Merge card. Returns the pull request's number, or the words why there is none to make."""
+    from tools import newest as NW
+    old = next((p["number"] for p in NW._api("GET", "pulls?state=open&per_page=100") if str((p.get("head") or {}).get("ref") or "").startswith(f"claude/back-{n}-")), None)
+    if old: return f"the way back is change #{old}: it waits for your Merge"
+    out, files = _way_back(n); names = ", ".join(f"#{c['n']}" for c in out if c["n"]); title = f"Go back: change{'s' if names.count('#') > 1 else ''} {names}"; br = f"claude/back-{n}-{now_utc():%Y%m%d%H%M}"
+    if not files: return f"change #{n} is out already"
+    pr = NW.propose(br, title, f"Takes {names} out again: every file it touched is as it was before.\n\n" + "\n".join(f"- {c['sha'][:12]} {c['title']}" for c in out) + "\n\nCost: Rs 0. To undo: revert this pull request.", files)
+    build_ready(pr, f"the way back from {names}", br); return f"change #{pr} takes {names} out; its checks are running, then it waits for your Merge"
+
+def _on_back(row, choice):
+    from whatifs import notify as NT
+    try: return go_back(re.sub(r"\D", "", str(choice)))
+    except Exception as e:                                           # as a Merge GitHub refused (K12): said, and the card is open again
+        _keep_open(next((r for r in store().rows("Owner_Actions") if r.get("id") == row.get("id")), row)); return NT.UNDONE + f"the way back could not be made ({scrub(e)[:120]})"
+
 NT_REGISTERED = False
 def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT.register("go_back", on_answer=_on_back); NT_REGISTERED = True

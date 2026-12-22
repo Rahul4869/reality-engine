@@ -107,6 +107,13 @@ def test_a_move_of_the_packages_alone_renews_the_ticks_kept_packages_too(tree):
     was = open(os.path.join(ROOT, ".github", "workflows", "pipeline.yml"), encoding="utf-8").read(); assert files[".github/workflows/pipeline.yml"] != was and yaml.safe_load(files[".github/workflows/pipeline.yml"]) == yaml.safe_load(was)
 
 
+def test_an_offer_github_refuses_is_told_once_a_year(tree, monkeypatch):
+    """The key may not be allowed to change workflow files: without a word the machine would try every month for years and nobody would know."""
+    tree["runs"] = [ran("2027-02-09T02:00:00Z", "success")]; real = NW._api
+    monkeypatch.setattr(NW, "_api", lambda m, p, b=None: real(m, p, b) if m == "GET" else (_ for _ in ()).throw(RuntimeError("GitHub said 403 to POST git/trees: Resource not accessible")))
+    r = offer(tree); offer(tree); assert not r["pr"] and "403" in r["why"]; c, = K.cards(); assert c["kind"] == "platform_change" and "403" in c["text"] and "nothing changed" in c["text"].lower()
+
+
 def test_a_red_or_missing_month_starts_the_count_again(tree):
     for runs in ([ran("2027-02-09T02:00:00Z", "failure"), ran("2027-01-09T02:00:00Z", "success")], [ran("2026-12-09T02:00:00Z", "success")], [ran("2027-03-01T02:00:00Z", "success")]):
         tree["runs"] = runs; assert not offer(tree)["pr"], runs
