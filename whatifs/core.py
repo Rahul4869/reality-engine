@@ -131,7 +131,7 @@ TABS = {
                      "count", "last_at", "last_text"],      # v9.4a (WP4): every owner message, button, default and answer; v12 B-OWNER: an alarm is an incident - its repeats are counted on its row (count, last_at, last_text), never a second alarm
  # v8.11 (created by Setup and by the daily learning job on older Sheets)
  "Premise_Bench":   ["bench_id", "added", "status", "premise", "headline", "family", "ptype", "claude_score", "gemini_score", "combined", "criteria_json",
-                     "source", "episode_id", "used_at", "note", "src", "demand_json"],      # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
+                     "source", "episode_id", "used_at", "note", "src", "demand_json", "thing", "change"],      # YEARS K3: + thing, change (the subject's key: premise.key_of) AT THE END; v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
  # v9 (stage 1): "Reality on Trial"
  "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: outlier videos (demand evidence)
  "Packaging_Tests": ["episode_id", "yt_id", "variant", "title", "thumb_text", "thumb_file", "status", "window_start", "window_end", "views_start", "views_end",
@@ -1355,6 +1355,7 @@ DEFAULTS = {
  "MOTION_BOOST_ON": ("FALSE", "v9: stretch each Kling clip (speed ramps, crops, echo cuts, reverse, last-frame continuity). Code only"),
  "KLING_OPENING_CLIPS": ("1", "Kling clips placed in the opening window as a first-person POV rush hook; the rest of KLING_CLIPS go to the peak / impact sequence. Moved, never added: same cost [0 = v8.10, all at the impact]"),
  "PREMISE_BENCH_ON": ("TRUE", "TRUE = the scout first draws from the Premise_Bench tab (pre-scored premises that already passed both blind judges) [FALSE = v8.10]"),
+ "SUBJECT_KEY_ON": ("TRUE", "YEARS (22 Dec 2026): TRUE = every premise has a subject key, its thing and its change; a pair that was ever benched or made is dropped free, however it is worded, the bench writer reads every subject used, and the two topic families least made in 90 days are asked first [FALSE = the old check on whole lines and shared words]"),
  "PREMISE_BENCH_TARGET": ("12", "approved premises the bench is filled up to"),
  "PREMISE_BENCH_MIN": ("6", "when fewer READY premises are left, the daily learning job refills the bench (extra-effort generation + both blind judges, about Rs 25-45 per refill)"),
  "PREMISE_BENCH_EFFORT": ("xhigh", "Claude effort for the bench refill (extra-effort generation; it runs about once in 3-4 weeks)"),

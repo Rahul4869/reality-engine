@@ -363,7 +363,9 @@ Why: @@TASTE_NOTE@@
 OWNER'S CRAFT NOTEBOOK (top priority): @@NOTEBOOK@@
 Spread over these families: @@FAMILIES@@. Never repeat or paraphrase these (banned, or already made): @@AVOID@@
 Each premise: plain what-if form, plus a 4-11 word headline. No real people, no tragedies, no politics.
-Return JSON: {"premises":[{"premise":"What if ...?","headline":"","family":"F01_body","ptype":"cosmic|body|collective","pov_picture":"what YOU see in first person"}]}"""
+Name its subject in two fields: "thing" = the one thing that changes, in one to three plain words (bones, not skeleton; the word a subject already has in the list above), and "change" = the one
+of these that fits best: size, speed, time, stop, vanish, reverse, swap, many, sense, matter, heat, gravity, alive, seen, for ever, rule.
+Return JSON: {"premises":[{"premise":"What if ...?","headline":"","family":"F01_body","ptype":"cosmic|body|collective","thing":"","change":"","pov_picture":"what YOU see in first person"}]}"""
 
 # IDEAS 15 Dec: five criteria are worded to the study of 15 Dec 2026 (keys, sums and the bar unchanged); the measured rules follow the scores list
 PREMISE_JUDGE = """You are an independent, BLIND premise judge for REALITY ENGINE, a faceless YouTube 'what if' science channel (US, 18-34). You did not write

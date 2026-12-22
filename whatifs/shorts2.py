@@ -402,14 +402,15 @@ def _lean_order(bench):
     outside the band, or with a score nobody can read, keeps its place. No lean (or any failure) = the bench order alone."""
     try:
         from whatifs.org import learning as LRN
-        lean = LRN.family_lean(); top = float(bench[0]["combined"]) if bench and lean else None
+        from whatifs import premise as PRM
+        lean = LRN.family_lean(); back = PRM.back_things() if bench else set(); top = float(bench[0]["combined"]) if bench and (lean or back) else None      # YEARS K3: a thing whose Short passed the first test 90 days ago or more comes back first, with another change
     except Exception as e: log(f"family lean not read: {scrub(e)[:120]}", "WARN"); return bench      # CR-PKMS SF2
     if top is None: return bench
     def score(b):
         try: return float(b.get("combined"))
         except (TypeError, ValueError): return None
     inside = [i for i, b in enumerate(bench) if score(b) is not None and score(b) >= top - LRN.FAMILY_LEAN_BAND]
-    firsts = sorted((bench[i] for i in inside), key=lambda b: 0 if str(b.get("family") or "") in lean else 1)
+    firsts = sorted((bench[i] for i in inside), key=lambda b: (0 if back and PRM.key_of(b).split("|")[0] in back else 1, 0 if str(b.get("family") or "") in lean else 1))
     out = list(bench)
     for i, b in zip(inside, firsts): out[i] = b
     return out
@@ -481,6 +482,7 @@ def pick_topic(order=None, now=None, fmt=None):
         if s: return s
     from whatifs import premise as PRM                                  # READY rows only, best first (STALE / USED never come back)
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
+    keys = PRM.made_keys(); bench = [b for b in bench if b.get("src") == "owner" or PRM.key_of(b) not in keys] if keys else bench      # YEARS K3: the same thing with the same change, in other words, is made once
     from whatifs import touches as TO
     bench = TO.weigh_picks(bench)                                       # PART O O2: his weekly picks weigh the choice (the same list when he picked nothing)
     week = None; order_ = sorted(_lean_order(bench), key=lambda b: _unfit(fmt, b))      # COMPANY C1: stable - inside each kind the bench order and its lean stay

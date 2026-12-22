@@ -184,9 +184,9 @@ def _from_shorts():
     v = sum(x[1] for x in got.values()); return f"{100 * sum(x[0] for x in got.values()) / v:.0f}% of the long videos' views came from the Shorts feed." if v > 0 else ""
 
 def subjects():
-    """How many different subjects the Shorts made so far have used."""
-    from whatifs import shorts2 as SH
-    return len({" ".join(str(r.get("premise") or "").lower().split()) for r in store().rows("Specials") if r.get("kind") == "short" and SH._made(r)} - {""})
+    """How many different subjects (premise.key_of: a thing and a change; else the line itself) the Shorts made so far have used."""
+    from whatifs import premise as PRM
+    by = PRM._bench_by_text(); return len({PRM.key_of(by.get(p) or {"premise": p}) or p for p, _t, _r in PRM._made_shorts()})
 
 def line(now=None):
     """The month in one paragraph: the phase, the furthest bar, the month before's income and spend, what this month makes and why, what the income watch saw."""
@@ -201,6 +201,9 @@ def line(now=None):
     long_ = "no long video (none may start until its judge is proven)" if G._long_shut() else f"{L} long video{'' if L == 1 else 's'}"
     out.append(f"This month plans {n} Shorts and {long_}" + (f": {r['why']}." if r.get("why") else "."))
     out.append(f"Story orders alive: {len(FMT.short_shares())}. Subjects used so far: {subjects():,}.")
+    from whatifs import occasions as OC
+    gone = OC.missing(now.year) if now.month == 1 else []
+    if gone: out.append("No date is known this year for " + (" and ".join([", ".join(gone[:-1]), gone[-1]]) if len(gone) > 1 else gone[0]) + ", so nothing is planned for them.")
     return " ".join(x for x in out + [_from_shorts(), _covered()] + watch(now) if x)
 
 def line_keep(now=None):

@@ -180,7 +180,7 @@ def test_dates_fixed_computed_and_lunar():
     d26, d27 = OC.dates_for_year(2026), OC.dates_for_year(2027)
     assert d26["halloween"] == dt.date(2026, 10, 31) and d26["thanksgiving"] == dt.date(2026, 11, 26) and d26["diwali"] == dt.date(2026, 11, 8)
     assert d27["easter"] == dt.date(2027, 3, 28) and d27["mothers_day"] == dt.date(2027, 5, 9) and d27["holi"] == dt.date(2027, 3, 22)
-    assert "diwali" not in OC.dates_for_year(2029)                                          # unknown lunar years are skipped, never guessed
+    assert "diwali" not in OC.dates_for_year(2036)                                          # unknown lunar years are skipped, never guessed
 
 def test_occasions_take_the_month_slots_first():
     assert OC.plan_month(2027, 10) == [(dt.date(2027, 10, 29), "diwali"), (dt.date(2027, 10, 31), "halloween")]
@@ -207,8 +207,8 @@ def test_topical_hook_skips_tragedies():
                                         {"week": "w", "kind": "news", "item": "Total lunar eclipse this Friday", "detail": "moon turns red"}])
     assert OC.topical_hook() == "Total lunar eclipse this Friday"
 
-def test_lunar_dates_refresh_in_december_only(setting):
-    setting("OCCASION_DATES", "{}")
+def test_lunar_dates_refresh_in_december_only(setting, monkeypatch):
+    setting("OCCASION_DATES", "{}"); monkeypatch.setattr(OC, "LUNAR", {k: {} for k in OC.LUNAR})      # YEARS K3 (a pin moved BY DESIGN): the typed table holds every year to 2035; the yearly look is for a year it does not hold
     assert not OC.refresh_lunar_dates(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc))
     assert OC.refresh_lunar_dates(dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc))
     assert OC.dates_for_year(2027)["diwali"] == dt.date(2027, 10, 29)

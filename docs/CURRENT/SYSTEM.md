@@ -378,7 +378,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
-| Premise_Bench | 17 | bench_id, added, status, premise, headline, family ... |  |
+| Premise_Bench | 19 | bench_id, added, status, premise, headline, family ... |  |
 | Demand_Signals | 9 | ts, video_id, title, channel, views, channel_median ... |  |
 | Packaging_Tests | 15 | episode_id, yt_id, variant, title, thumb_text, thumb_file ... |  |
 | Comment_Queue | 11 | ts, episode_id, comment_id, author, kind, text ... |  |

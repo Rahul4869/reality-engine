@@ -222,6 +222,123 @@ def _mix_order(rows):
     want = "outlier" if share < S("PREMISE_SOURCE_MIX", float) else "original"
     return sorted(rows, key=lambda r: 0 if (r.get("src") or "original") == want else 1)
 
+# ---------------------------------------------------------------- YEARS K3 (22 Dec 2026): a what-if is a THING and a CHANGE; the same pair is never made twice, however it is worded
+CHANGES = ("size", "speed", "time", "stop", "vanish", "reverse", "swap", "many", "sense", "matter", "heat", "gravity", "alive", "seen", "for ever", "rule")      # the closed list the writer names one of
+SUBJECTS_MAX = 9000          # characters of used subjects the writer reads (about 2,300 tokens); the asked families stand in it whole whatever it comes to
+LEAST_DAYS, BACK_DAYS = 90, 90      # the days "least made" is counted over; the days after its last Short a hit's thing may come back first
+_DET = re.compile(r"^(?:(?:a|every|one) single|all the|all|every|each|your|our|my|his|her|their|the|an|a|one|this|that)\s+")
+_ODD = {"teeth": "tooth", "feet": "foot", "mice": "mouse", "geese": "goose", "people": "person", "children": "child", "men": "man", "women": "woman", "wolves": "wolf", "leaves": "leaf", "knives": "knife", "shelves": "shelf"}
+_STUFF = r"(?:solid |pure |liquid )?(?:glass|gold|silver|stone|rock|ice|water|metal|iron|steel|wood|paper|rubber|diamond|diamonds|crystal|candy|chocolate|jelly|sand|salt|sugar|plastic|lava|smoke|gas|dust|magnets?|neutron star matter)"
+_READ = tuple((c, re.compile(r"(?P<t>(?:[\w'-]+ ){1,5}?)(?:suddenly |slowly |just )?(?:" + rx + r")(?:\b|$)")) for c, rx in (      # how our own old lines say each change; a line none of these fits has no key
+    ("size", r"(?:were|was|became|grew to|shrank to) the size of|(?:grew|shrank)$|doubled in size|(?:were|was|became|grew) [\w,]+ times (?:bigger|larger|smaller|taller)"),
+    ("gravity", r"weighed|(?:were|was|became) weightless|(?:were|was|became|got) [\w,]+ times heavier"),
+    ("heat", r"(?:were|was) (?:a million|\d[\d,]*) degrees|froze (?:solid|instantly)|boiled|burned"),
+    ("matter", r"(?:turned|turns) (?:in)?to " + _STUFF + r"|became " + _STUFF + r"|(?:were|was) made of"),
+    ("speed", r"(?:moved|worked|ran|spun) (?:as fast as|twice as fast|[\w,]+ times (?:faster|slower))|became [\w,]+ times (?:faster|slower)"),
+    ("for ever", r"never (?:ended|stopped)|could never be destroyed|lasted forever"),
+    ("time", r"lasted|aged|skipped ahead"),
+    ("stop", r"stopped|stood still|switched off|went offline"),
+    ("vanish", r"vanished|disappeared|(?:was|were) erased|had never (?:been invented|existed)|(?:was|were) deleted"),
+    ("reverse", r"(?:ran|worked|went|spun) backwards|ran uphill"),
+    ("swap", r"(?:was|were) swapped"),
+    ("many", r"doubled every|multiplied"),
+    ("alive", r"(?:became|came) alive|became intelligent|could talk|could move on (?:its|their) own"),
+    ("seen", r"became (?:completely )?(?:see-through|invisible|transparent)|glowed"),
+    ("rule", r"(?:was|were) (?:illegal|for sale)|cost money|could be (?:bought|sold|stolen|rented)")))
+_SENSED = re.compile(r"(?:only )?you (?:could |can )?(?:see|hear|heard|taste|smell|feel|sense)(?: all| every)? (?P<t>(?:[\w'-]+ ?){1,3}?)(?: all the time| for .*| at .*)?$")
+
+def _keys_on(): return S("SUBJECT_KEY_ON", bool)
+
+def _one(w):
+    """A word with its plural folded."""
+    if w in _ODD: return _ODD[w]
+    if len(w) > 4 and w.endswith("ies"): return w[:-3] + "y"
+    if re.search(r"(?:x|z|ch|sh|ss)es$", w): return w[:-2]
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not re.search(r"(?:ss|us|is)$", w) else w
+
+def thing_of(thing):
+    """A thing as the keys hold it: lower case, no article, the last word's plural folded; "" when it is not one to three words."""
+    t = _DET.sub("", " ".join(re.sub(r"[^a-z0-9' -]", " ", str(thing or "").lower()).split())); w = t.split()
+    return " ".join(w[:-1] + [_one(w[-1])]) if 1 <= len(w) <= 3 else ""
+
+def subject_key(thing, change):
+    """thing|change; "" when the thing is not one to three words or the change is not in CHANGES."""
+    t = thing_of(thing); c = " ".join(str(change or "").lower().split()); return f"{t}|{c}" if t and c in CHANGES else ""
+
+def read_key(text):
+    """The key code can read from an old line of ours, free; "" = none, and the line stays under the old word check (never a guess)."""
+    s = " ".join(re.sub(r"[?.!,:;].*$", "", str(text or "").lower().replace("\u2019", "'")).split())
+    if not s.startswith("what if "): return ""
+    s = s[8:]; m = _SENSED.match(s)
+    if m: return subject_key(m.group("t"), "sense")
+    if re.match(r"(?:you|there|it|everything|everyone|everybody|nobody|nothing|all \d)\b", s): return ""
+    return next((k for k in (subject_key(m.group("t"), c) for c, m in ((c, rx.match(s)) for c, rx in _READ) if m) if k), "")
+
+def key_of(r): return subject_key(r.get("thing"), r.get("change")) or read_key(r.get("premise"))
+
+def _made_shorts():
+    """[(premise lower-cased, when, its row)] of every Short that was made."""
+    from whatifs import shorts2 as SH
+    return [(str(r.get("premise") or "").strip().lower(), parse_iso(r.get("made") or r.get("ts")), r) for r in SH._rows() if SH._made(r) and str(r.get("premise") or "").strip()]
+
+def _bench_by_text(): return {str(b.get("premise") or "").strip().lower(): b for b in safe_rows("Premise_Bench")}
+
+def made_keys():
+    """The keys of every Short made - what the bench knows of its premise, else what code reads from its line. Empty with SUBJECT_KEY_ON FALSE."""
+    if not _keys_on(): return set()
+    by = _bench_by_text(); return {key_of(by.get(p) or {"premise": p}) for p, _t, _r in _made_shorts()} - {""}
+
+def _used():
+    """[(key, family, line)] of everything ever benched or made, newest last; key "" where none can be read."""
+    by = _bench_by_text(); rows = [(key_of(b), str(b.get("family") or ""), str(b.get("premise") or "")) for b in by.values()]
+    return rows + [(read_key(p), "", p) for p in dict.fromkeys([p for p, _t, _r in _made_shorts()] + [str(e.get("premise") or "").strip().lower() for e in store().rows("Episodes")]) if p and p not in by]
+
+def subjects_text(first=()):
+    """Every subject used, by family, each thing with the changes used on it. The families of `first` stand in it whole, the others newest first while SUBJECTS_MAX has room."""
+    by = {}
+    for k, fam, _p in _used():
+        if k: t, c = k.split("|"); d = by.setdefault(fam, {}); d[t] = list(dict.fromkeys(d.pop(t, []) + [c]))
+    out, size = [], 0
+    for fam in list(first) + [f for f in by if f not in first]:
+        got = []
+        for t, cs in reversed(list(by.get(fam, {}).items())):
+            x = f"{t} ({', '.join(cs)})"
+            if fam not in first and size + len(x) + 2 > SUBJECTS_MAX - 400: break
+            got.append(x); size += len(x) + 2
+        if got: out.append((fam or "other") + ": " + ", ".join(got)); size += len(fam) + 4
+    return "; ".join(out)
+
+def least_made(now=None, n=2):
+    """The n premise families the Shorts of the last LEAST_DAYS days used least; between equals the one with fewer ready rows on the bench."""
+    from whatifs.data import FAMILIES
+    now = now or now_utc(); by = _bench_by_text(); c = dict.fromkeys(FAMILIES, 0); ready = dict.fromkeys(FAMILIES, 0)
+    for p, t, _r in _made_shorts():
+        f = str((by.get(p) or {}).get("family") or "")
+        if f in c and t and now - t <= dt.timedelta(days=LEAST_DAYS): c[f] += 1
+    for b in by.values():
+        if b.get("status") == "READY" and b.get("family") in ready: ready[b["family"]] += 1
+    return sorted(FAMILIES, key=lambda f: (c[f], ready[f]))[:n]
+
+def back_things(now=None):
+    """The things that may come back first, with another change: a Short on it passed YouTube's first test (lifetime.lines at 48 hours) and its newest Short is BACK_DAYS old or more."""
+    if not _keys_on(): return set()
+    from whatifs import lifetime as LIFE
+    now = now or now_utc(); by = _bench_by_text(); v48 = {str(m.get("yt_id")): _f(m.get("v48")) for m in store().rows("Monitor48")}; line = LIFE.lines()[1]; hit, last = set(), {}
+    for p, t, r in _made_shorts():
+        k = key_of(by.get(p) or {"premise": p})
+        if not k or not t: continue
+        th = k.split("|")[0]; last[th] = max(last.get(th, t), t)
+        if v48.get(str(r.get("yt_id")), 0.0) >= line: hit.add(th)
+    return {t for t in hit if now - last[t] >= dt.timedelta(days=BACK_DAYS)}
+
+def _retire_repeats():
+    """A READY row whose pair a Short has made leaves the bench (status REPEAT), so the count of ready rows is true and the refill comes in time. What he sent himself stays."""
+    made = made_keys(); st = store(); n = 0
+    for b in safe_rows("Premise_Bench") if made else []:
+        if b.get("status") == "READY" and b.get("src") != "owner" and key_of(b) in made: st.update("Premise_Bench", "bench_id", b["bench_id"], {"status": "REPEAT"}); n += 1
+    if n: log(f"premise bench: {n} row(s) left it - a Short with the same thing and change was made")
+    return n
+
 def own_rows(rows):
     """SEED (12 Dec): the bench rows that are the pipeline's own (not a seed of whatifs/seedbook.py) - what the refill and the explore round count."""
     return [r for r in rows if r.get("src") != "seed"]
@@ -256,7 +373,7 @@ def _bench_row(c, source):
     return {"bench_id": "B" + hashlib.md5(c["premise"].encode()).hexdigest()[:8].upper(), "added": iso(), "status": "READY", "premise": c["premise"],
             "headline": c["headline"], "family": c["family"], "ptype": c["ptype"], "claude_score": c.get("claude", ""), "gemini_score": c.get("gemini", ""),
             "combined": c["combined"], "criteria_json": json.dumps(c.get("criteria") or {}), "source": source, "episode_id": "",
-            "used_at": "", "note": "", "src": c.get("src", "original"), "demand_json": json.dumps(c.get("demand") or {})}
+            "used_at": "", "note": "", "src": c.get("src", "original"), "demand_json": json.dumps(c.get("demand") or {}), "thing": c.get("thing", ""), "change": c.get("change", "")}
 
 def _bench_make(want, episode, asker=None, comments=True, claude_only=False):
     """v12 V4c step 5 (THE SHARED GENERATOR): generate premises, score them, and return (cands, keep) - keep = those at or above PREMISE_MIN_SCORE, best first,
@@ -268,23 +385,32 @@ def _bench_make(want, episode, asker=None, comments=True, claude_only=False):
     st = store()
     past = [e.get("premise") or e.get("title") for e in st.rows("Episodes") if e.get("premise") or e.get("title")]
     banned = [r["phrase"] for r in st.rows("Banned")]
-    known = [r.get("premise") for r in safe_rows("Premise_Bench")]
+    known = [r.get("premise") for r in safe_rows("Premise_Bench")]; avoid = json.dumps((banned + past + known)[-150:])[:7000]; more = ""; on_ = _keys_on(); used = _used() if on_ else []; keys = {k for k, _f2, _p in used if k}
+    if on_:                                                       # YEARS K3: every subject used, whole - the last 150 lines let year two pitch year one again
+        first = least_made(); back = sorted(back_things())[:8]
+        avoid = json.dumps(banned + [p for k, _f2, p in used if not k][-60:], ensure_ascii=False) + "\nSUBJECTS ALREADY USED, each with the changes used on it (the same subject with the same change is thrown away, however it is worded; another change of it is welcome): " + (subjects_text(first) or "none")
+        more = f"\nGive at least half of them from these two families, the least made lately: {', '.join(first)}." + (f"\nThese subjects did well and are due back with a NEW change: {', '.join(back)}." if back else "")
     try:
         out = asker("bench", P.fill(P.PREMISE_BANK, n=max(8, want * 2), constitution=CR.constitution(), liked=json.dumps(TASTE_LIKED), boring=json.dumps(TASTE_BORING),
                                   taste_note=TASTE_NOTE, notebook=CR.notebook() or "none", families=json.dumps({k: v[0] for k, v in FAMILIES.items()}),
-                                  avoid=json.dumps((banned + past + known)[-150:])[:7000]),
-                  "Invent the bank now. These go on the PREMISE BENCH: only premises you would bet the channel on; take your time and reject your own weak ideas." + _demand_text(),
+                                  avoid=avoid),
+                  "Invent the bank now. These go on the PREMISE BENCH: only premises you would bet the channel on; take your time and reject your own weak ideas." + more + _demand_text(),
                   episode=episode, fake_key="bench", temperature=1.0, max_tokens=8000)
     except Exception as e:
         log(f"premise bench not refilled ({scrub(e)[:160]})", "WARN"); return None
     cands = []
     for p in (out.get("premises") or [])[: max(8, want * 2)]:
         txt = re.sub(r"\s+", " ", str(p.get("premise") or "")).strip()[:200]
-        if not txt or any(b.lower() in txt.lower() for b in banned) or similar(txt, past + known + [c["premise"] for c in cands]): continue
+        if not txt or any(b.lower() in txt.lower() for b in banned): continue
+        key = (subject_key(p.get("thing"), p.get("change")) or read_key(txt)) if on_ else ""
+        if key and key in keys: log(f"premise bench: '{txt[:70]}' is dropped - {key.replace('|', ' + ')} was used before"); continue      # YEARS K3: free, before any judge
+        th = key.split("|")[0]; same = {pr_ for k, _f2, pr_ in used if k and k.split("|")[0] == th} if key else set()      # the same thing with another change is a sequel: its words may be alike
+        if similar(txt, [x for x in past + known if x not in same] + [c["premise"] for c in cands]): continue
         dem = _demand_by_id().get(str(p.get("source_video_id") or ""))
         if dem and (similar(txt, [dem["title"]], 0.35) or similar(str(p.get("headline") or ""), [dem["title"]], 0.35)):
             log("an outlier-derived premise copied its source title - dropped (same promise, NEW execution only)", "WARN"); continue
-        cands.append({"premise": txt, "headline": str(p.get("headline") or txt)[:90], "family": p.get("family") if p.get("family") in FAMILIES else "",
+        if key: keys.add(key)
+        cands.append({"premise": txt, "headline": str(p.get("headline") or txt)[:90], "family": p.get("family") if p.get("family") in FAMILIES else "", "thing": key.split("|")[0], "change": key.partition("|")[2],
                       "ptype": p.get("ptype") if p.get("ptype") in ("cosmic", "body", "collective") else "collective",
                       "src": "outlier" if dem else "original", "demand": ({"video_id": dem["video_id"], "multiple": dem.get("multiple"), "channel_median": dem.get("channel_median"),
                                                                            "date": dem.get("published") or dem.get("ts")} if dem else {})})
@@ -308,6 +434,7 @@ def refill_bench(force=False, episode=None):
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
     for every remaining video plus the refill. Never raises. Returns the number of premises added."""
     if not S("PREMISE_BENCH_ON", bool): return 0
+    _retire_repeats()                                              # YEARS K3
     have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     cold = not force and len(have) >= S("PREMISE_BENCH_MIN", int) and _cold_owed(have)      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits
     if cold: want = max(want, COLD_REFILL_N)

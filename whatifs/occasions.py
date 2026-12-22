@@ -28,6 +28,23 @@ OCCASIONS = {   # key: (name, how to compute, brief). Religious festivals: celeb
 }
 DEFAULT_PRIORITY = "halloween,christmas,new_year,diwali,holi,valentines,april_fools,lunar_new_year,eid,easter,mothers_day,thanksgiving,pi_day,science_day,childrens_day_in,teachers_day_in,fathers_day,earth_day,perseids,solstice_dec"
 
+# YEARS K3 (22 Dec 2026): the moving feasts to 2035, typed from the public tables of the Python package `holidays` 0.111 (India's Diwali and Holi, the Chinese New Year, Eid al-Fitr, whose
+# day follows the moon and may fall one day either side; 2033 has two, the January one stands). What stands in the cell OCCASION_DATES wins.
+LUNAR = {"diwali": {2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26", 2031: "11-14", 2032: "11-02", 2033: "10-22", 2034: "11-10", 2035: "10-30"},
+         "holi": {2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20", 2031: "03-09", 2032: "03-27", 2033: "03-16", 2034: "03-05", 2035: "03-24"},
+         "eid": {2027: "03-10", 2028: "02-26", 2029: "02-14", 2030: "02-04", 2031: "01-24", 2032: "01-14", 2033: "01-02", 2034: "12-12", 2035: "12-01"},
+         "lunar_new_year": {2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03", 2031: "01-23", 2032: "02-11", 2033: "01-31", 2034: "02-19", 2035: "02-08"}}
+
+def _lunar():
+    """{key: {year: date}} - the typed table under what stands in the cell OCCASION_DATES."""
+    try: cell = json.loads(S("OCCASION_DATES") or "{}")
+    except Exception: cell = {}
+    return {k: {**{str(y): f"{y}-{d}" for y, d in t.items()}, **((cell.get(k) or {}) if isinstance(cell, dict) else {})} for k, t in LUNAR.items()}
+
+def missing(y):
+    """The names of the moving feasts that have no date for the year."""
+    have = _lunar(); return [n for k, (n, rule, _b) in OCCASIONS.items() if rule == "lunar" and not have.get(k, {}).get(str(y))]
+
 def _easter(y):
     a = y % 19; b, c = divmod(y, 100); d, e = divmod(b, 4); f = (b + 8) // 25; g = (b - f + 1) // 3
     h = (19 * a + b - d - g + 15) % 30; i, k = divmod(c, 4); l = (32 + 2 * e + 2 * i - h - k) % 7; m = (a + 11 * h + 22 * l) // 451
@@ -39,10 +56,8 @@ def _nth_weekday(y, month, n, weekday):
     return d + dt.timedelta(days=off + 7 * (n - 1))
 
 def dates_for_year(y):
-    """{key: date} for the year. Lunar festivals come from OCCASION_DATES (JSON {"diwali": {"2026": "2026-11-08"}, ...}); unknown years are skipped."""
-    try: lunar = json.loads(S("OCCASION_DATES") or "{}")
-    except Exception: lunar = {}
-    out = {}
+    """{key: date} for the year. Lunar festivals come from OCCASION_DATES (JSON {"diwali": {"2026": "2026-11-08"}, ...}) and the typed table under it; unknown years are skipped (`missing` names them)."""
+    lunar = _lunar(); out = {}
     M = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
     W = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
     for k, (_, rule, _b) in OCCASIONS.items():
@@ -66,7 +81,7 @@ def refresh_lunar_dates(now=None):
     try: cur = json.loads(S("OCCASION_DATES") or "{}")
     except Exception: cur = {}
     keys = [k for k, (_n, rule, _b) in OCCASIONS.items() if rule == "lunar"]
-    if all(str(y) in (cur.get(k) or {}) for k in keys): return False
+    if not missing(y): return False
     from whatifs.models import ask
     from whatifs.models import EnvelopeFull
     try: out = ask("occasions_check", "Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
