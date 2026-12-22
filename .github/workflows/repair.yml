@@ -35,6 +35,7 @@ jobs:
       MAX_REPAIRS: "3"
       RUN_ID: ${{ github.event.workflow_run.id }}
       WF_NAME: ${{ github.event.workflow_run.name }}      # desk I1: the words of a message name the job that failed
+      RUN_EVENT: ${{ github.event.workflow_run.event }}      # how that job was started: the drill passes his pause only when started by hand (tools/repair.py)
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

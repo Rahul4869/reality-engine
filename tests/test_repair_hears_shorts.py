@@ -276,6 +276,44 @@ def test_with_the_automatic_merge_off_no_step_merges_a_repair(monkeypatch, tmp_p
     BLD.sweep(); BLD._on_default(card)
     assert merged == [] and "Tap Merge" in card["text"] and "by itself" not in card["text"], card
 
+# ------------------------------------------------------------------ 4e: the repair drill (REPAIR_PROOF, 22 Dec) - it leaves with tools/drill.py. Never a test that the drill crashes: its repair would turn it red
+def _drill_bench(monkeypatch, tmp_path, event="workflow_dispatch", job="Keep Alive", trace="tools/drill.py", prs="[]"):
+    RP, _calls, sent = _bench(monkeypatch, tmp_path, prs=prs); os.makedirs("tools"); open("tools/drill.py", "w", encoding="utf-8").write("def letters(word): return {}\n")
+    monkeypatch.setenv("WF_NAME", job); monkeypatch.setenv("RUN_EVENT", event)
+    open("last_error.txt", "w", encoding="utf-8").write(f'Traceback (most recent call last):\n  File "/x/re/{trace}", line 6, in letters\nKeyError: \'p\'\n')
+    return RP, sent
+
+def test_the_drill_started_by_hand_buys_its_one_repair_in_his_pause(monkeypatch, tmp_path, setting):
+    RP, sent = _drill_bench(monkeypatch, tmp_path); setting("PAUSED", "TRUE")
+    assert RP.main() == 0 and len(sent) == 1 and "tools/drill.py" in sent[0] and len(_attempts()) == 1 and _told() == []
+    assert RP.main() == 0 and len(sent) == 1                                                          # the same word again: once only, in his pause too
+
+@pytest.mark.parametrize("other", [{"event": "schedule"}, {"job": "Pipeline"}, {"trace": "whatifs/plainmod.py"}, {"event": ""}])
+def test_nothing_but_that_drill_buys_a_repair_in_his_pause(monkeypatch, tmp_path, setting, other):
+    RP, sent = _drill_bench(monkeypatch, tmp_path, **other); setting("PAUSED", "TRUE")
+    assert RP.main() == 0 and sent == [] and _attempts() == [] and len(_told()) == 1 and "is paused" in _told()[0]["text"], (other, sent)
+
+def test_the_drill_keeps_the_weeks_three_and_the_money_door(monkeypatch, tmp_path, setting):
+    setting("PAUSED", "TRUE"); real = BLD.request_build
+    three = json.dumps([{"createdAt": core.iso(), "title": f"[repair] fault {i}"} for i in range(3)])
+    RP, sent = _drill_bench(monkeypatch, tmp_path, prs=three); assert RP.main() == 0 and sent == [] and "3 repairs" in _told()[0]["text"]
+    RP, _sent = _drill_bench(monkeypatch, tmp_path / "b"); went = []; monkeypatch.setattr(BLD, "request_build", real)      # the real door, with no build money left in the month
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "build_room_inr", lambda repair=False: 0.0); monkeypatch.setattr(BLD, "_book", lambda *a: went.append(a))
+    assert RP.main() == 0 and went == [] and BLD.LAST["held"] and _attempts() == []
+
+def test_the_drill_runs_only_by_hand_with_a_typed_word_and_reaches_nothing_of_his():
+    y = _wf("keepalive.yml"); on, steps = y[True], y["jobs"]["keep"]["steps"]
+    box = on["workflow_dispatch"]["inputs"]["drill"]; assert box["default"] == "" and box["required"] is False and on["schedule"] == [{"cron": "0 3 1,15 * *"}]
+    usual = next(s for s in steps if "git commit" in str(s.get("run", ""))); assert usual["if"] == "${{ !inputs.drill }}"      # the clock's run gives no word: the usual commit, as before
+    ours = [s for s in steps if "drill" in str(s) and s is not usual]
+    assert len(ours) == 2 and all("inputs.drill" in s["if"] and "!" not in s["if"] for s in ours), ours
+    assert "${{" not in ours[0]["run"] and ours[1]["with"]["name"] == "error-${{ github.run_id }}" and ours[1]["with"]["path"] == "last_error.txt"      # the name repair.yml fetches
+    assert "secrets." not in str(y)
+    assert _wf("repair.yml")["jobs"]["repair"]["env"]["RUN_EVENT"] == "${{ github.event.workflow_run.event }}"
+    named = [f for d, _s, fs in os.walk(os.path.join(ROOT, "whatifs")) for f in fs if f.endswith(".py") and "tools.drill" in open(os.path.join(d, f), encoding="utf-8").read().replace("/", ".")]
+    assert named == []                                                                                # no film, Sheet, money or message uses it
+
 def test_a_builder_that_ends_without_a_change_tells_him():
     rep = _wf("claude-build.yml")["jobs"]["report"]["steps"][-1]; run = rep["run"]
     part = run.split("no pull request was opened", 1)[1].split("exit 1; fi", 1)[0]

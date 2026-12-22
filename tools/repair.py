@@ -47,6 +47,7 @@ def _clean_env(**extra):
     e = {k: v for k, v in os.environ.items() if k not in SECRET_ENVS}
     e.update(extra); return e
 
+DRILL = "tools/drill.py"          # REPAIR_PROOF: the one fault repaired in his pause - only Keep Alive's box runs that file, started by hand with a typed word
 ATTEMPT = "repair attempt "          # AF-L7b (ruling H2, 'also true'): the Run_Log row written before each paid repair call
 
 def _recent_repairs(days=7):
@@ -145,7 +146,7 @@ def main():
     rel = os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
-    held = _paused()          # REPAIR_PROOF's one exception (the drill's own marked fault) belongs in this line
+    held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
     if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
     src = open(rel).read()
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
