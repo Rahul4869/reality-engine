@@ -14,6 +14,8 @@ def iso(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 def plan(monkeypatch):
     for k, v in (("SHORTS_PER_WEEK", "3"), ("SHORTS_PER_MONTH", "12"), ("SPLIT_ON", "FALSE"), ("SHORTS_WEEKLY_CAP", "10"), ("PUBLISH_HOUR_ET", "10:00"), ("MAKEUP_ON", "TRUE"), ("MAKEUP_CARRY", "")):
         core.set_setting(k, v)
+    from whatifs import publicdoor as PD
+    monkeypatch.setattr(PD, "JUDGED_KINDS", ("short", "long"))      # MENDS 22 Dec 1: a long video's make-up is asked only while one can start (while none can: tests/test_mends_22dec_long.py)
     monkeypatch.setattr(G, "max_long_videos", lambda: 4); monkeypatch.setattr(G, "publish_days", lambda: "Sat")
     fit = {"fits": True, "free_inr": 1000.0}
     monkeypatch.setattr(G, "month_fit", lambda *a, **k: dict(fit))

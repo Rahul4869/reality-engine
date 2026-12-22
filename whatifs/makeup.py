@@ -275,6 +275,7 @@ def long_missed(mk, eps=None, now=None):
     if not on(): return 0
     now = now or now_utc(); eps = store().rows("Episodes") if eps is None else eps
     if _before_start(mk): return 0      # a month before the first one LONG_OWED_FROM names owes none: the channel had not begun
+    if mk <= str(S("LONG_SHUT_MONTH") or "").strip(): return 0      # MENDS 22 Dec 1: in a month in which no long video could start (governor.long_shut_note wrote it) no day was missed - its door opening later owes nothing back
     y, m = int(mk[:4]), int(mk[5:7]); day = dt.date(y, m, 1); start = _owed_from(mk)
     if start and start > day: day = start
     held = {t.astimezone(ET).date() for t in (parse_iso(s) for s in _by_slot(eps, mk)) if t}
@@ -334,7 +335,9 @@ def long_slots(eps=None, now=None):
     beside every regular slot left and the month's Shorts (governor.month_fit). [] otherwise; [] when off."""
     if not on(): return []
     from whatifs import governor as G
-    now = now or now_utc(); turn(now); eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
+    now = now or now_utc(); turn(now)
+    if G._long_shut(): return []      # MENDS 22 Dec 1: no long video can start - no slot, no card for its money, no line that one more is made
+    eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
     try: _tell_refused(mk, eps, now)
     except Exception as e: log(f"make-up: the refused film's line was not sent: {scrub(e)[:100]}", "WARN")
     mu1 = min(l, _made_up(mk, eps))
@@ -363,6 +366,7 @@ def long_slots(eps=None, now=None):
 def long_left_over(mk, eps=None, now=None):
     """What month mk lost and did not make up: its lost places (P2: and its days missed) and its carry not made, no more than its count (with that carry) was short of its maximum."""
     from whatifs import governor as G
+    if G._long_shut(): return 0      # MENDS 22 Dec 1 (WALK B2): while no long video can start none is owed and none is carried - the line "they are made this month" would be false
     eps = store().rows("Episodes") if eps is None else eps; l = carried(mk)[1]
     went = sum(1 for es in _by_slot(eps, mk).values() if any(str(x.get("status") or "").upper() not in MADE_LONG_BAD + ("HOLD_QC",) for x in es))
     return min(long_lost(mk, eps, now or now_utc()) + l, max(0, _target(mk, eps, G.max_long_videos()) + l - went))      # P2 (job 26): a carry not made is carried again
