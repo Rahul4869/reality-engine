@@ -81,7 +81,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
-    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link the winning Shorts",
+    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",

@@ -78,3 +78,28 @@ def test_link_pack_all_false_keeps_the_winners_only_rule(monkeypatch, setting):
 def test_the_cell_sits_right_after_shorts_link_max():
     keys = list(core.DEFAULTS)
     assert keys[keys.index("SHORTS_LINK_MAX") + 1] == "LINK_PACK_ALL" and core.DEFAULTS["LINK_PACK_ALL"][0] == "TRUE"
+
+
+def test_the_card_is_titled_for_what_it_asks_him_to_do():
+    """Desk A4, job 40b: the card asks him to set each Short's Related video to its long video in Studio - every Short of the week, not only the
+    winners - so neither title may say "winning". The dashboard card shows plain.TABLE's title; the WhatsApp list row and the dashboard list show
+    notify.NAMES' (within 24 characters, WhatsApp's limit for a row's title). Before job 40b both read "Link the winning Shorts"."""
+    from whatifs import plain as PL, notify as NT
+    assert PL.TABLE["linkpack"][1] == "Link each Short to its long video"
+    assert PL.words({"kind": "linkpack"})["title"] == "Link each Short to its long video"
+    assert NT.NAMES["linkpack"] == "Link Shorts to videos" and NT.name("linkpack") == "Link Shorts to videos" and len(NT.name("linkpack")) <= 24
+    assert "winning" not in (PL.TABLE["linkpack"][1] + NT.name("linkpack")).lower()
+
+
+def test_the_link_pack_has_its_one_row_in_the_enforcement_matrix():
+    """Desk A4, job 40b: ENFORCEMENT_MATRIX.md names the code that lists every Short with its long video and the test that holds it. The matrix's own
+    meta-test (tests/test_v111_enforce.py) proves each fn: reference exists; this proves the row is there, once, and says what the card does."""
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    rows = [l for l in open(os.path.join(root, "docs", "CURRENT", "ENFORCEMENT_MATRIX.md"), encoding="utf-8").read().splitlines() if "`fn:whatifs.shortslab." in l]
+    assert len(rows) == 1, rows
+    row = rows[0]
+    assert row.startswith("| EVERY SHORT OF THE WEEK IS LISTED WITH THE LONG VIDEO TO SET AS ITS RELATED VIDEO (JOB 40, desk A4 / JOB 40b, 22 Dec 2026")
+    for ref in ("fn:whatifs.shortslab.pairs", "fn:whatifs.shortslab.link_pack", "fn:whatifs.shortslab._link_all", "setting:LINK_PACK_ALL"):
+        assert f"`{ref}`" in row, ref
+    assert "tests/test_job40_linkpack.py" in row and row.endswith("|")
