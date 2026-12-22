@@ -371,7 +371,9 @@ def main():
         except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
         try:                                                             # G2 (22 Dec 2026): the Google sign-in ended - the job dies here, before any pre-flight: the alarm that needs no Google, once a day
             from whatifs.core import GoogleSignInDead
-            if isinstance(e, GoogleSignInDead): from whatifs.preflight import signin_dead; signin_dead(e)
+            if isinstance(e, GoogleSignInDead):
+                from whatifs import dash as _dash, preflight as _pf
+                if cmd == "tick" or _dash._kv() is not None: _pf.signin_dead(e)      # a job without the once-a-day key (preprod.yml, brief.yml) leaves it to the tick
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
         flush_log(); raise
     try:

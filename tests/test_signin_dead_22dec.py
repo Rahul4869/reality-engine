@@ -40,3 +40,15 @@ def test_any_other_crash_is_no_dead_sign_in(dead, err):
 def test_the_alarm_never_hides_the_first_error(dead, monkeypatch):
     monkeypatch.setattr(NT, "out_of_band", lambda *a, **k: 1 / 0)
     with pytest.raises(core.GoogleSignInDead): cli.main()
+
+
+def test_a_job_without_the_once_a_day_key_leaves_it_to_the_tick(dead, monkeypatch):
+    """The life of 22 Dec 2026: preprod.yml, brief.yml and special.yml's first job hold no key of the dashboard's store, so each of them would say it again,
+    about eight times a day. The tick runs every day and says it."""
+    monkeypatch.setattr(D, "_kv", lambda: None); monkeypatch.setattr(sys, "argv", ["cli", "preprod"])
+    from whatifs import preprod as PP; monkeypatch.setattr(PP, "run", lambda *a, **k: (_ for _ in ()).throw(dead.err))
+    with pytest.raises(core.GoogleSignInDead): cli.main()
+    assert dead.sent == []
+    monkeypatch.setattr(sys, "argv", ["cli", "tick"])
+    with pytest.raises(core.GoogleSignInDead): cli.main()
+    assert len(dead.sent) == 1
