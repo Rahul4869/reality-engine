@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 195 code modules, 1485 settings, 122 Sheet tabs, 27 GitHub workflows.
+- Size: 196 code modules, 1486 settings, 123 Sheet tabs, 27 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -364,6 +364,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Breakout_Scores | 8 | ts, episode_id, format, score, grade, weakest ... |  |
 | Obs_Pairs | 17 | id, week, ring, chan, chan_h, small ... |  |
 | Small_Watch | 15 | id, ts, ring, channel, channel_id, video_id ... |  |
+| Niche_Shorts | 15 | id, kind, channel, video_id, title, published ... |  |
 | Monitor48 | 8 | yt_id, video_key, kind, published, v24, v48 ... |  |
 | Breakout_Queue | 7 | ts, video_key, status, plan, left, due ... |  |
 | Jury_Log | 7 | ts, episode_id, stage, judge, order, ranking ... |  |
@@ -512,6 +513,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
+| whatifs/niche.py | The niche tracker: every Short of the small channels' watch re-read daily to day 20 - its views at seven ages in one row - and four numbers once a week, inside a rolling 21-day window. |
 | whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
 | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |
 | whatifs/observatory.py | The Breakout Observatory (D2): a fixed watch-list, a hit and its sibling of the same channel, both watched blind on the closed sheet of the aspect map, patterns counted by code, one bridge into the arm book. |

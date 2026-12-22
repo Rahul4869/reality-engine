@@ -144,7 +144,7 @@ def backup(now=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for tab, cols in TABS.items():
-            if tab in ("WA_Chat",): continue                        # the private chat is not copied around
+            if tab in ("WA_Chat", "Niche_Shorts"): continue         # the private chat is not copied around; desk tracker: other channels' numbers go at day 21 - a copy would keep them for weeks
             s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(cols), extrasaction="ignore"); w.writeheader()
             for r in st.rows(tab): w.writerow({k: r.get(k, "") for k in cols})
             z.writestr(f"{tab}.csv", s.getvalue())
