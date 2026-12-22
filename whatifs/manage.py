@@ -1197,7 +1197,7 @@ def learn():
             from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
             from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
             from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
-            from whatifs import caretaker as CTK; CTK.backup(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
+            from whatifs import caretaker as CTK; CTK.backup(); CTK.backup_proof(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
             if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED

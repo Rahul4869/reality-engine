@@ -29,11 +29,11 @@ def test_paused_the_whole_learning_job_asks_nothing_paid_and_after_resume_it_all
 def test_the_free_readings_go_on_while_paused(monkeypatch, setting):
     from whatifs import smallwatch as SWT, brain as BRN, observatory as OBS, demand as DMD, caretaker as CTK, scoreboard as SB
     ran = []; setting("PAUSED", "TRUE")
-    for mod, name in ((SWT, "purge"), (SWT, "run"), (OBS, "purge"), (DMD, "run"), (BRN, "daily"), (SB, "keep"), (CTK, "backup")):
+    for mod, name in ((SWT, "purge"), (SWT, "run"), (OBS, "purge"), (DMD, "run"), (BRN, "daily"), (SB, "keep"), (CTK, "backup"), (CTK, "backup_proof")):
         monkeypatch.setattr(mod, name, lambda *a, _n=f"{mod.__name__}.{name}", **k: ran.append(_n))
     with time_machine.travel(SUNDAY, tick=True): _learn(monkeypatch, [])
     assert sorted(set(ran)) == sorted(["whatifs.smallwatch.purge", "whatifs.smallwatch.run", "whatifs.observatory.purge", "whatifs.demand.run", "whatifs.brain.daily",
-                                       "whatifs.scoreboard.keep", "whatifs.caretaker.backup"])
+                                       "whatifs.scoreboard.keep", "whatifs.caretaker.backup", "whatifs.caretaker.backup_proof"])
 
 @pytest.mark.parametrize("door,shut", [
     (lambda: M.ask("flash", "s", "p", fake_key="research_synth"), "raises"), (lambda: M.ask_batch("premise_bank", "s", "p", fake_key="premise_bank"), "raises"),

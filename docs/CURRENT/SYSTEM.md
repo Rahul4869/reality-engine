@@ -354,7 +354,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Slop_Scores | 10 | ts, episode_id, slop, still, motion, template_sim ... |  |
 | Data_Rules | 8 | ts, key, kind, text, videos, effect ... |  |
 | Expiry_Calendar | 4 | item, expires, renew, reminded |  |
-| Backups | 3 | ts, name, file |  |
+| Backups | 4 | ts, name, file, counts |  |
 | Pilots | 8 | ts, id, bench_id, premise, hook, yt_id ... |  |
 | Outlier_Lab | 4 | ts, video_id, title, status |  |
 | Bakeoff | 3 | ts, models, card |  |
@@ -1157,6 +1157,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
 | A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
 | Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
+| A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
