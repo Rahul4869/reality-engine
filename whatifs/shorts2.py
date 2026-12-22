@@ -457,6 +457,7 @@ def pick_topic(order=None, now=None, fmt=None):
         if fresh:
             order_ = sorted(order_, key=lambda b: 0 if str(_demand(b).get("video_id") or "") in fresh else 1)
             if order_ and str(_demand(order_[0]).get("video_id") or "") in fresh: log(f"Shorts: cold start - the topic answers a small channel's hit ({order_[0].get('bench_id')})")
+    else: order_ = FMT.fresh_scene(fmt, order_)                         # DESK B3+: form D - another scene than the last two Shorts', inside the bench's first five
     if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
     from whatifs import topicgate as TPG
     for b in TPG.sieve(order_, "short"):                                # JOB 30 E9 (D-TG): only a premise the topic gate passed is picked (JOB 34 Z7: until it is proven it holds nothing - every row, in the bench's order)
@@ -498,7 +499,7 @@ def hook_for(fmt, hist, ep=None, cold=False):
     import hashlib
     taken = {(str(h.get("format")), str(h.get("hook"))) for h in hist[:2]}
     can = FMT.short_hooks(fmt)                                                       # COMPANY C3 (audit S6): only the hooks this format's writer can follow - so the brain learns only from those
-    opts = [h for h in can if (fmt, h) not in taken] or list(can)
+    opts = FMT.free_openings(fmt, hist) or [h for h in can if (fmt, h) not in taken] or list(can)      # DESK B3+: form D - none the last two Shorts really opened with
     if cold:                                                                         # UPDATE 1 U5: in cold start the kind of opening changes from one Short of the format to the next
         last = next((str(h.get("hook")) for h in hist if str(h.get("format")) == fmt), None)
         opts = [h for h in opts if h != last] or [h for h in can if h != last] or opts
