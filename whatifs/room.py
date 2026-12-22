@@ -728,6 +728,8 @@ def fact_check(spine, script, episode):
         log(f"fact check unavailable ({scrub(e)[:120]}) - continuing without it", "WARN", episode); note_degraded("fact check was unavailable"); return script
     wrong = [x for x in issues if str(x.get("severity", "")).lower() == "wrong"]
     log(f"fact check: {len(issues)} note(s), {len(wrong)} judged wrong", episode=episode, public=f"fact check: {len(wrong)} claim(s) judged wrong (details kept private)")
+    from whatifs import factafter as FA
+    for x in wrong: FA.found(x.get("claim"), x.get("correction") or x.get("problem"), episode)      # the open rows, row 12: the same false claim in a public film of ours = one card
     if not wrong: return script
     errs = "\n".join(f'- {str(x.get("claim", ""))[:200]} -> {str(x.get("correction", ""))[:260]}' for x in wrong[:6])
     try:

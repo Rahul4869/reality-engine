@@ -250,6 +250,8 @@ def _claim(c, episode=None):
     w = re.match(r"[a-z]+", str((a or {}).get("right")).strip().lower()) if isinstance(a, dict) else None
     if not w or w.group() not in ("yes", "no"): return None
     if w.group() == "yes" and not str(a.get("source") or "").strip(): return False, "no source was named"
+    if w.group() == "no":
+        from whatifs import factafter as FA; FA.found(c["first20"], a.get("why") or a.get("source"), episode)      # the open rows, row 12: the same false claim in a public film of ours = one card
     return w.group() == "yes", str(a.get("why") or a.get("source") or "")[:120]
 
 def _score(c, run, episode=None):

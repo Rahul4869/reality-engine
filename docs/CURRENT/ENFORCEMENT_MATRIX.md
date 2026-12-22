@@ -540,3 +540,4 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | THE EAR'S NO TO A VOICE DOES SOMETHING (the open rows, row 10b, 23 Dec 2026): one new take in the next lasting voice before any picture, the better of the two goes on, never a hold | `fn:whatifs.shorts2._ear_voice` | code + tests |
 | EVERY PAYMENT SAYS WHO PAID (the open rows, row 10c, 23 Dec 2026): the last column of Cost_Log names the workflow and the command | `fn:whatifs.core.paid_by` | code + tests |
 | OUR OWN PUBLIC FILMS AND THE CHANNEL ARE LOOKED AT EVERY DAY (the open rows, row 11, 23 Dec 2026): a film changed = one card, a closed channel = nothing paid and an alarm without Google | `fn:whatifs.org.risk.daily_look` | code + tests |
+| A FACT FOUND WRONG AFTER PUBLISHING REACHES HIM (the open rows, row 12, 23 Dec 2026): a later film's fact check meets the claim of a public Short = one card, take it down or leave it; Rs 0 | `fn:whatifs.factafter.found` | code + tests |

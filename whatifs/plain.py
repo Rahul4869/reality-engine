@@ -40,6 +40,7 @@ TABLE = {
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "film_changed": (STOPS, "YouTube changed one of your films", "look at it in Studio", FREE, "the other films go on"),
+    "fact_wrong": (APPROVE, "A public Short says something wrong", "Take it down makes it private; Leave it keeps it public", FREE, "it stays public"),
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),

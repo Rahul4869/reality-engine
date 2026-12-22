@@ -691,16 +691,20 @@ def _open(row, choice):
             st.update("Decisions", "id", r["id"], {"numbers": json.dumps(dict(_js(r.get("numbers"), {}), opened=iso()))})
     return "the uploads are open"
 
+def his_own(vid, why="his own take-down", st=None, now=None):
+    """What he did himself to a film (deleted it, took it down) is written once, so no later look tells it to him as YouTube's act."""
+    from whatifs.org import strategy as STR
+    st = st or store(); now = now or now_utc(); row = _row({"id": "platform_flag"}, {"point": vid, "kind": "his_delete", "numbers": {"vid": vid}}, "judged", why, now)
+    row["id"] = STR._did("WATCH", "platform_flag", vid, "mine", now); row["briefed"] = iso(now); st.append("Decisions", [row])
+
 def _gone(row, choice):
     vid = _vid(choice); c = str(choice or "").upper()
     if c.startswith("RISK MINE"):
-        from whatifs.org import strategy as STR
         st = store(); now = now_utc()
         for r in _rows(st):                                                               # V4's finish C6: the danger he answered is no live danger
             if r["key"] == "platform_flag" and str(r.get("new")) == vid and r["state"] == "watch":
                 st.update("Decisions", "id", r["id"], {"state": "judged", "why": f"{r['why']} - you deleted it yourself; nothing was closed"[:500], "briefed": r.get("briefed") or iso(now)})
-        row = _row({"id": "platform_flag"}, {"point": vid, "kind": "his_delete", "numbers": {"vid": vid}}, "judged", "his own delete", now)
-        row["id"] = STR._did("WATCH", "platform_flag", vid, "mine", now); row["briefed"] = iso(now); st.append("Decisions", [row])
+        his_own(vid, "his own delete", st, now)
         return "noted: you deleted it - nothing was closed"
     if c.startswith("RISK CLOSE"): lock(vid, "gone", title=_title(vid)); return "the uploads are closed"
     return "recorded"
