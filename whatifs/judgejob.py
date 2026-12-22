@@ -26,7 +26,7 @@ def open_films():
     """The waiting Shorts a look can still settle: the judge of their form is ready, their stills answer is read, a paid try and a start are left."""
     from whatifs import publicdoor as DOOR, filmjudge as FJ
     form = {str(r.get("id") or ""): str(r.get("format") or "") for r in store().rows("Specials")}
-    return [fid for fid, kind, _p in DOOR.waiting() if kind == "short" and DOOR.judge_ready(form.get(fid, ""))[0] and DOOR.stills_answer(fid)[0] != "void"
+    return [fid for fid, kind, _p in DOOR.waiting() if kind == "short" and (DOOR.judge_ready(form.get(fid, ""))[0] or DOOR.first3(film_id=fid)) and DOOR.stills_answer(fid)[0] != "void"
             and len(DOOR._rows(fid, FJ.TRIED)) < FJ.LIVE_TRIES and _asked(fid)[0] < STARTS]
 
 
