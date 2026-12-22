@@ -2,8 +2,8 @@ MENDS BUILDER REPORT (22 Dec 2026) - branch desk/mends-22dec from desk/batch2-no
 PROOFS, version() before = after: film judge 6c6385c10ac3, stills look 08c469298573, topic gate fd6dc0647683 (CHECKED at the end). proving/ and shim/ untouched.
 MUST KNOW: point 9's look and second takes are now IN the price of a Short, so January's Shorts get fewer moving clips until ten of our own clips are measured (table below). No Short is lost by it.
 WHO CALLS WHAT (whatifs/ unless named; all CHECKED in the code) - cell and default
-1 Long videos: makeup.long_missed:276, long_slots:335, long_left_over:370 say 0 while no long can start <- turn:379 <- specials:592, shorts2:3062; long_slots <- manage:664. No new cell (LONG_SHUT_MONTH).
-2 The carry ends: makeup._takes:207 (only what the new month's own money pays; the rest written off once) <- turn:391, lost_late:61 <- short_terms <- shorts2.cadence:182. His words: governor.opening_tell:946. MAKEUP_ON TRUE.
+1 Long videos: makeup.long_missed:276, long_slots:335, long_left_over:370 say 0 while no long can start <- turn:379 <- short_terms:91 <- shorts2.cadence:182, and specials:592, shorts2:3062; long_slots <- manage:664. No new cell (LONG_SHUT_MONTH).
+2 The carry ends: makeup._takes:207 (only what the new month's own money pays; the rest written off once) <- turn:391 (called as in 1) and lost_late:61 <- publicdoor:492, shorts2:3068, specials:596; the count: _carry_m:200. His words: governor.opening_tell:946. MAKEUP_ON TRUE.
   MEASURED, 19 left from January, 1 Feb: cap 15,203 takes 12; 13,250 takes 8; 9,260 and 6,370 take 0.
 3 The look bar's Rs 13: priced only when a kit is filed: org/look.can_look:122 <- costguard:457. LOOK_BAR_ON TRUE, LOOK_REFS blank. tools/gen_docs.py now always runs offline (its page differed from the suite's by this line).
 4 Google's monthly cap: steward.google_capped / google_door / google_ready <- models._gemini:700, :709, sellers.buy:69, publicdoor.may_start:393 <- manage:538, shorts2.run:2378; publicdoor.sweep:511 (films wait). One card (kind google_cap).
@@ -23,7 +23,8 @@ WHERE THE PAPERS DISAGREE, and what I took: P1_MOTION "a pan never stands in the
   "Refused" vs "the best row goes when all are refused" (point 5): refused holds. R5's list vs the brief's words (point 8): the brief.
 FREE MOTION: origin/duet/job58-freemotion has no REPORT_JOB_58.md, so NOT joined. It meets here: it adds free= to the same LK.clip call (shorts2:1951); its clips then pass the same settle; both edits sit beside each other in make.
 TESTS: 9 new files tests/test_mends_22dec_*.py, 68 tests: 57 red on the starting commit, 11 are guards that were green there and stay so. Older figures moved by design, each marked MOVED BY MENDS.
-  The wider run of older files and the offline rehearsal are still under way at this commit; the next commit says how they ended. The whole suite was NOT run (it runs on GitHub when a pull request opens).
+  Also run: 66 older test files. Two tests in them are red, and are red on be5691f4 too (not mine, not touched): test_onepr_g test_s1_the_name_mark..., test_job3_short_formats test_a_made_short_of_format_b...
+  The offline rehearsal (WI_FAKE=1 WI_SMALL=1): GREEN. Plan guard GREEN, SYSTEM.md in step. The whole suite was NOT run (it runs on GitHub when a pull request opens).
 MONEY AND QUALITY FILES TOUCHED (say so at the merge): governor, costguard, org/finance, publicdoor, shorts2, looks, topicgate, models, steward, sellers, push, manage, core. No stop or check loosened.
 NOT CHECKED: his live Sheet; any real service; no film seen, no sound heard; how often the cheap look is right; the time 12 real clips take (no paid call; the make times its own clips and stops second takes 12 minutes before the job's end).
   A seller's REFUSED first take still loses that Short (it is owed). Only form D is looked at. Google's cap words come from developers' posts, not Google's page. Google's stop does not cover anim.gemini_image and tts_gemini.
