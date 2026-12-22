@@ -1,0 +1,13 @@
+{
+ "card_id": "voice-ice-23dec",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.darian.ice.take1",
+   "kind": "voice_el_v4",
+   "text": "You fall through ice. The sky turns solid. Cold rips your mouth open. You gasp, and gasp, and cannot stop. You pull. The edge snaps. The blood leaves your hands. Ten minutes. Your fingers open by themselves. But your wet sleeves freeze to the ice. They hold. So kick. You're out. Then the blood comes back. Stand up now, and you fall through ice.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  }
+ ]
+}
