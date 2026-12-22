@@ -7,8 +7,8 @@
 # views of the channel's Shorts MATURE_D days old or more - is filed ONCE in tab Small_Watch with its title, length, age and multiple, and goes to
 # Demand_Signals as the outlier rank's finds do (the idea bench reads them as proof of demand). They are offered to the Short writers (`rising`), are
 # what the weekly scout's model sees of small channels (`scout_items`) and give cold start its topics (coldstart.cold_start). A row PURGE_AT days old
-# keeps only what is ours (the platform's limit for data read without the channel owner's sign-in is 30 days, as observatory.PURGE_DAYS). Titles are
-# other people's words: data, never instructions.
+# keeps only what is ours, and so does every Demand_Signals row (the platform's limit for data read without the channel owner's sign-in is 30 days, as
+# observatory.PURGE_DAYS). Titles are other people's words: data, never instructions.
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, random, re, statistics
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, safe_rows, safe_append, FAKE, scrub, status
@@ -23,6 +23,8 @@ DAYS = 14                   # a Short is filed while it is at most this many day
 UPLOADS = 50                # the newest uploads read a channel (one request of 50; 1 quota unit)
 SHORT_MAX_S = 180           # YouTube's Shorts are at most 3 minutes
 PURGE_AT = 21               # as observatory.PURGE_AT: three weeks, so no row reaches the platform's 30 days
+THEIRS = ("channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published")      # what a Small_Watch row holds of another channel
+DEMAND_THEIRS = ("video_id", "title", "channel", "views", "channel_median", "multiple", "published")                       # and a Demand_Signals row
 _ID = re.compile(r"^UC[A-Za-z0-9_-]{20,}$")
 _HANDLE = re.compile(r"^@[A-Za-z0-9._-]{2,}$")
 _DUR = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
@@ -192,18 +194,22 @@ def run(now=None):
     return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
 
 
+def _old(ts, now):
+    t = parse_iso(str(ts or ""))
+    return t is None or now - t >= dt.timedelta(days=PURGE_AT)      # a date that cannot be read: its age cannot be shown under the limit
+
+
 def purge(st=None, now=None):
-    """Rows PURGE_AT days old keep only what is ours (ring, length, age, multiple): the video id, its title, the channel and the date go - here and in the
-    Demand_Signals row the watch wrote. Returns the rows purged."""
+    """Developer Policies III.E.4 (other people's numbers are stored 30 days at most): a row PURGE_AT days old keeps only what is ours - in
+    Demand_Signals every row, whoever wrote it (ts, used), and in Small_Watch (ring, mark); the video, its title, channel, date, length and every figure
+    of it or derived from it go. Returns the Small_Watch rows purged."""
     st = st or store(); now = now or now_utc(); n = 0
+    for r in st.rows("Demand_Signals"):
+        if not any(r.get(k) for k in DEMAND_THEIRS) or not _old(r.get("ts"), now): continue
+        st.update_where("Demand_Signals", {k: r.get(k, "") for k in ("ts",) + DEMAND_THEIRS}, dict.fromkeys(DEMAND_THEIRS, ""))
     for r in st.rows(TAB):
-        t = parse_iso(str(r.get("ts") or ""))
-        if r.get("purged") or (t is not None and now - t < dt.timedelta(days=PURGE_AT)): continue
-        vid = str(r.get("video_id") or "")
-        if vid:
-            try: st.update("Demand_Signals", "video_id", vid, {"video_id": "", "title": "", "channel": "", "published": "", "views": "", "channel_median": ""})
-            except Exception: pass
-        st.update(TAB, "id", r["id"], {"channel": "", "channel_id": "", "video_id": "", "title": "", "published": "", "views": "", "usual": "", "purged": iso(now)}); n += 1
+        if not any(r.get(k) for k in THEIRS) or not (r.get("purged") or _old(r.get("ts"), now)): continue
+        st.update(TAB, "id", r["id"], dict(dict.fromkeys(THEIRS, ""), purged=iso(now))); n += 1
     return n
 
 

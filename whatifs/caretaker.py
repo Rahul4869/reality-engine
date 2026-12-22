@@ -138,17 +138,34 @@ def _expiry_answer(row, choice):
     return f"noted: {item} is renewed"
 
 # ------------------------------------------------------------------ Weekly backup
+# Developer Policies III.E.4: other channels' numbers are stored 30 days at most, and a zip is kept BACKUP_KEEP weeks - so what holds them never goes
+# into one. These tabs are left out whole; of two more, _ours_only takes their part out. The Sheet itself is not touched here (smallwatch.purge does that).
+BACKUP_LEFT_OUT = ("Demand_Signals", "Small_Watch", "Obs_Pairs", "Outlier_Lab", "Trend_Brief", "Technique_Library", "Research_Brief")
+
+def _ours_only(tab, row):
+    """The row as a zip may hold it, None when none of it may: a bench premise keeps of its demand only the viewer's comment it answers (the video,
+    multiple, median and search score are others' figures); an agenda question about an outlier video (its id and title) is left out."""
+    if tab == "Research_Agenda" and str(row.get("source")) == "outlier": return None
+    if tab == "Premise_Bench" and str(row.get("demand_json") or "").strip():
+        try: cid = json.loads(row["demand_json"]).get("comment_id")
+        except (ValueError, AttributeError): cid = None
+        row = dict(row, demand_json=json.dumps({"comment_id": cid}) if cid else "")
+    return row
+
 def backup(now=None):
-    """All tabs as CSV in one zip, uploaded privately to Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
+    """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
+    Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
     if not S("SHEET_BACKUP_ON", bool): return ""
     now = now or now_utc(); name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
     if any(r.get("name") == name for r in st.rows("Backups")): return ""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for tab, cols in TABS.items():
-            if tab in ("WA_Chat",): continue                        # the private chat is not copied around
+            if tab in ("WA_Chat",) or tab in BACKUP_LEFT_OUT: continue      # the private chat is not copied around; others' figures neither
             s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(cols), extrasaction="ignore"); w.writeheader()
-            for r in st.rows(tab): w.writerow({k: r.get(k, "") for k in cols})
+            for r in st.rows(tab):
+                r = _ours_only(tab, r)
+                if r is not None: w.writerow({k: r.get(k, "") for k in cols})
             z.writestr(f"{tab}.csv", s.getvalue())
     path = os.path.join(os.environ.get("WI_WORK", "work"), name); os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     open(path, "wb").write(buf.getvalue())
