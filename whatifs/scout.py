@@ -24,12 +24,30 @@ def fal_catalog(category="image-to-video"):
         params["cursor"] = j["next_cursor"]
     return out
 
+def fal_key(): return {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
+
+def fal_each(ids, one):
+    """one(some ids) -> {id: entry}. ONE unknown id and fal answers 404 for the whole question (measured 22 Dec 2026): then each is asked alone and the
+    unknown ones are left out. Any other refusal raises - it says nothing about a model."""
+    def lost(e): return getattr(getattr(e, "response", None), "status_code", 0) == 404
+    try: return one(ids)
+    except Exception as e:
+        if not lost(e): raise
+    got = {}
+    for i in ids if len(ids) > 1 else ():
+        try: got.update(one([i]))
+        except Exception as x:
+            if not lost(x): raise
+    return got
+
+def fal_listed(ids, extra=(), get=None):
+    """{model id: its entry on fal's listing, None = fal does not know it}. A reply without the list raises: it says nothing about a model."""
+    ids = list(ids); got = fal_each(ids, lambda some: {m["endpoint_id"]: m for m in (get or _get)(f"{FAL}/models", [("endpoint_id", i) for i in some] + list(extra), fal_key())["models"]})
+    return {i: got.get(i) for i in ids}
+
 def fal_status(ids):
     if FAKE: return {i: "active" for i in ids}
-    h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
-    j = _get(f"{FAL}/models", [("endpoint_id", i) for i in ids], h)
-    got = {m["endpoint_id"]: (m.get("metadata") or {}).get("status", "active") for m in j.get("models", [])}
-    return {i: got.get(i, "missing") for i in ids}
+    return {i: str((m.get("metadata") or {}).get("status") or "active") if m else "missing" for i, m in fal_listed(ids).items()}
 
 def fal_licence(ids):
     """{model id: the licence word of fal's own listing ("commercial", "research", ...)} - free, no key needed. v12 V2d-b: read live, because a model
@@ -37,15 +55,12 @@ def fal_licence(ids):
     if FAKE:
         from whatifs import clips as CL
         return {i: str((CL.row(i) or {}).get("lic") or "") for i in ids}
-    h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
-    j = _get(f"{FAL}/models", [("endpoint_id", i) for i in ids], h)
-    return {m["endpoint_id"]: str(m.get("license_type") or (m.get("metadata") or {}).get("license_type") or "") for m in j.get("models", [])}
+    return {i: str(m.get("license_type") or (m.get("metadata") or {}).get("license_type") or "") for i, m in fal_listed(ids).items() if m}
 
 def fal_prices(ids):
     if not ids: return {}
     if FAKE: return {i: {"unit_price": 0.07, "unit": "second", "currency": "USD"} for i in ids}
-    h = {"Authorization": f"Key {env('FAL_KEY')}"}
-    return {p["endpoint_id"]: p for p in _get(f"{FAL}/models/pricing", [("endpoint_id", i) for i in ids[:50]], h).get("prices", [])}
+    return fal_each(list(ids)[:50], lambda some: {p["endpoint_id"]: p for p in _get(f"{FAL}/models/pricing", [("endpoint_id", i) for i in some], fal_key()).get("prices", [])})
 
 def fal_schema(endpoint_id):
     """The model's whole OpenAPI document from fal's listing (no key needed), or None when the listing has none. Offline: a document that says what

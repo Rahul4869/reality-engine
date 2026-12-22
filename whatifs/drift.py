@@ -3,11 +3,12 @@ from __future__ import annotations
 import atexit, collections, contextlib, datetime as dt, json, os, re, shutil, tempfile, time
 from whatifs.core import S, set_setting, now_utc, scrub, env, store, iso, log
 from whatifs import notify as NT, core
+from whatifs import toolwatch as TW
 
-# ---------------- the book (v12 DRIFT S1): one row for each of the 48 rows of the drift sweep (N/DRIFT_SWEEP.md, 27 Nov 2026)
+# ---------------- the book (v12 DRIFT S1): one row for each of the 48 rows of the drift sweep (N/DRIFT_SWEEP.md, 27 Nov 2026) and the five of the tools' list (E1, E2, M1, M2, D1: DUET/TOOLS_LIST.md, 22 Dec 2026)
 # probe = the name of a function in this module that looks (None until the section that types it); guard = the code that guards the row today
 # ("fn:" a function, "file:" a file; None = nothing does); when = "daily" | "weekly" | "call" | "preflight"; kind = the notify kind of its alarm
-# (None until the section that types the probe); watch = who will watch it: the section of DESIGN_DRIFT that types its watch ("S2" ... "step 26"),
+# (None until the section that types the probe); watch = who will watch it: the section of DESIGN_DRIFT that types its watch ("S2" ... "step 26"), "tools" (TOOLS 2, whatifs/toolwatch.py),
 # "guard" (it keeps the guard it has) or "none" (KNOWN AND UNWATCHED - at most UNWATCHED_MAX rows, the number may only shrink).
 WHEN = ("daily", "weekly", "call", "preflight")
 STATUSES = ("ok", "changed", "blind")
@@ -27,13 +28,13 @@ _B = (  # id, what, hosts, guard, when, watch
     ("V4", "The Gemini v1beta base for text, pictures and voice", ("generativelanguage.googleapis.com", "ai.google.dev"), "fn:whatifs.facts_watch.run", "weekly", "guard"),
     ("V5", "Gemini voice on the interactions endpoint and its reply shapes", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "step 26"),
     ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),
-    ("V7", "YouTube Analytics v2 metrics and Reporting v1", ("youtubeanalytics.googleapis.com", "youtubereporting.googleapis.com"), "fn:whatifs.facts_watch.run", "weekly", "none"),
+    ("V7", "YouTube Analytics v2 metrics and Reporting v1", ("youtubeanalytics.googleapis.com", "youtubereporting.googleapis.com"), "fn:whatifs.facts_watch.run", "weekly", "tools"),
     ("V8", "The Meta Graph version for Facebook and Instagram", ("graph.facebook.com", "rupload.facebook.com"), "fn:whatifs.publish.graph_version", "weekly", "S8"),
     ("V9", "The Meta Graph version for WhatsApp", ("graph.facebook.com",), "fn:whatifs.preflight.run", "weekly", "S8"),
     ("V10", "Google Sheets v4, the whole store", ("sheets.googleapis.com",), "fn:whatifs.core.SheetStore._req", "daily", "S8"),
-    ("V11", "Drive v3 and its download link form", ("www.googleapis.com", "drive.usercontent.google.com"), "fn:whatifs.preflight.run", "call", "none"),
-    ("V12", "Gmail v1 send", ("gmail.googleapis.com",), None, "call", "none"),
-    ("V13", "The GitHub REST version and the Actions versions", ("api.github.com",), None, "call", "none"),
+    ("V11", "Drive v3 and its download link form", ("www.googleapis.com", "drive.usercontent.google.com"), "fn:whatifs.preflight.run", "weekly", "tools"),
+    ("V12", "Gmail v1 send", ("gmail.googleapis.com",), None, "weekly", "tools"),
+    ("V13", "The GitHub REST version and the Actions versions", ("api.github.com",), None, "weekly", "tools"),
     ("V14", "The Cloudflare KV API v4 and the Worker limits", ("api.cloudflare.com", "developers.cloudflare.com"), "fn:whatifs.facts_watch.run", "weekly", "guard"),
     ("P1", "The Claude request body: effort, temperature, cache time, token limit, stop reasons", ("api.anthropic.com",), "fn:whatifs.models._claude", "call", "S6"),
     ("P2", "The Gemini request body: search tool, reply type, finish reason, picture fields", ("generativelanguage.googleapis.com",), "fn:whatifs.models._gemini", "call", "guard"),
@@ -54,29 +55,37 @@ _B = (  # id, what, hosts, guard, when, watch
     ("F3", "fal still and premium picture models and their prices", ("queue.fal.run",), "fn:whatifs.steward.next_candidate", "weekly", "guard"),
     ("F4", "The fal platform API: models, prices, schemas and the queue", ("api.fal.ai",), "fn:whatifs.scout.weekly", "weekly", "guard"),
     ("F5", "The typed list of retired models", (), "fn:whatifs.truth.hits", "weekly", "guard"),
-    ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
+    ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "tools"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
-    ("O3", "The dollar to rupee rate and the WhatsApp message prices", (), None, "weekly", "none"),
+    ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("api.frankfurter.dev", "open.er-api.com", "graph.facebook.com"), None, "weekly", "tools"),
     ("R1", "The GitHub runner image, ffmpeg, Python and torch", ("endoflife.date", "raw.githubusercontent.com"), "file:.github/workflows/checks.yml", "weekly", "guard"),
     ("R2", "The Python packages", (), "file:packages.lock", "weekly", "guard"),
+    ("E1", "The voice of your Shorts", ("fal.ai", "api.fal.ai", "queue.fal.run"), "fn:whatifs.eleven.prove_new", "daily", "tools"),
+    ("E2", "The bought music, effects and clip sounds", ("api.fal.ai", "queue.fal.run"), "fn:whatifs.shortab.music_bed", "weekly", "tools"),
+    ("M1", "The makers of the Shorts' pictures and clips, the stand-ins too", ("api.fal.ai", "queue.fal.run", "generativelanguage.googleapis.com"), "fn:whatifs.makers.look", "weekly", "tools"),
+    ("M2", "fal's money", ("api.fal.ai",), "fn:whatifs.governor.fal_allowed", "daily", "tools"),
+    ("D1", "What every run fetches before it starts: fonts, packages, the word-timing model", ("github.com", "download.pytorch.org", "pypi.org", "huggingface.co", "fonts.googleapis.com", "fonts.gstatic.com"), "file:.github/workflows/special.yml", "weekly", "tools"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),
 )
 PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool", "api_drift"),
           "V8": ("probe_graph", "api_drift"), "V9": ("probe_graph_wa", "api_drift"), "V10": ("probe_store", "api_drift"), "W1": ("probe_watch", "platform_change"), "T1": ("probe_voices", "voice_gone"),      # v12 DRIFT S8 steps 23 and 25
           "R1": (lambda: probe_machine(), "platform_change"), "R2": (lambda: probe_packages(), "platform_change"),      # SAFECHANGE 4 (22 Dec 2026)
-          "K2": ("probe_tokens", "expiry"), "K3": ("probe_page_key", "expiry")}                                          # v12 DRIFT S8 step 24      # v12 DRIFT S6: the rows whose probe is typed - id -> (probe, alarm kind)
-TIERS = {"K2": "now", "K3": "now", "V8": "week", "V9": "week", "T1": "now"}      # v12 DRIFT S8: a key no longer valid alarms at once; a moved Graph version is the week's card
-ALARM_DEFAULTS = {"T1": "the stand-in voice is used"}      # v12 DRIFT S9: what his silence does, for the rows whose alarm is a card with a default
+          "K2": ("probe_tokens", "expiry"), "K3": ("probe_page_key", "expiry"),
+          **{i: (f, "api_drift") for i, f in (("V7", TW.probe_yt_numbers), ("V11", TW.probe_drive), ("V12", TW.probe_gmail), ("V13", TW.probe_github), ("O1", TW.probe_trends), ("O3", TW.probe_rate), ("E2", TW.probe_sounds),
+             ("M1", TW.probe_makers), ("M2", TW.probe_fal_money), ("D1", TW.probe_downloads))}, "E1": (TW.probe_george, "voice_gone")}      # TOOLS 2 (22 Dec 2026): the looks of whatifs/toolwatch.py
+                                                   # v12 DRIFT S8 step 24      # v12 DRIFT S6: the rows whose probe is typed - id -> (probe, alarm kind)
+TIERS = {"K2": "now", "K3": "now", "V8": "week", "V9": "week", "T1": "now", "E1": "now", "M2": "now"}      # v12 DRIFT S8: a key no longer valid alarms at once; a moved Graph version is the week's card
+ALARM_DEFAULTS = {"T1": "the stand-in voice is used", "E1": "the Shorts wait; they never speak with another voice", "M2": "no Short is made until fal takes the key again"}      # v12 DRIFT S9: what his silence does, for the rows whose alarm is a card with a default
 WAIT = ("wait", "")      # a probe's answer when it must not look now (a release is near): `run` leaves the row's state as it was, so the next run looks again
 BOOK = tuple({"id": i, "what": w, "hosts": h, "probe": PROBES.get(i, (None, None))[0], "guard": g, "when": n, "kind": PROBES.get(i, (None, None))[1], "watch": a} for i, w, h, g, n, a in _B)
-UNWATCHED_MAX = 6          # ratchet: V7, V11, V12, V13, O1, O3 (review change 15; R1 and R2 have their looks since SAFECHANGE 4) - lower it with every row that gets a watch, never raise it
+UNWATCHED_MAX = 0          # ratchet (was 8, review change 15): R1 and R2 have their looks since SAFECHANGE 4; V7, V11, V12, V13, O1, O3 since TOOLS 2 (both 22 Dec 2026) - never raise it
 
 # hosts in the code that are words in notes, test data or links shown to him - never called (counted from the 48 hosts of 27 Nov 2026); + blog.youtube, re-counted on the U3 union 1 Dec 2026 (RUL-U3A): B6b's council.py POLICY_PAGES names it as a class of YouTube's own pages - never called
 NOT_A_DEPENDENCY = ("...", "...workers.dev", "arxiv.org", "blog.youtube", "drive.google.com", "example.com", "example.invalid",
-                    "feeds.simonwillison.net", "github.com", "images.nasa.gov", "json-schema.org", "kurzgesagt.org", "made-up-study.invalid",
+                    "feeds.simonwillison.net", "images.nasa.gov", "json-schema.org", "kurzgesagt.org", "made-up-study.invalid",
                     "ppc.land", "studio.youtube.com", "www.creator-retention-notes.com", "www.pexels.com", "www.youtube.com",
                     "x.y", "youtu.be", "ytgrowth.io")
-NOT_A_DEPENDENCY_MAX = 21          # ratchet: the list may only shrink (21 on DRIFT's tree + blog.youtube of B6b, re-counted on the union - RUL-U3A; - aistudio.google.com, Google's price page since 7 Dec 2026: row G3a)
+NOT_A_DEPENDENCY_MAX = 20          # ratchet: the list may only shrink (- github.com, 22 Dec 2026: the fonts come from it, row D1; 21 on DRIFT's tree + blog.youtube of B6b, re-counted on the union - RUL-U3A; - aistudio.google.com, Google's price page since 7 Dec 2026: row G3a)
 _HOST = re.compile(r"https?://([A-Za-z0-9.-]+)")
 
 def hosts(root=None):
