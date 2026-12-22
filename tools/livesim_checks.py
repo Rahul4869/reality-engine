@@ -81,6 +81,18 @@ def longest(public, start, end):
     x = [start] + sorted(t for t in public if t > start) + [end]
     return max(b - a for a, b in zip(x, x[1:])) / 86400
 
+def waits(life):
+    """Row 19 (23 Dec 2026): what still waits for him when the life ends and will never end by itself: the open cards that ask him and carry no last day, and the Shorts that stand unfinished for more than 15 days."""
+    from tools import livesim as L
+    from whatifs import notify as NT
+    cards, shorts = collections.OrderedDict(), collections.Counter()
+    for r in life.world.rows("Owner_Actions"):
+        if r.get("status") == "OPEN" and not str(r.get("expires_at") or "").strip() and NT.KINDS.get(r.get("kind"), (NT.CARD,))[0] != NT.INFORM: cards.setdefault(r["kind"], []).append(str(r.get("created"))[:10])
+    for r in life.world.rows("Specials"):
+        st = str(r.get("status") or "")
+        if r.get("kind") == "short" and st.startswith(("AWAITING", "MAKING", "QUEUED", "VOICE", "UPLOAD", "WAIT", "PENDING", "FILE_HELD")) and life.end - L.t_of(r.get("ts")) > 15 * 86400: shorts[st.split(" ")[0]] += 1
+    return [f"{k}: {len(v)} card{'s' * (len(v) > 1)} without an end, the oldest from {min(v)}" for k, v in cards.items()] + [f"Shorts '{k}': {n} for more than 15 days" for k, n in shorts.items()]
+
 
 def table(life):
     """The life in at most 80 lines: the months first, then a line a day (a row whose name begins with ! has a break that began that day)."""
@@ -90,6 +102,7 @@ def table(life):
     out = [f"# LIVESIM life {life.name}: {life.special['said']}; money {life.money} his Rs 20,000 tap; {life.days} days from 26 Dec 2026; code {life.code}",
            f"Runs: {sum(life.jobs_run.values()) - life.jobs_run['observer/observer']}. Longest time without a public Short: {longest([t for t, _f in life.seen.get('public', [])], L.RESUME, life.end):.1f} days. Films the judge saw: {len([k for k in life.world.looks if k])}. A day's 'why' is the pipeline's own status word."]
     for mk, m in life.seen.get("months", {}).items(): out.append(f"- {mk}: planned {m.get('planned')}, made {m['made']}, held {m['held']}, failed {m['failed']}, public {m['public']}; Rs {m.get('spent')} booked (Rs {m.get('billed')} billed by the services) of a cap of Rs {m.get('cap'):.0f}")
+    if "taps" in life.special: out.append(f"- Public films in the whole life: {len(life.seen.get('public', []))}. Waits for him and never ends by itself: {'; '.join(waits(life)) or 'nothing'}.")
     out += ["| day | made | held | public | Rs | Rs in the month | messages | red jobs | new breaks | why held / the trouble |", "|---|---|---|---|---|---|---|---|---|---|"]
     for x in life.lines: out.append(f"| {'!' if new[x['day']] else ''}{x['day']} | {x['made']} | {x['held']} | {x['public']} | {x['rs']} | {x['month']} | {x['msg']} | {x['red']} | {new[x['day']]} | {'; '.join([x['why']] * bool(x['why']) + T_[x['day']])} |")
     return "\n".join(out).encode("ascii", "replace").decode() + "\n"
