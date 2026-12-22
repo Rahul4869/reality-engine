@@ -26,6 +26,11 @@ def desk(world, monkeypatch):
     return world
 
 
+def _at55():
+    """His cell typed at Rs 55: what a bound that a proof does not fit does."""
+    core.set_setting("STILLS_PROOF_MOST_INR", "55"); core.set_setting("STILLSCAP100_DONE", "stamped")
+
+
 def _public(n):
     """n Shorts of ours seen public on YouTube."""
     core.store().append("Release_Sheet", [{"id": f"SHP{i}", "platform": "youtube", "native_id": f"v{i}", "sent": "{}", "ts": "2026-12-20T10:00:00Z"} for i in range(n)])
@@ -102,7 +107,8 @@ def test_at_most_one_upgrade_proof_a_month_over_both_judges(desk, monkeypatch):
 
 
 def test_a_proof_that_cannot_fit_its_bound_is_never_started_and_its_test_never_paid(desk, monkeypatch):
-    """The stills proof at $1.50 / $7.50 needs about Rs 96; its bound is Rs 55. No cap is raised: the look stays on its model, and nothing is spent."""
+    """The stills proof at $1.50 / $7.50 needs about Rs 96; at a bound of Rs 55 (his own figure here; the default is 100 since 22 Dec, tests/test_stillsbound_22dec.py): the look stays on its model, and nothing is spent."""
+    _at55()
     _public(5); ran = _tested_and_waiting(desk, monkeypatch); desk.tick()
     assert not [x for x in ran if x[0] == "gem_flash"] and _models_tab()["gem_flash"] == FLASH and not [s for s in desk.sent if s[1]["mode"] == "stills"]
     monkeypatch.setattr(FJ, "_ours", lambda st: [(f"SHO{i}", f"d{i}", "", "[]") for i in range(4)])      # four films of ours, as the last run had
@@ -161,6 +167,7 @@ def test_a_run_that_never_wrote_its_row_counts_as_failed_and_one_that_refused_to
 
 
 def test_a_stills_model_that_is_gone_with_no_other_the_bound_can_prove_is_told_once(desk, monkeypatch):
+    _at55()
     _gone(desk, monkeypatch, [PRO, HELIUM], dead=(FLASH,), role="gem_flash"); assert _models_tab()["gem_flash"] == HELIUM
     for _ in range(3): desk.tick(); desk.day += D
     c = _cards("model_dead"); assert desk.sent == [] and len(c) == 1 and "Rs 55" in c[0]["text"], c
@@ -168,6 +175,7 @@ def test_a_stills_model_that_is_gone_with_no_other_the_bound_can_prove_is_told_o
 
 
 def test_a_dear_first_choice_gives_way_to_one_the_bound_can_prove(desk, monkeypatch):
+    _at55()
     _gone(desk, monkeypatch, [PRO, HELIUM], dead=(FLASH,), role="gem_flash"); assert _models_tab()["gem_flash"] == HELIUM
     monkeypatch.setattr(DR, "_answers", lambda r, mid: (True, "")); from tests.test_short_fixes import _live
     _live(monkeypatch, [PRO, HELIUM, LITHIUM], claude=desk.base, said=desk.paid); desk.tick()

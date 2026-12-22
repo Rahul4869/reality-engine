@@ -177,6 +177,7 @@ def tick(now=None):
     from whatifs import drift as DR, manage as MG, models as M
     now = now or now_utc()
     if not on() or MG.paused(): return ""
+    from whatifs import stillsproof as SPF; SPF.bounds_up(store())             # desk 22 Dec: its bound is read below, before the run that used to move it
     for role in DR.PROOFS:                                                    # a look met 'not found' (models._gemini): asked once more, then replaced on the road every other call takes
         mid = (DR._tstate().get(role) or {}).get("suspect")
         if mid:
