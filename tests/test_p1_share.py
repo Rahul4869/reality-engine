@@ -32,6 +32,7 @@ class Month:
 @pytest.fixture
 def month(setting, monkeypatch):
     _his(setting, monkeypatch); setting("PAUSED", "FALSE"); setting("PUSH_UNTIL", "2027-01-31")
+    setting("CREDIT_AHEAD_ON", "FALSE")      # MENDS 22 Dec 2026 point 6 ships it TRUE: these tests are the share's own arithmetic without the Claude line (its own tests: tests/test_mends_22dec_credit.py)
     monkeypatch.setattr(PD, "JUDGED_KINDS", ("short",), raising=False); monkeypatch.setattr(PD, "LEGACY", False)
     return Month(setting, monkeypatch)
 
