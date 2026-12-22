@@ -155,8 +155,9 @@ def _ans(**k):
         else: a[x] = v
     return a
 
-def test_k11_code_decides_pass_each_way_to_fail_and_could_not_look():
+def test_k11_code_decides_pass_each_way_to_fail_and_could_not_look(setting):
     from whatifs import stranger as STRG
+    setting("SHORT_WATCH_HOLDS", "TRUE")                                                         # 23 Dec 2026: the score holds only once an exam has proven it (tests/test_ow3_watch.py); its bar is judged here
     st, why, line = STRG.verdict(_ans(), _PREM, _TITLE)
     assert (st, why) == ("pass", "") and line == 'A stranger who saw only the film: "A video about the Moon leaving Earth tonight and what the tides do next." - understood at 2 s, would watch again 7/10. The voice fitted.', line      # the join (V6): his line says whether the voice fitted
     for odd, said in ((dict(about="A cat plays the piano in a kitchen."), "it did not say what it is about"),
@@ -175,7 +176,7 @@ def test_k11_code_decides_pass_each_way_to_fail_and_could_not_look():
 def test_k11_the_row_of_every_short_format_and_what_his_card_says(monkeypatch, setting):
     from whatifs import stranger as STRG
     assert ("short_stranger", "short_file") in [(f[0], f[1]) for f in CON.FEATURES] and ("film_stranger", "final") in [(f[0], f[1]) for f in CON.FEATURES]
-    pas = {"status": "pass", "line": STRG.verdict(_ans(), _PREM, _TITLE)[2]}; fai = dict(zip(("status", "why", "line"), STRG.verdict(_ans(watch=3), _PREM, _TITLE)))
+    pas = {"status": "pass", "line": STRG.verdict(_ans(), _PREM, _TITLE)[2]}; fai = dict(zip(("status", "why", "line"), STRG.verdict(_ans(understood_at_s=9, watch=3), _PREM, _TITLE)))
     assert CON._stranger({"stranger": pas}) == (CON.PASS, pas["line"]) and CON._stranger({"stranger": fai}) == (CON.FAIL, fai["line"])
     for r in ({"status": "unread", "why": "the stranger's answer could not be read"}, None):
         st, ev = CON._stranger({"stranger": r} if r else {}); assert st == CON.NA and ev.startswith("could not look: ") and getattr(CON._stranger({}), "part", True) is True     # part of the run: it keeps the Short

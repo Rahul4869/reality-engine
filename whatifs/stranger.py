@@ -74,7 +74,8 @@ def verdict(ans, premise, title, kind="short"):
     opening of a long video's voice take alone, the long video's bars). His line ends with whether the voice fitted (V6). PASS only when
     the sentence names the subject and the event of the premise (two content words of the premise or the title; one when the premise holds only
     one), the topic was understood by SHORT_GET_IT_BY_S (a long video: LONG_GET_IT_BY_S), at most SHORT_MISMATCH_MAX scenes do not match (a
-    finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown."""
+    finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown - and so is a finished
+    Short's watch score itself while SHORT_WATCH_HOLDS is FALSE (open rows, row 3, 23 Dec 2026: no exam has proven it, so it holds no paid film)."""
     if not isinstance(ans, dict) or not str(ans.get("about") or "").strip(): return "unread", "the stranger's answer could not be read", ""
     try:
         at = None if ans.get("understood_at_s") in (None, "") else float(ans["understood_at_s"]); k = float(ans.get("watch"))
@@ -96,7 +97,7 @@ def verdict(ans, premise, title, kind="short"):
     if kind == "short" and (len(dd) >= 2 or dd == [1]):                                                                      # holds a long video - two scenes, or the first, with a visible defect
         p.append("the first scene shows a deformed face or hand or garbled text" if dd == [1] else f"{len(dd)} scenes show a deformed face or hand or garbled text")
     if str(v.get("clear") or "").strip().lower() != "yes": p.append("the voice is not clear")
-    if k < wmin - 1e-6: p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
+    if k < wmin - 1e-6 and (kind != "short" or S("SHORT_WATCH_HOLDS", bool)): p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
     who = (("heard only the opening" if long else "heard only the voice") if ear else ("saw only the opening" if long else "saw only the film"))
     head = (f'A stranger who {who}: "{about}" - ' + (f"understood at {at:g} s" if at is not None else "never understood")
             + f", would {'keep listening' if ear else 'keep watching' if long else 'watch again'} {k:g}/10.")
