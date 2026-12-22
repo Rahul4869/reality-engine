@@ -96,6 +96,27 @@ def main_failed(why, key=""):
                 + (f"<p>To have it mended, give this page to a coding assistant: <a href='{page}'>{page}</a></p>" if page else ""), dedupe_key=key)
     except Exception as e: print("he was not told:", str(e)[:120])
 
+def main_moved(how, sha):
+    """The read of 22 Dec (R2): code reached main while a build was at work, and no person's Merge put it there (`how` "moved"), or GitHub did not say who
+    did ("unread"). An ALARM of his, never a quiet line; claude-build.yml's job `report` runs this from the code main had BEFORE the builder. Never raises."""
+    try:
+        from whatifs import notify as NT
+        page = f"https://github.com/{os.environ.get('GH_REPO', '')}/commit/{sha}"
+        what = ("The pipeline's code was changed without your Merge: the change reached main while a repair or a build was being made, and GitHub names no person who put it there. " if how == "moved" else
+                "The pipeline's code changed while a repair or a build was being made, and GitHub did not say who changed it. If you tapped Merge in that time, nothing is wrong. If you did not, act on it. ")
+        NT.send("pipeline_stop", what + f"The next run uses it; nothing was taken back by itself. Tap Pause, then give this page to a coding assistant, to keep the change or take it back: {page}",
+                tier="now", urgent=True, dedupe_key=f"pipeline_stop|main|{sha}")
+    except Exception as e: print("he was not told:", str(e)[:120])
+
+def _paused():
+    """The read of 22 Dec (R1): why no repair is bought now, or "" when he has it running. Read fresh from his Sheet; a pause that cannot be read counts as paused."""
+    try:
+        from whatifs import core, manage
+        if not (core.FAKE or core.env("SHEET_ID")): raise RuntimeError("no Sheet to read")
+        core.settings(refresh=True)
+        return "the pipeline is paused, so no repair is paid for now; if the fault is still there after your Resume, it is repaired then" if manage.paused() else ""
+    except Exception as e: print("the pause was not read:", str(e)[:120]); return "it could not be read whether the pipeline is paused, so no repair is paid for now"
+
 def _red_before():
     """desk I1: was the run of the same job before this one red too? Unread = no."""
     try:
@@ -124,6 +145,8 @@ def main():
     rel = os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
+    held = _paused()          # REPAIR_PROOF's one exception (the drill's own marked fault) belongs in this line
+    if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
     src = open(rel).read()
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
@@ -200,5 +223,6 @@ def _tell_owner(rel, why, url=""):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--failed"]: main_failed(" ".join(sys.argv[2:]) or "the repair stopped"); sys.exit(0)
+    if sys.argv[1:2] == ["--main-moved"]: main_moved(*sys.argv[2:4]); sys.exit(0)
     sys.exit(main())
 

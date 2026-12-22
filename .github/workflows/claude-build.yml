@@ -60,6 +60,7 @@ jobs:
     outputs:
       outcome: ${{ steps.builder.outcome }}
       t0: ${{ steps.clock.outputs.t0 }}
+      main0: ${{ steps.clock.outputs.main0 }}      # where main stood before the builder started (job report looks whether it moved)
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -77,6 +78,7 @@ jobs:
         run: |
           echo "BUILD_T0=$(date +%s)" >> "$GITHUB_ENV"
           echo "t0=$(date +%s)" >> "$GITHUB_OUTPUT"
+          MAIN0=$(git ls-remote origin refs/heads/main | cut -f1); [ -n "$MAIN0" ]; echo "main0=$MAIN0" >> "$GITHUB_OUTPUT"      # unread = the job stops here, before anything is paid
           M=${BUILD_MAX_MINUTES:-90}; echo "builder_minutes=$(( M > 4 ? M - 3 : 1 ))" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
         with:
@@ -114,7 +116,11 @@ jobs:
             (`git push -u origin HEAD`). Then open the pull request with
             `gh pr create --title "[${{ inputs.kind }}] <one line>" --body "<what changed, cost, risk, how to undo>"` and stop. Do not merge.
           # desk I1: with a bot named the action leaves its auto mode, and a tool no rule allows is denied (nobody is there to say yes) - so the tools are named
-          claude_args: "--allowedTools Bash,Edit,Write,Read,Glob,Grep --max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}"
+          # The read of 22 Dec (R2): a merge, GitHub's raw API and a push that names main are refused (a deny rule beats an allow rule; code.claude.com/docs/en/permissions). It stops a slip, not
+          # every form: `git -C . push`, `sh -c "..."`, curl, or a bare `git push` from a local main are not seen by such a rule - job report looks at main itself afterwards
+          claude_args: |
+            --allowedTools Bash,Edit,Write,Read,Glob,Grep --max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}
+            --disallowedTools "Bash(gh pr merge *)" "Bash(gh api *)" "Bash(git push *main*)" "Bash(git push *--all*)" "Bash(git push *--mirror*)"
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
@@ -138,8 +144,33 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Did code reach main during the build without his Merge? (the read of 22 Dec, R2 - only GitHub is asked; nothing of main runs before this answer)
+        id: fence
+        env:
+          MAIN0: ${{ needs.build.outputs.main0 }}
+        run: |
+          NOW=$(git rev-parse HEAD); if [ -z "$MAIN0" ] || [ "$NOW" = "$MAIN0" ]; then exit 0; fi
+          for n in 1 2 3; do      # who moved main since the build began, newest first; the list must reach the commit main stands on now
+            WHO=$(gh api "repos/$GH_REPO/activity?ref=refs/heads/main&per_page=100" --jq ".[] | select((.timestamp | fromdateiso8601) >= $BUILD_T0) | [.actor.login // \"unread\", .before, .after] | @tsv") || WHO=""
+            case "$WHO" in *"$NOW"*) break ;; esac; WHO=""; sleep 10
+          done
+          if [ -z "$WHO" ]; then echo "why=unread" >> "$GITHUB_OUTPUT"; echo "at=$NOW" >> "$GITHUB_OUTPUT"; exit 0; fi
+          while IFS=$'\t' read -r BY FROM TO; do
+            case "$BY" in *"[bot]"|unread) ;; *) continue ;; esac      # a person moved it; the builder's own token is always github-actions[bot]
+            FILES=$(gh api "repos/$GH_REPO/compare/$FROM...$TO" --jq '[.files[].filename] | join(" ")') || FILES="unread"
+            if [ "$FILES" = ".keepalive" ]; then continue; fi          # Keep Alive's own commit, the 1st and the 15th
+            echo "why=moved" >> "$GITHUB_OUTPUT"; echo "at=$TO" >> "$GITHUB_OUTPUT"; break
+          done <<< "$WHO"
+      - name: The code main had before the builder (the alarm never runs the code it warns of)
+        if: steps.fence.outputs.why != ''
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.build.outputs.main0 }}
+          persist-credentials: false
       - name: Start Checks on the branch and tell the owner
         env:
+          MOVED: ${{ steps.fence.outputs.why }}
+          MOVED_AT: ${{ steps.fence.outputs.at }}
           GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -157,6 +188,7 @@ jobs:
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: |
+          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
