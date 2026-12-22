@@ -35,7 +35,7 @@ def test_a_short_does_not_start_on_a_google_balance_that_cannot_judge_it(world, 
     got, new = start(world)
     assert got != "started" and got["skipped"] == "google_balance" and new == 0, got                  # no row, no paid call
     c = cards(); assert len(c) == 1 and c[0]["dedupe_key"] == "recharge|google" and c[0]["tier"] == "now", c
-    assert "No Short is started" in c[0]["text"] and "https://aistudio.google.com/usage" in c[0]["text"] and "I have recharged" in c[0]["text"], c[0]["text"]
+    assert "no new Short is started" in c[0]["text"] and "https://aistudio.google.com/usage" in c[0]["text"] and "I have recharged" in c[0]["text"], c[0]["text"]
     assert start(world)[0]["skipped"] == "google_balance" and len(cards()) == 1                        # asked again: the same card
 
 
@@ -107,3 +107,12 @@ def test_the_switch_off_is_the_old_road(world, setting):
 def test_no_card_says_that_a_stand_in_voice_speaks_when_nothing_is_made():
     from whatifs import steward as STW
     assert "stand-in voice" not in STW._EFFECT["google"] and "Short" in STW._EFFECT["google"]
+
+
+@pytest.mark.parametrize("cell", ["0", "20"])
+def test_its_mail_says_that_it_needs_him(world, setting, cell):
+    """The first test life (22 Dec 2026) sent this card as "No action needed: No Short is started ...": only he can act on it, so its subject says so."""
+    from whatifs import publish as PUB
+    core.store().append("Cost_Log", [{"ts": core.iso(), "provider": "google", "item": "x", "role": "", "inr": 19.5 * 117}]); core.refresh_spend(); setting("GEMINI_FUNDED_USD", cell)
+    words = DOOR.google_short("D"); assert words and PUB.mail_state(words[:90], words) == "ask", words[:120]
+    assert "no new Short is started" in words[:60]                                                       # the first line his phone shows says what stopped

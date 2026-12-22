@@ -383,10 +383,10 @@ def _judge_version():
 
 GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)
 GOOGLE_WHY = "Google's balance"
-GOOGLE_LINE = ("No Short is started: the pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
                "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
-GOOGLE_UNTOLD = ("No Short is started: how much is loaded on Google is not told yet, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_UNTOLD = ("Google's balance needs you: no new Short is started. How much is loaded on Google is not told yet, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
                  "without them it could never go out). Nothing is paid for meanwhile. Open Google's page: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                  "balance that page shows now, in US dollars. It is right without a recharge too.")
 
@@ -440,8 +440,8 @@ def may_start(kind, now=None, form=None):
                 except Exception: pass
         words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
         if words:
-            log(f"short: not started - {words.split(': ', 1)[1].split(' (its')[0]}", "WARN")
-            try: NT.send("recharge", words, tier="now", default="no Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
+            log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN")
+            try: NT.send("recharge", words, tier="now", default="no new Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
             except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
             return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"
         return True, why
