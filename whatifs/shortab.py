@@ -299,6 +299,8 @@ def plan(sc, tl, fmt):
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(b)} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure)
         if dress and base["figure"]: base["clothes"] = dress
+        doing = LK.move_of(b) if fmt == "D" and nth < 2 else ""      # CLIP WORDS (22 Dec 2026): what moves in this picture, for its clip ("move" on a shot is the still's camera) - the second picture shows the scene closer; one detail of it, or it from far away, may not hold what moves
+        if doing and (not b.get("slate") or LK.shows_move(doing, base["picture"])): base["doing"] = doing      # ... and a slate's first picture is fixed: a move of something it does not hold is left out
         if i in paid: n = kind_s or CL.buy(e - a)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, (e - a) / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[stills % len(SEAT.STILL_MOVES)], buy=0, slow=1.0)); stills += 1
     if shots:

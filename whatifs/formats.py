@@ -455,7 +455,10 @@ SHORT_SCENES_D = ("PICTURES. One picture a SCENE: what the screen shows while th
                   "shows it plainly), never the same picture twice. The viewer is SHOWN: 'you' on the screen is ONE man, the same man in every scene he is in. Write "
                   "him as 'the man' and say what he does and where he stands; never describe his face, his hair or his clothes (the pictures take them from his "
                   "own sheet), and never put a second person beside him. A scene whose picture has NO person in it - the thing itself, close and bright, a cutaway "
-                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
+                  "or its inside - carries \"figure\": false; at least one scene in four is such a picture. No text or logo in a picture, no courtroom.\n"
+                  "MOVE. Each picture becomes a moving clip while the camera holds still. Give every scene a \"move\": who or what in ITS picture does what, one "
+                  "clause of at most 12 words, ONE physical motion that is seen within half a second (the updraft jerks the man upward; water creeps over his "
+                  "eye) - never a camera move, never a second action.")      # STAGE 1 D1: the PICTURES paragraph of a form that shows its figure (D)
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
@@ -910,7 +913,7 @@ def slate_text(fixed):
     out = ["\nFIXED BY THE CODE (the launch slate: judged before this Short; keep these WORD FOR WORD, the code puts them back where yours differ):"]
     if f.get("title"): out.append(f'- the title: "{f["title"]}"')
     if f.get("first_sentence"): out.append(f'- scene 1\'s sentence, the whole of it: "{f["first_sentence"]}" (a later rewrite may only shorten it, never change what happens)')
-    if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}"')
+    if f.get("first_picture"): out.append(f'- scene 1\'s picture: "{f["first_picture"]}" - its "move" is of something THAT picture shows')
     if f.get("count_from") and f.get("count_to"): out.append(f'- the count runs from "{f["count_from"]}" (the label of the first counted scene) to "{f["count_to"]}" (the label of the last scene)')
     if f.get("clothes"): out.append(f"- his clothes in EVERY scene of this Short: {f['clothes']}, never his usual ones (the code puts them into every picture of him; you write him as 'the man')")
     if f.get("facts"): out.append(f"- FACTS AND LIMITS (checked beforehand; keep inside them, say nothing stronger, and what is called our own sum or one person's account is never told as proven): {f['facts']}")
@@ -948,6 +951,7 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
         if SHORTS[key].get("figure"):                                       # STAGE 1 D1: a counted what-if - no verdict stamp, and which scenes show no person
             # JOB 56 (22 Dec 2026): its title is the plain what-if question - the JSON line keeps "the plain question" and "the thing the title asks about"
             j = (j.replace(', "verdict": "two words"', "").replace('"label": "the scene\'s label (none on the first scene)"', '"label": "the scene\'s label (none on the first scene)", "figure": "false ONLY where the picture has no person in it", "surprise": "1 on the first surprise\'s scene, 2 on the second\'s; on no other scene", "stake": "the stake\'s id, on the FIRST scene only"')
+                 .replace('"picture": "what the scene shows"', '"picture": "what the scene shows", "move": "who or what in that picture does what: one motion"')
                  .replace('"IF THIS ..., at most', '"the thing and what it does, at most'))      # DESK B3+: the top line is no longer one fixed frame
         return house.split("\nPICTURES.")[0] + "\n" + (SHORT_SCENES_D if SHORTS[key].get("figure") else SHORT_SCENES) + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)

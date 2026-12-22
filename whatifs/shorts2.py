@@ -1057,6 +1057,7 @@ def _carried(old, fx):
     if not isinstance(fx, dict): return fx
     out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
     if FMT.slate_mark(old): out = _slate_kept(old, out)
+    out = _moves_kept(old, out)
     if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
     return out
 
@@ -1069,14 +1070,22 @@ def _slate_shorter(was, line):
     def say(t): t = str(t or "").lower(); return _content(t.replace("n't", "")) - {"can", "could", "would", "will", "may", "does", "did"}, sorted(_TURNS.findall(t))
     return 0 < len(str(line or "").split()) < len(str(was or "").split()) and say(line) == say(was)
 
+def _moves_kept(old, out):
+    """CLIP WORDS (22 Dec 2026): a rewrite that leaves out a beat's "move" keeps the one its picture had - by the picture, never by the scene's number:
+    a move belongs to its picture, and a picture written anew without one has none."""
+    pic = lambda b: " ".join(str(b.get("picture") or "").split()); beats = out.get("beats")
+    had = {pic(b): b["move"] for b in old.get("beats") or [] if isinstance(b, dict) and b.get("move")}
+    if not had or not isinstance(beats, list): return out
+    return dict(out, beats=[dict(b, move=had[pic(b)]) if isinstance(b, dict) and not b.get("move") and pic(b) in had else b for b in beats])
+
 def _slate_kept(old, out):
     """The desk, 22 Dec: a slate Short's judged words outlive EVERY rewrite (the free mend, the gate mend and the ear rewrite come after _pin_slate): its
-    title, its first picture, the mark and the clothes are the old script's again; its first sentence too, unless the new one only SHORTENS it
+    title, its first picture (with its move), the mark and the clothes are the old script's again; its first sentence too, unless the new one only SHORTENS it
     (_slate_shorter: the voice may ask for that, as the brief says). The rest of the rewrite is the writer's. Returns the script."""
     b0, new = old["beats"][0], out.get("beats")
     if not isinstance(new, list) or not new or not isinstance(new[0], dict): return out
     was, line = str(b0.get("line") or ""), str(new[0].get("line") or "").strip()
-    first = dict(new[0], **{k: b0[k] for k in SLATE_MARK + ("picture",) if k in b0}, line=line if _slate_shorter(was, line) else was)
+    first = dict(new[0], **{k: b0[k] for k in SLATE_MARK + ("picture", "move") if k in b0}, line=line if _slate_shorter(was, line) else was)
     return dict(out, title=old.get("title"), beats=[first] + new[1:])
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
@@ -1649,7 +1658,7 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
             bought += 1
             with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, new, ep)
             if isinstance(r, dict) and r.get("ok"):
-                eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"; s["picture"] = new      # BATCH 2: the shot says what it shows - its clip and the look over all pictures are asked with these words, never the faulty ones
+                eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"; s["picture"] = new; s.pop("doing", None)      # CLIP WORDS: the scene's move was written for the picture that is gone | BATCH 2: the shot says what it shows - its clip and the look over all pictures are asked with these words, never the faulty ones
                 log(f"Short {ep}: picture {s['i'] + 1} written anew as an easier picture of the same words, and it passed the eye", "INFO", ep)
                 return {"ok": True, "bought": bought, "road": "anew"}
             log(f"Short {ep}: picture {s['i'] + 1} written anew did not pass the eye (" + (r["why"] if isinstance(r, dict) else "the eye could not read it") + ")", "WARN", ep)
