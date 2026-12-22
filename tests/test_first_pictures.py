@@ -68,7 +68,7 @@ PAST = {101: _run(ledger=_ledger(101, card="run-one", rows=_worth(257.61))), 102
 # ------------------------------------------------------------------ the approved picture is scene 1
 def test_nothing_is_bought_for_scene_1_and_its_clip_starts_on_the_approved_bytes(tmp_path, monkeypatch, setting, approved):
     pic, write = approved; bytes_ = open(pic, "rb").read(); setting("SHORT_PICTURE_MEND_ON", "TRUE"); looked = []
-    eye = lambda system, prompt, images, episode=None: looked.append(len(images)) or {"shows": True, "clean": True, "why": ""}
+    eye = lambda system, prompt, images, episode=None: looked.append(len(images)) or (json.loads(FK.fake_reply("vision", prompt)) if len(images) > 1 else {"shows": True, "clean": True, "why": ""})      # MOVED BY MEND 2: the look over all the pictures gets its own answer; without one no clip is bought any more
     bought, shots, _, err = _made(tmp_path, monkeypatch, setting, write(), "SHKEPT", first=SH.slate_picture("1-thundercloud"), eye=eye); assert err is None, err
     others = [s["i"] for s in shots if s.get("src") == "picture" and s["i"]]
     assert 0 not in [b["i"] for b in bought] and {b["i"] for b in bought} == set(others) and looked.count(1) == len(others)      # not bought, not looked at alone
