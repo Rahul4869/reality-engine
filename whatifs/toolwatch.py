@@ -78,27 +78,72 @@ def actions(root=None):
 
 
 # ------------------------------------------------------------------ E1, E2, M1, M2: what a Short is made with
-@_look
-def probe_george(ask=None):
-    """Book row E1 (daily, free): the voice of the Shorts on fal's listing - the version in use is there, with no last day, and still names the voice of cell
-    SHORT_VOICE_D. A version that is gone while a newer one is listed is no alarm: the next Short tests that one by itself (eleven.prove_new)."""
+def george(ask=None):
+    """(state, note) of the Shorts' voice on fal's listing: there | gone (the version in use, and no newer one) | newer (gone, but a newer one is listed) |
+    left (the version stands without the voice of cell SHORT_VOICE_D) | leaving (its last day is known) | unread."""
     from whatifs import eleven as EL, looks as LK, scout as SC
     ask = ask or _ask; kind, name = LK.voice_pick(); eng, line = LK.VOICE_KINDS.get(kind) or ("", None)
-    if eng != "eleven": return "ok", "the Shorts do not speak with ElevenLabs"
-    mid = EL.model_id(line); m = _listed([mid], ask, [("expand", "openapi-3.0")])[mid]
-    wait = "Until then the Shorts wait; no other voice is taken."
+    if eng != "eleven": return "there", "the Shorts do not speak with ElevenLabs"
+    mid = EL.model_id(line)
+    try: m = _listed([mid], ask, [("expand", "openapi-3.0")])[mid]
+    except Blind as e: return "unread", f"{e}"
     if not _alive(m):
         code, j = ask(f"{SC.FAL}/models", [("q", "elevenlabs"), ("limit", "50")], SC.fal_key()); tail = "-turbo" if line == "turbo" else ""
         new = [x["endpoint_id"] for x in (j.get("models") or [] if code == 200 and isinstance(j, dict) else []) if _alive(x) and re.fullmatch(r"elevenlabs/tts/eleven-v[\d.]+" + tail, str(x.get("endpoint_id"))) and x["endpoint_id"] != mid]
-        if new: return "ok", f"{mid} is gone; {new[0]} is listed and the next Short tests it with one line"
-        return "changed", f"fal, its seller, no longer offers it ({mid}). " + TO_DO.format(what=f"find the voice {name} again") + " " + wait
-    if m.get("retires_at"): return "changed", f"fal stops {mid} on {str(m['retires_at'])[:10]}. " + TO_DO.format(what=f"move the voice {name} to its successor {m.get('replacement') or ''}".rstrip()) + " Until that day nothing changes."
+        if new: return "newer", f"{mid} is gone; {new[0]} is listed"
+        return "gone", f"fal, its seller, no longer offers it ({mid})"
+    if m.get("retires_at"): return "leaving", f"fal stops {mid} on {str(m['retires_at'])[:10]}" + (f"; its successor there: {m['replacement']}" if m.get("replacement") else "")
     p = next((v.get("properties", {}).get("voice") for k, v in (((m.get("openapi") or {}).get("components") or {}).get("schemas") or {}).items() if k.endswith("Input")), None)
     names = [str(x) for x in ((p or {}).get("examples") or []) + ((p or {}).get("enum") or [])]
-    if not names: raise Blind(f"{mid} is on fal's list, but its voices could not be read")
-    if name not in names and not re.search(rf"\b{re.escape(name)}\b", str(p.get("description") or "")):
-        return "changed", f"{name} is no longer among the voices of {mid}. " + TO_DO.format(what=f"find the voice {name} again") + " " + wait
-    return "ok", f"{name} is on {mid}"
+    if not names: return "unread", f"{mid} is on fal's list, but its voices could not be read"
+    if name not in names and not re.search(rf"\b{re.escape(name)}\b", str(p.get("description") or "")): return "left", f"{name} is no longer among the voices of {mid}"
+    return "there", f"{name} is on {mid}"
+
+def _lost_words(note):
+    from whatifs import looks as LK
+    return f"{note}. " + TO_DO.format(what=f"find the voice {LK.voice_pick()[1]} again") + " Until then the Shorts wait; no other voice is taken."
+
+@_look
+def probe_george(ask=None):
+    """Book row E1 (daily, free): the voice of the Shorts. A version that is gone while a newer one is listed is no alarm: the next Short tests that one by
+    itself (eleven.prove_new)."""
+    state, note = george(ask)
+    if state == "unread": raise Blind(note)
+    if state in ("gone", "left"): return "changed", _lost_words(note)
+    if state == "leaving": return "changed", f"{note}. " + TO_DO.format(what="move the voice to the version that follows it") + " Until that day nothing changes."
+    return "ok", note + ("; the next Short tests it with one line" if state == "newer" else "")
+
+def looks_live():
+    from whatifs.core import FAKE
+    return not FAKE
+
+def tell(row_id, note):
+    """The watch book's own card of a row, now (one a week, whoever finds it: the daily look or the start of a Short)."""
+    from whatifs import drift as DR
+    return DR.alarm(next(r for r in DR.BOOK if r["id"] == row_id), "changed", note)
+
+def voice_lost(tested=None):
+    """'' or why no Short may be started: its voice is off fal's list, so its script would be paid for nothing (free; asked by the tick and again by the Short).
+    tested = what eleven.prove_new said a moment ago (None: not asked): a newer version that did not pass speaks no Short. Never raises."""
+    if not looks_live(): return ""
+    try:
+        from whatifs import eleven as EL
+        state, note = george()
+        if state == "newer":
+            bad = next((str(v.get("why")) for v in EL._proven().values() if not v.get("ok")), "")
+            if (tested is None and not bad) or tested == "passed": return ""
+            note += f", but it did not pass its test line ({bad or tested or 'not tested'})"
+        elif state not in ("gone", "left"): return ""
+        tell("E1", _lost_words(note)); return "the voice of your Shorts: " + note
+    except Exception as e: log(f"the Shorts' voice was not looked up: {e.__class__.__name__}", "WARN"); return ""
+
+def short_waits(now=None):
+    """(word, why) when a tool a form-D Short lives on is out, ("", "") = start. Asked by the tick before a machine is started and by shorts2.run before anything is paid."""
+    from whatifs import steward as STW
+    ok, why = STW.fal_ready(now)
+    if not ok: return "fal_money", why
+    why = voice_lost()
+    return ("voice_gone", why) if why else ("", "")
 
 @_look
 def probe_sounds(ask=None):
@@ -123,21 +168,31 @@ def probe_makers(ask=None):
     if bare: return "changed", f"{' and '.join(bare)} of your Shorts have no second maker left ({note}). " + TO_DO.format(what="add one") + " The one in use still works."
     return "ok", note
 
+DEAD_KEY = "fal, where your voice, pictures and clips are bought, no longer takes the pipeline's key. " + TO_DO.format(what="make a new one with you on fal.ai and to put it into GitHub as FAL_KEY")
+
+def fal_left(ask=None):
+    """(state, USD): money (fal's own balance) | hidden (the key may not see it) | dead (fal takes the key nowhere) | unread. The reply also names the
+    account: never its username, only the balance and its currency are read."""
+    from whatifs import eleven as EL, scout as SC
+    ask = ask or _ask; code, j = ask(FAL_BILL, [("expand", "credits")], SC.fal_key())
+    if code in (401, 403):                                                           # the key lacks this one right, or it is dead: the price list takes every living key
+        alive, _ = ask(f"{SC.FAL}/models/pricing", [("endpoint_id", EL.model_id("v4"))], SC.fal_key())
+        return ("dead" if alive in (401, 403) else "hidden" if alive == 200 else "unread"), 0.0
+    c = j.get("credits") if code == 200 and isinstance(j, dict) else None
+    ok = isinstance(c, dict) and not isinstance(c.get("current_balance"), bool) and isinstance(c.get("current_balance"), (int, float)) and c.get("currency") == "USD"
+    return ("money", float(c["current_balance"])) if ok else ("unread", 0.0)
+
 @_look
 def probe_fal_money(ask=None):
     """Book row M2 (daily, free): fal's own balance sets our count straight (cell FAL_FUNDED_USD, as his "I have recharged" does) - so a recharge he told nobody
     never keeps a Short waiting, and an empty account is ONE recharge card before a Short runs into it. A key without the right to see it: our own count stands."""
-    from whatifs import eleven as EL, governor as G, scout as SC, steward as STW
+    from whatifs import governor as G, steward as STW
     from whatifs.core import lifetime_spend_usd
-    ask = ask or _ask; code, j = ask(FAL_BILL, [("expand", "credits")], SC.fal_key())
-    if code in (401, 403):                                                           # the key lacks this one right, or it is dead: the price list takes every living key
-        alive, _ = ask(f"{SC.FAL}/models/pricing", [("endpoint_id", EL.model_id("v4"))], SC.fal_key())
-        if alive in (401, 403): return "changed", "fal, where your voice, pictures and clips are bought, no longer takes the pipeline's key. " + TO_DO.format(what="make a new one with you on fal.ai and to put it into GitHub as FAL_KEY")
-        if alive != 200: raise Blind(f"fal answered {code} on its balance and {alive} on its prices")
-        return "ok", f"fal does not show its balance to our key ({code}): our own count stands"
-    c = j.get("credits") if code == 200 and isinstance(j, dict) else None            # the reply also names the account: never its username, only these two fields are read
-    if not isinstance(c, dict) or isinstance(c.get("current_balance"), bool) or not isinstance(c.get("current_balance"), (int, float)) or c.get("currency") != "USD": raise Blind(f"fal's balance could not be read ({code})")
-    left, ours = float(c["current_balance"]), G._balance("fal")
+    state, left = fal_left(ask)
+    if state == "dead": return "changed", DEAD_KEY
+    if state == "hidden": return "ok", "fal does not show its balance to our key: our own count stands"
+    if state == "unread": raise Blind("fal's balance could not be read")
+    ours = G._balance("fal")
     if ours is None or abs(ours - left) > 0.05: set_setting("FAL_FUNDED_USD", f"{lifetime_spend_usd('fal') + left:.2f}"); log(f"fal shows USD {left:.2f}, our count said {'nothing' if ours is None else f'USD {ours:.2f}'}: the count follows fal")
     if left <= 0.4: STW.tell_account("fal", f"exhausted balance: fal shows USD {left:.2f}")
     elif left > 1: STW.account_ok("fal")

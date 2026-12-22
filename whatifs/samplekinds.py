@@ -134,6 +134,11 @@ def _refused(kind, text, start, refs, voice, seed=None):
     return ""
 
 
+def _purse(r):
+    """TOOLS 3: fal refused the ACCOUNT, not the job: named, so the sellers' door tells him and the next Short waits before its script is paid."""
+    from whatifs.steward import account_fault
+    return {"money": ": its balance is too low", "key": ": it no longer takes the key"}.get(account_fault("%d %s" % (r.status_code, r.text)), "")
+
 def _fal(model, args, http):
     """ONE fal job: submit, status, result (media.py:9-48 without steward or retries of the submit). -> (state, reply, why).
     R2: a refused submit (4xx) or no connection = failed; anything after that which is not a readable finished result = unsettled."""
@@ -141,7 +146,7 @@ def _fal(model, args, http):
     try: r = http.post(FAL + model, headers=h, json=args, timeout=(10, 60))
     except requests.exceptions.ConnectTimeout: return "failed", None, "fal: no connection"
     except Exception as e: return "unsettled", None, "fal submit unanswered (%s): it may be queued and billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code + _gone(r)
+    if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code + (_gone(r) or _purse(r))
     if not 200 <= r.status_code < 300: return "unsettled", None, "fal submit answered %d: it may be queued and billed" % r.status_code
     try: j = r.json(); st, res = j.get("status_url"), j.get("response_url")
     except Exception: return "unsettled", None, "fal took the job; its answer is unreadable"

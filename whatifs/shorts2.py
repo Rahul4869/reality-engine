@@ -67,7 +67,9 @@ def _resumed(row):
 
 DRAFT_MAX = 45000                       # a Sheet cell holds 50,000 characters: a longer draft is not kept (the Short fails as before)
 
-def _voice_wait(rec, sc, topic, choice, brk, e, now):
+BUSY_WHAT = "the seller of its pictures or clips was busy"      # TOOLS 3: the same wait, another cause (silence.reason reads the word)
+
+def _voice_wait(rec, sc, topic, choice, brk, e, now, what=""):
     """THIRD PR T9 (TV-b, ruling A), item 874: the Shorts' voice could not speak this Short - its row keeps the script (column draft: the writers' JSON,
     the topic, the hook) and its voice tries (voice_tries), status VOICE_WAITING; a later run voices it first (voice_waiting). Returns the run's
     record, or None when the draft could not be kept (the Short then fails as before)."""
@@ -78,13 +80,13 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
                             "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
                            ensure_ascii=True, default=str)
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
-        _put(dict(rec, status=VOICE_WAITING + f" (voiced again in {h} h)", voice_tries=tries, draft=draft))
+        _put(dict(rec, status=VOICE_WAITING + (f" ({what}: tried again in {h} h)" if what else f" (voiced again in {h} h)"), voice_tries=tries, draft=draft))
     except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
     if topic.get("follow_of"):
         from whatifs import ladder as LAD
-        LAD.order_tried(topic["follow_of"], f"its voice could not be had (try {tries}): the Short is voiced again in {h} h", now)
-    log(f"Short {ep}: its voice could not be had (try {tries}: {scrub(e)[:120]}) - its script is kept and it is voiced again in {h} h", "WARN", ep)
-    return {"ok": False, "skipped": "voice", "id": ep, "why": f"its voice could not be had (try {tries}): voiced again in {h} h"}
+        LAD.order_tried(topic["follow_of"], f"{what or 'its voice could not be had'} (try {tries}): the Short is {'tried' if what else 'voiced'} again in {h} h", now)
+    log(f"Short {ep}: {what or 'its voice could not be had'} (try {tries}: {scrub(e)[:120]}) - its script is kept and it is {'tried' if what else 'voiced'} again in {h} h", "WARN", ep)
+    return {"ok": False, "skipped": "busy" if what else "voice", "id": ep, "why": f"{what or 'its voice could not be had'} (try {tries}): {'tried' if what else 'voiced'} again in {h} h"}
 
 def _cut(r, now=None):
     t = parse_iso(r.get("ts")); return str(r.get("status") or "") == MAKING and (not t or ((now or now_utc()) - t).total_seconds() > MAKING_STALE_MIN * 60)
@@ -2719,8 +2721,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     quiet(topic, *[(wait or {}).get(k) for k in ("title", "script", "draft")])   # G2: this job's log is public and the Short is not out - from here no printed line carries its words (each draft: _quiet_reply)
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
-        from whatifs import looks as LK, makers as MK, eleven as ELN
-        ELN.prove_new(now, must=True)                                            # FOREVER 3: only when the voice version in use is off the seller's list - the newer one's test line, before the script is paid
+        from whatifs import looks as LK, makers as MK, eleven as ELN, steward as STW, toolwatch as TW
+        ok_f, why_f = STW.fal_ready(now)                                         # TOOLS 3: fal's money at zero or its key dead: everything below is bought there - not started, nothing paid
+        if not ok_f: log(f"Shorts: not started - {why_f}", "WARN"); return {"ok": False, "skipped": "fal_money", "why": why_f}
+        said_v = ELN.prove_new(now, must=True)                                   # FOREVER 3: only when the voice version in use is off the seller's list - the newer one's test line, before the script is paid
+        why_v = TW.voice_lost(said_v)                                            # TOOLS 3: the voice off the seller's list - its script would be paid for nothing
+        if why_v: log(f"Shorts: not started - {why_v}", "WARN"); return {"ok": False, "skipped": "voice_gone", "why": why_v}
         MK.look(now)                                                             # FOREVER 2: free - a maker its seller no longer has gives way BEFORE the script and the voice are paid
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
@@ -2902,11 +2908,15 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         return dict(rec, ok=True, path=out)
     except Exception as e:
         from whatifs.voice import NewVoiceOnce
+        from whatifs.sellers import Busy
         if isinstance(e, NewVoiceOnce) and _voice_tries(rec) > len(VOICE_WAIT_H):      # item 874: its last try - set aside below (a lost place, made again), never another voice
             from whatifs import eleven as EL_; EL_.short_unheard(ep, _voice_tries(rec))
         elif isinstance(e, NewVoiceOnce) and "sc" in locals():      # THIRD PR T9 (TV-b, ruling A): kept with its script, voiced again after its wait
             if wait and getattr(e, "fallback", None) is None: e.fallback = json.loads(wait["draft"]).get("fallback")      # JOB 26 D2: the passing first version stays with it
             r_ = _voice_wait(rec, getattr(e, "script", None) or sc, topic, choice, brk, e, now)      # T6 (F8): a repair road's failed voice carries its own script
+            if r_: return r_
+        elif isinstance(e, Busy) and "sc" in locals() and _voice_tries(rec) <= len(VOICE_WAIT_H):      # TOOLS 3: the seller of its pictures or clips refuses every order for now - kept with its script, never written (nor paid) twice
+            r_ = _voice_wait(rec, sc, topic, choice, brk, e, now, what=BUSY_WHAT)
             if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))

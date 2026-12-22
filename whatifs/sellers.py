@@ -1,6 +1,6 @@
 """STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, os
+import hashlib, os, re, time
 from whatifs.core import FAKE, cost, scrub
 from whatifs import samplekinds as SK
 
@@ -17,6 +17,22 @@ class Unsettled(RuntimeError):
 class Gone(RuntimeError):
     """FOREVER 2: the seller no longer has the model (404, 410 or its own words); nothing was billed. whatifs/makers.py takes the next fitting maker."""
 
+
+class Busy(RuntimeError):
+    """TOOLS 3: the seller refuses every order for now (429) or cannot be reached - asked again over BUSY_WAITS; nothing was billed. The Short keeps its script and waits."""
+
+BUSY_WAITS = (30, 90, 180)                        # seconds before a refused order is sent again: a refusal (429, no connection) bills nothing, so the piece is still paid once
+def _sleep(s): time.sleep(s)
+
+def _ask(kind, **a):
+    """samplekinds.call, sent again while the seller is only busy and the job has time; busy to the end: Busy."""
+    from whatifs import shorts2 as SH
+    for w in BUSY_WAITS + (None,):
+        r = SK.call(kind, **a)
+        if r["state"] != "failed" or not re.search(r"(\(429\)|no connection)$", str(r.get("why") or "")): return r
+        left = SH.time_left_min()
+        if w is None or (left is not None and left * 60 < w + SH.MAKE_MIN * 60): raise Busy(f"{kind}: {scrub(r['why'])[:160]} - nothing billed")
+        _sleep(w)
 
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
@@ -69,7 +85,10 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
-    r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    r = _ask(kind, text=text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    if k["provider"] == "fal" and r["state"] in ("failed", "paid"):      # TOOLS 3: fal's money at zero is one card and stops the next Short before its script; a paid answer ends that
+        from whatifs import steward as STW
+        STW.tell_account("fal", r.get("why")) if r["state"] == "failed" else STW.account_ok("fal")
     if r["state"] == "failed": raise (Gone if SK.GONE in str(r.get("why")) else RuntimeError)(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     from whatifs import makers as MK
     up = max(1.0, MK.times(kind))                      # FOREVER 6: the seller's list is dearer than the typed price - the books count what is paid

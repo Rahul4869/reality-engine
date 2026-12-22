@@ -1,7 +1,7 @@
 """Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, re
-from whatifs.core import S, log, store, iso, now_utc, set_setting, DEFAULTS, FAKE, scrub
+from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, set_setting, DEFAULTS, FAKE, scrub
 
 ROLE_SETTINGS = {"hero": ("FAL_HERO_MODEL", "PRICE_KLING_USD"), "living": ("FAL_LIVING_MODEL", "PRICE_LIVING_USD"),
                  "still": ("FAL_STILL_MODEL", None), "premium": ("FAL_PREMIUM_MODEL", "PRICE_THUMB_USD")}
@@ -56,6 +56,7 @@ def tell_account(provider, err):
         if provider == "google":                                   # ruling 9 (b): a Google billing or quota error pauses his Google credit at once (one line)
             from whatifs.org import finance as FIN
             if FIN.google_pause(err): _ANSWERED.discard(provider)
+        if provider == "fal" and account_fault(err): set_setting("FAL_STOP_AT", iso())      # TOOLS 3: no Short is started on it (fal_ready)
         if account_fault(err) != "money": return False
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
@@ -75,6 +76,7 @@ def account_ok(provider):
     """List R (rework of JOB 19 (1)): a call to `provider` just worked, so its account answers again: its open recharge card leaves WhatsApp, the
     dashboard and the morning count by itself (notify.close_key; a late tap on it reads "That was already settled: fal answers again."). The
     Owner_Actions tab is read once a process for a provider, and again only after `tell_account` sent its card. Returns the cards closed; never raises."""
+    if provider == "fal" and str(S("FAL_STOP_AT") or "").strip(): set_setting("FAL_STOP_AT", ""); _ANSWERED.discard(provider); log("fal answers again: its stop is over")      # TOOLS 3
     if provider in _ANSWERED: return 0
     _ANSWERED.add(provider)
     if provider == "google" and _google_short(): return 0          # G2: one answer of a cheap model does not make the balance hold a Short: the card stays while it is true
@@ -95,6 +97,32 @@ def _google_short():
         from whatifs import publicdoor as DOOR
         return bool(DOOR.google_short())
     except Exception as e: log(f"Google's balance was not asked for its card: {scrub(e)[:120]}", "WARN"); return False
+
+# TOOLS 3 (22 Dec 2026): FAL'S MONEY AT ZERO (or a dead key) stops a Short BEFORE its script, not after it: everything a Short is made of is bought there.
+_FAL = "fal, where your voice, pictures and clips are bought, "
+
+def fal_stopped():
+    """'' or why no Short is started for fal's account: our own count is empty, or fal refused the account and has not answered since. A pure reading."""
+    from whatifs import governor as G
+    if not S("AUTO_RELOAD_ON", bool) and not G._left_ok("fal"): return "by our count the money at " + _FAL + "is used up"
+    return _FAL + "refused the last order: its balance is used up or its key has ended" if str(S("FAL_STOP_AT") or "").strip() and S("FAL_STOP_MIN", float) > 0 else ""
+
+def fal_ready(now=None):
+    """(ok, why) before a Short pays anything. No stop on record: nobody is asked. Within FAL_STOP_MIN of a refusal: no. After it fal is asked by itself: the
+    free look at its balance; where the key may not see that, ONE picture of the cheapest maker (under a rupee, and paid only when fal works again)."""
+    why = fal_stopped(); t = parse_iso(S("FAL_STOP_AT"))
+    if not why or not t or why.startswith("by our count"): return not why, why
+    if FAKE or ((now or now_utc()) - t).total_seconds() < S("FAL_STOP_MIN", float) * 60 or not env("FAL_KEY"): return False, why
+    from whatifs import toolwatch as TW
+    state, usd = TW.fal_left()
+    if state == "dead": TW.tell("M2", TW.DEAD_KEY); return False, "fal no longer takes the pipeline's key"
+    if state == "hidden":
+        import os, tempfile
+        from whatifs import sellers as SL
+        try: SL.buy("pic_plain", "A plain grey stone on a white table.", "FAL_ASK", os.path.join(tempfile.mkdtemp(), "ask.png")); usd = 1.0
+        except Exception as e: log(f"fal was asked whether it works again: {scrub(e)[:140]}", "WARN"); return False, why
+    if state == "unread" or usd <= 0.4: return False, why
+    account_ok("fal"); return True, ""
 
 def price_of(role, mid):
     for e in ladders().get(role, []):

@@ -1,6 +1,6 @@
 """The makers of a form-D Short that give way: one its seller no longer has is replaced by the next fitting maker of the same job. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json
+import datetime as dt, json, re
 from whatifs.core import FAKE, S, env, log, now_utc, scrub, set_setting
 from whatifs import samplekinds as SK
 
@@ -60,6 +60,21 @@ def none_left():
     j = next((j for j, k in used() if (k in SK.KINDS or k == ROLE) and is_gone(k)), None)
     return f"no maker of {JOBS[j]} is left at the sellers" if j else ""
 
+SHAPE = re.compile(r"holds no file|unreadable|no job address")      # TOOLS 3: a seller took the order and its answer cannot be used; a slow or broken moment has other words
+STRIKES = 2                 # so many such answers in a row and the next maker takes the work
+
+def _answered(kind, why=""):
+    """TOOLS 3: a maker whose answers changed their shape is paid and gives nothing: counted a model (cell MAKER_STRIKES), a good answer counts from zero again.
+    At STRIKES in a row it is marked as gone. Never raises."""
+    try:
+        m = model_of(kind); d = json.loads(str(S("MAKER_STRIKES") or "").strip() or "{}"); n = int(d.get(m) or 0)
+        if not why and not n: return
+        if why: d[m] = n + 1
+        else: d.pop(m, None)
+        if why and n + 1 >= STRIKES: d.pop(m, None); gone(kind, f"its answers changed: {STRIKES} orders in a row came back without a usable file")
+        set_setting("MAKER_STRIKES", json.dumps(d) if d else "")
+    except Exception as x: log(f"makers: the answer of {kind} was not counted ({scrub(x)[:100]})", "WARN")
+
 def gone(kind, why, now=None, until=None):
     """This maker's model is gone (or goes on `until`): written once in MAKERS_GONE - every estimate, the plan and the next buy then take the next maker -
     and he is told ONCE a model, only when a Short really used it. Never raises."""
@@ -73,7 +88,7 @@ def gone(kind, why, now=None, until=None):
             n = next((use(j, k) for j, k in hit if j == job), kind)
             if model_of(n) != m: _book(lambda CH: CH.note(role, m, model_of(n), f"its seller no longer has it ({e['why']})", "switch", "", now or now_utc()))
         if hit and not e["told"]:
-            _tell(m, hit, until); e["told"] = True; set_setting("MAKERS_GONE", json.dumps(d))
+            _tell(m, hit, until, str(why)); e["told"] = True; set_setting("MAKERS_GONE", json.dumps(d))
         return True
     except Exception as x: log(f"makers: {kind} could not be marked as gone ({scrub(x)[:100]})", "WARN"); return False
 
@@ -82,10 +97,10 @@ def _book(fn):
     try: fn(CH)
     except Exception as x: log(f"makers: the book of changes was not written ({scrub(x)[:100]})", "WARN")
 
-def _tell(m, hit, until):
+def _tell(m, hit, until, why=""):
     from whatifs import notify as NT
     u = S("USD_INR", float); new = [(j, k, use(j, k)) for j, k in hit]; lost = [j for j, _k, n in new if is_gone(n)]
-    head = f"The seller of {' and '.join(JOBS[j] for j, _k, _n in new)} of your Shorts " + (f"stops the maker in use ({m}) after {until.day} {until:%b %Y}." if until else f"no longer has the maker in use ({m}).")
+    head = f"The seller of {' and '.join(JOBS[j] for j, _k, _n in new)} of your Shorts " + (f"stops the maker in use ({m}) after {until.day} {until:%b %Y}." if until else f"no longer has the maker in use ({m})." if "answers changed" not in why else f"changed how it answers ({m}): {STRIKES} orders in a row brought no usable file.")
     if lost:
         NT.send("model_plan", f"{head} Open Claude, paste this message and ask it to add a maker of {' and '.join(JOBS[j] for j in lost)}. No other maker fits, so no new Short can be made until then.",
                 [("OK", "OK")], tier="now", default="no new Short is made and nothing is paid until another maker is built in", expires_h=24 * 30, dedupe_key=f"maker|{m}")
@@ -244,7 +259,7 @@ def buy(job, kind, text, ep, path, start=None, sheet=None, seed=None, need=0.0):
                 ok, why = SL.door("pic_google")
                 if not ok: raise RuntimeError(why)
                 return AN.gemini_image(text, [sheet] if sheet else [], path, ep, "9:16"), kind
-            SL.buy(kind, text, ep, path, refs=[sheet] if sheet and int(SK.KINDS[kind].get("max_refs") or 0) > 0 else (), seed=seed, **({"start": start} if start is not None else {})); return path, kind
+            SL.buy(kind, text, ep, path, refs=[sheet] if sheet and int(SK.KINDS[kind].get("max_refs") or 0) > 0 else (), seed=seed, **({"start": start} if start is not None else {})); _answered(kind); return path, kind
         except SL.Gone as x:
             if not on(): raise
             gone(kind, str(x)); nxt = next_kind(job, kind, need)
@@ -254,4 +269,5 @@ def buy(job, kind, text, ep, path, start=None, sheet=None, seed=None, need=0.0):
             kind = nxt
         except SL.Unsettled as x:
             if SK.GONE in str(x): gone(kind, str(x))      # it may be billed: never bought twice - the next Short goes to the next maker
+            elif SHAPE.search(str(x)): _answered(kind, str(x))
             raise
