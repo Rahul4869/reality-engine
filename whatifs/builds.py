@@ -32,7 +32,7 @@ def dispatch(workflow, inputs, ref="main"):
 
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
 REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
-                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "checks.yml": "the checks of a merged change"}
+                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
 
 def _refused(workflow, code):

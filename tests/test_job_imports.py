@@ -24,6 +24,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("dash.yml", "act"): ["resume", "pause", "approve", "hold", "fix", "typed", "snapshot"],
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
+             ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
@@ -37,7 +38,7 @@ NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and th
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"]}
+           "wa_templates": ["wa_templates"], "learn": ["learn"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -110,6 +111,7 @@ for scenario in SCEN:
     if scenario == "snapshot" and (WF, JOB) not in (("pipeline.yml", "tick"), ("pipeline.yml", "owner_inbox"), ("dash.yml", "act"), ("whatsapp.yml", "inbound")):
         snapshot(); continue                                # finish-7dec 11: a job that writes a card that asks publishes the snapshot in its own run
     if (WF, JOB) == ("pipeline.yml", "tick"):
+        core.set_setting("TICK_LIGHT_ON", "FALSE")          # BATTLE A1: five passes a moment apart - each is the full one
         if scenario == "paused": core.set_setting("PAUSED", "TRUE")
         if scenario == "nothing_to_start":
             core.set_setting("PAUSED", "FALSE")
