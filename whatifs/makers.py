@@ -211,6 +211,12 @@ def times(kind):
     try: return float(e.get("x") or 1.0) if float(e.get("typed") or 0) == float(SK.KINDS[kind]["bound"]) else 1.0
     except (TypeError, ValueError): return 1.0
 
+def page_price(kind, x, day):
+    """TOOLS 5: the maker's own page asks `x` times the typed price: counted from `day` as a move of the weekly list is; the list's own figure of today becomes the
+    one that stands for it (base = None: the next weekly reading writes it), so the rise is never taken back by the list."""
+    d = _list(); m = SK.KINDS[kind]["model"]; d[m] = {"base": None, "unit": (d.get(m) or {}).get("unit") or "", "typed": float(SK.KINDS[kind]["bound"]), "x": round(float(x), 4), "on": day.isoformat()}
+    set_setting("MAKER_PRICES", json.dumps(d))
+
 def prices(now=None):
     """Weekly, free: fal's price list for the makers of the Shorts in use and their voice (Google has no such list). The first reading is the base; a move of
     MOVE or more goes into every estimate, the plan and - when dearer - the doors and the books, and he is told once a move. Another unit or a price more
@@ -230,6 +236,7 @@ def prices(now=None):
             if isinstance(new, bool) or not isinstance(new, (int, float)) or new <= 0: continue
             typed = float(SK.KINDS[k]["bound"]) if k else EL.usd_1k(m); e = d.get(m)
             if not e or float(e.get("typed") or 0) != typed: d[m] = {"base": new, "unit": unit, "typed": typed, "x": 1.0, "on": day}; continue
+            if e.get("base") is None: e.update(base=new / float(e.get("x") or 1.0), unit=unit); continue      # TOOLS 5: the page said the price first
             r, x = new / float(e["base"]), float(e.get("x") or 1.0)
             if unit != e.get("unit") or not 1 / ODD <= r <= ODD:
                 if e.get("odd") != [new, unit]: e["odd"] = [new, unit]; _tell_odd(m, job)
