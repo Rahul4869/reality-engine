@@ -239,7 +239,7 @@ def test_to3_every_month_of_a_year_makes_its_12_never_by_a_burst_and_the_push_en
     core.set_setting("PUSH_ON", "TRUE"); core.set_setting("PUSH_UNTIL", "2027-01-31")
     times = _walk(clock, dt.datetime(2026, 12, 12, 0, 7, tzinfo=UTC), dt.datetime(2028, 1, 1, tzinfo=UTC), step_min=60)
     made = _by_month(times); from whatifs import push as PU; w = PU.week_rate(dt.datetime(2027, 1, 15, tzinfo=UTC))      # P4: January's dated rate (6)
-    assert made["2027-01"] == -(-w * 31 // 7), made                                                             # the push's month: its rate over 31 days
+    assert made["2027-01"] == PU.JAN_LOW == 23 and w == 6, made                                                  # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was its rate over 31 days, ceil(6 x 31 / 7) = 27
     assert all(made[f"2027-{m:02d}"] == 12 for m in range(2, 13)), made                                         # every month after the push: its 12, February first
     after = [t for t in times if t >= dt.datetime(2027, 2, 1, tzinfo=UTC)]
     gaps = [(b - a).total_seconds() / 3600 for a, b in zip(after, after[1:])]
