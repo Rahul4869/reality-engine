@@ -337,7 +337,7 @@ def _boost_target(now, c, cell):
     if last and left_days < S("CREDIT_TAPER_DAYS", int): return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the credit ends in {left_days} days: the boost steps down", "numbers": {"days": left_days}, "evidence": "ok", "count": ""}}
     n, wins = _boost_gate()
     if n >= 12 and wins <= 1: return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the jury chose one of the extra scripts {wins} time(s) in the newest {n} boosted Shorts: the boost stops for this line", "numbers": {"boosted": n, "won": wins}, "evidence": "ok", "count": ""}}      # v12 V4b step 10 (THE VALUE GATE)
-    fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), now=now); cost = fit["short_left"] * 2 * S("SHORT_VARIANT_EST_INR", float)
+    fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), now=now); cost = fit["short_left"] * 2 * (S("SHORT_SCRIPT_INR", float) or S("SHORT_VARIANT_EST_INR", float))
     up = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), extra_inr=cost, now=now)["fits"] and FIN.cover(now) >= cost
     t = 4 if up or cell >= 4 else cell
     return {"THINK_BOOST_VARIANTS": {"target": str(t), "why": (f"the credit paid Rs {FIN.cover(now):.0f} this month; two more scripts a Short cost Rs {cost:.0f} for the rest of it" if up
