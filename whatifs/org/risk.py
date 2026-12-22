@@ -30,10 +30,12 @@ def _video_states(ids):
     try:
         import requests
         from whatifs import publish
-        r = requests.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "status,contentDetails", "id": ",".join(ids)}, headers=publish.gheaders(), timeout=30)
-        if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
-        out = {}
-        for it in (r.json() or {}).get("items") or []:
+        out, items = {}, []
+        for k in range(0, len(ids), 50):                                              # the open rows, row 11: every public film is read, 50 ids a call (YouTube's most)
+            r = requests.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "status,contentDetails", "id": ",".join(ids[k:k + 50])}, headers=publish.gheaders(), timeout=30)
+            if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
+            items += (r.json() or {}).get("items") or []
+        for it in items:
             stt, cd = it.get("status") or {}, it.get("contentDetails") or {}
             out[it["id"]] = {"upload": stt.get("uploadStatus"), "reason": stt.get("rejectionReason") or stt.get("failureReason") or "",
                              "rating": (cd.get("contentRating") or {}).get("ytRating") or "", "blocked": (cd.get("regionRestriction") or {}).get("blocked") or [],
@@ -42,12 +44,19 @@ def _video_states(ids):
     except Exception as e:
         log(f"watch book: YouTube's record of our uploads was not read ({scrub(e)[:120]}) - no flag from a failed read", "WARN"); return None
 
+FILMS_N = 1000      # row 11: every public film we have, 20 free calls at the very most (years of Shorts)
+
+def _seen_public(st):
+    """Row 11: the ids of our films that people really watched (tab Monitor48 holds a view count of them) and that no tap of his took back."""
+    seen = {str(m.get("yt_id")) for m in st.rows("Monitor48") if m.get("yt_id") and any(str(m.get(k) or "").replace(".", "", 1).isdigit() and float(m[k]) > 0 for k in m if str(k)[:1] == "v" and str(k)[1:].isdigit())}
+    return seen & ({str(e.get("yt_id")) for e in st.rows("Episodes") if e.get("status") == "LIVE"} | {str(r.get("yt_id")) for r in st.rows("Specials") if str(r.get("status") or "").startswith("POSTED")})
+
 def platform_flag(now=None, st=None):
     """REJECTED (uploadStatus rejected, with its reason), GONE (absent from an answer that holds other ids, or deleted), LIMITED (age-restricted or
-    blocked somewhere). One finding a video; the fixed point is the video's id."""
-    st = st or store(); ups = _uploads(st, S("RISK_UPLOADS_N", int)); states = _video_states([u[0] for u in ups])
+    blocked somewhere), PRIVATE (row 11: it had viewers and is private now). One finding a video; the fixed point is the video's id."""
+    st = st or store(); ups = _uploads(st, FILMS_N if S("OWN_FILMS_LOOK_ON", bool) else S("RISK_UPLOADS_N", int)); states = _video_states([u[0] for u in ups])
     if states is None: return []
-    out = []
+    out = []; public = _seen_public(st)
     for vid, title, _w in ups:
         s = states.get(vid)
         if s is None:
@@ -59,7 +68,10 @@ def platform_flag(now=None, st=None):
             out.append({"fires": True, "point": vid, "kind": "gone", "title": title, "why": f"{title} is gone from YouTube", "numbers": {"vid": vid}})
         elif s.get("rating") == "ytAgeRestricted" or s.get("blocked"):
             how = "age-restricted" if s.get("rating") == "ytAgeRestricted" else f"blocked in {len(s.get('blocked'))} countries"
-            out.append({"fires": True, "point": vid, "kind": "limited", "title": title, "why": f"YouTube {how} {title}. Nothing was closed", "numbers": {"vid": vid}})
+            out.append({"fires": True, "point": vid, "kind": "limited", "title": title, "why": f"YouTube {how} {title}. Nothing was closed", "numbers": {"vid": vid}, "say": "YouTube shows it only to signed-in adults now, so almost nobody is offered it"
+                        if s.get("rating") == "ytAgeRestricted" else f"YouTube blocks it in {len(s['blocked'])} countr{'y' if len(s['blocked']) == 1 else 'ies'} now"})
+        elif s.get("privacy") == "private" and vid in public:
+            out.append({"fires": True, "point": vid, "kind": "private", "title": title, "why": f"{title} was public and is private now", "numbers": {"vid": vid}, "say": "it was public and is private now"})
     return out
 
 def lock(vid, why, now=None, title=""):
@@ -80,7 +92,37 @@ def _act_platform(f, now, st):
                 f"{S('RISK_GONE_WAIT_H', int)} hours so that the next video cannot become a strike.",
                 [("I deleted it", f"RISK MINE {f['point']}"), ("Close the uploads now", f"RISK CLOSE {f['point']}")], tier="now", urgent=True,
                 default="the uploads close", expires_h=S("RISK_GONE_WAIT_H", float), dedupe_key=f"risk_gone|{f['point']}")
-    return None                                                                          # LIMITED: the watch row's line is the act
+    elif S("OWN_FILMS_LOOK_ON", bool):                                                   # row 11 (23 Dec 2026): LIMITED and PRIVATE - one card, the film and one plain sentence
+        NT.send("film_changed", f"{f['title']}: {f['say']}. Look at it in Studio: https://studio.youtube.com/video/{f['point']}/edit", [("Seen", "SEEN")], tier="now",
+                default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=f"film_changed|{f['point']}|{f['kind']}")
+    return None
+
+SHUT = r"no channel|closed|suspend|terminat"      # what YouTube calls a channel that is gone: a refused sign-in or a used-up quota is none of these
+SHUT_AGAIN_D = 3                                  # the alarm rings on the first day, then every third
+
+def channel_look(now=None):
+    """Row 11: is the channel itself closed? One free read. Closed: CHANNEL_SHUT_AT is written (manage.paused and publicdoor.may_start then start nothing that is paid)
+    and the alarm that needs no Google rings. It ends only when YouTube shows the channel again; an answer nobody gave changes nothing."""
+    import re, time
+    from whatifs import notify as NT, publish as PUB
+    now = now or now_utc(); was = str(S("CHANNEL_SHUT_AT") or ""); said = PUB.yt_account(unknown="?"); shut = bool(re.search(SHUT, said, re.I))
+    if shut and not was:                                                                 # asked twice: one odd answer never stops the channel
+        if not FAKE: time.sleep(20)
+        said = PUB.yt_account(unknown="?"); shut = bool(re.search(SHUT, said, re.I))
+    if not shut:
+        if was and said == "": set_setting("CHANNEL_SHUT_AT", ""); log("YouTube shows our channel again: the work goes on"); return "back"
+        return ""
+    since, _s, told = (was + "||").split("|")[:3]; since = since or iso(now); due = not told or (now - (parse_iso(told) or now)).total_seconds() >= SHUT_AGAIN_D * 86400 - 3600
+    if due:
+        log(f"YouTube says our channel is closed ({said}): nothing paid is started", "WARN")
+        NT.out_of_band("channel_shut", f"YouTube says that our channel is closed ({said}). Nothing is made and nothing is paid until it is back. Open https://studio.youtube.com with the channel's own account: "
+                       "it says why and has the button to appeal. The pipeline asks YouTube every day and goes on by itself.")
+    set_setting("CHANNEL_SHUT_AT", f"{since}|{said}|{iso(now) if due else told}"); return "shut"
+
+def daily_look(now=None):
+    """Row 11: the daily job's look at our own public films and at the channel, paused or not, Rs 0. OWN_FILMS_LOOK_ON FALSE: nothing."""
+    if not S("OWN_FILMS_LOOK_ON", bool): return
+    if channel_look(now) != "shut": run(now, only=("platform_flag",))
 
 # ------------------------------------------------------------------ repetition (D4), upload_mix (D9), pace_slip (D14)
 def repetition(now=None, st=None):
@@ -593,13 +635,14 @@ def _row(w, f, state, why, now):
 
 def _point(w, p, kind): return (str(p)[:80], kind) if w["id"] == "platform_flag" else (str(p)[:80], None)      # V4's finish C14: a video's point is (id, what YouTube says)
 
-def run(now=None, st=None):
+def run(now=None, st=None, only=None):
     """(rows written, memos for Strategy's Out.memos). A danger that fires at a fixed point with no `watch` row yet gets its row and its act; at the next
     fixed point at which it no longer fires, a `judged` row 'cleared' is written and its one live memo is closed by the watch itself."""
     from whatifs.org import memos as MEM
-    if not on(): return 0, []
+    if not on() and not only: return 0, []                                                # only: row 11's daily look asks its one danger, paused or not
     st = st or store(); now = now or now_utc(); rows = _rows(st); out, n = [], 0
     for w in WATCH:
+        if only and w["id"] not in only: continue
         try: found = w["measure"](now, st) or []
         except Exception as e: log(f"watch book: {w['id']} could not be read: {scrub(e)[:140]}", "WARN"); continue
         mine = [r for r in rows if r["key"] == w["id"]]; seen = {_point(w, r.get("new"), _js(r.get("numbers"), {}).get("kind")) for r in mine}

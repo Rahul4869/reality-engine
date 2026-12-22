@@ -454,6 +454,8 @@ def may_start(kind, now=None, form=None):
             return False, why_f
         try: NT.close_key(FELT_KEY, "you felt a scene")
         except Exception: pass
+    from whatifs.core import S
+    if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
         try: NT.close_key(key, "the film judge is ready")
