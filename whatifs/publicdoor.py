@@ -136,8 +136,22 @@ def record_sent(film_id, digest, vid=""):
     _put(film_id, SENT, "sent", {"digest": str(digest or ""), "vid": str(vid or "")})
 
 
-def sent_digest(film_id):
-    rs = _rows(film_id, SENT)
+def record_adopted(film_id, vid):
+    """K2: the sent row of a video that a job uploaded and was cut off before recording (publish.orphan found it on tab Upload_Hashes): the hash of the
+    file that REALLY went up, read from that very row - never the file at hand, which may be another cut. No hash on file: nothing is recorded, so the
+    door stays shut, and he is told once. A read that fails raises (the caller decides): never a guess."""
+    from whatifs import publish as PUB, notify as NT
+    sha = next((str(r.get("file_sha") or "").strip() for r in reversed(store().rows(PUB.LEDGER)) if str(r.get("yt_id") or "") == str(vid)), "")
+    if sha: return record_sent(film_id, sha, vid)
+    key = f"adopted|{vid}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+    NT.send("ledger_miss", f"The video {vid} reached YouTube, but the job ended before it was written down and no record says which cut it is. It stays private: the pipeline "
+            f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
+
+
+def sent_digest(film_id, vid=""):
+    """The digest of the newest cut sent; with `vid`, no row that names ANOTHER video is read (K2: Instagram's and Facebook's own rows never vouch for what is on YouTube)."""
+    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") in ("", str(vid))]
     return str(_ev(rs[-1]).get("digest") or "") if rs else ""
 
 
@@ -191,9 +205,11 @@ def _shorts_public(mk, but=""):
     except Exception: gate = {}
     try: recs = [r for r in st.rows("Release_Sheet") if r.get("platform") == "youtube" and str(r.get("native_id") or "").strip()]
     except Exception: recs = []
+    try: born = {str(r.get("id") or ""): str(r.get("ts") or "")[:7] or mk for r in st.rows("Specials")}
+    except Exception: born = {}
     for r in recs:
         sid, vid = str(r.get("id") or ""), str(r.get("native_id") or "")
-        if sid == but or sid.startswith(SAMPLE): continue
+        if sid == but or sid.startswith(SAMPLE) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
         g = gate.get(vid)
         if g is not None:
             if g.get("state") in ("PUBLIC", "CAP") and str(g.get("public_at") or "").startswith(mk): n.add(sid)
@@ -240,9 +256,9 @@ def _long_public(ep):
     return str(e.get("status") or "").upper() in ("LIVE", "LIVE1") and bool(str(e.get("yt_id") or "").strip())
 
 
-def may_go_public(film_id, road, path=None, kind="short", now=None):
+def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     """(ok, why) - THE question every road to the public asks first. ok only when the film judge's newest verdict on this film is "pass" AND that
-    verdict's digest is the digest of the cut about to go out (`path`, else the newest one sent) AND the film is not one HE refused AND the month's
+    verdict's digest is the digest of the cut about to go out (`path`, else the newest one sent - as the video `vid`, when it is named) AND the film is not one HE refused AND the month's
     public count for its kind is not reached. A sample film never passes. A carousel asks the long video's verdict and that the long is public."""
     from whatifs import release as REL
     fid = str(film_id or ""); where = ROADS.get(road, road)
@@ -254,7 +270,7 @@ def may_go_public(film_id, road, path=None, kind="short", now=None):
     if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
     if kind == "carousel":
         return (True, "the long video passed and is public") if _long_public(fid) else (False, f"{where}: the long video is not public")
-    try: have = REL.sha(path) if path else sent_digest(fid)
+    try: have = REL.sha(path) if path else sent_digest(fid, vid)
     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
     if not digest or have != digest: return False, f"{where}: the pass is for another cut"
     full = month_full(kind, fid, now)
@@ -319,6 +335,11 @@ VOID_LINE = ("No Short or video is made or paid for meanwhile: the film judge ca
              "What is not made is owed afterwards within the month's number.")
 VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot pass a Short of the kind now made yet ({why}). "
                   "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
+JUDGED_KINDS = ("short",)                  # C2 (desk, 22 Dec): THE kinds filmjudge.film_verdict can pass; no other kind is started (may_start), for its film could never go public. The
+#                                          long-video judge, when it is built, opens "long" by this one change (tests/test_c2_long_stop.py ties the list to film_verdict)
+LONG_KEY = f"{VOID_KEY}|long"
+LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
+             "This does not stop the Shorts.")
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
 TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
                    "What is not made is owed afterwards within the month's number.")
@@ -360,12 +381,24 @@ def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
-    first question's yes never closes it and its words stay true of a Short."""
+    first question's yes never closes it and its words stay true of a Short.
+    C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
+    wait (one line for ever, open or closed), and that line closes when "long" is in the list."""
     from whatifs import notify as NT
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
         try: NT.close_key(key, "the film judge is ready")
         except Exception: pass
+        if kind not in JUDGED_KINDS and not LEGACY:                     # C2: no proven judge can pass this kind - nothing is bought for it
+            why = f"no proven film judge can pass a film of the kind '{kind}' yet"
+            log(f"{kind}: not started - {why}", "WARN")
+            try:
+                if "long" not in JUDGED_KINDS and not any(r.get("dedupe_key") == LONG_KEY for r in store().rows("Owner_Actions")): NT.send("judge_void", LONG_LINE, dedupe_key=LONG_KEY)
+            except Exception as x: log(f"the line that long videos wait was not sent: {scrub(x)[:120]}", "WARN")
+            return False, why
+        if kind == "long":
+            try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
+            except Exception: pass
         if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
             if TPG.proven():
@@ -443,6 +476,21 @@ def _lose(film_id, kind, now):
         st.update("Episodes", "episode_id", film_id, {"status": "SKIPPED", "notes": note, "updated": iso(now)})
 
 
+NOT_PASSED = "the film judge did not pass it, so a new Short is made in its place this month if the money holds"
+
+def _not_passed(sid, now):
+    """K2 (S3): the judge said no to a Short that waits - its card closes at once in plain words, it no longer counts as made, and its place is owed
+    (one it held in an ended month is carried: makeup.lost_late). Never raises: the verdict is on record already, and the door holds the film."""
+    from whatifs import notify as NT, makeup as MU
+    st = store()
+    try:
+        row = next((r for r in st.rows("Specials") if str(r.get("id") or "") == sid), {})
+        st.update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
+        MU.lost_late(row, now)
+        NT.close_key(f"special|{sid}", NOT_PASSED)
+    except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
+
+
 def sweep(now=None, paused=False):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -464,6 +512,7 @@ def sweep(now=None, paused=False):
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
+                if status == "fail" and kind == "short": _not_passed(fid, now)
                 out["judged"].append(fid); continue
         if _add_wait(fid, gap, now) >= most: _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:

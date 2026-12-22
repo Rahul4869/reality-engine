@@ -8,9 +8,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Money: Rs 6,500 a month allowed as a ceiling, everything included, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); the cap cells for AI and services (`BUDGET_CEILING_INR`) hold Rs 5,800 on his Sheet (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
 - Quality: 103 HARD contract checks (52 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
-- Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
+- Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|George`).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 195 code modules, 1486 settings, 122 Sheet tabs, 27 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -198,7 +197,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | LADDER_WINDOW_DAYS | 30 | v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted |
 | SHORT_MASTER_KEEP_DAYS | 0 | v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone. |
 | SHORTS_BREAKOUT_X | 3 | v12 V2c-b: a Short whose public views at the 24-hour or the 48-hour mark reach this many times the median of the channel's earlier Shorts at the same mark is a WINNER: one follow-up Short is ordered with a clock (FOLLOWUP_WITHIN_H) |
-| FOLLOWUP_WITHIN_H | 48 | v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order; later the Shorts Studio gets a problem memo that climbs to the owner |
+| FOLLOWUP_WITHIN_H | 48 | v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order (never more than 24, ladder.FOLLOWUP_MOST_H; at twice this figure the order is given up); later the Shorts Studio gets a problem memo that climbs to the owner |
 | CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 that needs the owner to switch on) |
 | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on) |
 | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
@@ -479,7 +478,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
-| whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the stand-by, whole. |
+| whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
@@ -498,6 +497,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/hours.py | Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). |
 | whatifs/immersion.py | First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. |
 | whatifs/insights.py | Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. |
+| whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
@@ -627,6 +627,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
 | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
 | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
+| tools/drill.py | Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |

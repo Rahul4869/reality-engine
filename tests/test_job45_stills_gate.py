@@ -160,7 +160,7 @@ def test_the_stills_answer_is_pass_fail_or_void_on_the_same_figure_and_one_style
                                         (lambda k: {"garbled": 1}, "void")])
 def test_a_make_writes_its_stills_answer_and_a_fail_remakes_the_named_pictures(tmp_path, monkeypatch, setting, look, want):
     from tests.test_stage1b import _stills
-    ep = f"SJ45R{want}"; ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look)
+    ep = f"SJ45R{want}"; ev, pl, lines, _ = _stills(tmp_path, monkeypatch, setting, ep, look=look, ends=SH.PictureHeld if want == "fail" else None)      # MOVED BY DESK B1b: a no that stands after its mend stops the Short before its clips
     a, e = PD.stills_answer(ep); assert a == want, (a, e)
     if want == "fail": assert e["noes"] == ["figure"] and e.get("remade") and sum(1 for x in ev if x[0] == "still") > len([s for s in pl["shots"] if s["src"] == "picture"])
 

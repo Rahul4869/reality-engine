@@ -401,6 +401,8 @@ def register():
     NT.register("ladder", on_answer=_answer)
 
 # ------------------------------------------------------------------ the winner: one follow-up, ordered with a clock
+FOLLOWUP_MOST_H = 24.0      # desk P2, 22 Dec: the first follow-up is due within a day of the hit, whatever longer clock the cell holds
+
 def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None):
     """The fast clock found a WINNER (`breakout.monitor`): its ladder row says so, ONE follow-up Short is ordered with a clock, the departments get a
     performance memo and the owner one line he can stop with a tap. Nothing waits for his approval. Returns the order row, or None when this
@@ -412,7 +414,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     if r and _n(r.get("multiple")) < mult:
         _set(key, multiple=mult, note=_note(r, f"winner at the {mark}-hour mark: {int(views)} views against " + (f"the usual {int(base)}" if base else f"the line of {int(line)} (no history yet)")))
     if any(q.get("video_key") == key for q in st.rows(QUEUE)): return None
-    hours = max(1.0, S("FOLLOWUP_WITHIN_H", float)); due = now + dt.timedelta(hours=hours)
+    hours = max(1.0, min(FOLLOWUP_MOST_H, S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
     st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
     rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
     try:
@@ -425,12 +427,14 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
-        from whatifs import notify as NT
+        from whatifs import notify as NT, push as PU
+        days = S("PUSH_WINNER_DAYS", int) if short and PU.on(now) else 0
+        daily = f", then one a day for {days} days in all as far as the month's money pays them" if days else ""
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. "
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
+                f"(paid from the breakout fund or the reserve){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
+                tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * days), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
@@ -486,7 +490,7 @@ def watch(now=None):
             except Exception as e: log(f"overdue memo not written: {scrub(e)[:120]}", "WARN")
             st.update(QUEUE, "video_key", key, {"status": "OVERDUE"}); out.append(key)
             log(f"ladder: the follow-up of winner {key} is overdue ({reason})", "WARN")
-        elif now > t0 + LAPSE_X * (due - t0):
+        elif now > t0 + LAPSE_X * max(due - t0, dt.timedelta(hours=S("FOLLOWUP_WITHIN_H", float))):      # desk P2: the shorter clock never gives an order up sooner
             st.update(QUEUE, "video_key", key, {"status": "LAPSED"}); out.append(key)
             log(f"ladder: the follow-up of winner {key} lapsed ({LAPSE_X} times its clock): it is no longer made", "WARN")
     return out

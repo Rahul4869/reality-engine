@@ -32,6 +32,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+           ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
@@ -118,6 +119,7 @@ for scenario in SCEN:
             core.set_setting("PRODUCE_AHEAD_HOURS", "10000"); core.set_setting("OWNER_NEXT_PREMISE", "What if the Moon were twice as close?")      # the next slot in reach; his topic passes the ladder
             from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
             D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})      # JOB 30 E10: the row names the judge's CURRENT version, as the rehearsal's does - the door counts a pass for that version alone, and the film judge is in this code since main's merge
+            D.JUDGED_KINDS = D.JUDGED_KINDS + ("long",)         # C2 (22 Dec): the scenario is a tick that may start a long video - its Sheet's stand-in judge passes the kind (tests/test_c2_long_stop.py: today none does)
             from whatifs import filmjudge as FJ_D; D._put("JUDGE-JOBS-design", FJ_D.DESIGN_FEATURE, "pass", {"form": "JOBS", "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_job_imports"})      # JOB 39: the M4 caller patch - the door also needs a passing design row beside it (filmjudge.design_ready)
             from whatifs import stillsproof as SPF_J; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
         if scenario == "short_due":
@@ -164,7 +166,7 @@ for scenario in SCEN:
             importlib.import_module("tools.plan_guard"); spec = importlib.util.spec_from_file_location("truth_registry", "whatifs/truth.py")
             spec.loader.exec_module(importlib.util.module_from_spec(spec))
         _record(scenario, go)
-    elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair"))
+    elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair")._paused())      # the read of 22 Dec: + his pause (whatifs.manage)
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import

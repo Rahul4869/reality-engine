@@ -322,8 +322,8 @@ def record(tl):
     return (eng + (" (stand-by)" if str(tl.get("engine_note") or "").strip() else "")) if eng else ""
 
 class NewVoiceOnce(RuntimeError):
-    """THIRD PR T9 (TV-b, ruling A): the new voice failed a Short on its first run - shorts2 keeps the script and a voice-tries count, and voices
-    that row first at the next run, where a second failure lets Google's voice speak."""
+    """THIRD PR T9 (TV-b, ruling A) and item 874: the Shorts' own voice could not speak this Short now - shorts2 keeps the script and a voice-tries
+    count and voices that row again after a wait. No other voice ever speaks it."""
 
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
@@ -331,8 +331,8 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             eleven_once: bool = False, gap_free: bool = False) -> NarrationResult:
     """K12: take=True (a Short's guide) = one flowing take leveled as a WHOLE (a directed whisper stays a whisper) and loosely split before any line
     is voiced alone; model = the Pro voice model (his tap) or None = today's. Long videos call it without either: unchanged.
-    THIRD PR T9 (TV-b, ruling A): eleven_once=True (a Short's first run) = a failure of the new voice raises NewVoiceOnce - the Short keeps its
-    script and is voiced again first at the next run; Google's voice speaks only at its second failure. A refusal of the money door is no failure."""
+    THIRD PR T9 (TV-b, ruling A), item 874: eleven_once=True (every Short) = ElevenLabs or nothing - its failure, a refusal of its money door and
+    its month's stop all raise NewVoiceOnce: the Short keeps its script and is voiced again later; Google's voice never speaks it."""
     blend, speaker_blends = short_pick(blend, speaker_blends, seed)      # JOB 4B F4: the guide of a Short speaks in his pick (SHORT_GUIDE_VOICE)
     rng = random.Random(hashlib.md5(f"{seed}|{style}".encode()).hexdigest())
     try:
@@ -355,14 +355,11 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         try:
             from whatifs import eleven as EL
             e11 = EL.ElevenBackend(EL.speakers(blend, speaker_blends, seed), episode=seed, take=take); e11.prime(_director_units(units, speaker_blends)); be, engine = e11, "eleven"
-            EL.spoke(seed)                                                 # the TV join (C): back after the stand-by - the month's one line (never raises)
+            if not eleven_once: EL.spoke(seed)                             # item 874: a Short never had a stand-by, so it never says the voice is back; the TV join (C): back after the stand-by - the month's one line (never raises)
         except Exception as e:
             try: from whatifs.core import scrub as _sc; why = _sc(e)[:160]      # Duet job 10: the note carries fal's or ElevenLabs' error text - scrubbed
             except Exception: why = type(e).__name__
-            if eleven_once:                                                # THIRD PR T9 (TV-b, ruling A): the first failure of a Short's new voice is no stand-by yet
-                try: from whatifs import eleven as _EL; refused = isinstance(e, _EL.ElevenRefused)
-                except Exception: refused = False
-                if not refused: raise NewVoiceOnce(f"the new voice failed its first try: {why}") from e
+            if eleven_once: raise NewVoiceOnce(f"the Shorts' voice could not speak: {why}") from e      # item 874: a Short has no stand-by
             engine_note = f"ElevenLabs voice failed, whole narration re-voiced with Google's voice: {why}"
             try:
                 from whatifs.core import log as _lg, note_degraded as _nd
@@ -372,6 +369,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             except Exception: pass
             be = None
     elif be is None and _eleven_picked(blend, speaker_blends, seed):     # the TV join (T-5): the month is past its stop or closed - said on the timeline
+        if eleven_once: raise NewVoiceOnce("the Shorts' voice could not speak: the month's ElevenLabs money of its plan is used up")      # item 874
         engine_note = "ElevenLabs voice not used: this month's ElevenLabs money is used up - Google's voice speaks until the 1st"
     if be is None and _gemini_wanted(blend, speaker_blends):     # v8.10: Gemini TTS; the whole narration falls back to Kokoro on failure (never a mix)
         try:
@@ -521,7 +519,8 @@ def _eleven_wanted(blend, speaker_blends, seed):
     if str(seed or "") in ("lab", "castlab") or not _gemini_wanted(blend, speaker_blends): return False
     try:
         from whatifs import eleven as EL, governor as G
-        return EL.wanted() and G.tool_on("voice_short" if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|") else "voice_long")      # hook (the tools join part B, h2): Google's voice while the month's plan has the new voice yield
+        short = str(seed or "").endswith("|short")                         # item 874: a Short's own voice never yields
+        return EL.wanted(short=short) and (short or G.tool_on("voice_short" if str(seed or "").startswith("voice_trial|") else "voice_long"))      # hook (the tools join part B, h2): Google's voice while the month's plan has the new voice yield
     except Exception: return False
 
 def _eleven_picked(blend, speaker_blends, seed):

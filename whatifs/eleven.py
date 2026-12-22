@@ -1,4 +1,4 @@
-"""ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the stand-by, whole. See docs/CURRENT/SYSTEM.md."""
+"""ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. See docs/CURRENT/SYSTEM.md."""
 # The tools list, PART V with its AMENDMENT 1 (his items 624, 629, 632). Read on 11 Dec 2026 on fal's own pages and its model listing
 # (api.fal.ai/v1/models, expand=openapi-3.0, the listing scout.fal_schema reads):
 # - elevenlabs/tts/eleven-v4, "$0.08 per 1000 character", Commercial use: text (at most 5,000 characters; "Supports audio tags such as [whispering]"),
@@ -61,13 +61,15 @@ def picked():
     return str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini"
 
 _READ = threading.local()
-def wanted(note=True):
+def wanted(note=True, short=False):
     """ElevenLabs speaks: picked, the month's ElevenLabs money (month_usd) under its stop (ELEVEN_MONTH_USD) and the month not closed; past the stop
     Google's voice speaks and ONE plain note a month tells him (note=True). The TV join (Duet job 11 T-5): once that note is out, the month is
     closed - Google's voice speaks until the 1st, as the note says, even when a smaller narration would still fit. The month's money read here is
-    the one read of this narration (TV1 b: the narration's purse takes it)."""
+    the one read of this narration (TV1 b: the narration's purse takes it). short=True (item 874: no other voice speaks a Short): the Shorts' own stop
+    (short_stop_usd) - the long videos' note never closes the month for them."""
     if not picked(): return False
     spent = month_usd(); _READ.v = (now_utc().strftime("%Y-%m"), spent, store())
+    if short: return spent < short_stop_usd()
     if spent < S("ELEVEN_MONTH_USD", float) and not _closed(): return True
     if note: _note_month()
     return False
@@ -137,6 +139,12 @@ def resolve(name, mid, notes=None):
     return alt
 
 # ---------------------------------------------------------------- the voices of a narration
+def short_voice():
+    """Item 874 ("Switch to George"): the ElevenLabs voice of EVERY Short, whatever its format - the name in cell SHORT_VOICE_D. '' = the cell names none."""
+    from whatifs import looks as LK
+    kind, name = LK.voice_pick()
+    return name if (LK.VOICE_KINDS.get(kind) or ("",))[0] == "eleven" else ""
+
 def _gender(gvoice):
     try:
         from whatifs import cast as CAST
@@ -144,13 +152,14 @@ def _gender(gvoice):
     except Exception: return ""
 
 def speakers(blend, speaker_blends, seed):
-    """{ROLE: voice name}. A Short's guide (and the voice trial): the format's cell (ELEVEN_VOICE_A; ELEVEN_VOICE_B for B and every other format).
+    """{ROLE: voice name}. A Short's guide: the voice his ear chose (item 874; short_voice). The voice trial, and a Short while that cell names Google's
+    voice: the format's cell (ELEVEN_VOICE_A; ELEVEN_VOICE_B for B and every other format).
     A long video: DIRECTOR from ELEVEN_VOICE_DIRECTOR, every other role from ELEVEN_VOICE_SKEPTIC, each 'male|female' by the cast member's gender."""
     roles = dict(speaker_blends or {}) or {"NARRATOR": blend}
     f = _forced()
     if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|"):
         from whatifs import formats as FMT
-        v = (f[2] if f and f[2] else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() in ("A", "C") else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE      # PART B C: the whole story speaks in A's voice
+        v = (f[2] if f and f[2] else "") or (short_voice() if str(seed).endswith("|short") else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() in ("A", "C") else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE      # PART B C: the whole story speaks in A's voice
         return {str(k).upper(): v for k in list(roles) + ["NARRATOR"]}
     out = {}
     for role, b in roles.items():
@@ -347,14 +356,37 @@ def voice_inr(seconds, mid=None):
     """Rupees of `seconds` of narration on the ElevenLabs model in use (the cost model's voice line when ElevenLabs speaks)."""
     return chars(seconds) / 1000.0 * usd_1k(mid or model_id()) * S("USD_INR", float)
 
+def short_stop_usd(now=None):
+    """Item 874: the month's ElevenLabs stop for a SHORT is its plan, not a fixed figure - every Short of the month (the push's count) and one winner's
+    daily ones at the longest Short, and the long videos, each with the cost model's re-takes, and the sound's cap; never under ELEVEN_MONTH_USD.
+    What a Short may cost the month is still asked at its own money doors. A plan that cannot be read: the cell."""
+    cell = S("ELEVEN_MONTH_USD", float)
+    try:
+        from whatifs import governor as G, formats as FMT
+        n = G.push_shorts(max(1, S("SHORTS_PER_MONTH", int)), now) + S("PUSH_WINNER_DAYS", int); top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS)
+        takes = (n * chars(top) + G.max_long_videos() * chars(S("RUNTIME_MAX_SEC", float))) * (1 + max(0, S("TTS_RETAKES", int)))
+        return max(cell, takes / 1000.0 * usd_1k(model_id()) + S("ELEVEN_SOUND_USD_MONTH", float))
+    except Exception as e:
+        log(f"the Shorts' voice plan was not read ({scrub(e)[:100]}): the month's stop stands", "WARN"); return cell
+
+def short_unheard(ep, tries):
+    """A Short was set aside because its voice could not be had in `tries` tries: ONE plain line a month, never silent. Never raises."""
+    try:
+        key = f"voice_short|{now_utc().strftime('%Y-%m')}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
+        from whatifs import notify as NT
+        return NT.send("voice_month", f"The voice of your Shorts could not be reached in {tries} tries over two days, so one Short was set aside: no other voice spoke it, "
+                       "and its place is made again. Nothing for you to do.", tier="week", dedupe_key=key)
+    except Exception as e: log(f"the line about {ep}'s voice was not written: {scrub(e)[:120]}", "WARN"); return ""
+
 def _note_month():
     """ONE plain note a month when the month's ElevenLabs money reached its stop (ELEVEN_MONTH_USD): Google's voice speaks until the 1st."""
     mk = now_utc().strftime("%Y-%m"); key = f"voice_month|{mk}"
     try:
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return      # once a month, read or not
         from whatifs import notify as NT
-        NT.send("voice_month", f"This month's money for the new voice (USD {S('ELEVEN_MONTH_USD', float):g}) is used up. Until the 1st your videos are voiced "
-                f"by Google's voice, as before. Nothing for you to do.", tier="week", dedupe_key=key)
+        NT.send("voice_month", f"This month's money for the new voice (USD {S('ELEVEN_MONTH_USD', float):g}) is used up. Until the 1st your long videos are voiced "
+                f"by Google's voice, as before; your Shorts keep their own voice. Nothing for you to do.", tier="week", dedupe_key=key)
     except Exception as e: log(f"the voice's month note was not written: {scrub(e)[:120]}", "WARN")
 
 CLIP_MISSED = ("This month a video got none of its clips' own sounds (the sound service did not answer), so it kept the usual background sound. "
@@ -384,17 +416,18 @@ def missed(tool, ep=None):
         return ""
     except Exception as e: log(f"the {tool} note was not written: {scrub(e)[:120]}", "WARN"); return ""
 
-def door(usd, kind="voice", spent=None):
+def door(usd, kind="voice", spent=None, short=False):
     """(ok, why) BEFORE a paid call: fal's own door (governor.fal_allowed), the month's ElevenLabs stop (ELEVEN_MONTH_USD); a sound also its own month
     cap (ELEVEN_SOUND_USD_MONTH) and what the voice still needs this month (the voice has first call). spent = the month's money already read by
-    this narration (its purse), else it is read here."""
+    this narration (its purse), else it is read here. short=True: a Short's narration - its own stop (short_stop_usd), and no note about the month."""
     from whatifs import governor as G
     if _slow(): return False, "fal's ElevenLabs did not answer in time a moment ago in this job"
     if not G.fal_allowed(): return False, "fal's credit is empty or the month's cap is reached"
-    spent = month_usd() if spent is None else float(spent); stop = S("ELEVEN_MONTH_USD", float)
+    spent = month_usd() if spent is None else float(spent); stop = short_stop_usd() if short else S("ELEVEN_MONTH_USD", float)
     if kind == "voice":
         if spent + usd > stop:
-            _note_month(); return False, f"the month's ElevenLabs money (USD {spent:.2f} of {stop:g}) cannot pay USD {usd:.3f} more"
+            if not short: _note_month()
+            return False, f"the month's ElevenLabs money (USD {spent:.2f} of {stop:g}) cannot pay USD {usd:.3f} more"
         return True, "ok"
     snd = month_usd("eleven_sound"); cap = S("ELEVEN_SOUND_USD_MONTH", float)
     if snd + usd > cap: return False, f"the month's sound money (USD {snd:.2f} of {cap:g}) cannot pay USD {usd:.3f}"
@@ -439,16 +472,17 @@ class Purse:
     made on this thread, else one read here), fal's door asked once (prime), what this narration books added as it goes - no Sheet read a request.
     `cap` bounds the requests the narration may send (each planned request once, each line once more alone, plus the tries of one request: a whole
     re-voice line by line fits, a run of retries does not); `stop` is set at the first failed request, and nothing more is sent."""
-    def __init__(self, spent=None):
+    def __init__(self, spent=None, short=False):
         mk = now_utc().strftime("%Y-%m"); got = getattr(_READ, "v", None); _READ.v = None
         self.spent = float(spent) if spent is not None else (got[1] if got and got[0] == mk and got[2] is store() else month_usd())
+        self.month = short_stop_usd() if short else None                    # item 874: a Short's own stop, read once (None = the cell, as before)
         self.booked, self.sent, self.cap = 0.0, 0, 10 ** 6; self.lock = threading.Lock(); self.stop = threading.Event()
     def door(self, usd):
         """(ok, why) before one request of the narration: never a Sheet read."""
         if self.stop.is_set(): return False, "an earlier request of this narration failed: nothing more is sent"
         if _slow(): return False, "fal's ElevenLabs did not answer in time a moment ago in this job"
         with self.lock:
-            stop = S("ELEVEN_MONTH_USD", float)
+            stop = S("ELEVEN_MONTH_USD", float) if self.month is None else self.month
             if self.sent >= self.cap: return False, f"the narration reached its bound of {self.cap} ElevenLabs requests"
             if self.spent + self.booked + usd > stop + 1e-9: return False, f"the month's ElevenLabs money (USD {self.spent + self.booked:.2f} of {stop:g}) cannot pay USD {usd:.3f} more"
             return True, "ok"
@@ -475,12 +509,14 @@ def _cache_put(key, a, words):
     try: np.savez(os.path.join(_cache_dir(), key + ".npz"), a=np.asarray(a, np.float32), w=np.array(json.dumps(words)))
     except Exception as e: log(f"voice cache write skipped: {scrub(e)[:100]}", "WARN")
 
-def speak(text, voice, mid, seed, episode=None, notes=None, purse=None):
+def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
     tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is asked once more in the closest listed voice; a Cost_Log row (provider
-    fal) for every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept)."""
+    fal) for every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept).
+    only=True (a Short, item 874): this voice or none - a listing that does not name it is not believed, and its refusal is a failure."""
     from whatifs.media import FalUnsettled
-    voice = resolve(voice, mid, notes); stab = S("ELEVEN_STABILITY", float)
+    if not only: voice = resolve(voice, mid, notes)
+    stab = S("ELEVEN_STABILITY", float)
     hit = _cache_get(_cache_key(episode, mid, voice, text, stab, seed))
     if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
     usd = len(text) / 1000.0 * usd_1k(mid)
@@ -498,7 +534,7 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None):
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
-            if re.search(r"\b(400|404|422)\b", s) and re.search(r"voice", s, re.I) and not tried_voice:
+            if re.search(r"\b(400|404|422)\b", s) and re.search(r"voice", s, re.I) and not tried_voice and not only:
                 alt = next((c for c in CLOSEST.get(voice, ()) if c in live_voices(mid) and c != voice), DEFAULT_VOICE)
                 msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; log(msg, "WARN", episode); tried_voice = True; args["voice"] = voice = alt
                 if notes is not None: notes.append(msg)
@@ -529,6 +565,7 @@ class ElevenBackend:
     engine = "eleven"
     def __init__(self, voices, episode=None, take=False, model=None):
         self.spk = {str(k).upper(): v for k, v in (voices or {}).items() if v}; self.ep = episode; self.one_take = bool(take)
+        self.short = str(episode or "").endswith("|short")                  # item 874: a Short is spoken by its own voice or not at all (never the closest listed one)
         if not self.spk: raise ElevenFailed("no ElevenLabs voice for any speaker")
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
@@ -548,7 +585,7 @@ class ElevenBackend:
         from whatifs.tts_gemini import _clean, split_turns, _weight
         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
-        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse)
+        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only=self.short)
         with self._lock:
             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
@@ -576,8 +613,8 @@ class ElevenBackend:
         self.units = units; groups = chunks(units, min(TEXT_MAX, max(500, S("ELEVEN_CHUNK_CHARS", int))))
         self.stats["chunks"] = len(groups)
         usd = sum(len(say(units[i])) + 1 for g in groups for i in g) / 1000.0 * usd_1k(self.mid)
-        self.purse = Purse(); self.purse.cap = len(groups) + len(units) + max(1, S("ELEVEN_MAX_RETRIES", int)); self.stats["request_cap"] = self.purse.cap
-        ok, why = door(usd, "voice", spent=self.purse.spent)                # the whole narration must fit the month's stop before the first request
+        self.purse = Purse(short=self.short); self.purse.cap = len(groups) + len(units) + max(1, S("ELEVEN_MAX_RETRIES", int)); self.stats["request_cap"] = self.purse.cap
+        ok, why = door(usd, "voice", spent=self.purse.spent, short=self.short)                # the whole narration must fit the month's stop before the first request
         if not ok: raise ElevenRefused(why)
         import concurrent.futures as cf
         ex = cf.ThreadPoolExecutor(max_workers=1 if FAKE else max(1, S("ELEVEN_WORKERS", int)))

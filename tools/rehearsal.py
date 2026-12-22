@@ -33,14 +33,16 @@ def stand_in_judge(stack=None, hold=()):
         D._put("JUDGE-" + f, D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "rehearsal"})
         D._put(f"JUDGE-{f}-design", FJ_D.DESIGN_FEATURE, "pass", {"form": f, "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "rehearsal"})          # JOB 39: the M4 caller patch - the door also needs a passing design row (filmjudge.design_ready)
     from whatifs import stillsproof as SPF_R; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_R.version(), "marks": "test", "rupees": 0, "run": "rehearsal"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
+    kinds = D.JUDGED_KINDS; D.JUDGED_KINDS = kinds + tuple(k for k in ("long", "compilation", "casefiles") if k not in kinds)      # C2: the stand-in passes every kind at the door, so every kind may start here
+    if stack is not None: stack.callback(setattr, D, "JUDGED_KINDS", kinds)
     real = D.may_go_public
-    def door(film_id, road, path=None, kind="short", now=None):
+    def door(film_id, road, path=None, kind="short", now=None, vid=""):
         fid = str(film_id or "")
         if fid and fid not in hold and not fid.startswith(D.SAMPLE) and not D.his_refusal(fid) and not D._rows(fid, D.VERDICT) and kind != "carousel":
-            try: dig = R.sha(path) if path else D.sent_digest(fid)
+            try: dig = R.sha(path) if path else D.sent_digest(fid, vid)
             except Exception: dig = ""
             if dig: D.record(fid, "pass", {"judge": "stand-in"}, dig, "stand-in")
-        return real(film_id, road, path, kind, now)
+        return real(film_id, road, path, kind, now, vid)
     D.may_go_public = door
     if stack is not None: stack.callback(setattr, D, "may_go_public", real)
     return real

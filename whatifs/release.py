@@ -269,6 +269,9 @@ def _save(sid, platform, now, **kw):
 def _short_row(sid):
     return next((r for r in store().rows("Specials") if r.get("id") == sid and r.get("kind") == "short"), None)
 
+class Unread(RuntimeError):
+    """K2 (S1): the master could not be READ from Drive just now - it is not wrong and not gone, so the Short waits and is sent at a later tick."""
+
 def _fetch(ref, path):
     """A kept file (the master, the cover) from the owner's Drive back onto this machine."""
     from whatifs import publish as PUB
@@ -281,7 +284,10 @@ def master(row, path=None):
     the one on the Short's record. Anything else is refused before a platform sees it."""
     sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
     if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
-    p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    from whatifs import publish as PUB
+    try: p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    except PUB.DriveGone: raise
+    except Exception as e: raise Unread(f"Google Drive could not be read: {scrub(e)[:160]}") from e
     have, want = sha(p), str(row.get("sha") or "")
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
@@ -439,8 +445,11 @@ def _rebuild(vid, now):
 
 def _adopted(sid, vid):
     """PATCH2 M7 (the Short's half): the upload ledger holds `vid` for this Short's spoken script and no record holds it (a job cut between the upload and its
-    record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). Never raises."""
-    from whatifs import publish as PUB
+    record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). K2: the cut that went up is
+    recorded FIRST, from the ledger's own row (without it the HD gate's door refuses the video at every tick, for good); a read that fails raises and the next pass
+    adopts it again. The rest never raises."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    DOOR.record_adopted(sid, vid)
     log(f"release: {sid}: its upload {vid} went through on an earlier pass and no record held it - adopted, not uploaded again", "WARN", sid)
     try: PUB.verify_upload(vid, "private", None, S("AI_LABEL_DEFAULT", bool))      # asked as private: the lock's alarm is never raised on a guess - the lines below judge its privacy
     except Exception as e: log(f"release: {vid}: the adopted upload's read-back was skipped: {scrub(e)[:120]}", "WARN", sid)
@@ -611,6 +620,13 @@ def _release(sid, path, cov, now):
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
     try: path, digest = master(row, path)
+    except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
+        for p in PLATFORMS:
+            rec = have.get(p) or {}
+            if not str(rec.get("native_id") or "").strip() and rec.get("state") not in FINAL: _save(sid, p, now, state=RETRY, note=str(e)[:300])
+        if not any(str(r.get("native_id") or "").strip() for r in have.values()): st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (Google Drive could not be read)"})
+        log(f"Short {sid} waits: {e}", "WARN", sid)
+        return {"id": sid, "waiting": "Google Drive could not be read; it is tried again by itself", "states": {p: (have.get(p) or {}).get("state") or RETRY for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     except Exception as e:                                                          # no master, or not THE master: nothing is sent anywhere, and it is on record
         for p in PLATFORMS:
             if not (have.get(p) or {}).get("native_id"): _save(sid, p, now, state=FAILED, note=f"no master to send: {scrub(e)[:200]}")
@@ -852,7 +868,10 @@ def _no_place(row):
     import calendar
     from whatifs import shorts2 as SH, makeup as MU
     now = now_utc(); t = parse_iso(row.get("ts")); mk = now.strftime("%Y-%m")
-    if t and t.strftime("%Y-%m") < mk: return f"it was made in {calendar.month_name[t.month]}, a month that has ended: its place there is gone"
+    if t and t.strftime("%Y-%m") < mk:
+        from whatifs import publicdoor as DOOR
+        if str(row.get("status") or "") == DOOR.NO_VERDICT: return ""      # K2 (S2): it waits for the film judge, not for a fault - it is its own month's Short, and the door decides on the verdict
+        return f"it was made in {calendar.month_name[t.month]}, a month that has ended: its place there is gone"
     making = sum(1 for r in SH._rows() if not SH._followup(r) and str(r.get("status") or "").startswith(SH.MAKING) and parse_iso(r.get("ts"))
                  and parse_iso(r["ts"]).strftime("%Y-%m") == mk and (now - parse_iso(r["ts"])).total_seconds() < SH.MAKING_STALE_MIN * 60)
     n, cap = SH.made_this_month(now) + making, MU.month_count(mk, now)
@@ -891,6 +910,11 @@ def approved(sid, kept_ok=False):
     store().update("Specials", "id", sid, upd)
     out = short(sid) or {}
     if out.get("refused"): return f"{sid} is not posted: {out['refused']}"
+    if out.get("held") and not out.get("yt_id"):                       # K2 (S3): the door's own answer, never "the upload did not go through"
+        from whatifs import publicdoor as DOOR
+        word = DOOR.verdict(sid)[0]
+        if word == "fail": return f"{sid} is not posted: {DOOR.NOT_PASSED}"
+        return f"{sid} is approved and waits for the film judge; it is posted by itself when the judge passes it" if word == "void" else f"{sid} is not posted: {out['held']}"
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
 def settle(now=None):

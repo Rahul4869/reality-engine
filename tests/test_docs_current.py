@@ -104,6 +104,14 @@ def test_mini_repo_is_clean_then_each_surface_fails_when_a_retired_term_is_inser
         assert any(f"retired '{rid}'" in b and b.startswith(rel) for b in bad), (rel, rid, bad[:3])
         _w(r, rel, keep); assert _issues(r) == [], rel
 
+def test_a_new_setting_or_tab_moves_no_line_but_its_own_in_system_md(monkeypatch):
+    """A line of totals was written anew by every change, so each merge put every other open pull request in conflict with main (22 Dec: 52 and 53)."""
+    before = GEN.render().splitlines()
+    monkeypatch.setitem(core.DEFAULTS, "ZZ_ONE_MORE_SETTING", ("1", "a setting no document names")); monkeypatch.setitem(core.TABS, "ZZ_One_More_Tab", ["id"])
+    after = GEN.render().splitlines()
+    assert [x for x in before if x not in after] == [] and all("ZZ_One_More" in x for x in after if x not in before)
+
+
 def test_docstrings_keep_history_out(tmp_path):
     r = _mini(tmp_path)
     _w(r, "whatifs/extra.py", '"""whatifs/extra.py v8.3 - the old way.\nLong history lives here."""\nX = 1\n')

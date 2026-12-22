@@ -42,7 +42,7 @@ def test_an_unknown_special_kind_is_refused_before_any_import(tmp_path, args, pa
 def test_every_kind_the_code_dispatches_is_known():
     """Every kind a caller hands special.yml, a workflow line names, or the Remake button (specials._await_review) can carry is one cli makes."""
     from whatifs import cli
-    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short")
+    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short", "judge")          # judge: PR 0 (whatifs/judgejob.py)
     assert cli._special_kind(["whatifs.cli", "special"]) == "special" and cli._special_kind(["whatifs.cli", "special", "--kind"]) == ""
     assert cli._special_kind(["whatifs.cli", "special", "--kind", "short", "--force"]) == "short"
     code = {os.path.relpath(f, ROOT).replace(os.sep, "/"): open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(ROOT, "whatifs", "**", "*.py"), recursive=True)}
@@ -393,7 +393,7 @@ def test_samples_calls_no_setting_or_message():
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not names & {"set_setting", "flush_log", "log", "notify", "wa", "send_message", "dispatch", "email", "yt_upload", "ig_reel", "fb_reel"}, names
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "whatifs" for a in n.names}
-    assert mods == {"core", "governor", "publish", "samplekinds"}, mods
+    assert mods == {"core", "governor", "looks", "publish", "samplekinds"}, mods      # looks (the desk, 22 Dec): the kept sheet, read only
 
 
 def test_a_book_that_died_partway_is_finished_once(world):

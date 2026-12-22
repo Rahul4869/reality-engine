@@ -1,7 +1,7 @@
 """Entry point for every GitHub workflow: python -m whatifs.cli <command>. See docs/CURRENT/SYSTEM.md."""
 import sys, os, json, traceback
 from whatifs.core import FAKE, JOB, log, flush_log
-SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short")      # M0: the kinds `special` makes (main below); any other is refused before an import
+SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge")      # M0: the kinds `special` makes (main below); any other is refused before an import
 
 def _special_kind(argv):
     """M0: the word after --kind; "special" when there is no --kind, "" when --kind is the last word."""
@@ -300,9 +300,12 @@ def main():
             if kind == "compilation":                                    # v12 F301: the month's compilation (last month's cases + a new commentary); --force passes the switch and the money door
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
+            if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
+                from whatifs import judgejob as JJ; print(json.dumps(JJ.here())); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 out_s = SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv)
+                from whatifs import judgejob as JJ; JJ.here()            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
@@ -313,7 +316,7 @@ def main():
                     if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
                         try: from whatifs import eleven as EL11; EL11.budget_card()
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
-                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)

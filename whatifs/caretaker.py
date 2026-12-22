@@ -34,6 +34,8 @@ def policy_rescue(items):
 def _policy_answer(row, choice):
     c = str(choice).upper()
     if c == "RESUME":
+        from whatifs.manage import paused
+        if paused(): set_setting("RESUMED_AT", now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"))      # K2: only a Resume that ends a pause (a late tap on an old card forgives nothing)
         set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE"); return "resumed"
     if c == "PAUSE":                                                      # U3Q-320: the untold finding's card on a running channel - his tap holds it 7 days, as guardian would have
         from whatifs.manage import hold_scheduled

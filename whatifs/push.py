@@ -87,22 +87,44 @@ def _by_month(key):
 
 def order_due(now=None):
     """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
-    days, no follow-up Short of any winner tried in the last 24 hours, fewer than PUSH_WINNER_SHORTS_MONTH push Shorts this month, and its topic
-    not given up (held twice). An order dict like ladder's, with push=True and the winner's format. The money is asked in the run (kind 'push')."""
+    days, no follow-up Short of any winner tried in the last 24 hours, the month's count of push Shorts not reached (PUSH_WINNER_SHORTS_MONTH, never
+    under one winner's PUSH_WINNER_DAYS: item 640, seven daily Shorts), and its topic not given up (held twice). An order dict like ladder's, with
+    push=True and the winner's format. The money (kind 'push') is asked HERE as well as in the run: an order it refuses is told once and is not due,
+    so it never stands before the planned Shorts."""
     now = now or now_utc()
     if not on(now): return None
     from whatifs import shorts2 as SH, ladder as LAD
     rows = SH._rows(); mk = _month(now)
     def t(r): return parse_iso(r.get("ts"))
-    if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= S("PUSH_WINNER_SHORTS_MONTH", int): return None
+    most = max(S("PUSH_WINNER_SHORTS_MONTH", int), S("PUSH_WINNER_DAYS", int))
+    if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= most: return None
     if any(SH._followup(r) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
     shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
+    off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # his "Stop it" holds for the whole hit: after the first follow-up it is a row of its own
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
+        if q.get("video_key") in off: continue
+        if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
-        if str(SH._order_premise(q)).strip().lower() in dropped: continue
-        return dict(q, push=True, format=str(w.get("format") or ""))
+        prem = str(SH._order_premise(q)).strip().lower()
+        if prem in dropped: continue
+        from whatifs import formats as FMT, governor as G
+        fmt = str(w.get("format") or ""); ok, why = G.extras_allowed(SH.est_inr(fmt) if fmt in FMT.SHORTS else G.short_inr(), kind="push")
+        if ok: return dict(q, push=True, format=fmt)
+        made = sum(1 for r in rows if SH._followup(r) and not SH._failed(r) and str(r.get("ts") or "") >= str(q.get("ts") or "") and str(r.get("premise") or "").strip().lower() == prem)
+        _tell_fit(w, made, why); return None
     return None
+
+def _tell_fit(w, made, why):
+    """The month's money pays no further follow-up of this winner: he is told once, in one plain line, how many of its daily Shorts fitted."""
+    try:
+        from whatifs import notify as NT
+        key = f"push|winner_fit|{w.get('id')}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+        log(f"push: the winner {w.get('id')} gets {made} follow-up Short(s) - {why}")
+        NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} of its {S('PUSH_WINNER_DAYS', int)} daily follow-up Shorts are made. The month's money pays its planned "
+                "Shorts and long videos first and does not reach the next one. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
+    except Exception as e: log(f"push: the winner's count that fits was not told ({type(e).__name__})", "WARN")
 
 def kind(ep):
     """The money kind of a follow-up Short: 'push' for the push's winner Short (paid only from the winner's part), else 'breakout' (as before)."""

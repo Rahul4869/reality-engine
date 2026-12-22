@@ -474,6 +474,7 @@ DEFAULTS = {
  # schedule
  "PAUSED": ("FALSE", "TRUE stops everything"),
  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+ "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
  "PUBLISH_DAYS": ("Sat", "US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),
  "PUBLISH_JITTER_MIN": ("90", "+/- minutes"),
@@ -598,7 +599,7 @@ DEFAULTS = {
  # v8.3: render size, safety nets, fact check, like/subscribe/share asks
  "VIDEO_CRF": ("20", "x264 quality of the segments (lower = bigger files). 20 keeps a 10-minute 1440p master near 1 GB; 17 made it 4+ GB"),
  "GRAIN_LEVEL": ("3", "film-grain strength 0-6 (0 = none). Grain is moving noise: it costs file size, so keep it light"),
- "HOLD_BLOCK_AFTER": ("2", "new episodes wait only when this many videos are held at once (1 = any hold stops production, as in v8.2). One held video no longer stops the next slot"),
+ "HOLD_BLOCK_AFTER": ("2", "1 = any held long video stops new ones until you decide (as in v8.2). Any other number: held videos never stop the next one and close by themselves after their slot (not posted, the place made again)"),
  "QC_VISION_REQUIRED": ("TRUE", "TRUE = if the independent Gemini picture check cannot run, the video is held instead of passing unchecked"),
  "VOICE_FALLBACK_OK": ("FALSE", "FALSE = if a character voice cannot load, the episode stops before any picture money is spent (never a third voice)"),
  "FACT_CHECK_ON": ("TRUE", "TRUE = a search-grounded check of the script's factual claims before any picture money is spent (about Rs 3 per video)"),
@@ -1517,7 +1518,7 @@ DEFAULTS = {
  "SHORT_MAKE_AGAIN_ON": ("TRUE", "JOB 24 B: a Short whose make broke after some clips were paid is made again once in the same job - the made clips kept, only the missing shots made, after the money door and the clock (shorts2._make_again). FALSE = it fails as before"),
  "SHORT_FILE_MEND_ON": ("TRUE", "JOB 24 B: a Short held at its finished file ONLY because the stranger named scenes whose picture misses the voice's words or is deformed has those scenes made again once (new pictures and clips; the rest kept as paid), after the money door and the job's clock; FALSE = held as before"),
  "SHORT_PICTURE_MEND_ON": ("TRUE", "PICTURE MEND 15 Dec: each picture of a Short is looked at as it is made (does it show the scene's words; no deformed face or hand, no garbled text) and a faulty one is made again on the spot, at most 2 times, BEFORE its moving clip is bought; FALSE = pictures are first seen on the finished film"),
- "SHORT_STILLS_LOOK_ON": ("TRUE", "STAGE 1B J4/J5 (19 Dec): every picture of a Short is made first and ONE look judges them all together BEFORE any clip is bought (the same figure, one style, and the look bar's questions about still pictures at its own LOOK_BAR_PCT); below the bar only the pictures it names are made again, once each, at most 3, each used only when the picture eye passes it; it runs behind the picture eye's money door (SHORT_PICTURE_MEND_ON) and never holds a Short; FALSE = the pictures are judged one by one only"),
+ "SHORT_STILLS_LOOK_ON": ("TRUE", "STAGE 1B J4/J5 (19 Dec): every picture of a Short is made first and ONE look judges them all together BEFORE any clip is bought (the same figure, one style, and the look bar's questions about still pictures at its own LOOK_BAR_PCT); below the bar only the pictures it names are made again, once each, at most 3, each used only when the picture eye passes it; after that the set is looked at ONCE more and that answer counts: a no on the figure or the style that stands stops the Short before its clips are paid, its place in the month is owed (a look that could not look stops nothing); it runs behind the picture eye's money door (SHORT_PICTURE_MEND_ON); FALSE = the pictures are judged one by one only"),
  "STILLS_PROOF_MOST_INR": ("55", "JOB 55 (22 Dec): Rs 55 - with our own three sets of stills in, yFdXrZv39fs and YM9hir6xUbQ out, the set is 18 looks, Rs 37.28 + the worst one more look Rs 10.91 = Rs 48.19 at December's Flash price; kept at 55 by the ruling, so a run a quarter dearer than priced still ends with a verdict (from 1 January 2027 Flash is listed at twice that: Rs 96.40 - at Rs 55 the run then refuses at Rs 0). His live cell is moved once from 51 (stillsproof.bound_upgrade). Before that, JOB 52 (his ruling, 21 Dec): Rs 51 - our plants' frames are looked at by Flash alone (a failed look is void, never the Pro fallback), so the worst one more look is an address look's Rs 10.91 and the set is Rs 39.76 + Rs 10.91 = Rs 50.67, rounded up; inside the room of about Rs 53 left after run 50899700572 (Rs 35.28). His live cell is moved once from 70 (manage.stillscap51_upgrade). Before that, JOB 51 (his ruling, 21 Dec): Rs 70, the set's worst case, rounded up to the rupee - their 5 counted films read at HIGH detail by address (Rs 3.02 a look) and our 3 plants (Rs 1.60 a look), twice each = 16 looks priced Rs 39.76, plus the worst one more look Rs 30.00 (a plant look that falls back to Pro) = Rs 69.76; the 3 scored films are left out of this run; inside the room of Rs 88 left. Was 100 (JOB 45, at LOW: Rs 66.27); his live cell is moved once, only where it still holds 100 (manage.stillscap_upgrade). The stills proof's own bound through the money door, in rupees (whatifs/stillsproof.py, calibrate.yml mode stills): the run starts only on a room that covers this whole bound, and before every look the money so far plus the most one more look can cost is held to it"),
  "SHORT_RELOOK_ON": ("TRUE", "STAGE 1B item 2 (19 Dec): a made Short kept ONLY because a look could not run (the stranger or the look bar wrote COULD NOT LOOK; no FAIL, nothing else) is looked at again at later ticks - those looks alone, on its film from Drive, through the Short's money door, at most 3 tries 6 hours apart; when every check then passed it is handed over as any checked Short; FALSE = such a Short stays kept, as before"),
  "SHORT_NUMBERS_MAX": ("1", "v12 V2c: the most numbers a viewer may hear in one Short"),
@@ -1533,7 +1534,7 @@ DEFAULTS = {
  "SHORT_MASTER_KEEP_DAYS": ("0", "v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone."),
  "LADDER_READ_DAYS": ("3", "v12 V2c-b: the promote rule compares Shorts over their first this-many processed days (3 = the first 48 to 72 hours); YouTube delivers those numbers 48 to 72 hours later"),
  "LADDER_MIN_ENGAGED": ("30", "v12 V2c-b (a lever of D10): a Short with fewer engaged views than this in its first days is ranked after every Short above it, and its promotion says 'thin evidence'"),
- "FOLLOWUP_WITHIN_H": ("48", "v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order; later the Shorts Studio gets a problem memo that climbs to the owner"),
+ "FOLLOWUP_WITHIN_H": ("48", "v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order (never more than 24, ladder.FOLLOWUP_MOST_H; at twice this figure the order is given up); later the Shorts Studio gets a problem memo that climbs to the owner"),
  "SHORTS_WINNER_MIN_VIEWS": ("10000", "v12 V2c-b: the winner line at the 48-hour mark while the channel has fewer than BREAKOUT_MIN_HISTORY earlier Shorts to compare with (about 1 Short in 5 of a new channel reaches 10,000 views in 30 days)"),
  "RELEASE_SHEET_ON": ("TRUE", "v12 V2c-b2 (Publishing, D9): TRUE = a Short goes out as three native uploads (YouTube Shorts, Instagram Reels, Facebook Reels) from ONE master file, every setting of the release sheet is sent by code and read back from the platform, and check release_sheet judges the receipts [FALSE = one upload through the special reels' path, nothing read back; the check does not apply]"),
  "IG_TRIAL_REELS_ON": ("TRUE", "v12 V2c-b2 (a lever of Publishing, D9): TRUE = a Short goes to Instagram as a Trial Reel - shown to non-followers first and shared with everybody by Instagram itself when it performs well (graduation by performance). Instagram shows no field to read this back: the receipt says 'sent' [FALSE = a normal Reel, also shown in the feed]"),
@@ -1926,8 +1927,8 @@ DEFAULTS = {
  "PUSH_SHORTS_PER_WEEK": ("5", "ROLES B5: the Shorts a week while the push runs (the month's count follows: this rate over the month's days); every gate and the money door unchanged"),
  "PUSH_MONTH_SHORTS": ('{"2026-12": 18}', "His word (item 800, 18 Dec): a month's Shorts count while the push runs, by month (YYYY-MM: count); a month with an entry counts it (never below SHORTS_PER_MONTH), a month without one follows PUSH_SHORTS_PER_WEEK over the month's days as before"),
  "PUSH_WEEK_SHORTS": ('{"2027-01": 6}', "The desk's P4 (18 Dec): the push's Shorts a week by month (YYYY-MM: rate) while PUSH_SHORTS_PER_WEEK still holds its default; a rate he typed in that cell wins over every month here"),
- "PUSH_WINNER_DAYS": ("7", "ROLES B5: while the push runs, a Short that takes off (SHORTS_BREAKOUT_X) gets one more Short a day on it, its format, the next angle, for this many days after it was found"),
- "PUSH_WINNER_SHORTS_MONTH": ("5", "ROLES B5: at most this many of the push's winner Shorts a month"),
+ "PUSH_WINNER_DAYS": ("7", "ROLES B5: while the push runs, a Short that takes off (SHORTS_BREAKOUT_X) gets one more Short a day on it, its format, a new subject, for this many days after it was found"),
+ "PUSH_WINNER_SHORTS_MONTH": ("5", "ROLES B5: at most this many of the push's winner Shorts a month - never under PUSH_WINNER_DAYS, so one winner's follow-ups, one a day, always fit (item 640)"),
  "PUSH_MONEY": ('{"2026-12": {"add": 1400, "winner": 550}, "2027-01": {"limit": 9000, "winner": 900}}', "ROLES B5: the push's money by month, written into MONTH_CAP_OVERRIDES on his Start (the desk's recommendation; his figures go here): add = rupees on top of the month's present cap; limit = the month's cap all-in (the breakout fund and the revenue share inside it); winner = the part ONLY a winner's daily Short may spend, kept out of production. December: 850 for the faster cadence + 550 for winners; January: 9000 all-in, 900 of it for winners"),
  "PUSH_OFFERED": ("", "ROLES B5: when the push's one card was sent (never again)"),
  "PUSH_SAVED": ("", "ROLES B5: MONTH_CAP_OVERRIDES as it stood at his Start (what the push puts back)"),
@@ -2028,11 +2029,29 @@ def crash_file():
     d = os.path.join(tempfile.gettempdir(), "reality-engine"); os.makedirs(d, exist_ok=True)
     return os.path.join(d, "last_error.txt")
 
+SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
+def _swallowed():
+    """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
+    in a job that asks for the record (WI_CRASH_FILE), and only for a fault of the code: when the FIRST cause is our own `raise` (a check's answer, a
+    seller's refusal) or a network failure there is nothing to repair, and the job stays green as before. Never raises."""
+    import sys, traceback
+    e = sys.exc_info()[1]
+    if e is None or not os.environ.get("WI_CRASH_FILE", "").strip(): return
+    try:
+        c = e
+        while c.__cause__ is not None: c = c.__cause__
+        end = traceback.extract_tb(c.__traceback__)[-1]
+        if type(c).__module__.split(".")[0] in ("requests", "urllib3"): return
+        if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub("".join(traceback.format_exception(type(e), e, e.__traceback__))))
+    except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
+
 def _plain(t): return re.sub(r"\s{4,}", "   ", re.sub(r"[\r\n\t]+", " ", re.sub(r"<[^>]+>", "", str(t or "")))).strip()      # v12 B-OWNER: an html text as one plain line (tags gone) - the ONE definition: WhatsApp's messages and the rows notify.mail writes (moved from wa.py)
 
 def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
+    if SWALLOWED in msg: _swallowed()
     shown = scrub(public) if public is not None else msg
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)

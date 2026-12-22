@@ -785,7 +785,7 @@ def plan_check(S_, units):
     return S_
 
 _TAKEN = ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "STUCK_PRIVATE", "SKIPPED",
-          "AWAITING_APPROVAL", "HELD_BY_OWNER")      # v10.2: a video waiting for the owner's review still owns its slot      # v8.10: a skipped slot is not retried
+          "AWAITING_APPROVAL", "HELD_BY_OWNER", "HELD (no film verdict)")      # the last = publicdoor.NO_VERDICT: a made film off its clock owns its slot; v10.2: a video waiting for the owner's review still owns its slot      # v8.10: a skipped slot is not retried
 def _slot_taken(st, slot_iso):
     """v8.3: one episode per slot. Two ticks close together (or a manual 'Run workflow') used to make two videos for the same slot and pay twice."""
     return next((e for e in st.rows("Episodes") if e.get("slot_et") == slot_iso and (e.get("status") in _TAKEN or (e.get("status") == "FAILED" and e.get("yt_id")))), None)      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - it owns its slot
@@ -1311,9 +1311,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         try:
             if PUB.yt_set_privacy(vid, "private") is False: log(f"{ep}: YouTube did not accept private for the adopted {vid} - the review gate asks again", "WARN", ep)
         except Exception as x: log(f"{ep}: the adopted {vid} could not be set private: {scrub(x)[:160]}", "WARN", ep)
+    _adopted = bool(vid)
     if not vid:
         vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
-    try: DOOR.record_sent(ep, REL_.sha(master), vid)             # T11 of job 26: the cut that went up, whatever its privacy
+    try: DOOR.record_adopted(ep, vid) if _adopted else DOOR.record_sent(ep, REL_.sha(master), vid)      # T11 of job 26: the cut that went up, whatever its privacy (K2: an adopted one's from the ledger, never today's master)
     except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)
     _row = False                                                 # PATCH1 B4 (E4): the no-row alarm below is only for a row that was NOT written (a later raise is produce's kept-private alarm)
     try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
@@ -1515,7 +1516,7 @@ def _fix_link(ep):
     return f"https://github.com/{repo}/issues/new?title={quote('FIX ' + ep)}&body={quote('Click Submit new issue. A robot fixes the held video and schedules it.')}"
 
 def _hold(st, ep, out, chk, notes, fix, mail=True):
-    """Final QC still failing: nothing is uploaded. The re-render bundle is saved to Drive, you get ONE email with a fix link, new episodes are paused until you act.
+    """Final QC still failing: nothing is uploaded. The re-render bundle is saved to Drive, you get ONE email with a fix link, and with no act of yours it closes by itself after its slot.
     v12 V1c: mail=False (a film held by the judged floor alone: its own card is the one message - a 'one click to fix' would be false there)."""
     CK.save(out, ep, "hold")
     probs = "; ".join(f"{p['code']}: {p['detail']}" for p in chk["problems"])[:380]
@@ -1528,8 +1529,8 @@ def _hold(st, ep, out, chk, notes, fix, mail=True):
           "<p>Open GitHub, Actions, 'Fix held video', and run it with this episode id.</p>"
     NT.mail("contract_hold", "Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held", screens=False, html=
               f"<p>Episode <b>{ep}</b> was NOT uploaded.</p><ul>{items}</ul><p>Already tried automatically: {', '.join(notes) or 'nothing applied'}.</p>{act}"
-              "<p>To drop this video instead, tap Drop it on its card. " + ("New videos wait while this video is held." if max(1, S("HOLD_BLOCK_AFTER", int)) == 1
-              else f"New videos wait only once {max(1, S('HOLD_BLOCK_AFTER', int))} videos are held at the same time.") + "</p>")      # the join (FACE2 T4): a button, never a typed KILL; T19 (job 26, F59): the true words (manage.py:659)
+              "<p>To drop this video instead, tap Drop it on its card. " + ("New videos wait while this video is held." if S("HOLD_BLOCK_AFTER", int) == 1
+              else "New videos go ahead meanwhile.") + " If you do nothing, it is closed by itself after its time has passed: not posted, and its place is made again.</p>")      # the join (FACE2 T4): a button, never a typed KILL; T19 (job 26, F59): the true words (manage.py:659)
     return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
 
 def _fix_slot(slot_iso):

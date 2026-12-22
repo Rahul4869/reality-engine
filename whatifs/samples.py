@@ -14,7 +14,10 @@ USD_INR_FLOOR = 117.0                # a row counts at the higher of the live US
 BOUND_USD = {k: v["bound"] for k, v in SK.KINDS.items()}      # the most one call of each kind can cost: main's one table (R13 (2), R14 (3))
 COUNT_AT = {"asked": "bound", "unsettled": "bound", "paid": "usd", "over": "usd", "failed": None, "refused": None, "clock": None, "held": None}
 RUN1 = ("r1s1", "r1s2")
-STEPS = ("r1s1", "r1s2", "r2")       # in order: a card's prev_runs are runs of an EARLIER step of the same card
+STEPS = ("r1s1", "r1s2", "r2", "stills")       # in order: a card's prev_runs are runs of an EARLIER step of the same card
+FIRST = ("r1s1", "stills")           # the steps a card may begin with. "stills" (the desk, 22 Dec 2026): the launch slate's first pictures - pictures only, a card of its own, seen by him before a Short is paid
+STILLS_MOST_INR = 70.0               # every "stills" run of every card together: its own stop, inside BOTH_MOST_INR (five pictures and one retake of each at their bounds)
+KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
 PAID = ("paid", "over")              # a row whose file was bought
 CARD_MOST_BYTES, MOST_ITEMS, TEXT_MOST, VOICE_TEXT_MOST, MOST_TRIES, WORKFLOW = 24000, 40, 900, 500, 3, "sample.yml"      # a voice's bound holds to 500 characters
 NO_LINK = ("http", "youtube.com", "youtu.be")
@@ -32,8 +35,9 @@ class Refused(Exception):
 
 
 # ------------------------------------------------------------------ the card: the list of purchases (R13 (1), M0 v3 T-A)
-def _item_problems(n, it, seen, known):
-    """One item's problems. `seen` = {key: kind} of the card's earlier items; `known` = {key: "<run>/<key>.<ext>"} of the prev runs (None: not checked)."""
+def _item_problems(n, it, seen, known, stills=False):
+    """One item's problems. `seen` = {key: kind} of the card's earlier items; `known` = {key: "<run>/<key>.<ext>"} of the prev runs (None: not checked);
+    stills: the card is of step "stills" (pictures only; its references may name the kept sheet)."""
     if not isinstance(it, dict): return [f"item {n}: not an object"]
     key = it.get("key"); q = f"item {n} ({key!r})"; p = [f"{q}: missing: {k}" for k in ("key", "kind", "text") if k not in it]
     p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice"})]
@@ -44,6 +48,7 @@ def _item_problems(n, it, seen, known):
     elif "#" in key and not 1 <= int(key.split("#")[1]) <= MOST_TRIES: p.append(f"{q}: try {int(key.split('#')[1])} is past {MOST_TRIES}")
     kind = it.get("kind"); k = SK.KINDS.get(kind) if isinstance(kind, str) else None
     if k is None: return p + [f"{q}: kind {kind!r} is not one main buys"]
+    if stills and k["ext"] != "png": p.append(f"{q}: step stills buys pictures only")
     most = VOICE_TEXT_MOST if k["voice"] else TEXT_MOST
     if not (isinstance(it.get("text"), str) and 1 <= len(it["text"]) <= most and it["text"].strip()): p.append(f"{q}: text: 1-{most} characters, not only blanks")
     refs, start = it.get("refs", []), it.get("start")
@@ -57,6 +62,7 @@ def _item_problems(n, it, seen, known):
     elif "voice" not in it and k["voice"]: p.append(f"{q}: voice: {kind} needs a voice")
     if known is None: return p
     for s in refs + ([start] if isinstance(start, str) and k["start"] else []):
+        if stills and s in KEPT: continue
         if k["ext"] == "mp4" and s not in known: p.append(f"{q}: {s!r} is no picture an earlier run bought (a clip moves only a picture already seen, R5)")
         elif s not in seen and s not in known: p.append(f"{q}: {s!r} is no earlier item of this card nor a file an earlier run bought")
         elif not (str(known[s]).endswith(".png") if s in known else SK.KINDS.get(seen[s], {}).get("ext") == "png"): p.append(f"{q}: {s!r} is no picture")
@@ -75,19 +81,19 @@ def check_card(card, known=None):
     except ValueError: return p + ["the card is not JSON"]
     if not isinstance(c, dict): return p + ["the card is not a JSON object"]
     step = c.get("step")
-    if step not in STEPS: return p + [f"step {step!r} is not r1s1, r1s2 or r2"]
+    if step not in STEPS: return p + [f"step {step!r} is not r1s1, r1s2 or r2 (nor stills)"]
     want = {"card_id", "step", "prev_runs", "items"}
     p += [f"missing: {k}" for k in sorted(want - set(c))] + [f"not a field of the card: {k}" for k in sorted(set(c) - want)]
     if not (isinstance(c.get("card_id"), str) and re.fullmatch(r"[a-z0-9-]{4,40}", c["card_id"])): p.append("card_id: 4-40 of a-z, 0-9, -")
     pr = c.get("prev_runs")
-    if step == "r1s1" and pr != []: p.append("prev_runs: [] for r1s1")
-    if step != "r1s1" and not (isinstance(pr, list) and 1 <= len(pr) <= 3 and all(isinstance(x, str) and re.fullmatch(r"[0-9]{1,20}", x) for x in pr)):
+    if step in FIRST and pr != []: p.append(f"prev_runs: [] for {step}")
+    if step not in FIRST and not (isinstance(pr, list) and 1 <= len(pr) <= 3 and all(isinstance(x, str) and re.fullmatch(r"[0-9]{1,20}", x) for x in pr)):
         p.append("prev_runs: 1-3 run ids (digits) of this card's earlier steps")
     items = c.get("items")
     if "items" in c and not (isinstance(items, list) and 1 <= len(items) <= MOST_ITEMS): return p + [f"items: 1-{MOST_ITEMS} purchases"]
     seen = {}
     for n, it in enumerate(items or [], 1):
-        p += _item_problems(n, it, seen, known)
+        p += _item_problems(n, it, seen, known, step == "stills")
         if isinstance(it, dict) and isinstance(it.get("key"), str): seen.setdefault(it["key"], it["kind"] if isinstance(it.get("kind"), str) else None)
     return p
 
@@ -209,10 +215,11 @@ def past_spend(api, sheet_rows, this_run):
 
 def ceiling(step, past, room, rate=USD_INR_FLOOR):
     """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
-    BOTH_MOST_INR less all, never past the month's room; never below 0."""
+    BOTH_MOST_INR less all, never past the month's room; never below 0. "stills": at most STILLS_MOST_INR less every stills run, inside the same total."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
-    return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])))
+    return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
+                        + ([STILLS_MOST_INR - sum(v["inr"] for v in past.values() if v["step"] == "stills")] if step == "stills" else [])))
 
 
 def held(past, card_id, step):
@@ -273,7 +280,7 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
             if not v["facts"]["bought"]: raise Refused(f"the files of run {rid} are gone (kept 3 days)")
             prev.append((rid, v["facts"]["bought"])); known.update(_known(rid, v["facts"]["ledger"]))
         before = STEPS[STEPS.index(step) - 1]
-        if step != "r1s1" and before not in {past[rid]["step"] for rid, _ in prev}: raise Refused(f"step {step} of card {cid} before {before} is counted")
+        if step not in FIRST and before not in {past[rid]["step"] for rid, _ in prev}: raise Refused(f"step {step} of card {cid} before {before} is counted")
         probs = check_card(raw, known)
         if probs: raise Refused("the card: " + "; ".join(probs[:5]))
     except Refused as e: return no(str(e))
@@ -304,7 +311,11 @@ def _put(path, data):
 
 
 def _source(key, bought, known_dir, known):
-    """(bytes, mime) of a start or reference picture: this run's own bought/<key>.png, else the prev run's file GATE fetched; None if neither is there."""
+    """(bytes, mime) of a start or reference picture: this run's own bought/<key>.png, else the prev run's file GATE fetched; None if neither is there.
+    KEPT: the repository's own sheet of the man; a file that is not the one that was bought = None (nothing is drawn of another man)."""
+    if key in KEPT:
+        from whatifs import looks
+        data = looks.kept_sheet(KEPT[key])[0]; return (data, "image/png") if data else None
     paths = [os.path.join(bought, f"{key}.png")] + ([os.path.join(known_dir, known[key])] if key in known else [])
     for p in paths:
         if os.path.realpath(p).startswith((os.path.realpath(bought) + os.sep, os.path.realpath(known_dir) + os.sep)) and os.path.isfile(p):

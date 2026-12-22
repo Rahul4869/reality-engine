@@ -229,10 +229,16 @@ def _on_wait_default(row):
 
 def start_waiting(now=None):
     """The first tick of a later month starts what waited for the 1st, each through the door again (one still held waits for the next 1st, with
-    its one card of that month). Returns the keys started."""
+    its one card of that month). In his pause, or when the pause cannot be read, all of them stay as they are: every build of this list is paid.
+    Returns the keys started."""
     if not S("BUILDS_ON", bool): return []
     now = now or now_utc(); m = now.strftime("%Y-%m"); out = []
-    for x in [x for x in waiting() if str(x.get("month") or "") < m]:
+    due = [x for x in waiting() if str(x.get("month") or "") < m]
+    try:
+        from whatifs import core, manage as MG
+        if due and core.settings(refresh=True) and MG.paused(): return []      # the read of 22 Dec: the paused tick comes here too (machine_time.each_tick)
+    except Exception as x: log(f"his pause was not read, so no waiting build is started ({scrub(x)[:120]})", "WARN"); return []
+    for x in due:
         if dispatch(BUILD_WF, dict(x.get("inputs") or {})): out.append(x["key"])
     return out
 
@@ -405,6 +411,7 @@ def sweep():
             try:
                 s = pr_state(n)
                 seen[n] = "merged on GitHub" if s.get("merged") else "closed on GitHub" if str(s.get("state") or "").lower() == "closed" else ""
+                if not seen[n] and s.get("checks") == "red" and "Not merged yet:" not in str(r.get("text") or ""): _keep_open(r, _plain("checks are red"))      # desk I1: a change whose tests failed says so on its card, before he taps
             except Exception as e:                                       # JOB 23: check runs refused (403) must not keep a merged change's card for ever
                 log(f"#{n}: GitHub's full read failed ({scrub(e)[:100]}) - the pull request's own record is read", "WARN"); seen[n] = pr_settled(n)
         if seen[n]: _close(r, seen[n]); n_ += 1

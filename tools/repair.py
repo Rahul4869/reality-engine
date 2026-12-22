@@ -16,7 +16,11 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/org/palace.py", "whatifs/org/schemas.py", "whatifs/org/memos.py", "whatifs/org/registry.py", "whatifs/org/runner.py", "whatifs/org/wraps.py",
              "whatifs/org/levers.py", "whatifs/org/execute.py", "whatifs/builds.py", "whatifs/org/rnd.py", "whatifs/org/board.py", "whatifs/org/council.py", "whatifs/org/cite.py", "whatifs/org/canon.py", "whatifs/org/audience.py", "whatifs/org/inside.py", "whatifs/path.py", "whatifs/org/layman.py", "whatifs/org/floor.py", "whatifs/org/verdicts.py", "whatifs/maker.py", "whatifs/story.py", "whatifs/formats.py", "whatifs/org/shortseat.py", "whatifs/shorts2.py",
              "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py",      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
-             "whatifs/machine_time.py", "tools/tree_seen.py")      # PR10 R2: the machine-time count and the tested-tree proof
+             "whatifs/machine_time.py", "tools/tree_seen.py",      # PR10 R2: the machine-time count and the tested-tree proof
+             # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
+             "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
+             "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
+             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
 POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
@@ -43,6 +47,7 @@ def _clean_env(**extra):
     e = {k: v for k, v in os.environ.items() if k not in SECRET_ENVS}
     e.update(extra); return e
 
+DRILL = "tools/drill.py"          # REPAIR_PROOF: the one fault repaired in his pause - only Keep Alive's box runs that file, started by hand with a typed word
 ATTEMPT = "repair attempt "          # AF-L7b (ruling H2, 'also true'): the Run_Log row written before each paid repair call
 
 def _recent_repairs(days=7):
@@ -50,27 +55,74 @@ def _recent_repairs(days=7):
     discard opens no pull request, but its call was paid, so it counts toward the cap too."""
     return max(_recent_prs(days), _recent_attempts(days))
 
+BOT_TITLE = re.compile(r"Repair (?:whatifs|tools)/|\[repair\]")      # desk I1: this bot's own pull requests and the builder's - GitHub's search also finds every other change with "repair" in its title
+
 def _recent_prs(days=7):
     try:
-        out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", "Repair in:title", "--json", "createdAt", "--limit", "50"],
+        out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", "Repair in:title", "--json", "createdAt,title", "--limit", "50"],
                              capture_output=True, text=True).stdout
         import datetime as dt
         cut = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(days=days)
-        return sum(1 for x in json.loads(out or "[]") if dt.datetime.strptime(x["createdAt"][:19], "%Y-%m-%dT%H:%M:%S") > cut)
+        return sum(1 for x in json.loads(out or "[]") if BOT_TITLE.match(str(x.get("title") or "")) and dt.datetime.strptime(x["createdAt"][:19], "%Y-%m-%dT%H:%M:%S") > cut)
     except Exception: return 0
 
-def _recent_attempts(days=7):
+def _recent_attempts(days=7, sig=""):
     try:
         from whatifs import core
         import datetime as dt
         cut = core.iso(core.now_utc() - dt.timedelta(days=days))
-        return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT) and str(r.get("ts", "")) > cut)
+        return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT + sig) and str(r.get("ts", "")) > cut)
     except Exception: return 0
 
 def _same_error_recently(sig):
+    try:                                                 # desk I1: a repair already started for it - its pull request may be an hour away, or never come
+        from whatifs import core
+        if any(str(r.get("message", "")).startswith(ATTEMPT + sig) for r in core.store().rows("Run_Log")): return True
+    except Exception as e: print("the repairs started before were not read:", str(e)[:120])
     try:
         out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", sig + " in:body", "--json", "number", "--limit", "5"], capture_output=True, text=True).stdout
         return len(json.loads(out or "[]")) > 0
+    except Exception: return False
+
+def main_failed(why, key=""):
+    """desk I1: a repair that did not come off, or a repair job that broke itself, is told to him ONCE - one message a failed run (or a `key`) in 7 days.
+    The words name the job, the reason and the page a coding assistant can read. Never raises."""
+    try:
+        from whatifs import core, notify as NT
+        run = os.environ.get("RUN_ID", ""); key = f"repair_failed|{key or run}"; repo = os.environ.get("GH_REPO", "")
+        old = [core.parse_iso(r.get("created")) for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "") == key]
+        if any(t and (core.now_utc() - t).total_seconds() < 7 * 86400 for t in old): return
+        page = f"https://github.com/{repo}/actions/runs/{run}" if repo and run else ""
+        NT.mail("repair_waiting", f"Not repaired: {os.environ.get('WF_NAME') or 'a job of the pipeline'}", f"<p>{why[:1].upper() + why[1:]}. Nothing was changed.</p>"
+                + (f"<p>To have it mended, give this page to a coding assistant: <a href='{page}'>{page}</a></p>" if page else ""), dedupe_key=key)
+    except Exception as e: print("he was not told:", str(e)[:120])
+
+def main_moved(how, sha):
+    """The read of 22 Dec (R2): code reached main while a build was at work, and no person's Merge put it there (`how` "moved"), or GitHub did not say who
+    did ("unread"). An ALARM of his, never a quiet line; claude-build.yml's job `report` runs this from the code main had BEFORE the builder. Never raises."""
+    try:
+        from whatifs import notify as NT
+        page = f"https://github.com/{os.environ.get('GH_REPO', '')}/commit/{sha}"
+        what = ("The pipeline's code was changed without your Merge: the change reached main while a repair or a build was being made, and GitHub names no person who put it there. " if how == "moved" else
+                "The pipeline's code changed while a repair or a build was being made, and GitHub did not say who changed it. If you tapped Merge in that time, nothing is wrong. If you did not, act on it. ")
+        NT.send("pipeline_stop", what + f"The next run uses it; nothing was taken back by itself. Tap Pause, then give this page to a coding assistant, to keep the change or take it back: {page}",
+                tier="now", urgent=True, dedupe_key=f"pipeline_stop|main|{sha}")
+    except Exception as e: print("he was not told:", str(e)[:120])
+
+def _paused():
+    """The read of 22 Dec (R1): why no repair is bought now, or "" when he has it running. Read fresh from his Sheet; a pause that cannot be read counts as paused."""
+    try:
+        from whatifs import core, manage
+        if not (core.FAKE or core.env("SHEET_ID")): raise RuntimeError("no Sheet to read")
+        core.settings(refresh=True)
+        return "the pipeline is paused, so no repair is paid for now; if the fault is still there after your Resume, it is repaired then" if manage.paused() else ""
+    except Exception as e: print("the pause was not read:", str(e)[:120]); return "it could not be read whether the pipeline is paused, so no repair is paid for now"
+
+def _red_before():
+    """desk I1: was the run of the same job before this one red too? Unread = no."""
+    try:
+        out = subprocess.run(["gh", "run", "list", "--workflow", os.environ.get("WF_NAME", ""), "--branch", "main", "--status", "completed", "--limit", "2", "--json", "conclusion"], capture_output=True, text=True).stdout
+        return [x.get("conclusion") for x in json.loads(out or "[]")] == ["failure", "failure"]
     except Exception: return False
 
 def main():
@@ -81,16 +133,21 @@ def main():
     sig = "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))
     except Exception: cap = 3
-    if _recent_repairs() >= cap:
-        print(f"repair cap reached ({cap}/week) - skipping. Owner gets one email from the pipeline."); return 0
     if _same_error_recently(sig):
+        if not _recent_attempts(7, sig): main_failed("a fault that already had its one repair is back, and it is not repaired a second time by itself", key=sig)      # desk I1: inside 7 days its change is on its way or on its own card
         print("this exact error was already attempted - skipping to avoid loops"); return 0
+    if _recent_repairs() >= cap:
+        main_failed(f"the week's {cap} repairs are used, so a new fault waits until the week has a place again", key="cap"); print(f"repair cap reached ({cap}/week) - skipping; he is told once a week"); return 0
     files = re.findall(r'File "([^"]*?/(?:whatifs|tools)/[^"]+\.py)"', err)
-    if not files: print("no repo file in traceback"); return 0
+    if not files:
+        if _red_before(): main_failed("this job stopped twice in a row before the pipeline's own code ran, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
+        print("no repo file in traceback"); return 0
     rel = files[-1].split("/repo/")[-1] if "/repo/" in files[-1] else re.sub(r"^.*?/((?:whatifs|tools)/.*)$", r"\1", files[-1])
     rel = os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
+    held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
+    if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
     src = open(rel).read()
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
@@ -100,6 +157,8 @@ def main():
         spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
                 f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
         if request_build(spec, "repair"):
+            from whatifs.core import log, flush_log
+            log(ATTEMPT + sig + " " + rel); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         from whatifs import builds as BLD
         if BLD.LAST.get("held"):                                                                # item 630 (TOOLS I2, AMENDMENT 1): the month's build money does not hold it - it waits for
@@ -117,16 +176,16 @@ def main():
             from whatifs.core import flush_costs, flush_log; flush_costs(); flush_log()        # v8.3: the repair's own spend is written to Cost_Log
         except Exception as e: print("cost flush failed:", str(e)[:120])
     fixed = re.sub(r"^```(?:python)?\s*|\s*```$", "", fixed.strip(), flags=re.S) + "\n"
-    if len(fixed) < len(src) * 0.6: print("repair too short, refused"); return 1
+    if len(fixed) < len(src) * 0.6: main_failed("the repair came back cut short; it is not tried again by itself"); print("repair too short, refused"); return 1
     br = f"repair-{int(time.time())}"
     subprocess.run(["git", "checkout", "-b", br], check=True)
     open(rel, "w").write(fixed)
     g = subprocess.run([sys.executable, "tools/plan_guard.py"], env=_clean_env()).returncode
-    if g: print("repair did not pass tests; discarded"); return 1
+    if g: main_failed("the repair did not pass its tests; it is not tried again by itself"); print("repair did not pass tests; discarded"); return 1
     subprocess.run(["git", "-c", "user.name=repair-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-am", f"repair: {rel}"], check=True)
     subprocess.run(["git", "push", "origin", br], check=True)
     if not _suite_green(br):                                                                    # PR10: the unit tests and the rehearsal run on Checks' machines (six parts), which hold no key
-        subprocess.run(["git", "push", "origin", "--delete", br], check=False); print("repair did not pass tests; discarded"); return 1
+        subprocess.run(["git", "push", "origin", "--delete", br], check=False); main_failed("the repair did not pass its tests; it is not tried again by itself"); print("repair did not pass tests; discarded"); return 1
     pr = subprocess.run(["gh", "pr", "create", "--title", f"Repair {rel}", "--body", "Automatic repair. Plan Guard + unit tests + rehearsal passed. " + sig + "\n\nLast error line: `" + (err.strip().splitlines() or [""])[-1][:160].replace("`", "'") + "`", "--head", br], check=True, stdout=subprocess.PIPE, text=True)
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)
     risky = _new_risky(src, fixed)
@@ -164,5 +223,7 @@ def _tell_owner(rel, why, url=""):
     except Exception as e: print("email failed:", str(e)[:120])
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--failed"]: main_failed(" ".join(sys.argv[2:]) or "the repair stopped"); sys.exit(0)
+    if sys.argv[1:2] == ["--main-moved"]: main_moved(*sys.argv[2:4]); sys.exit(0)
     sys.exit(main())
 
