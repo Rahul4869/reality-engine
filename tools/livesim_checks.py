@@ -3,7 +3,7 @@ import calendar, collections, json, re
 
 SHORT_BAD = ("HELD", "FILE_HELD", "FAILED")
 MONEY_ASK = re.compile(r"\b(recharge|top[- ]?up|add (?:money|credit|funds)|raise (?:the|your) (?:cap|limit|budget)|more money|increase (?:the|your) (?:cap|limit|budget)|buy (?:more|credit))", re.I)
-SILENCE = re.compile(r"no new short is started|the next short is (?:made|tried) after an? [\d.]+-hour wait|nothing (?:has )?(?:went|gone|been) (?:out|public|posted)|no (?:short|film|video) (?:went|has gone|has been|was) (?:out|public|posted)|shorts? (?:are|is) stopped|making is stopped|the pipeline is paused|sign-in (?:is|was) refused|the film judge is not", re.I)      # a word to him that nothing goes out (not "nothing is posted yet" on a new Short's card)
+SILENCE = re.compile(r"no new short is started|shorts wait: |the next short is (?:made|tried) after an? [\d.]+-hour wait|nothing (?:has )?(?:went|gone|been) (?:out|public|posted)|no (?:short|film|video) (?:went|has gone|has been|was) (?:out|public|posted)|shorts? (?:are|is) stopped|making is stopped|the pipeline is paused|sign-in (?:is|was) refused|the film judge is not", re.I)      # a word to him that nothing goes out (not "nothing is posted yet" on a new Short's card)
 def num(x):
     try: return float(x or 0)
     except (TypeError, ValueError): return 0.0
