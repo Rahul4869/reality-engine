@@ -309,3 +309,8 @@ def test_after_the_card_a_later_model_is_proven_at_most_once_in_four_weeks(desk,
     _gone(desk, monkeypatch, [FLASH, HELIUM, NEON, CARBON], dead=(PRO,)); desk.tick(); _run(desk, "fail"); desk.tick(); _run(desk, "fail"); desk.tick(); assert len(desk.sent) == 2
     DR.switch_text("gem_pro", CARBON, "its shadow test passed"); desk.day += 10 * D; desk.tick(); assert len(desk.sent) == 2
     desk.day += 19 * D; desk.tick(); assert len(desk.sent) == 3 and desk.sent[-1][1]["model"] == CARBON
+
+
+def test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof():
+    from tools import repair as RP
+    assert {"whatifs/drift.py", "whatifs/reproof.py"} <= set(RP.PROTECTED)
