@@ -557,6 +557,8 @@ def short_scale(key):
 
 def short_tokens(key):
     """PART B C: the answer tokens one writing of a Short of `key` may use - 1,500 as before, more for a format of more scenes (C: about 4,000)."""
+    from whatifs import felt as FELT
+    if FELT.on(key): return FELT.TOKENS                               # FELT: a ladder and up to 30 shots
     return int(round(1500 * short_scale(key)))
 
 def short_shares():
@@ -928,6 +930,8 @@ def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None):
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
     from whatifs.org.shortseat import _wps, hook_words
+    from whatifs import felt as FELT
+    if FELT.on(key): return FELT.brief(avoid)                        # FELT (23 Dec 2026): another order whole - one event done to one body, none of the list's rules
     lo, hi = short_len(key); wps = _wps(); by = S("SHORT_HOOK_BY_S", float)      # UPDATE 1 U12: SHORT_WPS
     wlo, whi = word_band(key, wps)                                    # JOB 30 E5: form D's writer aims at the film judge's words a second
     hw = hook_words()      # T2 (job 26): the ONE hook number (shortseat.hook_words) - the brief, the one fix and the offline writer read it

@@ -59,7 +59,8 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
     A kept script of a second try (wait) is never scored again: its row's score and tries are carried. Never raises."""
     turns = str((wait or {}).get("turns") or "") or (FMT.turns_text(sc, fmt) if isinstance(sc, dict) else "")      # DESK B3+: its row says the stake and the count it had, for the next Short to keep away from
     if turns: rec["turns"] = turns
-    if not on() or not isinstance(sc, dict): return sc
+    from whatifs import felt as FELT
+    if not on() or not isinstance(sc, dict) or FELT.on(fmt): return sc      # FELT: its first line is no text apart from its picture - never scored alone, never written alone
     if wait:
         rec.update(hook_score=wait.get("hook_score") or "", hook_tries=wait.get("hook_tries") or ""); return sc
     try:

@@ -1243,6 +1243,9 @@ def p_short_story(ctx):
     if s is None: return FAIL, "no Short script reached the short gate"
     fmt = str(s.get("format") or "")
     if not AB.on(fmt): return off(AB.not_part(fmt))          # K2 (a): not a check of this format
+    from whatifs import felt as FELT
+    if FELT.on(fmt):                                         # FELT (23 Dec 2026): held for what its one rewrite left
+        ms = FELT.misses(s["script"]); return (FAIL, "; ".join(ms)[:380]) if ms else (PASS, FELT.says(s["script"]))
     r = AB.story_report(s["script"], fmt)
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
     return PASS, (f"{r['scenes']} scenes, every one showing '{r['subject']}'; the time passed climbs " + " -> ".join(r["labels"][:10]) + f"; the verdict '{r['verdict']}'")[:380]

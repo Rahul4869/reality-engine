@@ -820,6 +820,8 @@ def est_inr(fmt, pl=None):
 def valid(sc, fmt=None):
     """Has the reply the SHAPE that was asked for (code needs it to measure anything)? [] = yes. JOB 3: a format of scenes has up to its most scenes."""
     if not isinstance(sc, dict): return ["not an object"]
+    from whatifs import felt as FELT
+    if FELT.on(fmt): return FELT.faults(sc)
     beats = sc.get("beats"); p = []; hi = FMT.SHORTS[fmt]["scenes"][1] if fmt in FMT.SHORTS and FMT.SHORTS[fmt].get("scenes") else 6
     if not str(sc.get("title") or "").strip(): p.append("no title")
     if not isinstance(beats, list) or not 3 <= len(beats) <= hi: return p + [f"{len(beats) if isinstance(beats, list) else 0} beats"]
@@ -1003,7 +1005,9 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs.models import ask_many, ask
     from whatifs import room2 as R2
     before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
-    pin = slate_fixed(topic)                                            # JOB 57: a slate topic's title, first sentence, first picture and count - told, and put back below
+    from whatifs import felt as FELT
+    felt = FELT.on(fmt)                                                 # FELT (23 Dec 2026): a slate row's fixed count, first sentence and calm first picture are the list's - its premise is told, they are not
+    pin = {} if felt else slate_fixed(topic)                            # JOB 57: a slate topic's title, first sentence, first picture and count - told, and put back below
     system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before], title=title, outcome=outcome, fixed=pin)      # UPDATE 1 U7: the title arm the code chose; JOB 38 (G3): form D's outcome
     try:
         from whatifs.org import learning as LRN0
@@ -1035,9 +1039,10 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     from whatifs import seedbook as SEED; base += SEED.hints(topic)     # SEED (12 Dec): a seed's first-line ideas and first picture - hints, never fixed text ('' for any other topic)
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
-    kinds = [] if pin else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
+    kinds = [] if pin or felt else FMT.variant_kinds(fmt, hook, hist)           # the desk, 22 Dec: each script opens its own way and the jury picks the best opening; never a slate's
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + (FMT.variant_line(kinds[k % len(kinds)], hook) if kinds else "") + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
+    if felt: outs = [FELT.carry(o) for o in outs]
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
@@ -1046,7 +1051,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not FMT.rota_free(_slate_free(SEAT.script_issues(g, fmt, hist), pin))]; pool = clean or good      # the desk, 22 Dec: a repeated kind of opening alone never keeps a script from the jury
-    win, _info = R2.jury(["\n".join(FMT.short_lines(g)) for g in pool], FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
+    win, _info = R2.jury([FELT.shown(g) if felt else "\n".join(FMT.short_lines(g)) for g in pool], FELT.RUBRIC if felt else FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
         from whatifs.models import ROUTES as RT14
@@ -1055,7 +1060,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
             LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])), extra=_lost_lines(outs, pool[win]))
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
-    if not pin: sc = _first_line_contest(sc, fmt, hist, topic, ep)      # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean; JOB 57: never against a slate's fixed first line (nothing paid for a line put back)
+    if not pin and not felt: sc = _first_line_contest(sc, fmt, hist, topic, ep)      # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean; JOB 57: never against a slate's fixed first line (nothing paid for a line put back)
     first_of = lambda s: (FMT.short_lines(s) or [""])[0]
     kind = FMT.opening_of(first_of(sc))
     chosen = (first_of(sc) != first_of(pool[win]) or len({FMT.opening_of(first_of(g)) for g in pool}) > 1      # the desk, 22 Dec: its opening won against another one, or is the one
@@ -1066,7 +1071,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
     if left or jn:
         t_ask = time.monotonic()                                       # JOB 24 A2: the writer's own time, measured on its first fix (the clock of a later round)
-        tips = FMT.free_advice(sc, fmt)                                # the desk, 22 Dec (section 6): rides on this round, which is paid anyway - never a reason for one
+        tips = [] if felt else FMT.free_advice(sc, fmt)                                # the desk, 22 Dec (section 6): rides on this round, which is paid anyway - never a reason for one
         fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left) if left else "REWRITE this Short once. Keep the idea and what works.")
                  + ("\nTHE BLIND JUDGES FOUND THIS WEAKEST IN IT - mend it too:\n- " + "\n- ".join(jn) if jn else "")
                  + ("\nADVICE (only where all of the above stays mended):\n- " + "\n- ".join(tips) if tips else "")
@@ -1079,7 +1084,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         if title: sc["title_form"] = title
         left = seen(sc)
         rounds = 1                                                     # QC MEND 15 Dec: round 1 is today's call above, its acceptance rule K15b unchanged
-        while left and rounds < WRITE_FIX_TRIES:                       # QC MEND 15 Dec: measured problems remain - the same writer again, before the voice is paid
+        while left and rounds < (1 if felt else WRITE_FIX_TRIES):                       # QC MEND 15 Dec: measured problems remain - the same writer again, before the voice is paid
             if not _round_allowed(ep, rounds + 1, brk): break          # JOB 24 A1, A2: each round from the second asks the Short's money door and its clock first
             rounds += 1
             t_ask = time.monotonic()
@@ -1169,11 +1174,15 @@ SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict
 def _shown(sc):
     """K4 (MEND list): the Short as the writer is shown it for ONE rewrite - every field it writes (format B's series and bar too), never the code's
     own (the day, the tags)."""
+    from whatifs import felt as FELT
+    if FELT.shots(sc) and FELT.on("D"): return FELT.asked(sc)
     return json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in SHOWN[3:] if k in sc}, ensure_ascii=False)
 
 def _carried(old, fx):
     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
     if not isinstance(fx, dict): return fx
+    from whatifs import felt as FELT
+    if FELT.shots(old) and FELT.on("D"): return FELT.carry(dict({k: old[k] for k in FELT.KEPT if k in old}, **fx))      # FELT: its shots are the script; the road's lines are read from them again
     out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
     if FMT.slate_mark(old): out = _slate_kept(old, out)
     out = _moves_kept(old, out)
@@ -2447,7 +2456,8 @@ def _free_mend(sc, held, ep, fmt, arch, hist, topic, brk, spent):
     run's own list, shared by both free stops). The money door is the gate mend's: the rewrite plus the Short's whole road still to buy. Never tried:
     a time, pause or topic stop, a hold that includes short_contract (a process check). Returns (sc, held): the newest script, what still holds it."""
     def why(h): return [f for f, _ in h]
-    if not held or held[0][0] in _NO_MEND or "short_contract" in why(held) or not S("SHORT_GATE_MEND_ON", bool): return sc, held
+    from whatifs import felt as FELT
+    if not held or FELT.on(fmt) or held[0][0] in _NO_MEND or "short_contract" in why(held) or not S("SHORT_GATE_MEND_ON", bool): return sc, held
     from whatifs import governor as G, costguard as CG, push as PU, shorthook as SHH
     from whatifs.core import cost_mark
     from whatifs.models import ask
@@ -2513,7 +2523,8 @@ def _gate_mend(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     check, not a script fault), a hold for short_open ALONE (the opening retry's, which runs first and alone), SHORT_GATE_MEND_ON FALSE. Returns
     (sc, v, pl, g): the newest when the road ran again, else the given ones - a Short still held is held by the caller exactly as before (one Specials row)."""
     def why(gg): return [f for f, _ in gg["failed"]]
-    if g["ok"] or not S("SHORT_GATE_MEND_ON", bool) or "short_contract" in why(g) or why(g) == ["short_open"] or ep in _GATE_MENDED: return sc, v, pl, g
+    from whatifs import felt as FELT
+    if g["ok"] or FELT.on(fmt) or not S("SHORT_GATE_MEND_ON", bool) or "short_contract" in why(g) or why(g) == ["short_open"] or ep in _GATE_MENDED: return sc, v, pl, g
     for i in range(1, GATE_MEND_TRIES + 1):
         if g["ok"] or "short_contract" in why(g): break           # passed, or a process check holds it: the hold as the short gate said
         if not _road_fits(ep, f"gate mend {i}"): break                # JOB 24 A2: the clock first - a road it cannot finish is never paid
