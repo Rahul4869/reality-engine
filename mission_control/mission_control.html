@@ -1120,14 +1120,14 @@ function rechargeLink(b) {    // a plain link to the provider's own page: https 
 function fundBox(b) {
   const k = "fund:" + b.id;
   return `<div class="fund"><input type="number" inputmode="decimal" min="1" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
-    <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>`;
+    <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>${b.hint ? `<p class="small muted">${esc(b.hint)}</p>` : ""}`;
 }
 function balancesBlock() {
   const B = S.balances || {}, rows = balRows();
   if (!rows.length) return `<div class="card"><p class="empty">The balances come with the next reading.</p></div>`;
   const row = b => `<div class="bal" id="money-${esc(b.id)}"><div class="row">
       <div><h4>${esc(b.name)} ${stateTag(b.state)}</h4><div class="what">${esc(cap(b.what))}</div></div>
-      <div class="left">${known(b.v) ? `<b>${known(b.inr) ? inr(b.inr) : usd(b.v)}</b><small>${known(b.inr) ? usd(b.v) + " left" : b.id === "github" ? "left this month" : "left"}</small>` : `<b class="small">not counted</b>`}</div></div>
+      <div class="left">${known(b.v) ? `<b>${known(b.inr) ? inr(b.inr) : usd(b.v)}</b><small>${known(b.inr) ? usd(b.v) + " left; rupees with tax" : b.id === "github" ? "left this month" : "left"}</small>` : `<b class="small">not counted</b>`}</div></div>
       <p class="small muted" style="margin:8px 0 0">${b.auto ? "Auto-reload is on: the provider tops it up. " : ""}${b.until ? `Enough until about ${esc(dateWord(b.until))}${known(b.videos) ? `, about ${plural(b.videos, "more video")}` : ""}. ` : known(b.videos) ? `About ${plural(b.videos, "more video")}. ` : ""}${esc(b.note || "")}</p>
       <div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>
       ${funding === b.id ? fundBox(b) : ""}</div>`;

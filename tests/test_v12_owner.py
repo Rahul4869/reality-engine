@@ -201,7 +201,7 @@ def _money(mp, left=None, prop=None, days=999.0):
     mp.setattr(MG.G, "headroom", lambda: {"spent_inr": 1200.0, "cap_inr": 5000.0, "per_video_inr": 600.0}); MG.money_check()
 def _r23(mp, setting): _money(mp, prop="Room for a 4th clip: about Rs 120 a video.")
 def _r24(mp, setting): setting("AUTO_RELOAD_ON", "TRUE"); _money(mp, left=0.5)
-def _r25(mp, setting): _money(mp, days=3.0)
+def _r25(mp, setting): setting("FAL_FUNDED_USD", "10"); _money(mp, days=3.0)      # MONEY SCREEN C2 (setup moved): a balance not told has no days left (governor.runway_days: 999), so no mail
 def _r26(mp, setting):
     from whatifs import manage as MG, models as M
     mp.setattr(M, "ask_batch", lambda *a, **k: "The month in one page."); MG.monthly_brief()

@@ -97,7 +97,7 @@ def _ai_part(now):
     own, everything, google = G.own_spend_inr(now), G.month_spend(), FI.google_cover(now); claude = everything - own - google
     paid = [f"{who} paid another Rs {x:,.0f}" for who, x in (("the Claude credit", claude), ("Google's credit", google)) if x >= 0.5]
     note = "This is your own money; " + " and ".join(paid) + "." if paid else "All of it your money." if everything >= 0.5 else "Nothing spent yet."
-    return {"id": "ai", "label": "AI and services", "spent": int(round(own)), "most": int(round(G.cap_inr())), "note": note + " From the pipeline's own list of costs."}
+    return {"id": "ai", "label": "AI and services", "spent": int(round(own)), "most": int(round(G.cap_inr())), "note": note + " From the pipeline's own list of costs, with tax."}
 
 def _github_part(now, mk):
     from whatifs import machine_time as MT
