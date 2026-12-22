@@ -467,11 +467,12 @@ def test_three_days_three_kinds(open_, monkeypatch, setting):
     """PART 4 (item 150): over three days (Saturday, the Sunday, Monday) of half-hourly ticks, with five decisions and twenty inform rows open and no
     alarm, WhatsApp starts exactly ONE morning message and ONE "Needs you" list a day - Sunday's morning message is the weekly one, never a second -
     and nothing else: outside the window every one is the template, inside it none is. With nothing open the evening list is not sent at all."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this pins the evening list sent every day; now it goes only on a day with a reason (CARDS 5, digests._due_again: tests/test_asks_22dec.py)
     from whatifs import publish as PUB
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     start = dt.datetime(2026, 11, 20, 18, 30, tzinfo=dt.timezone.utc)                                   # Sat 21 Nov 2026, 00:00 India time
     assert DG.needs_tick(start + dt.timedelta(hours=19)) is False and not core.S("NEEDS_SENT") and bodies == []      # 19:00 India time, no decision open
-    for i in range(5): NT.send("bakeoff", f"Decision {i}", [("Pick A", f"PICK A{i}")], default="A is used", expires_h=200 + i, dedupe_key=f"bake|{i}")
+    for i in range(5): NT.send("budget", f"Decision {i}", [("Pick A", f"PICK A{i}")], default="A is used", expires_h=200 + i, dedupe_key=f"bake|{i}")
     for i in range(20): NT.send(("budget_pct", "region", "comments_digest", "scheduled")[i % 4], f"Inform row {i}", episode=f"EPI{i}")
     for k in range(144):
         now = start + dt.timedelta(minutes=30 * k); _window(open_, now); DG.tick(now)
@@ -972,7 +973,7 @@ def test_a_planted_secret_and_a_planted_script_do_not_show(monkeypatch, setting)
     """PART 6 (dash.py's own rule: no secrets, scripts or unreleased premises; the experiment found a special's script in the docket). PLANTED: a row
     holding a key and a `special_ready` row holding its script - neither string is in the snapshot; the special shows as its plain name with its button."""
     setting("TWO_SCREENS_ON", "TRUE"); _mailbox(monkeypatch); key = "fal-PLANTED-0123456789abcdef"; monkeypatch.setenv("FAL_KEY", key)
-    a = NT.send("bakeoff", f"The clip test failed with {key} in the reply", [("Pick A", "PICK A")], default="A is used", expires_h=48)
+    a = NT.send("budget", f"The clip test failed with {key} in the reply", [("Pick A", "PICK A")], default="A is used", expires_h=48)
     b = NT.send("special_ready", "Script: GRIMM: the jar opens at midnight and the moon falls in", [("Approve", "APPROVE S1")],
                 default="posted after 72 hours when its checks passed", expires_h=72)
     assert key in _row(a)["text"] and "GRIMM: the jar opens" in _row(b)["text"]                          # the rows hold them: the dashboard must not show them
@@ -989,9 +990,12 @@ def test_the_card_of_a_short_says_short_and_approve(monkeypatch, setting):
     c = NT.send("special_ready", "New short ready for your review (nothing is posted yet). Watch: https://drive.google.com/file/d/F1/view  Script: GRIMM: the jar opens",
                 [("Approve", "SPECIAL APPROVE SH1"), ("Remake", "SPECIAL REMAKE short")], tier="now", urgent=True, episode="SH1",
                 default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SH1")
-    snap = DS.build_snapshot(); card = next(x for x in snap["docket"] if x["id"] == c)
-    assert card["title"].startswith("Your new Short waits for your Approve.") and list(card["verbs"]) == ["Approve", "Remake"], card
-    assert next(x for x in snap["groups"]["needs"] if x["id"] == c)["text"].startswith("Your new Short waits for your Approve.")
+    snap = DS.build_snapshot(); card = next(x for x in DS._optional_list(True) if x["id"] == c)      # G2 (22 Dec 2026): it posts itself, so its taps are on its own row (CARDS 6), not in "Needs you"
+    assert card["text"].startswith("Your new Short waits for your Approve.") and list(card["verbs"]) == ["Approve", "Remake"], card
+    assert c in json.dumps(snap) and c not in [x["id"] for x in snap["docket"]]
+    setting("CARDS_RULE_ON", "FALSE"); old = DS.build_snapshot(); was = next(x for x in old["docket"] if x["id"] == c)      # the older road: both lists, the same first words
+    assert was["title"].startswith("Your new Short waits for your Approve.") and list(was["verbs"]) == ["Approve", "Remake"], was
+    assert next(x for x in old["groups"]["needs"] if x["id"] == c)["text"].startswith("Your new Short waits for your Approve.") and "GRIMM: the jar opens" not in json.dumps(old)
     assert "GRIMM: the jar opens" not in json.dumps(snap) and card["links"] == []
 
 # ------------------------------------------------------------------ FINISHED BY FABLE: the corrections of the finishing pass (steps 0 to 3)
