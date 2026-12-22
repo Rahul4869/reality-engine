@@ -657,7 +657,7 @@ DEFAULTS = {
  "PRICE_GEM_TTS_IN_2027": ("1", "JOB 4B F2: USD per million text input tokens, Gemini Flash TTS, from 1 Jan 2027 (Google's price page read 11 Dec 2026: 0.50 to 1.00); the code switches by itself on that date, as it does for the output price"),
  "GEMINI_FUNDED_USD": ("0", "prepaid Gemini credit you have added (Tier 1, prepaid). Add here when you top up; 0 = not tracked"),
  "SHORT_GOOGLE_HOLD_ON": ("TRUE", "G2 (22 Dec 2026): TRUE = no Short is started unless the counted Google balance (GEMINI_FUNDED_USD less what Google was paid) holds that Short's whole Google part, the looks at the finished film included; else one recharge card and nothing is paid. An empty or 0 GEMINI_FUNDED_USD is said on that card. FALSE = not asked, as before"),
- "SHORT_YOUTUBE_HOLD_ON": ("TRUE", "G2 (22 Dec 2026): TRUE = when the newest Short was refused by YouTube twice or more, YouTube is asked (a free read) before another is started; while it refuses our channel no Short is started or paid and you are told. It opens by itself. FALSE = not asked, as before"),
+ "SHORT_YOUTUBE_HOLD_ON": ("TRUE", "G2 (22 Dec 2026): TRUE = when two or more uploads failed since the last Short that went up, YouTube is asked (a free read) before another is started; while it refuses our channel no Short is started or paid and you are told. It opens by itself. FALSE = not asked, as before"),
  "GEMINI_LOW_USD": ("3", "email a top-up reminder when the estimated Gemini credit left falls below this many dollars"),
  "CAST_ON": ("TRUE", "TRUE = the two roles come from the Cast tab (5 experts + 15 rotating guests, personality briefed to the writer) [FALSE = v8.9 GUESTS]"),
  "GUEST_NO_REPEAT": ("6", "a guest never appears again within this many videos (15 guests: up to 14)"),

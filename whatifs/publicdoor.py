@@ -410,15 +410,14 @@ YOUTUBE_LINE = ("YouTube refuses our channel, so no new Short is started and non
                 "and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers.")
 
 def youtube_refuses():
-    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when the newest Short that was tried there never went
-    up in two tries (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
+    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when two or more tries
+    failed since the last Short that went up there (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
     from whatifs.core import S
     if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
     from whatifs import publish as PUB, release as REL
-    tried = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube" and (str(r.get("native_id") or "").strip() or int(float(r.get("tries") or 0)) > 0)]
-    if not tried: return ""
-    r = max(tried, key=lambda x: str(x.get("ts") or ""))
-    if str(r.get("native_id") or "").strip() or not (r.get("state") == REL.FAILED or r.get("state") == REL.RETRY and int(float(r.get("tries") or 0)) >= 2): return ""
+    went = lambda r: bool(str(r.get("native_id") or "").strip()); at = lambda r: str(r.get("ts") or ""); rows = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube"]
+    last = max([at(r) for r in rows if went(r)] or [""])
+    if sum(int(float(r.get("tries") or 0)) for r in rows if not went(r) and at(r) > last) < 2: return ""
     return PUB.yt_account()
 
 

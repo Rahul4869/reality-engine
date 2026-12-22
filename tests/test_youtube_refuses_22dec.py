@@ -1,5 +1,5 @@
 """G2 step 5 (22 Dec 2026), break 3 of the test life: YouTube refuses our account for good. Shorts went on being made and paid (Rs 2,252 in ten days), none went
-out and he was never told. Now no Short starts while the newest finished one was refused AND YouTube still refuses a free read; he is told, and it opens by itself."""
+out and he was never told. Now no Short starts while two tries failed since the last upload AND YouTube still refuses a free read; he is told, and it opens by itself."""
 import pytest
 from tests.test_hitjoin_22dec import T, Started, world, rows      # noqa: F401 (the live cells, the proven judge, every ask of the real run)
 from whatifs import core, publicdoor as DOOR, publish as PUB, release as REL, shorts2 as SH
@@ -56,3 +56,10 @@ def test_a_read_that_only_failed_is_no_refusal(monkeypatch):
 def test_the_switch_off_asks_nothing(world, setting, monkeypatch):
     rec("SH2", "2026-12-27T08:00:00Z", REL.FAILED, tries=3); refuse(monkeypatch, "401 UNAUTHENTICATED"); setting("SHORT_YOUTUBE_HOLD_ON", "FALSE")
     assert DOOR.may_start("short", DAY)[0] and alarms() == []
+
+
+def test_a_fresh_short_with_one_try_does_not_open_the_door_again(world, monkeypatch):
+    """The life of 22 Dec: each new Short had one try when the next was due, so three more were paid. Tries are counted since the last Short that went up."""
+    rec("SH0", "2026-12-25T08:00:00Z", REL.FAILED, tries=3); rec("SH1", "2026-12-26T08:00:00Z", REL.DONE, "yt1", 1); refuse(monkeypatch, "401 authError")
+    rec("SH2", "2026-12-27T07:00:00Z", REL.RETRY, tries=1); assert DOOR.may_start("short", DAY)[0]                        # one failed try since the last upload
+    rec("SH3", "2026-12-27T08:00:00Z", REL.RETRY, tries=1); assert not DOOR.may_start("short", DAY)[0] and len(alarms()) == 1
