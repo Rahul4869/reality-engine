@@ -151,6 +151,26 @@ def test_the_money_door_the_judge_and_the_stills_proof_still_stop_it(topic, monk
     assert topic == [] and not _shorts() and not _paid()
 
 
+def _spend(ep, seller, inr): core.cost("clips", seller, 1, inr / core.S("USD_INR", float), episode=ep)
+
+def test_the_trial_has_a_stop_of_its_own_at_his_594_rupees(setting):
+    """Item 1057: at most Rs 594 in all. The month has room for far more; only the trial's own job is shut, on every road to a seller."""
+    from whatifs import governor as G, sellers as SL
+    _spend("SHOLD", "fal", 300); assert not G.monthly_cap_reached() and G.trial_left_inr() is None      # no trial: no stop of its own
+    left = G.trial_starts(); assert left == 569.0, left                                                                     # what was spent before it is not the trial's
+    _spend("SHT", "fal", 560); assert not G.monthly_cap_reached() and G.fal_allowed()
+    _spend("SHT", "anthropic", 9); assert G.monthly_cap_reached() and G.monthly_cap_reached(maintenance=True)
+    assert not G.fal_allowed() and not G.claude_allowed() and not SL.door("voice_google")[0]
+    assert G.TRIAL_MOST_INR == 594.0 and G.production_room_inr() > 1000                                                     # the month itself is open
+
+
+def test_an_earlier_try_of_the_trial_counts_into_the_same_594(topic, setting):
+    from whatifs import governor as G
+    core.store().append("Specials", [{"ts": core.iso(), "id": "SHOLDTRIAL", "kind": "short", "format": "D", "slate": FIRST["id"], "status": "FAILED (x)", "title": ""}])
+    _spend("SHOLDTRIAL", "fal", 400); core.flush_costs(); assert G.trial_starts() == 169.0
+    _spend("SHOLDTRIAL", "fal", 170); core.flush_costs(); r = SH.run(force=True, rehearse=True); assert r == {"ok": False, "skipped": "trial_money"}, r
+
+
 # ------------------------------------------------------------------ its topic
 def _waits(sid, slate="", n=5):
     core.store().append("Specials", [{"ts": core.iso(core.now_utc() - H(n)), "id": sid, "kind": "short", "title": "old", "format": "A", "status": SH.VOICE_WAITING, "made": "", "premise": "What if snow were hot?",
