@@ -91,7 +91,7 @@ def test_m2_1_a_fixed_first_line_stays_first_and_no_cold_open_archetype_is_sent_
     line = "Something is wrong with the rain."; seen, inner = [], M.ask_many
     monkeypatch.setattr(M, "ask_many", lambda reqs, *a, **k: (seen.extend(r for r in reqs if r.get("role") == "writer"), inner(reqs, *a, **k))[1])
     monkeypatch.setattr(ROOM, "proven_line", lambda spine: line); fixed = []
-    def fix(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None): fixed.append(script); return script, None
+    def fix(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None, bible=None): fixed.append(script); return script, None
     monkeypatch.setattr(EN, "fix_all", fix)          # the last measured fix: its fake stand-in never sees the line (fakes._punch_to_rule); hooks.run_hooks re-places it later
     dr = DRAW("EPM21B", "collective"); MG.setup(); ROOM.run_room(dr, "EPM21B")
     want = f'begin the narration with exactly this line, word for word: "{line}"'

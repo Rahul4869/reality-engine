@@ -132,7 +132,9 @@ BIBLE = HOUSE + """
 ROLE: SHOWRUNNER. Merge the memos into ONE production bible. Resolve every conflict explicitly (write the conflict and the decision).
 SPINE: @@SPINE@@  MEMOS: @@MEMOS@@  DRAW: @@DRAW@@
 TABLE-READ OBJECTIONS (each one must appear in "conflicts" with your decision and which department gave way): @@OBJECTIONS@@
-Return JSON: {"conflicts":[{"issue":"","decision":""}],"beats":[{"n":1,"purpose":"","feeling":"","visual_world":"","sound":"","key_line":""}],
+THE BIG TURN: mark exactly ONE middle beat, never the first or the last, with "turn":"big": something changes there for a PERSON the viewer cares for ("who": "you", or an invented person close to the viewer; "stake": what that person can lose), played as a scene, never a lesson. Mark one later beat "turn":"second"; every other beat keeps "turn":"".
+"chapter" is the scene's name as the viewer reads it under the video: at most 40 characters, never a question, never "Intro".
+Return JSON: {"conflicts":[{"issue":"","decision":""}],"beats":[{"n":1,"purpose":"","chapter":"","feeling":"","visual_world":"","sound":"","key_line":"","turn":"","who":"","stake":""}],
 "look":"one art-direction sentence appended to every image prompt (lighting, palette, lens, grain)","recurring_motif":"","presenters":{"director":"original repeatable visual description","skeptic":"original repeatable visual description"},"cta":{@@CTA@@}}"""
 
 WRITER = HOUSE + """

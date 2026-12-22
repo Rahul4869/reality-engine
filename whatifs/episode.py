@@ -13,7 +13,7 @@ from whatifs import growth as GR
 from whatifs.org import runner as ORG, wraps as WR, canon as CANON          # v12: every step below that names a department runs under the department contract
 from whatifs.org import salvo as SAL          # v12 V4b (step 3a): the launch flagship - who it is, and the salvo role of the episode in the making
 from whatifs import format_engine as FE, cta as CTA, formats as FMT
-from whatifs import sound as SD
+from whatifs import sound as SD, turnmap as TM
 from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 
 BLENDS = {        # v8.9 clarity: two voices at most, one dominant, only Kokoro's best-graded voices (am_onyx, graded D, and bm_george removed: they made the mix dense)
@@ -77,8 +77,8 @@ def est_cost_inr(d):
     return CG.total(CG.lines(kind, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on",
                              drawn=(SCN.arm(i) if i else None)))
 
-def chapters(timeline, beats_at):
-    ch = [("0:00", "Intro")]
+def chapters(timeline, beats_at, first="Intro"):
+    ch = [("0:00", str(first)[:40])]      # C1a: the first scene's name
     for i, (t, name) in enumerate(beats_at):
         if t < 10 or t - _sec(ch[-1][0]) < 45: continue
         ch.append((f"{int(t//60)}:{int(t%60):02d}", name[:40]))
@@ -201,7 +201,7 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
         FMT.use(d.get("format") or ""); SAL.use(d)
         from whatifs import maker as MAKER, opening as OPEN      # what the rest of the plan stage uses of the part not made again
         script = room["script"]["script"]; clean, beat_marks, beats = _strip_beats(script)
-        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        beat_names = [TM.chapter_name(b, i) for i, b in enumerate(room["bible"].get("beats", []))]
         vo = _vo_of(vstate, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
         log(f"resuming from the saved 'voice' checkpoint: the script and its narration ({vo.duration:.1f}s) are not paid for again", "INFO", ep)
     else:
@@ -253,7 +253,7 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
         opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
         script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
         room["script"]["script"] = script
-        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        beat_names = [TM.chapter_name(b, i) for i, b in enumerate(room["bible"].get("beats", []))]
         clean, beat_marks, beats = _strip_beats(script)
         from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
         mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
@@ -292,8 +292,9 @@ def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
     SAL.seal(d, clean, room, ep)                            # v12 V4b (step 3b, R15 review 9): the flagship's cliff and sequel record - the narration is final; written to draw_json below
     log(f"narration {vo.duration:.1f}s, {len(units)} units, voice {vo.voiceprint}" + (f", character voice fallback for {tl['voice_fallback']}" if tl.get("voice_fallback") else ""))
     beats_at = [(units[i]["start"], beat_names[k] if k < len(beat_names) else f"Part {k+1}") for k, i in enumerate(beat_marks) if i < len(units)]
-    chs = chapters(tl, beats_at)
+    chs = chapters(tl, beats_at, first=beat_names[0] if beat_names else "Intro")
     d["duration_sec"] = round(vo.duration, 1); d["beat_map"] = [[round(float(t), 1), str(n)[:40]] for t, n in beats_at][:24]      # v8.7: retention dips are mapped to beats
+    d["turn_at"] = TM.heard(units, vo.duration, room["bible"])      # C1a: where the person's turn begins in the finished voice - kept and said, never a hold
     pkg = tidy_pkg(ORG.work("D5", "package", ep, lambda b: ROOM.package(room, chs, d, ep, opening=opn), measure=WR.m_pkg, topic=str(room["spine"].get("premise") or "")))          # v8.6: title + thumbnail are decided BEFORE the shots (the opening must pay off the click)
     from whatifs import story as STORY                      # v12 V1c (one story, D5): both thumbnails are the picture the film opens on, by construction (a video under an override keeps its own)
     pkg = STORY.align(pkg, d, opn)
