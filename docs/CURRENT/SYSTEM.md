@@ -485,6 +485,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
+| whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
@@ -1149,6 +1150,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
 | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
+| A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |

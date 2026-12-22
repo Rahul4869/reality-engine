@@ -603,6 +603,7 @@ DEFAULTS = {
  "HOLD_BLOCK_AFTER": ("2", "1 = any held long video stops new ones until you decide (as in v8.2). Any other number: held videos never stop the next one and close by themselves after their slot (not posted, the place made again)"),
  "QC_VISION_REQUIRED": ("TRUE", "TRUE = if the independent Gemini picture check cannot run, the video is held instead of passing unchecked"),
  "VOICE_FALLBACK_OK": ("FALSE", "FALSE = if a character voice cannot load, the episode stops before any picture money is spent (never a third voice)"),
+ "FACT_AFTER_ON": ("TRUE", "The open rows, row 12 (23 Dec 2026): TRUE = when the fact check of a later film finds a claim false that a public Short of ours says, he gets one card: Take it down (private, never deleted) or Leave it; his silence leaves it. No paid call of its own. FALSE = nothing is compared"),
  "FACT_CHECK_ON": ("TRUE", "TRUE = a search-grounded check of the script's factual claims before any picture money is spent (about Rs 3 per video)"),
  "HOOK_ANSWER_S": ("10", "DUET JOB 41 (G10): a long video built from a Short answers that Short's question within this many seconds of speech (counted at WPM_ESTIMATE); later = ONE rewrite of the opening only [0 = off: the brief and the check as before]"),
  "CTA_LAST": ("", "auto - which hand-written like/subscribe/share lines were used last, so two videos in a row never repeat one"),
