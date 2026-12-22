@@ -282,6 +282,17 @@ def _stop_told(rows, last):
                        tier="now", dedupe_key=key)
     except Exception as e: log(f"the line about the Shorts' stop was not sent: {scrub(e)[:120]}", "WARN"); return None
 
+def _no_topic_told(now=None):
+    """The open rows, row 19 (23 Dec 2026: the test life in which he is away stood still for seventy days without a word): a Short is due and no topic may be told, for two days or longer
+    since the last Short made or his Resume - ONE line to him in every four days it lasts. Never raises."""
+    try:
+        from whatifs import notify as NT, topicroad as ROAD
+        now = now or now_utc(); last = max([t for t in [parse_iso(S("JUDGE_FROM"))] + [parse_iso(r.get("made")) for r in _rows() if _made(r)] if t], default=None)
+        if last is None or now - last < dt.timedelta(days=2): return None
+        return NT.send("slot_skipped", f"No new Short is started: {ROAD.why_none(now)} The list of topics is filled again by itself and is looked at again at every check. You can also send a topic of your own on the dashboard: "
+                       "it is made next and this rule is not asked of it.", tier="now", dedupe_key=f"no_topic|{last:%Y%m%d}|{(now - last).days // 4}")
+    except Exception as e: log(f"the line about a Short without a topic was not sent: {scrub(e)[:120]}", "WARN"); return None
+
 def made_this_month(now=None):
     """How many Shorts of the cadence were MADE this calendar month (a follow-up of a winner is outside the cadence)."""
     now = now or now_utc(); mk = now.strftime("%Y-%m")
@@ -2812,7 +2823,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt, road=False)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
-        if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+        if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); rehearse or _no_topic_told(now); return {"ok": False, "skipped": "no topic"}
         from whatifs import remake as RMK; topic = RMK.told(topic)
         if topic.get("refused"): hist = history(but=RMK.refused(topic))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"
