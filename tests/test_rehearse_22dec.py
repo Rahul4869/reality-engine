@@ -157,17 +157,48 @@ def test_the_trial_has_a_stop_of_its_own_at_his_594_rupees(setting):
     """Item 1057: at most Rs 594 in all. The month has room for far more; only the trial's own job is shut, on every road to a seller."""
     from whatifs import governor as G, sellers as SL
     _spend("SHOLD", "fal", 300); assert not G.monthly_cap_reached() and G.trial_left_inr() is None      # no trial: no stop of its own
-    left = G.trial_starts(); assert left == 569.0, left                                                                     # what was spent before it is not the trial's
-    _spend("SHT", "fal", 560); assert not G.monthly_cap_reached() and G.fal_allowed()
+    G.trial_starts(); assert G.trial_left_inr() == 589.0                                                                    # what was spent before it is not the trial's
+    _spend("SHT", "fal", 580); assert not G.monthly_cap_reached()
     _spend("SHT", "anthropic", 9); assert G.monthly_cap_reached() and G.monthly_cap_reached(maintenance=True)
     assert not G.fal_allowed() and not G.claude_allowed() and not SL.door("voice_google")[0]
     assert G.TRIAL_MOST_INR == 594.0 and G.production_room_inr() > 1000                                                     # the month itself is open
 
 
+def test_the_makers_stop_sooner_so_that_the_trials_film_is_always_judged(setting):
+    """Help desk 3's reading, 22 Dec: pictures and clips could use the 594 up, and the judge was then void("cap") - a paid film nobody judged."""
+    from whatifs import costguard as CG, filmjudge as FJ, governor as G, sellers as SL
+    judge = next(x["inr"] for x in CG.lines("short", fmt="D") if x["key"] == "film_judge"); G.trial_starts()
+    assert G._TRIAL["after"] >= judge > (FJ.LIVE_LOOKS + FJ.LIVE_THIRD + FJ.LIVE_PAIRS) * FJ.LOOK_USD * core.S("USD_INR", float)      # its share is the bound of every look, not the measured price
+    left = G.trial_left_inr(making=True); _spend("SHT", "fal", left - 1); assert G.fal_allowed() and SL.door("pic_google")[0]
+    _spend("SHT", "fal", G.TRIAL_ORDER_INR); assert not G.fal_allowed() and not SL.door("pic_google")[0]                     # the last order is made and paid: no further one
+    assert not G.monthly_cap_reached(maintenance=False) and G.trial_left_inr() >= G._TRIAL["after"]                          # the door filmjudge asks is open, with all its looks' money
+
+
+def _shots(n=12, sec=4.0): return [{"i": i, "type": "kling", "src": "picture", "start": i * sec, "end": (i + 1) * sec, "buy": 5} for i in range(n)]
+
+
+@pytest.mark.parametrize("spent", [0, 200, 260, 300, 330])
+def test_the_trials_clips_are_counted_before_the_first_is_paid(setting, spent):
+    from whatifs import costguard as CG, governor as G
+    shots = _shots(); pl = {"format": "D", "shots": shots, "seconds": 48.0}; by = {x["key"]: x["inr"] for x in CG.lines("short", fmt="D", shots=shots, seconds=48.0)}
+    G.trial_starts(); _spend("SHT", "google", spent); SH._trial_clips("SHT", pl, shots); bought = [s for s in shots if s["type"] == "kling"]
+    assert bought == shots[:len(bought)] and (len(bought) == 12) == (589 - G._TRIAL["after"] - spent >= by["hero_clips"] + by.get("clip_sound", 0)), (spent, len(bought))                      # what does not fit is taken from the end
+    for _ in bought: assert G.fal_allowed(); _spend("SHT", "fal", by["hero_clips"] / 12)
+    if by.get("clip_sound"): assert G.fal_allowed(); _spend("SHT", "fal", by["clip_sound"])
+    assert G.trial_left_inr() >= G._TRIAL["after"], spent                                                                   # every clip counted is paid, and every look still is
+
+
+def test_a_trial_that_cannot_pay_its_opening_is_held_before_a_clip(setting):
+    from whatifs import governor as G
+    G.trial_starts(); _spend("SHT", "google", 500); shots = _shots()
+    with pytest.raises(SH.PictureHeld): SH._trial_clips("SHT", {"format": "D", "shots": shots, "seconds": 48.0}, shots)
+    G._TRIAL.clear(); SH._trial_clips("SHT", {"format": "D", "shots": shots, "seconds": 48.0}, shots); assert all(s["type"] == "kling" for s in shots)      # no trial: nothing is counted
+
+
 def test_an_earlier_try_of_the_trial_counts_into_the_same_594(topic, setting):
     from whatifs import governor as G
     core.store().append("Specials", [{"ts": core.iso(), "id": "SHOLDTRIAL", "kind": "short", "format": "D", "slate": FIRST["id"], "status": "FAILED (x)", "title": ""}])
-    _spend("SHOLDTRIAL", "fal", 400); core.flush_costs(); assert G.trial_starts() == 169.0
+    _spend("SHOLDTRIAL", "fal", 400); core.flush_costs(); G.trial_starts(); assert G.trial_left_inr() == 189.0
     _spend("SHOLDTRIAL", "fal", 170); core.flush_costs(); r = SH.run(force=True, rehearse=True); assert r == {"ok": False, "skipped": "trial_money"}, r
 
 

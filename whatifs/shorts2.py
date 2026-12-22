@@ -1977,6 +1977,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    if ep in _TRIAL: _trial_clips(ep, pl, shots, kept)            # his item 1057: counted before the first clip is paid, so that the film is judged inside his Rs 594
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -2018,6 +2019,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     from whatifs import motion as MOT, sound as SD, clipsound as CS
     if pl.get("scenes"): pl["stems"] = AB.stem_paths(os.path.join(wd, "mix.wav"))      # SOUND S2: the mix's stems, named in the plan for check short_bed (every clip sound is laid)
     cs_ = CS.short_pieces(shots, clips, pl, tl.get("units") or [], wd, ep) if CS.on() else []      # TOOLS S1: each paid clip's own sound (none = today's sound, call for call)
+    if ep in _TRIAL: __import__("whatifs.governor", fromlist=["x"]).trial_clips_paid()      # his item 1057: a repair after this is an order like any other
     kp_ = {"keep": CS.keep(max(2, int(float(total) * CS.SR)), CS.SR, cs_)} if cs_ else {}; cl_ = {"clips": cs_} if cs_ else {}
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
         bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"), **kp_)      # COMPANY C5: the moment's sounds the plan chose
@@ -2040,6 +2042,21 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
             "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
+
+def _trial_clips(ep, pl, shots, kept=()):
+    """THE TRIAL SHORT (his item 1057): are all its clips and the looks at its finished film inside Rs 594? What is not is taken from the END of the film:
+    those shots are moved by code as stills (as T7's are), said in the log with their number. The opening's clips are never given up: when they do not
+    fit, the Short is held here, before a clip is paid."""
+    from whatifs import costguard as CG, governor as G
+    all_ = [s for s in shots if s.get("type") == "kling" and s.get("src") not in ("loop", "same")]; buys = [s for s in all_ if s["i"] not in (kept or ())]
+    if not buys: return
+    by = {x["key"]: float(x["inr"]) for x in CG.lines("short", fmt=pl["format"], shots=shots, seconds=pl.get("seconds"))}
+    n = G.trial_clips(len(buys), by.get("hero_clips", 0.0) / len(all_), by.get("clip_sound", 0.0)); out = buys[n:]
+    if not out: return
+    if float(out[0]["start"]) < S("SHORT_OPEN_S", float) - 1e-6:
+        raise PictureHeld(f"the trial's Rs {G.TRIAL_MOST_INR:.0f} do not hold the clips of its opening and the looks at its finished film: held before its clips were bought, none paid")
+    for s in out: s["type"] = "still"
+    log(f"Short {ep}: {len(out)} of its {len(buys)} clips do not fit the trial's Rs {G.TRIAL_MOST_INR:.0f} beside the looks at the finished film: its last shots are moved by code", "WARN", ep)
 
 def _first_light(img):
     """Frame 1's picture measured as the finished file will show it (SEAT.light_of): THE ONE PR D1 (review 20D 1) - with SHORT_GRADE_ON every Short
