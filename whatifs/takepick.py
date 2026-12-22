@@ -21,11 +21,15 @@ CHANGE_GREY, FROZEN_S, FROZEN_PCT = 12, 1.5, 3.0      # clipeye.CHANGE_GREY, FRO
 FLAT_STD, SAME_MEAN = 4.0, 0.3       # cloud_motion.fault (duet/job58-freemotion): the middle frame is one flat tone; first, middle and last frame are the same
 BLACK = 6.0                          # own: the picked second is black (mean grey of 255). cloud_motion's 'dark' (beside the first picture) needs that picture and stays there
 STILL_GREY, STILL_MOST = 1.0, 10.0   # filmjudge.still_time (desk/onlywords-23dec): a frame each 0.1 s at 36 x 64, still = under 1 of 255; the ruling: over 10% of the cut window
-JUMP, SPIKE = 6.0, 3.0               # the ruling: a frame that changes 6 times the clip's median; own: and 3 times the steps around it (a violent second is no jump)
+JUMP, SPIKE, CUT_GREY = 6.0, 3.0, 30.0      # the ruling: a frame that changes 6 times the clip's median; own: or 30 of 255 (in a violent clip the median itself is high), and 3 times the steps around it
 HEAD, TAIL = 12, 20                  # the ruling: the second lies after frame 12 and ends 20 frames before the end
 CORE_S, MOST_S, GROW = 1.0, 2.0, 0.6      # the second: the 1.0 s of most change, grown to at most 2.0 s while the next bit changes at least 0.6 as much (own)
-WAY_ZOOM, WAY_SHIFT, WAY_SHARE = 0.10, 0.05, 0.6      # own: the wrong way = 10% of size (or 5% of the picture's height) the other way over the second, in at least 60% of its steps
+WAY_ZOOM, WAY_SHIFT, WAY_SIZE, WAY_SHARE = 0.10, 0.05, 0.20, 0.6      # own: the wrong way over the second = the ground 10% of size, the body 5% of the picture's height, or he himself 20% of size the
+                                     # other way, in at least 60% of the steps
+HIM_LEAST = 0.004                    # own: his strongest colour fills at least 0.4% of the frame, else his size is not read
 MAN_LEAST, MAN_FACES, FACE_LEAST = 0.363, 3, 0.70     # opencv_zoo's own line for SFace: cosine from 0.363 = the same person; at least 3 faces read, each found with 0.70
+MAN_MOVING = 0.25                    # own, tuned on the odd shots: a face that screams in rain falls to 0.32 and is still him; under 0.25 it is another man
+FACE_WIDE = (0.20, 0.90)             # own: a face narrower (62 pixels, behind his arms: 0.07 of himself) or wider (one eye) than this share of the frame says nothing about who he is
 GEAR_START, GEAR_LEAST = 0.08, 0.35  # own: his shirt's colour fills at least 8% of the box under his face in the first frame, and keeps at least 0.35 of that in the second
 FACES = os.environ.get("TAKEPICK_FACES") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "faces")
 YUNET, SFACE = "face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec_int8bq.onnx"      # opencv_zoo: MIT (233 KB), Apache 2.0 (10.7 MB)
@@ -62,10 +66,10 @@ def _broken(v, fps):
 
 # ------------------------------------------------------------------ the second
 def _jumps(g):
-    """(the steps i -> i+1 that are a jump, all steps, the biggest beside the median): JUMP times the median, SPIKE times the steps around it, AND the picture stays another one - a flash of
+    """(the steps i -> i+1 that are a jump, all steps, the biggest beside the median): JUMP times the median or CUT_GREY, SPIKE times the steps around it, AND the picture stays another one - a flash of
     lightning gives it back."""
     d = np.abs(np.diff(g, axis=0)).mean(axis=(1, 2)); med = max(float(np.median(d)), 0.2); out = []
-    for i in np.flatnonzero(d > JUMP * med):
+    for i in np.flatnonzero(d > min(JUMP * med, CUT_GREY)):
         near = np.concatenate([d[max(0, i - 3):i], d[i + 1:i + 4]])
         if d[i] > SPIKE * float(np.median(near)) and min(float(np.abs(x - y).mean()) for x in g[max(0, i - 6):i + 1] for y in g[i + 1:i + 7]) > 0.5 * d[i]: out.append(int(i))
     return out, d, float(d.max() / med)
@@ -102,14 +106,26 @@ def _flow(v, a, b):
         mid = f[h // 5:-(h // 5), 22:68, 1]; side = np.concatenate([f[:, :13, 1], f[:, -13:, 1]], axis=1); down.append(float(np.median(mid) - np.median(side)) / h)
     return np.array(zoom), np.array(down)
 
-LENS = {"forward": 1, "back": -1}                                                   # felt.WAY's words: at the lens = it grows, away from it = it shrinks
+def _size(v, a, b, hue):
+    """How much HE grows from frame to frame of the second, in log of his size: the share of the frame in his strongest colour (`hue`, else the strongest of the first frame). The flow of the whole
+    picture cannot say it: clouds that rush at the lens grow while he shrinks. None = too little of the colour."""
+    if hue is None:
+        c = cv2.cvtColor(v[0], cv2.COLOR_BGR2HSV).reshape(-1, 3); c = c[(c[:, 1] > 110) & (c[:, 2] > 50), 0]
+        if len(c) < HIM_LEAST * v[0].shape[0] * v[0].shape[1]: return None
+        hue = int(np.convolve(np.tile(np.bincount(c, minlength=180), 3), np.ones(9), "same")[180:360].argmax())
+    s = np.array([_share(f, hue) for f in v[a:b:3]]); return np.diff(np.log(np.maximum(s, 1e-4))) / 2 if len(s) > 2 and s.max() >= HIM_LEAST else None
+
+LENS = {"forward": 1, "back": -1}                                                   # felt.WAY's words: at the lens = he grows, away from it = he shrinks
 OWN = {"own-eyes-down": {"down": 1, "up": -1}, "own-eyes-up": {"up": 1, "down": -1}}      # out of his own eyes the ground (or the sky) grows or shrinks
-def _way(kind, zoom, down):
-    """(the way it goes over the second: over 0 = as ordered, the share of the steps that go the other way, what counts as far) - None when the kind asks for no way that can be seen."""
-    way, view = str(kind.get("way") or ""), str(kind.get("view") or ""); s = OWN.get(view, {}).get(way) or LENS.get(way)
+def _way(kind, zoom, down, size):
+    """(the way it goes over the second: over 0 = as ordered, the share of the steps that go the other way, what counts as far) - None when the kind asks for no way that can be seen (a tiny man in a
+    wide shot: the camera goes with him, up and down are not read)."""
+    way, view = str(kind.get("way") or ""), str(kind.get("view") or ""); s = OWN.get(view, {}).get(way)
     if s: x, least = zoom * s, WAY_ZOOM
-    elif way in ("up", "down"): x, least = down * (1 if way == "down" else -1), WAY_SHIFT
+    elif way in LENS: x, least = size() if view not in OWN else zoom, WAY_SIZE; x = None if x is None else x * LENS[way]
+    elif way in ("up", "down") and view != "tiny-in-wide": x, least = down * (1 if way == "down" else -1), WAY_SHIFT
     else: return None
+    if x is None: return None
     return float(x.sum()), float((x < 0).mean()) if len(x) else 0.0, least
 
 
@@ -166,13 +182,13 @@ def _judge(v, fps, kind, ref):
     if bad: return {"ok": False, "why": ["broken"], "second": (0.0, 0.0), "m": dict(m, broken=bad)}
     a, b = 0, 1
     if not one:
-        g = np.stack([_grey(f, 36, 64) for f in v]).astype(np.int16); jumps, d, peak = _jumps(g); a, b = _second(d, jumps, len(v), fps, kind.get("cut_s"))
+        hue = (_ref(ref) or (None, None))[1] if ref and _tools() else None; g = np.stack([_grey(f, 36, 64) for f in v]).astype(np.int16); jumps, d, peak = _jumps(g); a, b = _second(d, jumps, len(v), fps, kind.get("cut_s"))
         t = g[a:b:max(1, round(fps / 10))]; still = 100.0 * float((np.abs(np.diff(t, axis=0)).mean(axis=(1, 2)) < STILL_GREY).mean()) if len(t) > 1 else 0.0
         m.update(still=round(still, 1), jumps=jumps, peak=round(peak, 2), amount=round(float(d[a:b - 1].mean()), 3))
         if g[a:b].mean() < BLACK: why.append("broken"); m["broken"] = "black"
         if any(a <= j < b - 1 for j in jumps): why.append("jump")
         if still > STILL_MOST: why.append("still")
-        zoom, down = _flow(v, a, b); w = _way(kind, zoom, down); m.update(zoom=round(abs(float(zoom.sum())), 3), grows=round(float(zoom.sum()), 3), sinks=round(float(down.sum()), 3))
+        zoom, down = _flow(v, a, b); w = _way(kind, zoom, down, lambda: _size(v, a, b, hue)); m.update(zoom=round(abs(float(zoom.sum())), 3), grows=round(float(zoom.sum()), 3), sinks=round(float(down.sum()), 3))
         if w:
             m.update(way=round(w[0], 3), way_wrong=round(w[1], 2))
             if w[0] < -w[2] and w[1] >= WAY_SHARE: why.append("wrong_way")
@@ -183,16 +199,17 @@ def _judge(v, fps, kind, ref):
     return {"ok": not why, "why": why, "second": (round(a / fps, 2), round(b / fps, 2)) if fps else (0.0, 0.0), "m": m}
 
 def _man(v, a, b, one, ref, m):
-    """The faults of the man: another face than the reference's, his shirt's colour gone."""
+    """The faults of the man: another face than the reference's (from the start, or he turns into another by the end of the second), his shirt's colour gone."""
     r = _ref(ref) if _tools() else None
     if r is None: m["not_checked"] += ["wrong_man", "wrong_gear"]; return []
-    at = [0] if one else sorted(set(np.linspace(a, b - 1, 10).round().astype(int).tolist())); got = [(i, x) for i, x in ((i, _face(v[i])) for i in at) if x]; out = []
+    at = [0] if one else sorted(set(np.linspace(a, b - 1, 10).round().astype(int).tolist())); start = _face(v[0]); out = []
+    fits = lambda x: x is not None and FACE_WIDE[0] <= x[0][2] / WIDE <= FACE_WIDE[1]; got = [(i, x) for i, x in ((i, _face(v[i])) for i in at) if fits(x)]
     m["faces"] = len(got)
     if len(got) < (1 if one else MAN_FACES): m["not_checked"] += ["wrong_man", "wrong_gear"]; return []
     m.update(same_man=round(float(np.median([x[1] @ r[0] for _i, x in got])), 3), face_size=round(float(np.median([x[0][2] for _i, x in got])) / WIDE, 3))
-    if m["same_man"] < MAN_LEAST: out.append("wrong_man")
-    start = _face(v[0])
-    if r[1] is None or start is None or one: m["not_checked"].append("wrong_gear"); return out
+    end = float(np.median([x[1] @ r[0] for _i, x in got[-3:]])); m["same_man_end"] = round(end, 3)
+    if m["same_man"] < (MAN_LEAST if one else MAN_MOVING) or (fits(start) and start[1] @ r[0] >= MAN_LEAST and end < MAN_MOVING): out.append("wrong_man")
+    if r[1] is None or not fits(start) or one: m["not_checked"].append("wrong_gear"); return out
     sh = [_share(c, r[1]) for c in (_under(f, x[0]) for f, x in [(v[0], start)] + [(v[i], x) for i, x in got]) if c.size > 600]
     if len(sh) < 1 + MAN_FACES or sh[0] < GEAR_START: m["not_checked"].append("wrong_gear"); return out
     m["gear"] = round(float(np.median(sh[1:])) / sh[0], 2)
@@ -287,7 +304,7 @@ def exam(folder, half="even", jobs=1, out=None):
     for x in lab: n = os.path.basename(x["file"]); asks.append((os.path.join(folder, *x["file"].split("/")), _kind(n, x["shot"]), ref if late(n) else None))
     rows = list(zip(lab, _map(_one, asks, jobs))); r = {"half": half}
     for k in ("clips", "pictures"): r[k] = _table([x for x in rows if x[0]["file"].startswith(k)])
-    stranger = os.path.join(folder, "pictures", "w9_shut2.jpg"); stranger = stranger if os.path.exists(stranger) else None; made = {}
+    stranger = os.path.join(folder, "pictures", "w8_shut.jpg"); stranger = stranger if os.path.exists(stranger) else None; made = {}
     for d in _map(_made, [(*q, stranger) for x, q in zip(lab, asks) if x["file"].startswith("clips/") and x["kept"] == "yes"], jobs):
         for k, v in d.items(): made.setdefault(k, [0, 0]); made[k][0] += bool(v); made[k][1] += 1
     c = r["clips"]; r["made"] = made; a, b = c["kept"], c["caught"]; good = (a[0] <= BARS["kept_out"] * a[1], b[1] > 0 and b[0] >= BARS["caught"] * b[1])
