@@ -3,7 +3,7 @@ only on his tap, from the tap's day. G1: a growth extra never takes the money of
 model of a named family (IMAGE_FAMILIES) is a CANDIDATE for start frames. G6: a FIX request whose run GitHub replaced is started again by the tick
 (FIX_RETRY_ON). G3a: the Flash text price steps on 1 Jan 2027 by itself. No network: every GitHub answer is planted."""
 import datetime as dt, json, os
-import pytest
+import pytest, time_machine
 import yaml
 from whatifs import core, notify as NT
 from whatifs.org import finance as FIN
@@ -96,6 +96,7 @@ def test_t0d_the_tick_calls_the_ask_in_both_branches_and_an_empty_cell_asks_nobo
 
 
 # ------------------------------------------------------------------ T1: a growth extra never takes the money of the Shorts the month still pays
+MID_MONTH = dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc)      # THE CALENDAR (22 Dec 2026): a day of their own - in a month's last five days no long video's money is kept (governor.long_kept), and nothing is tight
 def _tight(setting):
     from whatifs import governor as G
     for k, v in (("BUDGET_CEILING_INR", "5800"), ("BUDGET_FLOOR_INR", "5800"), ("SPLIT_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "40"),
@@ -105,6 +106,7 @@ def _tight(setting):
     left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
     return G, sp, left
 
+@time_machine.travel(MID_MONTH, tick=False)
 def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
     G, sp, left = _tight(setting)
     old_need = left * G.full_episode_inr(); new_need = old_need + sp["fit"] * G.short_inr()
@@ -114,6 +116,7 @@ def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
     setting("SHORTS_GUARD_ON", "TRUE"); ok, why = G.extras_allowed(est)
     assert ok is False and why.endswith(f"and {sp['fit']} Short(s))") and "paused to protect production" in why, why
 
+@time_machine.travel(MID_MONTH, tick=False)
 def test_t1b_an_extra_the_money_pays_beside_the_shorts_runs_with_the_guard_on_or_off(setting):
     G, _sp, _left = _tight(setting); setting("SHORTS_PER_MONTH", "4")
     for on in ("FALSE", "TRUE"): setting("SHORTS_GUARD_ON", on); assert G.extras_allowed(1) == (True, "ok"), on
