@@ -122,7 +122,7 @@ def test_the_reasons_are_the_briefs():
     assert {NT.REASONS[k] for k in own} == {"own"}
     assert {NT.REASONS[k] for k in ("recharge", "expiry", "google_signin_dead", "google_testing", "token_undated", "api_audit", "ypp_tier", "credit_line", "google_credit", "duty", "kids_flag", "policy",
                                     "uploads_private", "risk_lock", "risk_gone", "balance_empty", "balance_low")} == {"only_he"}
-    assert {NT.REASONS[k] for k in ("budget", "budget_all", "owed_money", "voice_budget", "push", "money_stop")} == {"his_money"}
+    assert {NT.REASONS[k] for k in ("budget", "budget_all", "voice_budget", "push", "money_stop")} == {"his_money"}
     assert {NT.REASONS[k] for k in ("contract_hold", "creative_review", "floor_eye", "floor_hold", "look_hold", "special_review")} == {"his_eye"}
     assert {NT.REASONS[k] for k in ("pipeline_stop", "judge_void", "shorts_kept")} == {"stopped"}
 
@@ -337,7 +337,7 @@ def test_the_covers_pick_is_on_its_films_row_and_its_tap_finds_it(on, tmp_path):
 def _busy():
     """Eight rows that ask him in one week: two of each reason."""
     return {"eye": [_card("contract_hold", GO, hours=None, text="A check held the film A."), _card("creative_review", GO, text="Film B waits for your eye.")],
-            "money": [_card("budget", GO, text="A budget for you."), _card("owed_money", GO, text="Money for the lost Shorts.")],
+            "money": [_card("budget", GO, text="A budget for you."), _card("voice_budget", GO, text="Money for a new voice.")],
             "he": [_card("api_audit", GO, hours=None), _card("duty", GO, hours=None)],
             "stop": [_card("shorts_kept", GO), _card("model_dead", [("Discuss", "DISCUSS x")], text="It stopped working; please choose a model (Discuss).")],
             "alarm": [_card("risk_lock", [("Undo", "UNLOCK")], hours=None)], "his20": [_card("budget_all", GO, hours=None)]}
@@ -350,7 +350,7 @@ def test_a_week_over_the_aim_joins_his_eye_and_his_money_into_one_row(on, sent):
     assert all(x["verbs"] for x in one[0]["rows"])                                                  # each keeps its own taps
     phone = WA._decisions(); assert _flat(phone) == _flat(page) and len(phone) == len(page) == len(alone) + 1
     assert f"Needs you: {len(alone) + 1}" in NT.group_rows("needs") or f"Needs you: {len(alone) + 1}" in "\n".join(DG.head("daily", EVENING).splitlines())
-    assert DG.needs_tick(now=EVENING) is True and all(t in sent["mails"][0][1] for t in ("A check held the film A.", "Film B waits for your eye.", "A budget for you.", "Money for the lost Shorts."))
+    assert DG.needs_tick(now=EVENING) is True and all(t in sent["mails"][0][1] for t in ("A check held the film A.", "Film B waits for your eye.", "A budget for you.", "Money for a new voice."))
     WA.send_card("joined"); assert sorted(sent["lists"][-1][1]) == sorted(f"CARD|{i}" for i in together)      # his tap on the joined row opens its rows
     assert sorted(c["id"] for c in D._docket()) == sorted(together + alone)                          # a tap on a joined row's own button still finds its card
 

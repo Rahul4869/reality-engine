@@ -196,9 +196,6 @@ def cadence(now=None, skip_wait=False):
         sp = G.split(now)
         if not sp["fits"]:
             if month >= sp["fit"]:
-                if MU.on() and not G.motion_on():            # P1 (the moving opening, 22 Dec): no card asks for money (governor.opening_tell says it once) | P1 (D-P1): the split never cuts the count - the Shorts owed wait for his word on ONE figure
-                    MU.owed_card(per_m - month, now)
-                    return False, f"{per_m - month} Shorts owed this month wait for your word on the money (one card: Add Rs {MU.owed_figure(per_m - month):,})"
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
@@ -2761,6 +2758,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
     ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
     if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
+    from whatifs import preflight as PF
+    if not PF.drive_room():                                                      # the open rows, row 8 (23 Dec 2026): a full Drive cannot keep the film - asked before any money
+        log(f"Shorts: under {PF.DRIVE_LEAST_GB:.0f} GB free in Drive - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "drive", "why": "his Google Drive is full"}
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est, now)
     if not ok:
