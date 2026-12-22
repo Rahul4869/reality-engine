@@ -1340,18 +1340,9 @@ def _sight_motion(text, view=None):
     return f"The thing in this picture is alive from the first frame; the camera is the viewer's own eyes and moves as they would here - stepping in, looking up, turning toward it. {text}. {ANIM.AVOID}."
 
 HEAD_AT, HEAD_TOP = 0.36, 0.2      # CUTS (22 Dec 2026): where the man's face stands in a closer view, as a share of its height from the top (over the captions), and the highest it may stand in a full one
-_FACES = {}
-
 def _face(im):
-    """(x, y) of the largest face of a picture (a cv2 image), as shares of its width and height; None = none found. OpenCV's own finder (alt2), Rs 0: on 22 Dec 2026 it
-    found the man, and nothing else, in 9 of 9 of his approved kind of pictures and in every sample clip that shows his face."""
-    import cv2
-    try:
-        f = _FACES.get("f") or _FACES.setdefault("f", cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_alt2.xml")))
-        h, w = im.shape[:2]; g = cv2.equalizeHist(cv2.cvtColor(cv2.resize(im, (max(1, round(w * 640 / h)), 640)), cv2.COLOR_BGR2GRAY)); r = f.detectMultiScale(g, 1.1, 4, minSize=(28, 28))
-        if not len(r): return None
-        x, y, a, b = max(r, key=lambda q: q[2]); return float((x + a / 2) / g.shape[1]), float((y + b / 2) / 640)
-    except Exception: return None
+    from whatifs import render as RN
+    return RN.face(im)
 
 def _aim(im, share, closer):
     """The middle of a view that shows `share` of the picture's width and height, as shares of it: a closer view on the man's face (HEAD_AT), a full one moved up only as far as
@@ -1363,10 +1354,10 @@ def _aim(im, share, closer):
 def _sight_still(img, out, s, ep):
     """PR14: a sight between paid clips - its made picture moved by the long video's own camera library at the Short's upright size (nothing paid)."""
     import cv2
-    from whatifs import render as RN, path as PTH, specials as SP
+    from whatifs import render as RN, path as PTH, specials as SP, looks as LK
     sec = float(s["end"]) - float(s["start"]); near = bool(s.get("detail")); im = cv2.imread(img); face = _face(im) is not None if im is not None else False
     return RN.parallax_segment(img, out, max(2, int(round(sec * FPS)) + 1), f"{ep}|{s['i']}", energy="high", move=s.get("move"), pool=PTH.MOVES, size=SP._vsize(),
-                               detail=near, **({"focus": _aim(im, 1 / (1.6 if near else 1.3), near)} if face else {}))      # UPDATE 1 U17: a later view of a scene's still is punched in | CUTS (22 Dec 2026): on his face (render's pads: 1.6 closer, 1.3 full); no face: the nearest thing, as before
+                               detail=near, rigid=bool(face or ("figure" in s and LK.shows_figure(s))), **({"focus": _aim(im, 1 / (1.6 if near else 1.3), near)} if face else {}))      # UPDATE 1 U17: a later view of a scene's still is punched in | CUTS (22 Dec 2026): on his face (render's pads: 1.6 closer, 1.3 full); no face: the nearest thing, as before | rigid: a picture of the man is never moved by depth, his face was doubled
 
 CLOSER_STEPS = (1.8, 2.0)            # CUTS (22 Dec 2026): how much closer a clip's later view goes when the judge's ruler does not see the cut at its planned zoom (a dark picture)
 CLOSER_MARGIN = 0.02                 # ... over the ruler's own bar (filmjudge.SCENE_T): the joined file is graded and coded once more
@@ -2490,6 +2481,10 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     return sc2, v2, pl2, g2
 
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
+def trial_lock():
+    """Why no paid trial Short may start now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
+    return "" if S("SCENE_FELT_OK", bool) else "the trial Short waits until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
@@ -2500,6 +2495,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
+    if rehearse and trial_lock(): return {"ok": False, "skipped": "scene_not_felt", "why": trial_lock()}
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too

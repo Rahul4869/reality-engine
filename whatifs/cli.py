@@ -22,24 +22,24 @@ def research_round():
     due (paid, inside the R&D cap; an owner question makes it P0), then the Review Board whenever a research memo waits. A failure here is recorded
     by the department runner and never stops the learning job."""
     from whatifs.org import runner as ORG, rnd as RND, board as BRD
-    from whatifs import smallwatch as SWT
+    from whatifs import smallwatch as SWT, models as MD
     try: SWT.purge()                                                            # III.E.4: other channels' figures go at 21 days - first, paused or not, whatever SMALL_WATCH_ON says
     except Exception as e: log(f"the 21-day purge of other channels' figures failed: {e}", "WARN")
     try: ORG.work("D2", "daily", "", RND.daily)
     except Exception as x: log(f"R&D daily run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
-        if RND.deep_due(): ORG.run("D2", "weekly", RND.deep, budget="org", urgency="P0" if RND.p0_waiting() else "P1")
+        if RND.deep_due() and not MD.learn_paused("the weekly research"): ORG.run("D2", "weekly", RND.deep, budget="org", urgency="P0" if RND.p0_waiting() else "P1")
     except ORG.CapReached as x: log(f"R&D weekly research waits: {x}", "WARN")
     except Exception as x: log(f"R&D weekly research failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     from whatifs import observatory as OBS                                      # v12 V5 step 6: after the weekly block, before the Board's
     try: OBS.purge()                                                            # on EVERY research round, whatever OBSERVATORY_ON says (REVIEW CHANGE 7 c)
     except Exception as e: log(f"the Observatory's purge failed: {e}", "WARN")
     try:
-        if OBS.due(): ORG.run("D2", "observe", OBS.run, budget="org")
+        if OBS.due() and not MD.learn_paused("the Observatory's week"): ORG.run("D2", "observe", OBS.run, budget="org")
     except ORG.CapReached as x: log(f"the Observatory waits: {x}", "WARN")
     except Exception as x: log(f"the Observatory's weekly run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
-        if BRD.due(): ORG.run("D3", "assess", BRD.assess, budget="org")
+        if BRD.due() and not MD.learn_paused("the Review Board"): ORG.run("D3", "assess", BRD.assess, budget="org")
     except ORG.CapReached as x: log(f"Review Board waits: {x}", "WARN")
     except Exception as x: log(f"Review Board session failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
@@ -158,6 +158,9 @@ def main():
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not (trial and _paused()):
             print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
+        if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
+            from whatifs.shorts2 import trial_lock; why_t = trial_lock()
+            if why_t: print(f"refused: {why_t} - nothing was made, nothing was paid"); return
         if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
