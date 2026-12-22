@@ -454,7 +454,7 @@ def long_kept(now=None, left=None):
     LONG_KEPT_SHUT of them, 0 in the month's last LONG_RELEASE_DAYS days. A door opened inside a month (LONG_SHUT_MONTH holds it) raises nothing
     before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed."""
     now = now or now_utc()
-    if left is None: left = max(0, min(episodes_left_this_month(now), max_long_videos() - long_videos_this_month()))      # the run's own day (desk A3), as shorts2._budget_ok asked it
+    if left is None: left = max(0, min(episodes_left_this_month(now), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
     import calendar
