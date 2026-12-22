@@ -128,8 +128,7 @@ def fits(role, mid, room):
     try:
         with _as(role, mid):
             if role == "gem_flash":
-                srcs = {**{v: v for v in SPF.POSITIVES + SPF.NEGATIVES}, **{f"plant {i}": [""] * FJ.DESIGN_SHOTS for i in range(len(FJ.DESIGN_PLANTS))}, **{n: [""] * 6 for n, _r, _s in SPF.OWN_SETS}}
-                return SPF.size(srcs, room) is not None
+                return SPF.size(SPF.stand_ins(), room) is not None
             js = FJ.load_set(); tops = {t["id"] for t in js["tops"]}; design = {t["id"] for t in js.get("design_tops", [])}; films = {i for p in js["pairs"] for i in (p["hit"], p["flop"])}
             ours, clips = len({o[0] for o in FJ._ours(store())}), len(FJ.bases()); plants = min(FJ.PLANTED, ours + clips)
             return FJ.size_set(room, FJ._look_inr(), FJ._pair_inr(), ours=ours, tops=len(tops), design=len(design), clips=clips, plants=plants, pairs=len(js["pairs"]), pair_films=len(films - tops - design),
@@ -147,7 +146,6 @@ def money_says(role, mid):
     """(ok, why) - free: the same questions the run asks before its first look (its room, its set, the money door), so a run that would stop at Rs 0 is not started."""
     from whatifs import filmjudge as FJ, governor as G
     room = FJ.run_bound(); most = min(room, bound(role))
-    if role == "gem_flash" and room < bound(role): return False, "the month's growth room is under the bound of the proof"
     if not fits(role, mid, most): return False, "the proof does not fit the money it may use"
     return G.extras_allowed(most, kind="precondition" if role == "gem_flash" else "extra")
 

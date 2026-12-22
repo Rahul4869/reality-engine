@@ -1014,6 +1014,9 @@ def learn():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try:                                                         # JOB 55 (51 -> 55) and the owner, 22 Dec 2026 (55 -> 110): the pipeline's own start of the proof reads this cell first
+        from whatifs import stillsproof as SPF_; SPF_.bound_upgrade(st); SPF_.bound110_upgrade(st)
+    except Exception as x: log(f"the stills proof bound's third move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -2416,6 +2419,9 @@ def setup():
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
+    try:                                                         # JOB 55 (51 -> 55) and the owner, 22 Dec 2026 (55 -> 110): the pipeline's own start of the proof reads this cell first
+        from whatifs import stillsproof as SPF_; SPF_.bound_upgrade(st); SPF_.bound110_upgrade(st)
+    except Exception as x: log(f"the stills proof bound's third move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

@@ -181,7 +181,7 @@ def test_the_rule_is_in_the_stills_look_and_in_the_proofs_question():
 def test_the_proof_set_is_the_desks():
     assert SPF.POSITIVES == () and SPF.NEGATIVES == ("9_WNQtFkz3U", "hzKoTQZznos", "F52q3YmVZMg")
     assert SPF.SCORED == ("yFdXrZv39fs", "YM9hir6xUbQ", "-zkLyHzl030", "T2IXHs8UKd0", "yqHUi3iHDEA") and SPF.MIN_NEGATIVES == 3 and SPF.PASSES == 2          # JOB 55 (rulings of 22 Dec): yFdXrZv39fs and YM9hir6xUbQ are scored, our own sets are in (test_job55_own_pair.py)
-    assert core.S("STILLS_PROOF_MOST_INR", float) == 55.0          # JOB 55: the set's worst case with our own three sets in (was 51, JOB 52)
+    assert core.S("STILLS_PROOF_MOST_INR", float) == 110.0          # the owner, 22 Dec: the set at Flash's price from 1 January 2027 is Rs 96.40 (was 55, JOB 55)
     keys = list(core.DEFAULTS); assert keys[keys.index("SHORT_STILLS_LOOK_ON") + 1] == "STILLS_PROOF_MOST_INR"
 
 

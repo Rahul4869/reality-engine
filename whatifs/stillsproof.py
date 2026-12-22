@@ -1,6 +1,6 @@
 """The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, shutil, sys, tempfile, time
+import hashlib, json, os, re, shutil, sys, tempfile, time
 from whatifs.core import S, DEFAULTS, COST_TAPS, log, set_setting, store, iso, scrub, cost_mark
 
 # JOB 45 (desk, 20 Dec): THE RULE is shorts2.STILLS_RULE - the SAME figure drawn the same in every shot where it appears; deliberate inserts (diagrams, thermal or
@@ -214,7 +214,7 @@ def write_row(status, marks, rupees, why="", **extra):
 
 
 def _stop(why, rupees=0.0, **extra):
-    log(f"stills proof: stopped - {why}", "WARN"); return write_row("fail", {}, rupees, why, **extra)
+    log(f"stills proof: stopped - {why}", "WARN", public="stills proof: stopped - " + re.sub(r"Rs [\d.,]+", "Rs ..", str(why))); return write_row("fail", {}, rupees, why, **extra)
 
 
 def _tell(row, looked=0):
@@ -232,24 +232,38 @@ def _tell(row, looked=0):
 
 
 # ---- THE RUN -----------------------------------------------------------------------------------------------------------------------------------------
-BOUND_OLD = 51.0                      # JOB 52's STILLS_PROOF_MOST_INR (16 looks); the new one is the cell's own default (core.DEFAULTS)
+BOUND_OLD, BOUND_55 = 51.0, "55"      # JOB 52's STILLS_PROOF_MOST_INR (16 looks) and JOB 55's (18 looks at December's price); the newest is the cell's own default (core.DEFAULTS)
 
-def bound_upgrade(st):
-    """JOB 55, ONE time, after manage.stillscap51_upgrade and as it: his live STILLS_PROOF_MOST_INR moves from 51 to its new default (our own sets in: 18 looks), only
-    where it still holds 51. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped (STILLSCAP55_DONE); never runs twice. It is here and
-    not in the daily upgrade: calibrate alone reads the cell."""
-    if str(S("STILLSCAP55_DONE") or "").strip(): return []
-    new = DEFAULTS["STILLS_PROOF_MOST_INR"][0]; raw = next((str(r.get("value", "")).strip() for r in st.rows("Settings") if r.get("key") == "STILLS_PROOF_MOST_INR"), None); done = []
+def _bound_move(st, old, new, stamp):
+    """ONE time (stamp): his live STILLS_PROOF_MOST_INR moves from `old` to `new`, only where it still holds `old`. Any other figure (one he typed) is left as it is and
+    named in ONE WARN line. Asked by the daily round (manage) AND by calibrate, before the cell is read: the pipeline's own start asks the cell first (reproof.money_says)."""
+    if str(S(stamp) or "").strip(): return []
+    raw = next((str(r.get("value", "")).strip() for r in st.rows("Settings") if r.get("key") == "STILLS_PROOF_MOST_INR"), None); done = []
     try: v = float(raw)
     except (TypeError, ValueError): v = None
-    if v == BOUND_OLD: set_setting("STILLS_PROOF_MOST_INR", new); done.append("STILLS_PROOF_MOST_INR")
-    elif raw is not None and v != float(new): log(f"stills proof: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old 51 nor the new {new}: left as it is - the run is bound at that figure until it is changed", "WARN", public="stills proof: the bound's cell holds a figure of his own: left as it is (the figures are in the run log)")
-    set_setting("STILLSCAP55_DONE", iso() + " " + (",".join(done) or "none")); return done
+    if v == old: set_setting("STILLS_PROOF_MOST_INR", new); done.append("STILLS_PROOF_MOST_INR")
+    elif raw is not None and v != float(new): log(f"stills proof: the cell STILLS_PROOF_MOST_INR holds {raw[:20]!r}, neither the old {old:.0f} nor the new {new}: left as it is - the run is bound at that figure until it is changed", "WARN", public="stills proof: the bound's cell holds a figure of his own: left as it is (the figures are in the run log)")
+    set_setting(stamp, iso() + " " + (",".join(done) or "none")); return done
+
+def bound_upgrade(st):
+    """JOB 55, after manage.stillscap51_upgrade: 51 -> 55 (our own sets in: 18 looks)."""
+    return _bound_move(st, BOUND_OLD, BOUND_55, "STILLSCAP55_DONE")
+
+
+def bound110_upgrade(st):
+    """The owner, 22 Dec 2026 ("Raise it to Rs 110"), after bound_upgrade: 55 -> 110 (the same set at Flash's price from 1 January 2027: Rs 96.40)."""
+    return _bound_move(st, float(BOUND_55), DEFAULTS["STILLS_PROOF_MOST_INR"][0], "STILLSCAP110_DONE")
+
+
+def stand_ins():
+    """The set's shape before any film is made ready (free; nothing is read): enough for size()."""
+    from whatifs import filmjudge as FJ
+    return {**{v: v for v in POSITIVES + NEGATIVES}, **{f"plant {i}": [""] * FJ.DESIGN_SHOTS for i in range(len(FJ.DESIGN_PLANTS))}, **{n: [""] * 6 for n, _r, _s in OWN_SETS}}
 
 
 def calibrate(work=None, look=None):
     """THE RUN (calibrate.yml, mode stills; the desk starts it). Free stops first, each a row 'fail' with its why and Rs 0: fewer than MIN_NEGATIVES negatives on the
-    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR; the money door says no; a plant that cannot
+    list; a banked clip a plant is made on is missing; the room (filmjudge.run_bound) is under STILLS_PROOF_MOST_INR and the whole set does not fit it (else the run is held to the room); the money door says no; a plant that cannot
     be cut into frames; a picture of our own sets missing or changed; the priced set and the worst one more look do not fit the bound. The room and the bound are in
     the run log on every one of these roads. Then every film is looked at PASSES times (the whole first pass first): their films by their public address
     (address_look - nothing downloaded), our plants' frames and our own sets by the live stills look itself (shorts2._stills_eye); before every
@@ -257,8 +271,8 @@ def calibrate(work=None, look=None):
     measured price, too; no look starts after filmjudge.CLOCK_STOP_S. Writes ONE row; returns it. look = the look (tests); work = the work folder (removed at the end)."""
     from whatifs import governor as G, filmjudge as FJ
     look = look or look_of
-    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51); JOB 55: and once more (51 -> 55)
-        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store()); bound_upgrade(store())
+    try:          # JOB 51: his live bound moves once (100 -> 70) before it is read - calibrate.yml runs no setup; JOB 52: then once more (70 -> 51); JOB 55: and once more (51 -> 55); the owner, 22 Dec: 55 -> 110
+        from whatifs import manage as MG; MG.stillscap_upgrade(store()); MG.stillscap51_upgrade(store()); bound_upgrade(store()); bound110_upgrade(store())
     except Exception as e: log(f"stills proof: the bound's one-time move was skipped: {scrub(str(e))[:120]}", "WARN", public="stills proof: the bound's one-time move was skipped (the reason is in the run log)")
     most = S("STILLS_PROOF_MOST_INR", float); room = FJ.run_bound()
     log(f"stills proof: the room is Rs {room:.0f}, the run's bound Rs {most:.0f}", public="stills proof: the room and the run's bound are read (the figures are in the run log)")          # JOB 55: on every road, before any stop
@@ -266,7 +280,8 @@ def calibrate(work=None, look=None):
     try: clips = dict(FJ.bases())
     except ValueError as e: return _tell(_stop(f"bases: {e}"))
     if {n for _k, a, b in FJ.DESIGN_PLANTS for n in (a, b)} - set(clips): return _tell(_stop("bases: a banked clip a design plant is made on is missing"))
-    if room < most:          # the run starts only on a room that covers its whole bound (as the design run does); the month's figure: the private log only
+    if room < most and size(stand_ins(), room) is not None: most = room      # the owner, 22 Dec (Rs 110, January's price): a room the whole set fits is enough, and the run is held to THAT
+    if room < most:          # the run starts only on a room that covers its whole set (as the design run does); the month's figure: the private log only
         log(f"stills proof: the room is Rs {room:.0f}, under its bound of Rs {most:.0f}: nothing is asked or bought", "WARN", public="stills proof: the room is under the run's bound (the figures are in the run log)")
         return _tell(_stop("money: the room is under the run's bound"))
     ok, why = G.extras_allowed(most, kind="precondition")      # JOB 49: production's own precondition while nothing can publish (governor.extras_allowed)
