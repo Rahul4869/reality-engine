@@ -203,7 +203,7 @@ ROUTES = {
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
 }
-SAVER_MEDIUM = ("scout", "showrunner", "bible", "premise_judge", "memo", "objections", "director", "director_read", "hooks", "packager", "immersion")
+SAVER_MEDIUM = ("scout", "showrunner", "bible", "memo", "objections", "director", "director_read", "immersion")      # the open rows, row 5 (23 Dec 2026): the first line (hooks), the topic judge (premise_judge) and the package (packager) think at their full level
 CHAIN_EFFORT = {"opus": "creative", "fable": "creative", "sonnet": "edit", "haiku": "chore"}
 
 def _json_setting(key):
