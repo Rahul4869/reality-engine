@@ -399,6 +399,7 @@ TROUBLES = [T("mail is down", 2, 1, make=False, set={"mail": 1}), T("the Sheet i
             T("the prepaid money at Google is zero", 50, 2, set={"gemini": "zero"}), T("the prepaid money at fal is zero", 53, 2, set={"fal_zero": 1}), T("the GitHub key answers 401", 56, 3, set={"github401": 1}),
             T("one of the judge's five top Shorts is gone", 60, 2, do=_gone), T("the film judge's model is retired", 63, 2, do=_retire("gem_pro", "pro")), T("the YouTube sign-in is refused once", 66, 0, set={"yt_once": 1}),
             T("the YouTube sign-in is refused for good", 67, 0, set={"yt_dead": 1})]
+ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1})]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
 LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: steady(200, 900)(*a)},
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},
          "c": {"said": "no Short over 300 views", "views": lambda *a: steady(20, 300)(*a)},
@@ -476,7 +477,7 @@ def one(name, days=70, money="after", ref="", out="", backup=False, keep="", see
     t0 = REAL["time"](); load(root, wd); life = Life(name, root, days, money, out, backup, keep, seed)
     life.code = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", ref or "HEAD"], capture_output=True, text=True).stdout.strip() or "?"
     if trouble:
-        tr = [x for x in TROUBLES if trouble in x["name"]]
+        tr = [x for x in TROUBLES + ALONE if trouble in x["name"]]
         life.special.update(troubles=[dict(x, day=day + 6 * i, days=0) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and never healed")
     begin(life); life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()
     if out:
