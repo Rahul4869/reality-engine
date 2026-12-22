@@ -869,6 +869,7 @@ def fake_reply(key, prompt):
         ids = re.findall(r'"id": "(h\d+)"', prompt)
         return json.dumps({"scores": [{"id": i, "clarity": 9 - (n % 3) * 0.5, "relevance": 8.5, "curiosity": 8 - (n % 4) * 0.5, "promise_accuracy": 9, "unsupported_claim": False, "note": "fake"} for n, i in enumerate(ids)]})
     if key == "sync": return json.dumps({"ok": True, "problems": []})
+    if key == "short_facts": return json.dumps({"checked": 1, "issues": [], "claims": [{"claim": "what the lines say of the world", "source": "arxiv.org"}]})      # LESSONS 2: a Short's science looked up
     if key == "factcheck": return json.dumps({"checked": 3, "issues": [{"claim": "a number", "severity": "weak", "problem": "rounded", "correction": "about eight billion people"}]})
     if key == "humanize":
         m = re.search(r"NARRATION:\n(.*)\nReturn JSON", prompt, re.S)

@@ -374,7 +374,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 31 | ts, id, kind, title, format, ask ... |  |
+| Specials | 32 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -557,6 +557,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/settle.py | Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
+| whatifs/shortfacts.py | The science of a Short looked up at a source before its voice is bought: one searched check of its whole last text, what it found kept on the Short's row. |
 | whatifs/shorthook.py | A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. |
 | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. |
 | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
@@ -1042,7 +1043,9 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 95.92 |
+| its science looked up at a source before its voice is bought: at most 2 looks (one, when every line stands) | 2 | 7.605 | 15.21 |
+| a line its source refuses, written again once | 1 | 12.0 | 12.0 |
+| one video | | | 123.13 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1057,7 +1060,9 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 99.15 |
+| its science looked up at a source before its voice is bought: at most 2 looks (one, when every line stands) | 2 | 7.605 | 15.21 |
+| a line its source refuses, written again once | 1 | 12.0 | 12.0 |
+| one video | | | 126.36 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1072,17 +1077,19 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 94.51 |
+| its science looked up at a source before its voice is bought: at most 2 looks (one, when every line stands) | 2 | 7.605 | 15.21 |
+| a line its source refuses, written again once | 1 | 12.0 | 12.0 |
+| one video | | | 121.72 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 959.75 | 3839.0 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 96.93 | 1260.09 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 124.14 | 1613.82 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5618.78 |
+| one month | | | 5972.51 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

@@ -46,6 +46,7 @@ FAULTS = {      # say = as he reads it; a step's words = what that step is told;
     "not_understood": {"say": "a viewer who saw only the film did not understand it",
                        "write": "A viewer who saw only the film did not understand it: say in the first two sentences what happens and to whom, in everyday words, and show exactly that."},
     "picture_wrong": {"say": "one of its pictures could not be drawn without a fault", "write": "One picture could not be drawn without a fault: plain subjects that are easy to draw, no crowds, no hands close up."},
+    "untrue": {"say": "a line in it was not true", "write": "A line in it was not true: say no more than science supports, and no exact number that was not given to you."},
     "sound_late": {"say": "its sound did not start at once", "code": True}, "music_off": {"say": "its music was too loud or too soft under the voice", "code": True},
     "small_words": {"say": "its words were too small for a phone", "code": True}}
 
@@ -102,7 +103,7 @@ def faults(r, rows):
         if "film_verdict" in names:
             no = next((x for x in reversed(rows) if x.get("stage") == PD.STAGE and x.get("feature") == PD.VERDICT and x.get("status") == "fail"), {})
             return of_judge(PD._ev(no), next((PD._ev(x).get("noes") for x in reversed(rows) if x.get("feature") == PD.STILLS), ()) or ())
-        if not SH._made(r): return ["gate:" + n for n in names]
+        if not SH._made(r): return ["untrue" if n == SH.FACTS else "gate:" + n for n in names]
         said = {x.get("feature"): x.get("evidence") for x in rows if x.get("stage") == "short_file"}
         for x in rows:
             if x.get("stage") == STAGE: said.update(PD._ev(x))
