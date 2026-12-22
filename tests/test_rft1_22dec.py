@@ -198,18 +198,27 @@ def _hook(sc, fmt="D"): return [x for x in SEAT.script_issues(sc, fmt) if x.star
 
 
 def test_a_first_sentence_of_ten_words_but_too_many_syllables_goes_back_before_the_voice(live):
-    """Its ten words pass the word count; its fifteen syllables end at about 3.6 s on George's voice - found on 22 Dec after the voice was paid."""
+    """Its ten words pass the word count; its fifteen syllables end after 3.6 s on George's voice - found on 22 Dec after the voice was paid."""
     sc = _script(); assert len(CLOUD.split()) == 10 == SEAT.hook_words() and not _hook(sc)
-    got = _hook(_first(sc, CLOUD)); assert len(got) == 1 and "15 syllables" in got[0] and "at most 14 syllables" in got[0], got
+    got = _hook(_first(sc, CLOUD)); assert len(got) == 1 and "15 syllables" in got[0] and "at most 13 syllables" in got[0], got
     assert not _hook(_first(sc, "If you jump into a thundercloud, you can fall up."))                       # the slate's own answer to it
     assert SHH.free_text(_first(sc, CLOUD), "D", "SHRFT3", []) == [] and SEAT.open_report(_first(sc, CLOUD))["problems"] == []      # a word to the writer: never a hold, the real voice still decides
     a = json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: A\n")); assert "syllables" not in " ".join(_hook(_first(a, CLOUD), "A"))      # another form speaks with another voice
 
 
-def test_all_five_rows_of_the_slate_end_in_time_at_georges_pace(live):
-    assert LK.voice_pick() == ("voice_el_v4", "George"); rows = SH.launch_slate(); assert len(rows) == 5
-    for r in rows: assert SEAT.hook_seconds(r["first_sentence"]) <= core.S("SHORT_HOOK_BY_S", float), (r["id"], SEAT.hook_seconds(r["first_sentence"]))
-    assert SEAT.hook_seconds(CLOUD) > core.S("SHORT_HOOK_BY_S", float)
+@pytest.mark.parametrize("voice", ("Darian", "Sawyer", "Eldrin", "George"))
+def test_no_row_of_the_slate_burns_a_writers_round_or_is_held_on_the_shorts_voice_or_a_stand_in(live, voice):
+    """The takes of 22 Dec: on the slower voices some judged sentences end after 3.6 s. No writer's round is paid for that, and at the gate the late end alone goes on (ruling b)."""
+    from whatifs import contract as CON
+    live("SHORT_VOICE_D", f"voice_el_v4|{voice}"); by = core.S("SHORT_HOOK_BY_S", float); late = []
+    for r in SH.launch_slate():
+        sc = _slate_script(r); end = SEAT.hook_seconds(r["first_sentence"]); assert not [x for x in SH._slate_free(SEAT.script_issues(sc, "D"), {"id": r["id"]}) if x.startswith("THE HOOK:")]
+        assert "short_open" not in [f for f, _w in SHH.free_text(sc, "D", "SHRFT3", [])], r["id"]
+        units = [{"text": r["first_sentence"], "start": 0.2, "end": end}]; plan = {"shots": [{"start": 0.0, "end": 3.0, "type": "kling", "src": "picture"}], "promise": {"text": "THE THING", "at": 0.0}}
+        got = CON.p_short_open({"ep": "SHRFT3", "short": {"script": sc, "format": "D", "open_tried": True, "units": units, "plan": plan}}); note = [x for x in SEAT.notes(sc, "D", units, plan) if "first sentence ends" in x]
+        assert got[0] == "PASS" and ("MISSED" in got[1]) is bool(note) is (end > by + 1e-6), (r["id"], end, got, note)      # late = passed, with the miss in the check's text and on the row
+        if end > by: late.append(r["id"][0])
+    assert late == {"George": ["3", "5"], "Eldrin": ["1", "4", "3", "5"]}.get(voice, []), late
 
 
 def test_a_slates_judged_sentence_is_never_sent_back_for_its_syllables(live):
@@ -219,15 +228,25 @@ def test_a_slates_judged_sentence_is_never_sent_back_for_its_syllables(live):
 
 def test_the_pace_follows_the_voice_of_the_cell_and_a_voice_nobody_measured_gets_the_careful_one(live):
     def most(v): live("SHORT_VOICE_D", v); return SEAT.hook_syllables()
-    assert most("voice_el_v4|George") == 14
-    new = most("voice_el_v4|Nobody"); assert new == most("voice_el_turbo|George") == most("") == 13        # another voice, another model, an empty cell: the slowest sentence of any take
+    assert most("voice_el_v4|George") == 13 and most("voice_el_v4|Sawyer") == 14
+    new = most("voice_el_v4|Nobody"); assert new == most("voice_el_turbo|George") == most("") == 12 == most("voice_el_v4|Eldrin")        # another voice, another model, an empty cell: the slowest of all measured
     assert all(LK.SYLLABLE_S[k] <= LK.SYLLABLE_S_UNMEASURED for k in LK.SYLLABLE_S)
-    for v in LK.SYLLABLE_S: assert v.split("|")[0] in LK.VOICE_KINDS and most(v) >= 13, v
+    for v in LK.SYLLABLE_S: assert v.split("|")[0] in LK.VOICE_KINDS and most(v) >= 12, v
+    for name, vid in (("Eldrin", "6WwXjDDEMyNmFG95zycZ"), ("Sawyer", "8dEUmyPMdDdK91vboYih"), ("Darian", "gOupLcAkjEnguROwi4oS")):
+        assert LK.SYLLABLE_S[f"voice_el_v4|{name}"] == LK.SYLLABLE_S[f"voice_el_v4|{vid}"], name          # the cell may hold the name or the id
+
+
+def test_when_a_stand_in_speaks_the_pace_is_its_own(live, monkeypatch):
+    from whatifs import eleven as EL
+    live("SHORT_VOICE_D", "voice_el_v4|Darian"); gone = {}; monkeypatch.setattr(EL, "spoken", lambda v: gone.get(v, v), raising=False)
+    assert LK.syllable_s() == 0.222 and SEAT.hook_syllables() == 14
+    gone["Darian"] = "Sawyer"; assert LK.syllable_s() == 0.225
+    gone["Darian"] = "Eldrin"; assert LK.syllable_s() == 0.258 and SEAT.hook_syllables() == 12 and "at most 12 syllables" in FMT.short_brief("D", "if_flip")
 
 
 def test_the_writer_is_told_the_syllables_the_seat_asks_for(live):
     d = FMT.short_brief("D", "if_flip"); assert f"at most {SEAT.hook_syllables()} syllables" in d and "words at the guide's pace" not in d
-    live("SHORT_VOICE_D", "voice_el_v4|Nobody"); assert "at most 13 syllables" in FMT.short_brief("D", "if_flip")
+    live("SHORT_VOICE_D", "voice_el_v4|Nobody"); assert "at most 12 syllables" in FMT.short_brief("D", "if_flip")
     for f in OTHERS: assert "syllables" not in FMT.short_brief(f) and "words at the guide's pace)" in FMT.short_brief(f), f
 
 
@@ -238,7 +257,7 @@ def test_the_two_other_writers_of_a_first_sentence_are_told_the_syllables_too(li
     for fmt, told in (("D", True), ("A", False)):
         sc = _script() if fmt == "D" else json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: A\n")); said.clear()
         SHH.rewrite(sc, "SHRFT3", fmt, 5.0); SH._first_line_contest(sc, fmt, [], {"premise": "x"}, "SHRFT3")
-        assert len(said) == 2 and all(("at most 14 syllables" in x) is told for x in said), (fmt, said)
+        assert len(said) == 2 and all(("at most 13 syllables" in x) is told for x in said), (fmt, said)
 
 
 def test_the_two_sums_of_the_clock_agree_at_the_edge(live):

@@ -11,19 +11,22 @@ PLAIN_KINDS = ("pic_google", "pic_plain")        # cell SHORT_PLAIN_KIND: the ma
 CLIP_KINDS = tuple(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")      # cell SHORT_CLIP_KIND (D7): the clip kinds of the sellers' table, every one a valid value
 VOICE_KINDS = {"voice_el_v4": ("eleven", "v4"), "voice_el_turbo": ("eleven", "turbo"), "voice_google": ("google", None)}      # cell SHORT_VOICE_D (D8): the sellers' voice kinds as the voice job's (engine, model)
 # RFT-1 (22 Dec 2026): THE ONE TABLE of the seconds a syllable takes, by the voice of cell SHORT_VOICE_D - measured on the FIRST sentence (14 syllables by tts_gemini.syllables,
-# a comma in it, as our hooks have) of the eight takes of 18 Dec. One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
-# A new voice is ONE line: the cell's own text ("<voice kind>|<voice name or id>"), its seconds, and the voice's name behind it where the cell holds an id.
+# a comma in it, as our hooks have) of the eight takes of 18 Dec, and for the lasting voices and George again (22 Dec) on slate row 1's (13 syllables, a comma). One sentence a voice: a guide with a margin (shortseat.HOOK_SPARE_S), never a check of the made voice.
+# A new voice is ONE line: the cell's own text ("<voice kind>|<voice name>", and the same with the voice's id) and its seconds. Two takes of a voice: the slower.
 SYLLABLE_S = {
     "voice_el_v4|Brian": 0.212,
     "voice_el_v4|Chris": 0.218,
     "voice_el_v4|Eric": 0.214,
-    "voice_el_v4|George": 0.221,
+    "voice_el_v4|George": 0.239,
     "voice_el_v4|Liam": 0.209,
     "voice_el_v4|Will": 0.226,
+    "voice_el_v4|Darian": 0.222, "voice_el_v4|gOupLcAkjEnguROwi4oS": 0.222,
+    "voice_el_v4|Sawyer": 0.225, "voice_el_v4|8dEUmyPMdDdK91vboYih": 0.225,
+    "voice_el_v4|Eldrin": 0.258, "voice_el_v4|6WwXjDDEMyNmFG95zycZ": 0.258,
     "voice_google|Fenrir": 0.201,
     "voice_google|Puck": 0.224,
 }
-SYLLABLE_S_UNMEASURED = 0.246                    # any other voice: the slowest of all 56 sentences of those takes
+SYLLABLE_S_UNMEASURED = max(0.246, *SYLLABLE_S.values())      # any other voice: the slowest of all measured (0.246 = the slowest of the 56 sentences of the takes of 18 Dec)
 SHOT_LEAST = 100                                 # a shot's own words are never cut under this many characters to make room for a light or mend tail
 # the words that name a person in a picture: a shot marked figure-free whose words hold one is a figure shot all the same (the plain maker never draws a person)
 PERSON = re.compile(r"\b(man|men|woman|women|person|persons|people|figure|figures|human|humans|somebody|someone|crowd|crowds|child|children|boy|girl|he|him|his|she|her|hers|you|your|yours|yourself)\b", re.I)
@@ -90,8 +93,10 @@ def voice_pick():
     k, _, n = str(S("SHORT_VOICE_D") or "").partition("|"); return k.strip(), n.strip()
 
 def syllable_s():
-    """The seconds a syllable takes on form D's voice (SYLLABLE_S), the careful value for a voice nobody measured."""
-    return SYLLABLE_S.get("|".join(voice_pick()), SYLLABLE_S_UNMEASURED)
+    """The seconds a syllable takes on the voice that speaks form D (SYLLABLE_S), the careful value for a voice nobody measured: the cell's voice, or the
+    stand-in that spoke once the seller refused it in this job (eleven.spoken, of the lasting voices' branch; until it is joined, the cell's alone)."""
+    from whatifs import eleven as EL
+    kind, name = voice_pick(); return SYLLABLE_S.get(f"{kind}|{getattr(EL, 'spoken', str)(name)}", SYLLABLE_S_UNMEASURED)
 
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
