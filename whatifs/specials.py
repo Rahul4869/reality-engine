@@ -438,7 +438,8 @@ SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.F
     "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures",
     "short_story": "every scene follows from its title's question", "short_type": "words big enough to read on a phone",      # J4 (the join): job 3's checks
     "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice",
-    "short_stranger": "a stranger who saw only the film understood it"}
+    "short_stranger": "a stranger who saw only the film understood it",
+    "film_pace": "the length, pace and ending the top Shorts keep"}      # DESK B1b: the film judge's free gates on the finished file (shorts2._film_pace)
 
 def voice_line(voice):
     """JOINB J4 (TV-b): one plain sentence for his ready card when the stand-by voice spoke the Short (voice.record's " (stand-by)"); '' otherwise."""

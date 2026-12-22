@@ -14,6 +14,8 @@ def test_a_whole_form_d_short_is_made_offline(monkeypatch, tmp_path, setting):
         bought.append({"kind": kind, "refs": len(list(refs)), "start": bool(start)}); return door(kind, text, ep, path, start=start, refs=refs, voice=voice, seed=seed)
     def plan(*a, **k): plans.append(planner(*a, **k)); return plans[-1]
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SH, "plan", plan)
+    from whatifs import filmjudge as FJ; from tests.s1j_kit import GOOD
+    monkeypatch.setattr(FJ, "measures", lambda path, script="": dict(GOOD))      # MOVED BY DESK B1b: the stand-in pictures are plain (ffmpeg sees 3.28 cuts per 10 s in a third, the judge's gate wants 3.5) - the judge's free gates are asked in run() now; their own tests: tests/test_b1b_second_look.py
     before = SH.made_this_month()
     r = SH.run(force=True, publish=False, now=core.now_utc(), episode_id="SHDWHOLE")
     assert r["ok"] and r["status"] == "MADE" and r["format"] == "D" and r["file"], r
