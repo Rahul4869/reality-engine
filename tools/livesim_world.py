@@ -8,7 +8,7 @@ J = "-".join
 KINDNESS = [      # (service, what the fake does, what the real one does, CHECKED where / NOT CHECKED)
     ("Google Sheets", "60 reads and 60 writes a minute over all jobs, then 429; trailing blanks cut; 400 past the grid; whole-row writes lose a race", "the same", "CHECKED in core.py:295-330 (its own record); 0.4 s an answer is a guess"),
     ("YouTube upload", "resumable session, processed after 40 to 400 s, HD after 25 min, views counted 48 h late in Analytics", "the same; the time to HD varies", "CHECKED in publish.py, PLATFORM_FACTS; both times NOT CHECKED"),
-    ("YouTube views", "a fixed total a Short by the life, half of it in 2 days", "nobody knows; the lives set it", "the brief"),
+    ("YouTube views", "a fixed total a Short by the life, half of it in 2 days; watched 61 percent on average, a hit 84", "nobody knows; the lives set it", "the brief; both percentages NOT CHECKED"),
     ("Film judge (Google)", "a yes to 5 of 6 films, 13 s and Rs 2 a look", "its real yes-rate on our films is not known", "price CHECKED in filmjudge.LOOK_USD; rate NOT CHECKED"),
     ("Text models", "well-formed answers of whatifs/fakes.py, cache rules applied, 400 tokens out + thinking by effort", "real ones ramble, cut, refuse", "KINDER; life d has a rubbish day"),
     ("fal (pictures, clips, voice, music)", "queue, status, result, file; clips 60-140 s, 1 in 200 jobs fails, a clip-sound seed over 65535 is refused", "the same roads", "CHECKED in media.fal_run and in the run log of 15 Dec 2026; the failure rate NOT CHECKED (0 of 14 real clips failed)"),
@@ -114,11 +114,11 @@ class World:
     def f(self, name, default=None): return self.faults.get(name, default)
 
     def handle(self, t, job, method, url, headers, body, hint):
-        self.n += 1; u = urlsplit(url); host, path = u.hostname or "", unquote(u.path); q = {k: v[-1] for k, v in parse_qs(u.query, keep_blank_values=True).items()}; self.t = t
+        self.n += 1; u = urlsplit(url); host, path = u.hostname or "", unquote(u.path); self.qs = parse_qs(u.query, keep_blank_values=True); q = {k: v[-1] for k, v in self.qs.items()}; self.t = t
         self.calls[host] = self.calls.get(host, 0) + 1
         if self.f("down:" + host): raise Wire(self.f("down:" + host), host)
         fn = {"oauth2.googleapis.com": self.oauth, "sheets.googleapis.com": self.sheets, "api.anthropic.com": self.anthropic, "generativelanguage.googleapis.com": self.gemini,
-              "queue.fal.run": self.fal, "v3.fal.media": self.falfile, "api.fal.ai": self.falapi, "api.github.com": self.github, "gmail.googleapis.com": self.gmail,
+              "queue.fal.run": self.fal, "fal.ai": self.falpage, "v3.fal.media": self.falfile, "api.fal.ai": self.falapi, "api.github.com": self.github, "gmail.googleapis.com": self.gmail,
               "youtubeanalytics.googleapis.com": self.analytics, "youtubereporting.googleapis.com": self.reporting, "drive.usercontent.google.com": self.drivefile,
               "graph.facebook.com": self.meta, "rupload.facebook.com": self.meta, "api.cloudflare.com": self.cloudflare, "trends.google.com": self.trends,
               "images-api.nasa.gov": self.nasa, "api.pexels.com": self.pexels, "artificialanalysis.ai": self.none, "api.stackexchange.com": self.none}.get(host)
@@ -289,6 +289,9 @@ class World:
         if g == "cap": return gerr(429, "Your project has exceeded its monthly spending cap. Please go to AI Studio at https://ai.studio/spend to manage your project spend cap.", "RATE_LIMIT_EXCEEDED", "RESOURCE_EXHAUSTED")
         if g == "zero": return gerr(429, "Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.", "", "RESOURCE_EXHAUSTED")
         if p == "/v1beta/models": return js({"models": self.google_models()})
+        if m == "GET" and p.startswith("/v1beta/models/"):                       # one model asked by its name: its row, or 404
+            one = next((x for x in self.google_models() if x["name"] == p[len("/v1beta/"):]), None)
+            return js(one) if one and not (self.f("picture404") and "banana" in p) else gerr(404, f"{p[len('/v1beta/'):]} is not found for API version v1beta", "", "NOT_FOUND")
         if p == "/v1beta/voices": return js({"voices": []})
         if p == "/v1beta/interactions":
             body = json.loads(b); mid = body.get("model"); img = (body.get("response_format") or {}).get("type")
@@ -332,7 +335,7 @@ class World:
         if m == "POST":
             mid = p.strip("/")
             if self.f("fal_zero"): return js({"detail": "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing."}, 403)
-            if self.f("clip404") and "video" in mid or self.f("picture404") and "flux" in mid: return js({"detail": f"Application '{mid.split('/')[-1]}' not found"}, 404)
+            if self.f("clip404") and self.gone_clip(mid): return js({"detail": f"Application '{mid.split('/')[-1]}' not found"}, 404)
             if self.f("voice_new") and "eleven-v5" in mid: return js({"detail": [{"loc": ["body", "stability"], "msg": "Input should be 'creative', 'natural' or 'robust'", "type": "literal_error"}]}, 422)
             args = json.loads(b); rid = f"r{len(self.jobs)}"; key = hashlib.sha256(b + rid.encode()).hexdigest(); kind = "foley" if "mmaudio" in mid or "video-to-audio" in mid else "video" if "video" in mid else "music" if "music" in mid or "sound" in mid else "voice" if "tts" in mid else "image"
             if kind == "foley" and int(args.get("seed") or 0) > 65535: return js({"detail": [{"loc": ["body", "seed"], "msg": "Input should be less than or equal to 65535", "type": "less_than_equal"}]}, 422)
@@ -365,11 +368,19 @@ class World:
             with wave.open(o, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(pcm)
             data = o.getvalue()
         return 200, {"Content-Type": "application/octet-stream", "Content-Length": str(len(data))}, data, 1.0
+    def gone_clip(self, mid):
+        """The one maker that is gone: the clip maker of the first clip ordered in this life (the one in use on that day); the other makers go on."""
+        if "image-to-video" in mid and not self.f("clip_gone"): self.faults["clip_gone"] = mid
+        return mid == self.f("clip_gone")
+    def falpage(self, t, job, m, p, q, h, b, hint):
+        """fal's page of one model, as text: its id and no price (the real page shows one); a maker that is gone has none."""
+        mid = p[len("/models/"):] if p.startswith("/models/") else p.strip("/")
+        return js({"detail": "Not Found"}, 404) if self.f("clip404") and mid == self.f("clip_gone") else js({"page": f"{mid} - run this model on fal"})
     def falapi(self, t, job, m, p, q, h, b, hint):
         if p == "/v1/models/pricing": return js({"prices": [], "has_more": False, "next_cursor": None})      # the ids asked are not on the price list of this world (NOT CHECKED: the real list may hold them)
         """fal's listing: the models the pipeline's own tables name, active; one page. A model nobody named here is not listed."""
         if p == "/v1/models":
-            ids = [q["endpoint_id"]] if q.get("endpoint_id") else sorted(self.ids.get("fal", ())); w = str(q.get("q") or "").lower(); new = self.f("voice_new")
+            ids = [i for i in self.qs["endpoint_id"] if not (self.f("clip404") and i == self.f("clip_gone"))] if q.get("endpoint_id") else sorted(self.ids.get("fal", ())); w = str(q.get("q") or "").lower(); new = self.f("voice_new")
             if new: ids = ids + ["elevenlabs/tts/eleven-v5", "elevenlabs/tts/eleven-v5-turbo"]
             ids = [i for i in ids if not w or w in i]
             return js({"models": [{"endpoint_id": i, "metadata": {"display_name": i, "status": "active", "category": "image-to-video" if "video" in i else "text-to-speech" if "tts" in i else "text-to-image", "updated_at": "2026-12-01T00:00:00Z", "license_type": "commercial"}} for i in ids], "has_more": False, "next_cursor": None})
@@ -579,9 +590,10 @@ class World:
                 for d in ds:
                     key.append({"video": k, "day": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m-%d"), "month": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m"), "creatorContentType": "SHORTS", "country": "US", "insightTrafficSourceType": "SHORTS", "subscribedStatus": "UNSUBSCRIBED", "deviceType": "MOBILE", "elapsedVideoTimeRatio": 0.5, "ageGroup": "age25-34", "gender": "male"}.get(d, "x"))
                 rows[tuple(key)] = rows.get(tuple(key), 0) + n; x += 86400
-        def met(name, n):
-            sec = 50; return {"views": n, "engagedViews": int(n * 0.7), "likes": n // 40, "comments": n // 400, "shares": n // 300, "estimatedMinutesWatched": int(n * sec * 0.6 / 60), "averageViewDuration": 30, "averageViewPercentage": 61.0, "subscribersGained": n // 600, "subscribersLost": 0, "audienceWatchRatio": 0.6, "relativeRetentionPerformance": 0.5, "estimatedRevenue": 0, "grossRevenue": 0, "cpm": 0, "videosAddedToPlaylists": 0, "viewerPercentage": 50.0, "videoThumbnailImpressions": n * 3, "videoThumbnailImpressionsClickRate": 0.03, "redViews": 0}.get(name, 0)
-        out = [list(k) + [met(x, n) for x in ms] for k, n in rows.items()] if ds else ([[met(x, sum(rows.values())) for x in ms]] if rows else [])
+        def met(name, n, k=()):
+            hot = any(self.videos.get(x, {}).get("hit") for x in (ids if len(ids) == 1 else k)); sec = 50      # the life's hit is watched as a hit is: further than the others (84 percent: NOT CHECKED)
+            return {"views": n, "engagedViews": int(n * (0.85 if hot else 0.7)), "likes": n // 40, "comments": n // 400, "shares": n // 300, "estimatedMinutesWatched": int(n * sec * 0.6 / 60), "averageViewDuration": 30, "averageViewPercentage": 84.0 if hot else 61.0, "subscribersGained": n // 600, "subscribersLost": 0, "audienceWatchRatio": 0.6, "relativeRetentionPerformance": 0.5, "estimatedRevenue": 0, "grossRevenue": 0, "cpm": 0, "videosAddedToPlaylists": 0, "viewerPercentage": 50.0, "videoThumbnailImpressions": n * 3, "videoThumbnailImpressionsClickRate": 0.03, "redViews": 0}.get(name, 0)
+        out = [list(k) + [met(x, n, k) for x in ms] for k, n in rows.items()] if ds else ([[met(x, sum(rows.values())) for x in ms]] if rows else [])
         s = q.get("sort", ""); i = (ds + ms).index(s.lstrip("-")) if s.lstrip("-") in ds + ms else None
         if i is not None: out.sort(key=lambda r: r[i], reverse=s.startswith("-"))
         return js({"kind": "youtubeAnalytics#resultTable", "columnHeaders": [{"name": x, "columnType": "DIMENSION" if x in ds else "METRIC"} for x in ds + ms], "rows": out[:int(q.get("maxResults") or 500)]})
