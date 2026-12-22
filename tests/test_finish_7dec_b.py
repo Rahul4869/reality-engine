@@ -80,10 +80,11 @@ def test_11_the_tick_publishes_once_at_its_end(cf, monkeypatch, tmp_path):
 
 
 ASKS = {"tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
-        "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check"}
+        "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check", "checkup"}      # OUTSIDE 3: + checkup, the monthly check's cards
 NEVER = {"brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
          "setup": "writes the Sheet's tabs; no owner row", "wa_templates": "WhatsApp's templates; no owner row",
-         "build_used": "a build's minutes on its ticket (an inform row)", "rehearsal": "fake mode in Checks: no key, no dashboard"}
+         "build_used": "a build's minutes on its ticket (an inform row)", "rehearsal": "fake mode in Checks: no key, no dashboard",
+         "livesim": "OUTSIDE 3: the simulated life of the monthly check, fake mode: no key, no dashboard"}
 
 
 def test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_three_lines():

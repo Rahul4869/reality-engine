@@ -616,6 +616,8 @@ def fake_reply(key, prompt):
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
     if key == "auditor": return json.dumps({"findings": [{"title": "the month's spend runs ahead of its curve", "evidence": ["tab:Cost_Log", "setting:AUDIT_EST_INR"], "impact": "money", "size": "small", "severity": "P2",
                                                           "suggested": "check the maintenance reserve against the daily roles"}]})      # v12 V4c step 13: one finding whose evidence resolves
+    if key == "advisor_checkup":                                        # OUTSIDE 3: the first thing that crashed is named a fault (the tests plant their own answers)
+        g = re.search(r"(?m)^(G\d+) \[(?:ERROR|LIFE)\]", prompt); return json.dumps({"faults": [{"group": g.group(1), "what": "A step of the pipeline breaks off again and again"}] if g else []})
     if key == "features":                                               # v12 V4c step 16: one change of the week, class D, nothing to do (the tests plant their own answers)
         return json.dumps({"changes": [{"i": i, "class": "D", "what": "a small wording change on the page", "source_date": "", "claim": "", "lever": ""} for i in range(prompt.count("CHANGE "))]})
     if key == "rnd_research": return _fake_research(prompt)

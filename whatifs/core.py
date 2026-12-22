@@ -2013,6 +2013,9 @@ DEFAULTS = {
  "GH_KEY_ENDED_AT": ("", "auto - FOREVER 4: when he was told that the pipeline's GitHub key has ended; empty again once GitHub takes the key"),
  "VOICE_NEW_TEST_ON": ("TRUE", "FOREVER 3 (22 Dec 2026): TRUE = a newer ElevenLabs version on fal's list speaks only after one test line in the Shorts' own voice passed the voice checks (eleven.prove_new: weekly, under Rs 2, once a version, tried again after 28 days); until then the version in use stays. FALSE = the newest listed version speaks at once, as before"),
  "ELEVEN_PROVEN": ("", "auto - FOREVER 3: the newer voice versions tested, as JSON {model: {ok, on, why}}"),
+ "CHECKUP_ON": ("TRUE", "OUTSIDE 3 (22 Dec 2026): TRUE = on the 2nd of each month (tried again until the 6th, never while paused) last month's warnings, errors, held films and silent days are read (whatifs/checkup.py): code counts what came back, one paid look names at most three faults, each is one card with Build fix; nothing found = one line on your page. FALSE = no monthly check"),
+ "CHECKUP_MAX_INR": ("25", "OUTSIDE 3: the most this month's looks of the monthly check may cost in all, in rupees, inside GROWTH_ALLOWANCE_INR; a month in which nothing came back costs 0"),
+ "CHECKUP_STATE": ("", "auto - OUTSIDE 3: the last monthly check as JSON {month, done, line, life, orders}"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None
