@@ -121,7 +121,7 @@ TABS = {
  "Brain_Log":       ["ts", "event", "technique_id", "from", "to", "evidence"],   # v11 (K155)
  "Forecasts":       ["ts", "video_key", "format", "metric", "lo", "mid", "hi", "naive", "basis", "actual", "scored"],   # v11 (K155)
  "Feature_Ledger":  ["ts", "episode_id", "stage", "feature", "status", "evidence", "promise"],   # v10.2 (K151): proof, per video
- "Model_Changes":   ["ts", "role", "from", "to", "why", "kind", "detail"],   # v10.1 (K150): every automatic model switch; v12 DRIFT: + kind (candidate / switch / rollback / api), detail
+ "Model_Changes":   ["ts", "role", "from", "to", "why", "kind", "detail", "state", "closed"],   # v10.1 (K150): every automatic model switch; v12 DRIFT: + kind (candidate / switch / rollback / api), detail
  "Viewer_Questions": ["ts", "video_id", "comment_id", "author", "text", "used"],   # v10.1 (K147)
  "Carousels":       ["ts", "episode_id", "files", "caption", "status", "ig_id"],     # v10.1 (K149)
  "Specials":        ["ts", "id", "kind", "title", "format", "ask", "yt_id", "ig", "fb", "status", "views_7d", "file", "premise", "hook", "script", "sec", "made", "sha", "cover", "checks", "line_map", "stranger", "voice", "voice_tries", "draft", "hook_score", "hook_tries", "outcome", "steps", "turns"],      # DESK B3+: + turns (form D's stake and count: formats.turns_text) AT THE END; STAGE 1B J8: + steps (how the Short passed each step: shorts2.STEP_CODES), AFTER job 38's outcome (append-only, merge of job 48);      # JOB 38 (G3): + outcome (form D's ending, formats.OUTCOMES) AT THE END;      # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once keeps its script (draft) and its voice tries;      # v12 B8 step 11 R1 111 (i): + line_map (a Short's spoken lines on its voice track and the picture under each; learning reads it at the Short's own 7 d memo)      # v12 B-OWNER (PART 7): + checks ("pass" = its check result recorded at making; nothing writes it yet)      # v12 V2c-b2: + made (when the Short's file was finished: what counts as MADE, apart from where its upload stands), sha (of the master file), cover (Drive id)      # v11: + file (Drive id for approval; was dropped), premise     # v10 (K134): cast intro + twice-monthly special reels (format learning)           # v10 G4: localized titles/descriptions set
@@ -1623,6 +1623,10 @@ DEFAULTS = {
  "CORE_PIN_EST_INR": ("7", "v12 V4c step 6: allowance per long video for serving the pinned core inside the creative prompts - up to 1,200 more input tokens on about 15 creative calls at the Opus input cell (USD 0.072); added to the line palace while CORE_PIN_ON is TRUE; 0 = no allowance"),
  "CORE_SCREEN_ON": ("TRUE", "v12 V4c step 7 (item 147): TRUE = a ticket that loosens a pinned rule is refused, a setting change is also judged by the core checks its department owns, a new knowledge item is screened (code, then one Review Board question) before it is served, and a code change that touches the core or whose core tests are not green never merges by itself [FALSE = levers, the Palace and merges as built]"),
  "CORE_SCREEN_EST_INR": ("2", "v12 V4c step 7: allowance in rupees for the Review Board's one question on a new knowledge item, counted as the cost model's kind 'org' inside D3's cap (0 = the screen adds nothing to the estimate)"),
+ "SHORT_WATCH_ON": ("TRUE", "desk 22 Dec 2026 (SAFECHANGE): after a change the pipeline made by itself (a text model, a maker, a setting of a Short), the newest 5 to 10 Shorts stand against those before it: the film judge's first word and the pictures made again; a clear fall takes the newest change back by itself, one line to him (whatifs/changes.py). FALSE = nobody looks"),
+ "ONE_CHANGE_ON": ("TRUE", "desk 22 Dec 2026 (SAFECHANGE): one change at a time - a newer text model, judge, picture or clip maker, a setting of a Short and the weights of the openings each wait while another change is on trial (until 10 Shorts made after it were judged, 28 days at most), the oldest asker first; a model its maker retires and his own tap never wait. FALSE = each goes when it is ready"),
+ "CHANGE_QUEUE": ("{}", "desk 22 Dec 2026 (SAFECHANGE): written by the code - the changes that wait for their turn: {what: [first asked, last asked]}"),
+ "OLD_MODEL_RETRY_ON": ("TRUE", "desk 22 Dec 2026 (SAFECHANGE): while a new writing or picture model is on trial, the topic of a Short the film judge refused is made once more with the model used before, in the refused one's place and at a Short's own money, before it is given up. FALSE = it is given up at once"),
  "DRIFT_WATCH_ON": ("TRUE", "v12 V4c step 8: the drift watch (FALSE = the watch book keeps its four rows as built)"),
  "DRIFT_BASE_N": ("6", "v12 V4c step 8: how many published videos with their measures write the launch baseline, once"),
  "DRIFT_MIN_N": ("3", "v12 V4c step 8: fewest videos of the last 28 days for a drift reading; fewer is silence, never a zero"),
@@ -1983,8 +1987,9 @@ def settings(refresh=False) -> dict:
 SAFETY_CELLS = ("CONTRACT_ON", "HOLD_ON_QC_FAIL", "QC_VISION_REQUIRED", "KIDS_GUARD_ON", "KILL_CHECK", "UPLOAD_VERIFY_ON", "AD_SAFE_ON", "SIMILARITY_STRICT_ON",
                 "SLOP_GUARD_ON", "PHOTOSENSITIVITY_QC_ON", "SPECIALS_REVIEW_ON", "ANTI_MYTH_ON", "SHORTS_GUARD_ON", "MASTER_FLOOR_ON")      # T15 (job 26, F54): a gate whose TRUE holds or refuses and buys nothing
 _SAFETY_SAID = set()
+FOR_RUN = {}             # SAFECHANGE (22 Dec 2026): {cell: value} for ONE Short in this process alone (changes.use_old: an older maker and its price); the Sheet is never touched
 def S(key, cast=str):
-    v = settings().get(key, DEFAULTS.get(key, ("",))[0])
+    v = FOR_RUN[key] if key in FOR_RUN else settings().get(key, DEFAULTS.get(key, ("",))[0])
     if cast is bool and key in SAFETY_CELLS and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # T15: blank or unreadable -> the shipped default
         said = (key, dt.datetime.now(dt.timezone.utc).date().isoformat())
         if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")

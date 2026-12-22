@@ -92,6 +92,8 @@ def update_library(now=None, fmt="short"):
     """Recompute every feature level's evidence; promote / demote / retire by the rules. Returns {technique_id: status}."""
     now = now or now_utc(); rows = _obs(fmt); st = store()
     if not rows: return {}
+    from whatifs import changes as CH                          # SAFECHANGE: one change at a time - the openings' weights hold still while a change is on trial; all is counted again from the rows at their turn
+    if fmt == "short" and not CH.may_start("the openings", now, st)[0]: return {}
     S_ = sum(min(r["engaged"], r["views"]) for r in rows); N_ = sum(r["views"] for r in rows)
     k = S("BRAIN_PRIOR_STRENGTH", float)
     base_rate = S_ / N_ if N_ else 0.5

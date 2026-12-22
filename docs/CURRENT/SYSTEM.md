@@ -371,7 +371,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Brain_Log | 6 | ts, event, technique_id, from, to, evidence |  |
 | Forecasts | 11 | ts, video_key, format, metric, lo, mid ... |  |
 | Feature_Ledger | 7 | ts, episode_id, stage, feature, status, evidence ... |  |
-| Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
+| Model_Changes | 9 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
 | Specials | 30 | ts, id, kind, title, format, ask ... |  |
@@ -457,6 +457,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
 | whatifs/carousel.py | Instagram 'Case Files' carousel per long episode: six slides from the episode's own stills and show plan. |
 | whatifs/cast.py | The Cast tab: recurring experts and rotating guests, no-repeat guest rotation, and the cast brief for the writer. |
+| whatifs/changes.py | The one book of what the machine changed by itself, and the watch that reads its Shorts before and after. |
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |

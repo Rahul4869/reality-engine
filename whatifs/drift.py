@@ -1461,13 +1461,14 @@ def roll_back(role, why):
     """Steps 13-14: tab Models back to `prev` (unless the last list showed prev as retired: then the role stays and the card says there is no
     model to go back to), the candidate joins `rejected`, one Model_Changes row (kind "rollback") and the card text_model_back (tier "now")."""
     from whatifs.models import CLAUDE_FAMILIES
+    from whatifs import changes as CH
     s = _tstate().get(role) or {}; prev, cand = s.get("prev"), s.get("cand") or _current().get(role) or ""
     st = store(); back = bool(prev) and not s.get("prev_retired") and not not_found(role, prev); stood = proofs_on(role); fell = ""      # K2: read before the move
     if back:
         if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": prev, "chosen_at": iso()})
         else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": prev, "chosen_at": iso()}])
         from whatifs import reproof as RP
-        RP.carry(role); log_change(role, cand, prev, "rollback", why); fell = _fell(role, cand, prev, stood)      # desk 22 Dec (models): the older model's own proof comes back with it
+        RP.carry(role); log_change(role, cand, prev, "rollback", why); CH.went_back(role, cand); fell = _fell(role, cand, prev, stood)      # desk 22 Dec (models): the older model's own proof comes back with it
     else: log_change(role, cand, cand, "rollback_none", why)
     _put(role, state="rolled_back" if back else "stuck", cur=prev if back else cand, prev=None, rejected=sorted(set(s.get("rejected") or []) | {cand}))
     NT.send("text_model_back", f"{role} went back from {cand} to {prev}: {why}.{fell}" if back else
@@ -1492,6 +1493,8 @@ def report_failure(role, err):
     or None. A role with no walk in TEXT_MODEL_STATE is never written."""
     if weather(err): return None
     if type(err).__name__ == "Declined" or not S("DRIFT_ON", bool): return None
+    from whatifs import changes as CH
+    if CH.old_failed(role): return None                                  # SAFECHANGE: it was the older model of a second try - nothing is counted against the one in use
     st = _tstate().get(role)
     if not isinstance(st, dict): return None
     from whatifs.steward import DEAD_SIGNS
@@ -1568,7 +1571,7 @@ def closing_look(role, ask=None, now=None):
     rows = looks(role, mc, mk, ask) + [bare(r) for r in mk] + [bare(r, kind="cur") for r in mc]
     log_change(role, prev, cand, "closing", f"the closing look of {cand} for {role} after its probation", json.dumps(rows, sort_keys=True), limit=40000)
     v = closing_verdict(rows)
-    if v == "PASS": _put(role, state="settled", prev=None)
+    if v == "PASS": _put(role, state="settled", prev=None, was=prev)      # SAFECHANGE: one task in one week says little - the way back stays until its Shorts have spoken (changes.watch)
     elif v == "FAIL": roll_back(role, f"its closing look failed after {S('TEXT_PROBATION_DAYS', int)} days of probation")
     else:
         tries = int(s.get("tries") or 0) + 1; _put(role, tries=tries)
@@ -1603,6 +1606,9 @@ def advance(now=None, ask=None, discover=None):
             _put(role, state="canary"); state = "canary"
         if state == "canary":
             if hold(role, cand, f"a newer model is listed ({cand})", newer=True): out[role] = "held"; continue      # K2: no paid test of a move that will not be made
+            from whatifs import changes as CH                                    # SAFECHANGE: one change at a time - asked before the test is paid for
+            free, wait = CH.may_start(role, now)
+            if not free: _wait(role, s.get("cur"), cand, wait); out[role] = "canary"; continue
             past = _tests_of(role, s.get("cur"), cand); stands = bool(past) and canary_verdict(past[-1]) == "PASS"      # tested against this very model already: the test is not paid for twice
             if not stands and canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue
             past = _tests_of(role, s.get("cur"), cand); out[role] = decide(role, cand, past[-1] if past else [])

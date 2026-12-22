@@ -208,6 +208,10 @@ def _newer(role, s, now):
     from whatifs import drift as DR
     cur, cand = DR._current().get(role) or "", s.get("cand") or ""; word, _t = asked(role, cand, now)
     if word == "running": return word
+    from whatifs import changes as CH
+    if word != "fail":                                                            # SAFECHANGE: one change at a time - asked before the proof is paid for, and again before the move
+        free, wait = CH.may_start(role, now)
+        if not free: log(f"{cand} for {role} waits: {wait}"); return ""
     if word == "pass":
         DR.switch_text(role, cand, "it did better in its shadow test and passed the same paid proof beside the model in use"); return "switched"
     if word == "fail":

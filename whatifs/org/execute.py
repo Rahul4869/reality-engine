@@ -901,6 +901,13 @@ def _start(row, t, st, now, episode=""):
         if episode or not idle(st, now): return _wait(row, t, "a setting or an experiment changes between videos, never while one is being made", st, now)
         busy = next((r for r in _rows(st) if r["dept"] == row["dept"] and r["lever_class"] in ("B", "C") and r["state"] in ("intent", "applied") and r["id"] != row["id"]), None)
         if busy: return _wait(row, t, f"waits until change {busy['change_id']} ({busy['target']}) of {row['dept']} is verified: one unverified change per department", st, now)
+    if cls == "B" and not row["approved"] and t["urgency"] != "P0":            # SAFECHANGE: a setting that reaches a Short waits for its turn in the one book; his own yes and an emergency do not
+        from whatifs import changes as CH
+        free, why = CH.may_start(op["target"], now, st) if CH.reaches_a_short(op["target"]) else (True, "")
+        if not free:
+            new = row["note"] != why; _wait(row, t, why, st, now)
+            if new: _memo_move(MEM.await_turn, row["id"], now + dt.timedelta(days=CH.TRIAL_DAYS), st, now)
+            return "queued"
     n = row["attempts"] + 1
     _save(st, row, now, state="intent", change_id=_cid(row["id"], n), target=op["target"], old=op["old"], new=op["new"], undo=op["undo"], need=op["need"], attempts=n, note="")
     _log(st, row, "intent", now, by=row["dept"], note=f"asked by {t['from_dept']}: {t['subject']}")
@@ -920,6 +927,7 @@ def _applied(row, t, seen, st, now):
     until = now + dt.timedelta(days=_days(row)); state = "dispatched" if row["lever_class"] == "E" else "applied"
     _save(st, row, now, state=state, applied_at=iso(now), verify_by=iso(until), proof="")
     _log(st, row, state, now, by=row["dept"], proof=f"read back: {seen}"); _audit(st, row, state, f"{row['old'] or '-'} -> {row['new'] or '-'}", now)
+    from whatifs import changes as CH; CH.note_lever(row, t["subject"], now, st)      # SAFECHANGE: a change that reaches a Short is a line of the one book
     _memo_move(MEM.await_proof, row["id"], until, row["change_id"], st, now)
     if S("INVEST_CASE_ON", bool): _promise_start(row, st, now)
     return state
@@ -996,9 +1004,9 @@ def _rollback(row, t, why, st, now, gone=False):
     return "rolled_back"
 
 def undo_for(tid, why, st=None, now=None):
-    """v12 V4c step 8 (the drift watch): the ONE public door to `_rollback` for a change the engine verified - never a road of the watch's own. '' = nothing was undone."""
+    """v12 V4c step 8 (the drift watch): the ONE public door to `_rollback` for a change the engine made - never a road of the watch's own. '' = nothing was undone."""
     st = st or store(); now = now or now_utc(); row = _get(tid, st)
-    if row is None or row["state"] != "verified": return ""
+    if row is None or row["state"] not in ("applied", "verified"): return ""      # SAFECHANGE: one still being verified goes back the same way
     return _rollback(row, MEM.get(tid, st), why, st, now)
 
 def _judge(row, t, st, now):

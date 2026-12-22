@@ -20,8 +20,9 @@ def health():
 
 def _save(h): set_setting("MODEL_HEALTH", json.dumps(h)[:45000])
 
-def _log(role, frm, to, why):
-    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300]}])
+def _log(role, frm, to, why, kind=""):
+    store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300], "kind": kind}])
+    if kind == "rollback": from whatifs import changes as CH; CH.went_back(role, frm)      # SAFECHANGE: the change it ends is closed in the book
 
 def usable(mid, today=None):
     if mid == CODE_MOTION: return True
@@ -122,12 +123,12 @@ def next_candidate(role, after=None):
         if mid == CODE_MOTION or _price_ok(role, frm, float(e.get("usd") or 0)): return e
     return None
 
-def switch(role, to_entry, why, tier="now"):
+def switch(role, to_entry, why, tier="now", kind=""):
     key, pk = ROLE_SETTINGS[role]; frm = S(key)
     if not to_entry or to_entry.get("id") == frm: return frm
     set_setting(key, to_entry["id"])
     if pk and to_entry.get("usd") is not None: set_setting(pk, str(to_entry["usd"]))
-    _log(role, frm, to_entry["id"], why); log(f"model steward: {role} {frm} -> {to_entry['id']} ({why})", "WARN")
+    _log(role, frm, to_entry["id"], why, kind); log(f"model steward: {role} {frm} -> {to_entry['id']} ({why})", "WARN")
     try:
         from whatifs import notify as NT
         NT.send("model_switch", f"The {role} picture/video model was switched from {frm} to {to_entry['id']} ({why}). Price per clip: ${to_entry.get('usd', '?')}. "
@@ -187,6 +188,8 @@ def report_failure(role, mid, err):
     """Returns the replacement model id (already switched) or None."""
     if account_fault(err):                                     # JOB 19 (1): the account's refusal is not the model's failure - never counted, never a step down
         log(f"{role} model {mid}: the account was refused, not the model ({scrub(err)[:120]})", "WARN"); return None
+    from whatifs import changes as CH
+    if CH.old_failed(role): return current(role)               # SAFECHANGE: the older maker of a second try failed - the one in use makes it
     text = " " + str(err).lower(); h = health(); e = h.setdefault(mid, {})
     if any(s in text for s in DEAD_SIGNS): e.update(status="dead", note=str(err)[:160], checked=iso())
     else:
@@ -519,12 +522,14 @@ def apply_planned(now=None):
     """Daily: planned switches whose date has come (unless the owner said KEEP)."""
     sanitize()                                                # v10.1b: never apply a plan built on a misread date
     now = now or now_utc()
+    from whatifs import changes as CH
     try: plan = json.loads(S("MODEL_PLANNED") or "{}")
     except Exception: plan = {}
     done = []
     for role, p in list(plan.items()):
         if p.get("keep"): continue
         if p.get("on") and now.date().isoformat() >= p["on"]:
+            if str(p.get("why") or "").startswith("tested better") and not CH.may_start(role, now)[0]: continue      # SAFECHANGE: one change at a time; a retired model never waits
             switch(role, {"id": p["to"], "usd": p.get("usd")}, p.get("why", "planned"), tier="week"); done.append(role); plan.pop(role)
     set_setting("MODEL_PLANNED", json.dumps(plan)); return done
 
@@ -556,6 +561,8 @@ def test_candidates(now=None):
     if not S("MODEL_AUTO_UPGRADE_ON", bool): return None
     cand = json.loads(S("MODEL_CANDIDATES") or "[]")
     if not cand: return None
+    from whatifs import changes as CH
+    if not CH.may_start("hero", now)[0]: return None                            # SAFECHANGE: its winner could not go now, so its test is not paid for now
     c = cand[0]
     slog = _scout_log(now or now_utc()); week = slog["week"]
     if c.get("scout") and slog.get("tested_week") == week: return None          # MS1 (F11): one scouted test a week, however often the Sunday block runs

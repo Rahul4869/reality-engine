@@ -274,7 +274,10 @@ def review(now=None):
     if not p: log("clip market: no model in the table can be the hero - the model in use stays", "WARN"); return dict(out, pick=None)
     out.update(pick=p["row"]["id"], fits=p["fits"], why=p["why"])
     five = usd(p["row"], SCENE_S)
-    if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
+    from whatifs import changes as CH
+    waits = lambda role, mid: STW.usable(mid) and not CH.may_start(role, now)[0]      # SAFECHANGE: one change at a time; a dead or failing one is replaced at once
+    if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows) and waits("hero", cur): out["waits"] = p["row"]["id"]
+    elif p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
     elif p["row"]["id"] == cur and abs(S("PRICE_KLING_USD", float) - five) > 1e-9: set_setting("PRICE_KLING_USD", str(five))
     elif p["row"]["id"] != cur:                                    # CR-PKMS SF8: a paid test's winner holds its seat - its own price stays honest and the hold is said
         cr = row(cur, rows); cu = usd(cr, SCENE_S) if cr else None
@@ -284,7 +287,8 @@ def review(now=None):
         pl = choice(rows=rows, role="living"); curl = str(S("FAL_LIVING_MODEL") or "")
         if pl:
             out.update(living=pl["row"]["id"]); fivel = usd(pl["row"], SCENE_S)
-            if pl["row"]["id"] != curl: STW.switch("living", {"id": pl["row"]["id"], "usd": fivel}, "picked by value: " + pl["why"], tier="week")
+            if pl["row"]["id"] != curl and waits("living", curl): out["living_waits"] = pl["row"]["id"]
+            elif pl["row"]["id"] != curl: STW.switch("living", {"id": pl["row"]["id"], "usd": fivel}, "picked by value: " + pl["why"], tier="week")
             elif abs(S("PRICE_LIVING_USD", float) - fivel) > 1e-9: set_setting("PRICE_LIVING_USD", str(fivel))
     return out
 
