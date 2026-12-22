@@ -47,7 +47,7 @@ def test_every_clip_of_a_short_comes_home_from_one_machine(cloud, tmp_path):
     cloud.on(); got = FM.clips("SHFM1", cloud.jobs("the wind blows", "the dust rolls", "the man runs"), str(tmp_path))
     assert sorted(got) == [0, 1, 2]
     for i, p in got.items(): assert os.path.isfile(p) and FM.read(p)[1:] == (480, 832, 125)
-    m = _starts(cloud); assert [x["name"] for x in m] == ["film_it"] and m[0]["gpu"] == "B200" and m[0]["retries"] == 0 and m[0]["max_containers"] == 1
+    m = _starts(cloud); assert [x["name"] for x in m] == ["film_it"] and m[0]["gpu"] == "B200" and not m[0]["retries"] and m[0]["max_containers"] == 1
     r = _rows(); assert len(r) == 1 and r[0]["run"] == "SHFM1" and r[0]["state"] == "closed" and int(r[0]["asked"]) == int(r[0]["used"]) == 3
     assert 0 < float(r[0]["usd"]) < float(r[0]["usd_most"]) <= 1.5
     assert m[0]["timeout"] <= float(r[0]["usd_most"]) / CM.RATE                                       # Modal's own time-out is set from the money
@@ -162,6 +162,11 @@ def _backup(cloud, monkeypatch, setting, tmp_path, ep):
 def test_modal_says_no(cloud, tmp_path, cfg, why):
     cloud.on(**cfg); assert FM.clips("SHFM11", cloud.jobs("a", "b"), str(tmp_path)) == {}; r = _rows()[0]
     assert r["why"] == why and r["state"] == "closed" and float(r["usd"]) < 0.1                              # nothing ran: a few seconds' count, not the run's most
+
+
+def test_a_client_that_does_not_start_costs_nothing(cloud, tmp_path):
+    cloud.on(broken=True); assert FM.clips("SHFM11C", cloud.jobs("a"), str(tmp_path)) == {}; r = _rows()[0]
+    assert r["why"] == "crash" and r["state"] == "closed" and float(r["usd"]) == 0                            # it never came to asking for a machine
 
 
 def test_todays_maker_makes_every_shot_that_did_not_come_home(cloud, monkeypatch, setting, tmp_path):

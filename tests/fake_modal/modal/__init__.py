@@ -2,12 +2,15 @@
 client can be: every run prints a link that holds the workspace's name, on both channels, and its errors hold it too. A function runs in a process of
 its own (as a container does), so an os._exit inside it ends the machine and not the caller. FAKE_MODAL (JSON) says what goes wrong; FAKE_MODAL_LOG
 is a file that gets one line for each machine started."""
-import json, multiprocessing as mp, os, sys, time
+import inspect, json, multiprocessing as mp, os, sys, time
 from . import exception
 
 WORKSPACE = "his-private-workspace"
 LINK = f"https://modal.com/apps/{WORKSPACE}/main/ap-Zz12345"
 CFG = json.loads(os.environ.get("FAKE_MODAL") or "{}")
+
+
+if CFG.get("broken"): raise RuntimeError(f"a client that does not start, says {WORKSPACE}")
 
 
 def _say(text):
@@ -87,7 +90,11 @@ class Function:
 
 class App:
     def __init__(self, name, **k): self.name = name
-    def function(self, **opts): return lambda fn: Function(fn, opts)
+    def function(self, **opts):
+        def made(fn):                                                   # what the real client 1.7.1 refuses at once (modal/_functions.py `_from_local`)
+            if inspect.isgeneratorfunction(fn) and opts.get("retries") is not None: raise exception.InvalidError("Generator Functions do not support retries.")
+            return Function(fn, opts)
+        return made
     def run(self, **k):
         import contextlib
         @contextlib.contextmanager

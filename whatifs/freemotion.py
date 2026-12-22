@@ -99,7 +99,7 @@ def _run(run, ep, jobs, wd, room, limit):
         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
         log(f"free motion: {len(jobs)} clips asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
-        whole = _child(d, limit, most); r = {}
+        whole = _child(d, limit, most); r = {"closed": True, "usd": 0.0, "why": "crash"}      # no report at all: the client never came to asking for a machine
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
@@ -109,7 +109,7 @@ def _run(run, ep, jobs, wd, room, limit):
             if bad[j["i"]] or j["i"] not in said or not os.path.isfile(src): continue
             v, w, h, n = read(src); bad[j["i"]] = "shape" if n and (w, h) != (j["w"], j["h"]) else CM.fault(v, stills[j["i"]], CM.least_of(j["secs"]), drop)      # looked at again at home
             if not bad[j["i"]]: got[j["i"]] = os.path.join(wd, f"free{j['i']}.mp4"); shutil.move(src, got[j["i"]])
-        why = str(r.get("why") or ("" if whole and r else "time" if not whole else "crash")) or " ".join(f"{i}:{b}" for i, b in bad.items() if b)
+        why = str(r.get("why") or ("" if whole else "time")) or " ".join(f"{i}:{b}" for i, b in bad.items() if b)
         row = {"state": "closed", "used": len(got), "usd": round(float(r["usd"]), 4) if r.get("closed") else most, "freed_inr": round(len(got) * _clip_inr(), 2), "why": why, "closed": iso()}
         if not store().update(TAB, "run", run, row): log("free motion: the run's row was not closed; it stays at its most", "WARN", ep)
         log(f"free motion: {len(got)} of {len(jobs)} clips came home, USD {row['usd']:.2f} counted" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else "")

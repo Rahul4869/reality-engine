@@ -112,7 +112,7 @@ if modal:
              .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
                           "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}))
-    _one = dict(max_containers=1, min_containers=0, scaledown_window=2, single_use_containers=True, retries=0, startup_timeout=300)      # one machine, no spare, no retry, closed at once
+    _one = dict(max_containers=1, min_containers=0, scaledown_window=2, single_use_containers=True, startup_timeout=300)      # one machine, no spare, closed at once; no retry is the client's default (it refuses the word itself beside a function that streams)
 
     @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
                   timeout=max(1, int(ALLOW / RATE - BOOT)), **_one)
@@ -134,7 +134,7 @@ class Run:
         self.d, self.t0, self.end = d, time.time(), None
         with open(os.path.join(d, "in.json")) as f: self.p = json.load(f)
         self.up = self.get = self.got = self.ask = self.hello = 0.0; self.since, self.starts = 0.0, 0
-        self.r = {"why": "", "err": "", "closed": False, "usd": 0.0, "starts": 0, "clips": {}}
+        self.r = {"why": "", "err": "", "closed": False, "usd": 0.0, "starts": 0, "clips": {}}; self.save()      # on disk before anything is asked for: no report = no machine
 
     def usd(self):
         now = self.end or time.time(); u = ((self.up or now) - self.t0) * FETCH_RATE
