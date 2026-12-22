@@ -2391,7 +2391,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
-        from whatifs import looks as LK, makers as MK
+        from whatifs import looks as LK, makers as MK, eleven as ELN
+        ELN.prove_new(now, must=True)                                            # FOREVER 3: only when the voice version in use is off the seller's list - the newer one's test line, before the script is paid
         MK.look(now)                                                             # FOREVER 2: free - a maker its seller no longer has gives way BEFORE the script and the voice are paid
         why_d = LK.ready()
         if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}

@@ -1156,6 +1156,7 @@ def learn():
             from whatifs import caretaker as CTK; CTK.backup(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
+            from whatifs import eleven as ELN; ELN.prove_new()                           # FOREVER 3: one test line in the Shorts' own voice before a newer voice version speaks (under Rs 2, once a version; never in a pause)
             if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
             try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
             except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")

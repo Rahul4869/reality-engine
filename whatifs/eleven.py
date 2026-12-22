@@ -13,7 +13,7 @@
 # ElevenLabs' own v4 page (best practices): audio tags [whispers] [sighs] [exhales] [curious] [excited] [laughs] ...; "Capitalization increases
 # emphasis"; no SSML. Only those tags are written (TAGS_USED); pace stays the pipeline's own pauses (the schema has no speed).
 from __future__ import annotations
-import difflib, hashlib, io, json, math, os, re, subprocess, threading
+import datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
 from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, store, set_setting, safe_append, flush_costs
 
@@ -88,22 +88,97 @@ def sound_on():
 _LIVE = {}
 def model_id(kind=None):
     """The endpoint of the voice model `kind` ('v4' | 'turbo'; None = his pick, cell ELEVEN_MODEL): the newest such ElevenLabs model active on fal's
-    listing (read once a process), else the pinned stand-by (TTS)."""
+    listing (read once a process) that is the pinned one (TTS) or passed its one test line (FOREVER 3: prove_new), else the pinned one."""
     f = _forced(); kind = str(kind or (f[1] if f and f[1] else "") or S("ELEVEN_MODEL") or "v4").strip().lower()
     kind = "turbo" if kind == "turbo" else "v4"
     if FAKE: return TTS[kind]
+    ids = _listed(kind)
+    if not S("VOICE_NEW_TEST_ON", bool): return ids[0] if ids else TTS[kind]
+    done = _proven(); return next((i for i in ids if _version(i) <= _version(TTS[kind]) or (done.get(i) or {}).get("ok")), TTS[kind])
+
+def _version(mid): return float((re.search(r"eleven-v(\d+(?:\.\d+)?)", str(mid)) or [0, "0"])[1])
+
+def _proven():
+    """{model id: {ok, on, why}} of cell ELEVEN_PROVEN: every newer version's test line. {} when it is empty or unreadable (the pinned one then speaks)."""
+    try: d = json.loads(str(S("ELEVEN_PROVEN") or "").strip() or "{}")
+    except ValueError: return {}
+    return d if isinstance(d, dict) else {}
+
+def _listed(kind):
+    """The ids of `kind` active on fal's listing, the newest first, read once a process; [] when it could not be read."""
     if kind not in _LIVE:
         try:
             from whatifs import scout as SC
             h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
             ms = SC._get(f"{SC.FAL}/models", [("q", "elevenlabs"), ("limit", "50")], h).get("models") or []
             pat = re.compile(r"^elevenlabs/tts/eleven-v(\d+(?:\.\d+)?)" + ("-turbo$" if kind == "turbo" else "$"))
-            c = [(float(pat.match(m["endpoint_id"]).group(1)), m["endpoint_id"]) for m in ms if pat.match(str(m.get("endpoint_id") or ""))
-                 and str((m.get("metadata") or {}).get("status") or "active") == "active"]
-            _LIVE[kind] = max(c)[1] if c else TTS[kind]
+            _LIVE[kind] = sorted((m["endpoint_id"] for m in ms if pat.match(str(m.get("endpoint_id") or ""))
+                                  and str((m.get("metadata") or {}).get("status") or "active") == "active"), key=_version, reverse=True)
         except Exception as e:
-            log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]}) - {TTS[kind]} is used", "WARN"); _LIVE[kind] = TTS[kind]
+            log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]}) - {TTS[kind]} is used", "WARN"); _LIVE[kind] = []
     return _LIVE[kind]
+
+# ---------------------------------------------------------------- FOREVER 3: one test line opens a newer version
+PROOF_LINES = ("If the Moon went dark tonight, you would hear the sea before you saw it.", "Three, two, one. It is gone!")      # one request: two sentences, plain words, a number and a full stop to hold
+PROOF_AGAIN_D = 28                                      # days before a version that failed is tried again (with the version in use gone: one)
+PROOF_NEEDS = ("text", "voice", "stability", "seed", "output_format", "timestamps")      # the inputs speak() sends
+
+def proof_usd(mid=None): return len(" ".join(PROOF_LINES)) / 1000.0 * usd_1k(mid or TTS["v4"])
+
+def _proof(mid, voice, seed):
+    """The test line through a Short's own road (speak, only=True: this voice or none; one request at most) and its checks: '' or what failed - every word
+    in the service's own timings (map_units), readable audio as long as they say (speak), a voice that is really heard, at a speaker's pace."""
+    purse = Purse(spent=0.0, short=False); purse.cap = 1; purse.month = float("inf")      # its money was asked at the door above; never a second request
+    a, wts, _hit = speak(" ".join(PROOF_LINES), voice, mid, seed, "VOICE_TEST", purse=purse, only=True)
+    per = map_units(wts, [x.split() for x in PROOF_LINES])
+    if per is None: return "not every word was said"
+    talk = sum(e - s for ws in per for _w, s, e in ws); n = sum(len(ws) for ws in per)
+    heard = float(np.sqrt(np.mean(np.square(a)))) if a.size else 0.0
+    if heard < 0.003: return "nothing is heard"
+    return "" if talk > 0 and 1.5 <= n / talk <= 6.0 else f"its pace is not a speaker's ({n / max(talk, 0.01):.1f} words a second)"
+
+def prove_new(now=None, must=False):
+    """FOREVER 3: a newer version of the Shorts' voice model on fal's list gets ONE test line in their own voice (short_voice: never another) and speaks only once
+    that passed; until then the version in use stays. Free looks first (its inputs, the voice's name, its price beside the old one's), then the money
+    door, then the one line (under Rs 2). Weekly (manage's Sunday block); must=True (before each Short): only when the version in use is no longer
+    listed - then a failed one is tried again after a day and a dearer price is written into the plan's own cell. Returns '' (nothing to do), 'waits: ..',
+    'failed: ..' or 'passed'. Never raises."""
+    if FAKE or not S("VOICE_NEW_TEST_ON", bool): return ""
+    try:
+        from whatifs import looks as LK, scout as SC
+        from whatifs.manage import paused
+        now = now or now_utc(); eng, kind = LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", None); voice = short_voice()
+        if eng != "eleven" or not voice: return ""
+        ids = _listed(kind); cur = model_id(kind); new = ids[0] if ids else ""; lost = bool(ids) and cur not in ids
+        if not new or _version(new) <= _version(cur) or (must and not lost): return ""
+        def no(why): log(f"voice: {new} waits - {why}; {cur} speaks on", "INFO"); return f"waits: {why}"
+        if paused(): return no("the pipeline is paused")
+        done = _proven(); was = done.get(new) or {}
+        try: age = (now - dt.datetime.fromisoformat(str(was.get("on") or "").replace("Z", "+00:00"))).total_seconds() / 86400
+        except ValueError: age = 1e9
+        if age < (1 if lost else PROOF_AGAIN_D): return no("its last test failed: " + str(was.get("why")))
+        p = _schema_input(new); lack = [k for k in PROOF_NEEDS if k not in p]; names = [str(x).lower() for x in ((p.get("voice") or {}).get("examples") or [])]
+        if not p: return no("its inputs could not be read")
+        if lack: return no(f"it does not take {', '.join(lack)}")
+        if names and voice.lower() not in names: return no(f"it does not list the voice {voice}")
+        pr = {k: (v or {}).get("unit_price") for k, v in (SC.fal_prices([cur, new]) or {}).items()}; a, b = pr.get(cur), pr.get(new); base = a if isinstance(a, (int, float)) and a > 0 else usd_1k(cur)
+        if not isinstance(b, (int, float)) or b <= 0: return no("its price could not be read")
+        if b > base * 1.1 and not lost: return no(f"it costs {b / base:.1f} times as much")
+        ok, why = door(proof_usd(cur) * max(1.0, b / base), "voice", short=True)
+        if not ok: return no(why)
+        done[new] = {"ok": False, "on": iso(now), "why": "its test was cut off"}; set_setting("ELEVEN_PROVEN", json.dumps(done))      # on record BEFORE it is paid
+        try: bad = _proof(new, voice, int(now.strftime("%Y%m%d")))      # the day's own seed: a later test is a new take, never the failed one from the voice cache
+        except Exception as e: bad = scrub(e)[:160]
+        done[new] = {"ok": not bad, "on": iso(now), "why": bad}
+        if not bad and b > base * 1.001: set_setting("PRICE_ELEVEN_TURBO_USD_1K" if kind == "turbo" else "PRICE_ELEVEN_V4_USD_1K", f"{usd_1k(new) * b / base:.4g}")
+        set_setting("ELEVEN_PROVEN", json.dumps(done))
+        if bad: log(f"voice: the test line of {new} in {voice}'s voice failed ({bad}) - {cur} speaks on", "WARN"); return f"failed: {bad}"
+        log(f"voice: the test line of {new} in {voice}'s voice passed - it speaks the Shorts from now on")
+        from whatifs import notify as NT
+        NT.send("voice_month", f"A newer version of your Shorts' voice is in use from now on: the same voice, {voice}. One test line passed the voice checks first (about Rs {proof_usd(new) * S('USD_INR', float):.2f}). "
+                "Nothing for you to do.", tier="week", dedupe_key=f"voice_new|{new}")
+        return "passed"
+    except Exception as e: log(f"the newer voice version was not looked at: {scrub(e)[:140]}", "WARN"); return ""
 
 def _schema_input(mid):
     """The input properties of `mid` on fal's listing ({} offline or when it cannot be read)."""
