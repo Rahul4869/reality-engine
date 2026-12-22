@@ -135,9 +135,10 @@ def short_winner(v, hist):
     """(is it a winner, the base it was measured against): a Short's public views at one mark against the median of the channel's EARLIER Shorts at
     the SAME mark (SHORTS_BREAKOUT_X times it); with fewer than BREAKOUT_MIN_HISTORY earlier Shorts the line is SHORTS_WINNER_MIN_VIEWS. UPDATE 1 U8:
     a relative winner also needs WINNER_FLOOR_VIEWS public views - 30 views against a usual of 10 never orders a paid follow-up (nor earns a series' day)."""
-    base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
-    if base: return v >= S("SHORTS_BREAKOUT_X", float) * base and v >= S("WINNER_FLOOR_VIEWS", float), base
-    return v >= max(S("SHORTS_WINNER_MIN_VIEWS", float), S("WINNER_FLOOR_VIEWS", float)), None      # UPDATE 1 U8 (revised): the floor holds with no history too
+    from whatifs import lifetime as LIFE
+    base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None; floor = LIFE.cell_line("WINNER_FLOOR_VIEWS", 1)      # H6: the niche's own line while he typed none
+    if base: return v >= S("SHORTS_BREAKOUT_X", float) * base and v >= floor, base
+    return v >= max(S("SHORTS_WINNER_MIN_VIEWS", float), floor), None      # UPDATE 1 U8 (revised): the floor holds with no history too
 
 def apv_min(fmt):
     """UPDATE 1 U8 (revised): the average percentage viewed a winner of this format needs - WINNER_APV_MIN (A, B), WINNER_APV_MIN_C for C (longer)."""
@@ -229,14 +230,14 @@ def monitor(now=None):
             if y in rows: st.update("Monitor48", "yt_id", y, row)
             else: st.append("Monitor48", [row]); rows[y] = row
         if kind == "short":                                       # v12 V2c-b: the fast clock of the ladder - judged at BOTH marks, against the same mark
-            from whatifs import ladder as LAD
+            from whatifs import ladder as LAD, lifetime as LIFE
             if not LAD.row(key): continue                             # only a standalone Short has a topic to follow up (never a cut-down reel)
             own = {x.get("id") for x in LAD.rows()}                    # ... and it is compared with its own kind only: cut-down reels, pilots and cast reels are other products
             hist = tested_marks(col, "short", y, own, st)
             hit, base = short_winner(float(row[col]), hist)
             lr = LAD.row(key) or {}; why = ""
             if not hit and base and float(row[col]) >= S("SHORTS_BREAKOUT_X", float) * base:      # UPDATE 1 U8 (revised): a near winner held back by the floor says so
-                why = f"not followed: {int(float(row[col]))} views at the {24 if col == 'v24' else 48}-hour mark, under the {S('WINNER_FLOOR_VIEWS', float):,.0f} a follow-up needs"
+                why = f"not followed: {int(float(row[col]))} views at the {24 if col == 'v24' else 48}-hour mark, under the {LIFE.cell_line('WINNER_FLOOR_VIEWS', 1):,.0f} a follow-up needs"
             wait = ""
             if hit and not any(q.get("video_key") == key for q in st.rows(LAD.QUEUE)):      # C5: one that has its order is never asked for, nor called "not followed"
                 verdict, why = analytics_verdict(y, pub, lr.get("format"), hist, age_h, 24 if col == "v24" else 48)

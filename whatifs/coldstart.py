@@ -17,13 +17,13 @@ PACE_WPS_MAX = 3.1         # JOB 56: top Shorts speak 2.7 to 3.15 words a second
 def cold_start(st=None):
     """{"on", "line", "views", "ids"}: on = each of the newest COLD_N Shorts the pipeline made (Specials, kind short) that have a 48-hour reading
     (Monitor48 v48) had fewer public views than COLD_VIEWS_48H. A Short at or past the line among them ends it by itself. Off with the cell at 0."""
-    line = S("COLD_VIEWS_48H", float); out = {"on": False, "line": line, "views": [], "ids": []}
+    from whatifs import lifetime as LIFE
+    line = LIFE.cell_line("COLD_VIEWS_48H", 0); out = {"on": False, "line": line, "views": [], "ids": []}
     if line <= 0: return out
     st = st or store()
     own = {str(r.get("id") or "") for r in st.rows("Specials") if r.get("kind") == "short"} - {""}
     mon = sorted((m for m in st.rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "") and str(m.get("video_key") or "") in own),
                  key=lambda m: (str(m.get("published") or ""), str(m.get("video_key") or "")))
-    from whatifs import lifetime as LIFE
     mon = [m for m in mon if LIFE.judged(m["v48"], m.get("published")) != "old"][-COLD_N:]      # TINY NUMBERS: the films of before his first Resume start nothing
     try: views = [float(m["v48"]) for m in mon]
     except (TypeError, ValueError): return out
