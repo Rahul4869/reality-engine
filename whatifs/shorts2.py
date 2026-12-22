@@ -2617,6 +2617,27 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
     log(f"Short {ep}: the stranger's ear missed it ({res.get('why')}), so the writer rewrote it once from the stranger's own words; the rewrite passed the whole short gate and is made", episode=ep)
     return sc2, v2, pl2, g2
 
+REFILL_EVERY_D = 7      # FOREVER 5: days between two refills asked by a Short that found no topic (each PREMISE_BENCH_EST_INR at most)
+
+def refill_once(fmt, now=None):
+    """FOREVER 5 (the audit's A6): no topic is left for the Short that is due - ONE refill of the premise bench now, however many used rows still stand
+    on it (the daily refill counts those), when the refill AND the Short fit the Short's own money door. Once in REFILL_EVERY_D days, stamped before
+    it is paid; never in a pause. Returns why no topic came ("" = a premise was added: pick again). Never raises."""
+    if not S("BENCH_EMPTY_REFILL_ON", bool) or not S("PREMISE_BENCH_ON", bool): return "no refill: it is switched off"
+    try:
+        from whatifs import premise as PRM
+        from whatifs.core import set_setting
+        from whatifs.manage import paused
+        now = now or now_utc(); at = parse_iso(str(S("BENCH_EMPTY_REFILL_AT") or ""))
+        if paused(): return "no refill while the pipeline is paused"
+        if at and (now - at).total_seconds() < REFILL_EVERY_D * 86400: return "a refill was tried on " + f"{at:%d %b}" + " and left no topic a Short may use"
+        ok, why = _budget_ok(est_inr(fmt) + S("PREMISE_BENCH_EST_INR", float), now)
+        if not ok: return f"no money for a refill ({why})"
+        set_setting("BENCH_EMPTY_REFILL_AT", iso(now))
+        n = PRM.refill_bench(force=True, least=max(1, S("PREMISE_BENCH_MIN", int)))
+        log(f"Shorts: no topic was left - the bench was refilled at once ({n} new)"); return "" if n else "a refill brought no topic that passed the judges"
+    except Exception as e: log(f"Shorts: the refill at once failed: {scrub(e)[:140]}", "WARN"); return "the refill failed"
+
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
 def _judged_form(fmt):
     """C5 (the desk's ruling, 22 Dec 2026), THE GUARD: a form whose film judge is not proven is refused HERE and form D goes on (else a judged form that
@@ -2687,7 +2708,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
         if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
-        if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+        if not topic and rehearse: log("Shorts: the launch slate has no open row for a trial", "WARN"); return {"ok": False, "skipped": "no topic"}
+        if not topic:                                                                 # FOREVER 5: one refill at once, then the pick again
+            why_t = refill_once(fmt, now); topic = pick_topic(order, now, fmt) if not why_t else None
+            if not topic: log(f"Shorts: no unused premise on the bench ({why_t or 'none of the new ones may be used'})", "WARN"); return {"ok": False, "skipped": "no topic", "why": why_t or "none of the new topics may be used"}
         if old_slate and topic.get("slate_id") != old_slate: again = {}               # G3: another launch row is due first - the refused one waits, nothing of it is noted on this Short
         if topic.get("refused"): hist = history(but=_refused_films(topic["slate_id"]))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
         cold = _cold() == "opening"

@@ -152,6 +152,7 @@ def fresh_store(tmp_path):
     core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)
     core.set_setting("RND_STANDING_TOPICS", "")      # DUET JOB 42: the older tests run without R&D's standing monthly topics (they pin the agenda and the Board's memos as written); its own tests: tests/test_job42_rnd_topics.py
     core.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): the older tests' Sheet has told Google's balance, so the door stays ON for them; a blank, zero or short one has its own tests (tests/test_google_balance_22dec.py)
+    core.set_setting("BENCH_EMPTY_REFILL_ON", "FALSE")      # FOREVER 5: the older tests end at "no topic" as written; its own tests: tests/test_forever_topics.py
     core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
     core.set_setting("SHORT_HOOK_WORDS_AIM", "12")      # UPDATE2 E2: the older tests' briefs keep the hook of 12 words they were written to; the aim of 8 has its own tests (tests/test_update2_e2.py)
     yield
