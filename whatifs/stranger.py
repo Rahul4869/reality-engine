@@ -193,6 +193,17 @@ def miss_inr(seconds, psyche=True, fmt=None):
     from whatifs import formats as FMT
     return round(S("SHORT_VARIANT_EST_INR", float) * (FMT.short_scale(fmt) if fmt else 1.0) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
 
+def voice_no(ans):
+    """Row 10b (23 Dec 2026): what the ear said against the VOICE itself - a machine, or flat (every line in one tone); '' = nothing. Read by code from the one form."""
+    v = (ans or {}).get("voice"); v = v if isinstance(v, dict) else {}; said = lambda k: str(v.get(k) or "").strip().lower()
+    return " and ".join(w for w, no in (("like a machine", said("person") == "no"), ("flat", said("same_tone") == "yes")) if no)
+
+def voice_points(ans):
+    """Row 10b: how many of the form's six yes-or-no voice questions a take passes - two takes are compared on these alone; -1 = it could not be heard."""
+    v = (ans or {}).get("voice")
+    if not isinstance(v, dict): return -1
+    return sum(str(v.get(k) or "").strip().lower() == good for k, good in (("person", "yes"), ("same_tone", "no"), ("natural", "yes"), ("clear", "yes"), ("fits", "yes"), ("grabs", "yes")))
+
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars
     from real views later."""
