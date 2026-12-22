@@ -217,7 +217,7 @@ def order_due(now=None):
         if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
         if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
         prem = str(SH._order_premise(q)).strip().lower()
-        if prem in dropped: continue
+        if SH.given_up(q) or prem in dropped: continue
         from whatifs import formats as FMT, governor as G
         fmt = str(w.get("format") or ""); ok, why = G.extras_allowed(SH.est_inr(fmt) if fmt in FMT.SHORTS else G.short_inr(), kind="push")
         if ok: return dict(q, push=True, format=fmt)
