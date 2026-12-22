@@ -329,7 +329,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Revenue_Log | 4 | month, source, inr_received, note |  |
 | Trend_Brief | 6 | week, kind, item, detail, source, mark |  |
 | Lessons | 4 | ts, lesson, evidence, applies_to |  |
-| Playbook | 14 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
+| Playbook | 17 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
 | Strategy_Log | 7 | ts, dimension, action, name, replaces, mean_at_change ... |  |
 | Analytics | 28 | episode_id, yt_id, pulled, views, avg_view_pct, avg_view_sec ... |  |
 | Repairs | 5 | ts, file, error, result, pr |  |
@@ -374,7 +374,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 31 | ts, id, kind, title, format, ask ... |  |
+| Specials | 32 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |

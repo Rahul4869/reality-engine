@@ -154,6 +154,11 @@ PLAYBOOK_SEED = [
   "rule": "Give every video its own sound: a score and effects built for it change how it feels; keep textures low under the voice."},
 ]
 
+# LEARN D (22 Dec 2026): the desk's list of rules to try in the SHORTS, one at a time, first come first tried (playbook.queue_shorts). It ships EMPTY: then no Short
+# carries a trial. An entry: {"department": "writer" or "packager", "metric": "shorts", "rule": one sentence for the writer (20-240 characters), "source_url": an
+# https address or "desk:<our own count>", "why": ...}. Never a kind of opening (the learning core turns those).
+SHORT_TRIALS = []
+
 AI_TELLS = ["delve", "tapestry", "in this video", "let's dive", "dive in", "buckle up", "imagine a world", "fascinating", "it's important to note",
             "in conclusion", "embark", "journey", "unleash", "realm", "testament to", "intricate", "moreover", "furthermore", "whether you're",
             "stay tuned", "mind-blowing", "game-changer", "here's the thing", "let that sink in", "ever wondered", "in today's", "plethora", "navigate the", "we will explore"]

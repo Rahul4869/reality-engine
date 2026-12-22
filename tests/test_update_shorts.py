@@ -144,13 +144,14 @@ def test_a_first_picture_at_the_spreads_margin_is_kept(tmp_path, monkeypatch, se
     assert "SHU9B|0|light" not in seeds and not m["first"].get("remade"), (seeds[:3], m["first"])
 
 
-# ------------------------------------------------------------------ U10: the playbook's rules and the brief's line reach the Shorts where they fit
+# ------------------------------------------------------------------ U10: the rules the Shorts kept and the brief's line reach a Short's writer
+# LEARN D (22 Dec 2026, moved BY DESIGN): a long video's active rule no longer reaches a Short - none was ever judged on one; only a rule kept by the Shorts' own trial does
 def test_at_most_two_fitting_rules_and_one_brief_line_reach_a_shorts_writer(setting):
     setting("SHORT_PLAYBOOK_RULES", "2"); setting("SHORT_BRIEF_LINES", "1"); setting("PLAYBOOK_ON", "TRUE"); setting("RESEARCH_ON", "TRUE")
     core.store().append("Playbook", [{"rule_id": "P1", "department": "writer", "rule": "Name the stakes in the first sentence.", "status": "active"},
                                      {"rule_id": "P2", "department": "packager", "rule": "Put a face on the thumbnail.", "status": "active"},
-                                     {"rule_id": "P3", "department": "writer", "rule": "Cut every filler word.", "status": "active"},
-                                     {"rule_id": "P4", "department": "writer", "rule": "End on the consequence.", "status": "active"},
+                                     {"rule_id": "P3", "department": "writer", "rule": "Cut every filler word.", "status": "active", "for": "short", "gap": 0.12},
+                                     {"rule_id": "P4", "department": "writer", "rule": "End on the consequence.", "status": "active", "for": "short", "gap": 0.2},
                                      {"rule_id": "P5", "department": "director", "rule": "Hold the wide shot.", "status": "active"},
                                      {"rule_id": "P6", "department": "writer", "rule": "Trial rule.", "status": "trial"}])
     core.store().append("Research_Brief", [{"brief_id": "RB1", "brief_date": core.now_utc().strftime("%Y-%m-%d"), "kind": "candidate", "ref": "C1", "item": "What if your bath boiled",
