@@ -2547,8 +2547,9 @@ def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):
         rec.update(title=sc.get("title", ""), script="\n".join(FMT.short_lines(sc)), facts=SF.cell(ep)); _put(dict(rec, status=status[:120], **out.pop("row", {})))
         if brk: LAD.order_tried(topic["follow_of"], why, now)
         log(f"Short {ep}: {why}", "WARN", ep); return dict({"ok": False, "id": ep, "why": why}, **out)
+    def door(est): est += sum(l["inr"] for l in CG.lines("short", fmt=fmt)); return (G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)) + (est,)      # the free mend's money door: this and the Short's whole road still to buy
     while not SF.seen(ep, sc):
-        r = SF.look(sc, topic, ep)
+        r = SF.look(sc, topic, ep, SF.SECOND if b["waits"] == 1 and door(SF.second_inr())[0] else "research")      # after one blind look the other maker's search is asked
         if r["ok"] is None:
             b["waits"] += 1
             if b["waits"] <= SF.WAITS:
@@ -2557,8 +2558,8 @@ def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):
             return sc, stop(f"FAILED ({NO_LOOK})", f"{NO_LOOK}: not made, the next topic takes its place", skipped="facts")
         if not r["bad"] or (r["ok"] and b["fixed"]): SF.passed(ep, sc); break
         fx = None; ok = False
-        if not b["fixed"]:                                               # the money door is the free mend's: the rewrite plus the Short's whole road still to buy
-            est = S("SHORT_VARIANT_EST_INR", float) + sum(l["inr"] for l in CG.lines("short", fmt=fmt)); ok, w = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
+        if not b["fixed"]:
+            ok, w, est = door(S("SHORT_VARIANT_EST_INR", float))
             if not ok: log(f"Short {ep}: a line its sources refuse was not written again - the month's money refused it (Rs {est:.0f} with the road after it; {w})", "WARN", ep)
         if ok:
             b["fixed"] = 1; system, base = _brief_of(ep, fmt, arch, topic)

@@ -713,9 +713,9 @@ def ensure_tease(script, tease, episode):
     log("next-episode tease added by code as the last line", episode=episode)
     return dict(script, script=text.rstrip() + "\n[DIRECTOR] [callback] " + tease["line"])
 
-def facts_asked(premise, facts, script, episode, tell="Check the facts now.", fake_key="factcheck"):
+def facts_asked(premise, facts, script, episode, tell="Check the facts now.", fake_key="factcheck", role="research"):
     """The ONE searched question about a script's facts (a long video's: fact_check; a Short's: shortfacts.look). Returns the checker's reply; raises when nobody answers."""
-    return ask("research", P.fill(P.FACTCHECK, premise=premise, facts=facts, script=script[:24000]), tell, search=True, episode=episode, fake_key=fake_key, temperature=0.1, max_tokens=4000)
+    return ask(role, P.fill(P.FACTCHECK, premise=premise, facts=facts, script=script[:24000]), tell, search=True, episode=episode, fake_key=fake_key, temperature=0.1, max_tokens=4000)
 
 def fact_check(spine, script, episode):
     """v8.3: an independent, search-grounded check of the script's factual claims (Gemini with Google Search; Claude's web search is the backup).

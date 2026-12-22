@@ -27,11 +27,11 @@ def road(monkeypatch, tmp_path, setting):
     """shorts2.run up to the voice: `said` = what happened in order; `looks` = the answers of the next searches (the last one again when they run out)."""
     _d_run(monkeypatch, tmp_path, setting); setting("SHORT_STOP_AFTER", "9")
     class R: said, looks, asked, voiced, wrote = [], [RIGHT], [], [], []
-    R.said, R.looks, R.asked, R.voiced, R.wrote = [], [RIGHT], [], [], []
+    R.said, R.looks, R.asked, R.voiced, R.wrote, R.who = [], [RIGHT], [], [], [], []
     real = MDL.ask
     def ask(role, system, prompt, *a, **k):
-        if role == "research":
-            assert k.get("search") is True; R.said.append("look"); R.asked.append(str(system) + "\n" + str(prompt))
+        if role in ("research", "facts_second"):
+            assert k.get("search") is True; R.said.append("look"); R.who.append(role); R.asked.append(str(system) + "\n" + str(prompt))
             x = R.looks.pop(0) if len(R.looks) > 1 else R.looks[0]
             if isinstance(x, Exception): raise x
             who, hits, rep = x if isinstance(x, tuple) else ("gem_pro", HITS, x)
@@ -151,9 +151,35 @@ def test_a_short_that_waited_for_its_voice_is_not_looked_up_twice(road, monkeypa
     SH.run(force=True, publish=False, now=NOW + dt.timedelta(hours=2)); assert road.said.count("voice") == 2 and road.said.count("look") == 1, road.said
 
 
+def test_after_a_blind_look_the_other_makers_search_is_asked_at_the_next_tick(road, monkeypatch):
+    """A provider whose answers come without their sources must not stop every Short: the second look is the other family's, the third the first one's again."""
+    road.looks[:] = [NO_SOURCE]; road.run(0); road.run(1); road.run(2)
+    assert road.who == ["research", "facts_second", "research"] and "voice" not in road.said, road.who
+    assert [x[0] for x in MDL.CHAINS[MDL.route("facts_second")[0]]] == ["c", "c"] and MDL.CHAINS["research"][0][0] == "g"      # another maker, and never a cheap model
+
+
+def test_the_other_makers_answer_counts_and_a_later_rewrite_is_asked_of_who_could_look(road, monkeypatch):
+    road.looks[:] = [NO_SOURCE, ("sonnet", HITS, RIGHT)]; road.run(0); road.run(1)
+    assert road.who == ["research", "facts_second"] and road.said[-1] == "voice"
+    ep = _rows()[-1]["id"]; SF.again({"title": "t", "beats": [{"line": "Another line."}]}, {"premise": "p"}, ep); assert road.who[-1] == "facts_second"
+
+
+def test_the_other_makers_search_asks_the_months_money_first(road, monkeypatch):
+    road.looks[:] = [NO_SOURCE]; road.run(0); asked = []
+    whole = SH.est_inr("D") + SF.second_inr() - 0.2                                                    # the other search and the road after it: that is what is refused
+    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (est < whole, "Rs 1 left"))[1])
+    road.run(1); assert road.who == ["research", "research"] and max(asked) >= whole and 10 < SF.second_inr() < 25, (road.who, asked)
+
+
+def test_the_look_asks_for_plain_sentences_before_its_json():
+    """Google leaves the sources out of an answer that is nothing but JSON (developers' reports, Dec 2026): the reading in words comes first, and is parsed past."""
+    assert SF.ASK.index("plain sentences") < SF.ASK.index("THEN the JSON") and "code block" in SF.ASK
+    assert MDL.parse_json('noaa.gov says a tornado lifts roofs.\nNothing else stood out.\n{"checked": 1, "issues": [], "claims": []}') == {"checked": 1, "issues": [], "claims": []}
+
+
 # ------------------------------------------------------------------ its switch and its money
 def test_the_switch_and_the_money(road, setting):
-    assert core.DEFAULTS["SHORT_FACTS_ON"][0] == "TRUE"
+    assert core.DEFAULTS["SHORT_FACTS_ON"][0] == "FALSE"      # FELTK (23 Dec): shipped OFF on this branch; TRUE on desk/lessons-22dec, and that one stands at the join
     L = {l["key"]: l for l in CG.lines("short", fmt="D")}; mine = L["short_facts"]["inr"]
     assert L["short_facts"]["calls"] == {"text:research": 2} and 5 < mine < 16, mine
     assert SH.est_inr("D") == pytest.approx(sum(l["inr"] for l in L.values()), abs=0.1)                    # inside the one estimate the money door asks about before any paid call
