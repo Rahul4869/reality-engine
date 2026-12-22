@@ -198,3 +198,15 @@ def test_the_two_lines_follow_where_the_niches_shorts_really_stop(year, monkeypa
     assert lines([int(200 * 1.05 ** i) for i in range(80)] * 2) == (900, 1500)                                                                # evenly spread: no pile-up, nothing learned
     assert lines([20000 + i for i in range(60)]) == (900, 1500)                                                                               # outside half to double of the typed line: a fault, not a fact
     setting("NICHE_LINES_ON", "FALSE"); assert lines(pile + thin) == (900, 1500)
+
+
+def test_the_learning_job_writes_the_shorts_measured_numbers_while_no_long_video_may_start(year):
+    """Found by the live simulator (70 days, 66 Shorts, not one measured on the Ladder): only the long videos' gate wrote them, so with that door shut every rule about Shorts read nothing."""
+    from whatifs import manage as MG
+    now = year.at("2027-02-20"); st = core.store(); up = z(now - dt.timedelta(days=9)); assert G._long_shut()
+    st.append("Specials", [{"ts": up, "id": "SH1", "kind": "short", "format": "D", "yt_id": "s1", "status": "POSTED", "made": up}])
+    st.append("Ladder", [{"id": "SH1", "yt_id": "s1", "format": "D", "posted": up, "state": "POSTED"}])
+    st.append("Analytics", [{"episode_id": "SH1", "yt_id": "s1", "pulled": z(now), "views": "1200", "engaged_views": "900", "days": "6", "first_json": json.dumps({"days": 3, "views": 700, "engaged": 500})}])
+    assert STR.short_items() == []; MG.learn(); assert [(a, v) for a, _t, v in STR.short_items()] == [("D", 500.0)]
+    assert next(r for r in core.store().rows("Ladder") if r["id"] == "SH1")["state"] == "READ"
+    import inspect; src = inspect.getsource(MG.learn); assert src.index("BRN.daily()") < src.index("LAD.read()") < src.index("SB.keep()")                         # after the day's reading of YouTube, before all that judges it

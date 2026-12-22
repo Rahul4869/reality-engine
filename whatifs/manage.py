@@ -1131,6 +1131,9 @@ def learn():
         from whatifs import pilots as PLT
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
+    try:                                                        # YEARS K2: the Shorts' measured numbers onto the Ladder every day - only the long videos' gate wrote them, so a shut long door left every Shorts rule blind
+        from whatifs import ladder as LAD; LAD.read()
+    except Exception as x: log(f"the Shorts' numbers were not written onto the ladder: {scrub(x)}", "WARN")
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
