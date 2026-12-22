@@ -135,6 +135,9 @@ def _expect(wf, jobs, need):
     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
     return 0.0
 
+STUCK_DAYS = 3      # a run GitHub still lists as unfinished after this many days is stuck, not working: GitHub ends a job after 6 hours (docs.github.com, Actions limits, read 22 Dec 2026)
+                    # and one run of 7 Dec stood "queued" for 15 days. It held the open day, so `done` was never pruned and grew towards the 49,000 characters core._cell keeps of a cell
+
 def count(now=None):
     """One pass over the runs GitHub lists from the day before the first day not yet complete to today (CAP job-list calls at most), then ONE write
     of the cell. R6: a run is counted once for each attempt (done keys "run id:attempt"), each job in the month it ended - a run listed late, re-run
@@ -162,7 +165,9 @@ def count(now=None):
             jobs = _get(f"/actions/runs/{rid}/jobs", filter="all", per_page=100).get("jobs") or []; calls += 1
             jobs = [j for j in jobs if f"{rid}:{int(j.get('run_attempt') or n)}" not in done]          # R6: an attempt already counted is never counted again
             wf = str(run.get("name") or "")
-            if run.get("status") != "completed":
+            stuck = run.get("status") != "completed" and (now - (parse_iso(run.get("run_started_at") or run.get("created_at")) or now)).total_seconds() > STUCK_DAYS * 86400
+            if stuck: jobs = [j for j in jobs if j.get("status") == "completed"]      # what it finished is counted, once, below; the rest never ran
+            elif run.get("status") != "completed":
                 live += max(sum(billed(j, since, now, first) for j in jobs if j.get("started_at")), _expect(wf, jobs, need)); open_day = open_day or d; continue
             mins, total = 0, 0.0
             for j in jobs:
