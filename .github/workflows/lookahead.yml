@@ -37,6 +37,7 @@ jobs:
         tests/test_s1d_look.py::test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots
         tests/test_s1d_look.py::test_est_inr_of_d_counts_the_plain_kind_cell
         tests/test_dash1_figures.py::test_the_plan_line_reads_the_cadence_in_force
+        tests/test_face2.py::test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_the_keys_line
     steps:
       - uses: actions/checkout@v6
         with:
