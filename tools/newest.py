@@ -146,7 +146,9 @@ def offer(out, root=ROOT, now=None):
     here = current(root)
     try: m, text = _checked(out, here, root)
     except (ValueError, KeyError, TypeError, OSError) as e: return no(f"the trial's answer was refused: {str(e)[:120]}")
-    ends = {k: d for k, d in DR.machine_ends().items() if d and (dt.date.fromisoformat(d) - now.date()).days < SOON_DAYS}
+    try: dates = DR.machine_ends()
+    except Exception as e: dates = {}; print(f"the end dates were not read ({core.scrub(e)[:100]}): two green months are enough")
+    ends = {k: d for k, d in dates.items() if d and (dt.date.fromisoformat(d) - now.date()).days < SOON_DAYS}
     files = moved(root, here, m, text, actions=any(k.startswith("Node") for k in ends))
     if not files: return no("nothing newer")
     if any(str((p.get("head") or {}).get("ref") or "").startswith("claude/newest-") for p in _api("GET", "pulls?state=open&per_page=100")): return no("an offer is open already")

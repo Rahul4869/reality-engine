@@ -115,6 +115,11 @@ def test_an_offer_github_refuses_is_told_once_a_year(tree, monkeypatch):
     core.store().update("Owner_Actions", "id", c["id"], {"status": "DEFAULTED"}); offer(tree); assert len(K.cards()) == 1                                  # its card is closed after a week: not told again next month
 
 
+def test_an_offer_does_not_hang_on_the_page_of_end_dates(tree, monkeypatch):
+    """That page is somebody's free service: gone, it would stop every offer for years (the weekly look says it cannot see: probe R1)."""
+    tree["runs"] = [ran("2027-02-09T02:00:00Z", "success")]; monkeypatch.setattr(DR, "machine_ends", lambda get=None: (_ for _ in ()).throw(RuntimeError("404"))); assert offer(tree)["pr"] == 77
+
+
 def test_a_red_or_missing_month_starts_the_count_again(tree):
     for runs in ([ran("2027-02-09T02:00:00Z", "failure"), ran("2027-01-09T02:00:00Z", "success")], [ran("2026-12-09T02:00:00Z", "success")], [ran("2027-03-01T02:00:00Z", "success")]):
         tree["runs"] = runs; assert not offer(tree)["pr"], runs

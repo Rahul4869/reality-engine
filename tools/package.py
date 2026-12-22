@@ -7,7 +7,7 @@ from whatifs import core, truth as TRU
 
 ROOT = TRU.ROOT
 # WHAT GOES IN: only tracked files (git ls-files) that start with one of these. A folder ends with "/", a file is named whole.
-PACKED = ("whatifs/", "tools/", "tests/", ".github/workflows/", ".github/actions/", "mission_control/", "docs/CURRENT/", "requirements.txt", "README.md", "PRIVACY.md",
+PACKED = ("whatifs/", "tools/", "tests/", ".github/workflows/", ".github/actions/", "mission_control/", "docs/CURRENT/", "requirements.txt", "packages.lock", "README.md", "PRIVACY.md",
           "CLAUDE.md", ".gitignore", "LICENSE.txt")
 # WHAT STAYS OUT, by name: a tracked top-level entry that is in neither list stops the build, so a new folder is a decision, never an accident.
 NEVER = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive", "DUET/")      # DUET/: the builders' reports (join of 10 Dec)
