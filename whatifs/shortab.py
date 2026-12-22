@@ -400,6 +400,9 @@ def views(shots, step=None):
 def as_still(shots, s):
     """CUTS (22 Dec 2026): shot `s` gets no clip (the trial's money, a picture nobody read): it AND its later views become moved stills of its picture. Before, its
     later views stayed views of a clip: they were cut from the last 0.3 s of a file as short as the first view, and stood still to their end."""
+    if s.get("felt"):      # FELT (23 Dec 2026)
+        from whatifs.shorts2 import PictureHeld
+        raise PictureHeld(f"shot {int(s['i']) + 1} would be a still moved by code, and a felt Short never shows a man so: held")
     from whatifs.org import shortseat as SEAT
     mv = SEAT.STILL_MOVES; k = mv.index(s["move"]) if s.get("move") in mv else int(s["i"]); s.update(type="still", move=mv[k % len(mv)])
     for v in shots:
@@ -407,7 +410,7 @@ def as_still(shots, s):
 
 def cut_seen(a, b):
     """Is the change from planned shot `a` to `b` one the finished file shows? A clip's later view only in a clearly other framing (VIEW_SEEN); every other change yes."""
-    if b.get("src") != "same" or b.get("type") != "kling": return True
+    if b.get("src") != "same" or b.get("type") != "kling" or (b.get("cam") and a.get("cam") != b.get("cam")): return True      # FELT: between two cameras every change is one
     x, y = (float(s.get("zoom") or 1.0) for s in (a, b)); return max(x, y) / min(x, y) >= VIEW_SEEN - 1e-6
 
 
@@ -449,7 +452,7 @@ def pace_report(pl, fmt):
     if last > pc["last_s"]: p.append(f"the last shot is {last:g} s long (at most {pc['last_s']:g} s)")
     if min(rates) < pc["third_per_10s"]: p.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
     told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
-    if told and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):
+    if told and not (pl or {}).get("felt") and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):      # FELT: its pictures show what is done to him, they explain nothing
         p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
     from whatifs.org import shortseat as SEAT
     slow = max((float(s.get("slow") or 1.0) for s in shots if s.get("type") == "kling"), default=1.0)      # JOB 30 E5: a clip is never slowed past STRETCH_MAX (30%) - held here, before any picture is paid
@@ -494,9 +497,10 @@ def moments(shots, fmt, total, subject=""):
 def hush(n, sounds, sr=48000):
     """TOOLS S1: the gain of the short silence before each of the plan's hits (the same shape _layers gives the music: HUSH_GAIN for HUSH_S before
     the hit), for the clips' own sounds; None when the plan has no hit."""
-    hits = (sounds or {}).get("hits") or []
-    if not hits: return None
+    hits = (sounds or {}).get("hits") or []; hole = (sounds or {}).get("hole")
+    if not hits and not hole: return None
     t = np.arange(n) / sr; g = np.ones(n)
+    if hole: g *= np.interp(t, [hole[0], hole[0] + 0.05, hole[1] - 0.005, hole[1]], [1.0, 0.0, 0.0, 1.0])      # FELT (23 Dec 2026): the held breath is silent, the clips' own sound too
     for h in hits:
         at = float(h["at"]); g *= np.interp(t, [at - HUSH_S - 0.05, at - HUSH_S, at - 0.01, at], [1.0, HUSH_GAIN, HUSH_GAIN, 1.0])
     return g
@@ -859,10 +863,12 @@ def ass(tl, path, pl, W, H):
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
     if pr:                                                     # JOIN5: the promise in pages of at most TOP_LINES lines, each page its share of the first seconds by its letters
         lines, s = _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
-        pages = [lines[i:i + TOP_LINES] for i in range(0, len(lines), TOP_LINES)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
+        most_ = 3 if pl.get("felt") else TOP_LINES             # FELT (23 Dec 2026): at most six words, whole on one page from the first frame
+        pages = [lines[i:i + most_] for i in range(0, len(lines), most_)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
         for j, pg in enumerate(pages):
             e = top_s if j == len(pages) - 1 else t + top_s * len(" ".join(pg)) / max(1, n_all)
             blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
+            if pl.get("felt"): blk = [(blk[0][0], "\\N".join(ln for _y, ln in blk))]      # FELT (23 Dec 2026): one text event, whatever its lines
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
@@ -922,11 +928,12 @@ def ass(tl, path, pl, W, H):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
-    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) else ""      # line's place (its words gone by then), above the labels - never over any other words
+    felt = bool(pl.get("felt"))                                    # FELT (23 Dec 2026): one caption line and one gauge, nothing kept and no name over them
+    name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) and not felt else ""      # line's place (its words gone by then), above the labels - never over any other words
     spans = mark_spans(loop_at) if name and scenes else []
     ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m) if spans else 0
     hd, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line
-    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
+    if pr and S("SHORT_TITLE_KEPT_ON", bool) and not felt:      # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
         fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kl = kept_line(pl, W, H, m)      # under the name mark (two tiers, header) and above every label - nothing under it moves
         hd = header(kl[1], W, H, m, ink(H * 0.07, LABEL_FS) - 0.5 - edge(lab) - PITCH_GAP * H, ms) if kl and fin - top_s > 0.1 else None
         if hd:
@@ -945,6 +952,12 @@ def ass(tl, path, pl, W, H):
             if hd and hd[1]: mk["mark_band"] = [round(hd[1][2] / H, 4), round(hd[1][3] / H, 4)]      # G19: in the header, its ink itself (no ink above HEAD_TOP)
         else: mk = {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
+    if felt:
+        from whatifs import felt as FELT
+        gs = FELT.gauge(pl)
+        if gs:
+            s = _fit(max((g[2] for g in gs), key=lambda q: _width(q, lab, W, H, m)), lab, avail, W, H, m); y = _block(["0"], s, ink(H * 0.035, TOP_FS), H, m)[0][0][0]      # one size for the whole run, at the top line's own place
+            ev += [f"Dialogue: 2,{_ts(a)},{_ts(e)},Gauge,,0,0,0,,{{\\an8\\pos({x},{y})}}{_clean(q)}" for a, e, q in gs]; kp_style += style % ("Gauge", FONT, s, "&H00FFFFFF", edge(s), 3, 8, int(H * 0.035))
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
     bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
@@ -1271,6 +1284,9 @@ def scenes_report(path, pl, fmt):
     for s in (pl or {}).get("shots") or []: first.setdefault(s.get("beat"), float(s["start"]))
     vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
     raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
+    if (pl or {}).get("felt"):                                          # FELT (23 Dec 2026): its scenes are its rungs, and what an effect does to the picture (three white frames, a black start) is no scene
+        from whatifs import felt as FELT
+        lo, hi = FELT.RUNGS; fx = FELT.jumps(pl); raw = [(c, d) for c, d in raw if not any(abs(c - x) <= 0.04 for x in fx)]
     cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
     st = [float(s["start"]) for s in sc]      # T1 (job 26): every planned start has its cut; any other jump is named with its scene

@@ -1308,6 +1308,8 @@ def voice(sc, ep, wd, sub="voice"):
         elif BEAT.on(f) and S("SHORT_GAP_MAX_S", float) > 0: vo, said = BEAT.retake(vo, lambda: take(True, sub + "_own"), FMT.short_len(f), ep)      # THE BEAT SHEET (22 Dec 2026): too many words a second - once more with its own gaps, Rs 0
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     v = {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration), **({"beat": said} if said else {})}
+    from whatifs import felt as FELT
+    if FELT.on(SV.fmt_of(sc)): v = FELT.breathe(v, sc)                    # FELT (23 Dec 2026): the held breath before the worst rung, Rs 0
     return BEAT.head(v, lo) if S("SHORT_BEAT_ON", bool) else v      # THE BEAT SHEET (22 Dec 2026): the first word by second 0.25 - its silent head cut, Rs 0
 
 def m_voice(v):
@@ -1324,7 +1326,8 @@ def plan(sc, tl, fmt):
     the last beat - or its last seconds when it is long - is the FIRST clip played backwards, so the last frame is the first frame (the loop, free).
     No plate, no stock. PR14: a format whose camera is 'cut' with SHORT_SIGHTS_ON gets a sight for every sentence (_plan_sights). JOB 3: a format whose
     camera is 'scenes' gets one picture a scene (shortab.plan)."""
-    from whatifs import shortab as AB
+    from whatifs import felt as FELT, shortab as AB
+    if FELT.on(fmt) and FELT.shots(sc): return FELT.plan(sc, tl, fmt)      # FELT (23 Dec 2026)
     if AB.on(fmt): return AB.plan(sc, tl, fmt)
     if SEAT.sights_on(fmt): return _plan_sights(sc, tl, fmt)
     from whatifs.voice import parse_script
@@ -1517,7 +1520,7 @@ def _later_view(clips, clip, shots, s):
     """UPDATE 1 U17 + CUTS (22 Dec 2026): a clip's later view, made so that it is a cut on the file: at its planned zoom, and closer while the judge's ruler does not see it."""
     from whatifs import filmjudge as FJ
     k0, prev = int(s["of"]), shots[s["i"] - 1]; z = float(s.get("zoom") or 1.0); sec = (float(s["end"]) - float(s["start"])) / slow_of(s)
-    at = (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s); end = (float(prev["end"]) - float(prev["start"])) / slow_of(prev) - 1.0 / FPS
+    at = float(s["at"]) if s.get("at") is not None else (float(s["start"]) - float(shots[k0]["start"])) / slow_of(s); end = (float(prev["end"]) - float(prev["start"])) / slow_of(prev) - 1.0 / FPS
     for zoom in (z,) + (CLOSER_STEPS if z > 1.0 else ()):
         _closer(clips[k0], clip, at, zoom, sec); seen = _joint(clips[-1], end, clip)
         if seen is None or seen >= FJ.SCENE_T + CLOSER_MARGIN: break
@@ -1637,22 +1640,22 @@ def _frames(shot):
     """The short-repair job (10 Dec): how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
     return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
 
-def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0):
+def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, pl=None):
     """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
     captions, never over them. `ass` and `fd` as `make` quoted them. The short-repair job (10 Dec): every shot is cut by its FRAME count (`_frames`), so the joined
     picture is round(total x FPS) frames on every ffmpeg and the closing `-t` never cuts into the loop; the loop shot keeps its LAST frames, so the
     file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames.
     STAGE 1B J7: lift = grey levels added to the whole picture under the grade and the captions (the code mend of a frame 1 the file gate found too dark)."""
-    from whatifs import specials as SP
+    from whatifs import felt as FELT, specials as SP
     W, H = SP._vsize()
-    inputs, filt = [], []
+    inputs, filt = [], []; felt = bool((pl or {}).get("felt"))      # FELT (23 Dec 2026): the rung's free effect on each of its shots, under the words
     for k, (s, c) in enumerate(zip(shots, clips)):
         inputs += ["-i", c]
         n = _frames(s)
         keep = (f"reverse,tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n},reverse" if s.get("src") == "loop"
                 else f"tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}")
         filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
-                    f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
+                    f"setpts=PTS-STARTPTS,{FELT.effect(s, pl, W, H) if felt else ''}format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
@@ -1684,7 +1687,7 @@ PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and
 PICTURE_SIMPLE = " Keep it simple: one figure at most, its hands out of the frame, plain surfaces without lettering."      # STAGE 1B item 3 (F11 change 5): the words of the ONE last try of a picture still faulty after its re-makes
 PICTURE_LAST_TRIES = 1               # STAGE 1B item 3: that last try - one re-make with the simpler words, then one look; still faulty -> PictureHeld (the money door counts it)
 
-def _picture_eye(img, say, picture, ep):
+def _picture_eye(img, say, picture, ep, shot=None):
     """PICTURE MEND 15 Dec: the eye - ONE picture of a Short sent to the vision model (models.ask_vision) with the words the voice speaks over its scene
     and what the picture was asked to show. Returns {"ok", "shows", "clean", "why"} (CODE decides: ok = shows and clean), or None when it could not
     look (no file, a failed or timed-out call, an answer that cannot be read): the picture is then KEPT - a failure of the eye never stops or holds a Short.
@@ -1693,6 +1696,8 @@ def _picture_eye(img, say, picture, ep):
     import base64, threading
     from whatifs.core import cost_mark, COST_MARK
     from whatifs.models import ask_vision
+    from whatifs import felt as FELT
+    felt = bool((shot or {}).get("felt"))                                                                # FELT (23 Dec 2026): which part, which force, is it seen, is he posed or calm
     def q(x): return " ".join(str(x or "").split()).replace('"', "'")
     try:
         with open(img, "rb") as f: raw = f.read()
@@ -1702,16 +1707,19 @@ def _picture_eye(img, say, picture, ep):
             try:
                 with cost_mark(mk):
                     got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                                          PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+                                          FELT.eye_asks(dict(shot, picture=picture)) if felt else PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
             except Exception as e: got["e"] = e
         t = threading.Thread(target=look, name=f"picture-eye-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
         if t.is_alive(): return PICTURE_SLOW                                                           # PICTURE CLOCK 15 Dec: no answer in time - the picture kept, the eye closed by the caller
         if "e" in got: raise got["e"]
         r = got.get("r")
     except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
+    if felt: return FELT.eye_says(r, shot)
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given",
             "show": _show(r.get("show"))}      # STAGE 1B item 3: what to draw instead - never the fault's own words (the why goes to the log only)
+
+def _felt_shot(s): return {"shot": s} if s.get("felt") else {}      # FELT: a felt picture is looked at with its force and its part of the body beside it
 
 def _picture_door(shots, ep, brk, w, h, usd=None):
     """PICTURE MEND 15 Dec: the money door, asked ONCE a Short before its first look, for the worst case - every picture the Short makes looked at
@@ -1759,7 +1767,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
             eye["open"] = False; eye["closed"] = "too little of the job's time left"
             eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH): a picture not read is moved by code as a still, never a clip
             log(f"Short {ep}: {left:.0f} minutes of the job are left (the picture eye needs {PICTURE_EYE_LEFT_MIN}) - the remaining pictures are kept as made; the make goes on", "WARN", ep); return n
-        with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep)
+        with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, pic, ep, **_felt_shot(s))
         if r == PICTURE_SLOW:
             eye["open"] = False; eye["closed"] = f"no answer in {PICTURE_LOOK_S} s"
             eye.setdefault("unread", set()).add(s["i"])                                                  # T7 (DH)
@@ -1806,6 +1814,7 @@ def _the_point(sc, s):
 
 def _neighbour(s, eye):
     """The picture looked at just before shot `s` in this make, when it passed the picture eye; else None."""
+    if s.get("felt"): return None      # FELT (23 Dec 2026): the picture before stands beside this one all through its rung - no stand-in ever runs next to the picture it was taken from
     order = [i for i in eye.get("order") or [] if i != s["i"]]
     before = [i for i in order if i < s["i"]]
     return before[-1] if before and before[-1] in (eye.get("passed") or ()) else None
@@ -1834,7 +1843,7 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
     picture of the scene just before it that passed the eye, in another framing (code, Rs 0) - never for the opening scene or the scene that is the Short's
     whole point (_the_point). Neither open: the caller holds the Short as before. A picture that failed the eye never reaches the film.
     Returns {"ok", "bought" (pictures bought here), "road"}."""
-    from whatifs import media as MD, models as M
+    from whatifs import felt as FELT, media as MD, models as M
     from whatifs.core import cost_mark
     bought = 0
     est = round(S("SHORT_VARIANT_EST_INR", float) + float(eye.get("pic_inr") if eye.get("pic_inr") is not None else MD.still_usd(w, h) * S("USD_INR", float))
@@ -1849,14 +1858,14 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
     else:
         try:
             with cost_mark(PICTURE_MEND):
-                out = M.ask("short_writer", PICTURE_ANEW, f'THE NARRATOR\'S WORDS OVER THIS SCENE: "{say}"\nTHE PICTURE THE IMAGE MAKER COULD NOT DRAW CLEANLY: "{pic}"',
+                out = M.ask("short_writer", FELT.ANEW if s.get("felt") else PICTURE_ANEW, f'THE NARRATOR\'S WORDS OVER THIS SCENE: "{say}"\nTHE PICTURE THE IMAGE MAKER COULD NOT DRAW CLEANLY: "{pic}"',
                             episode=ep, fake_key="short_picture_anew", max_tokens=300, temperature=0.9)
             new = _show((out or {}).get("picture") if isinstance(out, dict) else "")
             if not new or new.lower() == pic.rstrip(". ").lower(): raise ValueError("no new picture was written")
             buy = getattr(still, "anew", lambda _p: still or MD.still)(new)      # BATCH 2: a form-D picture is bought from ITS buyer with the new words (looks.buyer sends its own shot's words)
             with cost_mark(PICTURE_MEND): buy(_anew_words(s, new, made_with, still), img, ep, seed=f"{ep}|{s['i']}|anew", w=w, h=h, **({} if s["i"] else _f1l()))
             bought += 1
-            with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, new, ep)
+            with cost_mark(PICTURE_MEND): r = _picture_eye(img, say, new, ep, **_felt_shot(s))
             if isinstance(r, dict) and r.get("ok"):
                 eye.setdefault("passed", set()).add(s["i"]); eye.setdefault("roads", {})[s["i"]] = "anew"; s["picture"] = new; s.pop("doing", None)      # CLIP WORDS: the scene's move was written for the picture that is gone | BATCH 2: the shot says what it shows - its clip and the look over all pictures are asked with these words, never the faulty ones
                 log(f"Short {ep}: picture {s['i'] + 1} written anew as an easier picture of the same words, and it passed the eye", "INFO", ep)
@@ -2071,7 +2080,7 @@ def _stills_mend(sc, shots, own, wd, ep, w, h, eye):
         except Exception as e:
             shutil.copyfile(was, o["img"]); said.append(f"picture {k + 1} (could not be made again: {scrub(e)[:80]})"); continue
         n += 1
-        with cost_mark(PICTURE_MEND): e = _picture_eye(o["img"], _scene_words(sc, shots[i])[1], _scene_words(sc, shots[i])[0], ep)
+        with cost_mark(PICTURE_MEND): e = _picture_eye(o["img"], _scene_words(sc, shots[i])[1], _scene_words(sc, shots[i])[0], ep, **_felt_shot(shots[i]))
         if not (isinstance(e, dict) and e["ok"]): shutil.copyfile(was, o["img"]); said.append(f"picture {k + 1} (set aside: the picture eye did not pass it - the one that passed is kept)"); continue
         if not i and S("SHORT_SIGHTS_ON", bool):
             f = _first_light(o["img"])
@@ -2162,6 +2171,10 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if pl.get("open") and (redo is not None or any("stands" in s for s in shots)):      # BATCH 2 (P1 beside job 54): the opening on the Short's row counts the DIFFERENT pictures it shows - a neighbour's picture seen closer is no second one
         from whatifs import shortab as AB
         pl["open"] = dict(pl["open"], pictures=len({AB.shows(shots, s) for s in shots if s.get("src") == "picture" and float(s["start"]) < S("SHORT_OPEN_S", float) - 1e-6})); _note_open(ep, pl)
+    blind = [s["i"] + 1 for s in shots if s.get("felt") and s["i"] in (eye or {}).get("unread", ()) and s.get("src") == "picture"]
+    if blind:                                                   # FELT (23 Dec 2026): no clip is bought on a picture nobody read, and a man is never a still moved by code - held here, before a clip is paid
+        step(ep, "stills", "h")
+        raise PictureHeld(f"picture {', '.join(str(i) for i in blind)} was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}): held before its clips were bought, none paid")
     dead = [s["i"] + 1 for s in shots if pl.get("open") and s["i"] in (eye or {}).get("unread", ()) and s.get("type") == "kling" and s.get("src") == "picture" and float(s["start"]) < S("SHORT_OPEN_S", float)]
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
@@ -2217,7 +2230,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
+    from whatifs import felt as FELT
+    bed, said_ = FELT.score(bed, v["wav"], pl, wd) if pl.get("felt") else (bed, v["wav"])      # FELT (23 Dec 2026): a cue a rung, the voice under it, the held breath silent
+    snd = AB.mix(bed, said_, os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
     if mk.get("head_db") or mk.get("gain_db"): _mend_sound(snd, mk, list((pl.get("stems") or {}).values()))      # STAGE 1B J7: the first second's sound mended by code
@@ -2226,12 +2241,12 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     out = os.path.join(wd, f"{ep}.mp4")
     from whatifs import render as RN
     lift = float(mk.get("lift") or 0)                           # STAGE 1B J7: frame 1 too dark on the file - every picture raised alike, by code
-    _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "", lift=lift)      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
+    _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "", lift=lift, **({"pl": pl} if pl.get("felt") else {}))      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
     cov = ""
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
-            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
+            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift, **({"pl": pl} if pl.get("felt") else {})}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
 def _trial_clips(ep, pl, shots, kept=()):
     """THE TRIAL SHORT (his item 1057): are all its clips and the looks at its finished film inside Rs 594? What is not is taken from the END of the film:
@@ -2243,8 +2258,8 @@ def _trial_clips(ep, pl, shots, kept=()):
     by = {x["key"]: float(x["inr"]) for x in CG.lines("short", fmt=pl["format"], shots=shots, seconds=pl.get("seconds"))}
     n = G.trial_clips(len(buys), by.get("hero_clips", 0.0) / len(all_), by.get("clip_sound", 0.0)); out = buys[n:]
     if not out: return
-    if float(out[0]["start"]) < S("SHORT_OPEN_S", float) - 1e-6:
-        raise PictureHeld(f"the trial's Rs {G.TRIAL_MOST_INR:.0f} do not hold the clips of its opening and the looks at its finished film: held before its clips were bought, none paid")
+    if float(out[0]["start"]) < S("SHORT_OPEN_S", float) - 1e-6 or out[0].get("felt"):      # FELT: ... and a felt Short gives up none of its clips
+        raise PictureHeld(f"the trial's Rs {G.TRIAL_MOST_INR:.0f} do not hold {'its clips' if out[0].get('felt') else 'the clips of its opening'} and the looks at its finished film: held before its clips were bought, none paid")
     for s in out: AB.as_still(shots, s)
     log(f"Short {ep}: {len(out)} of its {len(buys)} clips do not fit the trial's Rs {G.TRIAL_MOST_INR:.0f} beside the looks at the finished film: its last shots are moved by code", "WARN", ep)
 
@@ -2290,7 +2305,7 @@ def regrade(made, shots):
     from whatifs import render as RN
     from whatifs.org import shortseat as SEAT
     p = made["parts"]; look = made["path"] + ".look.mp4"
-    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE, lift=float(p.get("lift") or 0))      # STAGE 1B J7: a mended frame 1 keeps its lift
+    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE, lift=float(p.get("lift") or 0), **({"pl": p["pl"]} if p.get("pl") else {}))      # STAGE 1B J7: a mended frame 1 keeps its lift
     if S("SHORT_SIGHTS_ON", bool):
         before, after = SEAT.light_of(made["path"]), SEAT.light_of(look)
         if before["ok"] and not after["ok"]:

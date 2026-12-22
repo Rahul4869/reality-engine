@@ -1,5 +1,5 @@
 """Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. See docs/CURRENT/SYSTEM.md."""
-import json, re, random
+import json, os, re, random
 from whatifs.core import SMALL, channel_name
 
 def features():
@@ -415,6 +415,10 @@ def _fake_short(prompt):
     m = re.search(r"SHORT FORMAT: (S\d|A|B|C|D)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
+    from whatifs import felt as FELT
+    if FELT.on(fmt):                                                          # FELT (23 Dec 2026): two of the films the order's fresh helpers wrote (DUET/felt), in turn
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "felt_offline.json"), encoding="ascii") as fh: films = json.load(fh)
+        return json.dumps(films[len(before) % len(films)])
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
         title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]
         g = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
@@ -817,6 +821,7 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "1. part - which part of a body" in prompt: return json.dumps({"part": "both legs", "force": "the force pulls", "seen": True, "posed": False, "clean": True, "why": "fine", "show": ""})      # FELT (23 Dec 2026): the felt picture eye offline
         if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it

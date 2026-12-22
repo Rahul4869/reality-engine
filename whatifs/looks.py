@@ -117,7 +117,8 @@ def ready():
     if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
     if voice_pick()[0] not in VOICE_KINDS or not voice_pick()[1]: return f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r} (it is '<voice kind>|<voice name>'; the kind may be {', '.join(VOICE_KINDS)})"
     if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
-    return ""
+    from whatifs import felt as FELT
+    return FELT.why_not() if FELT.on("D") else ""      # FELT (23 Dec 2026): too few clips in the month's money for a film of one man - none is started
 
 def shows_figure(shot):
     """Does this picture show the figure? Yes - unless its writer marked it figure-free ("figure": false) AND its words name no person (PERSON):
@@ -166,6 +167,9 @@ LOOK_GIVES = (" soft natural shadows,", " crisp detailed textures,", " rich true
 def _fit(shot, tail="", first="", again=False):
     """(what a form-D picture is asked with, [the words that had no room in it]) - see words. again = a picture made again (CUTS, 22 Dec 2026): `first` = its correction, said before
     the shot's own words and never cut; words the tail says once more are said once; LOOK_GIVES give way before anything of the shot does."""
+    if shot.get("felt"):      # FELT (23 Dec 2026): the force on his body first, then his gear, then the light
+        from whatifs import felt as FELT
+        return FELT.order(shot, first, tail)
     tail = plain(tail); first = plain(first); own = plain(shot.get("picture")); lead = _lead(shot); twice = bool(again and own.strip(" .") and own.strip(" .") in tail)
     if again:
         for g in LOOK_GIVES:
@@ -368,6 +372,9 @@ def clip_words(shot):
     """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - what moves in it (the shot's "doing": shortab.plan) where its scene has a move, its
     movement already begun, the camera still, then what its picture shows (each a sentence of its own) and what must not happen."""
     s = shot or {}; doing = _stop(plain(s.get("doing")))
+    if s.get("felt"):
+        from whatifs import felt as FELT
+        return FELT.moved(s)
     return " ".join(x for x in (doing[:1].upper() + doing[1:], CLIP_BEGUN, _stop(plain(s.get("picture"))), CLIP_NEVER + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):

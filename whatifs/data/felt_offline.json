@@ -1,0 +1,792 @@
+[
+ {
+  "title": "What If You Fell Into a Corn Silo?",
+  "promise": "The corn that climbs you",
+  "event": {
+   "force": "The weight of flowing corn: a drain in the floor runs it out from under him, and it closes in and squeezes every part of him it has reached.",
+   "want": "The steel ladder on the silo wall, first an arm's length away and in sight until the end.",
+   "trap": "Every pull, kick and scoop opens a space, and loose corn runs into that space at once and locks, so each effort buries him deeper.",
+   "line": "Once corn stands above his ribs, every breath out lets kernels drop into the space his chest leaves, so it can only get smaller: the white band vanishes, the mouth gapes, nothing goes in, the lips turn blue."
+  },
+  "place": "Inside a narrow round steel farm silo, about eleven feet across, loose golden corn a little deeper than a man is tall, a steel ladder on the wall, noon sun pouring through the open round roof hatch.",
+  "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers",
+  "gauge": {
+   "name": "Corn",
+   "unit": "inches"
+  },
+  "worst": 5,
+  "rungs": [
+   {
+    "n": 1,
+    "force": "The drain runs the corn out from under his shoes and it flows in around his legs.",
+    "part": "feet and shins",
+    "seen": "White sneakers vanish, then both shins, kernels streaming in from all sides.",
+    "fight": "He lunges for the ladder; the leading leg plunges and he drops short of it.",
+    "worse": "because of the fall: he landed right above the open drain, so what he stands on is leaving.",
+    "light": "hard white noon sun straight down through the round hatch, bright golden corn, glowing dust",
+    "gear": "sneakers full of corn, the rest clean",
+    "from": 6,
+    "to": 20,
+    "fx": "none",
+    "sound": "dry corn hissing past skin"
+   },
+   {
+    "n": 2,
+    "force": "The corn packs around both thighs and locks there.",
+    "part": "both legs, up to the hips",
+    "seen": "One leg driven in to the hip while he hauls at the other knee, then no legs at all.",
+    "fight": "He hauls one knee up with both fists; all his weight goes onto the other leg and drives it in to the hip.",
+    "worse": "because of the rung before: his feet are held, so he can only lift one leg by standing on the other.",
+    "light": "hard noon sun from the hatch, sharp shadows on the corn, bright steel wall",
+    "gear": "shorts packed tight with corn at the hems",
+    "from": 20,
+    "to": 36,
+    "fx": "none",
+    "sound": "corn grinding tight"
+   },
+   {
+    "n": 3,
+    "force": "The undercut slope of corn breaks loose and slides into the pit he dug.",
+    "part": "both arms",
+    "seen": "He is bent double over his own pit, then both arms are gone to above the elbows.",
+    "fight": "He digs a pit around his hips and it works, until the slope it was holding up slides in over both arms.",
+    "worse": "because of the rung before: his legs are locked and only his hands are free, so he digs.",
+    "light": "hard noon sun, thick dust blazing in the sunbeam",
+    "gear": "T-shirt dusty, corn tight around its lower edge",
+    "from": 36,
+    "to": 46,
+    "fx": "shake",
+    "sound": "heavy slab of corn sliding"
+   },
+   {
+    "n": 4,
+    "force": "The corn leans on his ribs and follows them inward with every breath out.",
+    "part": "the chest",
+    "seen": "Kernels drop into the gap around his shrinking chest until the white band is covered.",
+    "fight": "He rips his right arm out; corn fills the hole it leaves, tight against his ribs, and he drops lower.",
+    "worse": "because of the rung before: the slide that took his arms pushed the corn up to his chest, and the arm he frees leaves a hole beside his ribs.",
+    "light": "sunbeam a little dimmer through hanging dust, still bright on his chest and face",
+    "gear": "white band slowly covered, cloth pressed into the ribs",
+    "from": 46,
+    "to": 54,
+    "fx": "darken",
+    "sound": "kernels ticking into place"
+   },
+   {
+    "n": 5,
+    "force": "The corn clamps his chest shut, then rises over chin, lips, nose and eyes.",
+    "part": "the breath in, then the whole face",
+    "seen": "Head tipped right back, mouth wide open with nothing going in, lips blue, one arm straight up.",
+    "fight": "He strains to breathe in with his whole chest; the ribs do not lift and the corn keeps rising.",
+    "worse": "because of the rung before: his last breath out let the corn in behind his ribs, so there is no room left for the next one.",
+    "light": "white sun straight on his face, shrinking to a small bright disc",
+    "gear": "T-shirt buried, only the bare right arm and the face still out",
+    "from": 54,
+    "to": 67,
+    "fx": "tunnel",
+    "sound": "corn rushing, then muffled"
+   },
+   {
+    "n": 6,
+    "force": "His shoes stand on the steel floor and the same drain now pulls the corn down past him.",
+    "part": "nothing more; it lets go from the face down",
+    "seen": "Face, chest and legs come out, gasping and shaking, small dents of kernels all over his skin.",
+    "fight": "",
+    "worse": "because of the rung before: it dragged him all the way down to the steel floor, where he can sink no further while the corn still drains.",
+    "light": "full white noon sun again, clear air, bright bare steel wall",
+    "gear": "T-shirt and shorts creased and dusty, white band visible again, sneakers scuffed",
+    "from": 67,
+    "to": 5,
+    "fx": "flash",
+    "sound": "corn rattling down a drain"
+   }
+  ],
+  "shots": [
+   {
+    "rung": 1,
+    "cam": "1a",
+    "view": "own-eyes-down",
+    "seen": "My bare shins sinking into streaming golden corn, both white sneakers half swallowed, kernels sliding into a dip between my legs, hem of my navy shorts above, hard noon sunlight.",
+    "move": "Corn pours in and both my shins drop into it.",
+    "say": "In a corn silo,"
+   },
+   {
+    "rung": 1,
+    "cam": "1b",
+    "view": "medium",
+    "seen": "The man's legs plunging into sliding corn, right arm lunging at a steel ladder on the wall, teeth bared, white band across his orange T-shirt, sun through the roof hatch.",
+    "move": "His leading leg plunges and his body drops short.",
+    "say": "the corn climbs you."
+   },
+   {
+    "rung": 1,
+    "cam": "1a",
+    "view": "own-eyes-down",
+    "seen": "My shins gone in corn to just below the knees, no sneakers left to see, kernels tumbling in around both legs from every side, hard noon sunlight.",
+    "move": "Kernels tumble inward and swallow the rest of my shins.",
+    "say": "A drain is open under your shoes."
+   },
+   {
+    "rung": 1,
+    "cam": "1b",
+    "view": "medium",
+    "seen": "The man pitched forward, knees at the corn, left palm shoving down on it, chest and broad white band stretched above it, eyes wide, ladder beyond his fingertips, bright sun.",
+    "move": "His left hand shoves down and sinks to the wrist.",
+    "say": "When corn reaches your ribs,"
+   },
+   {
+    "rung": 1,
+    "cam": "1b",
+    "view": "medium",
+    "seen": "The man jolted lower, corn closing over both knees, breath bursting from his open mouth, chest and white band caving in, right arm still stretched at the ladder, bright sun.",
+    "move": "His chest caves as the breath bursts out.",
+    "say": "air only goes out."
+   },
+   {
+    "rung": 2,
+    "cam": "2a",
+    "view": "own-hands",
+    "seen": "My two hands locked under my left knee, hauling it up out of tight corn, fingers digging into skin, my right thigh sinking beside it, bright sun.",
+    "move": "My hands heave; the knee slips back, my right thigh plunges.",
+    "say": "Pull this leg up,"
+   },
+   {
+    "rung": 2,
+    "cam": "2b",
+    "view": "medium",
+    "seen": "The man's right leg driven in to the hip, both fists hauling at his left knee, back arched, face twisted with effort, corn slope and steel ladder before him.",
+    "move": "He lets go and throws his right arm at the ladder.",
+    "say": "and your weight buries the other."
+   },
+   {
+    "rung": 2,
+    "cam": "2a",
+    "view": "own-hands",
+    "seen": "Corn packed tight around both my thighs, my left hand raking grooves beside them that fill at once, navy shorts pressed flat by kernels, bright sun.",
+    "move": "My fingers rake and the grooves close behind them.",
+    "say": "Now both are locked."
+   },
+   {
+    "rung": 2,
+    "cam": "2b",
+    "view": "medium",
+    "seen": "The man stretched forward from the hips, legs locked in corn, right arm straight out, fingertips just short of the steel ladder, neck cords tight, mouth open, harsh sunlight.",
+    "move": "His fingers snatch at the ladder and close on air.",
+    "say": "The ladder is inches from your fingers,"
+   },
+   {
+    "rung": 2,
+    "cam": "2a",
+    "view": "own-hands",
+    "seen": "Smooth corn tight around my hips where my legs were, my hands pushing down on both sides and sinking to the wrists, navy shorts nearly gone, bright sun.",
+    "move": "My hands push and sink; my hips do not rise.",
+    "say": "and you have no legs."
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "My cupped hands flinging corn out of a deep pit before my hips, navy shorts and the tops of my thighs showing again, kernels flying, bright sun.",
+    "move": "My hands fling corn aside and my hips twist loose.",
+    "say": "You dig. Your hips loosen."
+   },
+   {
+    "rung": 3,
+    "cam": "3b",
+    "view": "tiny-in-wide",
+    "seen": "Seen from the roof hatch: the man tiny, bent double in his pit, digging, a tall corn slope cracking loose above him below the ladder, round steel wall, sunbeam.",
+    "move": "The whole slope slides down onto his arms.",
+    "say": "The hill above you lets go."
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "A thick sheet of corn pouring over my wrists into the pit, my spread fingers vanishing, my thighs covered again, dust blazing in the sunlight.",
+    "move": "Corn races up my forearms to the elbows.",
+    "say": "You dug this"
+   },
+   {
+    "rung": 3,
+    "cam": "3b",
+    "view": "tiny-in-wide",
+    "seen": "Seen from the roof hatch: the man tiny, folded forward, both arms buried, corn sweeping around his waist, orange back straining, bare ladder above him, round steel wall, sunbeam.",
+    "move": "The slide hits his chest and shoves him upright.",
+    "say": "hole to free your legs,"
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "My arms gone into smooth corn to above the elbows, no pit left, corn tight against my orange T-shirt just below the white band, bright sun.",
+    "move": "My shoulders jerk back; both arms stay caught.",
+    "say": "and it takes your arms."
+   },
+   {
+    "rung": 4,
+    "cam": "4a",
+    "view": "medium",
+    "seen": "The man's right arm tearing up out of the corn, shoulder twisted high, left arm still buried, corn just under his white band, teeth clenched, sunlit steel wall.",
+    "move": "The arm rips free and his body drops lower.",
+    "say": "You rip your right arm out,"
+   },
+   {
+    "rung": 4,
+    "cam": "4b",
+    "view": "extreme-close",
+    "seen": "The man's chest fills the screen, kernels tumbling into the hole beside his ribs, pressing dents into the orange T-shirt, corn touching the white band, hard sunlight.",
+    "move": "Kernels pour into the hole and pack against the cloth.",
+    "say": "and corn fills in against your ribs."
+   },
+   {
+    "rung": 4,
+    "cam": "4a",
+    "view": "medium",
+    "seen": "The man sunk to his white band, free right arm flung across the corn toward the ladder, cheeks hollow, breath blowing from tight lips, chin lifted, harsh sunlight.",
+    "move": "Breath blows out and his shoulders sink.",
+    "say": "You breathe out, your ribs drop,"
+   },
+   {
+    "rung": 4,
+    "cam": "4b",
+    "view": "extreme-close",
+    "seen": "The man's chest fallen in, loose kernels dropping into the gap around it, white band half covered, orange cloth wrinkled over his ribs, hard sunlight.",
+    "move": "Kernels run into the gap and climb the white band.",
+    "say": "and it follows them in."
+   },
+   {
+    "rung": 4,
+    "cam": "4b",
+    "view": "extreme-close",
+    "seen": "The man's chest clamped still in packed corn, one thin strip of the white band left, kernels trembling at its edge, orange collar above, hard sunlight.",
+    "move": "Kernels roll over the last white strip and cover it.",
+    "say": ""
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "extreme-close",
+    "seen": "The man's mouth stretched wide open, corn packed under his chin, neck cords standing out, lips turning blue, head tipped right back, sunlight straight on his face.",
+    "move": "His jaw strains wider; corn rises onto his chin.",
+    "say": "Now breathe in."
+   },
+   {
+    "rung": 5,
+    "cam": "5b",
+    "view": "own-eyes-up",
+    "seen": "My right arm straight up above me, fingers clawing at the bright round hatch, steel ladder climbing the wall out of reach, kernels rolling in at the edges.",
+    "move": "My fingers snatch at the hatch as my view sinks.",
+    "say": "Your ribs can't lift the corn."
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "extreme-close",
+    "seen": "Corn against the man's lower lip, single kernels tipping over it, blue lips shaking, nostrils flared, eyes bulging upward, head tipped right back, bright sunlight.",
+    "move": "Kernels spill over the lip; he clamps his mouth shut.",
+    "say": "There is air at your lips,"
+   },
+   {
+    "rung": 5,
+    "cam": "5b",
+    "view": "own-eyes-up",
+    "seen": "My raised right arm walled in by corn, kernels sliding across my view from every side, the bright hatch now a small disc behind my spread fingers.",
+    "move": "Corn slides inward and covers most of the disc.",
+    "say": "and nowhere to put it."
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "extreme-close",
+    "seen": "Corn over the man's mouth and nose, only his squeezed-shut eyelids and forehead still out, kernels hopping above his buried lips, bright sunlight.",
+    "move": "Kernels jerk, jerk again, then roll over his eyelids.",
+    "say": "Your chest keeps trying."
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "Only the man's right hand and forearm out of the corn, fingers stiff and spread, the surface sinking in a bowl around them, steel wall and ladder behind, bright sun.",
+    "move": "The arm jolts to a stop; corn slides down it.",
+    "say": "Your shoes hit steel."
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "The man's face out of the sinking corn, blue lips wide open and still airless, kernels dropping from his lashes, corn sliding down his neck, right arm stiff, bright sun.",
+    "move": "Corn drops past his neck, shoulders and chest.",
+    "say": "You stop. The corn doesn't."
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "The man's chest heaving up out of the corn, white band showing again, mouth gulping air, eyes streaming, kernels raining off his shoulders, right arm falling, bright sun.",
+    "move": "His chest swells hard and his whole body shakes.",
+    "say": "Your ribs spring open."
+   },
+   {
+    "rung": 6,
+    "cam": "6b",
+    "view": "own-eyes-down",
+    "seen": "My thighs, knees and forearms pitted all over with small kernel dents, both hands shaking on my knees, corn draining around my shins through a steel floor grate, bright sun.",
+    "move": "My hands shake; my right foot lifts toward the slope.",
+    "say": "Kernels are printed into your skin."
+   },
+   {
+    "rung": 6,
+    "cam": "6b",
+    "view": "own-eyes-down",
+    "seen": "My right sneaker pressing into the slope of corn left along the wall, kernels sliding over its toe, dented shin trembling, left sneaker on the steel grate, ladder beyond, sunlight.",
+    "move": "The corn runs and my right shoe sinks into it.",
+    "say": "Your ladder is back across the corn."
+   }
+  ],
+  "facts": [
+   {
+    "said": "In a corn silo, the corn climbs you.",
+    "basis": "Above an open outlet, flowing grain holds an adult's legs in about 5 seconds and can cover the whole body in about 20."
+   },
+   {
+    "said": "A drain is open under your shoes.",
+    "basis": "Silos empty through a floor outlet; corn moves down in a column above it, and moving grain cannot carry a person's weight."
+   },
+   {
+    "said": "When corn reaches your ribs, air only goes out.",
+    "basis": "Grain settles into the space left by each breath out, then its weight stops ribs and belly from widening for the next breath."
+   },
+   {
+    "said": "Pull this leg up, and your weight buries the other.",
+    "basis": "Lifting one leg puts the full body weight plus the pull on one foot, about double the load on loose corn."
+   },
+   {
+    "said": "Now both are locked.",
+    "basis": "Kernels wedge and rub when pulled against; freeing an adult buried to the waist takes roughly 300 to 400 pounds of pull."
+   },
+   {
+    "said": "The hill above you lets go.",
+    "basis": "Loose dry corn rests at only about 23 degrees; digging at the foot of a slope makes it steeper, so it slides."
+   },
+   {
+    "said": "You breathe out, your ribs drop, and it follows them in.",
+    "basis": "A chest shrinks by up to about two inches around in a deep breath out, and loose kernels fill any gap at once."
+   },
+   {
+    "said": "There is air at your lips, and nowhere to put it.",
+    "basis": "Air enters only when the chest widens; with ribs and belly held by packed grain, an open mouth draws in almost nothing."
+   },
+   {
+    "said": "Your chest keeps trying.",
+    "basis": "Rising carbon dioxide makes the breathing muscle jerk on its own, even when no air can enter."
+   },
+   {
+    "said": "Your shoes hit steel. You stop. The corn doesn't.",
+    "basis": "This corn is only about six feet deep; the grated floor holds him while corn keeps draining, so its surface falls past him."
+   },
+   {
+    "said": "Your ribs spring open.",
+    "basis": "A squeezed rib cage is elastic and widens by itself when the load goes, and the starved body gasps."
+   },
+   {
+    "said": "Kernels are printed into your skin.",
+    "basis": "Hard kernels pressed into skin under steady load leave dents that stay for minutes to hours."
+   },
+   {
+    "said": "Your ladder is back across the corn.",
+    "basis": "A flat floor with a middle drain never empties fully; corn stays as a slope of about 23 degrees against the wall."
+   }
+  ]
+ },
+ {
+  "title": "What if your elevator's cable snapped?",
+  "promise": "The elevator roof crushes your breath",
+  "event": {
+   "force": "Weight: the elevator has no cable left to hold it, so it drops from under his feet and then comes down on his body, tighter with every slip.",
+   "want": "The sunlit gap between the hall floor and the elevator's roof edge, an arm's length away, with solid ground behind it.",
+   "trap": "Kicking to climb out shakes the worn brakes loose, and blowing his air out to get thin gives the roof the room to sink.",
+   "line": "Once the gap is thinner than his chest the ribs cannot lift, and the blood squeezed out of the chest is driven up until his face is purple and his eyes are red."
+  },
+  "place": "The open doorway of a small steel elevator at a sunlit hall with a polished stone floor; as the elevator sinks below the hall, its steel roof edge closes the doorway from above.",
+  "gear": "orange T-shirt with one broad white band, navy knee-length shorts, white sneakers",
+  "gauge": {
+   "name": "GAP",
+   "unit": "cm"
+  },
+  "worst": 5,
+  "rungs": [
+   {
+    "n": 1,
+    "force": "The elevator falls away under him, then its brakes bite the rails and all his weight comes back at once.",
+    "part": "the feet and the left ankle",
+    "seen": "His sneakers hang in the air above the dropping floor, then the left ankle rolls flat under him.",
+    "fight": "",
+    "worse": "because of the snapped cable: nothing holds the floor he stands on, and he comes down on a foot that cannot jump any more",
+    "light": "hard bright sunlight from the hall through the open doorway, white ceiling lamp in the elevator",
+    "gear": "clean and dry, shirt and laces floating",
+    "from": 210,
+    "to": 85,
+    "fx": "shake",
+    "sound": "cable crack, then rushing air"
+   },
+   {
+    "n": 2,
+    "force": "The elevator slips lower on its worn brakes, so the roof edge comes down over the only way out.",
+    "part": "the arms and the last push of his good foot",
+    "seen": "White knuckles on the stone edge, elbows sliding, the steel roof edge pressing his hair down.",
+    "fight": "He hauls himself up on his elbows and kicks off the elevator; every kick drops it further.",
+    "worse": "because of the rung before: with a folded ankle he cannot jump out, he has to climb and kick, and the kicks shake the brakes loose",
+    "light": "bright sunlight falling through the gap onto his face and arms",
+    "gear": "left sneaker scuffed, shirt damp at the neck",
+    "from": 85,
+    "to": 45,
+    "fx": "shake",
+    "sound": "brakes shrieking on rails"
+   },
+   {
+    "n": 3,
+    "force": "The roof edge lands across his back and rests on him.",
+    "part": "the back, and the grip of his hands",
+    "seen": "Arms and chest flat in the sunlit hall, hips and legs hanging inside the elevator, steel across his back.",
+    "fight": "He claws forward along the stone; his wet palms skid and his hanging legs pull the other way.",
+    "worse": "because of the rung before: the kick that pushed his chest out into the hall also dropped the roof onto his back",
+    "light": "full warm sunlight on the hall floor, white ceiling lamp on his legs in the elevator",
+    "gear": "shirt dark with sweat and caught under the steel, shorts twisted",
+    "from": 45,
+    "to": 24,
+    "fx": "shake",
+    "sound": "steel thud, brakes groaning"
+   },
+   {
+    "n": 4,
+    "force": "The roof sinks into every bit of room his chest gives up.",
+    "part": "the air in his chest",
+    "seen": "Lips blowing hard on the stone, the steel edge sinking into his shirt, then cheeks bulging around a locked breath.",
+    "fight": "He blows himself empty to slip through; the roof takes the space, so he snatches a breath and locks it.",
+    "worse": "because of the rung before: his hands cannot pull him out, so he makes himself thin, and thin is what the roof was waiting for",
+    "light": "low bright sunlight along the polished stone",
+    "gear": "shirt soaked, stretched tight over the ribs, pressed into a deep fold under the steel",
+    "from": 24,
+    "to": 22,
+    "fx": "darken",
+    "sound": "steel creaking onto ribs"
+   },
+   {
+    "n": 5,
+    "force": "The roof presses his ribs shut and holds them shut.",
+    "part": "the ribs, then the face and the eyes",
+    "seen": "Back pressed flat, neck veins standing up, face deep purple, whites of the eyes red, fingers going slack.",
+    "fight": "",
+    "worse": "because of the rung before: the locked breath was the last thing propping up the roof, and it leaks out",
+    "light": "bright sunlight on the stone, closing in from the edges",
+    "gear": "shirt soaked and pressed flat under the steel edge",
+    "from": 22,
+    "to": 19,
+    "fx": "tunnel",
+    "sound": "low groan of bending steel"
+   },
+   {
+    "n": 6,
+    "force": "The brakes grip again and the roof stops; his own hanging weight pulls his emptied chest out from under it, until the floor starts to drop once more.",
+    "part": "it gives back the ribs and leaves its mark across them",
+    "seen": "He slides back into the elevator, gasps on the floor, purple face, shaking hands, a straight deep dent across the ribs.",
+    "fight": "",
+    "worse": "because of the rung before: only a chest with no air left in it is thin enough to slide out, back into the falling elevator",
+    "light": "white ceiling lamp on bare steel, a thin bright strip of daylight high up",
+    "gear": "shirt creased and dragged up, a dark grease line across it, left sneaker scuffed",
+    "from": 19,
+    "to": 12,
+    "fx": "flash",
+    "sound": "huge gasp, brakes slipping"
+   }
+  ],
+  "shots": [
+   {
+    "rung": 1,
+    "cam": "1a",
+    "view": "own-eyes-down",
+    "seen": "My white sneakers and bare shins hanging in the air above the dropping steel elevator floor, laces floating, the sunlit hall's stone floor edge level with my knees.",
+    "move": "The steel floor drops away and my feet float up.",
+    "say": "The cable snaps, and"
+   },
+   {
+    "rung": 1,
+    "cam": "1a",
+    "view": "own-eyes-down",
+    "seen": "My legs drawn up in mid-air, white sneakers kicking for the steel elevator floor below them, navy shorts puffed up, the stone hall edge now at my waist.",
+    "move": "My sneakers pedal while the stone edge shoots up past me.",
+    "say": "your feet leave the floor."
+   },
+   {
+    "rung": 1,
+    "cam": "1a",
+    "view": "own-eyes-down",
+    "seen": "My arms flung out over my floating legs, fingers spread, orange T-shirt lifting off my belly, the stone hall edge level with my chest, steel elevator floor below.",
+    "move": "My fingers grab at empty air and my shirt billows.",
+    "say": "You weigh nothing,"
+   },
+   {
+    "rung": 1,
+    "cam": "1b",
+    "view": "extreme-close",
+    "seen": "The man's left white sneaker hitting the steel elevator floor on its outer edge, sole bending, bare ankle tilting, laces whipping, bright sunlight across the steel.",
+    "move": "The ankle rolls outward as his weight lands.",
+    "say": "until the brakes bite"
+   },
+   {
+    "rung": 1,
+    "cam": "1b",
+    "view": "extreme-close",
+    "seen": "The man's bare left ankle bent flat sideways over the white sneaker, shin leaning far over, his knee dropping onto the steel elevator floor beside it.",
+    "move": "The knee slams down and the trapped foot jerks.",
+    "say": "and fold your ankle under you."
+   },
+   {
+    "rung": 2,
+    "cam": "2a",
+    "view": "own-eyes-up",
+    "seen": "My right hand stretched up toward a sunlit gap, the stone hall floor edge below the gap, the heavy steel elevator roof edge above it, sun in my eyes.",
+    "move": "The steel roof edge jerks down and narrows the gap.",
+    "say": "If that gap gets thinner"
+   },
+   {
+    "rung": 2,
+    "cam": "2a",
+    "view": "own-eyes-up",
+    "seen": "My fingers hooked white over the stone hall edge, forearm straining, the steel elevator roof edge now much closer above my knuckles, sunlight squeezed between them.",
+    "move": "My arm pulls hard and my knuckles shake.",
+    "say": "than your chest, your ribs stop."
+   },
+   {
+    "rung": 2,
+    "cam": "2b",
+    "view": "medium",
+    "seen": "The man's elbows dug into the stone hall floor, chest jammed against its edge, teeth clenched, the steel elevator roof edge close above his head, sunlight on his face.",
+    "move": "He heaves his chest up and kicks one leg behind him.",
+    "say": "You pull yourself toward the light,"
+   },
+   {
+    "rung": 2,
+    "cam": "2b",
+    "view": "medium",
+    "seen": "The man's shoulders hunched under the steel elevator roof edge pressing on his hair, elbows sliding on the stone, eyes wide, one white sneaker kicking behind him.",
+    "move": "The roof edge drops and shoves his head down.",
+    "say": "and every kick drops the roof closer."
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "My bare forearms flat on polished stone in full sunlight, fingers spread far ahead, palms dragging me forward, a wide empty sunlit hall in front of me.",
+    "move": "My hands press down and drag me forward.",
+    "say": "Your chest slides out"
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "My hands at full stretch on the sunlit polished stone, fingertips bent white, warm light on my knuckles, the bright empty hall close ahead.",
+    "move": "A blow from behind jolts my arms flat on the stone.",
+    "say": "into warm sunlight."
+   },
+   {
+    "rung": 3,
+    "cam": "3b",
+    "view": "medium",
+    "seen": "The man's hips and bare legs hanging from a narrow bright gap inside the steel elevator, the heavy roof edge pressed down across his back, white sneakers off the floor.",
+    "move": "Both legs kick hard and the roof edge sinks further.",
+    "say": "Now you are holding up the elevator."
+   },
+   {
+    "rung": 3,
+    "cam": "3a",
+    "view": "own-hands",
+    "seen": "My wet hands clawing at the polished stone, fingers hooked, shining sweat streaks under each palm, hard sunlight on the floor.",
+    "move": "My palms skid back toward me, leaving wet streaks.",
+    "say": "Your own sweat takes your grip,"
+   },
+   {
+    "rung": 3,
+    "cam": "3b",
+    "view": "medium",
+    "seen": "The man's bare legs hanging straight down, navy shorts twisted, white sneakers stretching for the steel elevator floor out of reach below, his back clamped under the roof edge.",
+    "move": "His hips sag and tug at his clamped back.",
+    "say": "and your legs drag you backward."
+   },
+   {
+    "rung": 4,
+    "cam": "4a",
+    "view": "extreme-close",
+    "seen": "The man's lips pushed out in a hard blow, cheek squashed on polished stone, his breath fogging the shiny floor, sweat beads on his chin.",
+    "move": "Breath rushes out and the fog patch spreads.",
+    "say": "You blow all your air out"
+   },
+   {
+    "rung": 4,
+    "cam": "4a",
+    "view": "extreme-close",
+    "seen": "The man's mouth open and hollow at the end of a breath, cheeks sucked in, chin scraping forward on the wet polished stone, sunlight on his teeth.",
+    "move": "His chin scrapes forward a finger's width and stops dead.",
+    "say": "to slip through thinner,"
+   },
+   {
+    "rung": 4,
+    "cam": "4b",
+    "view": "extreme-close",
+    "seen": "The man's back just below the shoulder blades, orange T-shirt pressed into a deep fold under the heavy steel elevator roof edge, sunlit stone beneath him.",
+    "move": "The steel edge sinks deeper into the orange cloth.",
+    "say": "and the roof takes that space."
+   },
+   {
+    "rung": 4,
+    "cam": "4b",
+    "view": "extreme-close",
+    "seen": "The man's back swollen hard against the steel elevator roof edge, orange T-shirt stretched tight over every rib and dark with sweat, the cloth trembling.",
+    "move": "His ribs quiver upward against the steel.",
+    "say": "Only your held breath keeps it up."
+   },
+   {
+    "rung": 4,
+    "cam": "4a",
+    "view": "extreme-close",
+    "seen": "The man's lips clamped shut, cheeks bulging and dark red, jaw muscles standing out, sweat running over his chin onto the polished stone.",
+    "move": "His cheeks tremble and his lips begin to part.",
+    "say": ""
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "medium",
+    "seen": "The man's chest flattened on the sunlit stone by the heavy steel elevator roof edge across his back, mouth bursting open, face dark red, arms stretched toward us.",
+    "move": "His shoulders drop as the steel edge sinks.",
+    "say": "The breath leaks out,"
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "medium",
+    "seen": "The man's back pressed flat under the steel elevator roof edge, shoulders squeezed up around his ears, mouth gaping empty, fingers clawing the sunlit stone.",
+    "move": "His mouth gapes wider, but his back does not rise.",
+    "say": "and your ribs stay down."
+   },
+   {
+    "rung": 5,
+    "cam": "5b",
+    "view": "extreme-close",
+    "seen": "The man's neck veins standing thick under the skin, dark red climbing over his jaw into his cheeks, eyes squeezed shut, his face flat on the stone.",
+    "move": "The veins swell and the dark red climbs.",
+    "say": "The blood from your chest"
+   },
+   {
+    "rung": 5,
+    "cam": "5b",
+    "view": "extreme-close",
+    "seen": "The man's cheeks and lips swollen and deep purple from neck to forehead, mouth stuck open, eyelids puffed, his face flat on the stone.",
+    "move": "His puffed eyelids are forced slowly open.",
+    "say": "is forced into your face,"
+   },
+   {
+    "rung": 5,
+    "cam": "5b",
+    "view": "extreme-close",
+    "seen": "The man's eyes bulging between puffed purple lids, the whites turned red, staring straight at us, his purple face flat on the stone.",
+    "move": "His eyes roll slowly up under the lids.",
+    "say": "then your eyes."
+   },
+   {
+    "rung": 5,
+    "cam": "5a",
+    "view": "medium",
+    "seen": "The man's hands falling open on the stone in front of his purple face, fingers uncurling, the steel elevator roof edge sunk into his orange T-shirt behind.",
+    "move": "The last bent finger slides straight and his shoulders slacken.",
+    "say": "Your fingers stop clawing."
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "The man's slack legs and hips sliding down out of the narrow bright gap, orange T-shirt dragged up under the steel roof edge, bare steel elevator wall around him.",
+    "move": "His own weight drags his chest out of the gap.",
+    "say": "Empty, you are finally thin enough"
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "The man dropping inside the steel elevator, arms trailing above him, face purple, white sneakers crumpling on the steel floor, a thin bright gap high behind him.",
+    "move": "His knees fold and he falls onto his back.",
+    "say": "to slip back,"
+   },
+   {
+    "rung": 6,
+    "cam": "6a",
+    "view": "medium",
+    "seen": "The man's chest bulging upward as he lies on the steel elevator floor, mouth stretched wide open, face purple, fingers stiff and shaking in the air.",
+    "move": "His chest heaves up with a huge first breath.",
+    "say": "and air tears in."
+   },
+   {
+    "rung": 6,
+    "cam": "6b",
+    "view": "own-eyes-down",
+    "seen": "My shaking hands holding up my orange T-shirt, a deep straight red dent across my bare ribs, my legs and white sneakers flat on the steel elevator floor.",
+    "move": "My ribs pump fast and my fingers flutter.",
+    "say": "You get three fast, shaking breaths"
+   },
+   {
+    "rung": 6,
+    "cam": "6b",
+    "view": "own-eyes-down",
+    "seen": "My white sneakers and bare shins rising off the dropping steel elevator floor, laces floating, my shaking fingers snatching at the air above my knees.",
+    "move": "The steel floor drops away and my feet float up.",
+    "say": "before the floor leaves your feet again."
+   }
+  ],
+  "facts": [
+   {
+    "said": "your feet leave the floor. You weigh nothing",
+    "basis": "Without a cable the elevator falls at nearly 9.8 m/s2, as fast as he does; his legs, still pushing with full strength, lift him off."
+   },
+   {
+    "said": "until the brakes bite and fold your ankle under you",
+    "basis": "Safety brakes clamp the rails when an elevator overspeeds; after a 1.25 m drop he lands at about 5 m/s, enough to roll an ankle."
+   },
+   {
+    "said": "If that gap gets thinner than your chest, your ribs stop",
+    "basis": "A man's chest is about 24 cm from front to back and must rise for every breath; a loaded steel edge stops that rise."
+   },
+   {
+    "said": "every kick drops the roof closer",
+    "basis": "Kicking off the elevator pushes it down and shakes it; worn brakes on greasy rails slip a little before they grip again."
+   },
+   {
+    "said": "Your own sweat takes your grip",
+    "basis": "Fear makes palms sweat within seconds, and a wet film on polished stone sharply lowers friction."
+   },
+   {
+    "said": "and the roof takes that space",
+    "basis": "Breathing out fully makes the chest roughly 2 cm shallower; a weight resting on it follows it down at once."
+   },
+   {
+    "said": "Only your held breath keeps it up",
+    "basis": "With the throat shut the trapped air cannot escape, so a filled chest resists squeezing; the slipping brakes carry most of the weight."
+   },
+   {
+    "said": "The blood from your chest is forced into your face, then your eyes",
+    "basis": "Crush asphyxia: pressure on the chest drives blood back up the neck veins, turning the face purple and the whites of the eyes red."
+   },
+   {
+    "said": "Your fingers stop clawing",
+    "basis": "With breathing stopped and blood dammed up in the head, a person weakens and passes out, often in under a minute."
+   },
+   {
+    "said": "Empty, you are finally thin enough to slip back",
+    "basis": "Once the brakes grip at 19 cm, his emptied, slack chest no longer fills the gap; hips and legs, about half his weight, pull him."
+   },
+   {
+    "said": "before the floor leaves your feet again",
+    "basis": "When worn brakes lose their grip again, elevator and man fall together, exactly as in the first second."
+   }
+  ]
+ }
+]

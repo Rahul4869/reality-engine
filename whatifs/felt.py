@@ -15,7 +15,9 @@ OWN_LEAST, CLOSE_LEAST, BARE_MOST, BARE_S = 4, 4, 2, 2.0
 WORST_AT = (0.60, 0.75)
 BREATH_S = 0.9                    # the one shot without words, right before the worst rung
 CAMS = 2                          # the most camera places a rung has: each is ONE picture and ONE clip
-CAM_WORDS = 13                    # the most words over one camera's shots together: about 4.4 s, inside a clip of 5 s
+GAUGE_NAME = 14                   # letters of the gauge's name (SEEN 23 Dec 2026 on the first joined film: 21 letters stood too small)
+CAM_WORDS = 14                    # the most words over one camera's shots together: about 4.7 s, inside a clip of 5 s (the order asks for 13)
+CAMS_OF = (10, 16)                # the cameras of a whole film: fewer than the first and a clip would have to stand for over 5 s; the second = two a rung in eight rungs
 TOKENS = 8000                     # the answer's room: the six answers of 22 Dec were 18,000 to 19,000 characters
 KEPT = ("title", "promise", "event", "place", "gear", "gauge", "worst", "rungs", "shots", "facts")      # what the writer writes; `beats` is the code's (carry)
 PARTS = ("arms?|hands?|palms?|fists?|fingers?|fingertips?|thumbs?|knuckles?|wrists?|elbows?|shoulders?|legs?|thighs?|knees?|shins?|calf|calves|ankles?|foot|feet|toes?|heels?|soles?|hips?|waist|belly|stomach|"
@@ -24,7 +26,7 @@ PARTS = ("arms?|hands?|palms?|fists?|fingers?|fingertips?|thumbs?|knuckles?|wris
 BODY = re.compile(rf"\b(?:man|man's|he|him|his|{PARTS})\b", re.I)
 CALM = re.compile(r"\b(?:calm(?:ly)?|relaxed|posing|poses|posed|smil(?:es?|ing)|grin(?:s|ning)?|peaceful(?:ly)?|serene(?:ly)?|resting|looking at the camera|looks at the camera)\b", re.I)
 SIMILE = re.compile(r"\b(?:like (?:a|an|the)|as if|as though)\b", re.I)
-CLOTHES = re.compile(r"\b(?:rain ?coat|coat|jacket|hoodie|sweater|jumper|suit|spacesuit|wetsuit|helmet|gloves?|boots?|sandals?|jeans|trousers|pants|shorts|t-shirt|shirt|tie|scarf|hat|cap|mask|goggles|glasses|vest|uniform|"
+CLOTHES = re.compile(r"\b(?:rain ?coat|coat|jacket|hoodie|sweater|jumper|suit|spacesuit|wetsuit|helmet|gloves?|boots?|sandals?|jeans|trousers|pants|shorts|t-shirt|shirt|tie|scarf|hat|cap|goggles|glasses|vest|uniform|"
                      r"dress|robe|harness|backpack|sneakers|trainers|shoes?|socks?)\b", re.I)
 
 
@@ -54,6 +56,17 @@ def times(sc):
         n = len(said(s).split()); e = t + (n / w if n else BREATH_S); out.append((round(t, 3), round(e, 3))); t = e
     return out
 
+def free():
+    """Is the free clip maker in and on (whatifs/freemotion.py: branch duet/job58-freemotion)? Not in this tree: no."""
+    try: from whatifs import freemotion as FM
+    except ImportError: return False
+    return bool(FM.on())
+
+def cams():
+    """How many cameras this Short may have - each is one picture and one clip: the clips the month's money pays it (governor.d_clip_s, the share as it is), with the free maker in all of CAMS_OF."""
+    from whatifs import governor as G, looks as LK
+    return CAMS_OF[1] if free() else min(CAMS_OF[1], int(float(G.d_clip_s()) // LK.clip_s()))
+
 # ------------------------------------------------------------------ the writer's order (FELT_BRIEF point 7: tried on six topics by writers who saw nothing else; DUET/felt/)
 ORDER = """\
 You write ONE vertical Short of 45 to 60 seconds for the channel Reality on Trial. It explains nothing for its own sake. It is ONE thing being done to ONE body - the viewer's - and it gets worse until it nearly ends him. A tired stranger watches with his thumb over the screen. He stays only while he feels it in his own body and fears what comes next.
@@ -68,22 +81,21 @@ STEP 2. THE BODY LADDER, before any spoken word: 6 to 8 RUNGS. The force travels
 In at least three rungs he FIGHTS, does what the viewer would do himself, and the force answers (field "fight"). THE TURN: at 35 to 45% of the film his best try seems to work, and it is the very thing that takes away his way out; say it in at most eight words, with nothing explained ("The light is behind you.").
 The worst rung is where the line is crossed: it starts at 60 to 75% of the film. After it comes ONE rung of release: the force lets go of him through something the film has already shown, never through helpers from nowhere, and we see what it left on his body - the gasp, the shaking, the marks. No smile, no calm, no lesson.
 
-STEP 3. THE SHOTS: 28 to 30, in film order, about 1.7 seconds each. A shot is what the screen shows while a few words are spoken.
+STEP 3. THE SHOTS: 27 to 30, in film order, about 1.7 seconds each. A shot is what the screen shows while a few words are spoken.
 - Shot 1: the force is ALREADY acting on him, in daylight or bright light, and the thing or his body moves in the first second. Never the calm before, never a man looking at it.
 - view, one of: own-eyes-down (his own legs and feet below us), own-eyes-up, own-hands (his own hands before our eyes), extreme-close (one part of him fills the screen: an eye, the mouth, fingers, a foot), medium (the man from the waist or knees up), tiny-in-wide (the man very small in the thing that has him). At least 6 own-eyes shots and at least 5 extreme-close. At most 2 shots without any of his body.
-- cam: each rung has two camera places, seldom one, named by the rung's number and a letter (3a, 3b). Cut back and forth between them: his hands, his face, his hands again. All shots of one cam are ONE unbroken take of at most 4 seconds, so together they carry at most 12 words, and the later picture is what the same camera sees a second or two later: his body only got there by the "move" of the shot before.
+- cam: each rung has two camera places, seldom one, named by the rung's number and a letter (3a, 3b). Cut back and forth between them: his hands, his face, his hands again. The whole film has at most [CAMS] cameras: when they run out it gets fewer rungs, never a rung nobody feels. All shots of one cam are ONE unbroken take of at most 4.5 seconds, so together they carry at most 13 words, and the later picture is what the same camera sees a second or two later: his body only got there by the "move" of the shot before.
 - seen: at most 30 words, for a maker of pictures who knows nothing of the film. FIRST the part of the body and what the force is visibly doing to it (corn packed tight around both thighs, his fists pulling at one knee), then his face if it is in the picture, then the place. One frozen instant in the middle of the action. He is never posed, never standing by, never calm. When the thing covers him, stay on the part that is still out; never a cut-open view. One man, never a second person. No text. Write him as "the man", or as "my hands", "my legs" in an own-eyes shot, and call what he wears by the gear's own words.
 - move: at most 12 words, one physical motion that goes on from that picture and is seen within half a second. The body or the force moves, never the camera.
-- say: 0 to 7 words. A sentence runs on over two or three shots: cut in the middle of it, so that the next picture brings the word that hurts. At least half of the shots carry 3 to 5 words. Exactly ONE shot has no words: the last one before the worst rung, a held breath.
+- say: 0 to 7 words. A sentence runs on over two or three shots: cut in the middle of it, so that the next picture brings the word that hurts; it ends inside its own rung. At least half of the shots carry 3 to 5 words. Exactly ONE shot has no words: the last one before the worst rung, a held breath.
 
-STEP 4. THE VOICE: 146 to 160 words in all. One person who knows what is about to happen to you and says it a second before it does. Present tense, "you" and "your". Every sentence has your body in it, or the thing that is on its way to it. The picture shows WHAT happens; the voice says what it means for your next second: a line that only repeats the picture is cut. Everything the voice names is in the picture or comes into it next: no advice, no rule, nothing that others did elsewhere. A fact is spoken only at the moment it acts on you, and only as what you feel or lose. So: not "the pressure is 100 times higher" but "your chest cannot push back any more". At most ONE spoken number. Never "like a", never "imagine", "in fact", "scientists", "also", "did you know". No question except the title. Short plain words a twelve-year-old knows. Short sentences and long ones change places; the shortest stand where it hurts most. Two moments the viewer would never guess, both true: one before the middle, one at or after the worst rung.
+STEP 4. THE VOICE: 146 to 160 words in all. One person who knows what is about to happen to you and says it a second before it does. Present tense, "you" and "your". Every sentence has your body in it, or the thing that is on its way to it. The picture shows WHAT happens; the voice says what it means for your next second: a line that only repeats the picture is cut, and so is a line one must think about: heard once, it lands in the body. Everything the voice names is in the picture or comes into it next: no advice, no rule, nothing that others did elsewhere. A fact is spoken only at the moment it acts on you, and only as what you feel or lose. So: not "the pressure is 100 times higher" but "your chest cannot push back any more". At most ONE spoken number. Never "like a", never "imagine", "in fact", "scientists", "also", "did you know". No question except the title. Short plain words a twelve-year-old knows. Short sentences and long ones change places; the shortest stand where it hurts most. Two moments the viewer would never guess, both true: one before the middle, one at or after the worst rung.
 The first sentence is a statement of at most 10 words, spoken over shots 1 and 2: the condition and what it does to YOU that nobody would guess, never how it ends. The last sentence is finished, spoken to you, and sends the viewer back to shot 1.
-Never use these phrases: delve, buckle up, here's the thing, but here's the catch, let that sink in, mind-blowing.
 If a RECIPE from watched breakouts stands below the premise, take its FRAME ONE for shot 1, its SENTENCE ONE for the first sentence, its SURPRISE for one of the two moments and its END for the last line. Its COUNT is not for this film: one event is never a count.
 
 ONE GEAR: "gear" is what he wears and carries, one line, the same from the first picture to the last. Without a reason in the what-if it is: orange T-shirt with one broad white band, navy knee-length shorts, white sneakers. A rung only says what has happened to it (soaked, torn, frosted).
-ONE GAUGE: one number that runs on the screen and is true for every picture (height, depth, minutes, the level on his body). Each rung gives its value at the start and at the end; it moves one way only until the release.
-FX, one a rung: none, darken, flash, black, tunnel or shake. SOUND, one a rung: the sound of the force itself, at most 5 words.
+ONE GAUGE: one number that runs on the screen and is true for every picture (height, depth, minutes, the level on his body). Its name is one or two short words, at most 14 letters: AIR LEFT, GAP, DEPTH. Each rung gives its value at the start and at the end; it moves one way only until the release.
+FX, one a rung: none; darken (the light goes); shake (a blow at every cut); flash (three white frames as it begins); black (nothing to see as it begins); tunnel (his sight closes at its end). SOUND, one a rung: the sound of the force itself, at most 5 words.
 SAFE: no blood, no open wound, no dead body, nobody who wants to be hurt.
 
 STEP 5. READ IT BACK before you answer. With the sound off, does a stranger see one man losing one fight, worse in every picture? With the picture off, is something happening to him, or is he being taught? Wherever he is being taught, change it. Where would your own thumb move? Change that rung.
@@ -99,7 +111,7 @@ def brief(avoid=()):
     """The system prompt of a felt Short's writer: ORDER, the phrases an AI is known by, and the openers of the last Shorts."""
     from whatifs.data import AI_TELLS
     away = [a for a in avoid if a]
-    return ORDER + "\nNever use these phrases: " + ", ".join(AI_TELLS) + "." + ("\nThe last Shorts began with these words; begin and build differently: " + "; ".join(f"'{a}'" for a in away) + "." if away else "")
+    return ORDER.replace("[CAMS]", str(max(CAMS_OF[0], cams()))) + "\nNever use these phrases: " + ", ".join(AI_TELLS) + "." + ("\nThe last Shorts began with these words; begin and build differently: " + "; ".join(f"'{a}'" for a in away) + "." if away else "")
 
 # ------------------------------------------------------------------ the answer as the road of a Short reads it
 def faults(sc):
@@ -120,7 +132,7 @@ def carry(sc):
         if mine: b.append({"line": " ".join(said(s) for s in mine), "picture": str(mine[0].get("seen") or "").strip(), "figure": True})
     first, mid, last = SHORTS["D"]["beats"]
     for i, x in enumerate(b): x["role"] = first if not i else last if i == len(b) - 1 else mid
-    return dict(sc, beats=b)
+    return dict(sc, beats=b, cams_most=_int(sc.get("cams_most")) or max(CAMS_OF[0], cams()))
 
 def asked(sc):
     """The answer as its one rewrite is shown it: what the writer wrote, nothing of the code's."""
@@ -174,6 +186,7 @@ def misses(sc):
     if m: p.append(f"the voice says '{m.group(0)}': no 'like a' - say the thing itself")
     gear = str((sc or {}).get("gear") or "").lower()
     if not gear.strip(): p.append("no gear: one line of what he wears and carries, the same from first to last")
+    if "visor" in gear: gear += " helmet"                         # a visor is in a helmet
     other = sorted({x.group(0).lower() for s in ss for x in CLOTHES.finditer(str(s.get("seen") or "")) if x.group(0).lower().rstrip("s") not in gear})
     if other and gear.strip(): p.append(f"a picture dresses him in what the gear does not name: {', '.join(other[:5])}")
     long_ = [f"shot {i} has {len(said(s).split())} words" for i, s in enumerate(ss, 1) if len(said(s).split()) > SAY_MOST]
@@ -192,12 +205,15 @@ def misses(sc):
         if silent != [first - 1]: p.append(f"exactly one shot is without words, the one right before the worst rung (shot {first}); without words now: {', '.join(str(i + 1) for i in silent) or 'none'}")
         if W >= len(rs): p.append("no rung of release after the worst one: the force lets go of him, and we see what it left on him")
     vals = [(_num(r.get("from")), _num(r.get("to"))) for r in rs]
+    if len(str(((sc or {}).get("gauge") or {}).get("name") or "").strip()) > GAUGE_NAME: p.append(f"the name of the gauge is too long to be read on a phone (at most {GAUGE_NAME} letters: AIR LEFT, GAP, DEPTH)")
     if any(a is None or b is None for a, b in vals): p.append("a rung has no gauge value at its start or its end (numbers only)")
     else:
         run = [x for i, v in enumerate(vals, 1) if i <= max(1, W) for x in v]; up = run[-1] >= run[0]
         if any((b < a) if up else (b > a) for a, b in zip(run, run[1:])) or run[-1] == run[0]: p.append("the gauge does not move one way up to the worst rung")
     many = [str(n) for n in range(1, len(rs) + 1) if len({str(s.get("cam") or "") for s in ss if _int(s.get("rung")) == n}) > CAMS]
     if many: p.append(f"rung {', '.join(many)} has more than {CAMS} camera places")
+    n, most = len({str(s.get("cam") or "") for s in ss}), _int((sc or {}).get("cams_most"))
+    if most and n > most: p.append(f"the film has {n} cameras, the money pays at most {most}: fewer rungs, never a rung nobody feels")
     over = {}
     for s in ss: over[str(s.get("cam") or "")] = over.get(str(s.get("cam") or ""), 0) + len(said(s).split())
     over = [f"{k} ({n} words)" for k, n in over.items() if n > CAM_WORDS]
@@ -205,3 +221,272 @@ def misses(sc):
     open_ = [str(n) for n in range(1, len(rs) + 1) for w in [" ".join(said(s) for s in ss if _int(s.get("rung")) == n).strip()] if w and w[-1] not in ".!?"]
     if open_: p.append(f"rung {', '.join(open_)} ends inside a sentence: a sentence ends in its own rung")
     return p
+
+# ------------------------------------------------------------------ the plan: a clip a camera, each used by its shots from other seconds of it (FELT_BRIEF point 3; shorts2.plan)
+WORST_PAID_S = 10.0               # the clips that begin before this second, and the worst rung's, are bought from the paid maker; the others may come from the free one (`free`)
+AGAIN = 1.35                      # a camera seen again after another one: a little closer (between two different pictures any framing is a cut)
+END_S = 1.0                       # the least of the last shot before the loop
+
+def why_not():
+    """Why no felt Short can be made with this month's money ('' = it can), said before its first paid call (looks.ready): fewer clips than CAMS_OF[0] would mean a man slid about as a still."""
+    n = cams(); return "" if n >= CAMS_OF[0] else f"the month's money pays a Short {n} clips, and a felt Short needs at least {CAMS_OF[0]} (FELT_FORM_ON): a man is never shown as a still moved by code"
+
+def heard(sc, tl):
+    """[(start, end)] of the shots on the REAL voice: a shot begins with its first word (the first at 0.0), a shot without words is the silence before the next word."""
+    ws = []
+    for u in (tl or {}).get("units") or []:
+        mine = [(float(w["s"]), float(w["e"])) for w in u.get("words") or [] if isinstance(w, dict) and w.get("s") is not None]; n = len(str(u.get("text") or "").split())
+        if not mine and n: a, d = float(u["start"]), (float(u["end"]) - float(u["start"])) / n; mine = [(a + i * d, a + (i + 1) * d) for i in range(n)]
+        ws += mine
+    total = float((tl or {}).get("duration") or (ws[-1][1] + 0.6 if ws else 0)); ss = shots(sc); n_all = max(1, len(text(sc).split())); k, at = 0, []
+    def word(j): return ws[min(len(ws) - 1, round(j * len(ws) / n_all))] if ws else (0.0, 0.0)      # the voice job may split a word or join two: counted by share
+    for s in ss:
+        n = len(said(s).split()); at.append(max(0.0, word(k)[0] - 0.04) if n else word(max(0, k - 1))[1] + 0.06); k += n
+    at = [0.0] + [round(x, 2) for x in at[1:]] + [round(total, 2)]
+    for i in range(1, len(at) - 1): at[i] = max(at[i], round(at[i - 1] + 0.3, 2))
+    return list(zip(at, at[1:]))
+
+MED_AIM = 1.8                     # the usual shot of a plan is no longer than this (the film judge holds a film over 1.9 s)
+
+def quick(sc, tl):
+    """The script as its plan shows it on this voice: while the usual shot lasts over MED_AIM (a guide who speaks slowly), the longest one is cut once more between two of its words - the same
+    camera, the same clip, closer in: nothing is paid and nothing is held for it. The first and the last shot stay whole."""
+    import statistics
+    ss = [dict(s) for s in shots(sc)]
+    for _ in range(12):
+        d = [b - a for a, b in heard(dict(sc, shots=ss), tl)]
+        if statistics.median(d) <= MED_AIM: break
+        k = max((i for i in range(1, len(ss) - 1) if len(said(ss[i]).split()) >= 4 and d[i] >= 1.6), key=lambda i: d[i], default=None)
+        if k is None: break
+        w = said(ss[k]).split(); h = (len(w) + 1) // 2; ss[k:k + 1] = [dict(ss[k], say=" ".join(w[:h])), dict(ss[k], say=" ".join(w[h:]), move="")]
+    return dict(sc, shots=ss)
+
+def breath_at(sc):
+    """How many words are said before the one shot without words, the held breath (None: there is none)."""
+    n = 0
+    for s in shots(sc):
+        if not said(s): return n
+        n += len(said(s).split())
+    return None
+
+def breathe(v, sc):
+    """The held breath in the finished voice (shorts2.voice, Rs 0): the silence before the worst rung made BREATH_S long - the wav, every time behind it and the length move together. Made once; no
+    felt script, or a voice whose words are not timed: nothing."""
+    k = breath_at(sc); tl = (v or {}).get("timeline") or {}; us = tl.get("units") or []; ws = [w for u in us for w in u.get("words") or []]
+    if not k or k >= len(text(sc).split()) or not ws: return v
+    j = min(len(ws) - 1, max(1, round(k * len(ws) / len(text(sc).split())))); a, b = float(ws[j - 1]["e"]), float(ws[j]["s"]); more = round(BREATH_S - (b - a), 3)
+    if more < 0.02: return v
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(v["wav"], dtype="int16"); i = int(round((a + b) / 2 * sr)); sf.write(v["wav"], np.concatenate([x[:i], np.zeros((int(round(more * sr)),) + x.shape[1:], x.dtype), x[i:]]), sr, subtype="PCM_16")
+    def t(y): return round(float(y) + (more if float(y) > (a + b) / 2 else 0.0), 3)
+    units = [dict(u, start=t(u["start"]), end=t(u["end"]), words=[dict(w, s=t(w["s"]), e=t(w["e"])) for w in u.get("words") or []]) for u in us]; d = round(float(v["seconds"]) + more, 3)
+    return dict(v, timeline=dict(tl, units=units, duration=d), seconds=d, breath=[t(a), t(b)])
+
+def plan(sc, tl, fmt="D"):
+    """The pictures of a felt Short, by code from its shots and the REAL voice timeline (no model, nothing paid): every camera of the script is ONE picture and ONE clip, bought where it is first
+    seen; every later shot of that camera is the same clip from the second it had reached, in another framing. No shot is a still. The loop is the first clip played backwards."""
+    from whatifs import beat as BEAT, formats as FMT, looks as LK, shortab as AB
+    sc = quick(sc, tl); ss, rs, f = shots(sc), rungs(sc), FMT.SHORTS[fmt]; tm = heard(sc, tl); total = tm[-1][1]; clip = LK.clip_s(); last = tm[-1][0]
+    loop_at = BEAT.loop_start(last, round(max(last + END_S, total - min(max(0.0, S("SHORT_LOOP_S", float)), clip)), 2), total)
+    tm[-1] = (last, loop_at); on_, first, seen, frames, out = {}, {}, {}, {}, []
+    for s, (a, b) in zip(ss, tm): on_[s.get("cam")] = on_.get(s.get("cam"), 0.0) + b - a
+    roles = f["beats"]; spare = free()
+    for i, (s, (a, b)) in enumerate(zip(ss, tm)):
+        c, n = str(s.get("cam") or f"shot {i}"), _int(s.get("rung")); r = rs[n - 1]; slow = round(max(1.0, on_[s.get("cam")] / clip), 4)
+        x = {"i": i, "beat": n - 1, "scene": n - 1, "type": "kling", "src": "picture", "start": a, "end": b, "picture": str(s.get("seen") or "").strip(), "said": said(s), "frame": "wide", "body": True, "sight": True, "view": "close",
+             "label": "", "role": roles[0] if n == 1 else roles[2] if n == len(rs) else roles[1], "figure": True, "cam": c, "buy": clip, "slow": slow,
+             "felt": {"view": s.get("view"), "force": str(r.get("force") or "").strip(), "part": str(r.get("part") or "").strip(), "light": str(r.get("light") or "").strip(), "gear": str(sc.get("gear") or "").strip(),
+                      "worn": str(r.get("gear") or "").strip(), "place": str(sc.get("place") or "").strip()}}
+        if c in first:
+            near = out[-1]["cam"] == c or (i + 1 < len(ss) and ss[i + 1].get("cam") == s.get("cam"))      # beside another shot of this camera only a clearly closer view is a cut (AB.VIEW_ZOOM)
+            x.update(src="same", part=seen[c][1], of=first[c], buy=0, at=round(seen[c][0] / slow, 3), zoom=1.0 if frames[c] > 1.0 else AB.VIEW_ZOOM if near else AGAIN)
+        else:
+            first[c] = i; mine = [q for q in ss if q.get("cam") == s.get("cam")]
+            x["moves"] = [m for m in (str(q.get("move") or "").strip().rstrip(".") for q in mine) if m]; x["scene_s"] = round(on_[s.get("cam")], 2)
+            x["maker"] = "paid" if not spare or a < WORST_PAID_S or n == worst(sc) else "free"
+        w = seen.get(c, (0.0, 1)); seen[c] = (w[0] + b - a, w[1] + (c in first and first[c] != i)); frames[c] = x.get("zoom", 1.0); out.append(x)
+    out.append({"i": len(out), "beat": out[-1]["beat"], "scene": out[-1]["scene"], "type": "kling", "src": "loop", "loop": True, "start": loop_at, "end": total, "picture": out[0]["picture"], "said": "", "frame": "wide", "body": False,
+                "sight": True, "buy": 0, "label": "", "role": out[-1]["role"], "cam": "loop", "felt": out[0]["felt"], "slow": round(max(1.0, (total - loop_at) / clip), 4)})
+    sc_ = []
+    for n in range(1, len(rs) + 1):
+        mine = [x for x in out[:-1] if x["beat"] == n - 1]
+        if mine: sc_.append({"start": mine[0]["start"], "end": mine[-1]["end"], "label": "", "role": mine[0]["role"]})
+    early = [x for x in out if x["src"] == "picture" and x["start"] < S("SHORT_OPEN_S", float) - 1e-6]
+    pl = {"format": fmt, "seconds": total, "shots": out, "scenes": sc_, "loop_at": loop_at, "top_s": TOP_S, "felt": {"worst": worst(sc), "gauge": sc.get("gauge") or {}, "rungs": [{k: r.get(k) for k in ("from", "to", "fx", "sound")} for r in rs]},
+            "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)}, "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0},
+            "verdict": "", "open": {"clips": len(early), "pictures": len(early), "target": AB.OPEN_TARGET, "all": len(first)}}
+    return dict(pl, sounds=sounds(out, pl, fmt, total, sc.get("place")))
+TOP_S = 2.8                       # the top line is gone by then (the ruling, section 2)
+
+# ------------------------------------------------------------------ what a picture and a clip are asked with (FELT_BRIEF point 2; looks._fit, looks.clip_words)
+FRAMES = {"own-eyes-down": "Seen through his own eyes, looking straight down his own body; his face is not in the picture.", "own-eyes-up": "Seen through his own eyes, looking straight up; his face is not in the picture.",
+          "own-hands": "Seen through his own eyes, his own two hands in front of us; his face is not in the picture.", "extreme-close": "Extreme close-up: this one part of him fills the whole frame.",
+          "medium": "The camera is close to him, from the waist or the knees up.", "tiny-in-wide": "Very wide: the man very small inside it."}
+CAUGHT = "One instant in mid-action, his whole body straining."
+LOOK_FRAME = "vertical 9:16 frame"
+
+def _behind(tail, own):
+    """The words other steps put behind a picture (clear light for frame 1, what a mend adds), as a felt order says them: its own picture is not said twice, and nothing sends his hands or his face out of the frame."""
+    from whatifs import looks as LK, shorts2 as SH
+    t = LK.plain(tail)
+    for a, b in ((SH.PICTURE_NOT_SHOWN.format(picture=own.rstrip(". ")), ""), (SH.PICTURE_NOT_SHOWN.format(picture=own), ""), (SH.PICTURE_NOT_CLEAN, "Every hand with five fingers, one natural face, no lettering."), (SH.PICTURE_SIMPLE, "Simple shapes, plain surfaces without lettering.")): t = t.replace(LK.plain(a), b)
+    return " ".join(t.split())
+
+def order(shot, first="", tail=""):
+    """(what a felt picture is asked with, [the words that had no room]): a correction first, then the force on his body as the writer saw it, what he wears, the rung's light - never cut - then the view, the instant, the
+    place and the look's words, which give way from the end; the upright frame and 'no lettering' always stay."""
+    from whatifs import looks as LK, samplekinds as SK
+    f = shot["felt"]; P = LK.plain; must = [P(first), LK._stop(P(shot.get("picture"))), f"The man of the reference sheet, the only person, the same face, hair and build, wearing {P(f['gear']).rstrip('.')}" + (f", now {P(f['worn']).rstrip('.')}" if P(f.get("worn")) else "") + ".",
+                                            "Light: " + LK._stop(P(f["light"]))]
+    kind, _c, more = LK.card()["looks"][LK.look()].partition(",")      # what kind of picture it is always stays; how the look is lit and drawn gives way first
+    rest = [_behind(tail, str(shot.get("picture") or "")), FRAMES.get(f.get("view"), ""), "Place: " + LK._stop(P(f.get("place"))) if P(f.get("place")) else "", CAUGHT, more.strip()[:1].upper() + more.strip()[1:]]
+    frame = f"{kind}, no lettering, {LOOK_FRAME}."; t = " ".join(x for x in must if x); lost = []; put = []
+    for x in rest:
+        room = SK.TEXT_MOST - len(" ".join([t, *put, frame])) - 1
+        if x and len(x) <= room: put.append(x)
+        elif x is rest[-1] and room > 60: put.append(LK._stop(LK._cut(x, room - 1)))      # the look's own words give way first: nobody misses them
+        elif x and x is not CAUGHT and x is not rest[-1]: lost.append(x)
+    t = " ".join([t, *put[:2], frame, *put[2:]]); return LK._cut(t, SK.TEXT_MOST), lost + ([t[SK.TEXT_MOST:]] if len(t) > SK.TEXT_MOST else [])
+
+def moved(shot):
+    """What a felt clip is asked with: the moves of its shots in their order, already begun, in one take; the camera is not told to hold still (the force may shake it)."""
+    from whatifs import looks as LK, samplekinds as SK
+    m = [LK.plain(x).rstrip(" .,;:-") for x in shot.get("moves") or []]; m = [x[:1].upper() + x[1:] if not i else x[:1].lower() + x[1:] for i, x in enumerate(m) if x]
+    return LK._cut(" ".join(x for x in (LK._stop("; then ".join(m)), "The movement has already begun in the first frame, strong and fast, and never stops. One unbroken take, the camera stays with him.", LK._stop(LK.plain(shot.get("picture"))), LK.CLIP_NEVER + ".") if x), SK.TEXT_MOST)
+
+EYE = ('You are shown ONE picture made for one moment of a short vertical video in which something is being done to a man\'s body. What it was asked to show: "{picture}". The force that acts on him: "{force}". The part of his body it takes: "{part}".\n'
+       'Answer as a viewer sees it on a phone, at a glance:\n'
+       '1. part - which part of a body is in the picture? At most 6 words; "none" when there is none.\n2. force - what acts on that body? At most 8 words; "none" when nothing does.\n'
+       '3. seen - is that force SEEN acting on that part of his body at this very instant? True only when its effect on the body itself is in plain sight.\n'
+       '4. posed - is he posed, calm, or only standing by, as a man who waits for his photograph?\n'
+       '5. clean - is it free of the faults a viewer notices at once: a deformed or extra face, hand, finger or limb; garbled text; a melted or doubled object?\n'
+       'When 3 or 5 is false or 4 is true, also say in one short line what the picture should show instead: the part of the body, the force on it, what the body does; positive words only, never the fault.\n'
+       'Return ONLY JSON: {{"part": "", "force": "", "seen": true|false, "posed": true|false, "clean": true|false, "why": "<one short line>", "show": "<one short line, or empty>"}}')
+
+def eye_asks(shot):
+    def q(x): return " ".join(str(x or "").split()).replace('"', "'")
+    return EYE.format(picture=q(shot.get("picture")), force=q(shot["felt"]["force"]), part=q(shot["felt"]["part"]))
+
+def eye_says(r, shot):
+    """The picture eye's answer on a felt picture as its loop reads it ({ok, shows, clean, why, show}); None = it cannot be read. CODE decides: a force not seen on his body, or a man posed or calm, is a fault."""
+    if not isinstance(r, dict) or not all(isinstance(r.get(k), bool) for k in ("seen", "posed", "clean")): return None
+    from whatifs.shorts2 import _show
+    part, force = (" ".join(str(r.get(k) or "").split())[:80] for k in ("part", "force")); shows = r["seen"] and not r["posed"] and part.lower() not in ("", "none"); f = shot["felt"]
+    why = " ".join(str(r.get("why") or "").split())[:160] or "no reason given"
+    return {"ok": shows and r["clean"], "shows": shows, "clean": r["clean"], "part": part, "force": force, "posed": r["posed"], "why": ("he is posed or calm: " if r["posed"] else "the force is not seen on his body: " if not shows else "") + why,
+            "show": _show(r.get("show")) or ("" if shows else f"His {f['part']} at the instant the force hits: {f['force']}"[:158])}
+
+ANEW = ('You write the picture for ONE moment of a short vertical video in which something is being done to a man\'s body. An image maker could not draw its first picture cleanly, after several tries. '
+        'Write a DIFFERENT picture of the same instant that is EASIER to draw: the same part of his body under the same force, seen from another side or a little further away, simple shapes, no text or signs. '
+        'Begin with the part of the body and what the force visibly does to it. He is never posed, never calm. Name only what to draw, in positive words, in one sentence of at most 30 words. '
+        'Return JSON only: {"picture": "<one sentence>"}')
+
+# ------------------------------------------------------------------ the screen: one caption line (shortab.ass) and one gauge run by code (FELT_BRIEF point 4)
+GAUGE_STEP = 0.2                  # seconds between two values on the gauge
+
+def gauge(pl):
+    """[(start, end, "AIR IN SUIT 84 %")] - the gauge from the second the top line leaves: inside a rung it runs from the rung's `from` to its `to` over the seconds the rung is on screen, so it is always
+    true for its picture; over the loop (the first picture again) the first rung's value."""
+    f = (pl or {}).get("felt") or {}; rs = f.get("rungs") or []; name = " ".join(str((f.get("gauge") or {}).get("name") or "").split()).upper(); unit = " ".join(str((f.get("gauge") or {}).get("unit") or "").split()); unit = unit.upper() if len(unit) > 2 else unit
+    if not name or not rs: return []
+    def num(v): return float(_num(v) or 0.0)
+    dec = 1 if any(num(r.get(k)) % 1 for r in rs for k in ("from", "to")) else 0; top = float(pl.get("top_s") or TOP_S); loop_at = float(pl["loop_at"]); out = []
+    for n, r in enumerate(rs):
+        mine = [s for s in pl["shots"] if s.get("beat") == n and s.get("src") != "loop"]
+        if not mine: continue
+        a, b, lo, hi = float(mine[0]["start"]), float(mine[-1]["end"]), num(r.get("from")), num(r.get("to")); t = a
+        while t < b - 0.01:
+            e = min(b, t + GAUGE_STEP); e = b if b - e < 0.05 else e; out.append((t, e, lo + (hi - lo) * min(1.0, (t - a) / max(0.1, b - a - GAUGE_STEP)))); t = e
+    out.append((loop_at, float(pl["seconds"]), num(rs[0].get("from")))); ev = []
+    for a, e, v in out:
+        a = max(a, top); tx = f"{name} {v:,.{dec}f}{unit if unit in ('%', 'x') else ' ' + unit if unit else ''}"
+        if e - a < 0.02: continue
+        if ev and ev[-1][2] == tx and abs(ev[-1][1] - a) < 0.02: ev[-1] = (ev[-1][0], e, tx)
+        else: ev.append((a, e, tx))
+    return ev
+
+# ------------------------------------------------------------------ the free effects (FELT_BRIEF point 5; shorts2._assemble): made by ffmpeg under the words, Rs 0
+WHITE_N = 3                       # white frames of a flash
+BLACK_S = 0.5                     # black at the start of its rung (at most a third of its first shot)
+
+def effect(s, pl, W, H):
+    """The filters one shot's picture gets for its rung's effect ('' = none). Nothing dark or white ever touches the first shot (frame 1 has its own light gate) or the loop (its last frame joins the first)."""
+    rs = ((pl or {}).get("felt") or {}).get("rungs") or []; n = int(s.get("beat") or 0)
+    if s.get("loop") or n >= len(rs): return ""
+    k = str(rs[n].get("fx") or "none").strip().lower(); mine = [x for x in pl["shots"] if x.get("beat") == n and x.get("src") != "loop"]; t0 = round(float(s["start"]) - float(mine[0]["start"]), 3); T = f"(t+{t0:g})"
+    if k == "shake": return (f"scale={2 * round(W * 0.54)}:{2 * round(H * 0.54)},crop={W}:{H}:x='(iw-ow)/2*(1+0.95*exp(-5*t)*sin(n*2.3))':y='(ih-oh)/2*(1+0.95*exp(-5*t)*sin(n*3.1+1))',setsar=1,")
+    if not s.get("i"): return ""
+    if k == "darken": return f"eq=brightness='-0.18*min(1,{T}/1.2)':eval=frame,"
+    if k == "tunnel": return f"vignette=angle='0.35+0.9*min(1,t/{max(0.3, 0.8 * (float(s['end']) - float(s['start']))):.2f})':eval=frame," if s["i"] == mine[-1]["i"] else ""      # the sight closes in the rung's last shot: a whole rung in the dark shows no cuts (MEASURED 23 Dec 2026)
+    if t0 > 0: return ""
+    if k == "flash": return f"drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='lt(n,{WHITE_N})',"
+    if k == "black": return f"drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='lt(t,{black_s(s)})',"
+    return ""
+
+def black_s(s): return round(min(BLACK_S, (float(s["end"]) - float(s["start"])) / 3), 2)
+
+def jumps(pl):
+    """The seconds where an effect itself ends with a jump of the picture (the last white frame, the end of a black start): no cut of the plan's (shortab.scenes_report)."""
+    out = []
+    for n, r in enumerate(((pl or {}).get("felt") or {}).get("rungs") or []):
+        k = str(r.get("fx") or "").strip().lower(); s = next((x for x in pl["shots"] if x.get("beat") == n and x.get("i")), None)
+        if n and s and k in ("flash", "black"): out.append(round(float(s["start"]) + (WHITE_N / 30.0 if k == "flash" else black_s(s)), 3))
+    return out
+
+# ------------------------------------------------------------------ the sound: one cue a rung, the voice under it, one hole before the worst rung (FELT_BRIEF point 5; shorts2.make)
+CUE_S, CUE_DB, WORST_DB = 0.8, 2.0, 8.0      # how long a cue is; how far its first moment stands over the speaking voice, and the worst rung's (NOT HEARD by any session: his ear decides)
+DUCK, DUCK_S = 0.45, 0.35         # the voice's gain while a cue strikes, and for how long
+KINDS = (("heart", r"heart|pulse|throb"), ("hiss", r"hiss|air|steam|wind|breath|gasp|whistl|sucking|valve|gas\b"), ("creak", r"creak|groan|grind|bend|stretch|strain|squeal|shriek|scrap"),
+         ("crack", r"crack|snap|rip|tear|break|pop|crunch|tick|kernel|clang|click"), ("roar", r"roar|rush|pour|rumbl|slid|water|corn|flood|surge|splash|bubbl"), ("boom", r"."))
+
+def cue_kind(said):
+    """Which of the house's cues a rung's own words ask for: the word said FIRST decides ('stone cracking under his feet' = crack); no word of ours = boom."""
+    t = str(said or "").lower(); hit = [(m.start(), i, k) for i, (k, rx) in enumerate(KINDS[:-1]) for m in [re.search(rx, t)] if m]; return min(hit)[2] if hit else "boom"
+
+def cue(kind, seed="", sr=48000):
+    """One cue made by code (mono, peak 1, a hard start, nothing downloaded): each has a part a phone's speaker plays (over 400 Hz)."""
+    import hashlib, numpy as np
+    from whatifs import sound as SD
+    rng = np.random.default_rng(int(hashlib.md5(f"{seed}|{kind}".encode()).hexdigest()[:8], 16)); m = int(CUE_S * sr); t = np.arange(m) / sr; nz = rng.standard_normal(m); low = SD._smooth(nz.astype(np.float32), max(2, sr // 1200)) * 4
+    if kind == "hiss": x = (nz - SD._smooth(nz.astype(np.float32), 6)) * np.exp(-t * 3.2)
+    elif kind == "roar": x = (low + 0.35 * nz) * np.exp(-t * 2.2) * (1 + 0.3 * np.sin(2 * np.pi * 11 * t))
+    elif kind == "crack": x = nz * (np.exp(-t * 60) + 0.7 * np.exp(-np.clip(t - 0.07, 0, None) * 70) * (t > 0.07) + 0.4 * np.exp(-np.clip(t - 0.19, 0, None) * 60) * (t > 0.19)) + 0.6 * np.sin(2 * np.pi * 520 * t) * np.exp(-t * 22)
+    elif kind == "creak": f = 210 + 90 * np.sin(2 * np.pi * 1.3 * t) + 25 * np.sin(2 * np.pi * 17 * t); x = (np.sign(np.sin(2 * np.pi * np.cumsum(f) / sr)) * 0.6 + 0.25 * nz) * np.exp(-t * 2.4)
+    elif kind == "heart": x = sum(np.sin(2 * np.pi * 95 * np.clip(t - a, 0, None)) * np.exp(-np.clip(t - a, 0, None) * 16) * (t >= a) * g + 0.3 * np.sin(2 * np.pi * 440 * np.clip(t - a, 0, None)) * np.exp(-np.clip(t - a, 0, None) * 40) * (t >= a) * g for a, g in ((0.0, 1.0), (0.24, 0.8)))
+    else: x = np.sin(2 * np.pi * (52 + 70 * np.exp(-t * 14)) * t) * np.exp(-t * 4) + 0.55 * np.sin(2 * np.pi * 430 * t) * np.exp(-t * 14) + 0.5 * nz * np.exp(-t * 45)
+    x = np.tanh(2.2 * x / (np.abs(x).max() + 1e-9)); x[-int(0.08 * sr):] *= np.linspace(1, 0, int(0.08 * sr)); return x / (np.abs(x).max() + 1e-9)
+
+def hole(pl):
+    """(start, end) of the held breath as the plan shows it (its one shot without words); None without one."""
+    for s in (pl or {}).get("shots") or []:
+        if s.get("felt") and not s.get("said") and s.get("src") != "loop": return float(s["start"]), float(s["end"])
+    return None
+
+def cues(pl):
+    """[{at, kind, worst}] - one cue where each rung after the first begins (the first rung opens the film with its own words and picture); the worst rung's at the end of the held breath."""
+    f = (pl or {}).get("felt") or {}; rs = f.get("rungs") or []; h = hole(pl); out = []
+    for n in range(1, len(rs)):
+        mine = [s for s in pl["shots"] if s.get("beat") == n and s.get("src") != "loop"]
+        if mine: at = float(mine[0]["start"]); w = n + 1 == f.get("worst"); out.append({"at": round(h[1], 3) if w and h and abs(h[0] - at) < 0.01 else at, "kind": cue_kind(rs[n].get("sound")), "worst": w})
+    return out
+
+def sounds(shots_, pl, fmt, total, subject=""):
+    """What the bed is told (shortab.music_bed) and where its level is not measured: the place's texture as every scenes Short has it; no rise and no hit of the house's - the cues are the hits."""
+    from whatifs import shortab as AB
+    s = AB.moments(shots_, fmt, total, subject); h = hole(pl); q = cues(pl)
+    return {"textures": s.get("textures") or [], "skip": [[round(c["at"] - 0.05, 2), round(c["at"] + CUE_S, 2)] for c in q] + ([[round(h[0] - 0.05, 2), round(h[1] + 0.02, 2)]] if h else []), **({"hole": [round(x, 3) for x in h]} if h else {})}
+
+def score(bed, voice, pl, wd):
+    """(bed, voice) as a felt Short mixes them: the bed silent in the held breath and carrying each rung's cue, the voice lower while a cue strikes. The two files as they are for any other Short."""
+    q = cues(pl)
+    if not q: return bed, voice
+    import os, numpy as np, soundfile as sf
+    from whatifs import shortab as AB
+    x, sr = sf.read(bed, dtype="float64"); x = x.mean(1) if x.ndim > 1 else x; v, vr = sf.read(voice, dtype="float64"); v = v.mean(1) if v.ndim > 1 else v
+    h = hole(pl); t = np.arange(len(x)) / sr; tv = np.arange(len(v)) / vr; loud = AB.BED_RMS * 10 ** (S("SHORT_BED_UNDER_DB", float) / 20.0)      # the voice's speaking level as the bed file counts it (shortab.mix)
+    if h: x *= np.interp(t, [h[0], h[0] + 0.05, h[1] - 0.005, h[1]], [1.0, 0.0, 0.0, 1.0])
+    g = np.ones(len(v))
+    for i, c in enumerate(q):
+        z = cue(c["kind"], f"{i}|{c['at']:g}", sr); k = int(0.25 * sr); z = z * loud * 10 ** ((WORST_DB if c["worst"] else CUE_DB) / 20.0) / (np.sqrt(np.mean(z[:k] ** 2)) + 1e-9); i0 = int(round(c["at"] * sr)); e = min(len(x), i0 + len(z)); x[i0:e] += z[:e - i0]
+        g *= np.interp(tv, [c["at"] - 0.03, c["at"], c["at"] + DUCK_S, c["at"] + DUCK_S + 0.12], [1.0, DUCK, DUCK, 1.0])
+    b2, v2 = os.path.join(wd, "bed_felt.wav"), os.path.join(wd, "voice_felt.wav"); sf.write(b2, np.stack([x, x], 1).astype(np.float32), sr, subtype="FLOAT"); sf.write(v2, (v * g).astype(np.float32), vr, subtype="FLOAT"); return b2, v2

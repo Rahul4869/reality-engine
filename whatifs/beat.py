@@ -230,7 +230,7 @@ def first_picture(pl, sc, s, img, words, ep, w, h, still, first, used):
             if f["luma"] < floor: f = SH._lift_first(img, floor, f, ep)
             good = f["ok"] and f["luma"] >= floor and f["contrast"] >= f["contrast_min"] + SEAT.FIRST_MARGIN
             if good:
-                with cost_mark(SH.PICTURE_MEND): e = SH._picture_eye(img, say, pic, ep)
+                with cost_mark(SH.PICTURE_MEND): e = SH._picture_eye(img, say, pic, ep, **SH._felt_shot(s))
                 good = isinstance(e, dict) and e["ok"]
             r2 = look(img, premise, ep) if good and r is not None else None
             good = good and (r is None or r2 is not None) and worth(r2, f) > worth(r, first)
