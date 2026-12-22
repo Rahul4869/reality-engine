@@ -214,8 +214,18 @@ LIVED = "a: 612 s real; /tmp/livesim_a_x\n{\"pipeline/tick\": 240}\nunknown road
 BREAK = "2027-01-04 03:41 3 job pipeline.yml tick ended red | whatifs/ladder.py:12 read: KeyError: 'views' | 88.log\n"
 
 
-def test_of_a_life_that_ran_only_its_breaks_are_read(tmp_path):
-    out = CU.simulate(_tool(tmp_path, f"print({LIVED + BREAK!r}, end='')\n")); assert out["ran"] and out["ok"] and out["text"] == BREAK.strip(), out
+NEWER = "2027-01-04 03:41 | 3 times, last 2027-01-09 | job | pipeline.yml tick ended red | whatifs/ladder.py:12 read: KeyError: 'views' | 88.log\n"      # the same at 11e31979, an hour later
+
+
+@pytest.mark.parametrize("said", [BREAK, NEWER, "life a, day 9: a break in words nobody has printed yet\n"])
+@pytest.mark.parametrize("roads", ["{\n \"GET some.host/v1\": 2\n}", "{}"])
+def test_of_a_life_that_ran_only_its_breaks_are_read_in_whatever_words(tmp_path, said, roads):
+    """A break the doctor does not recognise must never read as a clean life: all that follows the tool's own summary is its breaks."""
+    out = CU.simulate(_tool(tmp_path, f"print({LIVED.split('{', 2)[0] + 'unknown roads: ' + roads + chr(10) + said!r}, end='')\n")); assert out["ran"] and out["ok"] and out["text"] == said.strip(), out
+
+
+def test_a_summary_the_doctor_cannot_read_is_handed_on_whole(tmp_path):
+    out = CU.simulate(_tool(tmp_path, "print('unknown roads: none today')\nprint('something broke')\n")); assert "something broke" in out["text"], out
 
 
 def test_a_life_without_a_break_asks_nobody_and_costs_nothing(tmp_path, month, look):
