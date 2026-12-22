@@ -100,3 +100,11 @@ def test_a_follow_up_cut_off_after_it_was_made_closes_its_order(monkeypatch):
     t = core.iso(NOW); core.store().append("Specials", [{"ts": t, "id": "BRK2099", "kind": "short", "status": "MADE", "made": t, "checks": "pass", "file": "drive:f1", "follow_of": "SHH", "script": "You wake up."}])
     core.store().append("Breakout_Queue", [{"ts": core.iso(NOW - dt.timedelta(hours=9)), "video_key": "SHH", "status": "ORDERED", "plan": "1 follow-up Short", "left": 1}]); monkeypatch.setattr(SH, "_route", lambda r, *a: r)
     assert SH.hand_again(now=NOW + CUT) == ["BRK2099"]; q = core.store().rows("Breakout_Queue")[0]; assert (q["status"], q["done"]) == ("DONE", "BRK2099") and SH.order_due(NOW + dt.timedelta(hours=30)) is None, q
+
+
+def test_a_short_cut_off_while_making_owes_its_place(monkeypatch, setting):
+    """Proved, nothing changed: the word MAKING stays on its row, its place is owed from the start and it is a failed try once its job's hour is over."""
+    row = _cut_off(monkeypatch, setting, "SH209912160500", SH, "make")
+    assert row["status"] == SH.MAKING and not SH._made(row) and SH._failed(dict(row)) is SH._cut(row)
+    assert (MU.short_lost("2026-12"), MU.short_made("2026-12")) == (1, 0) and not SH._cut(row, NOW + dt.timedelta(minutes=59)) and SH._cut(row, NOW + CUT)
+    assert SH.hand_again(now=NOW + CUT) == [] and _row("SH209912160500")["status"] == SH.MAKING
