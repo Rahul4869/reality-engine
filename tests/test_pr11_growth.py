@@ -96,14 +96,14 @@ def test_t0d_the_tick_calls_the_ask_in_both_branches_and_an_empty_cell_asks_nobo
 
 
 # ------------------------------------------------------------------ T1: a growth extra never takes the money of the Shorts the month still pays
-MID_MONTH = dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc)      # THE CALENDAR (22 Dec 2026): a day of their own - in a month's last five days no long video's money is kept (governor.long_kept), and nothing is tight
+MID_MONTH = dt.datetime(2026, 12, 16, 12, 0, tzinfo=dt.timezone.utc)      # THE CALENDAR (22 Dec 2026), for the one test that needs a day: on a month's LAST day no long video's money is kept and the reserve's share is one day's, so an extra Rs 20 over the free room no longer leaves the Shorts paid
 def _tight(setting):
     from whatifs import governor as G
     for k, v in (("BUDGET_CEILING_INR", "5800"), ("BUDGET_FLOOR_INR", "5800"), ("SPLIT_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "40"),
                  ("GROWTH_ALLOWANCE_INR", "5000")): setting(k, v)
     n = G.split()["more"]; setting("SHORTS_PER_MONTH", str(n))                                                    # the tools join part B (the desk's ruling: the count is never reduced): the month planned at the Shorts its money pays
     sp = G.split(); assert sp["fit"] == sp["plan"] == n and 0 <= sp["free_inr"] < sp["short_inr"], sp            # every planned Short paid: under one Short is free
-    left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
+    left = G.long_kept()                                                                                          # what the money door itself keeps (governor._production_kept) - never the Saturdays left: since P1 the two differ on most days
     return G, sp, left
 
 @time_machine.travel(MID_MONTH, tick=False)
@@ -116,7 +116,6 @@ def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
     setting("SHORTS_GUARD_ON", "TRUE"); ok, why = G.extras_allowed(est)
     assert ok is False and why.endswith(f"and {sp['fit']} Short(s))") and "paused to protect production" in why, why
 
-@time_machine.travel(MID_MONTH, tick=False)
 def test_t1b_an_extra_the_money_pays_beside_the_shorts_runs_with_the_guard_on_or_off(setting):
     G, _sp, _left = _tight(setting); setting("SHORTS_PER_MONTH", "4")
     for on in ("FALSE", "TRUE"): setting("SHORTS_GUARD_ON", on); assert G.extras_allowed(1) == (True, "ok"), on
