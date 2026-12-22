@@ -1,0 +1,28 @@
+{
+ "card_id": "form2-ten-1",
+ "step": "r1s1",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "T1.f0",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. One place in one light, the same in every picture: an empty small-town street, seen from just above its rooftops, in clear daylight. Yellowstone: a huge flat-topped grey ash column, already climbing, filling half the sky above the far rooftops. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject"
+  },
+  {
+   "key": "T1.f1",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. One place in one light, the same in every picture: an empty small-town street, seen from just above its rooftops, in clear daylight. The reference picture is that same place a little earlier: keep its place, its main thing, its colours and its light, and show what is new now. Yellowstone: a huge flat-topped grey ash column, already climbing, filling half the sky above the far rooftops, seen closer and from another side",
+   "refs": [
+    "T1.f0"
+   ]
+  },
+  {
+   "key": "T1.f2",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. One place in one light, the same in every picture: an empty small-town street, seen from just above its rooftops, in clear daylight. The reference picture is that same place a little earlier: keep its place, its main thing, its colours and its light, and show what is new now. Yellowstone: from high above the same land, one bright ring crossing it toward the street",
+   "refs": [
+    "T1.f0"
+   ]
+  }
+ ]
+}

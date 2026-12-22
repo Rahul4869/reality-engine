@@ -1,0 +1,17 @@
+{
+ "card_id": "form2-first-1",
+ "step": "stills",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "T1.first",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. One place in one light, the same in every picture: an empty small-town street, seen from just above its rooftops, in clear daylight. Yellowstone: a huge flat-topped grey ash column, already climbing, filling half the sky above the far rooftops. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject"
+  },
+  {
+   "key": "T3.first",
+   "kind": "pic_google",
+   "text": "Realistic 3D render in a modern game-engine style, physically based lighting from the scene's own light sources, bright and clear, rich true colours, crisp detailed textures, soft natural shadows, clean computer-generated finish, the main subject large and sharp in the frame, real-world surfaces with fine detail and no lettering, vertical 9:16 frame. No people anywhere. One place in one light, the same in every picture: the whole of Florida and the blue sea around it, seen from orbit, in clear daylight. Florida: the green peninsula large in the middle, the sea already closing over its southern third, pale drowned land showing through the shallow water. clear bright light on the subject, the subject readable at a glance, no heavy shadow over the subject"
+  }
+ ]
+}

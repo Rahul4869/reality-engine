@@ -1,29 +1,11 @@
 """FORM E "THE COUNTED EVENT" (22 Dec 2026, DUET/REPORT_FORM2.md), task 1: the second kind of Short is DATA with cells of its own, ships at 0, and its writer is told in plain
 words everything its checks ask. Each rule is proven both ways. T1 is the design's own first topic, written out as the writer hands it in."""
-import copy, json
+import copy, json, os
 import pytest
 from whatifs import core, formats as FMT, looks as LK, shortab as AB, shorts2 as SH
 from whatifs.org import shortseat as SEAT
 
-T1 = {"title": "What If Yellowstone Erupted 300 Miles From You?", "subject": "Yellowstone",
-      "place": "an empty street 300 miles away, seen over its rooftops, in clear daylight",
-      "beats": [
-          {"role": "event", "line": "If Yellowstone erupts 300 miles from you, you watch it for 23 minutes before you hear it.",
-           "picture": "a flat-topped grey ash column over the far rooftops", "move": "the grey column climbs and spreads at its top", "count": "SOUND ARRIVES IN 23:28"},
-          {"role": "arrival", "line": "The sound has set off at 767 miles an hour, one slow ring over the land.",
-           "picture": "from high above the same land, one bright ring crossing it toward the street", "move": "the ring keeps widening over the land", "count": "SOUND ARRIVES IN 22:50", "label": "767 MPH"},
-          {"role": "arrival", "line": "But the ground gets here first: the street shakes under you while the sky is still silent.",
-           "picture": "the same street, dust jumping off the road", "move": "dust jumps from the shaking road", "count": "SOUND ARRIVES IN 22:08", "label": "THE GROUND SHAKES FIRST", "surprise": 1},
-          {"role": "arrival", "line": "Above the rooftops the top of the column spreads until it covers half the sky.",
-           "picture": "the same street, the flat cloud over half the sky", "move": "the cloud keeps spreading across the sky", "count": "SOUND ARRIVES IN 12:00", "label": "HALF THE SKY"},
-          {"role": "arrival", "line": "Then the sound lands, one single bang, and every window on the street breaks at once.",
-           "picture": "the same street, glass bursting out of the windows", "move": "glass flies out of the windows", "count": "SOUND ARRIVES IN 0:20", "count_to": "SOUND ARRIVES IN 0:00"},
-          {"role": "arrival", "line": "What comes next is slower: the ash, and behind it the sun goes brown.",
-           "picture": "the same street, a brown sun behind the ash cloud", "move": "the ash cloud slides over the sun", "count": "ASH ARRIVES IN 6 H", "label": "THE SUN GOES BROWN"},
-          {"role": "arrival", "line": "Ash is not soft: it is ground glass, and a hand of it breaks a roof.",
-           "picture": "the same street, a roof sagging under grey ash", "move": "the loaded roof sinks and gives way", "count": "ASH ARRIVES IN 2 H", "label": "A ROOF COMES DOWN", "surprise": 2},
-          {"role": "ending", "line": "By noon your street is grey and dark as evening, and you are still 300 miles away.",
-           "picture": "the same street under grey ash, dark as dusk", "move": "grey ash keeps falling on the street", "count": "ASH ARRIVES IN 1 H", "count_to": "ASH ARRIVES IN 0 H"}]}
+T1 = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "form2_topics.json"), encoding="utf-8"))["T1"]      # one copy: the sample cards and the frame sheet (tools/form2_samples.py) are made from it too
 
 
 def t1(**beat):

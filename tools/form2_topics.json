@@ -1,0 +1,103 @@
+{
+ "about": "FORM E: the design's three topics (DUET/REPORT_FORM2.md). T1 is a whole script; T3 and T2 are their first scene. The facts are INFERRED: nobody checked them at a source.",
+ "T1": {
+  "title": "What If Yellowstone Erupted 300 Miles From You?",
+  "subject": "Yellowstone",
+  "place": "an empty small-town street, seen from just above its rooftops, in clear daylight",
+  "beats": [
+   {
+    "role": "event",
+    "line": "If Yellowstone erupts 300 miles from you, you watch it for 23 minutes before you hear it.",
+    "picture": "a huge flat-topped grey ash column, already climbing, filling half the sky above the far rooftops",
+    "move": "the grey column climbs and spreads at its top",
+    "count": "SOUND ARRIVES IN 23:28"
+   },
+   {
+    "role": "arrival",
+    "line": "The sound has set off at 767 miles an hour, one slow ring over the land.",
+    "picture": "from high above the same land, one bright ring crossing it toward the street",
+    "move": "the ring keeps widening over the land",
+    "count": "SOUND ARRIVES IN 22:50",
+    "label": "767 MPH"
+   },
+   {
+    "role": "arrival",
+    "line": "But the ground gets here first: the street shakes under you while the sky is still silent.",
+    "picture": "the same street, dust jumping off the road",
+    "move": "dust jumps from the shaking road",
+    "count": "SOUND ARRIVES IN 22:08",
+    "label": "THE GROUND SHAKES FIRST",
+    "surprise": 1
+   },
+   {
+    "role": "arrival",
+    "line": "Above the rooftops the top of the column spreads until it covers half the sky.",
+    "picture": "the same street, the flat cloud over half the sky",
+    "move": "the cloud keeps spreading across the sky",
+    "count": "SOUND ARRIVES IN 12:00",
+    "label": "HALF THE SKY"
+   },
+   {
+    "role": "arrival",
+    "line": "Then the sound lands, one single bang, and every window on the street breaks at once.",
+    "picture": "the same street, glass bursting out of the windows",
+    "move": "glass flies out of the windows",
+    "count": "SOUND ARRIVES IN 0:20",
+    "count_to": "SOUND ARRIVES IN 0:00"
+   },
+   {
+    "role": "arrival",
+    "line": "What comes next is slower: the ash, and behind it the sun goes brown.",
+    "picture": "the same street, a brown sun behind the ash cloud",
+    "move": "the ash cloud slides over the sun",
+    "count": "ASH ARRIVES IN 6 H",
+    "label": "THE SUN GOES BROWN"
+   },
+   {
+    "role": "arrival",
+    "line": "Ash is not soft: it is ground glass, and a hand of it breaks a roof.",
+    "picture": "the same street, a roof sagging under grey ash",
+    "move": "the loaded roof sinks and gives way",
+    "count": "ASH ARRIVES IN 2 H",
+    "label": "A ROOF COMES DOWN",
+    "surprise": 2
+   },
+   {
+    "role": "ending",
+    "line": "By noon your street is grey and dark as evening, and you are still 300 miles away.",
+    "picture": "the same street under grey ash, dark as dusk",
+    "move": "grey ash keeps falling on the street",
+    "count": "ASH ARRIVES IN 1 H",
+    "count_to": "ASH ARRIVES IN 0 H"
+   }
+  ]
+ },
+ "T3": {
+  "title": "What If All the Ice on Earth Melted?",
+  "subject": "Florida",
+  "place": "the whole of Florida and the blue sea around it, seen from orbit, in clear daylight",
+  "beats": [
+   {
+    "role": "event",
+    "line": "If all the ice on Earth melted, Florida would not flood: it would be gone.",
+    "picture": "the green peninsula large in the middle, the sea already closing over its southern third, pale drowned land showing through the shallow water",
+    "move": "the sea keeps closing over the green land from the south",
+    "count": "SEA LEVEL +0 M"
+   }
+  ]
+ },
+ "T2": {
+  "title": "What If the Solar Storm of 1859 Hit Tonight?",
+  "subject": "The solar storm",
+  "place": "open space between the Sun and the Earth, lit by the Sun",
+  "beats": [
+   {
+    "role": "event",
+    "line": "If the solar storm of 1859 hit tonight, you would have about 17 hours, and then the sky over Cuba turns red.",
+    "picture": "the glowing edge of the Sun fills the left half, throwing one huge bright arc of fire toward a small blue Earth on the right",
+    "move": "the bright arc races away from the Sun toward the Earth",
+    "count": "17:36:00 TO IMPACT"
+   }
+  ]
+ }
+}

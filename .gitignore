@@ -18,6 +18,7 @@ last_error.txt
 *.mp4
 # ... but the film judge's banked clips (JOB 35 P5: each is checked against whatifs/data/judge_bases/SHA256SUMS)
 !whatifs/data/judge_bases/*.mp4
+!whatifs/data/judge_bases_E/*.mp4
 *.srt
 *.ass
 
