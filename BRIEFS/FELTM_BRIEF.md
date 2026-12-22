@@ -1,0 +1,36 @@
+# FELTM_BRIEF (23 Dec 2026): the pipeline makes a felt film by itself
+WHY: the owner felt nothing in our automatic Short; he felt the first ten seconds of a scene made by hand; the whole 46 s made by hand was only "better". His channel starts again only when THE PIPELINE ALONE has made a film he feels. All engineering closes on 3 January, everything here is joined by 31 December.
+THE RULING IS `FELT_MACHINE.md` (it overrides every older paper on this form). Then `felt_code/RECIPE.md` (what worked by hand), `felt_code/ten.py`, `film.py`, `table.py` (the hand's own code: to learn from, never copied whole). Rules of work: `00_ONLINE_RULES.md`.
+
+Three builders work at the same time. Each touches ONLY its own files. A function of another part that is not there yet is called through the interface below and tested with a stand-in.
+
+## PART K - branch desk/feltk-23dec, cut from origin/desk/felt2-23dec
+Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D only), shorts2.py (make and its helpers), costguard.py, core.py (cells), tests/test_feltk_*.py.
+1. THE LIBRARY: the nine kinds of ruling 3.6, each with view, order words for picture / edit / move, frames, speed, cut rule, zoom, shake and blur numbers, sound cue, tries, proven. Refused words of the recipe refused in every order.
+2. ONE ORDEAL: the writer's order asks for one affliction on one body whose marks stay and grow, 8 shots, about 30 s, an opener among the kinds; misses() names a second affliction, an unknown kind, a refused word, a peak that is not in the last 12%.
+3. LENGTH: in this form length_s is recorded, not held (cell FELT_LENGTH_HOLDS FALSE). filmjudge.GATES is NOT edited; the three proof version() values stay what they are, printed before and after.
+4. MAKE: pictures and clips asked in one order a film through the interfaces; every take sifted; the chosen one used; the owner's old way (paid makers) is the fall-back a clip. Money: FELT_FILM_USD 3.6 asked before a machine is; the rupee side through costguard as every Short.
+5. THE BREATH TRACK: bought once a film from the voice seller as its own short take (cell FELT_BREATH_ON FALSE), laid by code, rising with the marks; the silence before the hit of felt.breathe stays.
+6. THE LOCK: publicdoor.felt_lock (branch desk/cuts-22dec, not in your base) must later ask the form too. Write felt.is_the_form(fmt) for it and a test; do not touch publicdoor.py.
+7. THE PROOF WORKFLOW felt_machine_proof.yml: started by hand only; makes ONE film of a given topic, uploads it privately as the trial Short does, prints the takes' table, never publishes. Lake ice rewritten to one ordeal is its first topic.
+8. FACTS: this form makes no film without whatifs/shortfacts.py (branch desk/lessons-22dec). Take that one file and its tests in, by cherry-pick or by hand, and say so.
+
+## PART M - branch desk/feltm-23dec, cut from origin/duet/job58-freemotion
+Files: whatifs/cloud_pictures.py (new), cloud_motion.py, freemotion.py, .github/workflows/free_motion.yml, tests/test_feltm_*.py.
+1. PICTURES on the free machine: scenes (Ming-Image-0.2-Design, 1152x2048) and edits of the same man (Qwen-Image-Edit-2511, 25 steps, 928x1664, one reference crop), all scenes of a film in one start, all edits in one start. Model, commit and licence written beside each. Weights in the volume the clip maker already uses.
+2. CLIPS: tries by seed; goes-on-from-the-last-frames and first-to-last-picture as in felt_code/ten.py (`condition_frame_indexes_vision`); a chained clip waits, inside the same start, for its parent's pick by takepick.code; up to 4 remakes in the same start.
+3. EVERY START ENDS ITSELF: its own time-out made of the money left, as cloud_motion.py does now; the month's stop USD 25 is asked before a machine; the credit gone, no machine free in 5 minutes, or no proof on file = [] at once, never a wait, never a card a day.
+4. Keep the video model's own safety checker ON; if it refuses one of our plain orders, say which.
+5. A dry run mode with fake machines for all tests. NOTHING IS RUN ON MODAL by you: no token, no workflow start.
+
+## PART P - branch desk/feltp-23dec (built beside the labelled takes, not online)
+Files: whatifs/takepick.py, tests/test_takepick_*.py. Pure numpy and OpenCV at import: it also runs inside the clip machine, without the pipeline.
+
+## THE INTERFACES (fixed; change nothing without writing it at the top of your report)
+- takepick.code(path, kind, ref=None) -> {"ok": bool, "why": [fault, ...], "second": (from_s, to_s), "m": {measures}}; kind = a row of kinds.json as a dict; ref = path of the man's reference crop or None.
+- takepick.choose(paths, kind, ref=None, look=None) -> {"i": index or None, "why": str, "each": [code results]}; look = a callable or None; it is asked only when takepick.look_proven() is true; without it the first path that is ok, lowest seed first; None = no take is ok.
+- freemotion.pictures(jobs, episode) -> {key: [paths]}; job = {"key", "make": "scene"|"edit", "words", "refs": [paths], "seeds": n, "w", "h"}; {} = the free road is shut, buy as before.
+- freemotion.clips(jobs, episode) -> {key: [paths]}; job = {"key", "first": path | None, "last": path | None, "after": key | None, "words", "kind": dict, "tries": n, "secs", "w", "h", "seed"}; {} as above.
+
+## LIMITS, ALL PARTS
+Rs 0: no paid call, no Modal, no workflow started, no pull request, no push to any branch but your own. Every cell ships OFF; off = every prompt, call and cost line of the other forms byte for byte the same (a test). Tests red first. No score of "engaging" or "felt" by an AI anywhere. The repository is public: no name, e-mail, id or folder of the owner in a commit. Report DUET/REPORT_FELTK.md or REPORT_FELTM.md, at most 7,000 bytes, the worst first; push early and often.
