@@ -1760,6 +1760,7 @@ def _bible_bad():
     return [str(x) for x in SHOW.bible_issues(store().rows("Characters"))]
 
 def _answer(row, choice):
+    from whatifs import longdoor as LD
     parts = str(choice).split()
     if len(parts) >= 2 and " ".join(parts[:2]).upper() == "FLOOR DROP":                   # the join (FACE2 T4): Drop it on a held film's card - the floor's own handler
         from whatifs.org import floor as FL
@@ -1785,7 +1786,7 @@ def _answer(row, choice):
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith("silence|"):      # v12 B-OWNER (PART F, CF-5 (a)): his Approve on the
         ok, why = clear_to_post(parts[1], his=True)                                                                                # "not approved by your silence" row asks the checks again (K11b: his Approve is his word over the stranger's eye)
         if not ok: _silence_no(parts[1], why); return f"Not approved: {why}. Needs you says why."
-        return approve(parts[1], his=True)
+        return LD.approved(parts[1])
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith(f"decided|{parts[1]}|down|"):      # U1 J 239: his Approve after his
         title = next((str(r.get("title") or parts[1]) for r in store().rows("Episodes") if r.get("episode_id") == parts[1]), parts[1])     # own take-down: the review card's Approve,
         lock = _channel_lock()                                                                                                            # after the channel's two locks (RUL-U1g 4); the
@@ -1795,7 +1796,7 @@ def _answer(row, choice):
         raised = False
         from whatifs import publicdoor as DOOR                        # JOB 34 Z6: the hold this row answers is his own take-down's, and this tap is the way back that take-down offered him -
         try:                                                          # the one door does not refuse him his own hold while it runs (every other question of the door is asked as ever)
-            with DOOR.his_back(parts[1]): ans = str(approve(parts[1], his=True))
+            with DOOR.his_back(parts[1]): ans = str(LD.approved(parts[1]))
         except Exception as x: raised = True; ans = f"{type(x).__name__}: {scrub(x)[:120]}"; log(f"his Approve after a take-down raised: {ans}", "WARN", parts[1])      # CR-U1FIX_2 (3): logged - approve may have reached YouTube before it raised
         if ans.startswith("approved"): return ans
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # not put back: the row stays open, as _ran re-opens a card
@@ -1814,9 +1815,8 @@ def _answer(row, choice):
             title = next((str(r.get("title") or parts[1]) for r in store().rows("Episodes") if r.get("episode_id") == parts[1]), parts[1])
             if (row or {}).get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})
             return f"{title} was NOT approved: {shut}. Nothing was sent to YouTube. Your Approve stays open: tap it again once that is lifted."
-        from whatifs import longdoor as LD
         if LD.of(parts[1]): return LD.tapped(row, parts[1], parts[0].upper())      # a flat film: his Approve is its pass, his Don't publish its verdict
-        return approve(parts[1], his=True) if parts[0].upper() == "APPROVE" else hold_review(parts[1])
+        return approve(parts[1]) if parts[0].upper() == "APPROVE" else hold_review(parts[1])
     if len(parts) >= 2 and parts[0].upper() == "UNPOST": return unpost(parts[1])      # v12 B-OWNER (PART 7): "Take it down" on a decided_post row
     if parts and parts[0].upper() == "DISCUSS" and str((row or {}).get("dedupe_key") or "").startswith("review|"):      # U1 fix 236 (J19-2): his talk is recorded (notify.answer
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})       # logs it) and the review card stays OPEN, as _ran re-opens one

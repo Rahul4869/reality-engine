@@ -176,20 +176,21 @@ def test_the_first_flat_film_needs_no_promoted_short_the_second_does(setting):
 
 
 def test_only_his_own_tap_reaches_that_pass():
-    """The door writes his pass itself, asked by longdoor.yes alone; that is asked by contract.approve alone, and only with his=True - which only his taps say."""
-    import ast, os
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); seen = {"his_pass": set(), "yes": set(), "his=True": set()}
+    """The door writes his pass itself, asked by longdoor.yes alone; that is asked by contract.approve alone, and only with his=True - said in longdoor.approved
+    alone, which only his taps (and his kept one, salvo.pair) call. Any other road to approve() leaves a flat film private."""
+    import ast
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); seen = {"his_pass": set(), "yes": set(), "approved": set(), "his=True": set()}
     for dp, _d, fs in os.walk(os.path.join(root, "whatifs")):
         for f in fs:
             if not f.endswith(".py"): continue
             rel = os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/"); tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
             for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
                 for n in [n for n in ast.walk(fn) if isinstance(n, ast.Call)]:
-                    name = getattr(n.func, "attr", getattr(n.func, "id", ""))
-                    if name == "his_pass" or (name == "yes" and "LD" in ast.dump(n.func)): seen[name].add(f"{rel}:{fn.name}")
+                    name = getattr(n.func, "attr", getattr(n.func, "id", "")); mine = rel == "whatifs/longdoor.py" or "'LD'" in ast.dump(n.func)
+                    if name == "his_pass" or (name in ("yes", "approved") and mine): seen[name].add(f"{rel}:{fn.name}")
                     if name == "approve" and any(k.arg == "his" for k in n.keywords): seen["his=True"].add(f"{rel}:{fn.name}")
-    assert seen == {"his_pass": {"whatifs/longdoor.py:yes"}, "yes": {"whatifs/contract.py:approve"},
-                    "his=True": {"whatifs/longdoor.py:tapped", "whatifs/contract.py:_answer", "whatifs/org/salvo.py:pair"}}, seen
+    assert seen == {"his_pass": {"whatifs/longdoor.py:yes"}, "yes": {"whatifs/contract.py:approve"}, "his=True": {"whatifs/longdoor.py:approved"},
+                    "approved": {"whatifs/longdoor.py:tapped", "whatifs/contract.py:_answer", "whatifs/org/salvo.py:pair"}}, seen
 
 
 def test_the_door_itself_refuses_that_pass_for_anything_else(setting):

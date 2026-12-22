@@ -104,6 +104,11 @@ def yes(ep):
     from whatifs import publicdoor as DOOR
     return DOOR.his_pass(ep)
 
+def approved(ep):
+    """HIS OWN tap (or his kept one) on a film, handed on: a flat film's is said to be his - only then is it a pass (yes); any other film's goes as before."""
+    from whatifs import contract as CON
+    return CON.approve(ep, his=True) if of(ep) else CON.approve(ep)
+
 def no(ep, why=""):
     """His Don't publish, kept as the film's verdict - with his reason once he taps one: the first real examples of a rejected long film."""
     from whatifs import publicdoor as DOOR
@@ -123,7 +128,7 @@ def tapped(row, ep, say):
         NT.send("short_why", "Not published: this long video stays private. If you like, one tap says why - the writers learn from it.", [(l, f"SHORT WHY {ep} {k}") for l, k, _w in TO.WHY],
                 tier="week", episode=ep, expires_h=S("DESK_ASK_KEEP_H", float), dedupe_key=f"short_why|{ep}")
         return out
-    try: ans = str(CON.approve(ep, his=True))
+    try: ans = str(approved(ep))
     except Exception as x: ans = f"not approved yet: {type(x).__name__}: {scrub(x)[:120]}"
     if not ans.startswith("approved") and (row or {}).get("id"):
         store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""}); ans += ". Your Approve stays open: tap it again later."
