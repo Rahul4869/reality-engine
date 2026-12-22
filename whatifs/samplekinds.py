@@ -135,9 +135,10 @@ def _refused(kind, text, start, refs, voice, seed=None):
 
 
 def _purse(r):
-    """TOOLS 3: fal refused the ACCOUNT, not the job: named, so the sellers' door tells him and the next Short waits before its script is paid."""
-    from whatifs.steward import account_fault
-    return {"money": ": its balance is too low", "key": ": it no longer takes the key"}.get(account_fault("%d %s" % (r.status_code, r.text)), "")
+    """TOOLS 3: fal refused the ACCOUNT, not the job: named (never in the seller's own words), so the sellers' door tells him and the next Short waits before its script."""
+    if r.status_code not in (401, 402, 403): return ""
+    t = str(getattr(r, "text", "") or "").lower()
+    return ": its balance is too low" if r.status_code == 402 or any(w in t for w in ("balance", "credit", "payment required", "top up")) else ": it no longer takes the key"
 
 def _fal(model, args, http):
     """ONE fal job: submit, status, result (media.py:9-48 without steward or retries of the submit). -> (state, reply, why).
