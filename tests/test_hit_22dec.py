@@ -1,9 +1,15 @@
 """The hit path (the desk's ruling C5 of 22 Dec 2026, live on the day of the first public Short): 20,000 public views order the follow-up by themselves,
 the follow-up's subject is a judged premise of the bench, one hit has one owner, and no share of a Short form can stop all Shorts."""
 import datetime as dt, json
-import pytest
+import pytest, time_machine
 from tests.test_v12_ladder import NOW, _monitored, _quiet, _short
 from whatifs import core, breakout as BRK, ladder as LAD, notify as NT, publish as PUB, push as PU, shorts2 as SH
+
+@pytest.fixture(autouse=True)
+def _their_own_day():
+    """THE CALENDAR (22 Dec 2026): every test here asks for NOW, a day in December - but the push's own money is read for the month of the clock on the
+    wall (governor.extras_allowed -> push.winner_part) and PUSH_MONEY holds December and January only: from 1 February 2027 four of these were red."""
+    with time_machine.travel(NOW): yield
 
 def H(h): return NOW + dt.timedelta(hours=h)
 def queue(): return core.store().rows("Breakout_Queue")
