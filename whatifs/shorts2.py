@@ -2944,11 +2944,15 @@ def _film_pace(path, script, fmt, ep):
         lo, hi = FJ.GATES[k]; return f"at least {lo:g}" if hi is None else f"at most {hi:g}" if lo is None else f"{lo:g} to {hi:g}"
     def num(x): return ", ".join(num(y) for y in x) if isinstance(x, (list, tuple)) else "not read" if x is None else f"{x:g}"
     try:
-        m = FJ.measures(path, script); bad = FJ.code_gates(m); out = []
+        m = FJ.measures(path, script); bad = FJ.held_gates(m); out = []
+        try: still = FJ.still_time(path)
+        except Exception as e: still = None; log(f"Short {ep}: how long it stands still was not read ({scrub(e)[:100]})", "WARN", ep)
+        _STEPS_SEEN.setdefault(str(ep), {})["film"] = {**{k: m.get(k) for k in FJ.RECORD_ONLY}, "still_pct": still}      # list 2, row 1 (23 Dec 2026): the pace stands on its row and holds nothing
         if "frame0_light" in bad:
             r = SEAT.light_of(path)
             out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {FJ.GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))
         says = ["its ending could not be read for a fade" if k == "fade" and m.get(k) is None else FILM_PACE_SAYS[k].format(num(m.get(k))) + (f" ({rng(k)})" if k in FJ.GATES else "") for k in bad if k != "frame0_light"]
+        if FJ.still_miss(still): says.append(f"{still:.0f}% of it stands still (at most {S('FILM_STILL_MAX', float):g})")      # the one floor: cut again once (remake.cut), then held
         return out + ([("film_pace", "; ".join(says))] if says else [])
     except Exception as e:
         log(f"Short {ep}: its finished file could not be measured before its looks ({scrub(e)[:100]}) - they go on; the film judge measures it again", "WARN", ep); return []
