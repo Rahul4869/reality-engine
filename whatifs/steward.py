@@ -111,7 +111,7 @@ def fal_ready(now=None):
     if state == "hidden":
         import os, tempfile
         from whatifs import sellers as SL
-        try: SL.buy("pic_plain", "A plain grey stone on a white table.", "FAL_ASK", os.path.join(tempfile.mkdtemp(), "ask.png")); usd = 1.0
+        try: SL.paid("pic_plain", "A plain grey stone on a white table.", "FAL_ASK", os.path.join(tempfile.mkdtemp(), "ask.png")); usd = 1.0
         except Exception as e: log(f"fal was asked whether it works again: {scrub(e)[:140]}", "WARN"); return False, why
     if state == "unread" or usd <= 0.4: return False, why
     account_ok("fal"); return True, ""
