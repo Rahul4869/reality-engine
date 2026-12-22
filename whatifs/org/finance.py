@@ -263,7 +263,8 @@ def google_cover(now=None):
     c = google_credit_inr(now)
     if c <= 0: return 0.0
     mk = (now or now_utc()).strftime("%Y-%m")
-    return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
+    from whatifs.bills import factor                     # LESSONS 3: the credit covers the count as it is corrected, never more
+    return min(c, factor("google", mk) * sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
 
 def google_line_inr(L):
     """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture

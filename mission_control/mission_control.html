@@ -1137,6 +1137,18 @@ function balancesBlock() {
     ${"auto_reload" in (S.switches || {}) ? `<div class="switch-row" style="margin-top:8px"><p>Automatic recharge<small>Switch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.</small></p>
       <button class="toggle" role="switch" aria-checked="${!!(S.settings || {}).auto_reload}" data-toggle="auto_reload" aria-label="Automatic recharge"></button></div>` : ""}</div>`;
 }
+function billsBlock() {       // LESSONS 3: last month's real bills (bills.boxes): a box, or the line of a settled one
+  const rows = [].concat((S.balances || {}).bills || []).filter(b => b.id);
+  const row = b => {
+    if (!b.ask) return `<p class="small muted" style="margin:8px 0 0">${esc(b.note)}</p>`;
+    const t = String(b.text || "").split("__"), k = "bill:" + b.id;
+    return `<div class="bal" id="bill-${esc(b.id)}"><p style="margin:0 0 8px">${esc((t[0] || "").trim())} ... ${esc((t[1] || "").trim())}</p>
+      <div class="fund"><input type="number" inputmode="decimal" min="0" step="0.01" data-bill-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${esc(b.unit)}" aria-label="${esc((t[0] || "").trim())}">
+        <button class="btn primary" data-bill-go="${esc(b.id)}">Save</button></div>
+      <p class="small muted">${esc(b.note)}</p>${/^https:\/\//.test(b.url || "") ? `<div class="actions"><a class="btn" href="${esc(b.url)}" target="_blank" rel="noopener">Open its page ${ICON.ext}</a></div>` : ""}</div>`;
+  };
+  return !rows.length ? "" : `<div class="card" id="bills"><p class="sub" style="margin:0 0 8px">The real bills</p>${rows.map(row).join("")}</div>`;
+}
 function reminderText(rem) {  // what runs out next and by when to recharge, in his words
   const b = balRows().find(x => x.id === rem.id);
   if (!b || !rem.by) return rem.text || "";
@@ -1164,7 +1176,7 @@ function partMoney() {
       ${[mp.length ? "" : m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
       ${m.whole ? `<p class="small" style="margin:6px 0 0">${esc(m.whole)}</p>` : ""}
       ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div>${all}</div>
-    <div class="blk">${balancesBlock()}</div><div class="blk">
+    <div class="blk">${balancesBlock()}${billsBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>
       <div class="keyd"><b class="num">${esc(dateWord(keys.date))}</b><br><small>${known(keys.days) ? "in " + plural(keys.days, "day") : ""}</small></div></div></div>` : ""}
     <div class="card"><p class="sub" style="margin:0 0 8px">Coming in</p><div class="list">
@@ -1441,10 +1453,19 @@ async function fund(id) {     // "I have recharged": the balance the provider's 
   if (!okc) return;
   if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; delete said["fund:" + id]; render(); }
 }
+async function bill(id) {     // LESSONS 3: the tap BILL|<service>|<amount> (bills.tell)
+  const b = ((S.balances || {}).bills || []).find(x => x.id === id && x.ask); if (!b) return;
+  const box = [...document.querySelectorAll("input[data-bill-amt]")].find(i => i.dataset.billAmt === id);
+  const v = Math.round(Number((box && box.value) || said["bill:" + id] || 0) * 100) / 100;
+  if (!(v > 0)) { toast("Nothing typed: nothing changes.", 3000); return; }
+  if (!(await confirmSheet(`Record ${b.unit} ${v.toFixed(2)}?`, `${String(b.text).replace("__", v.toFixed(2))}. The pipeline's count is corrected by it for the months after.`, "Record it"))) return;
+  if (await send(`BILL|${id}|${v.toFixed(2)}`, "Recorded")) { delete said["bill:" + id]; render(); }
+}
 document.addEventListener("input", ev => {          // keep what he types through each re-read
   const t = ev.target; if (!t || !t.dataset) return;
   if (t.dataset.sayFor) said[t.dataset.sayFor] = t.value;
   if (t.dataset.fundAmt) said["fund:" + t.dataset.fundAmt] = t.value;
+  if (t.dataset.billAmt) said["bill:" + t.dataset.billAmt] = t.value;
   if (t.id === "inputBox") said._box = t.value;
 });
 document.addEventListener("toggle", ev => {          // a fold he opened stays open through each re-read
@@ -1471,6 +1492,7 @@ document.addEventListener("click", async ev => {
   }
   if (t.dataset.fund) { funding = funding === t.dataset.fund ? "" : t.dataset.fund; render(); const i = [...document.querySelectorAll("input[data-fund-amt]")].find(x => x.dataset.fundAmt === funding); if (i) i.focus(); return; }
   if (t.dataset.fundGo) return fund(t.dataset.fundGo);
+  if (t.dataset.billGo) return bill(t.dataset.billGo);
   if (t.dataset.pick) { picked[t.dataset.pick] = t.dataset.key; return render(); }
   if (t.dataset.rule) {
     const c = (S.docket || []).find(x => x.id === t.dataset.rule), key = c && picked[c.id]; if (!key) return;

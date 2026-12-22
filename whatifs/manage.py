@@ -2353,6 +2353,9 @@ def money_check():
         from whatifs import costguard as CG
         CG.spend_monitor(); CG.weekly_deviation_mail()
     except Exception as x: log(f"cost monitor skipped: {scrub(x)}", "WARN")
+    try:                                                         # LESSONS 3: once a month fal's own bill is held beside our count
+        from whatifs import bills as BL; BL.monthly()
+    except Exception as x: log(f"the real bills were not read: {scrub(x)[:120]}", "WARN")
     from whatifs.dash import _balance_rows                       # MONEY SCREEN C2: the mail speaks of a service exactly when his page's row says LOW or EMPTY (dash.balance_word)
     try: word = {b["id"]: b["state"] for b in _balance_rows()}
     except Exception as x: word = {}; log(f"the balances could not be read for the top-up reminder: {scrub(x)[:120]}", "WARN")

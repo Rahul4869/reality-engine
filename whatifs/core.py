@@ -1925,6 +1925,8 @@ DEFAULTS = {
 "FAILURE_LESSON_DAYS": ("30", "v12 B7: the window, in days, in which the failures of one check are counted as one class"),
 "ROLLBACK_LESSON_MIN": ("2", "v12 B7: a setting, rule or build the engine took back this many times with the last inside FAILURE_LESSON_DAYS becomes a failure lesson for the department that asked and the one that owns it"),
 "SHORT_FACTS_ON": ("TRUE", "LESSONS 2 (22 Dec 2026): TRUE = the science of every Short is looked up at a source once, on its last text and before its voice is bought (the long videos' searched check, about Rs 8 a look; a launch row's own facts count as sources): a wrong or unfounded line is written again once with the source's fact, still wrong = the next topic; a look that finds no source is never a yes - the Short waits for the next tick, at most twice, then the next topic. What was found stands on the Short's row (facts). FALSE = no look, as before"),
+ "REAL_BILLS_ON": ("TRUE", "LESSONS 3 (22 Dec 2026): TRUE = once a month, from its 3rd day, the money page asks what Google's own page says for last month (fal's is read by itself where the key may, else it has the same box): the bill over our count of that month corrects the month's count for the months after, between 0.6 and 1.4, else it is refused. Never a message; empty = nothing changes. FALSE = the count as it is written"),
+ "BILL_FACTORS": ("", "auto - each service's last real bill over our own count of that month (JSON: the factor, its month, told or read), written by the money page's box and by the daily money check (bills.tell, bills.monthly); empty = the count is not corrected"),
  "SHORT_LESSONS_ON": ("TRUE", "LESSONS 1 (22 Dec 2026): TRUE = a refused Short teaches the next one of its form - the reasons of the last nos (the film judge's, the finished file's, the pictures'; at most five, the newest first, gone after ten Shorts without them) reach the writer, the picture words, the clip words and the voice in our own plain words; after SHORT_STOP_AFTER nos in a row the next Short takes another topic and another opening; the same fault three times is one card with the true reason. FALSE = as before"),
 "SHORT_STOP_AFTER": ("3", "v12 B7: this many Shorts in a row held or crashed, none made between, stop the Shorts for SHORT_STOP_WAIT_H hours"),
 "SHORT_STOP_WAIT_H": ("72", "v12 B7: hours the Shorts wait after such a row before ONE more try (24 before B7, without end)"),
@@ -2153,8 +2155,9 @@ def refresh_spend():
     except Exception as e: print("spend refresh skipped:", scrub(e))
 def month_spend(provider=None) -> float:
     b = _spend_base()["month"]
-    if provider: return b.get(provider, 0) + _session.get(provider, 0)
-    return sum(b.values()) + sum(_session.values())
+    from whatifs.bills import factor                     # LESSONS 3: the count corrected by last month's real bill (1.0 without one)
+    if provider: return (b.get(provider, 0) + _session.get(provider, 0)) * factor(provider)
+    return sum(v * factor(p) for p, v in b.items()) + sum(v * factor(p) for p, v in _session.items())
 def lifetime_spend_usd(provider) -> float:
     return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
 

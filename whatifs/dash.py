@@ -857,6 +857,9 @@ def route(verb):
         except Exception as e: log(f"dashboard: the hand on {key} was not recorded: {scrub(e)[:120]}", "WARN")
         return True, f"{key} = {val}"
     if head == "FUNDED" and len(parts) == 3: return funded(parts[1], parts[2])          # "I have recharged" (dashboard redesign)
+    if head == "BILL" and len(parts) == 3:                                              # LESSONS 3: what a service's own page says for last month
+        from whatifs import bills as BL
+        return BL.tell(parts[1], parts[2])
     return False, "That action is not allowed."
 
 CARD_RX = re.compile(r"[A-Za-z0-9_.:\-]{1,64}")      # the Worker's rule for the card a word was typed under (mission_control/worker.js, api/input)
@@ -1046,7 +1049,7 @@ SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": (
 _JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
               "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
 _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
-              "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
+              "SET": "a switch", "FUNDED": "I have recharged", "BILL": "a bill", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
               "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
 _STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
 _STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "RESUMING": 2, "UPLOADED": 3,      # the join (LONG L5): a try the clock stopped cleanly is at its pictures
@@ -1268,8 +1271,8 @@ def _balances():
         rem = {"id": b["id"], "state": b["state"], "by": b["until"],
                "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
     ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
-    from whatifs import costguard as CG
-    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+    from whatifs import costguard as CG, bills as BL
+    return {"bills": _section(BL.boxes), "final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
             "reminders": [{"id": b["id"], "state": b["state"], "by": b["until"], "text": f"{b['name']} ({b['what']}): {tail(b)}"} for b in due],      # MONEY SCREEN C3: every one that runs low, the soonest first
             "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
             "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
