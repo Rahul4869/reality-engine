@@ -525,6 +525,8 @@ DEFAULTS = {
  "META_GRAPH_VERSION": ("v24.0", "Facebook/Instagram Graph API version; raise it when Meta retires this one"),
  # automation
  "AUTO_MERGE_REPAIRS": ("FALSE", "AF-L7b: FALSE = every repair waits for your one tap (Merge) - the safe default; TRUE = the repair bot merges itself if all tests pass, the fix adds no new network/key/shell code AND the file is not one of the protected money / quality / publishing files (those always wait for you)"),
+ "REPAIR_TAKE_BACK": ("FALSE", "The open rows, row 16 (23 Dec 2026): TRUE = a merged repair of the Repair Bot that turns the tests of main red (they were green before it) is taken back by a pull request of the same bot, merged once its own checks are green, and one line tells you; never a change of yours, never over a later change of the same file. FALSE = nobody takes it back by itself. Rs 0"),
+ "REPAIR_TAKEN_BACK": ("", "auto - the last repair taken back: repair | pull request | waits or done (whatifs/takeback.py)"),
  "MAX_REPAIRS_PER_WEEK": ("3", "repair bot attempts per 7 days"),
  "VOICE_WAIT_HOURS": ("72", "wait this long for your voice pick, then use A"),
  "PILOT_DONE": ("FALSE", "auto"),
