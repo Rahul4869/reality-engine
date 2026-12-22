@@ -112,7 +112,9 @@ def _run(run, ep, jobs, wd, room, limit):
             if not bad[j["i"]]: got[j["i"]] = os.path.join(wd, f"free{j['i']}.mp4"); shutil.move(src, got[j["i"]])
         why = str(r.get("why") or ("" if whole else "time")) or " ".join(f"{i}:{b}" for i, b in bad.items() if b)
         row = {"state": "closed", "used": len(got), "usd": round(float(r["usd"]), 4) if r.get("closed") else most, "freed_inr": round(len(got) * _clip_inr(), 2), "why": why, "closed": iso()}
-        if not store().update(TAB, "run", run, row): log("free motion: the run's row was not closed; it stays at its most", "WARN", ep)
+        try: done = store().update(TAB, "run", run, row)
+        except Exception: done = False
+        if not done: log("free motion: the run's row was not closed; it stays at its most", "WARN", ep)
         log(f"free motion: {len(got)} of {len(jobs)} clips came home, USD {row['usd']:.2f} counted" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else "")
             + ("" if len(got) == len(jobs) else "; the others are bought from today's maker"), "INFO", ep)
         return got, row

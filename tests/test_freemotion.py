@@ -102,6 +102,12 @@ def test_a_count_that_cannot_be_written_or_read_starts_nothing(cloud, monkeypatc
     assert FM.used_usd() == CM.USD_RUN_MOST                                                                # a row nobody can read counts as the dearest run
 
 
+def test_a_sheet_that_refuses_the_closing_costs_no_clip(cloud, monkeypatch, tmp_path):
+    cloud.on(); st = core.store(); real = type(st).update
+    monkeypatch.setattr(type(st), "update", lambda self, tab, *a: (_ for _ in ()).throw(RuntimeError("Sheets busy after retries")) if tab == "Free_Motion" else real(self, tab, *a))
+    assert list(FM.clips("SHFM6B", cloud.jobs("the wind blows"), str(tmp_path))) == [0]; r = _rows()[0]; assert r["state"] == "open" and r["usd"] == r["usd_most"]      # the clip is home, the count stays high
+
+
 def test_the_machine_stops_itself_at_the_runs_most(cloud, monkeypatch, tmp_path):
     cloud.on(); monkeypatch.setattr(FM, "_need_s", lambda jobs: 0.0); left = (CM.BOOT + CM.TAIL + 4.5) * CM.RATE      # about four seconds of work are paid for
     monkeypatch.setattr(FM, "_most_usd", lambda jobs, room: left)
