@@ -20,8 +20,17 @@ def clip(path, frames, fps=24):
 def grows(n=97, step=0.012): return [frame(1.0 + step * i) for i in range(n)]
 
 
+HIM = cv2.cvtColor(np.uint8([[[8, 230, 230]]]), cv2.COLOR_HSV2BGR)[0, 0].tolist()
+GREY = cv2.cvtColor(cv2.cvtColor(WALL, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+def flier(sizes, step=0.012):
+    """A man in orange of these sizes before grey clouds that rush at the lens."""
+    out = []
+    for i, z in enumerate(sizes): f = frame(1.0 + step * i, wall=GREY); cv2.rectangle(f, (int(90 - z), int(160 - z)), (int(90 + z), int(160 + z)), HIM, -1); out.append(f)
+    return out
+
+
 def test_a_good_take_passes_and_its_second_lies_inside_the_margins(tmp_path):
-    r = T.code(clip(tmp_path / "a.mp4", grows()), {"view": "medium", "way": "forward"})
+    r = T.code(clip(tmp_path / "a.mp4", flier(np.linspace(10, 60, 97))), {"view": "medium", "way": "forward"})
     assert r["ok"] and r["why"] == [] and r["m"]["way"] > 0
     a, b = r["second"]; assert a >= T.HEAD / 24 and b <= (97 - T.TAIL) / 24 + 0.01 and 1.0 <= round(b - a, 2) <= 2.0
 
@@ -36,10 +45,15 @@ def test_a_take_that_stands_still_in_the_part_the_cut_needs_is_still(tmp_path):
     assert "still" in T.code(p, {"cut_s": 2.5})["why"]
     assert T.code(p, {"cut_s": 1.0})["ok"]                       # the moving second alone is fine: only what is cut counts
 
-@pytest.mark.parametrize("view,way,step,wrong", [("medium", "forward", -0.006, True), ("medium", "back", -0.006, False), ("medium", "back", 0.012, True), ("own-eyes-down", "up", 0.012, True),
+@pytest.mark.parametrize("view,way,step,wrong", [("own-eyes-down", "up", 0.012, True),
                                                   ("own-eyes-down", "up", -0.006, False), ("own-eyes-down", "down", -0.006, True), ("own-eyes-up", "up", 0.012, False), ("own-eyes-up", "down", 0.012, True)])
-def test_the_wrong_way_by_lens_and_by_his_own_eyes(tmp_path, view, way, step, wrong):
+def test_the_wrong_way_out_of_his_own_eyes(tmp_path, view, way, step, wrong):
     r = T.code(clip(tmp_path / "w.mp4", [frame(1.7 + step * i) for i in range(97)]), {"view": view, "way": way}); assert ("wrong_way" in r["why"]) is wrong, r
+
+@pytest.mark.parametrize("view", ["medium", "tiny-in-wide"])
+@pytest.mark.parametrize("way,a,b,wrong", [("forward", 60, 12, True), ("forward", 12, 60, False), ("back", 60, 12, False), ("back", 12, 60, True)])
+def test_the_wrong_way_at_the_lens_is_his_own_size_not_the_clouds(tmp_path, view, way, a, b, wrong):
+    r = T.code(clip(tmp_path / "w.mp4", flier(np.linspace(a, b, 97))), {"view": view, "way": way}); assert ("wrong_way" in r["why"]) is wrong, r
 
 @pytest.mark.parametrize("way,wrong", [("down", False), ("up", True)])
 def test_the_wrong_way_of_a_body_before_a_wall(tmp_path, way, wrong):
@@ -47,7 +61,8 @@ def test_the_wrong_way_of_a_body_before_a_wall(tmp_path, way, wrong):
     r = T.code(clip(tmp_path / "b.mp4", [at(i) for i in range(97)]), {"view": "medium", "way": way}); assert ("wrong_way" in r["why"]) is wrong, r
 
 def test_a_way_nobody_can_see_is_said_never_held(tmp_path):
-    r = T.code(clip(tmp_path / "a.mp4", grows()), {"view": "extreme-close", "way": "in"}); assert r["ok"] and "wrong_way" in r["m"]["not_checked"]
+    p = clip(tmp_path / "a.mp4", grows())
+    for k in ({"view": "extreme-close", "way": "in"}, {"view": "tiny-in-wide", "way": "up"}): r = T.code(p, k); assert r["ok"] and "wrong_way" in r["m"]["not_checked"]
 
 def test_a_jump_is_cut_around_and_held_only_when_it_is_in_the_cut(tmp_path):
     other = cv2.flip(255 - WALL, 1); p = clip(tmp_path / "j.mp4", grows(50, 0.004) + [frame(1.0 + 0.004 * i, wall=other) for i in range(47)])
@@ -64,12 +79,16 @@ def test_the_second_is_where_it_happens(tmp_path):
 
 def test_another_man_and_a_bleached_shirt(tmp_path, monkeypatch):
     him, other = np.eye(4)[0], np.eye(4)[1]; who = {"e": him}
-    monkeypatch.setattr(T, "_tools", lambda: (1, 1)); monkeypatch.setattr(T, "_face", lambda f: ((150.0, 60.0, 60.0, 60.0), who["e"])); monkeypatch.setattr(T, "_ref", lambda p: (him, 10))
+    monkeypatch.setattr(T, "_tools", lambda: (1, 1)); monkeypatch.setattr(T, "_face", lambda f: ((150.0, 60.0, 90.0, 60.0), who["e"])); monkeypatch.setattr(T, "_ref", lambda p: (him, 10))
     hsv = cv2.cvtColor(np.uint8([[[10, 220, 220]]]), cv2.COLOR_HSV2BGR)[0, 0]
     def shirt(i, fade): f = frame(1.0 + 0.012 * i); f[60:160] = (f[60:160] * 0.15 + (hsv if not fade else np.array([225, 225, 225])) * 0.85).astype(np.uint8); return f
     good = clip(tmp_path / "g.mp4", [shirt(i, False) for i in range(97)]); pale = clip(tmp_path / "p.mp4", [shirt(i, i > 8) for i in range(97)])
     assert T.code(good, {"view": "medium"}, "ref")["ok"] and T.code(pale, {"view": "medium"}, "ref")["why"] == ["wrong_gear"]
-    who["e"] = other; assert T.code(good, {"view": "medium"}, "ref")["why"] == ["wrong_man"]
+    who["e"] = other; r = T.code(good, {"view": "medium"}, "ref"); assert r["why"] == ["wrong_man"]
+    n = iter([him] * 7 + [other] * 9); monkeypatch.setattr(T, "_face", lambda f: ((150.0, 60.0, wide[0], 60.0), next(n)))
+    wide = [90.0]; r = T.code(good, {"view": "medium"}, "ref"); assert r["why"] == ["wrong_man"] and r["m"]["same_man"] > 0.9 > r["m"]["same_man_end"]      # he turns into another by the end
+    for w in (50.0, 350.0): n = iter([other] * 20); wide[0] = w; r = T.code(good, {"view": "medium"}, "ref"); assert r["ok"] and "wrong_man" in r["m"]["not_checked"]      # too small, too near: says nothing
+    monkeypatch.setattr(T, "_face", lambda f: ((150.0, 60.0, 90.0, 60.0), other))
     assert T.code(good, {"view": "inside"}, "ref")["ok"]          # a face of glass is not asked
     assert T.code(good, {"view": "medium"})["ok"]                 # no reference, no question
 
