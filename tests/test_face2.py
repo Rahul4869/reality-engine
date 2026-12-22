@@ -93,7 +93,7 @@ def test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_
     setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); st = core.store()
     end = (DS._ist_today() + dt.timedelta(days=10)).isoformat()
     st.append("Expiry_Calendar", [{"item": "Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "expires": end, "renew": "Regenerate it", "reminded": ""},
-                                  {"item": "Google AI Pro (Jio)", "expires": "2028-03-13", "renew": "Keep the plan", "reminded": ""}])
+                                  {"item": "Google AI Pro (Jio)", "expires": (DS._ist_today() + dt.timedelta(days=440)).isoformat(), "renew": "Keep the plan", "reminded": ""}])      # always the later of the two (a fixed 13 March 2028 before: nearer than the last line's 300 days from 18 May 2027 on)
     assert DS._keys()["name"].startswith("Relay key")
     assert CT.expiry_check(now) == ["Relay key (GH_DISPATCH_TOKEN, Cloudflare):14"]
     card = _open("expiry")[0]
