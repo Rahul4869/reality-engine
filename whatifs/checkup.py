@@ -9,6 +9,7 @@ KIND = "monthly_fault"
 MAX_FAULTS, MAX_GROUPS, MAX_CHARS, MAX_OUT, LIFE_CHARS = 3, 30, 15000, 1200, 3000      # what one look may name, read and write: the price below holds because these do
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join("tools", "livesim.py")      # branch desk/livesim-22dec: 70 days of the pipeline's life offline, at Rs 0
+BREAK = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d \d+ \w+ .*\|.*\|")      # a break as the tool prints it: when, how often, kind, what | why | log
 RANK = {"SILENCE": 0, "FILM": 1, "ERROR": 2, "WARN": 3}
 SYSTEM = ("You read one month of the log of an unattended pipeline that makes AI \"what if\" Shorts and long videos for YouTube. Every line below is a thing that came back; its "
           "numbers, names and links are masked. Name at most three that are FAULTS OF THE PIPELINE'S OWN CODE: something it must mend because it costs videos, money or truth. "
@@ -78,11 +79,12 @@ def groups(now=None):
 
 # ---------------------------------------------------------------- the simulated life (a free job, no key)
 def simulate(root=ROOT, limit_s=3000):
-    """tools/livesim.py run in the folder it lies in, offline and without a key: {ran, ok, text} (its report, else its last words); {ran: False, why} while the tool is not there."""
+    """tools/livesim.py run in the folder it lies in, offline and without a key: {ran, ok, text} (its report, else its breaks, else its last words); {ran: False, why} while the tool is not there."""
     if not os.path.exists(os.path.join(root, TOOL)): return {"ran": False, "ok": False, "text": "", "why": "tools/livesim.py is not there yet: the month is read without a simulated life"}
     env = {k: v for k, v in os.environ.items() if k not in _SECRET_ENVS}; env["WI_FAKE"] = "1"; t0 = time.time() - 2
     try:
         p = subprocess.run([sys.executable, TOOL], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit_s); ok, said = p.returncode == 0, (p.stdout + p.stderr)[-LIFE_CHARS:]
+        if ok and "unknown roads:" in p.stdout: said = "\n".join(l for l in p.stdout.splitlines() if BREAK.match(l))      # lived to the end: only its breaks (it ends 0 with and without one); none = nothing to ask about
     except subprocess.TimeoutExpired: ok, said = False, f"it was not finished after {limit_s // 60} minutes"
     rep = os.path.join(root, "DUET", "REPORT_LIVESIM.md")
     if os.path.exists(rep) and os.path.getmtime(rep) >= t0:      # an older report in the tree is not this run's

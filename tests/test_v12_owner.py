@@ -1843,7 +1843,7 @@ def test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_ti
     assert MG.paused() and len(cell()) == 2 and len(untold()) == 1 and pol() == [], (cell(), pol())      # the pause, the sig and the element; nobody told
     age(10); assert MG.tick() == {"action": "paused"} and pol() == [] and len(untold()) == 1              # ten minutes: the job may still be alive - nothing
     age(120); day = untold()[0][7:17]; MG.tick()                                                         # two hours: the paused tick tells him
-    assert len(pol()) == 1 and pol()[0]["dedupe_key"] == "policy|" + day and json.loads(pol()[0]["buttons"]) == [["Resume now", "RESUME"]], pol()
+    assert len(pol()) == 1 and pol()[0]["dedupe_key"] == "policy|" + day and json.loads(pol()[0]["buttons"]) == [["Resume now", "RESUME"], ["Build fix", "BUILDFIX policy"]], pol()      # OUTSIDE 4: + Build fix, by design
     assert pol()[0]["text"].startswith("The channel is paused") and [x["action_id"] for x in _alarms_told()] == [pol()[0]["id"]], _alarms_told()
     assert len(cell()) == 1 and untold() == [], cell()                                                   # told: the element went, the sig stays
     MG.tick(); assert len(pol()) == 1 and int(pol()[0]["count"]) == 1 and len(_alarms_told()) == 1          # a second tick: nothing

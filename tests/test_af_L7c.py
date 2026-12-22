@@ -25,7 +25,7 @@ def test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap(monkey
     assert not MG.paused() and not core.S("PAUSED_UNTIL"), core.S("PAUSED_UNTIL")                          # the model's word paused nothing
     assert taken == []                                                                                     # no scheduled video was taken private
     p = _pol(); assert len(p) == 1 and p[0]["status"] == "OPEN", p
-    assert [v for _l, v in json.loads(p[0]["buttons"])] == ["PAUSE"] and p[0]["default_action"] == "posts go on", p
+    assert [v for _l, v in json.loads(p[0]["buttons"])] == ["PAUSE", "BUILDFIX policy"] and p[0]["default_action"] == "posts go on", p      # OUTSIDE 4: + Build fix, by design
     assert "It is not confirmed" in p[0]["text"] and "posts go on" in p[0]["text"], p[0]["text"]
     assert "untold@" not in core.S("GUARDIAN_SEEN")                                                        # told: the element went
     assert NT.answer(p[0]["id"], "PAUSE").startswith("paused 7 days") and MG.paused()                    # his tap holds the channel 7 days

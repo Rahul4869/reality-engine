@@ -424,12 +424,16 @@ def tick():
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
+            fixb, fixw = [], ""
+            if late:                                                   # OUTSIDE 4: Build fix on the late card too, when the cut check had written its order
+                from whatifs import caretaker as CT
+                if CT.policy_order_kept("policy|" + late[-1][7:17]): fixb, fixw = [FIX_BUTTON], " " + FIX_WORDS
             if late and paused():                                      # 45 minutes: past the weekly job's 30-minute timeout nothing alive tells him. U3Q-320 (R1-119 (2)): EVERY tick
-                NT.send("policy", "The channel is paused: YouTube changed a rule, and the weekly check could not finish its report. Nothing is posted until the pause ends or you tap Resume now.",
-                        [("Resume now", "RESUME")], tier="now", urgent=True, default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+                NT.send("policy", "The channel is paused: YouTube changed a rule, and the weekly check could not finish its report. Nothing is posted until the pause ends or you tap Resume now." + fixw,
+                        [("Resume now", "RESUME")] + fixb, tier="now", urgent=True, default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
             elif late:                                                 # U3Q-320: cut between the mark and guardian's pause - marked, unpaused: told as it stands, his tap pauses
-                NT.send("policy", "YouTube changed a rule, and the weekly check could not finish its report. The channel is not paused now: posts go on. Tap Pause 7 days to hold them.",
-                        [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+                NT.send("policy", "YouTube changed a rule, and the weekly check could not finish its report. The channel is not paused now: posts go on. Tap Pause 7 days to hold them." + fixw,
+                        [("Pause 7 days", "PAUSE")] + fixb, tier="now", urgent=True, default="posts go on", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
             if late: set_setting("GUARDIAN_SEEN", "|".join(x for x in cell if not x.startswith("untold@")))
         except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
@@ -928,7 +932,10 @@ def trend_scout():
         new = [x for x in crit if sig(x) not in seen]
         if new:
             seen = (seen + [sig(x) for x in new])[-40:]
-            set_setting("GUARDIAN_SEEN", "|".join(seen + ["untold@" + iso()]))                 # FINISHED BY FABLE (CA3-19, R1-113): marked, not yet told - past 45 minutes a paused tick tells him
+            mark = iso(); set_setting("GUARDIAN_SEEN", "|".join(seen + ["untold@" + mark]))                 # FINISHED BY FABLE (CA3-19, R1-113): marked, not yet told - past 45 minutes a paused tick tells him
+            try:                                                   # OUTSIDE 4 (22 Dec 2026): the page's changed sentences are the order behind "Build fix", kept for his tap - on this card or on the tick's late one
+                from whatifs import caretaker as CT; CT.keep_policy_order(new, "policy|" + mark[:10])
+            except Exception as x: log(f"the rule card's order was not written ({scrub(x)[:120]}): Build fix sends the card's own words", "WARN")
             try: (guardian if S("GUARDIAN_AUTO_PAUSE", bool) else _ask_pause)(new); set_setting("GUARDIAN_SEEN", "|".join(seen))      # told: the element goes. AF-L7c (RULING_AUDIT_2 H3): by default he is ASKED - the model's word (a web page can plant it) never pauses by itself
             except Exception as x: log(f"the policy alarm did not go - the finding stays untold, a paused tick tells him: {scrub(x)[:120]}", "ERROR")
         else: log("policy items already acted on before - no new pause")
@@ -974,13 +981,16 @@ def _outliers():
     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
     return out
 
+FIX_BUTTON = ("Build fix", "BUILDFIX policy")      # OUTSIDE 4: as on the sister card (caretaker.policy_rescue)
+FIX_WORDS = "Build fix asks for a change of the pipeline that follows the rule; nothing changes before you tap Merge on it."
+
 def _ask_pause(items):
     """AF-L7c (RULING_AUDIT_2 H3): GUARDIAN_AUTO_PAUSE FALSE (the default) - a reported AI-monetisation rule change is the research model's word (a planted
     page or title can make it cite a real official page), so nothing is paused: ONE alarm, shaped as the tick's card for a running channel, asks him; his
     "Pause 7 days" tap is caretaker._policy_answer's PAUSE (7 days, scheduled videos held). A raise here leaves the "untold@" mark: a tick tells him."""
     said = "; ".join(f"{_html.escape(str(i.get('change', ''))[:160], quote=False)} ({_html.escape(str(i.get('source', ''))[:160], quote=False)})" for i in items)
     return NT.send("policy", f"A possible YouTube rule change on AI content was reported: {said}. It is not confirmed. The channel is not paused: posts go on. "
-                   "Tap Pause 7 days to hold them.", [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7,
+                   "Tap Pause 7 days to hold them. " + FIX_WORDS, [("Pause 7 days", "PAUSE"), FIX_BUTTON], tier="now", urgent=True, default="posts go on", expires_h=24 * 7,
                    dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
 
 def guardian(items):
