@@ -1,0 +1,483 @@
+diff --git a/tests/test_c5.py b/tests/test_c5.py
+new file mode 100644
+index 0000000..ea5eb2f
+--- /dev/null
++++ b/tests/test_c5.py
+@@ -0,0 +1,92 @@
++"""C5: the fair test of two first pictures, the daily count of a climbing Short, the five follow-ups of a hit."""
++import datetime as dt, json
++import pytest
++from tests.test_v12_ladder import NOW, _quiet, _short, _monitored
++from whatifs import core, breakout as BRK, fairtest as FT, formats as FMT, ladder as LAD, lifetime as LIFE, shorts2 as SH
++
++def _film(i, kind, v, e, covered=5, day=0, **kw):
++    st = core.store(); ts = core.iso(NOW - dt.timedelta(days=60 - i))
++    st.append("Specials", [dict({"ts": ts, "id": f"SH{i:03d}", "kind": "short", "format": "D", "made": ts, "status": "POSTED", "yt_id": f"y{i}", "turns": f"stake=life;count=days;first={kind}"}, **kw)])
++    st.append("Lifetime", [{"yt_id": f"y{i}", "video_key": f"SH{i:03d}", "kind": "short", "covered": covered, "days": json.dumps([[day, v, e, 0, 0, 0]]), "marks": "{}"}])
++
++def test_the_two_kinds_take_turns_by_what_the_film_really_was(setting):
++    assert FT.turn() == "sight"
++    _film(1, "sight", 30, 13); assert FT.turn() == "man"
++    _film(2, "sight", 30, 13); assert FT.turn() == "man"                                        # asked for the man, the script came without him: his turn stands
++    _film(3, "man", 30, 13, status="FILE_HELD (short_type)"); assert FT.turn() == "man"        # kept back: nobody saw it
++    _film(4, "man", 30, 13); assert FT.turn() == "sight"
++    setting("FAIR_TEST_ON", "FALSE"); assert FT.turn() == ""
++
++def test_nothing_is_said_before_ten_shorts_and_300_views_a_side_and_a_hit_never_decides():
++    for i in range(1, 19): _film(i, FT.KINDS[i % 2], 40, 18 if i % 2 else 26)
++    assert FT.better()[0] == "" and "too early: 9 and 9" in FT.better()[1]
++    _film(19, "man", 40, 18); _film(20, "sight", 40, 26, covered=2); assert "too early" in FT.better()[1]      # its days are not read yet
++    core.store().update("Lifetime", "yt_id", "y20", {"covered": 4}); k, why = FT.better(); assert k == "sight" and "65% against 45%" in why
++    _film(21, "man", 90000, 88000); assert FT.better()[0] == "sight"                             # one hit weighs as one Short
++    assert [FT.turn()] == ["sight"]
++    for i in range(22, 26): _film(i, "sight", 40, 26)
++    assert FT.turn() == "man"                                                                    # every fifth
++
++def test_ten_points_and_no_less():
++    for i in range(1, 21): _film(i, FT.KINDS[i % 2], 100, 44 if i % 2 else 53)
++    assert FT.better()[0] == "" and "53% against 44%" in FT.better()[1]
++
++def test_the_brief_asks_for_the_turn_and_a_miss_is_advice_never_a_gate():
++    sys = FMT.short_brief("D", "if_flip"); assert "FIRST PICTURE: the impossible thing ALONE" in sys and "FIRST PICTURE" not in FMT.short_brief("A", "you_pov")
++    man = {"beats": [{"role": "condition", "line": "If x, you y.", "picture": "The man on a street under it", "stake": "home"}]}; alone = {"beats": [{"picture": "A moon over a street", "figure": False}]}
++    assert FMT.first_of(man) == "man" and FMT.first_of(alone) == "sight" and FMT.first_of({"beats": [{"picture": "The man", "figure": False}]}) == "man"
++    assert any("FIRST PICTURE" in i for i in FMT.variety_issues(man, "D")) and not any("FIRST PICTURE" in p for p in FMT.short_kept_report(man, "D")["problems"])
++    assert FMT.turns_text(man, "D").endswith(";first=man")
++
++@pytest.mark.parametrize("marks,on", [({"2": [2.0, 1499]}, False), ({"2": [2.0, 1500]}, True), ({"2": [2.0, 5000], "3": [3.0, 5049]}, False), ({"2": [2.0, 5000], "3": [3.0, 5051]}, True),
++                                      ({"7": [7.0, 9000], "14": [14.0, 9300]}, False), ({"7": [7.0, 9000], "14": [14.0, 12000]}, True)])
++def test_a_short_of_1500_is_followed_until_a_day_adds_under_one_percent(marks, on):
++    assert LIFE.climbing({"kind": "short", "marks": json.dumps(marks)}) is on and not LIFE.climbing({"kind": "long", "marks": json.dumps(marks)})
++
++def test_the_daily_count_is_taken_on_a_day_that_is_no_mark(monkeypatch):
++    _quiet(monkeypatch); _short("SHC", "p", 0, now=NOW - dt.timedelta(days=5)); _monitored(monkeypatch, {"yt_SHC": 6000})
++    core.store().append("Lifetime", [{"yt_id": "yt_SHC", "video_key": "SHC", "kind": "short", "marks": json.dumps({"3": [3.0, 3000], "4": [4.0, 4000]})}])
++    LIFE.tick(NOW); assert LIFE.life("SHC")["marks"][5]["views"] == 6000
++
++def _bench(*rows): core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "added": core.iso(NOW), "status": "READY", "premise": p, "family": f, "combined": s} for i, (p, f, s) in enumerate(rows)])
++
++def test_a_hit_orders_five_follow_ups_at_once_on_new_subjects(monkeypatch):
++    _quiet(monkeypatch); _short("SHH", "What if the Moon left?", 0, now=NOW - dt.timedelta(hours=9)); _short("SHN", "pn", 0, now=NOW - dt.timedelta(hours=9))
++    _bench(("What if the Moon left?", "F09_space", 9), ("What if salt vanished?", "F10_food", 8.9), ("What if Saturn came close?", "F09_space", 8.5))
++    _monitored(monkeypatch, {"yt_SHH": 20000, "yt_SHN": 19999}); BRK.monitor(NOW)
++    q = core.store().rows("Breakout_Queue"); assert [(x["video_key"], int(x["left"]), x["due"]) for x in q] == [("SHH", 5, core.iso(NOW + dt.timedelta(hours=24)))]
++    BRK.monitor(NOW); assert len(core.store().rows("Breakout_Queue")) == 1
++    card = [a for a in core.store().rows("Owner_Actions") if a.get("kind") == "breakout"]; assert len(card) == 1 and "5 follow-up Shorts, each on a new subject, are being made, one a day as far as the month carries them, the first within 24 hours" in card[0]["text"]
++    o = SH.order_due(NOW); t = SH.pick_topic(o, NOW); assert t["premise"] == "What if Saturn came close?" and t["new_subject"] and t["follow_of"] == "SHH"
++    from whatifs.org import memos as MEM; q = lambda: core.store().rows("Breakout_Queue")[0]
++    def made(sid, h, **kw): core.store().append("Specials", [dict({"ts": core.iso(NOW + dt.timedelta(hours=h)), "id": sid, "kind": "short", "format": "S1", "premise": "p " + sid, "made": core.iso(NOW + dt.timedelta(hours=h)), "status": "POSTED"}, **kw)])
++    made("BRK1", 2, premise=t["premise"]); LAD.order_done("SHH", "BRK1", NOW + dt.timedelta(hours=3)); LAD.watch(NOW + dt.timedelta(hours=3)); assert int(q()["left"]) == 4
++    assert SH.order_due(NOW + dt.timedelta(hours=20)) is None and SH.order_due(NOW + dt.timedelta(hours=27))["video_key"] == "SHH" and SH.pick_topic(o, NOW)["premise"] == "What if salt vanished?"
++    made("SH2", 26); made("SH3", 50, format="A"); made("SH4", 51, status="FILE_HELD (short_type)"); LAD.watch(NOW + dt.timedelta(hours=52)); assert int(q()["left"]) == 3      # a planned Short of the format counts; another format and a kept one do not
++    assert SH.order_due(NOW + dt.timedelta(hours=30)) is None                                     # the plan's Short filled this day: no extra money
++    for k in (5, 6, 7): made(f"SH{k}", 24 * (k - 2)); LAD.watch(NOW + dt.timedelta(hours=24 * (k - 2) + 1))
++    assert q()["status"] == "DONE" and not [m for m in MEM.rows(core.store()) if "overdue" in str(m)]
++
++def test_held_follow_ups_stop_an_order_and_his_stop_stands(monkeypatch):
++    _quiet(monkeypatch); _short("SHH", "pm", 0, now=NOW - dt.timedelta(hours=9)); LAD.order_followup("SHH", "yt_SHH", 1600, 100, 24, NOW)
++    for i in (1, 2): core.store().append("Specials", [{"ts": core.iso(NOW + dt.timedelta(hours=7 * i)), "id": f"BRK{i}", "kind": "short", "premise": f"new {i}", "status": "HELD (short_open)"}])
++    assert SH.order_due(NOW + dt.timedelta(hours=30)) is None
++    core.store().update("Breakout_Queue", "video_key", "SHH", {"status": "DECLINED"}); assert LAD.order_followup("SHH", "yt_SHH", 30000, 100, 40, NOW, n=5, within=24) is None
++
++def test_a_hit_raises_the_one_follow_up_it_had(monkeypatch):
++    _quiet(monkeypatch); _short("SHH", "pm", 0, now=NOW - dt.timedelta(hours=9)); LAD.order_followup("SHH", "yt_SHH", 1600, 100, 24, NOW)
++    assert int(LAD.order_followup("SHH", "yt_SHH", 30000, 100, 40, NOW, n=5, within=24)["left"]) == 5 and LAD.order_followup("SHH", "yt_SHH", 40000, 100, 48, NOW, n=5, within=24) is None
++
++def test_a_late_hit_is_found_while_it_climbs(monkeypatch):
++    _quiet(monkeypatch); _short("SHL", "pl", 0, now=NOW - dt.timedelta(days=6)); _monitored(monkeypatch, {})
++    core.store().append("Lifetime", [{"yt_id": "yt_SHL", "video_key": "SHL", "kind": "short", "marks": json.dumps({"5": [5.0, 15000], "6": [6.0, 21000]})}])
++    BRK.monitor(NOW); assert core.store().rows("Breakout_Queue")[0]["video_key"] == "SHL"
++
++def test_the_tick_reads_the_winner_before_it_starts_a_short():
++    s = open("whatifs/manage.py", encoding="utf-8").read(); assert s.index("BRKM.monitor()") < s.index("if SH2.due()")
++
++def test_a_second_form_without_its_own_judge_shuts_every_short(setting):
++    from whatifs import publicdoor as DOOR
++    setting("SHORT_SHARE_D", "80"); setting("SHORT_SHARE_A", "20")
++    for k in ("S1", "S2", "S3", "B", "C"): setting(f"SHORT_SHARE_{k}", "0")
++    assert {FMT.short_pick(f"SH{i}", ["D"] * 10) for i in range(50)} == {"A"}
+diff --git a/tests/test_c5_door.py b/tests/test_c5_door.py
+new file mode 100644
+index 0000000..58e4dc4
+--- /dev/null
++++ b/tests/test_c5_door.py
+@@ -0,0 +1,8 @@
++import json
++from whatifs import core, publicdoor as DOOR, filmjudge as FJ, stillsproof as SPF
++def test_a_judge_proven_for_d_is_no_judge_for_a(monkeypatch):
++    monkeypatch.setattr(DOOR, "LEGACY", False)
++    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": "JUDGE-D", "stage": DOOR.STAGE, "feature": DOOR.CALIBRATED, "status": "pass", "evidence": json.dumps({"version": FJ.version()})}])
++    monkeypatch.setattr(DOOR, "stills_proven", lambda: (True, "the stills proof"))
++    print(DOOR.judge_ready("D"), DOOR.judge_ready(None), DOOR.judge_ready("A"))
++    assert DOOR.judge_ready("D")[0] and DOOR.judge_ready(None)[0] and not DOOR.judge_ready("A")[0]
+diff --git a/whatifs/breakout.py b/whatifs/breakout.py
+index 021b8ea..00aa51d 100644
+--- a/whatifs/breakout.py
++++ b/whatifs/breakout.py
+@@ -166,6 +166,23 @@ def analytics_verdict(yt_id, published, fmt, hist, age_h, mark_h):
+     if age_h > ANALYTICS_WAIT_H: return "no", f"not followed: YouTube Analytics had not read it {ANALYTICS_WAIT_H} hours after it went up"
+     return "wait", why
+ 
++HIT_VIEWS, HIT_N, HIT_WITHIN_H = 20000, 5, 24          # C5: after a channel's first Short of 20,000+ its next ten did about 2.2 times better (39 channels): five follow-ups, one a day, the first within 24 hours
++
++def hits(views, now):
++    """C5: every tick - a standalone Short at HIT_VIEWS public views (and SHORTS_BREAKOUT_X times our usual, once that is more) orders its HIT_N follow-ups the same hour:
++    no Analytics is waited for (48 to 72 hours late). `views` = this tick's counts; older Shorts from tab Lifetime while they still climb."""
++    from whatifs import ladder as LAD, lifetime as LIFE
++    st = store(); seen = dict(views); out = []
++    for r in st.rows(LIFE.TAB):
++        if LIFE.climbing(r): seen[r["yt_id"]] = max(seen.get(r["yt_id"], 0), max(int(v) for _a, v in json.loads(r["marks"]).values()))
++    own = {r.get("yt_id"): r for r in LAD.rows() if r.get("yt_id")}
++    usual = [float(m["v48"]) for m in st.rows("Monitor48") if m.get("v48") not in (None, "") and m.get("yt_id") in own]
++    base = statistics.median(usual) if len(usual) >= S("BREAKOUT_MIN_HISTORY", int) else None
++    for y, r in own.items():
++        v = seen.get(y, 0); t = parse_iso(r.get("posted"))
++        if t and v >= max(HIT_VIEWS, S("SHORTS_BREAKOUT_X", float) * (base or 0)) and LAD.order_followup(r["id"], y, v, base, max(1, round((now - t).total_seconds() / 3600)), now, n=HIT_N, within=HIT_WITHIN_H): out.append(r["id"])
++    return out
++
+ def monitor(now=None):
+     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
+     A LONG video at BREAKOUT_MULT times the usual 48-hour views gets ONE card with follow-ups to approve. A standalone SHORT that is a winner at
+@@ -174,8 +191,10 @@ def monitor(now=None):
+     now = now or now_utc(); st = store()
+     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}
+     vids = _recent_videos(now)
++    views = _views([v[1] for v in vids]) if vids else {}
++    try: hits(views, now)                                      # C5: before the marks - a hit never waits for its 24th hour
++    except Exception as e: log(f"the 20,000 line was not read: {scrub(e)[:160]}", "WARN")
+     if not vids: return []
+-    views = _views([v[1] for v in vids])
+     snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
+              for key, y, pub, kind in vids if y in views and (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]      # RUL-MU2fix 12: a video with no reading gets no 0-view snapshot
+     if snaps: st.append("Snapshots", snaps)                    # v12 B8 step 9 (miss 310): the TRUE age in minutes makes either clock honest (GitHub's tick ran ~3.5 times a day)
+diff --git a/whatifs/core.py b/whatifs/core.py
+index d969cc3..926eb25 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1021,6 +1021,7 @@ DEFAULTS = {
+  "BREAKOUT_WINDOW_H": ("48", "v11"), "BREAKOUT_MULT": ("5", "v11: a breakout = at least this multiple of the usual 48-hour views"),
+  "BREAKOUT_MIN_VIEWS": ("2000", "v11: the breakout line while there is no history (fewer than BREAKOUT_MIN_HISTORY videos)"),
+  "BREAKOUT_MIN_HISTORY": ("3", "v11"),
++ "FAIR_TEST_ON": ("TRUE", "C5: form D has two kinds of first picture, turned upload by upload; the one more viewers stay for is kept (fairtest.py); FALSE = the writer is free, as before"),
+  "LIFE_ON": ("TRUE", "desk M1: every public video is measured to day 90 (tab Lifetime), also while paused - it only reads YouTube's free numbers; FALSE = off"),
+  "LIFE_PUSH_VIEWS": ("100", "desk M1: a day with at least this many views is a push from YouTube. Basis: the channel's best day before its first real Shorts was about 70 views (the owner desk, 22 Dec 2026), so 100 is more than it gets by itself"),
+  "LIFE_PUSH_SHARE": ("0.2", "desk M1: with LIFE_MIN_VIDEOS videos measured, a push is at least this share of their usual (median) best day when that is more than LIFE_PUSH_VIEWS. A choice, no published figure: under a fifth of the usual, YouTube hardly showed it"),
+diff --git a/whatifs/fairtest.py b/whatifs/fairtest.py
+new file mode 100644
+index 0000000..768e8c4
+--- /dev/null
++++ b/whatifs/fairtest.py
+@@ -0,0 +1,56 @@
++"""One fair test at a time: two kinds of first picture turned upload by upload, read by the share of viewers who stay; the better one is kept while our own numbers say so. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import json
++from whatifs.core import S, log, store, scrub
++
++KINDS = ("sight", "man")      # the test that runs now (formats.FIRSTS holds the words); the next test takes this one place - never two at once
++SIDE_N, SIDE_V = 10, 300      # Shorts AND views a side before anything is said
++SHORT_V = 50                  # one Short counts at most this many views (about an ordinary one of ours today): a hit weighs as one Short
++GAP = 0.10                    # ten points of the share who stay
++DAYS = 3                      # the first processed days of every Short: the same stretch of life
++REST = 5                      # the weaker kind still gets every fifth Short, so a wrong pick shows and turns back by itself
++WORDS = {"sight": "the impossible thing alone", "man": "the man in the middle of it"}
++
++def _rows():
++    """[(id, kind)] of the Shorts that were made and not kept back, oldest first - the kind READ from the script (formats.turns_text), never the one asked for."""
++    from whatifs import shorts2 as SH
++    out = []
++    for r in SH._rows():
++        k = dict(p.split("=", 1) for p in str(r.get("turns") or "").split(";") if "=" in p).get("first", "")
++        if k in KINDS and SH._made(r) and not SH._kept(r): out.append((str(r.get("id")), k))
++    return out
++
++def sides():
++    """{kind: [Shorts, views counted, views that stayed]} from tab Lifetime: only Shorts whose first DAYS days YouTube has processed."""
++    life = {str(r.get("video_key")): r for r in store().rows("Lifetime")}; out = {k: [0, 0.0, 0.0] for k in KINDS}
++    for i, k in _rows():
++        r = life.get(i) or {}
++        if float(r.get("covered") or 0) < DAYS: continue
++        d = [x for x in json.loads(r.get("days") or "[]") if x[0] < DAYS]; v = sum(x[1] for x in d); e = sum(x[2] for x in d)
++        if v <= 0: continue
++        w = min(v, SHORT_V); out[k][0] += 1; out[k][1] += w; out[k][2] += w * min(1.0, e / v)
++    return out
++
++def better(s=None):
++    """(the kind to keep or "", plain words)."""
++    s = s or sides(); a, b = KINDS
++    if any(s[k][0] < SIDE_N or s[k][1] < SIDE_V for k in KINDS): return "", f"too early: {s[a][0]} and {s[b][0]} Shorts read"
++    pa, pb = (s[k][2] / s[k][1] for k in KINDS); words = f"{max(pa, pb):.0%} against {min(pa, pb):.0%} of viewers stayed"
++    return ("" if abs(pa - pb) < GAP - 1e-9 else a if pa > pb else b), words
++
++def turn():
++    """The kind of first picture the next Short takes; "" = the test is off or cannot be read (the writer is then free, as before)."""
++    if not S("FAIR_TEST_ON", bool): return ""
++    try:
++        got = [k for _i, k in _rows()]; keep = better()[0]; other = lambda x: next(k for k in KINDS if k != x)
++        if keep: return other(keep) if got[-(REST - 1):] == [keep] * (REST - 1) else keep
++        return other(got[-1]) if got else KINDS[0]
++    except Exception as e: log(f"the fair test was not read ({scrub(e)[:100]}): the first picture is the writer's choice", "WARN"); return ""
++
++def tell():
++    """The daily learning job: ONE line, once, when a kind is kept."""
++    k, why = better() if S("FAIR_TEST_ON", bool) else ("", "")
++    if not k: return ""
++    from whatifs import notify as NT
++    return NT.send("strategy", f"Your Shorts now open on {WORDS[k]}: {why}. Every fifth still opens the other way, so a wrong pick turns back by itself. Nothing to do.",
++                   tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=f"fairtest|{k}")
+diff --git a/whatifs/formats.py b/whatifs/formats.py
+index f6d1603..f8debb2 100644
+--- a/whatifs/formats.py
++++ b/whatifs/formats.py
+@@ -739,13 +739,26 @@ def count_kind(sc):
+     if any(labels) and not re.search(r"[a-z]", t): return "countdown"
+     return next((k for k, rx in _UNIT if re.search(rx, t)), "") or (re.findall(r"[a-z]+", t) or [""])[0]
+ 
++FIRSTS = {"sight": "the impossible thing ALONE fills it, already happening, with nobody in it: the first scene carries \"figure\": false and its picture names no person",
++          "man": "the impossible thing, big and already happening, with the man right in it, seen whole or to the waist: the first scene carries no \"figure\": false"}      # C5: fairtest.KINDS
++
++def first_of(sc):
++    """The kind of first picture a script really has, read as the picture maker reads it (looks.shows_figure); "" with no picture."""
++    from whatifs import looks as LK
++    b = next(iter((sc or {}).get("beats") or []), None)
++    return ("man" if LK.shows_figure(b) else "sight") if isinstance(b, dict) and b.get("picture") else ""
++
++def _first_ask():
++    from whatifs import fairtest as FT
++    return FT.turn()
++
+ def _stake(sc):
+     b = next(iter((sc or {}).get("beats") or []), None); k = str(b.get("stake") or "").strip().lower() if isinstance(b, dict) else ""
+     return k if k in STAKES else ""
+ 
+ def turns_text(sc, fmt):
+     """What a Short's row says it was (Specials "turns": the script cell keeps the spoken lines only); "" for a form without "vary"."""
+-    return f"stake={_stake(sc)};count={count_kind(sc)}" if (SHORTS.get(fmt) or {}).get("vary") else ""
++    return f"stake={_stake(sc)};count={count_kind(sc)};first={first_of(sc)}" if (SHORTS.get(fmt) or {}).get("vary") else ""
+ 
+ def past_turns(last=None):
+     """[{opening, stake, count, last}] of the Shorts before (`last`: rows {id, script}, newest first; None = shorts2.history()): opening and last line from
+@@ -788,6 +801,8 @@ def variety_issues(sc, fmt, last=()):
+                    + "; ".join(f"{k} - {SHORT_OPENINGS[k].split('. ')[0]}" for k in free_openings(fmt, past=past)))
+     if not stake: out.append(f"NO STAKE: the first beat has no \"stake\" of the list. Write on it the id of the one this premise truly has: {_free_stakes(past)}")
+     elif taken("stake", stake): out.append(f"SAME STAKE AGAIN: one of the last {TURNS['stake']} Shorts had the stake '{stake}' too. Tell what else is truly at stake here and write its id on the first beat: {_free_stakes(past)}")
++    fp = _first_ask()
++    if fp and first_of(sc) and first_of(sc) != fp: out.append(f"FIRST PICTURE: {FIRSTS[fp]}")      # C5: advice for the fix rounds, never a gate
+     if taken("count", count): out.append(f"SAME COUNT AGAIN: the last Short's labels ran in {_unit_words(count)} too. Run this count in another unit the story truly has (bare numbers counting down, minutes, days, years, steps)")
+     if not out and all((op, stake, count)) and (op, stake, count) in [(p["opening"], p["stake"], p["count"]) for p in past]:
+         out.append(f"SAME THREE AGAIN: an earlier Short had this opening ({op}), this stake ({stake}) and this count ({count}) together. Change one of the three")
+@@ -801,7 +816,8 @@ def _unit_words(count): return "bare numbers" if count == "countdown" else count
+ def _turn_brief(past):
+     """The brief's line for a "vary" form: the stakes and the count the last Shorts leave free."""
+     c = past[0]["count"] if past else ""
+-    return (f"\nSTAKE (write its id as \"stake\" on the FIRST beat): pick the one this premise truly has, from: {_free_stakes(past)}. The OUTCOME is the outcome of THIS stake, not always "
++    fp = _first_ask()
++    return (f"\nFIRST PICTURE: {FIRSTS[fp]}." if fp else "") + (f"\nSTAKE (write its id as \"stake\" on the FIRST beat): pick the one this premise truly has, from: {_free_stakes(past)}. The OUTCOME is the outcome of THIS stake, not always "
+             "a death: with any stake but life, the thing at stake is what does or does not survive." + (f" COUNT: not in {_unit_words(c)} (the last Short's); in another unit this story truly has." if c else ""))
+ 
+ def fresh_scene(fmt, bench):
+diff --git a/whatifs/ladder.py b/whatifs/ladder.py
+index 443843b..3b341de 100644
+--- a/whatifs/ladder.py
++++ b/whatifs/ladder.py
+@@ -66,7 +66,7 @@ def enter(rec, topic=None, footage="", hook_line=""):
+     parent = row(str((topic or {}).get("follow_of") or "")); yt = str(rec.get("yt_id") or "")
+     note = (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept")
+     if (topic or {}).get("origin") == "viewer": note += ("; " if note else "") + f"viewer question {topic.get('comment_id') or ''}"      # v12 PK3: the anchor a later reply needs and the source of shorts2._viewer_week
+-    st.append(TAB, [{"id": sid, "topic": (parent or {}).get("topic") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
++    st.append(TAB, [{"id": sid, "topic": (not (topic or {}).get("new_subject") and (parent or {}).get("topic")) or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
+                      "format": rec.get("format", ""), "hook": rec.get("hook", ""), "yt_id": yt, "posted": (rec.get("ts") or iso()) if yt else "", "state": "POSTED" if yt else "MADE",
+                      "footage": footage, "by": "D14", "note": note,
+                      "hook_line": str(hook_line or "")}])
+@@ -401,7 +401,7 @@ def register():
+     NT.register("ladder", on_answer=_answer)
+ 
+ # ------------------------------------------------------------------ the winner: one follow-up, ordered with a clock
+-def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None):
++def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None, n=1, within=None):
+     """The fast clock found a WINNER (`breakout.monitor`): its ladder row says so, ONE follow-up Short is ordered with a clock, the departments get a
+     performance memo and the owner one line he can stop with a tap. Nothing waits for his approval. Returns the order row, or None when this
+     winner already has one."""
+@@ -411,9 +411,12 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
+     r = row(key) if short else None                                                                   # v12 V4: the Short's own multiple is never written over by its long video
+     if r and _n(r.get("multiple")) < mult:
+         _set(key, multiple=mult, note=_note(r, f"winner at the {mark}-hour mark: {int(views)} views against " + (f"the usual {int(base)}" if base else f"the line of {int(line)} (no history yet)")))
+-    if any(q.get("video_key") == key for q in st.rows(QUEUE)): return None
+-    hours = max(1.0, S("FOLLOWUP_WITHIN_H", float)); due = now + dt.timedelta(hours=hours)
+-    st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
++    old = next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
++    if old and (n == 1 or old.get("status") == "DECLINED" or many(old)): return None                    # C5: a hit raises the one follow-up it had to n; his Stop stands
++    hours = max(1.0, float(within or S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
++    new = {"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": f"{n} follow-up Short" + ("s" if n > 1 else ""), "left": n, "due": iso(due), "done": ""}
++    if old: st.update(QUEUE, "video_key", key, new)
++    else: st.append(QUEUE, [new])
+     rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
+     try:
+         from whatifs.org import runner as ORG, memos as MEM
+@@ -427,7 +430,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
+     try:
+         from whatifs import notify as NT
+         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
+-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
++        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. {'ONE follow-up Short on its topic is' if n == 1 else f'{n} follow-up Shorts, each on a new subject, are'} being made{'' if n == 1 else ', one a day as far as the month carries them, the first'} within {int(hours)} hours "
+                 f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. "
+                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
+                 tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
+@@ -435,6 +438,19 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
+     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
+     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
+ 
++def settle(now):
++    """C5: every Short of the winner's format MADE since a hit's order counts towards its HIT_N, the month's planned ones too (each is a new subject); the clock starts
++    again with each, so an alarm means that none was made. The extra money fills only the days the plan leaves empty."""
++    from whatifs import shorts2 as SH
++    st = store(); rs = SH._rows(); fmt = {r.get("id"): r.get("format") for r in rs}
++    for q in st.rows(QUEUE):
++        if q.get("status") not in ("ORDERED", "OVERDUE") or not many(q): continue
++        t0 = parse_iso(q["ts"]); made = [parse_iso(r["ts"]) for r in rs if SH._made(r) and not SH._kept(r) and r.get("format") == fmt.get(q["video_key"]) and parse_iso(r["ts"]) > t0]
++        left = max(0, int(str(q["plan"]).split()[0]) - len(made))
++        if made and left != int(_n(q.get("left"), 1)): st.update(QUEUE, "video_key", q["video_key"], {"left": left, "status": "ORDERED" if left else "DONE", "due": iso(max(made) + dt.timedelta(hours=48))})
++
++def many(q): return not str((q or {}).get("plan") or "1 ").startswith("1 ")      # C5: the order of a hit (HIT_N follow-ups, one a day)
++
+ def open_orders(rs=None):
+     """Follow-up orders that are still to be made (ordered by code, or approved by the owner for a long video's breakout)."""
+     rs = store().rows(QUEUE) if rs is None else rs
+@@ -466,7 +482,7 @@ def watch(now=None):
+     """Every tick: a follow-up order past its clock becomes a problem memo from Growth and Learning to the Shorts Studio (it climbs to the Council
+     and the owner by the memo clocks and is closed by the follow-up being made); an order LAPSE_X times its clock old is given up - the memo stays
+     open, so the owner hears that a winner got no follow-up. Returns the keys that went overdue or lapsed in this pass."""
+-    now = now or now_utc(); st = store(); out = []
++    now = now or now_utc(); st = store(); out = []; settle(now)
+     for q in st.rows(QUEUE):
+         if q.get("status") not in ("ORDERED", "OVERDUE"): continue
+         t0, due = parse_iso(q.get("ts")), parse_iso(q.get("due"))
+diff --git a/whatifs/lifetime.py b/whatifs/lifetime.py
+index 75af605..a6a946f 100644
+--- a/whatifs/lifetime.py
++++ b/whatifs/lifetime.py
+@@ -22,6 +22,16 @@ def _n(v):
+     try: return float(v)
+     except (TypeError, ValueError): return 0.0
+ 
++FOLLOW_VIEWS, FOLLOW_OVER = 1500, 0.01            # C5: a Short of this many public views is counted EVERY day until a day adds under 1% (0 of 737 Shorts under 1,500 after a day reached 2,000 later)
++
++def climbing(row):
++    """C5: is this Short still followed day by day? Its newest public count is at FOLLOW_VIEWS or more, and since the count before it grew FOLLOW_OVER a day or more."""
++    m = sorted((float(a), int(v)) for a, v in _js(row.get("marks")).values())
++    if row.get("kind") != "short" or not m or m[-1][1] < FOLLOW_VIEWS: return False
++    if len(m) < 2: return True
++    (a0, v0), (a1, v1) = m[-2:]
++    return (v1 / max(1, v0)) ** (1 / max(0.5, a1 - a0)) - 1 >= FOLLOW_OVER
++
+ def _public():
+     """(video_key, yt_id, published, kind) of every video that is really public: the long videos by the dashboard's own rule, the Shorts by the learning's own list."""
+     from whatifs import brain as BR, dash as DS
+@@ -115,7 +125,7 @@ def tick(now=None):
+     new = [{"yt_id": y, "video_key": key, "kind": kind, "published": iso(t), "state": "early", "verdict": "Too early to say"} for y, (key, kind, t) in vids.items() if y not in by]
+     if new: st.append(TAB, new); by.update({r["yt_id"]: r for r in new})
+     age = {y: (now - t).total_seconds() / 86400 for y, (_k, _d, t) in vids.items()}; change = {}
+-    due = {y: m for y, a in age.items() for m in [max((m for m in MARKS if a >= m), default=0)] if m and str(m) not in _js(by[y].get("marks"))}      # only the newest mark: one that was missed is never made up
++    due = {y: m for y, a in age.items() for m in [max((m for m in (range(1, LAST + 1) if climbing(by[y]) else MARKS) if a >= m), default=0)] if m and str(m) not in _js(by[y].get("marks"))}      # only the newest mark: one that was missed is never made up
+     if due:
+         from whatifs import breakout as BRK
+         for y, n in BRK._views(list(due)).items(): change[y] = {"marks": json.dumps({**_js(by[y].get("marks")), str(due[y]): [round(age[y], 2), int(n)]})}      # a count YouTube did not give: no mark, asked again
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 9260c85..3cff344 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -525,6 +525,9 @@ def tick():
+             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
+             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
+         except Exception as x: log(f"seed judging skipped: {scrub(x)}", "WARN")
++        try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
++            from whatifs import breakout as BRKM; BRKM.monitor()
++        except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
+         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
+             from whatifs import shorts2 as SH2
+             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
+@@ -555,9 +558,6 @@ def tick():
+                 if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
+                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
+         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
+-        try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
+-            from whatifs import breakout as BRKM; BRKM.monitor()
+-        except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
+         try:                                                    # v12 V2c-b: a winner's follow-up that is past its clock becomes a memo for the Shorts Studio
+             from whatifs import ladder as LADW; LADW.watch()
+         except Exception as x: log(f"follow-up watch skipped: {scrub(x)}", "WARN")
+@@ -1014,6 +1014,9 @@ def learn():
+     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
+         from whatifs import coldstart as COLD; COLD.cold_tell()
+     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
++    try:                                                         # C5: the two kinds of first picture - one line when our own numbers keep one
++        from whatifs import fairtest as FAIR; FAIR.tell()
++    except Exception as x: log(f"the fair test was not told: {scrub(x)}", "WARN")
+     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
+     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
+diff --git a/whatifs/shorts2.py b/whatifs/shorts2.py
+index 8449eac..c7eabee 100644
+--- a/whatifs/shorts2.py
++++ b/whatifs/shorts2.py
+@@ -260,6 +260,24 @@ def _order_premise(q):
+     src = next((e for e in st.rows("Episodes") if e.get("episode_id") == key), None) or next((s for s in st.rows("Specials") if s.get("id") == key), {})
+     return src.get("premise") or src.get("title") or key
+ 
++def _followups_say_wait(q, now):
++    """C5: follow-ups take new subjects, so their tries are counted by the ORDER, not by the premise: more than SHORT_HOLD_RETRIES held or kept in a row since it =
++    given up (nothing is paid again); and a hit's follow-ups fill only a day on which no Short was made."""
++    t0 = parse_iso(q.get("ts")); mine = [r for r in _rows() if _followup(r) and parse_iso(r.get("ts")) and t0 and parse_iso(r["ts"]) >= t0]; bad = 0
++    for r in reversed(mine):
++        if not (_held(r) or _kept(r)): break
++        bad += 1
++    from whatifs import ladder as LAD
++    return bad > max(0, S("SHORT_HOLD_RETRIES", int)) or (LAD.many(q) and any(_made(r) and not _kept(r) and 0 <= (now - parse_iso(r["ts"])).total_seconds() < 86400 and parse_iso(r["ts"]) >= t0 for r in _rows()))
++
++def _new_subject(prem, spent):
++    """C5: the subject of a winner's follow-up - a premise the judges passed BEFORE the hit: the bench's best that no Short used, of the winner's own family first inside the
++    bench's first five. None = no such row: the winner's premise stays, as before."""
++    from whatifs import premise as PRM, topicgate as TPG
++    low = lambda x: str(x or "").strip().lower(); fam = next((b.get("family") for b in store().rows("Premise_Bench") if low(b.get("premise")) == low(prem)), "")
++    rows = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and low(b["premise"]) not in spent and low(b["premise"]) != low(prem) and b.get("src") not in ("comment", "owner")]
++    return next(iter(TPG.sieve(sorted(rows[:5], key=lambda b: not fam or b.get("family") != fam) + rows[5:], "short")), None)
++
+ def order_due(now=None):
+     """The winner's follow-up that is due now, or None: an open order whose topic was not given up, not tried in the last ORDER_WAIT_H hours, while the
+     last 7 days hold fewer than SHORTS_WEEKLY_CAP Shorts of any kind."""
+@@ -269,6 +287,7 @@ def order_due(now=None):
+     for q in LAD.open_orders():
+         plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
+         if tried and (now - tried).total_seconds() < ORDER_WAIT_H * 3600: continue
++        if _followups_say_wait(q, now): continue
+         p = str(_order_premise(q)).strip().lower()
+         if p in dropped: continue          # held twice: the follow-up is left, nothing is paid a third time
+         if sum(1 for r in _rows() if (_held(r) or _kept(r)) and str(r.get("premise", "")).strip().lower() == p) > max(0, S("SHORT_HOLD_RETRIES", int)): continue      # REVIEW1 S1: a try made and KEPT counts as a held one - never a whole new Short every ORDER_WAIT_H hours
+@@ -440,7 +459,8 @@ def pick_topic(order=None, now=None, fmt=None):
+         prem = _order_premise(order); norm = lambda x: " ".join(str(x or "").split()).lower()      # 6-month study G5 (13 Dec): the winner's title frame, and the subjects it already carried
+         frame = next((str(s.get("title") or "") for s in st.rows("Specials") if s.get("id") == key), "") or next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")
+         used = [str(s.get("title") or "") for s in st.rows("Specials") if norm(s.get("premise")) == norm(prem) and str(s.get("title") or "").strip()]
+-        return {"premise": prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:]}
++        new = _new_subject(prem, made | dropped)
++        return {"premise": (new or {}).get("premise") or prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:], **({"new_subject": True, "bench_id": new.get("bench_id")} if new else {})}
+     slate = _slate_topic(fmt)                                           # JOB 57: the launch slate's next row goes first (after a winner's follow-up, before his topic)
+     if slate: return slate
+     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
+@@ -824,7 +844,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
+         if topic.get("frame") and not day:                             # 6-month study G5 (13 Dec ruling): the winner's TITLE FRAME with a NEW SUBJECT each time (B's Day n stays as it was)
+             base += (f"THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR, titled '{topic['frame']}'. Keep its TITLE FRAME - the same sentence shape and the same kind of "
+                      "change happening to YOU - with a NEW SUBJECT: a different thing, place or part of you changed the same way, never a subject already used and never the "
+-                     "same lines again. The PREMISE above is the winner's, for its frame; your first line states the new subject's own what-if.\n" +
++                     "same lines again. " + ("The PREMISE above IS the new subject: tell that one" if topic.get("new_subject") else "The PREMISE above is the winner's, for its frame") + "; your first line states the new subject's own what-if.\n" +
+                      (f"SUBJECTS ALREADY USED IN THIS FRAME (titles): {' | '.join(topic.get('used') or [])}\n" if topic.get("used") else ""))
+         else:
+             base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
+@@ -2119,7 +2139,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
+         hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
+         fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
+                else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
+-        if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
++        won = str(order.get("format") or ((store_row := next((r for r in _rows() if r.get("id") == order.get("video_key")), None)) or {}).get("format") or "") if brk else ""
++        if brk and won in FMT.SHORTS and (order.get("push") or FMT.short_shares().get(won)): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format
+         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
+         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+         cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
