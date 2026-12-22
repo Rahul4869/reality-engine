@@ -155,7 +155,7 @@ REASONS = {
                             "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "owed_money", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready")},
-    **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void")},
+    **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
 }
 OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path
     # the models, their prices and the pages that change
@@ -180,7 +180,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "repair_waiting": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief",
     "org_stuck": "whatifs.org.memos:watchdog", "org_cap": "whatifs.org.runner:work", "org_build_held": "whatifs.org.execute:engine_tick", "dept_line": "whatifs.org.runner:work", "card_rule": "whatifs.notify:send", "audit_p0": "whatifs.org.execute:engine_tick",
     "appetite": "whatifs.org.appetite:fire", "comments_digest": "whatifs.community:process_comments", "region": "whatifs.community:experiment_results", "desk": "whatifs.org.desk:weigh", "desk_late": "whatifs.org.desk:weigh",
-    "idea": "whatifs.org.desk:weigh", "readback": "whatifs.touches:tap", "mode_ack": "whatifs.preview:decide", "pick_ack": "whatifs.packaging:apply_pick", "dash_down": "whatifs.dash:publish", "lapsed": "whatifs.notify:expire_defaults",
+    "idea": "whatifs.org.desk:weigh", "readback": "whatifs.touches:tap", "mode_ack": "whatifs.preview:decide", "pick_ack": "whatifs.packaging:apply_pick", "lapsed": "whatifs.notify:expire_defaults",
     "long_rule": "",      # the branch that brings the kind names its doer
 }
 NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in the report, never hidden; the card stays as an optional tap (`OPTIONAL`)
