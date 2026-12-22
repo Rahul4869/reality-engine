@@ -1,5 +1,5 @@
 # OPEN_ROWS_2 (23 Dec 2026, the Fable sitting): rulings after WATCHED_GIANTS. Nothing run; no film seen or heard.
-WHO: rows 1-5 and 7-9 = the builder of OPEN_ROWS.md, right after its row 6 (its block 2 waits for them); row 6 = the builder of desk/felt-23dec, or, when DUET/REPORT_FELT.md stands without it, the first builder on a branch cut from desk/felt-23dec. ROW 10 IS HELD: the number of long videos is the owner's own; build only "the month's first long video asks no Short hit" and leave the rule for the 2nd to 4th as it is.
+WHO: rows 1-5 and 7-9 = the builder of OPEN_ROWS.md, right after its row 6 (its block 2 waits for them); row 6 is being built on desk/felt2-23dec: do not build it. ROW 10 IS HELD: the number of long videos is the owner's own; build only "the month's first long video asks no Short hit" and leave the rule for the 2nd to 4th as it is.
 Code read: origin/desk/g2online-22dec 096e992b, desk/felt-23dec 28705fca. SEEN / MEASURED = the study's. Nothing here promises views.
 
 ## PART 1: RULINGS
@@ -26,7 +26,7 @@ Code read: origin/desk/g2online-22dec 096e992b, desk/felt-23dec 28705fca. SEEN /
 ## PART 2: BUILD ROWS (worst first; red test first; Rs 0 unless said; each behind its cell)
 1. PACE RECORDS (ruling 1). Tests: median 4.4 s, still 5% -> not held, numbers on its row; 26% still -> held; FILM_PACE_HOLDS TRUE -> as today; version() unchanged.
 2. THE PACE AND STILL EXAM, a workflow step, no paid call: ids in a set file, measured by measures() and still_time(), files deleted in the step; PASS/FAIL by ruling 1. Test: a hit at 12% -> FAIL, the floor stays off.
-3. COLD START'S ORDER (ruling 5). Tests: 3 under 900 -> "topic"; five under 100 -> no mode, one line; 10 -> "opening"; 15, no proven second look -> one line, the look stays.
+3. COLD START'S ORDER (ruling 5). Tests: 3 under 900 -> "topic"; five under 100 -> no mode, one line; 10 -> "opening"; 15, no proven second look -> one line, the look stays. START FROM WHAT EXISTS (22 Dec 21:27Z): desk/g3online-23dec has already mended coldstart.py for the new form (H1). Take that file's version as your base, word for word, and change only the ORDER and the counts of ruling 5 on top of it; its own tests stay green. Say in the report which lines are yours, so that the join is one step.
 4. TOPIC ROAD (ruling 3): 30 found, step 0 to 8, judge on 8, families of the newest five differ; unproven judge -> near-hit rule. Start its proof once when never proven (H5) with the held-out pairs as a separate mark and ledger row; the first proof's version stays. Tests: 30 in -> 8 asked; no near hit, no proof -> not made; a second of one family in five waits.
 5. THE SLATE'S FIVE AGAIN through row 4, after OPEN_ROWS row 1. Test: one with no near hit is replaced, not burnt.
 6. MOVES 1 AND 4 in the felt form (on desk/felt-23dec), counted on the plan: the THING named in 80% of shot orders; the worst rung in the last 12%. One rewrite naming the miss.
