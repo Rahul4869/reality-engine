@@ -22,6 +22,7 @@ DAYS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 
 def paused():
     if S("PAUSED", bool): return True
+    if S("CHANNEL_SHUT_AT"): return True      # the open rows, row 11 (23 Dec 2026): YouTube says our channel is closed - nothing paid runs until it shows it again (risk.channel_look)
     pu = parse_iso(S("PAUSED_UNTIL"))
     if pu and pu > now_utc(): return True
     return False
@@ -1060,6 +1061,9 @@ def learn():
     try:                                                         # the open rows, row 9 (23 Dec 2026): a card of before that asked him for more money leaves by itself
         from whatifs import makeup as MU; MU.close_old()
     except Exception as x: log(f"the old money card was not closed: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 11 (23 Dec 2026): YouTube's own record of our public films and of the channel - daily, paused or not, Rs 0
+        from whatifs.org import risk as RISK; RISK.daily_look()
+    except Exception as x: log(f"the look at our own films skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
