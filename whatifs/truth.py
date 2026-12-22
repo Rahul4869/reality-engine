@@ -606,7 +606,8 @@ def workflow_issues(root=None):
     for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
         t = _read(os.path.join(wf, f))
         if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
-        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+        jobs = re.split(r"(?m)^  (?=[\w-]+:[ \t]*(?:#.*)?$)", re.sub(r"(?m)(?:^|\s)#.*$", "", t))      # BATTLE A2: job by job - a job that has it never hides one that lost it
+        if any("ffmpeg" in j and f"uses: {FFMPEG_ACTION}" not in j for j in jobs): out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
         named = named or "ffmpeg" in t
     a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml")
     if not named and not os.path.exists(a): return out                 # no workflow needs ffmpeg (a mini repository of the truth tests): no action to keep

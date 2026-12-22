@@ -51,7 +51,9 @@ def test_a_run_never_opens_without_a_figure_and_never_above_any_stop(credit):
     _paid(WIN.prefix() + "20261222-exam-b", 4)
     with pytest.raises(WIN.Shut, match="this part"): WIN.open_run("exam", 25)
     credit["set"]("WIN_USD_MOST", "26"); assert WIN.open_run("topics", 30)["most"] == 1.0; WIN.close_run()            # what all runs together leave
-    credit["set"]("WIN_USD_MOST", "100000"); _paid(WIN.prefix() + "20261222-topics-c", 139)
+    _paid(WIN.prefix() + "20261222-topics-b", 1)
+    with pytest.raises(WIN.Shut, match="all runs together"): WIN.open_run("topics", 30)
+    credit["set"]("WIN_USD_MOST", "100000"); _paid(WIN.prefix() + "20261222-topics-c", 138)
     assert WIN.open_run("openings", 45)["most"] == 1.0; WIN.close_run()                            # 164 of the 165 that no cell can lift
     _paid("CRD-exam-20261222-1", 6); assert WIN.open_run("openings", 45)["most"] < 0.7              # and the credit's own floor stays under all of it
 
@@ -153,6 +155,7 @@ def test_the_bar_is_sixty_of_a_hundred_and_clear_of_chance():
     a = lambda both, split, wrong: {str(i): x for i, x in enumerate([2] * both + [1] * split + [0] * wrong)}
     assert WP.passed(WP.score(a(90, 20, 40))) and not WP.passed(WP.score(a(84, 6, 60)))               # 58 of 100: refused, whatever chance says
     assert WP.score(a(70, 50, 30))["right"] == round(95 / 150, 4) and not WP.passed(WP.score(a(20, 5, 5)))      # 75 of 100 of thirty pairs is no exam of 150
+    sure = {"n": 150, "p": 0.0}; assert not WP.passed(dict(sure, right=0.5999)) and WP.passed(dict(sure, right=0.60)) and not WP.passed({"n": 150, "right": 0.7, "p": 0.02})      # each half of the bar alone
     s = WP.score(a(75, 0, 75)); assert s["right"] == 0.5 and 0.4 < s["p"] < 0.6
 
 def test_half_of_the_exams_money_stays_for_its_one_measurement(credit, known, capsys):
