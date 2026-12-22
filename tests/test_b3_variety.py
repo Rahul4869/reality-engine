@@ -9,7 +9,7 @@ from whatifs import contract as CON, core, fakes as FK, formats as FMT, shorthoo
 from whatifs.org import shortseat as SEAT
 
 NOW = dt.datetime(2026, 12, 21, 6, 0, tzinfo=dt.timezone.utc)
-FIVE = ("if_flip", "if_command", "when", "number", "this_here")
+KINDS = ("if_flip", "if_command", "when", "number")      # the writing ruling, 22 Dec (pin moved BY DESIGN, was five): "this_here" is out
 DAYS, MINUTES = ("Day 1", "Day 3", "Day 9"), ("1 minute", "4 minutes", "9 minutes")
 
 
@@ -52,9 +52,9 @@ def test_the_count_is_read_from_its_labels():
 
 
 # ------------------------------------------------------------------ the brief
-def test_d_has_five_openings_and_the_brief_names_the_one_drawn():
-    assert FMT.short_hooks("D") == FIVE and all(FMT.SHORT_OPENINGS[k] for k in FIVE)
-    for k in FIVE:
+def test_d_has_four_openings_and_the_brief_names_the_one_drawn():
+    assert FMT.short_hooks("D") == KINDS and all(FMT.SHORT_OPENINGS[k] for k in KINDS)
+    for k in KINDS:
         b = FMT.short_brief("D", k)
         assert f"HOOK ARCHETYPE (for the first sentence): {k} - {FMT.SHORT_OPENINGS[k]}" in b and "may come later in the sentence" in FMT.SHORT_OPENINGS[k]
     assert "IF THIS" not in b and "in at most six words" in b and "What if ...?" in b and "says the condition AND its answer" in b      # JOB 56: the title is the what-if question (was "NEVER a question"). The top line is no longer one fixed frame
@@ -163,15 +163,15 @@ def test_outcomes_never_twice_running():
     assert not [i for i in range(29) if got[i] == got[i + 1]] and set(got) == set(FMT.OUTCOMES), got
 
 
-def test_the_opening_asked_for_is_none_the_last_two_shorts_said_and_the_five_take_equal_turns():
-    LINE = {"if_flip": "If x, your y.", "if_command": "If x, run.", "when": "When x, y.", "number": "For one day, x.", "this_here": "This x is y."}
+def test_the_opening_asked_for_is_none_the_last_two_shorts_said_and_the_four_take_equal_turns():
+    LINE = {"if_flip": "If x, your y.", "if_command": "If x, run.", "when": "When x, y.", "number": "For one day, x."}
     hist, got = [], []
     for i in range(500):
         k = SH.hook_for("D", hist, f"SV{i}")["level"]; got.append(k)
         assert k not in [FMT.opening_of(h["script"]) for h in hist[:2]], (i, k)
-        said = FIVE[(FIVE.index(k) + 1) % 5] if i % 4 == 3 else k                                                                 # one writer in four does not do what it was asked
+        said = KINDS[(KINDS.index(k) + 1) % 4] if i % 4 == 3 else k                                                                 # one writer in four does not do what it was asked
         hist.insert(0, {"id": f"SV{i}", "format": "D", "hook": k, "script": LINE[said]})
-    assert all(70 <= got.count(k) <= 130 for k in FIVE), {k: got.count(k) for k in FIVE}
+    assert all(95 <= got.count(k) <= 155 for k in KINDS), {k: got.count(k) for k in KINDS}
 
 
 def test_fresh_scene_moves_only_the_top_five(setting):

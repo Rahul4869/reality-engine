@@ -406,8 +406,7 @@ def _short_word(premise):
 
 _D_SURPRISES = ((7, 11), (5, 9))      # STAGE 1 D3: the scenes of each form-D script that are its two surprises ("the odd part", "then it goes quiet"; "this is odd", "then it stops pulling")
 _D_FIRST = {"plain": ("home", "Your house just got a {w}.", "A {w} hangs over your street."), "if_flip": ("day", "If {w}s visit, your house bends.", "If {w}s hover, your street floats."),
-            "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street."),
-            "this_here": ("life", "This {w} just took your house.", "This {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
+            "when": ("body", "When {w}s visit, your house bends.", "When {w}s hover, your street floats."), "number": ("sight", "One {w} now fills your house.", "One {w} hangs over your street.")}      # DESK B3+: a stake and a first line for each script; each Short takes the kind after the newest one's
 
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
