@@ -4,6 +4,13 @@ THE RULING IS `FELT_MACHINE.md` (it overrides every older paper on this form). T
 
 Three builders work at the same time. Each touches ONLY its own files. A function of another part that is not there yet is called through the interface below and tested with a stand-in.
 
+## THE FIRST FILM IS WANTED ON 25 DECEMBER (added 23 Dec 05:15 IST; it overrides the dates in the ruling)
+The shortest road to ONE film made with no hand comes first; what that film does not need comes after it.
+- K: points 2, 3, 4, 7 and the kinds that lake ice needs, first; then the rest of the library, 5 and 6. M: points 1 and 2 with one start each, first; then the rest of 3 and 5. Push a state that runs offline end to end by the evening of 24 December, and say so in the report's first line.
+- THE RUN NEEDS NO MERGE: GitHub starts only a workflow whose file name is already on main. So the proof is a new MODE of calibrate.yml (as teacherproof does on desk/teacher-22dec), started with --ref on the side branch; felt_machine_proof.yml is not made. The mode's job reads MODAL_TOKEN_ID and MODAL_TOKEN_SECRET and refuses in one plain sentence when they are missing.
+- Writing goes on the free Claude credit where its door allows it in a pause; say what each part of one run costs in cash and what is free.
+- Two more tries are planned (27 and 30 December): every run keeps all its takes and the choice's reasons as an artifact of the run, so that the next try starts from what failed.
+
 ## PART K - branch desk/feltk-23dec, cut from origin/desk/felt2-23dec
 Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D only), shorts2.py (make and its helpers), costguard.py, core.py (cells), tests/test_feltk_*.py.
 1. THE LIBRARY: the nine kinds of ruling 3.6, each with view, order words for picture / edit / move, frames, speed, cut rule, zoom, shake and blur numbers, sound cue, tries, proven. Refused words of the recipe refused in every order.
