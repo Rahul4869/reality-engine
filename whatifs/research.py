@@ -324,7 +324,7 @@ def text_for_room(rows, limit=4500):
     notes = [r["item"] for r in rows if r.get("kind") == "note"]
     sig = []
     for r in rows:
-        if r.get("kind") != "signal": continue
+        if r.get("kind") != "signal" or not r.get("item"): continue      # emptied at 21 days (III.E.4)
         parts = str(r.get("detail", "")).split(" | ")
         sig.append(f"[{r['ref']}] {r['item']} ({parts[2] if len(parts) > 2 else ''}) {r.get('source_url', '')}")
     cand = []
