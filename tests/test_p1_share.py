@@ -218,12 +218,12 @@ def test_owed_shorts_ask_him_for_no_money_while_the_share_decides(month):
 
 
 # ------------------------------------------------------------------ his Google credit, and January's 27
-def _credit(month, inr): month.setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); month.setting("GOOGLE_CREDIT_PAUSED", "")
+def _credit(month, inr): month.setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); month.setting("GOOGLE_CREDIT_PAUSED", ""); month.setting("GOOGLE_CREDIT_PROVEN_AT", _iso(month.now))      # P1 B: and Google's bill shows it this month
 
 def test_credit_ahead_capped_by_google_lines(month):
     now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(4) + 1, 23, now)); base = G.motion_share(); assert base["ahead_inr"] == 0.0
     with G.assume((), None): gs, gl = G.google_parts()
-    _credit(month, 900000); month.fresh(); sh = G.motion_share()
+    _credit(month, 900000); month.fresh(); sh = G.motion_share(count=23)                        # (at the push's own count this much money would raise January to 27: P1 B)
     assert sh["ahead_inr"] == pytest.approx(23 * gs + gl) and sh["free_inr"] == pytest.approx(base["free_inr"] + sh["ahead_inr"])      # never more than the lines Google bills
     _credit(month, 1000); month.fresh(); assert G.motion_share()["ahead_inr"] == pytest.approx(1000)
 

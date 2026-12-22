@@ -1293,6 +1293,7 @@ DEFAULTS = {
  "SPEND_WARN_SENT": ("", "auto - which spend warnings were sent this month"),
  "MACHINE_LIMIT_USD": ("12", "PR10: GitHub machine time a month the pipeline counts with, USD: the included 12 plus the owner's own GitHub budget; his Budget +5 / -5 taps move it"),
  "GOOGLE_CREDIT_MONTH_INR": ("0", "help desk 3 ruling 9 (19 Dec 2026): his Gemini Ultra's Google developer credit a month in rupees (USD 40 at the day's rate), for the lines billed wholly by Google (org/finance.GOOGLE_LINES) in his spend and in the month's plan; 0 until his ONE claim tap (finance.google_card) sets it - no other road writes it"),
+ "GOOGLE_CREDIT_PROVEN_AT": ("", "auto - P1 B (22 Dec 2026): when he said Google's own billing page shows his Ultra credit used (finance.google_proof_card); the credit counts only in the calendar month of this time, 0 in every other"),
  "GOOGLE_CREDIT_PAUSED": ("", "ruling 9 (b): the time a Google billing or quota error was seen while the credit was claimed - the credit counts Rs 0 while set; a Google call that works clears it (steward.account_ok)"),
  "GOOGLE_CREDIT_CARD_FROM": ("2027-01-01", "ruling 9 (a): the first day his Google credit's claim card may be sent (his Gemini Ultra starts in January, item 826)"),
  "GOOGLE_CREDIT_CARD_AT": ("", "auto - when the Google credit's claim card was sent (once)"),

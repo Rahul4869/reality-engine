@@ -84,15 +84,45 @@ def first_tries(month):
             if k in out and c in ("1", "m", "h"): out[k][0] += c == "1"; out[k][1] += 1
     return {k: tuple(v) for k, v in out.items()}
 
-def jan_decision():
-    """The decision's row (the first one written), or None before it is made."""
-    return next((r for r in store().rows("Feature_Ledger") if r.get("stage") == JAN_STAGE and r.get("feature") == JAN_FEATURE), None)
+def jan_decision(feature=JAN_FEATURE):
+    """The decision's row (the first one written), or None before it is made; P1 B: `feature` JAN_RAISE = the raise's row."""
+    return next((r for r in store().rows("Feature_Ledger") if r.get("stage") == JAN_STAGE and r.get("feature") == feature), None)
+
+JAN_RAISE, RAISE_BY, RAISE_CLIPS = "jan_raise", "2027-01-15", 9          # P1 B (P1_RULING 1.3): the raise's own row, the last day of the proof, and the clips a Short must have at 27
+_RAISE_NO = {}                                                         # the last look that found too few clips: asked again on another day or after another Short
+
+def jan_raise(now=None):
+    """P1 B (P1_RULING 1.3 and 1.4): January 23 -> 27, ONCE, on a second row beside the decision's - when his Google credit is proven on Google's bill
+    by RAISE_BY and the month's money, that credit in it, still gives each form-D Short RAISE_CLIPS moving clips at 27. Below that the money stays in the
+    clips. His own cells win, as in jan_decide. Returns the new row; None when nothing is raised now."""
+    now = now or now_utc(); proven = str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:10]; day = now.strftime("%Y-%m-%d")
+    if not proven.startswith(JAN) or proven > RAISE_BY or not day.startswith(JAN) or not on(now) or JAN in month_shorts() or not _desks_rate(): return None
+    r = jan_decision()
+    if not r or str(r.get("status")) != str(JAN_LOW) or jan_decision(JAN_RAISE): return None
+    from whatifs import governor as G, shorts2 as SH
+    from whatifs.org import finance as FIN
+    if not G.motion_on() or FIN.google_credit_inr(now) <= 0: return None
+    key = (day, proven, SH.made_this_month(now)); st = store()
+    if _RAISE_NO.get("v") and _RAISE_NO["v"][0] is st and _RAISE_NO["v"][1] == key: return None
+    _DECIDING.append(1)
+    try: sh = G.motion_share(now, JAN_HIGH)
+    finally: _DECIDING.clear()
+    if sh["clips"] < RAISE_CLIPS: _RAISE_NO["v"] = (st, key); return None
+    why = f"Google's bill shows your credit, and at {JAN_HIGH} each Short still gets {sh['clips']} moving clips"
+    row = {"ts": iso(now), "episode_id": JAN_EP, "stage": JAN_STAGE, "feature": JAN_RAISE, "status": str(JAN_HIGH), "promise": "",
+           "evidence": json.dumps({"count": JAN_HIGH, "was": JAN_LOW, "proven_at": proven, "clips_at_27": sh["clips"], "why": why}, sort_keys=True)}
+    st.append("Feature_Ledger", [row]); log(f"push: January raised to {JAN_HIGH} - {why}")
+    try:
+        from whatifs import notify as NT
+        NT.send("strategy", f"January: {JAN_HIGH} Shorts now, not {JAN_LOW}, because {why}.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="push|jan_raise")
+    except Exception as e: log(f"push: January's raise was made but not told ({type(e).__name__})", "WARN")
+    return row
 
 def jan_count():
     """January's Shorts while the push runs: the decision's count, JAN_LOW until it is made (never JAN_HIGH by default). Its first call at or after
     JAN_AT (the tick's own clock, never a planned month's date) makes the decision - a failure only leaves JAN_LOW and the next tick tries again."""
     if _DECIDING: return JAN_LOW                                         # P1: jan_decide prices the month (governor.motion_share), and a price asks the push's count
-    try: r = jan_decide() or jan_decision()
+    try: r = jan_decision(JAN_RAISE) or jan_raise() or jan_decide() or jan_decision()      # P1 B: the raise, once made, is January's count
     except Exception as e: log(f"push: January's count could not be decided or read ({type(e).__name__}) - it counts {JAN_LOW}", "WARN"); return JAN_LOW
     try: return int(json.loads(r.get("evidence") or "{}").get("count")) if r else JAN_LOW
     except (TypeError, ValueError): return JAN_LOW

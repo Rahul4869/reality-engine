@@ -10,14 +10,15 @@ import datetime as dt, json
 import pytest
 from whatifs import core, governor as G, costguard as CG, notify as NT, steward as STW, looks as LK, samplekinds as SK
 from whatifs.org import finance as FIN
+from tests.test_tools_partb_money import _clock, _real_clock_after      # noqa: F401
 
 NOW = dt.datetime(2027, 1, 10, 6, 0, tzinfo=dt.timezone.utc)
 
 
 @pytest.fixture
 def jan(setting, monkeypatch):
-    for mod in (core, FIN, G, NT): monkeypatch.setattr(mod, "now_utc", lambda: NOW)
-    setting("ACCOUNT_FAULT_ON", "TRUE"); setting("GOOGLE_CREDIT_PAUSED", ""); FIN.forget(); STW._ANSWERED.discard("google")
+    _clock(monkeypatch, NOW)                                                                 # P1 B: the planted clock that is put back - a module first imported under a bare lambda kept 10 Jan 2027 for every later test (test_docs_current read January's voice price)
+    setting("ACCOUNT_FAULT_ON", "TRUE"); setting("GOOGLE_CREDIT_PAUSED", ""); setting("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"); FIN.forget(); STW._ANSWERED.discard("google")
     return setting
 
 def _row(provider, inr, day="2027-01-05", basis="measured", item="gemini_pro"):
