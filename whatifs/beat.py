@@ -187,19 +187,19 @@ def look(img, premise, ep):
     import base64, threading
     from whatifs import shorts2 as SH
     from whatifs.core import cost_mark, scrub
-    from whatifs.models import ask_vision
+    from whatifs.models import ask_vision, half
     left = SH.time_left_min()
     if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: return None
-    got = {}
+    got, hp = {}, half(SH.PICTURE_HALF_KEEP)
     def ask():
         try:
             with open(img, "rb") as f: raw = f.read()
             mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"
             with cost_mark(SH.PICTURE_MEND):
                 got["r"] = ask_vision("You look at the first picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                                      FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep)
+                                      FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep, **hp)
         except Exception as e: got["e"] = e
-    t = threading.Thread(target=ask, name=f"first-look-{ep}", daemon=True); t.start(); t.join(SH.PICTURE_LOOK_S)
+    t = threading.Thread(target=ask, name=f"first-look-{ep}", daemon=True); t.start(); t.join(SH.PICTURE_LOOK_S + hp.get("half", 0))
     r = judged(got.get("r"))
     if r is None: log(f"Short {ep}: its first picture was not judged as a stranger sees it ({scrub(got['e'])[:100] if 'e' in got else 'no answer that can be read'}) - kept as made, the row is not measured", "WARN", ep)
     return r

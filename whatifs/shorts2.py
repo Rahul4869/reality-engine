@@ -1655,6 +1655,7 @@ PICTURE_MEND = "short_picture_mend"  # PICTURE MEND 15 Dec: the Cost_Log mark of
 PICTURE_FIX_TRIES = 2                # PICTURE MEND 15 Dec: a faulty picture is made again at most 2 times, BEFORE its moving clip is bought; then the make goes on with the last one
 PICTURE_LOOK_S = 60                  # PICTURE CLOCK 15 Dec: the most seconds ONE look of the picture eye may take; slower, the eye is closed for the Short and its pictures kept as made
 PICTURE_EYE_LEFT_MIN = MAKE_MIN + 5  # PICTURE CLOCK 15 Dec: the eye looks only while the Short's job still has this many minutes (25); fewer, the rest of its pictures are kept as made
+PICTURE_HALF_KEEP = PICTURE_EYE_LEFT_MIN + 15      # G3c: the minutes a picture look at half price leaves alone: the clips and the file (PICTURE_EYE_LEFT_MIN), then the film judge (judgejob.LEFT_MIN)
 PICTURE_SLOW = "slow"                # PICTURE CLOCK 15 Dec: what _picture_eye returns when its look did not answer within PICTURE_LOOK_S
 
 class PictureHeld(RuntimeError):
@@ -1683,19 +1684,19 @@ def _picture_eye(img, say, picture, ep):
     then -> PICTURE_SLOW (the caller closes the eye; a late answer is never used)."""
     import base64, threading
     from whatifs.core import cost_mark, COST_MARK
-    from whatifs.models import ask_vision
+    from whatifs.models import ask_vision, half
     def q(x): return " ".join(str(x or "").split()).replace('"', "'")
     try:
         with open(img, "rb") as f: raw = f.read()
         mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"      # PICTURE MEND 15 Dec: the type the picture's bytes are, whatever its name says
-        got, mk = {}, getattr(COST_MARK, "name", "")
+        got, mk, hp = {}, getattr(COST_MARK, "name", ""), half(PICTURE_HALF_KEEP)
         def look():
             try:
                 with cost_mark(mk):
                     got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
-                                          PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
+                                          PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep, **hp)
             except Exception as e: got["e"] = e
-        t = threading.Thread(target=look, name=f"picture-eye-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
+        t = threading.Thread(target=look, name=f"picture-eye-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S + hp.get("half", 0))
         if t.is_alive(): return PICTURE_SLOW                                                           # PICTURE CLOCK 15 Dec: no answer in time - the picture kept, the eye closed by the caller
         if "e" in got: raise got["e"]
         r = got.get("r")
@@ -1967,7 +1968,7 @@ def _stills_eye(paths, ep, roles=None):
     import base64, io, threading
     from PIL import Image
     from whatifs.core import cost_mark, COST_MARK
-    from whatifs.models import ask_vision
+    from whatifs.models import ask_vision, half
     from whatifs.org import look as LOOK
     try:
         pics = []
@@ -1975,13 +1976,13 @@ def _stills_eye(paths, ep, roles=None):
             with Image.open(p) as im:
                 im = im.convert("RGB"); im.thumbnail((STILLS_LOOK_SIDE, STILLS_LOOK_SIDE)); b = io.BytesIO(); im.save(b, "JPEG", quality=85)
             pics.append(("image/jpeg", base64.b64encode(b.getvalue()).decode()))
-        got, mk = {}, getattr(COST_MARK, "name", "")
+        got, mk, hp = {}, getattr(COST_MARK, "name", ""), half(PICTURE_HALF_KEEP)
         def look():
             try:
                 with cost_mark(mk):
-                    got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep, **({"roles": tuple(roles)} if roles else {}))
+                    got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep, **({"roles": tuple(roles)} if roles else {}), **hp)
             except Exception as e: got["e"] = e
-        t = threading.Thread(target=look, name=f"stills-look-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)
+        t = threading.Thread(target=look, name=f"stills-look-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S + hp.get("half", 0))
         if t.is_alive(): return PICTURE_SLOW
         if "e" in got: raise got["e"]
         return got.get("r")

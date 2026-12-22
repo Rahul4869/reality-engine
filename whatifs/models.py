@@ -697,8 +697,36 @@ def _suspect(role, mid):
         if DR.on() and role in DR.PROOFS and role not in PROVING and mid == DR._current().get(role): DR._put(role, suspect=mid)
     except Exception as e: log(f"a 'not found' was not noted: {type(e).__name__}", "WARN")
 
+HALF_WAIT_S, HALF_NOES, HALF_LEAST_S, HALF_GAP_S = 900, 2, 60, 20      # G3c: the longest one look waits at half price, its refusals before the full price, the shortest wait worth asking for, the pause between two askings
+def half(keep_min):
+    """G3c (22 Dec 2026): what a look that may be bought at Google's half price (service tier "flex": an answer in 1 to 15 minutes, it may refuse) adds to its call:
+    {"half": the seconds it may wait}. {} = the full price at once: the cell HALF_LOOKS_ON is off, the job has no clock (the tick, a paid proof), or its clock
+    holds no more than the `keep_min` minutes its own work still needs - a look is never paid with the job."""
+    if not S("HALF_LOOKS_ON", bool): return {}
+    from whatifs import episode as EP, shorts2 as SH
+    left = [x for x in (SH.time_left_min(), EP.time_left_min()) if x is not None]
+    room = min(HALF_WAIT_S, (min(left) - keep_min) * 60) if left else 0
+    return {"half": int(room)} if room >= HALF_LEAST_S else {}
+
+def _half_post(post, body, room, episode, unread):
+    """G3c: the call at half price, asked again once after a refusal, all of it inside `room` seconds. None = the caller asks the same at the full price (refused
+    twice, a model without the tier, no answer in time). A call that was sent and never answered is on the book (`unread`) before it is given up."""
+    end = time.time() + room
+    for n in range(HALF_NOES):
+        left = end - time.time()
+        if n and left < HALF_LEAST_S: break
+        try: r = post(dict(body, serviceTier="flex"), left)
+        except requests.exceptions.ReadTimeout: unread(); why = "no answer in time"
+        except requests.exceptions.RequestException as e: why = type(e).__name__
+        else:
+            if r.status_code == 200: return r
+            why = f"refused ({r.status_code})"
+            if r.status_code in (429, 503) and n + 1 < HALF_NOES: time.sleep(HALF_GAP_S); continue
+        break
+    log(f"a look at half price: {why} - asked at the full price", "INFO", episode); return None
+
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
-def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
+def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None, half=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
     vparts = []
@@ -711,10 +739,13 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
     _t0 = time.time()
-    try: r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
-    except requests.exceptions.ReadTimeout:                                # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
+    def post(b, wait): return requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=b, timeout=wait)
+    def unread():                                                          # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
         est = (len(str(system)) + len(str(prompt or ""))) // 4; pin, _pout, pro = _gem_prices(answered, mid)
-        _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est); raise
+        _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est)
+    r = _half_post(post, body, half, episode, unread) if half else None    # G3c: a look that may wait asks at half price first
+    try: r = r if r is not None else post(body, 600)
+    except requests.exceptions.ReadTimeout: unread(); raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code == 404 and not getattr(FORCED, "ids", {}).get(role): _suspect(answered, mid)      # desk 22 Dec (models): the judges ask here directly, so no refresh follows as in ask()
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
@@ -723,8 +754,9 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
         u = j.get("usageMetadata") or {}; pin, pout, pro = _gem_prices(answered, mid)      # PATCH1 A3 (M6a): a broken price lookup falls back to the cells, never drops the row
         out_tok = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); in_tok = int(u.get("promptTokenCount", 0) or 0)
-        usd = (in_tok * pin + out_tok * pout) / 1e6
-        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
+        flex = str(u.get("serviceTier") or "").lower() == "flex"           # G3c: booked by the tier the REPLY names, never by the one that was asked for
+        usd = (in_tok * pin + out_tok * pout) / 1e6 * (0.5 if flex else 1.0)
+        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured_flex" if flex else "measured", ms=_ms)
         CACHE.record_other(episode, usd)
     except Exception as e:                                                 # PATCH1 A3 (M6a): no silent pass - a row that is not written is said, and the video's notes say it
         log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
@@ -1086,23 +1118,23 @@ def _batch_close(bid, headers, episode=None):
 
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
-def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
+def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, half=None):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
-    (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model)."""
+    (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model). half = models.half: the first road alone may wait."""
     if FAKE:
         from whatifs.fakes import fake_reply
         return parse_json(fake_reply("vision", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
-    for role in roles:
-        try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode))
+    for n, role in enumerate(roles):
+        try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode, **({"half": half} if half and not n else {})))
         except Exception as e: log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
     return None
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, half=None):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
@@ -1120,7 +1152,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
             ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
-                                      video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+                                      video=(None, 0, "low"), **({"half": half} if half else {})))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
         return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 

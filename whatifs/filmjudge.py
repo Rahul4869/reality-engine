@@ -309,7 +309,8 @@ def _asked(src, question, road, fake, clean, episode=None):
     if monthly_cap_reached(maintenance=False): return void("cap", "the month's AI cap is reached")
     all_ = src if isinstance(src, tuple) else (src,); files = [str(x) for x in all_ if os.path.isfile(str(x))]
     if files and sum(os.path.getsize(x) for x in files) + len(SYSTEM) + len(question) > M.INLINE_MAX * 3 // 4: return void("large", f"{' and '.join(os.path.basename(x) for x in files)} is too large to send inline")
-    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road(), episode=str(episode)) if episode else road())))
+    from whatifs import judgejob as JJ
+    try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road(), episode=str(episode)) if episode else road()), **M.half(JJ.LEFT_MIN)))      # G3c: half price while the job keeps the minutes all its looks need
     except Exception as e: return void(_transport(e) or ("denied" if _denied(e, len(files) < len(all_)) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")

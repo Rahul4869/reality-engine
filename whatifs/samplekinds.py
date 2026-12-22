@@ -228,13 +228,13 @@ def _wav(b, sr):
 
 
 def _usage(j):
-    """(output incl. thinking, input) tokens when the reply says them (tts_gemini.py:318-322 and the thinking count), else (None, None)."""
+    """(output, thinking, input) tokens when the reply says them (tts_gemini.py:318-322 and the thinking count), else (None, None, None)."""
     u = j.get("usage") or j.get("usageMetadata") or {}
     out = next((u[k] for k in ("total_output_tokens", "output_tokens", "candidatesTokenCount") if isinstance(u.get(k), int)), None)
-    if out is None: return None, None
+    if out is None: return None, None, None
     th = next((u[k] for k in ("total_thought_tokens", "thought_tokens", "thoughtsTokenCount") if isinstance(u.get(k), int)), 0)
     inp = next((u[k] for k in ("total_input_tokens", "input_tokens", "promptTokenCount") if isinstance(u.get(k), int)), 0)
-    return out + th, inp
+    return out, th, inp
 
 
 def _usd(kind, text, j):
@@ -245,10 +245,10 @@ def _usd(kind, text, j):
         rt = j.get("reference_tokens")
         return 3 * 0.08 + max(0, rt - 4096) * 0.02 / 1000 if isinstance(rt, int) and not isinstance(rt, bool) and rt >= 0 else None
     if kind in ("voice_google", "pic_google"):
-        out, inp = _usage(j)
+        out, th, inp = _usage(j)
         if out is None: return None
-        if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
-        return out * 30e-6 + inp * 1.5e-6      # input 1.50 a million (page); output 30 a million = 0.0336 / 1,120 tokens a 1K picture: INFERRED, thinking at the picture rate
+        if kind == "voice_google": return (out + th) * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
+        return out * 30e-6 + th * 7.5e-6 + inp * 1.5e-6      # USD a million, Google's page read on 22 Dec 2026: images 30 (1,120 tokens a 1K picture), text and thinking 7.50, input 1.50 (G3d: thinking was booked at 30)
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 

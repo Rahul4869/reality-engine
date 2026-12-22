@@ -111,12 +111,14 @@ def small_copy(path, out, seconds=None):
                    check=True, timeout=300, capture_output=True)
     return out
 
+HALF_KEEP = {"ear": 45, "short": 25, "long": 60}      # G3c: the minutes of the job a look at half price leaves alone - the pictures, the file and the film judge still come after a Short's ear, the hand-over and the judge
+#                                                       after its eye, a long video's upload after its eye. Not here = the full price: a long video's ear, hours of work come after it
 def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
     return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
-                       max_tokens=ANSWER, think=THINK)
+                       max_tokens=ANSWER, think=THINK, **({} if kind not in HALF_KEEP else M.half(HALF_KEEP[kind])))
 
 def _judge(kind, path, premise, title, ep, small=None):
     ans = None
