@@ -25,7 +25,7 @@ def guide(fmt):
     """(voice, base style) of the format's cell 'Voice|style' (SHORT_VOICE_A, SHORT_VOICE_B, else SHORT_VOICE_OTHER); ('', '') = an empty cell: the
     guide's own voice as before."""
     f = str(fmt or "")
-    v = str((S("SHORT_VOICE_A") if f in ("A", "C", "D") else S("SHORT_VOICE_B") if f == "B" else S("SHORT_VOICE_OTHER")) or "").strip()      # each cell read by its name; PART B C: the whole story speaks in A's voice
+    v = str((S("SHORT_VOICE_A") if f in ("A", "C", "D", "E") else S("SHORT_VOICE_B") if f == "B" else S("SHORT_VOICE_OTHER")) or "").strip()      # each cell read by its name; PART B C: the whole story speaks in A's voice
     gv, _, gs = v.partition("|"); return gv.strip(), gs.strip()
 
 def clock_s(label):
@@ -66,7 +66,7 @@ def plan(lines, fmt="", roles=None, labels=None, subject="", verdict=""):
                      stress=next((w for w in reversed(subj) if _word_in(w, line)), "") or _absolute(line))
         elif i == n - 1:
             hang = {"A": "grave and quiet, left hanging", "B": "low and quiet, a hint of what tomorrow brings, left hanging",
-                    "C": "warm and certain, close to you, the story landing whole", "D": "certain and close, the last count landing"}.get(fmt, "quiet, left hanging")      # PART B C: the last line lands, it never hangs
+                    "C": "warm and certain, close to you, the story landing whole", "D": "certain and close, the last count landing", "E": "certain and close, the last count landing"}.get(fmt, "quiet, left hanging")      # PART B C: the last line lands, it never hangs
             d.update(feel=hang, pace="slow", loud=-2 if (fmt == "A" and line.endswith(("...", "\u2026"))) else -1, pause_before=PAUSE_BEFORE_LAST,
                      events=["breath"], stress=next((w for w in str(verdict or "").split() if len(w) >= 3 and _word_in(w, line)), ""))
         elif fmt in ("B", "C") and role == "wrong":                         # PART B C: the whole story's turn speaks as B's
@@ -77,7 +77,7 @@ def plan(lines, fmt="", roles=None, labels=None, subject="", verdict=""):
             d.update(**(dict(feel="calm and steady, a friendly guide", pace="unhurried") if l < 0.34 else
                         dict(feel="tighter and firmer, attention sharpening", pace="a little quicker") if l < 0.67 else
                         dict(feel="tense, low and urgent", pace="quicker", loud=1, stress=_absolute(line))))
-        elif fmt in ("A", "C", "D"):                                        # STAGE 1 D1: D speaks A's arc until its own voice cell (D8); PART B C: A's arc, calm -> alarm -> awe, over the whole story's clock
+        elif fmt in ("A", "C", "D", "E"):                                        # STAGE 1 D1: D speaks A's arc until its own voice cell (D8); PART B C: A's arc, calm -> alarm -> awe, over the whole story's clock
             d.update(**(dict(feel="calm and curious, close", pace="unhurried", loud=-1) if l < 0.34 else
                         dict(feel="alarm rising, more urgent", pace="quicker", loud=1, stress=_absolute(line)) if l < 0.67 else
                         dict(feel="awed, almost reverent", pace="slow", stress=_absolute(line))))

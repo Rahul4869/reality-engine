@@ -1045,7 +1045,7 @@ def _road_fits(ep, what):
     log(f"Short {ep}: its {what} is not tried - about {sec / 60:.1f} minutes for it would leave less than {MAKE_MIN} minutes of the job for the make (no voice paid for it)", "WARN", ep)
     return False
 
-SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict", "series", "bar")      # K4: every field of a Short's script the writer writes
+SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict", "series", "bar", "place")      # K4: every field of a Short's script the writer writes
 
 def _shown(sc):
     """K4 (MEND list): the Short as the writer is shown it for ONE rewrite - every field it writes (format B's series and bar too), never the code's
@@ -1153,7 +1153,7 @@ def voice(sc, ep, wd, sub="voice"):
     fv, fs = SV.guide(SV.fmt_of(sc))                                     # K12 V3: the format's own voice (a cell), spoken as one take; his pick still wins (voice.short_pick)
     from whatifs import looks as LK
     force = LK.voice_force(SV.fmt_of(sc))                                # STAGE 1 D8: a form-D Short speaks with the engine, model and voice of its own cell (any other form: nothing is picked)
-    if SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
+    if SV.fmt_of(sc) in LK.FORMS and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
@@ -1499,6 +1499,8 @@ PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical
 PICTURE_NOT_SHOWN = " Show exactly this, clearly, as the main subject: {picture}."      # PICTURE MEND 15 Dec: added at the END of a re-made picture's words when the eye saw it not show its scene
 PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and simple, or out of frame."      # PICTURE MEND 15 Dec: added at the END when the eye saw a deformed face or hand or garbled text
 PICTURE_SIMPLE = " Keep it simple: one figure at most, its hands out of the frame, plain surfaces without lettering."      # STAGE 1B item 3 (F11 change 5): the words of the ONE last try of a picture still faulty after its re-makes
+NOBODY_NOT_CLEAN = " No text, no letters, no signs. Every surface natural and simple."      # FORM E (22 Dec 2026): the same two for a picture with nobody on screen - never a word that calls a figure in
+NOBODY_SIMPLE = " Keep it simple: the one main thing, plain surfaces without lettering."
 PICTURE_LAST_TRIES = 1               # STAGE 1B item 3: that last try - one re-make with the simpler words, then one look; still faulty -> PictureHeld (the money door counts it)
 
 def _picture_eye(img, say, picture, ep):
@@ -1561,7 +1563,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
     still faulty after its PICTURE_FIX_TRIES re-makes gets ONE last try in simpler words (PICTURE_SIMPLE) before it is held (PictureHeld)."""
     from whatifs import media as MD
     from whatifs.core import cost_mark
-    pic, say = _scene_words(sc, s)
+    pic, say = _scene_words(sc, s); not_clean, simple = (NOBODY_NOT_CLEAN, NOBODY_SIMPLE) if s.get("nobody") else (PICTURE_NOT_CLEAN, PICTURE_SIMPLE)
     n = unread = 0; ns = nc = False
     eye.setdefault("order", []).append(s["i"])                                                         # JOB 54 item 3: the pictures in the order they were looked at (a neighbour is the one before)
     for k in range(PICTURE_FIX_TRIES + PICTURE_LAST_TRIES + 1):
@@ -1589,7 +1591,7 @@ def _picture_mend(sc, s, img, made_with, ep, w, h, eye, still=None):
             raise PictureHeld(f"picture {s['i'] + 1} still faulty after {PICTURE_FIX_TRIES} re-makes and a last simpler one ({r['why']}): held before its clip was bought")      # T7 (F13) | STAGE 1B item 3
         ns, nc = ns or not r["shows"], nc or not r["clean"]
         last = k >= PICTURE_FIX_TRIES                                                                  # STAGE 1B item 3 (F11 change 5): the last try, in simpler words
-        words = made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (PICTURE_NOT_CLEAN if nc else "") + (PICTURE_SIMPLE if last else "") + (f" {r['show']}." if r.get("show") else "")      # STAGE 1B item 3: the eye's "show" LAST - never its why
+        words = made_with + (PICTURE_NOT_SHOWN.format(picture=pic.rstrip(". ")) if ns else "") + (not_clean if nc else "") + (simple if last else "") + (f" {r['show']}." if r.get("show") else "")      # STAGE 1B item 3: the eye's "show" LAST - never its why
         try:
             with cost_mark(PICTURE_MEND): (still or MD.still)(words, img, ep, seed=f"{ep}|{s['i']}|eye{k + 1}", w=w, h=h, **({} if s["i"] else _f1l()))
         except Exception as e:
@@ -1915,7 +1917,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     look that gave no answer, asked once more - the film judge would never pass the Short (with SHORT_STILLS_LOOK_ON FALSE nobody asks: as before)."""
     from whatifs import specials as SP, media as MD, looks as LK, beat as BEAT
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
-    sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
+    sheet = LK.anchor(pl.get("format"), wd)      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid); FORM E: the path of its own first picture, the reference of every later one
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
     kept = {s["i"] for s in shots if redo is not None and s["i"] not in redo and os.path.isfile(os.path.join(wd, f"c{s['i']}.mp4"))}      # JOB 24 B: made and paid already - kept as they are, nothing bought again
     own = {}                                                    # STAGE 1B J4/J5: THE STILLS PASS - every picture the Short buys is made, measured and looked at by the picture eye BEFORE any clip is bought
@@ -2155,7 +2157,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=No
     from whatifs.models import ask
     from whatifs.org import psyche as PSY
     from whatifs.voice import NewVoiceOnce
-    r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
+    r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl, fmt); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
     if not first: return None
@@ -2193,7 +2195,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i, no=No
     except NewVoiceOnce as e: e.script = sc2; raise                  # T6 (F8): the new voice failed its first try on this road - the Short waits for its voice on THIS script
     except Exception as e:
         log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return None
-    a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
+    a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2, fmt)["hook_end_s"]
     log(f"Short {ep}: held for its opening line alone, so the writer shortened that line (try {i} of {OPEN_RETRY_TRIES}) and the whole road ran again (tags, voice, plan, every check of the short gate): "
         f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
     return sc2, v2, pl2, g2
@@ -2453,10 +2455,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         cold = _cold() == "opening"
         kind = {"level": FMT.opening_of(topic.get("first_sentence")), "holdout": False} if topic.get("slate_id") else hook_for(fmt, hist, ep, cold=cold)      # the desk, 22 Dec: a slate's first sentence is fixed - its own kind goes to the brief and the row, none is drawn
         choice = dict(kind, title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
-    if fmt == "D":                                                               # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call
-        from whatifs import looks as LK
-        why_d = LK.ready()
-        if why_d: log(f"Shorts: a form-D Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": "form_d", "why": why_d}
+    from whatifs import looks as LK
+    if fmt in LK.FORMS:                                                          # STAGE 1 D5: form D's cells (its look, the maker of its shots without the figure, the figure's sheet) are read BEFORE the first paid call; FORM E: its own
+        why_d = LK.ready(fmt)
+        if why_d: log(f"Shorts: a form-{fmt} Short cannot be made ({why_d}) - not started, nothing spent", "WARN"); return {"ok": False, "skipped": f"form_{fmt.lower()}", "why": why_d}
     ok_j, why_j = DOOR.may_start("short", now, form=fmt)                         # STAGE 1 D12: the film judge is proven for ONE form - a Short asks the judge of its OWN form before any paid call
     if not ok_j: return {"ok": False, "skipped": "judge_void", "why": why_j}
     est = est_inr(fmt)
@@ -2784,7 +2786,7 @@ def _file_redo(gf, sg, pl):
     redo = {}
     for n in sorted(set(mm) | set(dd) | set(jj)):
         for s in of(n):
-            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + (PICTURE_NOT_CLEAN if n in dd else "") + (PICTURE_ONE_SHOT if n in jj else "")
+            redo[int(s["i"])] = (PICTURE_NOT_SHOWN.format(picture=str(s.get("picture") or "").rstrip(". ")) if n in mm else "") + ((NOBODY_NOT_CLEAN if s.get("nobody") else PICTURE_NOT_CLEAN) if n in dd else "") + (PICTURE_ONE_SHOT if n in jj else "")
     for i in sorted(set(fz)): redo[i] = str(redo.get(i) or "") + PICTURE_MOVES      # STAGE 1B J7
     for s in shots:                                        # a shot that starts on the frame a re-made clip ended on is made again with it
         if s.get("src") not in ("picture", "same", "loop") and int(s["i"]) not in redo and int(s["i"]) - 1 in redo: redo[int(s["i"])] = ""

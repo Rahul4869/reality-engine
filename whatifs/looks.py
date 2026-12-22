@@ -17,6 +17,8 @@ _PLAIN = {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": 
 _CARD = {}
 
 
+FORMS = ("D", "E")                               # the forms whose pictures, clips and voice come through this module (FORM E: nobody on screen, one place)
+
 def card():
     """The sample card's texts: {looks: {A, B}, figure, nobody, sheet: {A, B}} (looks.json, read once)."""
     if not _CARD:
@@ -78,27 +80,30 @@ def voice_pick():
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
     cell SHORT_VOICE_D names (eleven.forcing, the voice trial's own switch). Any other form, and a long video: nothing is picked, the voice job
-    speaks as before (VOICE_ENGINE_PICK). An unreadable cell raises: no voice is bought on a guess."""
+    speaks as before (VOICE_ENGINE_PICK). An unreadable cell raises: no voice is bought on a guess. FORM E speaks with the same cell."""
     import contextlib
-    if str(fmt or "") != "D": return contextlib.nullcontext()
+    if str(fmt or "") not in FORMS: return contextlib.nullcontext()
     kind, name = voice_pick()
     if kind not in VOICE_KINDS or not name: raise ValueError(f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r}: it names a voice kind and a voice")
     from whatifs import eleven as EL
     return EL.forcing(VOICE_KINDS[kind][0], VOICE_KINDS[kind][1], name)
 
-def ready():
+def ready(fmt="D"):
     """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
-    shots without the figure, the clip kind, the voice, the figure's sheet. A cell's value is never guessed or mended."""
+    shots without the figure, the clip kind, the voice, the figure's sheet. A cell's value is never guessed or mended. FORM E asks for no sheet and
+    no plain maker: nobody is on screen, and every picture comes from the maker that takes its first one as the reference (buyer)."""
     if look() not in LOOKS: return f"SHORT_LOOK is {look()!r} (it may be {' or '.join(LOOKS)})"
-    if plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
+    if fmt != "E" and plain_kind() not in PLAIN_KINDS: return f"SHORT_PLAIN_KIND is {plain_kind()!r} (it may be {' or '.join(PLAIN_KINDS)})"
     if clip_kind() not in CLIP_KINDS: return f"SHORT_CLIP_KIND is {clip_kind()!r} (it may be {', '.join(CLIP_KINDS)})"
     if voice_pick()[0] not in VOICE_KINDS or not voice_pick()[1]: return f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r} (it is '<voice kind>|<voice name>'; the kind may be {', '.join(VOICE_KINDS)})"
-    if not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
+    if fmt != "E" and not str(S("SHORT_SHEET_FILE") or "").strip(): return "SHORT_SHEET_FILE is empty: the figure's sheet is not filed, and no picture of the figure is bought without it"
     return ""
 
 def shows_figure(shot):
     """Does this picture show the figure? Yes - unless its writer marked it figure-free ("figure": false) AND its words name no person (PERSON):
-    an unmarked or unclear shot is a figure shot, so the plain maker is never asked for a person."""
+    an unmarked or unclear shot is a figure shot, so the plain maker is never asked for a person. FORM E: its plan marks every shot "nobody" - the
+    form says it, never the words ("your street" is an empty street)."""
+    if isinstance(shot, dict) and shot.get("nobody"): return False
     return not (isinstance(shot, dict) and shot.get("figure") is False and not PERSON.search(str(shot.get("picture") or "")))
 
 def plain(text):
@@ -123,8 +128,27 @@ def figure_words(shot):
     fig = card()["figure"]; own = plain((shot or {}).get("clothes")).rstrip(".")
     return fig.split(FIGURE_KEEPS)[0] + FIGURE_KEEPS + "wearing " + own + " - these clothes, never those of the reference sheet." if own else fig
 
+PLACE_SAID = "One place in one light, the same in every picture: {place}."      # FORM E: ONE SCENE LOCK - said with every picture
+REF_SAID = "The reference picture is that same place a little earlier: keep its place, its main thing, its colours and its light, and show what is new now."      # ... and with every picture that has the reference
+CLIP_SAME = "It is the same place and the same light from the first frame to the last: {place}."      # ... and with every clip
+CLIP_ON = "It goes on from the clip before: {before}."
+CLIP_NOBODY = "no people, no morphing shapes, no text, no camera cuts"      # FORM E's own list: nobody is on screen, so no word of faces, fingers or lips
+
+def anchor(fmt, wd):
+    """What the pictures and clips of a Short are bought with beside their words: form D the figure's sheet (sheet: it raises without one); FORM E the
+    Short's own FIRST picture (its path: nothing is read or bought here); any other form None (the older roads)."""
+    return sheet(wd) if fmt == "D" else os.path.join(wd, "f0.png") if fmt == "E" else None
+
+def _refs(shot, path):
+    """FORM E: the reference a picture is bought with. Every later picture: the first one. The first itself: none - or, made again when the others stand
+    already (the look over all pictures, a file mend), the second one, which was drawn from it: the place stays the one they all show."""
+    if (shot or {}).get("i"): return [path]
+    second = os.path.join(os.path.dirname(path), "f1.png"); return [second] if os.path.isfile(second) else []
+
 def _lead(shot):
-    c = card(); return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
+    c = card()
+    if shot.get("nobody"): return " ".join(x for x in (c["looks"][look()], c["nobody"], PLACE_SAID.format(place=plain(shot["place"]).rstrip(".")) if shot.get("place") else "", REF_SAID if shot.get("ref") else "") if x)
+    return c["looks"][look()] + " " + (figure_words(shot) if shows_figure(shot) else c["nobody"])
 
 def words(shot, tail=""):
     """What a form-D picture is asked with: the look's own words, the figure's sentence (or 'No people anywhere.'), then the shot - inside the
@@ -283,8 +307,16 @@ def file_sheet(now=None, api=None, upload=None):
 def buyer(shot, sheet_path):
     """The one buy of this shot's picture, in the call shape of media.still (make() and the picture check's re-make call it as they call that):
     a shot that shows the figure from FIGURE_KIND with the sheet, any other from the cell's maker with no sheet. Words added behind the shot's
-    own (light, mend) are kept; the shot's words give way to them."""
+    own (light, mend) are kept; the shot's words give way to them. FORM E (a "nobody" shot; `sheet_path` = anchor: its first picture): every picture
+    from FIGURE_KIND, the maker that takes a reference, with the reference _refs names - asked at the moment it is bought."""
     from whatifs import sellers as SL
+    if shot.get("nobody"):
+        base0 = words(shot)
+        def one_place(prompt, path, episode, seed=None, w=None, h=None, tail=""):
+            refs = _refs(shot, sheet_path); own = dict(shot, ref=bool(refs)); more = prompt[len(base0):] if str(prompt).startswith(base0) else ""
+            return SL.buy(FIGURE_KIND, words(own, " ".join(x for x in (more.strip(), str(tail or "").strip()) if x)), episode, path, refs=refs, seed=seed), None
+        one_place.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)
+        return one_place
     fig = shows_figure(shot); kind = FIGURE_KIND if fig else plain_kind(); base = words(shot)
     def still(prompt, path, episode, seed=None, w=None, h=None, tail=""):
         if not fig and kind not in PLAIN_KINDS: raise ValueError(f"SHORT_PLAIN_KIND is {kind!r} (it may be {' or '.join(PLAIN_KINDS)})")      # never bought on a guess
@@ -314,8 +346,13 @@ def shows_move(move, picture):
 
 def clip_words(shot):
     """CLIP WORDS (22 Dec 2026): what a form-D clip is asked with - what moves in it (the shot's "doing": shortab.plan) where its scene has a move, its
-    movement already begun, the camera still, then what its picture shows (each a sentence of its own) and what must not happen."""
+    movement already begun, the camera still, then what its picture shows (each a sentence of its own) and what must not happen. FORM E: also what goes
+    on from the clip before it, and the same place in the same light; its picture's words give way inside the sellers' limit, never those."""
     s = shot or {}; doing = _stop(plain(s.get("doing")))
+    if s.get("nobody"):
+        head = " ".join(x for x in (doing[:1].upper() + doing[1:], CLIP_ON.format(before=plain(s["before"]).rstrip(" .")) if s.get("before") else "", CLIP_BEGUN) if x)
+        tail = " ".join(x for x in (CLIP_SAME.format(place=plain(s["place"]).rstrip(".")) if s.get("place") else "", CLIP_NOBODY + ".") if x)
+        return " ".join(x for x in (head, _stop(_cut(plain(s.get("picture")), SK.TEXT_MOST - len(head) - len(tail) - 3)), tail) if x)
     return " ".join(x for x in (doing[:1].upper() + doing[1:], CLIP_BEGUN, _stop(plain(s.get("picture"))), CLIP_NEVER + ".") if x)
 
 def clip(img, text, path, episode, sheet_path, seed=None):
