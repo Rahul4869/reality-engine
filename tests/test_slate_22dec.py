@@ -115,7 +115,7 @@ def _pinned(row, before=""):
     SH._pin_slate(s, SH.slate_fixed(_topic(row)), "SHT", "x"); return s
 
 # the order of LAUNCH_SLATE_22DEC.md as ruled: rows 1, 2, 4, 3, 5 - two openings on the body (space, ten times taller) never stand side by side
-FIVE = (("What If You Parachuted Into a Thundercloud?", "If you parachute into a thundercloud, you can fall up."),
+FIVE = (("What If You Parachuted Into a Thundercloud?", "If you jump into a thundercloud, you can fall up."),
         ("What If You Started to Drown in Space?", "In space, one leak in your suit can drown you."),
         ("What If Your Elevator Stopped Between Floors?", "If your elevator stops between floors, don't climb out."),
         ("What If You Were Ten Times Taller?", "If you were ten times taller, one step would break your leg."),
@@ -239,18 +239,18 @@ def test_row_2s_suit_is_in_every_picture_of_him_also_after_a_rewrite(monkeypatch
 # ------------------------------------------------------------------ the judged words outlive the later rewrites; the whole road
 def test_a_later_rewrite_keeps_the_judged_title_picture_and_sentence_and_may_only_shorten_it():
     s = _pinned(_shipped()[0]); b = s["beats"][0]; new = lambda line: dict(s, title="What If Your Kite Flew Away?", beats=[{"role": "condition", "line": line, "picture": "a kite", "stake": "home"}] + s["beats"][1:])
-    for line in ("Your kite flies off.", "If you parachute into a thundercloud, you can fall up and up, right to the top.", "Your parachute burns.", ""):
+    for line in ("Your kite flies off.", "If you jump into a thundercloud, you can fall up and up, right to the top.", "Your parachute burns.", ""):
         fx = SH._carried(s, new(line)); assert (fx["title"], fx["beats"][0]["line"], fx["beats"][0]["picture"]) == (s["title"], b["line"], b["picture"]), line
         assert fx["beats"][0]["stake"] == "home"                                                 # the writer's own fields stay his
-    fx = SH._carried(s, new("Parachute into a thundercloud and you fall up.")); assert fx["beats"][0]["line"] == "Parachute into a thundercloud and you fall up."      # shorter, the same event: taken
+    fx = SH._carried(s, new("Jump into a thundercloud and you fall up.")); assert fx["beats"][0]["line"] == "Jump into a thundercloud and you fall up."      # shorter, the same event: taken
     free = {k: v for k, v in s.items()}; free["beats"] = [{k: v for k, v in b.items() if k != "slate"}] + s["beats"][1:]
     assert SH._carried(free, new("Your kite flies off."))["title"] == "What If Your Kite Flew Away?"      # any other Short: the writer's rewrite, as before
 
 
 def test_only_a_shorter_line_that_still_says_the_same_may_replace_a_judged_sentence(monkeypatch):
-    rows = _shipped(); ok = {0: "Parachute into a thundercloud and you fall up.", 1: "In space, one suit leak can drown you.", 2: "If elevators stop between floors, don't climb out.", 3: "Ten times taller, one step breaks your leg."}
+    rows = _shipped(); ok = {0: "Jump into a thundercloud and you fall up.", 1: "In space, one suit leak can drown you.", 2: "If elevators stop between floors, don't climb out.", 3: "Ten times taller, one step breaks your leg."}
     for i, line in ok.items(): assert SH._slate_shorter(rows[i]["first_sentence"], line), line
-    for i, line in ((0, "Parachute into a thundercloud and you fall."), (3, "One step would break your leg."), (2, "If your elevator stops between floors, climb out."), (4, "Corn can bury you alive in twenty seconds."), (4, "Look up tonight. It is gone."), (4, "")):
+    for i, line in ((0, "Jump into a thundercloud and you fall."), (3, "One step would break your leg."), (2, "If your elevator stops between floors, climb out."), (4, "Corn can bury you alive in twenty seconds."), (4, "Look up tonight. It is gone."), (4, "")):
         assert not SH._slate_shorter(rows[i]["first_sentence"], line), line                       # the turn, the size, the warning, "moving corn": never dropped
     from whatifs import models as M
     asked = []; line = [ok[3]]; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"line": line[0]})
