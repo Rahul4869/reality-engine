@@ -25,12 +25,16 @@ def test_the_switch_ships_true_and_nothing_runs_before_a_passed_proof(cloud, mon
     def no(*a, **k): raise AssertionError("reached before a passed proof")
     for p in ("", "2026-12-23T10:00:00Z fail USD 0.60 busy", "pass"):                                    # no proof, a failed one, a word that is no proof's line
         cloud.setting("FREE_MOTION_PROOF", p)
-        with monkeypatch.context() as m:
-            for name in ("_ask", "_run", "_child", "_env", "_py", "_rows", "_limit_s"): m.setattr(FM, name, no)      # every road to a key, a machine or the count
-            m.setattr(FM.subprocess, "Popen", no)
+        roads = ("_ask", "_run", "_child", "_env", "_py", "_rows", "_limit_s"); was = {n: getattr(FM, n) for n in roads}; popen = FM.subprocess.Popen
+        try:
+            for name in roads: setattr(FM, name, no)                                                 # every road to a key, a machine or the count
+            FM.subprocess.Popen = no
             assert not FM.on() and FM.clips("SHJ58A", jobs, str(tmp_path)) == {} and FM.freed_inr() == 0 and FM.line() == ""
             shot = {"i": 0, "picture": "the man on an empty road", "start": 0.0, "src": "picture", "type": "kling"}
             assert SH._free_clips([shot], {0: {"img": jobs[0]["img"]}}, (), "SHJ58A", str(tmp_path)) == {}
+        finally:
+            FM.subprocess.Popen = popen
+            for name, f in was.items(): setattr(FM, name, f)
     assert _starts(cloud) == [] and _rows() == []                                                        # no machine, no row on its count
 
 
