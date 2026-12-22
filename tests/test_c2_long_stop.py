@@ -84,6 +84,16 @@ def test_while_no_judge_is_ready_the_old_line_alone_is_said():
     assert len(_void_lines()) == 1 and _long_lines() == []
 
 
+def test_the_wait_is_never_told_as_production_stopped(monkeypatch, setting):
+    """memos.stall pushes "No long video was made in 7 days ... tries again at every run" once a slot passed with none made: untrue while long videos wait."""
+    from whatifs.org import memos as M
+    _ready(); setting("PAUSED", "FALSE"); now = dt.datetime(2027, 1, 12, 12, tzinfo=dt.timezone.utc)
+    core.store().append("Episodes", [{"episode_id": "EPOLD", "status": "LIVE", "yt_id": "v", "slot_et": "2026-11-10T15:00:00Z", "updated": "2026-11-12T00:00:00Z", "uploaded_at": "2026-11-09T00:00:00Z"}])
+    assert DOOR.may_start("long")[0] is False and M.stall(now=now) == ""
+    core.store().update("Owner_Actions", "id", _long_lines()[0]["id"], {"status": "EXPIRED"}); assert M.stall(now=now) == ""      # his line has left his screens: still no alarm
+    monkeypatch.setattr(DOOR, "JUDGED_KINDS", ("short", "long")); assert M.stall(now=now) != ""      # guard: long videos open and none is made: the alarm is as before
+
+
 # ------------------------------------------------------------------ a Short is as it was
 def test_a_short_still_starts(monkeypatch, setting):
     sent = _tick_dispatch(monkeypatch, setting); setting("PAUSED", "FALSE"); _ready(); MG.tick()

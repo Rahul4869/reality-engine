@@ -450,6 +450,8 @@ def stall(st=None, now=None):
         last = max((t for t in (_made_at(r) for r in eps) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
         if any(r.get("dedupe_key") == key or (str(r.get("dedupe_key") or "").startswith(STALL_KEY) and r.get("status") in ("OPEN", "QUEUED")) for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        from whatifs import publicdoor as DOOR
+        if "long" not in DOOR.JUDGED_KINDS and any(r.get("dedupe_key") == DOOR.LONG_KEY for r in rows): return ""      # C2 (desk, 22 Dec): long videos wait for their judge and his one line said so - nothing has stopped, and no run tries again
         if _money_stops(rows, now): return ""                       # DUET 20 (9): the month's money alarm told him why; "tries again at every run" would be a false cause
         return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
                        "The pipeline tries again at every run, and this message closes by itself when a video is in the making (Seen closes it now). Anything that needs you "
