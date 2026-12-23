@@ -15,7 +15,13 @@ WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVI
 MOODS = ("PLAYFUL", "EPIC", "TENDER", "MYSTERY")
 NARRATOR = "NARRATOR"
 MARK = "story:"                 # a story's Short carries this and the story's id in the column "slate" of its row on Specials (told)
-VOICES = ("HE", "SHE", "MAN", "WOMAN")      # the four voices a figure may speak with: a young man, a young woman, an older man, an older woman (storysound.CAST)
+VOICES = {                      # the voices a figure may speak with, as the writer reads them; a new kind is one line here and one in storysound.CAST
+    "HE": "a young man",
+    "SHE": "a young woman",
+    "MAN": "an older man",
+    "WOMAN": "an older woman",
+    NARRATOR: "the narrator's own voice, for the one whose story it is",      # FOLLOW2 row 5 (23 Dec 2026)
+}
 TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
@@ -135,7 +141,7 @@ def read(raw):
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
-        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), VOICES + ("",), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 420)})
+        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 420)})
     ids = [f["id"] for f in st["figures"]]
     if len(set(ids)) != len(ids): raise Unread("two figures have one id")
     st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 12)]
@@ -391,7 +397,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
  "own_question": "one line that stands under the film: a question to somebody who has just seen it, answered in two or three words, that could stand under no other film (Which lie would she taste first?); it gives nothing of the end away and never asks for a like, a comment or a share",
  "openings": [{"say": "the first spoken line", "screen": "at most six words that stand on the screen with it, or empty", "picture": "the first picture, written as a shot's start is"}, FIVE of them],
- "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "one of @@VOICES@@ when he or she speaks, else empty", "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
+ "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "empty when he or she never speaks, else the ONE word in capitals of these: @@VOICES@@", "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, @@PLACES@@ of them, five or more different situations],
  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
  "beats": [{"feeling": "one or two words", "place": "CAFE", "figures": ["who is in the picture"],
@@ -414,7 +420,7 @@ one to three beats with "inside_of" for the built feeling; one "silence"; the wo
 
 def form():
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", VOICES), ("TONES", TONES), ("HITS", HITS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", HITS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():

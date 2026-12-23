@@ -16,7 +16,13 @@ RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "sto
 TWO_HEARTS = 0.42               # two hearts out of step: the second one so many of its own periods later
 JOINED_AT = 0.6                 # ... they beat as one from this share of the beat on
 AWAY_LEAST = 0.12               # a heart one walks away from: how much of it is left at the end
-CAST = {"HE": "Lawrence", "SHE": "Jade", "MAN": "Finley", "WOMAN": "Florence"}      # a figure's own voice (eleven.LASTING, nothing to buy); chosen from the list, heard by nobody yet
+CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of eleven.LASTING, nothing to buy; chosen from the list, heard by nobody yet
+    "HE": "Lawrence",
+    "SHE": "Jade",
+    "MAN": "Finley",
+    "WOMAN": "Florence",
+    "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
+}
 ROOMS = ((r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|bath|pool", "water"),
          (r"street|traffic|city|crossing|road|car\b|train|bus\b|station", "street"), (r"hospital|clinic", "ward"), (r"office|shop|store|lift|kitchen", "hum"), (r"", "air"))
 ROOTS = {"PLAYFUL": 60, "EPIC": 50, "TENDER": 57, "MYSTERY": 52}

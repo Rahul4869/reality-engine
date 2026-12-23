@@ -18,9 +18,9 @@ PACE_MOST = 1.1                                 # ... and then all of it a littl
 
 
 def voices(st):
-    """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind."""
+    """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
     from whatifs import eleven as EL
-    return {"NARRATOR": EL.short_voice() or EL.DEFAULT_VOICE, **{f["id"]: SS.CAST[f["voice"]] for f in st["figures"] if f["voice"]}}
+    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: SS.CAST[f["voice"]] or mine for f in st["figures"] if f["voice"]}}
 
 def _units(st):
     from whatifs.voice import Unit
@@ -78,7 +78,7 @@ def speak(st, ep, wd):
     us = _units(st); units = [u for u, _s in us]; kind = (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4"
     with EL.forcing("eleven", kind):
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
-        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"]}; be.prime(units)
+        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e

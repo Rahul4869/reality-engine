@@ -86,7 +86,7 @@ def test_every_sound_the_writer_may_place_exists_and_starts_at_once(what):
 def test_every_room_word_of_the_first_five_has_a_room_and_every_voice_a_name():
     kinds = {b["sound"]["room"]: SS.room_kind(b["sound"]["room"]) for st in ST.first_list() for b in st["beats"] if b["sound"]["room"]}
     assert kinds["restaurant"] == "talk" and kinds["hospital"] == "ward" and kinds["wind"] == "wind" and kinds["water"] == "water" and kinds["street"] == "street" and kinds["night"] == "air"
-    from whatifs import eleven as EL; assert set(SS.CAST) == set(ST.VOICES) and all(v in EL.LASTING for v in SS.CAST.values())
+    from whatifs import eleven as EL; assert set(SS.CAST) == set(ST.VOICES) and all(v in EL.LASTING for v in SS.CAST.values() if v) and [k for k, v in SS.CAST.items() if not v] == [ST.NARRATOR]      # FOLLOW2 row 5: "" = the narrator's own voice
 
 def test_a_whole_story_of_the_first_five_can_be_heard(tmp_path, capsys):
     SS.main(["whole-day", str(tmp_path / "c.wav")]); x, sr = sf.read(str(tmp_path / "c.wav")); assert len(x) / sr == pytest.approx(ST.seconds(ST.first_list()[0]), abs=0.5) and "heartbeats" in capsys.readouterr().out
