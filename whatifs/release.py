@@ -366,7 +366,7 @@ def unanswered(now=None):
     now = now or now_utc(); ls = []
     for r in records():
         at = parse_iso(_js(r.get("sent"), {}).get("at"))
-        if at and not _out(r) and r.get("state") not in FINAL and (now - at).total_seconds() > 86400: ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
+        if at and not _out(r) and r.get("state") not in FINAL and 1 <= (now - at).total_seconds() / 86400 < S("LADDER_WINDOW_DAYS", int): ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
     return f"Sent, but not confirmed for over a day: {', '.join(ls)}. The platform is asked again by itself; nothing is posted twice." if ls else ""
 
 def _short_row(sid):

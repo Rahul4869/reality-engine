@@ -48,7 +48,7 @@ class Meta:
         what, f = url.rsplit("/", 1)[1], (params or {}).get("fields", "")
         asked_after = f in ("status_code", "status") and self.box.get(what, {}).get("asked")
         if f.startswith("status_code"): self.box[what]["asked"] = True
-        if self.mute and (asked_after or f == "status" or what == "media"): raise requests.ConnectionError("no route")
+        if self.mute and (asked_after or f == "status" or what == "media"): raise requests.ConnectionError("no route to /v1/IG1/media")
         if what == "media": return _R({"data": [] if self.unlisted else [{"id": "OTHER", "caption": "another film"}] + [{"id": r["id"], "caption": r["caption"]} for r in self.out[IG] if r["at"].timestamp() >= params.get("since", 0)]})
         if f.startswith("status_code"): return _R({"status_code": {"ready": "FINISHED", "out": "PUBLISHED", "broken": "ERROR", "old": "EXPIRED"}[self.box[what]["state"]], "id": what})
         if what in self.box and "status" in f:
@@ -100,8 +100,8 @@ def test_a_reel_that_was_not_taken_waits_for_a_clear_no_and_then_goes_out_once(m
     meta.plan[p] = ["timeout"]; meta.first()
     assert meta.calls[p] == 1 and not meta.out[p], (meta.calls, meta.out)                  # RED: another road at once, nobody asked
     r = _rec(p); assert r["state"] == REL.RETRY and r["note"].startswith("waiting:") and not r["native_id"], r
-    meta.tick(5); assert meta.calls[p] == 1 and not meta.out[p]                            # "ready, not published" five minutes later may still be on its way
-    meta.tick(30); _up(meta, p, calls=2)
+    meta.tick(30); assert meta.calls[p] == 1 and not meta.out[p]                           # "ready, not published" half an hour later may still be on its way
+    meta.tick(60); _up(meta, p, calls=2)
 
 @BOTH
 def test_a_clear_no_right_away_goes_on_without_a_wait_for_the_question(meta, p):
@@ -112,7 +112,7 @@ def test_a_clear_no_right_away_goes_on_without_a_wait_for_the_question(meta, p):
 @BOTH
 def test_a_platform_that_says_no_every_time_is_tried_as_often_as_the_cell_says(meta, p):
     meta.plan[p] = ["400"] * 9; meta.first()
-    for n in range(1, 8): meta.tick(30 * n)
+    for n in range(1, 8): meta.tick(60 * n)
     assert meta.calls[p] == core.S("RELEASE_TRIES_MAX", int) and not meta.out[p] and _rec(p)["state"] == REL.FAILED, (meta.calls, _rec(p))
 
 # ------------------------------------------------------------------ (c) nobody answers the question either
@@ -122,14 +122,16 @@ def test_no_answer_to_the_question_waits_and_asks_again_and_sends_nothing(meta, 
     meta.plan[p] = ["timeout taken" if taken else "timeout"]; meta.mute = True; meta.first()
     for n in range(1, 6):
         meta.tick(30 * n); assert meta.calls[p] == 1 and _rec(p)["state"] == REL.RETRY, (n, meta.calls, _rec(p))      # past the tries' limit too: a question is no try
-    assert REL.unanswered(meta.clock(60 * 23)) == ""
+    assert REL.unanswered(meta.clock(60 * 23)) == "" and REL.unanswered(meta.clock(60 * 24 * 31)) == ""
     line = REL.unanswered(meta.clock(60 * 25)); assert REL.NAMES[p] in line and "twice" in line and "SHOP1" not in line, line
+    core.flush_log(); assert not [x for x in core.store().rows("Run_Log") if "has not said" in str(x.get("message")) and "IG1" in str(x.get("message"))]      # the log is public
     meta.mute = False; meta.tick(60 * 26); _up(meta, p, calls=1 if taken else 2); assert REL.unanswered(meta.t) == ""
 
 def test_a_reel_that_is_out_and_not_in_the_list_is_kept_under_its_container(meta):
     """Meta's pages do not say whether a Trial Reel is in the account's media list: PUBLISHED alone is enough for never again."""
     meta.plan[IG] = ["timeout taken"]; meta.unlisted = True; meta.first(); assert _rec(IG)["state"] == REL.RETRY
-    meta.tick(30); r = _rec(IG); assert r["native_id"] == "container BOX1" and r["state"] == REL.DONE and meta.calls[IG] == 1, r
+    meta.tick(30); assert _rec(IG)["state"] == REL.RETRY
+    meta.tick(60); r = _rec(IG); assert r["native_id"] == "container BOX1" and r["state"] == REL.DONE and meta.calls[IG] == 1, r
     assert r["receipts"]["reel"][0] == REL.SENT and "could not be read back" in r["receipts"]["reel"][1]
 
 # ------------------------------------------------------------------ (e) the run is killed around the publishing call
