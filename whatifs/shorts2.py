@@ -150,6 +150,8 @@ def _file_held(r):
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
+UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three held in a row stop the Shorts all the same
+UNSEEN_WAIT_H = 6
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
@@ -209,7 +211,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
-    held = [t for t, h, _ in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
@@ -219,8 +221,9 @@ def cadence(now=None, skip_wait=False, ahead=False):
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
             rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
-        return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
+    waits = [(t, w) for t, w in held if (now - t).total_seconds() < w * 3600 and (not made or t > max(made))]
+    if waits and not skip_wait:
+        t, w = max(waits, key=lambda x: x[0] + dt.timedelta(hours=x[1])); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {w} hours after it)"
     return True, ""
 
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept

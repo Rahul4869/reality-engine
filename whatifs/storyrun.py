@@ -3,7 +3,7 @@
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
 import datetime as dt, json, os, re, subprocess
-from whatifs.core import S, WORK, iso, log, now_utc, quiet, scrub, store
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
@@ -167,13 +167,18 @@ def judged(made, st, v, pl, rec, ep, wd):
 
 # ------------------------------------------------------------------ the next posting slot
 def slot(now=None):
-    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away; None = the cell is empty or unreadable: his card waits as long as any Short's."""
+    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours, out or promised on an open card (release keeps them
+    apart at the door: a second film of the same hour went out in the night). None = the cell is empty or unreadable, or no hour is free: his card waits as long as any Short's."""
     from zoneinfo import ZoneInfo
+    from whatifs import release as REL
     now = now or now_utc(); ny = ZoneInfo("America/New_York")
     try: hours = sorted({int(x) % 24 for x in str(S("STORY_SLOTS_ET") or "").split(",") if x.strip()})
     except ValueError: return None
     here = now.astimezone(ny); all_ = [dt.datetime(d.year, d.month, d.day, h, tzinfo=ny) for k in (0, 1, 2) for d in [here.date() + dt.timedelta(days=k)] for h in hours]
-    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H)), None)
+    try: taken = [t for t in [*REL.public_times(), *(parse_iso(r.get("expires_at")) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
+    except Exception as e: log(f"the hours of our other films were not read ({scrub(e)[:120]}): the next hour is taken", "WARN"); taken = []
+    apart = S("PUBLIC_GAP_H", float) * 3600
+    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart for x in taken)), None)
 
 def slot_h(now=None):
     """Hours until the next slot, or None."""
@@ -251,7 +256,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             if st is not sc["story"]: ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
-        if sc["frame_zero"]["status"] == "missed": return stopped("HELD", sc["frame_zero"]["why"])
+        if sc["frame_zero"]["status"] == "missed": return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
         except VO.NewVoiceOnce as e:

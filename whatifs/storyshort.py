@@ -723,9 +723,10 @@ def keep(st, ep, notes=(), now=None):
 
 def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then the first list, then one the writer finds. Its row is kept. Raises Held.
-    The first list waits while the last films were left (storycold): a finished script cannot open another way."""
+    A story of the first list that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all."""
     from whatifs import storycold as COLD
-    st = None if order or COLD.plan()["left"] else first(now); notes = []
+    st = None if order else first(now); notes = []
+    if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
     if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
     else: st, notes = write(ep, order, now)
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out
