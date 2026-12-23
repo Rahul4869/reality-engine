@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "3862935cb86015d9e5a3ad28d19089cd2d348cd4a1c86c029aa9a09554ff8b98",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "75e13c924e1b88c8e85943effd3267bc881f300549c2cf6f43b6a627e8040beb",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order

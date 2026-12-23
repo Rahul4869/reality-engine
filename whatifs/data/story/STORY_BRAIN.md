@@ -26,6 +26,7 @@ First write down 24 private moments. Each is one sentence a real person would th
 - BELONGING: the lonely one is seen; my mother is proud; the pet that waited.
 If the pipeline hands you viewers' comments ("I wish...", "imagine if...", "this is me"), take at least a third of the 24 from them.
 Only now ask for each: which ONE impossible power would put him right into the middle of this moment, with no way out? That is the "What if".
+And in one line: WHO WANTS WHAT, and what stands in the way? That want, shown failing, is the first thing we see. We love the one who tries and fails, not the one who has the power.
 
 ## 2. THROW AWAY without pity. Out goes a story when
 - nobody ever imagined it or feared it. (Out: "your dad gets younger with every call".)
@@ -34,9 +35,12 @@ Only now ask for each: which ONE impossible power would put him right into the m
 - the same thing only gets bigger or happens to one more person. Every beat must be a different thing.
 - nobody can be won or lost.
 - it is pain for its own sake, or a lesson.
+- one drawing without sound cannot make a stranger ask what happens next; or any other film could have the same scenes; or you know nobody you would send it to.
 Keep the five that make YOU want to know what happens. Then keep the one you would tell a friend tonight.
 
 ## 3. BUILD
+- IN THIS ORDER: the last line first. Then ten first lines, said aloud; keep one. Then what makes the viewer expect that end. Only then the middle. (Dog: "Every morning I steal one shoe. He leaves anyway." and at the end, with HER shoe: "His shoe never works. Let's try hers.") Hold back the REASON, never the fact: he puts two and two together himself.
+- The one the story is about is in the film before second 10, even if only from behind.
 - Two people who matter to each other, a third who upsets it. MANY SITUATIONS, ONE POWER (his item 1169): the power is shown from every side, 5 to 8 different situations and places, each with its own fun, danger or feeling; one room for a whole film was "not too engaging". Something carries us from each to the next (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
 - Second 0 to 3: the power is already working on a face. The title question is seen, not explained. Effect AND cause are both seen by second 2 (he hits the pole, she says "Ow!"): a feeling without its cause only confuses.
 - 7 to 10 beats of 4 to 7 seconds. After each beat the viewer asks a NEW question, and the next beat answers it with a turn, not with "and then". The feeling changes at least four times: warm, funny, hot, afraid, ashamed, moved.
@@ -44,6 +48,9 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - NOTHING COMES OUT OF NOWHERE (his item 1162). A viewer who is thrown out of the feeling is gone. Between two beats stands BECAUSE or BUT, never "and then". Every new person, place, sound or power is seen or heard a little BEFORE it matters. A surprise is prepared and not guessed: he must think "of course!", not "what?".
   At every change something is CARRIED OVER: the same feeling, a sound that begins before its picture, an object that travels, the same place in the frame. A change of place needs a carrier (the flying letters take us from his window to her table). One new thing a beat. Quick cuts between faces and hands INSIDE one scene are fine; a jump to another scene or another feeling without a bridge is not.
 - What is said and what is felt are two different things, and the picture shows the second one: a thought bubble, a pulse, a hand that stops in the air. (He says: "Nice coffee." She feels: "I'm crazy about you.")
+- THE VIEWER KNOWS MORE THAN THE HERO, once a film: show him alone one thing (a strand of a rope that springs apart; what she thinks behind his back), say no word about it, and let the hero walk on happily. A surprise lasts one second, a known danger colours everything after it. Keep one true surprise besides.
+- GOOD AND BAD CHANGE PLACES six times and more. Never longer than ten seconds in which all goes well; at least one try fails. Before the truth comes a FALSE ANSWER: for one second he believes that all is safe.
+- UNDERSTOOD AT ONCE is not CUT FAST. One thing in the light at a time. A good joke that moves nothing goes out. Before the highest moment and in it, slow down.
 - The funniest moment stands right before the worst one.
 - About two thirds through, the thing he wanted most is about to be lost through his own fault. No villain is needed.
 - SHOW IT, WHOLE AND BEAUTIFUL. Whatever the voice promises is seen from its start to its result: he jumps, he rises, the city falls away, the clouds, the sun. Never told only, never cut off before the best part, never a face standing about while the voice explains. Write for each beat what stands in the picture at its beginning and at its end; if both are the same, the beat is dead.
@@ -57,13 +64,14 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 ## 4. THE END is the best moment of the film, and it sends him back to the start
 - The last line changes what the first picture meant. Plant it in the first second in plain sight, unmentioned. A viewer who goes back must find it there.
 - It gives more than the title promised: the question was about him, the end is about both of them.
-- The last picture runs into the first without a seam. No moral, no "subscribe", no summary.
+- The last picture runs into the first without a seam. No moral, no "subscribe", no summary: the voice never says what the film means ("The ones who love you never stop" was such a line, and it was cut: a dog's head on her knees says it).
+- After the turn one last short deed or laugh, then stop at once.
 
 ## 5. WORDS
-"You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Leave the biggest moment without words. One line people will quote.
+"You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Over the whole film that comes to 2 to 2.5. Leave the biggest moment, and the breath before it, without words. One line people will quote, and it is not a lesson.
 
 ## 6. CHECK YOURSELF before you hand it in
-Write behind each beat the question in the viewer's mind. Is one empty or the same as before? Rewrite that beat. Then read it as an impatient seventeen-year-old: mark where the thumb moves, and mend that place. Then ask: would the one who writes the angriest comments call this cheap, or would he tag his girlfriend, his brother, his boss?
+Write behind each beat the question in the viewer's mind. Is one empty or the same as before? Rewrite that beat. Cross out each line of the voice: is nothing lost? Then it stays out. Tell the film in six pictures without sound: would a stranger know who wants what, what goes wrong and how it ends? Then read it as an impatient seventeen-year-old: mark where the thumb moves, and mend that place. Then ask: would the one who writes the angriest comments call this cheap, or would he tag his girlfriend, his brother, his boss?
 
 ## 7. A WORKED EXAMPLE
 "What If Your Girlfriend Could Feel Everything You Feel?" Private moment: I look calm, but I am scared I am not good enough for her. The question from second 4 to the end: he carries a ring; will she find out, and will he dare?
