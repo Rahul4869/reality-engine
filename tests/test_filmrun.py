@@ -134,6 +134,19 @@ def test_the_looks_at_pictures_are_counted_and_have_their_own_end(monkeypatch, h
     _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0 and asked == [3, 3]; assert json.load(open(os.path.join(core.WORK, "said.json")))["api_usd"] == pytest.approx(6.22)
 
 
+def test_flags_on_pictures_never_use_up_the_money_of_the_looks_a_clip_needs(monkeypatch, handed, film):
+    import whatifs.filmtools as T; asked = []; monkeypatch.setitem(T.TOOLS, "check", dict(T.TOOLS["check"], fn=lambda job, **a: asked.append(1) or {"ok": True, "usd": 0.0, "files": [], "note": "", "api_usd": 0.03})); monkeypatch.setitem(T.TOOLS, "clips", dict(T.TOOLS["clips"], fn=lambda job, **a: {"ok": True, "usd": 0.3, "files": [], "note": "", "api_usd": 0.03 * len(a["orders"])}))
+    def run(job, tools):
+        r = [tools["check"]["fn"](job, picture="p.png", order="x") for _i in range(30)]; assert 12 <= len(asked) < 30 and not r[-1]["ok"] and "flag" in r[-1]["note"]; assert tools["clips"]["fn"](job, orders=[{"name": "a"}] * 12, seeds=1)["ok"]; return _made(job, film)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0
+
+
+def test_the_loop_is_offered_every_tool_of_the_list(monkeypatch, handed, film):
+    import whatifs.filmtools as T; got = {}
+    def run(job, tools): got.update(seam=sys.modules["whatifs.filmagent"].SEAM, tools=list(tools)); return _made(job, film)
+    _loop(monkeypatch, run); monkeypatch.setattr(sys.modules["whatifs.filmagent"], "SEAM", ("pictures", "sheet", "join"), raising=False); assert FR.main(["agent", "quicksand"]) == 0 and got["seam"][:3] == ("pictures", "sheet", "join") and set(got["seam"]) == set(T.TOOLS) == set(got["tools"])
+
+
 def test_the_films_machines_are_let_go_and_their_last_wait_is_on_the_bill(monkeypatch, handed, film):
     monkeypatch.setattr(FM, "FILMS", {}); shut = []
     def run(job, tools): FM.film(job).close = lambda: shut.append(1) or {"ok": True, "usd": 0.07, "files": [], "note": ""}; return _made(job, film)

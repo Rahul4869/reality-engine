@@ -197,6 +197,7 @@ ROUTES = {
     "probe_gemini": ("flash", "judge"), "probe_claude": ("haiku", "chore"),          # v12 V1b: the promise line-up's two cheap readers (the right answer is known to code: no taste call)
     "floor_gemini": ("board_g", "judge"), "floor_claude": ("board_c", "judge"),      # v12 V1c: the judged floor's two first-time viewers - the Board's own chains (strong, one family each)
     "take_refuse": ("board_c", "judge"),      # FELTK (23 Dec 2026): the second question, on the one take that won (takes.refuse)
+    "picture_check": ("board_c", "judge"),      # FILM_AGENT (23 Dec 2026): one fresh look at a picture before its clip, a flag for the agent that makes the film (filmtools.check) - Sonnet first, the model its question was measured with
     "take_look": ("board_c", "judge"),      # FELTK (23 Dec 2026): the look that ranks the takes of a felt Short's shot (takes.Look) - the Board's own Claude chain, the class of model its exam was passed with first
     "look_claude": ("board_c", "judge"),                                                      # v12 DRAWN-b: the look bar's one strong judge (D13) - the Board's own Claude chain
     "premortem": ("opus", "judge"),      # v12 V4c step 12 (item 151 (4)): the monthly pre-mortem - one call given facts only

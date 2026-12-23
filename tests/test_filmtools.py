@@ -4,7 +4,7 @@ import json, os, types
 import cv2, numpy as np, pytest, soundfile as sf
 from whatifs import core, filmtools as T, freemotion as FM, models as M
 
-NAMES = "pictures edit clips sharpen sheet measure mark fall rise dark dye black_clock shake crop strain layer caption sound join".split()
+NAMES = "pictures edit clips sharpen sheet look check measure mark fall rise dark dye black_clock shake crop strain layer caption sound join".split()
 W, H, FPS = 180, 320, 24
 SKIN = (120, 150, 205)      # BGR
 
@@ -36,7 +36,7 @@ def test_the_list_is_closed_and_every_tool_says_what_it_takes():
     for n, t in T.TOOLS.items():
         assert set(t) == {"schema", "say", "fn"} and callable(t["fn"]) and "\n" not in t["say"] and 20 < len(t["say"]) < 420, n
         s = t["schema"]; assert s["type"] == "object" and s["additionalProperties"] is False and set(s["required"]) <= set(s["properties"]) and all(p.get("description") for p in s["properties"].values()), n
-    assert len(json.dumps([{"name": n, "description": t["say"], "input_schema": t["schema"]} for n, t in T.TOOLS.items()])) < 18000      # it is sent with every call of the agent
+    assert len(json.dumps([{"name": n, "description": t["say"], "input_schema": t["schema"]} for n, t in T.TOOLS.items()])) < 20000      # it is sent with every call of the agent
 
 
 @pytest.mark.parametrize("name,k,why", [
@@ -120,3 +120,48 @@ def test_no_machine_is_asked_while_they_are_shut(job, road, looks, monkeypatch):
 
 def test_a_machine_that_sends_nothing_home_says_so_and_its_bill_stands(job, road):
     road.none = True; r = do(job, "pictures", orders=[{"name": "hold", "words": "A man in wet sand."}], seeds=1); assert not r["ok"] and r["usd"] == 0.4 and "nothing" in r["note"]
+
+
+# ------------------------------------------------------------------ the close look and the flag on a picture (BRIEFS/FILM_AGENT_BUILD.md, added 23 Dec 07:56)
+def test_a_close_look_shows_one_moment_and_one_part_as_large_as_it_can_be_read(job):
+    r = do(job, "look", file="a.mp4", crop=[0.2, 0.2, 0.7, 0.4], frames=4, **{"from": 0.5, "to": 1.5}); assert r["ok"], r; im = cv2.imread(os.path.join(job.wd, r["files"][0])); assert len(r["files"]) == 1 and max(im.shape[:2]) == T.SHEET_SIDE
+    assert all(x in r["note"] for x in ("a.mp4", "0.5", "1.5", "4 stills", "0.2, 0.2, 0.7, 0.4")), r["note"]
+    skin_ = lambda m: float((np.abs(m.astype(int) - np.array(SKIN)).max(2) < 26).mean()); whole = cv2.imread(os.path.join(job.wd, do(job, "look", file="a.mp4", frames=4)["files"][0])); assert skin_(im) > 2 * skin_(whole) > 0      # his face fills it, not the beach
+
+
+@pytest.mark.parametrize("k,why", [({"from": 1.5, "to": 0.5}, "from"), ({"from": 9}, "2.0 s"), ({"crop": [0.5, 0.5, 0.5, 0.9]}, "box")])
+def test_a_close_look_at_nothing_says_so(job, k, why): r = do(job, "look", file="a.mp4", **k); assert not r["ok"] and why in r["note"] and not r["files"], r
+
+
+def test_a_close_look_at_a_picture_and_a_sheet_of_one_picture_are_shown_at_full_size(job):
+    cv2.imwrite(os.path.join(job.wd, "big.png"), cv2.resize(_frame(), (1152, 2048)))
+    for r in (do(job, "look", file="big.png", crop=[0, 0, 1, 1]), do(job, "sheet", files=["big.png"])): assert r["ok"] and max(cv2.imread(os.path.join(job.wd, r["files"][0])).shape[:2]) == T.SHEET_SIDE, r
+
+
+CHECKED = {k: {"evidence": f"{k} looked at", "verdict": "pass"} for k in ("first_sight", "body", "foreign", "direction", "paint", "man")}
+def test_the_flag_names_what_it_saw_and_never_decides(job, looks, monkeypatch):
+    shown = []; ask = M.ask_watch; monkeypatch.setattr(M, "ask_watch", lambda role, system, prompt, views, **k: shown.append((role, prompt, cv2.imread(views[0]["frames"][0]).shape)) or ask(role, system, prompt, views, **k))
+    looks.says = dict(CHECKED, body={"evidence": "his left hand, low left: six fingers", "verdict": "fail"}, man={"evidence": "his face is turned away", "verdict": "cannot_tell"}); r = do(job, "check", picture="p.png", order="A man buried to the waist in wet sand, dark blue jumper.")
+    assert r["ok"] and "body" in r["note"] and "six fingers" in r["note"] and "cannot tell: man" in r["note"] and "paint" not in r["note"] and r["api_usd"] > 0 and r["usd"] == 0.0, r
+    role, prompt, size = shown[0]; assert M.CHAINS[M.ROUTES[role][0]][0] == ("c", "sonnet") and "buried to the waist" in prompt and "What if you step in quicksand?" in prompt and not any(x in prompt for x in ("{FILM}", "{WISH}", "{MAN}", "{CLOTHES}", "{OTHERS}", "{KEYS}")) and max(size[:2]) <= T.SHEET_SIDE
+    assert all(f'"{k}"' in prompt and f"\n{k}: " in prompt for k in CHECKED), prompt; again = do(job, "check", picture="p.png", order="A man buried to the waist in wet sand, dark blue jumper."); assert again["note"] == r["note"] and again["api_usd"] == 0 and len(shown) == 1      # the same question is not paid for twice
+    looks.says = CHECKED; r = do(job, "check", picture="p.png", order="A man in sand."); assert r["ok"] and "nothing" in r["note"] and "15 of 19" in r["note"], r
+
+
+@pytest.mark.parametrize("face", [None, (110, 110, 110, 150)])
+def test_the_fresh_eye_gets_his_parts_larger_than_the_whole_picture_shows_them(monkeypatch, face):
+    from whatifs import takepick as TP
+    monkeypatch.setattr(TP, "_face", lambda f: (face, None) if face else None); im = T._enlarged(cv2.resize(_frame(), (1152, 2048))); assert max(im.shape[:2]) == T.SHEET_SIDE
+    st = cv2.connectedComponentsWithStats((np.abs(im.astype(int) - np.array(SKIN)).max(2) < 26).astype(np.uint8))[2][1:]; a, b = sorted(st.tolist(), key=lambda x: -x[4])[:2]; assert a[2] > 1.5 * b[2] and a[0] > b[0] + b[2], (a, b)      # the largest patch of skin is his face enlarged, beside the whole
+
+
+def test_the_flag_is_for_pictures_alone_and_a_look_that_fails_stops_nothing(job, looks):
+    r = do(job, "check", picture="a.mp4", order="He sinks."); assert not r["ok"] and ".png" in r["note"] and looks.asked == []
+    for says in (RuntimeError("nobody"), {"seen": "odd"}): looks.says = says; r = do(job, "check", picture="p.png", order="He sinks."); assert not r["ok"] and "go on without it" in r["note"], r
+    looks.says = {"seen": "a man in sand", "yes": []}; assert T.seen(job, {"api_usd": 0.0}, os.path.join(job.wd, "p.png")) == ""      # the look that may stop a clip is another one and does not read the flag
+
+
+def test_the_question_is_the_one_that_was_measured():
+    import hashlib
+    with open(T.QUESTION, "rb") as f: b = f.read()
+    assert hashlib.sha256(b).hexdigest() == T.QUESTION_IS and b.decode("ascii") and b"\r" not in b

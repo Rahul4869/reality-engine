@@ -1,0 +1,21 @@
+THE FILM: {FILM}
+THE SHOT: {WISH}
+THE MAN: {MAN} His clothes, where they are seen: {CLOTHES}
+PURPOSE: one finished shot of a short vertical film. The viewer sees it once, at full speed, on a phone, and has not read these words.
+THE SHEET: a clip is shown as 12 frames in time order, row 1 then row 2, the second under each; name a frame by its second. A picture is shown whole. Below or beside it the same take is enlarged: his face, his hands, the main thing, where they are seen.
+
+Answer each question from what you can see, nothing else. For each, write the evidence FIRST: where you looked (which second, which part of the picture) and what is there. Only then the verdict: "pass", "fail" or "cannot_tell". Use cannot_tell when the sheet does not settle it. Never guess. All pass is a normal answer.
+Every take has small flaws: write them into the evidence and still give "pass". "fail" is only for a fault that nobody can miss who sees the shot once for 2 seconds on a phone, and that throws him out of the story.
+Do not reward or punish beauty, colour, light, blur or grain, unless a question asks about it. A clip is used for only 2 seconds in a row: fail it only if no 2 seconds are free of the fault.
+
+first_sight: Put THE SHOT out of your mind. Say what a stranger would say this is: WHERE is he (on, in, under, above what), WHAT is around him, WHAT happens to him. Then compare with THE SHOT. Fail only if he would get the place wrong (on it instead of in or under it, on the ground instead of in the air), or take the main thing for something else, or name another event. A pose, a look, a strength or a detail that differs from THE SHOT is a pass.
+{OTHERS}
+Answer with only this JSON:
+{"first_sight":{"evidence":"...","verdict":"pass"},{KEYS}}
+
+--- {OTHERS}, in random order for each take; {KEYS} = their names:
+body: Look at every face, hand, arm and leg that is seen. Fail only if one is plainly missing, doubled, melted, grown into something else, or bent as no body bends. Half hidden, blurred or cut off by the frame is a pass. Glass, bones, frost or ice that THE SHOT asks for are no fault.
+foreign: Name each thing in the picture that THE SHOT does not ask for. Fail only if one is a separate thing that has no business in this film: an object out of nowhere, a second person, a tool, writing, or open wounds and running blood that THE SHOT does not name. More or less water, snow, frost, cloud, light or cloth than asked is a pass.
+direction: Say where he, and the world around him, stand in the first frames and in the last. Fail only if the main movement goes the opposite way to THE SHOT for most of the clip. For a picture without time: pass.
+paint: Look at the skin of his face and hands. White with cold, wet, flushed or frosted is still skin. Fail only if it is no longer the skin of a living man but a claw, a red glove, a mask, raw meat or a smear of paint.
+man: Compare face, beard, age and clothes with THE MAN and his clothes. Fail only if the face is plainly another man's, or if shirt, sweater or parachute are of another kind or colour, or carry a band where none should be. Wet or frosted hair, and straps, shoes or shorts that are hidden or missing, are a pass.

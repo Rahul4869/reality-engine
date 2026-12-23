@@ -17,7 +17,7 @@ SEALED, MAGIC = "film.sealed", b"FILM1\n"
 PACK_MOST = 3 << 30                      # bytes a package may unfold to
 STATUS = "FILE_HELD (film_door)"         # the row of a film the door has seen: no road of the pipeline posts it, counts it or looks at it again
 HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FREE_MOTION_USD_MONTH")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
-LOOKS_USD, LOOK_MOST_USD = 0.80, 0.03    # the part of the API's stop kept for the looks at pictures before their clips (filmtools.seen; the loop does not count them), and the most one of them costs
+LOOKS_USD, LOOK_MOST_USD, CLIPS_KEEP_USD = 0.80, 0.03, 0.36    # the part of the API's stop kept for the looks at pictures (filmtools.seen, check; the loop does not count them), the most one of them costs, and what flags (check) leave for the looks before clips
 PAID = ("facts", "stills", "stranger", "look", "film_judge")      # the gates that ask a model
 CANNOT = "cannot judge"
 
@@ -75,6 +75,7 @@ def _counted(tools, looks):
     """The tools as the loop gets them: what their looks at pictures cost is counted in `looks`, and clips are not asked when the looks could pass their share."""
     def of(name, fn):
         def go(job, **a):
+            if name == "check" and sum(looks) + LOOK_MOST_USD > LOOKS_USD - CLIPS_KEEP_USD: return {"ok": False, "usd": 0.0, "files": [], "note": "no more flags on pictures: what is left is kept for the look before each clip; look yourself"}
             if name == "clips" and sum(looks) + LOOK_MOST_USD * len(a.get("orders") or ()) > LOOKS_USD: return {"ok": False, "usd": 0.0, "files": [], "note": "the money for looks at pictures is used up: no more clips; mend by code, by an edit or by the cut"}
             r = fn(job, **a); looks.append(float((r or {}).get("api_usd") or 0)); return r
         return go
@@ -96,6 +97,7 @@ def agent(name):
     except ImportError: print("The agent is not started: its loop (whatifs/filmagent.py) is not in this tree."); return 1
     core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); mid = core.FORCED.get("FILM_AGENT_MODEL")
     if mid and price: FA.PRICES[mid] = price
+    FA.SEAM = tuple(dict.fromkeys((*getattr(FA, "SEAM", ()), *FT.TOOLS)))      # the loop offers only the names it knows: here it is told every tool of the list
     core.FORCED["FILM_AGENT_API_USD"] = f"{S('FILM_AGENT_API_USD', float) - LOOKS_USD:g}"; looks = []; wd = os.path.realpath(_wd())
     said = {"premise": t["premise"], "title": t["title"], "facts": t["facts"], "lines": [], "cuts": [], "maker": "the agent", "voice": False, "ep": ep, "film": "", "stop": "crash"}; job = types.SimpleNamespace(wd=wd, script=t["script"], topic=t["premise"], left_usd=S("FELT_FILM_USD", float), ep=ep)
     try:

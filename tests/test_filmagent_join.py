@@ -18,11 +18,11 @@ def _maker(stop=None):
     """What a maker would ask for, step by step, with the files the tools really gave: plan and pictures, a look, an edit and the clips, a look, code, a joined draft, saved, the end. stop = the step after which the service refuses."""
     held = {}
     def step(body, n):
-        for w in ("__hold_", "__up_", "__pull_", "__slide_", "_shake_", "_strain_", "black_", "low-hit_", "heart_"): f = _files(body, w); held.setdefault(w.strip("_"), f[0]) if f else None
+        for w in ("__hold_", "__up_", "__pull_", "__slide_", "_shake_", "_strain_", "black_", "low-hit_", "heart_", "look_"): f = _files(body, w); held.setdefault(w.strip("_"), f[0]) if f else None
         if stop is not None and n > stop: return {"status": 400, "error": "Your credit balance is too low to access the Anthropic API."}
         if n == 0: return {"use": [("ledger", {"table": [{"shot": "1 | 0-3 s | he drops to the waist", "take": "", "faults": ""}]}), ("pictures", {"orders": [{"name": "hold", "words": "A young man held to the waist by wet brown sand, seen from two metres. No other person, no writing. Photo."}, {"name": "up", "words": "First person, looking down at his own hands on wet sand. No other person. Photo."}], "seeds": 1})]}
-        if n == 1: return {"use": [("sheet", {"files": [held["hold"], held["up"]]})]}
-        if n == 2: return {"use": [("ledger", {"lines": [{"take": held["hold"], "line": "a man in sand, right"}], "pin": held["hold"]}), ("clips", {"orders": [{"name": "pull", "first": held["hold"], "words": "From the very first frame the wet sand drags him down, his arms jerk. The camera shakes.", "frames": 97}, {"name": "slide", "first": held["up"], "words": "Wet sand slides over his hands.", "frames": 57}], "seeds": 1})]}
+        if n == 1: return {"use": [("sheet", {"files": [held["hold"], held["up"]]}), ("check", {"picture": held["hold"], "order": "A young man held to the waist by wet brown sand."}), ("look", {"file": held["hold"], "crop": [0.2, 0.1, 0.8, 0.5]})]}
+        if n == 2: return {"use": [("sheet", {"files": [held["look"]]}), ("ledger", {"lines": [{"take": held["hold"], "line": "a man in sand, right"}], "pin": held["hold"]}), ("clips", {"orders": [{"name": "pull", "first": held["hold"], "words": "From the very first frame the wet sand drags him down, his arms jerk. The camera shakes.", "frames": 97}, {"name": "slide", "first": held["up"], "words": "Wet sand slides over his hands.", "frames": 57}], "seeds": 1})]}
         if n == 3: return {"use": [("sheet", {"files": [held["pull"], held["slide"]]}), ("shake", {"file": held["hold"], "seconds": 2.5, "strength": 1, "zoom": [1.0, 1.3]}), ("strain", {"file": held["pull"], "start": 0.5, "seconds": 2.0}), ("black_clock", {"seconds": 1.5, "clock": [40, 30], "kind": "clock"}), ("sound", {"name": "low-hit", "seconds": 1}), ("sound", {"name": "heart", "seconds": 20})]}
         cuts = [{"file": held[f], "from": 0, "to": t} for _k in range(3) for f, t in (("pull", 2.4), ("shake", 2.2), ("strain", 1.9), ("slide", 1.6), ("black", 1.0))]; T = sum(c["to"] for c in cuts); d = T / len(LINES)
         cut = {"cuts": cuts, "sounds": [{"file": held["low-hit"], "at": 1.0}, {"file": held["heart"], "at": 0.0, "db": -6}], "captions": [{"text": l, "from": round(i * d, 2), "to": round((i + 1) * d - .05, 2)} for i, l in enumerate(LINES)]}
@@ -33,7 +33,7 @@ def _maker(stop=None):
 @pytest.fixture
 def job(machines, handed, monkeypatch, tmp_path):
     """The agent's own job: the makers' keys, no Sheet, the machines of tests/fake_modal, a scripted Claude."""
-    c, _make = machines; c.on(); monkeypatch.setattr(FM, "FILMS", {}); monkeypatch.setattr(M, "ask_watch", lambda *a, **k: (core.cost("look", "anthropic", 1, 0.02, episode=k.get("episode")), {"seen": "a man", "yes": []})[1])
+    c, _make = machines; c.on(); monkeypatch.setattr(FM, "FILMS", {}); monkeypatch.setattr(M, "ask_watch", lambda role, *a, **k: (core.cost("look", "anthropic", 1, 0.02, episode=k.get("episode")), {x: {"evidence": "his left hand: six fingers", "verdict": "fail" if x == "body" else "pass"} for x in ("first_sight", "body", "foreign", "direction", "paint", "man")} if role == "picture_check" else {"seen": "a man", "yes": []})[1])
     def go(stop=None):
         clk = Clock(); svc = Claude(_maker(stop), clk); monkeypatch.setattr(FA, "Api", lambda: svc); return svc, FR.main(["agent", "quicksand"])
     go.cloud = c; yield go
@@ -50,7 +50,8 @@ def test_one_film_from_the_agents_start_to_the_private_folder(job, monkeypatch, 
     svc, rc = job(); said = capfd.readouterr().out; assert svc.faults == [], svc.faults[:2]
     assert rc == 0 and "THE AGENT: a film, stop finished" in said, said[-1500:]
     assert not any(l.lower() in said.lower() for l in LINES) and "wet sand" not in said.lower()          # the public log: turns, names, seconds, money, codes
-    one = json.load(open(os.path.join(core.WORK, "said.json"))); assert one["lines"] == LINES and len(one["cuts"]) == 15 and one["usd"] > 0 and one["api_usd"] > 0.04 and one["looks_usd"] == pytest.approx(0.04, abs=2e-3)
+    one = json.load(open(os.path.join(core.WORK, "said.json"))); assert one["lines"] == LINES and len(one["cuts"]) == 15 and one["usd"] > 0 and one["api_usd"] > 0.04 and one["looks_usd"] == pytest.approx(0.06, abs=2e-3)
+    heard = json.dumps(svc.bodies); assert "FLAG body: his left hand: six fingers" in heard and "whole" in heard and {t["name"] for t in svc.bodies[0]["tools"]} >= {"look", "check"}          # the two that came after the loop was written are offered by it and answer
     assert len(_starts(job.cloud)) == 2 and all(not f.m for f in FM.FILMS.values())          # one start of each machine it used, and none is up when the job ends
     monkeypatch.setattr(FM, "store", core.store); assert FR.main(["seal"]) == 0; _next_job(monkeypatch, tmp_path); request.getfixturevalue("open_road")
     up = []; monkeypatch.setattr(PUB, "drive_upload", lambda p, n, *a, **k: up.append((n, k.get("public"))) or ("fid", "")); seen = {}; real = FR._gates; monkeypatch.setattr(FR, "_gates", lambda p, m, ep, wd: seen.update(real(p, m, ep, wd)) or seen); monkeypatch.setenv("FILM_EP", one["ep"])

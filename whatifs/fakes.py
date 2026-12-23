@@ -234,6 +234,7 @@ def fake_watch(prompt, views, role=None):
     shown first, which is what 'cannot tell' looks like under two orders."""
     if role == "take_look": return json.dumps({"sheet": "fake", "faults": {}, "rank": re.findall(r"[A-Z]", str(prompt).split("takes named ")[1].split(".")[0]), "none_usable": False})      # FELTK: the takes in the order they stand on the sheet
     if role == "take_refuse": return json.dumps({"take": "fake", "seen": "fake", "yes": [], "cut": "no", "fault": "none"})      # FELTK: nothing is wrong with the take
+    if role == "picture_check": return json.dumps({k: {"evidence": "fake", "verdict": "pass"} for k in ("first_sight", "body", "foreign", "direction", "paint", "man")})      # FILM_AGENT: nothing is wrong with the picture
     if role == "scene_turn": return json.dumps({"pick": "B", "why": "fake"})      # v12 F305: the turned look - the second picture (a free scene the first look picked FIRST is shown second, the planted picture first: offline the free scene is kept)
     if str(prompt).startswith("HEARD: "): return json.dumps({"pick": "A", "why": "fake"})      # v12 B8 step 16: the drawn scenes' blind judge (role scene_judge) - the first picture
     ch = {str(v.get("label")): _changing(v.get("frames")) for v in views or []}
