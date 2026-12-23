@@ -1,0 +1,32 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_c2_long_stop.py tests/test_duet20_f14_budget_words.py tests/test_duet_resil_guards.py tests/test_free_takes.py tests/test_job42_rnd_topics.py tests/test_learn_trial.py tests/test_m6_picture_stop.py tests/test_m_voice_label.py tests/test_ow16_drive.py tests/test_p1_open.py tests/test_patch2_shipped_s4.py tests/test_rft1_22dec.py tests/test_s1e_first_three.py tests/test_short_fixes.py tests/test_third_t10.py tests/test_update2_g15.py tests/test_v11_brain.py tests/test_v12_council_8.py tests/test_v12_f302.py tests/test_v12_learn_3.py tests/test_v12_pk4.py tests/test_v12_u1fix_175.py tests/test_v12_u1fix_238.py tests/test_v12_v4c_6.py tests/test_v87.py tests/test_v9_show.py"
+          - "tests/test_af_L5.py tests/test_dash1_aged.py tests/test_duet20_f9_stall_money.py tests/test_evenjan_23dec.py tests/test_hit_22dec.py tests/test_job54_short_mends.py tests/test_long_l7.py tests/test_m_keep_after_make.py tests/test_mend3_sweeps.py tests/test_ow24_cells.py tests/test_partb_d_thumbs.py tests/test_public_log_22dec.py tests/test_rulings_22dec.py tests/test_s1f_f9_subject.py tests/test_sound_one_per_clip.py tests/test_tj_r_leaves.py tests/test_update_comment.py tests/test_v11_stage_a.py tests/test_v12_desk9_2.py tests/test_v12_fx_e.py tests/test_v12_learn_b8b_notes.py tests/test_v12_repair_7.py tests/test_v12_u1fix_200.py tests/test_v12_u3fix_320.py tests/test_v12_v5_4.py tests/test_v91_insights.py"
+          - "tests/test_audit_15dec.py tests/test_dash1_words.py tests/test_duet_outage_text.py tests/test_fm3_paused_build.py tests/test_job23_plain_words.py tests/test_join6_probe.py tests/test_m1_scene_joins.py tests/test_m_qc_slop.py tests/test_onepr_d.py tests/test_ow31_resumeday.py tests/test_patch2_minor.py tests/test_rest_w2_mode_tap.py tests/test_s1d_picks.py tests/test_s1j_plants.py tests/test_t3_held_long.py tests/test_tv_bad_day.py tests/test_v101_steward.py tests/test_v12_council_12.py tests/test_v12_drawn.py tests/test_v12_learn_11.py tests/test_v12_opening.py tests/test_v12_repairc_2.py tests/test_v12_u1fix_218.py tests/test_v12_v4c_16.py tests/test_v12_v5_m307.py tests/test_v931.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
