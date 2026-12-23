@@ -105,7 +105,7 @@ def test_u8_revised_a_relative_winner_held_back_says_which_gate_on_its_ladder_ro
     from whatifs import publish as PUB, ladder as LAD
     for k in ("WINNER_FLOOR_VIEWS", "WINNER_ENGAGED_MIN", "WINNER_APV_MIN", "WINNER_APV_MIN_C"): setting(k, core.DEFAULTS[k][0])
     _quiet(monkeypatch); st = core.store()
-    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=300 * (i + 1))      # the usual at 24 hours: 200
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=900 + 100 * i)      # the usual at 24 hours: 200, of three films YouTube tested (TINY NUMBERS)
     for k in ("SHF", "SHR", "SHW"): _short(k, "p" + k, 0, now=NOW - dt.timedelta(hours=25))
     ret = {"yt_SHR": (0.5, 80.0), "yt_SHW": (0.8, 80.0)}; monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: ret.get(vid, (None, None)))      # JOB 38 (G2, BY DESIGN): SHW is followed only once Analytics reads it
     monkeypatch.setattr(PUB, "yt_engaged", lambda vid, s: {"yt_SHW": 4000}.get(vid))
