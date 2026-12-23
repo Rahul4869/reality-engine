@@ -87,3 +87,16 @@ def test_the_words_of_the_pipelines_own_stops_are_heard():
     waits = "Shorts wait: the rest of this month's money is kept for one long video until 24 February. It then pays 4 more Shorts with a moving opening."      # governor.opening_tell, in every daily mail of the wait
     assert C.SILENCE.search(waits)
     assert not C.SILENCE.search("Your new Short is ready, nothing is posted yet: Good posts it")
+
+
+def test_every_stand_in_of_the_ready_film_takes_what_the_real_step_is_given():
+    """23 Dec 2026 (from desk/onlywords-23dec, ed9c4376): _closer had grown one argument and its stand-in had not; every Short of the practice life broke there, and nothing named it."""
+    import inspect, types
+    from tools import livesim_ready as LR
+    from whatifs import contract as CON
+    kit = types.SimpleNamespace(small_clip=lambda: "", picture=lambda k: b""); pairs = []; was = CON.FEATURES
+    try: LR.install(types.SimpleNamespace(kit=kit), None, None, lambda real, new: pairs.append((real, new)))
+    finally: CON.FEATURES = was
+    assert len(pairs) >= 10
+    for real, new in pairs:
+        p = inspect.signature(real).parameters.values(); inspect.signature(new).bind(*[1 for x in p if x.kind in (x.POSITIONAL_ONLY, x.POSITIONAL_OR_KEYWORD)])
