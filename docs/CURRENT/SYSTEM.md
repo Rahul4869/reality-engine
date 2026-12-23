@@ -294,6 +294,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
+| flat_probe.yml | Flat probe | - | workflow_dispatch, pull_request | - |
 | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
@@ -643,6 +644,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
+| tools/flat_probe/flatkit.py | The flat 2D sample's drawing kit (skia-python): easing, colour under two lights, the figure whose head is the dot of its question mark, the town, the sky, chips. |
+| tools/flat_probe/probe.py | Can this machine draw the flat 2D sample in time (LONG_RULING 1.1, 1.2): `look` says whether skia-python imports as the machine is; no word draws it twice. |
+| tools/flat_probe/sun_at_noon.py | The flat 2D sample's story: the first 20 seconds of "What if the Sun vanished at noon?", silent, code only (no arguments = the film; still 3.2 out.png; sheet out.png). |
 
 ## 10. Knowledge Palace (`whatifs/org/palace.py`)
 - One repository every department reads and writes. Index: tab `Palace_Items` (one row per item; enough to build a playbook in one read). Full bodies:
