@@ -537,6 +537,7 @@ def _claude_body(role, system, prompt, max_tokens, temperature, search, effort, 
     return body, headers, info, room, mid, eff
 
 def _post(body, headers):
+    _learn_door()                                                  # the wire itself: the drift book's looks and a group's warm-up call come here past the doors above
     if FAKE:
         from whatifs.fakes import FAKE_ANTHROPIC
         return FAKE_ANTHROPIC.post(body, headers)
@@ -685,6 +686,7 @@ def _flash_cells(now=None):
 
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
+    _learn_door()                                                  # the wire itself, as in _post
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
     vparts = []
@@ -804,6 +806,24 @@ def _rtap(task, res):
 class EnvelopeFull(RuntimeError):
     """v12 V4b step 9 (memo 3.9): the organisation's own money for this month is used - raised for a role of costguard.UNCAPPED only."""
 
+class LearnPaused(RuntimeError):
+    """The daily learning job asked for a paid call while the channel is PAUSED: refused before it was made (22 Dec 2026)."""
+
+_LEARN_SAID = set()
+
+def learn_paused(what=""):
+    """Is this the daily learning job (JOB "learn") while the channel is PAUSED? Then nothing paid is asked: a step that would pay asks this first, leaves its day / week /
+    month unstamped and says `what` waits - so it runs by itself after his Resume - and every AI door below refuses the rest. (22 Dec 2026: Rs 5 to 77 a day were paid
+    in the pause.) The free readings never ask it; no other job is held by it."""
+    if JOB.get("name") != "learn": return False
+    from whatifs.manage import paused
+    if not paused(): return False
+    if what and what not in _LEARN_SAID: _LEARN_SAID.add(what); log(f"{what} waits: the channel is paused and nothing is paid; it runs after the Resume")
+    return True
+
+def _learn_door():
+    if learn_paused(): raise LearnPaused("the channel is paused: the daily learning job makes no paid call")
+
 LAST_BATCH = {"task": "", "due": False, "why": ""}      # the newest overhead call's answer of batch_due: a test reads it (in fake mode no stand-in can record a batch)
 
 def _ring_fence(task):
@@ -898,6 +918,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
     wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
+    _learn_door()
     task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
     _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
@@ -978,6 +999,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     answers: a cancelled batch request that already finished is used instead). Cost is logged at PRICE_BATCH_DISCOUNT x the normal rate.
     Prompt caching inside batches is applied as usual; whether the discounts stack was not verified (see the report)."""
     _wide_door(episode, batch=True)                                           # v12 V4c (step 2): a credit-only call is always direct, never a batch
+    _learn_door()
     _ring_fence(role)                                                      # v12 V4b step 9: the door
     chain_key, ecls = route(role)
     if ASK_TAPS: system = _tap(role, system, prompt)
@@ -1074,6 +1096,7 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
     (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model)."""
+    if learn_paused(): return None
     if FAKE:
         from whatifs.fakes import fake_reply
         return parse_json(fake_reply("vision", prompt))
@@ -1091,6 +1114,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
     the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
+    if learn_paused(): return None
     if FAKE:
         if fake is not None: return fake
         from whatifs.fakes import fake_reply
@@ -1111,6 +1135,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
 def ask_sheet(system, prompt, youtube_url, seconds=60):
     """v12 V5 (the Observatory): Gemini Flash watches the first `seconds` of ONE public video at low resolution and answers the closed sheet.
     Returns (the parsed JSON or None, the rupees it cost). Never raises."""
+    if learn_paused(): return None, 0.0
     if FAKE:
         from whatifs.fakes import fake_sheet
         return parse_json(fake_sheet(youtube_url)), 0.0
@@ -1159,6 +1184,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
     (1) unpaid (no cost was logged) - the same attempt again after each of `waits` (at most two waits a call), then the chain's next model; (2) cut
     (Truncated, paid) - ONE more attempt on the same model with TIGHT_NOTE (Claude one effort lower), and a tight attempt that is cut ends the call;
     (3) paid and useless (declined, not JSON) - the chain's next model, never asked again for this look."""
+    _learn_door()
     from whatifs import core as _C
     task = role; chain_key, ecls = route(role); _CUR.task = str(task); _CALL.task = str(task)          # the run's receipt counts it and the cost row carries the task
     if ASK_TAPS: system = _tap(task, system, prompt)

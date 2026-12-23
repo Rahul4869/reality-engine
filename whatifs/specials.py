@@ -347,6 +347,8 @@ def run(kind="special", force=False, publish=True):
     episode = f"SP{now_utc():%Y%m%d%H%M}"
     try:
         if not S("SPECIALS_ON", bool) and not force: return {"ok": False, "why": "SPECIALS_ON is FALSE"}
+        from whatifs import publicdoor as DOOR
+        if DOOR.felt_lock(): return {"ok": False, "why": DOOR.felt_lock()}                      # a special reel is a paid Short too: none before he felt a scene
         from whatifs import shortslab as SL
         if kind != "cast_intro" and not SL.allowed_today(): return {"ok": False, "why": "the 14-Shorts-a-week ceiling is reached"}
         occasion, topical = None, ""
@@ -597,6 +599,8 @@ def _answer(row, choice):
             except Exception as x: log(f"{ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
             if paused() and p[2] != "short": return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; no schedule makes a new {p[2]} - after your Resume, one is made when you ask for it"      # JOB 26 D8: a cast intro is started by hand only (special.yml)
             if paused(): return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"      # T9 (F48) + T9b (R-a): no paid job starts in a pause, and no Short is left waiting with no card
+            from whatifs import publicdoor as DOOR
+            if p[2] == "short" and DOOR.felt_lock(): return f"nothing was started: {DOOR.felt_lock()}. The old short is kept, not posted"
             if not BL.dispatch("special.yml", {"kind": p[2], "skip_wait": "true"}): return "remake could not start: GitHub did not take the job; the old one is kept, not posted"
             return f"a new {p[2]} is asked for: it is made at the next start the cadence allows; you get its card"
         except Exception as e:

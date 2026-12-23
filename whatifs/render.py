@@ -76,7 +76,19 @@ def _look(src, look):
     elif look == "dim": f *= 0.86
     return np.clip(f, 0, 255).astype(np.uint8)
 
-def _parallax_v87(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None):
+_FACES = {}
+
+def face(im):
+    """(x, y) of the largest face of a picture (a cv2 image), as shares of its width and height; None = none found. OpenCV's own finder (alt2), Rs 0: on 22 Dec 2026 it
+    found the man, and nothing else, in 9 of 9 of his approved kind of pictures and in every sample clip that shows his face."""
+    try:
+        f = _FACES.get("f") or _FACES.setdefault("f", cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_alt2.xml")))
+        h, w = im.shape[:2]; g = cv2.equalizeHist(cv2.cvtColor(cv2.resize(im, (max(1, round(w * 640 / h)), 640)), cv2.COLOR_BGR2GRAY)); r = f.detectMultiScale(g, 1.1, 4, minSize=(28, 28))
+        if not len(r): return None
+        x, y, a, b = max(r, key=lambda q: q[2]); return float((x + a / 2) / g.shape[1]), float((y + b / 2) / 640)
+    except Exception: return None
+
+def _parallax_v87(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, rigid=False):
     """Depth parallax camera move (wide) or a punched-in detail drift. Different move per shot, S-curve eased."""
     ww, wh = work_size(); rng = random.Random(seed)
     detail = detail or (focus in _FOCUS)
@@ -93,7 +105,7 @@ def _parallax_v87(img_path, path, nframes, seed, detail=False, depth=None, focus
         fy, fx = np.unravel_index(np.argmax(cv2.GaussianBlur(D, (0, 0), 25)), D.shape)
         cx0, cy0 = np.clip(fx, sw * 0.3, sw * 0.7), np.clip(fy, sh * 0.3, sh * 0.7)
     else: cx0, cy0 = sw / 2, sh / 2
-    par = (0.0 if detail else sw * 0.018) * rng.choice([-1, 1])
+    par = (0.0 if detail or rigid else sw * 0.018) * rng.choice([-1, 1])
     uu, vv = np.meshgrid(np.arange(ww, dtype=np.float32), np.arange(wh, dtype=np.float32))
     base_scale = ww / (sw / (1.3 if not detail else 1.6))
     def frames():
@@ -239,14 +251,17 @@ class Particles:
         inv = cv2.multiply(cv2.bitwise_not(fr), cv2.bitwise_not(over), scale=1.0 / 255.0)     # screen blend in 8-bit: 255 - (255-a)(255-b)/255
         return cv2.bitwise_not(inv)
 
-def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None, size=None):
+def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None, size=None, rigid=None):
     """v8.9: one cinematic camera move per shot (push-in + depth parallax, pull, drift, subtle orbit, controlled handheld, rack-focus, variable-speed Ken Burns
     with a 1-2.5 degree roll, whip-and-settle). energy='high' (opening window, the shot before a reaction) = the strongest moves, ~45 % bigger.
     Never the same move twice in a row. Settings CAMERA_MOTION = gentle restores the v8.7 moves exactly. v12 V2b: with a `pool` (the camera path) the
     move comes from it and follows `sign`, and 'gentle' draws it from this library at calm energy (the v8.7 mover knows no direction and records nothing).
-    PR14: `size` (w, h) = a Short's moving still - drawn at that upright size and encoded plain (_pipe); None = the long video's work size, as always."""
+    PR14: `size` (w, h) = a Short's moving still - drawn at that upright size and encoded plain (_pipe); None = the long video's work size, as always.
+    `rigid` = the picture shows a person: it is pushed, pulled or panned WHOLE, never moved by depth and never breathing (22 Dec 2026: near and far moved apart
+    smear the edge of a face or an arm into a second one - SEEN in the trial Short, after every picture check). None = the mover looks for a face itself."""
+    if rigid is None: rigid = face(cv2.imread(img_path)) is not None      # the long videos' pictures come here so
     if str(S("CAMERA_MOTION") or "dynamic").strip().lower() == "gentle":
-        if pool is None and size is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look)
+        if pool is None and size is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look, rigid=rigid)
         energy = "calm"
     ww, wh = (int(size[0]), int(size[1])) if size else work_size(); rng = random.Random(seed)
     detail = detail or (focus in _FOCUS); pad = 1.3 if not detail else 1.6
@@ -255,16 +270,18 @@ def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, fo
     if depth is None: depth = depth_map(img_path)
     D = cv2.resize(depth, (sw, sh)).astype(np.float32)
     move = pick_move(move, rng, energy, _LAST["move"], pool); _LAST["move"] = move      # v8.9: a Director suggestion is validated, never trusted blindly
-    if detail and focus in _FOCUS: cx0, cy0 = sw * _FOCUS[focus][0], sh * _FOCUS[focus][1]
+    if isinstance(focus, tuple): cx0, cy0 = sw * focus[0], sh * focus[1]      # CUTS (22 Dec 2026): a Short's still aimed at a place of its picture (shorts2._aim), closer or full
+    elif detail and focus in _FOCUS: cx0, cy0 = sw * _FOCUS[focus][0], sh * _FOCUS[focus][1]
     elif detail:
         fy, fx = np.unravel_index(np.argmax(cv2.GaussianBlur(D, (0, 0), 25)), D.shape)
         cx0, cy0 = float(np.clip(fx, sw * 0.3, sw * 0.7)), float(np.clip(fy, sh * 0.3, sh * 0.7))
     else: cx0, cy0 = sw / 2, sh / 2
     base_scale = ww / (sw / pad)
     cam = camera_path(move, nframes, sw, sh, ww, wh, base_scale, rng, energy, cx0, cy0, detail, sign=sign)
+    if rigid: cam = [c[:4] + (0.0, None) for c in cam]      # no depth parallax, no focus pulled by depth
     du, dv = np.meshgrid(np.arange(ww, dtype=np.float32) - ww / 2, np.arange(wh, dtype=np.float32) - wh / 2)
     soft = cv2.GaussianBlur(src, (0, 0), max(1.5, ww * 0.0045)) if move == "rack_focus" else None
-    life = S("LIFE_LAYER_ON", bool); amp = S("LIFE_AMP", float) * wh; ph = rng.uniform(0, 6.28); f_ = fps()
+    life = S("LIFE_LAYER_ON", bool) and not rigid; amp = S("LIFE_AMP", float) * wh; ph = rng.uniform(0, 6.28); f_ = fps()
     flat = float(np.std(D)) < 0.05                       # v11: depth failed / flat -> the subject is assumed in the centre (screen-space breath)
     parts = Particles(world or S("PARTICLE_DEFAULT_WORLD"), src, seed, ww, wh, nframes, fps()) if S("PARTICLES_ON", bool) else None   # v11 (K161b)
     centre = np.clip(1.0 - (du / (ww * 0.33)) ** 2 - (dv / (wh * 0.4)) ** 2, 0.0, 1.0).astype(np.float32) if life else None

@@ -109,7 +109,7 @@ def test_what_is_cut_is_said_in_the_log_with_the_lost_words(monkeypatch):
     got = buy(ok, SH.PICTURE_NOT_CLEAN); assert got == [] and ok["picture"] in sent[0]                    # a mend's words have room beside a picture of that length
     small = {"picture": "the man falling, arms flung out, mouth open, his tent and his bag and his lamp falling beside him, seen from slightly below", "figure": True}
     twice = SH.PICTURE_NOT_SHOWN.format(picture=small["picture"]); assert buy(small, twice) == [] and small["picture"] in sent[0]      # said twice, its first saying cut: nothing is lost
-    got = buy(small, twice, light); assert len(got) == 1 and "over the subject" in got[0] and "slightly below" not in got[0], got      # ... and with the light words behind it, their end is
+    assert buy(small, twice, light) == [] and light in sent[0] and sent[0].count(small["picture"]) == 1      # ... and with the light words behind it too: said once, the look's own words give way (CUTS, 22 Dec 2026)
 
 
 # ------------------------------------------------------------------ 2b. ONE camera place in every order (the desk's reading, 22 Dec)
