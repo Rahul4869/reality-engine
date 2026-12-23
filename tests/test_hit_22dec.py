@@ -122,6 +122,12 @@ def test_the_follow_ups_subject_is_a_judged_row_the_winners_family_first(monkeyp
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": "BRK1", "kind": "short", "premise": "What if Saturn came close?", "status": "POSTED", "made": core.iso(NOW)}])
     assert SH.pick_topic(q, NOW)["premise"] == "What if salt vanished?"                            # one subject, one Short; no more of its family: the bench's best
 
+def test_among_equals_the_subject_nearest_the_hits_own_goes_first(monkeypatch, ours):
+    """23 Dec 2026: the hit's thing is what its viewers came for: of the family's judged subjects the one that shares most of the hit's telling words, a tie-break inside the first five and nothing more."""
+    _judged(("What if salt vanished?", FOOD), ("What if Saturn came close?", SPACE), ("What if the Moon doubled?", SPACE), ("What if the Moon left?", SPACE, {"status": "USED"})); q = _won(monkeypatch)
+    assert SH.pick_topic(q, NOW)["premise"] == "What if the Moon doubled?"
+    core.store().update("Premise_Bench", "bench_id", "B2", {"family": FOOD}); assert SH.pick_topic(q, NOW)["premise"] == "What if Saturn came close?"      # the family still leads
+
 def test_the_family_leads_inside_the_benchs_first_five_only(monkeypatch, ours):
     _judged(*[(f"What if food {i} vanished?", FOOD) for i in range(5)], ("What if Saturn came close?", SPACE), ("What if the Moon left?", SPACE, {"status": "USED"}))
     assert SH.pick_topic(_won(monkeypatch), NOW)["premise"] == "What if food 0 vanished?"
