@@ -303,7 +303,7 @@ def test_the_clouds_file_knows_nothing_of_ours():
 
 # ------------------------------------------------------------------ the switch and the proof
 def test_the_switch_ships_off_and_needs_a_passed_proof(cloud, tmp_path):
-    assert core.DEFAULTS["FREE_MOTION_ON"][0] == "TRUE" and core.DEFAULTS["FREE_MOTION_USD_MONTH"][0] == "18" and not FM.on()      # JOB 58: ships TRUE BY DESIGN (was FALSE); off all the same without a passed proof
+    assert core.DEFAULTS["FREE_MOTION_ON"][0] == "TRUE" and core.DEFAULTS["FREE_MOTION_USD_MONTH"][0] == "25" and not FM.on()      # JOB 58: ships TRUE BY DESIGN (was FALSE); off all the same without a passed proof
     cloud.on(); assert FM.on()
     for p in ("", "2026-12-23T10:00:00Z fail USD 0.60 busy"): cloud.setting("FREE_MOTION_PROOF", p); assert not FM.on()
     assert FM.clips("SHFM23", cloud.jobs("a"), str(tmp_path)) == {} and _starts(cloud) == []

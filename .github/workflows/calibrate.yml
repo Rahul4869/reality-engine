@@ -142,6 +142,7 @@ jobs:
           path: |
             felt_work/*/takes/
             felt_work/*/takes.json
+            felt_work/free_takes/
             out/free_motion/
           retention-days: 30
           if-no-files-found: ignore

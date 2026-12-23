@@ -5,7 +5,7 @@
 from __future__ import annotations
 import json, os, re
 from whatifs import felt as F, kinds as KIN
-from whatifs.core import S, log, scrub
+from whatifs.core import S, log
 
 SHOTS, WORDS = 8, (70, 90)        # eight clips; at three words a second beside the hush, the hit and the breath: 26 to 33 s
 OPENING = 3                       # the first shots: three takes each instead of two (kinds.json "opening"), his face among them
@@ -280,33 +280,15 @@ def plan(sc, tl, fmt="D"):
 
 
 # ---------------------------------------------------------------- 5: his body in the sound
-BREATH = "[exhales] hah. [exhales] hah. [exhales] huh. [exhales] hah! [exhales] huh! [exhales] hah! [exhales] hah!! [exhales] huh!!"      # a man out of breath, harder and harder; the tags are eleven.TAGS_USED (on the model's own list)
 WET = re.compile(r"\bunder ?water\b|\b(?:under|beneath|below) the (?:ice|water|surface)\b|\bwater (?:\w+ ){0,3}over (?:his|the man's) (?:\w+ ){0,3}(?:face|mouth|nose|head)\b", re.I)
 
 def wet(pl):
     """[(from, to)] of the shots in which his face is under water: there no breath is heard, his heart alone."""
     return [(float(s["start"]), float(s["end"])) for s in (pl or {}).get("shots") or [] if s.get("src") != "loop" and WET.search(f"{s.get('picture') or ''} . {' . '.join(s.get('moves') or [])}")]
 
-def breathing(fmt): return F.on(fmt) and not S("FELT_LONG_ON", bool) and S("FELT_BREATH_ON", bool)
-
-def breath(wd, ep):
-    """The file of the ONE breath take a film buys from its own voice's seller ('' = none: the cell is off, that voice cannot breathe, no money, no answer, nothing in it). Never a second one for the same film."""
-    from whatifs import bodytrack as BT, eleven as EL, looks as LK
-    import soundfile as sf
-    p = os.path.join(wd, "breath.wav")
-    if not breathing("D"): return ""
-    if os.path.exists(p): return p
-    try:
-        kind, name = LK.voice_pick()
-        if LK.VOICE_KINDS.get(kind, ("",))[:2] != ("eleven", "v4"): raise ValueError(f"the voice of cell SHORT_VOICE_D ({kind}) reads no breath")
-        with LK.voice_force("D"): x, _w, _hit = EL.speak(BREATH, name, EL.model_id(), 11, episode=ep, only=True)
-        if not BT.breaths(x, EL.SR): raise ValueError("no single breath was found in the take")
-        sf.write(p, x, EL.SR); return p
-    except Exception as e: log(f"Short {ep}: no breath was bought for it ({type(e).__name__}: {scrub(e)[:160]}): his heart alone is under the film", "WARN", ep); return ""
-
 def body(bed, pl, tl, wd, ep):
-    """The bed's file with his body in it: his heart by code (Rs 0), rising to the worst shot, and his breath when one was bought. No breath is made of noise. Laid before the cues and the held second, which stays silent."""
+    """The bed's file with his body in it: his heart by code (Rs 0), rising to the worst shot, and with FELT_BREATH_ON a real man's breath (bodytrack.BREATH, public domain, Rs 0). No breath is made of noise. Laid before the cues and the held second, which stays silent."""
     from whatifs import bodytrack as BT
-    f = pl["felt"]; ss = pl["shots"]; w = ss[int(f.get("worst") or len(ss)) - 1]; h = F.hole(pl); u = (f.get("flip") or {}).get("hush"); take = breath(wd, ep) or None
+    f = pl["felt"]; ss = pl["shots"]; w = ss[int(f.get("worst") or len(ss)) - 1]; h = F.hole(pl); u = (f.get("flip") or {}).get("hush"); take = BT.BREATH if S("FELT_BREATH_ON", bool) else None
     return BT.add(bed, os.path.join(wd, "bed_body.wav"), (w["start"], w["end"]), hush=[tuple(x) for x in (u, h) if x], held=wet(pl) if take else [(0.0, float(pl["seconds"]) + 1)],
                   words=[(float(x["start"]), float(x["end"])) for x in (tl or {}).get("units") or []], take=take)

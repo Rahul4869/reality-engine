@@ -101,4 +101,3 @@ def test_a_whole_proof_offline_is_one_film_kept_privately_and_its_takes_table(mo
     out = capsys.readouterr().out; row = core.store().rows("Specials")[-1]; assert row["made"] and "take_look" in row["status"] and not row.get("yt_id") and row["premise"] == "What if you fell through lake ice?" and not str(row.get("slate") or "")
     assert out.count("| clip |") == 16 and "| USED |" in out and "THE BILL" in out and "Lake Ice" not in out.split("THE TAKES")[1], out[-1500:]
     assert [w for w, _j in road.asked] == ["pictures", "pictures", "pictures", "clips"]
-    wd = os.path.join(core.WORK, row["id"]); assert os.path.isfile(os.path.join(wd, "takes", "breath.wav")) and not os.path.isfile(os.path.join(wd, "breath.wav")) and "its breath is kept beside the takes" in out      # bought once to be HEARD before a film is laid with it: this one has his heart alone

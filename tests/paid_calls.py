@@ -26,9 +26,6 @@ def watch(monkeypatch):
     rvv = M.ask_video                                                # Duet job 8 B3 (the tools join part B): the stranger's look and hearing are paid calls - counted as video:<role>
     def ask_video_(*a, **k): c["video:" + str(k.get("role", a[5] if len(a) > 5 else "gem_flash"))] += 1; return rvv(*a, **k)
     monkeypatch.setattr(M, "ask_video", ask_video_)
-    from whatifs import eleven as EL                                 # FELTK 5: the one breath take of a felt film
-    from whatifs import ordeal as ORD
-    re_ = EL.speak; monkeypatch.setattr(EL, "speak", lambda text, *a, **k: (c.update(["voice_breath"] if text == ORD.BREATH else []), re_(text, *a, **k))[1])
     # v12 V2c-b2b: two kinds of paid call the counter never saw, because other modules hold their own name for the function - the key art (the thumbnail,
     # its runner-up; until this batch also two reel covers) and a voice job (the narration; until this batch also one per cut-down reel).
     import sys

@@ -814,7 +814,7 @@ def sounds(shots_, pl, fmt, total, subject=""):
 def score(bed, voice, pl, wd, tl=None, ep=""):
     """(bed, voice) as a felt Short mixes them: the bed silent in the held breath and carrying each rung's cue, the voice lower while a cue strikes. The two files as they are for any other Short."""
     q = cues(pl)
-    if tl and ((pl or {}).get("felt") or {}).get("ordeal"): from whatifs import ordeal as ORD; bed = ORD.body(bed, pl, tl, wd, ep)      # FELTK 5: his heart, and his breath when one was bought
+    if tl and ((pl or {}).get("felt") or {}).get("ordeal"): from whatifs import ordeal as ORD; bed = ORD.body(bed, pl, tl, wd, ep)      # FELTK 5: his heart, and his breath with its cell
     if not q: return bed, voice
     import os, numpy as np, soundfile as sf
     from whatifs import shortab as AB

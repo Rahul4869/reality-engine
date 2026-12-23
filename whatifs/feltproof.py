@@ -7,7 +7,7 @@ from whatifs.core import S, log, now_utc, store
 
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 TOPICS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "felt_topics.json")
-CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_STATES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "FELT_REFUSE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
+CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_STATES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "FELT_REFUSE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FELT_BREATH_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
 
 
 def topics():
@@ -32,14 +32,6 @@ def why_not(name):
     if name not in {t["id"] for t in topics()}: return f"'{name[:40]}' is no topic of the proof (it may be {', '.join(t['id'] for t in topics())})"
     from whatifs import publicdoor as DOOR
     why = TK.shut("", "FELT_TRIES_ON", S("FELT_FILM_USD", float)); return why + "; start this workflow with the mode felt_machines first" if "no passed proof" in why else why or DOOR.felt_lock("D")
-
-def hear(ep):
-    """The breath a film may have under it (ordeal.breath, about Rs 1), bought beside this one and laid under nothing: it is heard first, then the cell FELT_BREATH_ON lays it under the next film."""
-    from whatifs import ordeal as ORD
-    core.FORCED["FELT_BREATH_ON"] = "TRUE"
-    try: p = ORD.breath(os.path.join(core.WORK, ep, TK.FOLDER), ep)
-    finally: core.FORCED.pop("FELT_BREATH_ON", None)
-    print("SOUND: his heart alone is under this film; its breath is " + ("kept beside the takes as breath.wav: listen to it before FELT_BREATH_ON is turned on" if p else "not there (the reason stands in the lines above)"))
 
 def table(wd):
     """Every take of the film: which shot, what was wrong with it, which one is used and why. No word of the film."""
@@ -68,7 +60,6 @@ def main(argv):
     from whatifs import shorts2 as SH
     t = next(x for x in topics() if x["id"] == argv[1]); ep = f"SHF{now_utc():%Y%m%d%H%M}"; r = SH.run(force=True, publish=False, episode_id=ep, rehearse={"premise": t["premise"], "origin": "proof"}) or {}
     made = bool(r.get("made")); print("THE FILM: " + (f"made, {float(r.get('sec') or 0):.0f} s, kept privately as {ep}, status {r.get('status')}" if made else f"not made: {core.scrub(r.get('why') or r.get('skipped') or r.get('status') or 'no reason was given')[:300]}"))
-    if made and not S("FELT_BREATH_ON", bool): hear(ep)
     table(os.path.join(core.WORK, ep)); bill(ep); core.flush_log(); return 0 if made else 1
 
 
