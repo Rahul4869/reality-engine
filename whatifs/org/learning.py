@@ -191,12 +191,13 @@ def _window_metrics(v, name, days, processed, st, now):
 
 def _usual(kind, name, st, rs=None):
     """(median, n): the channel's own usual number for that kind and window - own memos and every member of that kind's digests; under 5 -> None."""
-    vals = []
+    from whatifs import lifetime as LIFE
+    vals = []; book = LIFE.films(st) if S("JUDGED_ON", bool) else {}; ok = lambda y: not book or LIFE.counts(y, kind, book)      # TINY NUMBERS: a usual is made of films YouTube tested, public since his first Resume
     for m in (MEM.rows(st) if rs is None else rs):
         b = m.get("body") or {}; mt = b.get("metrics") or {}
         if m.get("type") != "performance_memo" or b.get("window") != name or mt.get("kind") != kind: continue
-        if isinstance(mt.get("each"), dict): vals += [float(x) for x in mt["each"].values()]
-        elif mt.get("views") not in (None, ""): vals.append(float(mt["views"]))
+        if isinstance(mt.get("each"), dict): vals += [float(x) for y, x in mt["each"].items() if ok(y)]
+        elif mt.get("views") not in (None, "") and ok(str((m.get("links") or {}).get("key") or "||").split("|")[1]): vals.append(float(mt["views"]))
     if len(vals) < 5: return None, len(vals)
     s = sorted(vals); k = len(s) // 2
     return (s[k] if len(s) % 2 else (s[k - 1] + s[k]) / 2), len(s)
@@ -225,6 +226,8 @@ def windows(st=None, now=None):
     titles.update({e.get("episode_id"): e.get("title") for e in st.rows("Episodes") if e.get("title")})
     owed = _owed(st, now); X = S("PERF_OUTLIER_X", float); written, waiting, digests = [], 0, 0
     pulled = {str(a.get("yt_id") or "") for a in st.rows("Analytics")}        # RULINGS_U2m 3 / U3e 7: learn has read these videos once (a "no data" row counts: read, not readable)
+    from whatifs import lifetime as LIFE
+    book = LIFE.films(st)
     for kind in sorted({str(o[0].get("kind") or "") for o in owed}):
         digest = {name: [] for name, _, _ in MARKS}
         for v, name, days, processed, key in [o for o in owed if str(o[0].get("kind") or "") == kind]:
@@ -236,7 +239,7 @@ def windows(st=None, now=None):
                 try: _long_ledger(v, name, days, st, now)
                 except Exception as x: log(f"traffic ledger of a long video skipped: {scrub(x)}", "WARN")
             usual, n = _usual(kind, name, st, rs)
-            own = v["kind"] != "short" or (usual is not None and (m["views"] >= usual * X or m["views"] * X <= usual))
+            own = v["kind"] != "short" or (usual is not None and LIFE.counts(v["yt_id"], "short", book) and (m["views"] >= usual * X or m["views"] * X <= usual))
             if not own: digest[name] += [v]; continue
             if len(written) >= S("PERF_MEMOS_DAY", int): digest[name].append(v); continue
             y = v["yt_id"]; title = titles.get(y) or titles.get(v.get("video_key")) or str(v.get("video_key") or y)
@@ -648,13 +651,16 @@ def early(st=None, now=None):
         if pub is None: continue
         vids.setdefault(str(s.get("yt_id") or ""), {"kind": s.get("kind"), "key": s.get("video_key"), "pub": pub, "snaps": []})["snaps"].append((age, views))
     have = {(m.get("links") or {}).get("key") for m in MEM.rows(st)}; n_memo = 0
+    from whatifs import lifetime as LIFE
+    book = LIFE.films(st)
     for y, v in vids.items():
         key = f"perf|{y}|early"
         if key in have: continue
         age, views = max(v["snaps"])
         near = []
-        for o in vids.values():
+        for oy, o in vids.items():
             if o is v or o["kind"] != v["kind"] or o["pub"] >= v["pub"]: continue
+            if LIFE.judged(max([x for _a, x in o["snaps"]] + [book.get(oy, ("", "", 0.0))[2]]), o["pub"], o["kind"]) not in LIFE.COUNTS: continue      # TINY NUMBERS
             a, x = min(o["snaps"], key=lambda p: abs(p[0] - age))
             if abs(a - age) <= 0.25 * age: near.append(x)
         n = len(near)
@@ -762,6 +768,8 @@ def _short_teach(v, days, st, now):
     try: ledger(y, "short", "7d", a.get("sources"), st, now)        # v12 B8 step 12 R1 113 (i): the same pull ledgers the Short's 7 d traffic sources (no request added)
     except Exception as x: log(f"traffic ledger of a Short skipped: {scrub(x)}", "WARN")
     if not a.get("curve"): log(f"Short {y} not taught: its curve was not pulled", "WARN")      # RUL-MU2fix 16
+    from whatifs import lifetime as LIFE
+    if not LIFE.share_ok(a.get("views")): log(f"Short {y} not taught: {int(_num(a.get('views'), 0.0))} views are too few to read a share from"); return []      # TINY NUMBERS
     return teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
 
 

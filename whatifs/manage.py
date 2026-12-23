@@ -13,6 +13,7 @@ from whatifs import machine_time as MT          # PR10 R5 (M3): outside every tr
 from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 from whatifs import governor as G
 from whatifs import growth as GR
+from whatifs import lifetime as LIFE
 from whatifs import playbook as PB
 from whatifs.checkpoint import attempts as _attempts
 from whatifs import checkpoint as _CK
@@ -39,13 +40,17 @@ def _learned_hour():
 def _hour_rows(mm):
     """PK2: Monitor48 rows of kind "long" with a number in v24 and a parsable `published`: the hour each was PLANNED at (the jitter taken out, F7), when it
     went out and its first-24-hour count - what growth.best_hour and growth.trial_hour read."""
-    out = []
+    out = []; most = []
     for r in store().rows("Monitor48"):
         if str(r.get("kind") or "").strip().lower() != "long": continue
+        known = max(GR._num(r.get("v24")) or 0, GR._num(r.get("v48")) or 0)
+        if LIFE.judged(known, r.get("published"), "long") == "old": continue
+        most.append(known)
         v, pub = GR._num(r.get("v24")), parse_iso(r.get("published"))
         if v is None or pub is None: continue
         et = pub.astimezone(ET); planned = et - dt.timedelta(minutes=_jitter(et.date()) + mm) + dt.timedelta(minutes=30)
         out.append({"hour": planned.hour, "at": pub, "v24": v})
+    if S("JUDGED_ON", bool) and out and statistics.median(most) < S("RETENTION_MIN_VIEWS", float): return []      # TINY NUMBERS: asked of them together - leaving out the weak ones one by one would make a bad hour look good
     return out
 
 def _learn_hour(now=None):
@@ -1219,8 +1224,7 @@ def learn():
         except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
     eps = [e for e in st.rows("Episodes") if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id")]
     old = st.rows("Analytics"); done = {a["episode_id"] for a in old}
-    hist = [a for a in old if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None]
-    rows = []
+    hist = long_history(st); rows = []
     for e in eps:
         t = parse_iso(e.get("slot_et"))
         if not t or e["episode_id"] in done or now_utc() - t < dt.timedelta(hours=72): continue
@@ -1235,23 +1239,23 @@ def learn():
         try: m.update(_shorts_stats(e, t))
         except Exception as x: log(f"Shorts stats skipped for {e['episode_id']}: {scrub(x)}", "WARN")
         if m.get("ctr_kind") != "real" and GR._num(m.get("views")) is not None:
-            prev = [GR._num(a.get("views")) for a in (hist + rows)[-10:] if GR._num(a.get("views")) is not None]
+            prev = [GR._num(a.get("views")) for a in hist[-10:] if GR._num(a.get("views")) is not None]
             base = (sorted(prev)[len(prev) // 2] if prev else 0) or max(1.0, float(m["views"]))
             m["ctr"] = round(min(0.15, 0.05 * float(m["views"]) / base), 4); m["ctr_kind"] = "proxy: 72h views vs channel median"
         if m.get("ctr_kind") == "real" and GR._num(m.get("ctr")) and GR._num(m.get("avg_view_sec")):
             m["wtpi"] = round(float(m["ctr"]) * float(m["avg_view_sec"]), 3)      # v8.7: watch seconds per impression = what YouTube's own A/B test judges by
-        sc = GR.dim_scores(m, hist + rows); score = GR.composite(sc)
-        diag, les = GR.diagnose(dict(m, title=e.get("title"), episode_id=e["episode_id"]), hist + rows)
+        fair, sc, score, diag, les = long_reading(e, m, hist)
         m.update({"episode_id": e["episode_id"], "yt_id": e["yt_id"], "pulled": iso(), "score": "" if score is None else score,
                   "diagnosis": diag, "data_note": m.get("data_note") or "ok"}); rows.append(m)
+        if fair: hist.append(m)
         d = json.loads(e.get("draw_json") or "{}")
         swapped = str(_pkg(e).get("action", "")).startswith("swapped")
         if les: st.append("Lessons", [{"ts": iso(), "lesson": les, "evidence": f"{e['episode_id']} vs channel medians", "applies_to": GR.DIAG_ROUTE[diag]}])
-        dl = GR.dip_lesson(m.get("curve"), d.get("beat_map"), d.get("duration_sec") or d.get("runtime_sec"), e.get("title") or e["episode_id"])      # v8.7: WHERE viewers left
+        dl = "" if not fair else GR.dip_lesson(m.get("curve"), d.get("beat_map"), d.get("duration_sec") or d.get("runtime_sec"), e.get("title") or e["episode_id"])      # v8.7: WHERE viewers left
         if dl: st.append("Lessons", [{"ts": iso(), "lesson": dl, "evidence": f"{e['episode_id']} retention curve", "applies_to": "holding"}])
         try:                                                     # v12 B8 step 11 (miss 311): the watching curve tied to script lines, once a video
             from whatifs.org import learning as LRN11
-            LRN11.teach(e, m.get("curve"), d, st)
+            if fair: LRN11.teach(e, m.get("curve"), d, st)
         except Exception as x: log(f"line marks skipped: {scrub(x)}", "WARN")
         try:                                                     # v9.1: the whole curve mapped to beats and shot types (report only)
             from whatifs import insights as INS
@@ -1270,7 +1274,7 @@ def learn():
     try:                                                        # ROLES R1 (item 636): what our last videos did - the digest the creative runs read, after the day's readings above
         from whatifs.org import learning as LRNR; LRNR.results_refresh(st)
     except Exception as x: log(f"results digest skipped: {scrub(x)}", "WARN")
-    try: _reaction_learning([r for r in rows if r.get("data_note") == "ok"])
+    try: _reaction_learning([r for r in rows if r.get("data_note") == "ok" and LIFE.share_ok(r.get("views"))])
     except Exception as x: log(f"reaction learning skipped: {scrub(x)}", "WARN")
     _evolve()
     try: PB.judge(st)
@@ -2061,6 +2065,18 @@ def v10_upgrade(st):
     if done: log(f"v10: budget cap moved to Rs 5,000 ({', '.join(done)})")
     return done
 
+def long_history(st):
+    """TINY NUMBERS: the readings of tab Analytics a long video may be compared with: the films YouTube really showed (lifetime.judged), public since his first Resume."""
+    slots = {e.get("episode_id"): e.get("slot_et") for e in st.rows("Episodes")}
+    return [a for a in st.rows("Analytics") if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None and LIFE.judged(a["views"], slots.get(a.get("episode_id")), "long") in LIFE.COUNTS]
+
+def long_reading(e, m, hist):
+    """(fair, the parts' scores, the score, the diagnosis, the lesson) of one long video's reading beside `hist`. Under RETENTION_MIN_VIEWS views, or public before his first Resume,
+    its numbers are kept and nothing is concluded: no score, no lesson, no credit to a rule or a strategy (13 views wrote four lessons on 13 November)."""
+    if LIFE.judged(m.get("views"), e.get("slot_et"), "long") not in LIFE.COUNTS: return False, {}, None, "insufficient data", ""
+    sc = GR.dim_scores(m, hist)
+    return (True, sc, GR.composite(sc), *GR.diagnose(dict(m, title=e.get("title"), episode_id=e.get("episode_id")), hist))
+
 def shorts_lesson(ep_id, m, d):
     """What a long video's traffic from the Shorts feed leaves on tab Lessons. A video of today makes no cut-down reels: what came from the feed came from
     the standalone Shorts. A video an older version made carried cut-down reels: its line still names their style and what they gained."""
@@ -2156,7 +2172,7 @@ def pkg_rescue(now=None):
     hrs = S("PKG_RESCUE_HOURS", float); doors = S("ANTI_MYTH_ON", bool)
     if doors: hrs = max(hrs, 24 * S("VERDICT_EDIT_DAYS_LONG", float))     # v12 V4b step 2: the clock moves WHOLE - read once between day 7 and day 9, never before
     def _src(c): return c.get("src") or "views"
-    allhist = [(float(c["pace"]), _src(c), c.get("age_h")) for c in (_pkg(e) for e in eps) if c.get("pace") is not None]
+    allhist = [(float(c["pace"]), _src(c), c.get("age_h")) for e, c in ((e, _pkg(e)) for e in eps) if c.get("pace") is not None and LIFE.judged(c.get("views"), e.get("slot_et"), "long") in LIFE.COUNTS]      # TINY NUMBERS
     for e in eps:
         if e.get("status") not in ("LIVE1", "LIVE") or not e.get("yt_id") or str(e.get("pkg_check") or "").strip(): continue
         t = parse_iso(e.get("slot_et"))
@@ -2179,7 +2195,7 @@ def pkg_rescue(now=None):
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
             else: rec["action"] = _swap(st, e, rec)
-        allhist.append((pace, src, rec["age_h"]))
+        if LIFE.judged(v, t, "long") in LIFE.COUNTS: allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
         log(f"packaging check {e['episode_id']}: {rec['action']} (pace {rec.get('ratio', '-')}x the median)", public=f"packaging check {e['episode_id']}: {rec['action'].split(':')[0]}")
     try: done += _judge_swaps(st, now)
@@ -2478,7 +2494,7 @@ def monthly_brief():
     rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
-            "lessons": st.rows("Lessons")[-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}
+            "lessons": GR.served(st.rows("Lessons"))[-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}
     try:                                                        # v9: the experiments and the season feed the brief (recommendations only)
         data["experiments"] = st.rows("Experiments")[-8:]; data["season"] = st.rows("Season")[-8:]
         from whatifs import insights as INS                     # v9.1: role ROI and the retention map (report only)

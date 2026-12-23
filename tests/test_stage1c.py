@@ -35,7 +35,7 @@ def _winner_setup(monkeypatch, setting, ret, engaged):
     from whatifs import publish as PUB
     for k in ("WINNER_FLOOR_VIEWS", "WINNER_ENGAGED_MIN", "WINNER_APV_MIN", "WINNER_APV_MIN_C"): setting(k, core.DEFAULTS[k][0])
     _quiet(monkeypatch)
-    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=LNOW, v24=100 * (i + 1), v48=300 * (i + 1))      # the usual at 24 hours: 200 public views
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=LNOW, v24=100 * (i + 1), v48=900 + 100 * i)      # the usual at 24 hours: 200 public views; each was tested by its 48th (TINY NUMBERS: one YouTube never tested is in no usual)
     _short("SHW", "pSHW", 0, now=LNOW - dt.timedelta(hours=25))
     monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: ret.get(vid, (None, None)))
     monkeypatch.setattr(PUB, "yt_engaged", lambda vid, s: engaged.get(vid), raising=False)

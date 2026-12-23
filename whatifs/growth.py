@@ -1,7 +1,7 @@
 """The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, random, re, statistics
-from whatifs.core import store, S, iso, log
+from whatifs.core import store, S, iso, log, parse_iso
 
 # ------------------------------------------------------------------ 1. lessons go to the department that can use them
 ROUTES = {
@@ -16,10 +16,17 @@ def _rows(tab):
     try: return store().rows(tab)
     except Exception as e: log(f"{tab} not readable yet ({e})", "WARN"); return []
 
+def served(rows):
+    """TINY NUMBERS: the rows of tab Lessons a writer, a page or a report may still be told: every one of them was concluded by code from a film of ours, so one written before cell
+    JUDGE_FROM (his first Resume; empty = not yet) speaks of the films he rejected. A row without a day (typed by hand) stays."""
+    if not S("JUDGED_ON", bool): return rows
+    t0 = parse_iso(S("JUDGE_FROM")); at = lambda r: parse_iso(str(r.get("ts") or ""))
+    return [r for r in rows if at(r) is None or t0 is not None and at(r) >= t0]
+
 def lessons_for(role, n=12, rows=None):
     """The n most recent lessons whose applies_to belongs to this role (blank applies_to = general). Never an empty prompt: 'none yet'."""
     tags = ROUTES.get(role, ("",))
-    rows = _rows("Lessons") if rows is None else rows
+    rows = served(_rows("Lessons") if rows is None else rows)
     pick = [str(r.get("lesson", "")) for r in rows if str(r.get("applies_to", "") or "").strip().lower() in tags and r.get("lesson")]
     return "\n".join(pick[-n:])[:2500] or "none yet"
 

@@ -419,6 +419,8 @@ def register():
 # ------------------------------------------------------------------ the winner: one follow-up, ordered with a clock
 FOLLOWUP_MOST_H = 24.0      # desk P2, 22 Dec: the first follow-up is due within a day of the hit, whatever longer clock the cell holds
 
+def _th(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
 def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None):
     """The fast clock found a WINNER (`breakout.monitor`): its ladder row says so, ONE follow-up Short is ordered with a clock, the departments get a
     performance memo and the owner one line he can stop with a tap. Nothing waits for his approval. Returns the order row, or None when this
@@ -430,6 +432,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     if r and _n(r.get("multiple")) < mult:
         _set(key, multiple=mult, note=_note(r, f"winner at the {mark}-hour mark: {int(views)} views against " + (f"the usual {int(base)}" if base else f"the line of {int(line)} (no history yet)")))
     if any(q.get("video_key") == key for q in st.rows(QUEUE)): return None
+    nth = 1 + len({q.get("video_key") for q in st.rows(QUEUE) if str(q.get("ts") or "")[:7] == iso(now)[:7] and q.get("status") != "DECLINED" and q.get("due")})      # H11: the winners of this month the code ordered for
     hours = max(1.0, min(FOLLOWUP_MOST_H, S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
     st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
     rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
@@ -449,7 +452,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
         daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{f' (the {_th(nth)} winner of this month)' if nth > 1 else ''}: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is being made within {int(hours)} hours "
                 f"({pays}){daily}. Nothing to do; Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made

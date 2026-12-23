@@ -88,9 +88,23 @@ def _p_beats(a1, b1, a0, b0, n=4000, seed=7):
     rng = np.random.default_rng(seed)
     return float(np.mean(rng.beta(a1, b1, n) > rng.beta(a0, b0, n)))
 
+def _untaught(st, fmt, rows, now):
+    """TINY NUMBERS: a level no film of ours says anything about any more (its films are of before his first Resume, or YouTube never tested them) loses what was concluded from them -
+    status "untested", which rests, praises and forbids nothing (the Palace's mirror of it retires with it)."""
+    if not S("JUDGED_ON", bool): return
+    seen = {f"{fmt}:{fam}:{r.get(fam) or 'unknown'}" for r in rows for fam in FAMILIES}; k = S("BRAIN_PRIOR_STRENGTH", float) * 0.5
+    for t in st.rows("Technique_Evidence"):
+        tid = str(t.get("technique_id") or "")
+        if t.get("format") != fmt or tid in seen or t.get("status") == "untested" or t.get("source_type") not in ("own_data", "", None): continue
+        st.update("Technique_Evidence", "technique_id", tid, {"alpha": round(1 + k, 2), "beta": round(1 + k, 2), "trials": 0, "successes": 0, "n_videos": 0, "p_beats_baseline": 0.5, "effect_pp": 0,
+                                                              "status": "untested", "last_validated": "", "expires_at": "", "updated": iso(now)})
+        st.append("Brain_Log", [{"ts": iso(now), "event": "status", "technique_id": tid, "from": t.get("status"), "to": "untested", "evidence": "no film of ours that YouTube tested uses it"}])
+
 def update_library(now=None, fmt="short"):
     """Recompute every feature level's evidence; promote / demote / retire by the rules. Returns {technique_id: status}."""
-    now = now or now_utc(); rows = _obs(fmt); st = store()
+    from whatifs import lifetime as LIFE
+    now = now or now_utc(); st = store(); book = LIFE.films(st); rows = [r for r in _obs(fmt) if LIFE.counts(r.get("yt_id"), fmt, book, r["views"])]      # TINY NUMBERS: a Short YouTube never tested says nothing about its opening
+    _untaught(st, fmt, rows, now)
     if not rows: return {}
     from whatifs import changes as CH                          # SAFECHANGE: one change at a time - the openings' weights hold still while a change is on trial; all is counted again from the rows at their turn
     if fmt == "short" and not CH.may_start("the openings", now, st)[0]: return {}
@@ -112,10 +126,12 @@ def update_library(now=None, fmt="short"):
             eff = (a1 / (a1 + b1)) - base_rate
             old = lib.get(tid, {})
             status = old.get("status") or "testing"
+            if status == "untested": status = "testing"
             if p >= S("BRAIN_PROVEN_P", float) and len(rs) >= S("BRAIN_MIN_VIDEOS", int) and n >= S("BRAIN_MIN_TRIALS", int): status = "proven"
             elif p >= S("BRAIN_PROMISING_P", float): status = "promising" if status != "proven" else "proven"
             elif p <= S("BRAIN_RETIRE_P", float) and len(rs) >= S("BRAIN_MIN_VIDEOS", int): status = "retired"
             elif status == "proven" and p < S("BRAIN_DEMOTE_P", float): status = "testing"
+            if status == "proven" and fmt == "short" and S("JUDGED_ON", bool) and s < S("WINNER_ENGAGED_MIN", float) * n: status = "promising"      # TINY NUMBERS: ahead of our own average, under the outside line (60 % stayed)
             last_ok = old.get("last_validated") if status not in ("proven", "promising") else iso(now)
             exp = old.get("expires_at") or ""
             if status in ("proven", "promising"): exp = (now + dt.timedelta(days=S("BRAIN_RULE_DAYS", int))).strftime("%Y-%m-%dT%H:%M:%SZ")

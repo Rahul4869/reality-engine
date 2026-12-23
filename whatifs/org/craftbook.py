@@ -163,10 +163,11 @@ TEXT_OF["hook"] = _opening_of         # tab Show_Log: opening_line (room.py writ
 
 def _aired(card, row, st, since):
     """[(published, yt_id, text, value)] of the videos of the card's kind made public AFTER the case was filed (B8's law: the claim before its numbers)."""
-    out = []; read = TEXT_OF[card]; val = VALUE_OF.get(row.get("metric"))
+    from whatifs import lifetime as LIFE
+    out = []; read = TEXT_OF[card]; val = VALUE_OF.get(row.get("metric")); book = LIFE.films(st)      # TINY NUMBERS: of two films YouTube never tested neither is the better text
     for v in st.rows("Monitor48"):
         if v.get("kind") != row["kind"] or not v.get("published"): continue
-        if parse_iso(v["published"]) < since: continue
+        if parse_iso(v["published"]) < since or not LIFE.counts(v.get("yt_id"), row["kind"], book): continue
         y = v.get("yt_id"); a = _analytics(y, st)
         out.append((iso(parse_iso(v["published"])), y, read(y, st), val(a) if val and a else None))
     return out

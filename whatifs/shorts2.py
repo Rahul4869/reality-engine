@@ -520,7 +520,7 @@ def _earned(r):
         mon = store().rows("Monitor48"); me = next((m for m in mon if m.get("yt_id") == y), None) or {}
         if me.get("v48") in (None, ""): return False
         own = {x.get("id") for x in LAD.rows()}
-        hist = [float(m["v48"]) for m in mon if m.get("kind") == "short" and m.get("v48") not in (None, "") and m.get("yt_id") != y and m.get("video_key") in own]
+        hist = BO.tested_marks("v48", "short", y, own)
         return bool(BO.short_winner(float(me["v48"]), hist)[0])
     except Exception as e: log(f"Shorts: the 48-hour reading of {r.get('id')} was not read for its series ({scrub(e)[:100]})", "WARN")
     return False

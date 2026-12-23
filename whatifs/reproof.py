@@ -5,7 +5,7 @@
 #          rows stand under a name of their own (CAND) that no door reads; a pass moves the model and the proof together (carry, drift.switch_text), a fail changes nothing.
 #   gone:  the maker stopped serving the proven model (drift._fell marks the role: "reproof"). The successor's proof is started once; failed, the next candidate's, once;
 #          then one card. A model that comes into use later by the ordinary road gets its own proof, at most one in AGAIN_DAYS.
-#   topic: the topic gate (asked by the film judge's model) was proven once and is not in force now: its own step alone (mode "topic"), once for each model in use (_topic).
+#   topic: the topic gate (asked by the film judge's model) is not in force now (its very first proof too): its own step alone (mode "topic"), once for each model in use (_topic).
 # The record is tab Model_Changes (kind proof_start / proof_paused) and the runs' own rows on Feature_Ledger; no money bound is set here (fits, money_says read them).
 import contextlib, datetime as dt, json, os
 from whatifs.core import S, log, now_utc, parse_iso, scrub, store
@@ -189,11 +189,11 @@ def tick(now=None):
 
 
 def _topic(now):
-    """Desk, 22 Dec (A2): the topic gate was proven once and is not in force now - its word is advice meanwhile and nothing stops. One run of its own step (mode "topic") for the model
-    in use: a model it did not pass on is not asked again, one no run judged (the money, a lost job) after ASK_AGAIN_H or AGAIN_DAYS. Never before the film judge is ready:
+    """Desk, 22 Dec (A2): the topic gate is not in force now - its word is advice meanwhile and nothing stops. One run of its own step (mode "topic") for the model in use, the very
+    first proof too (H5, 23 Dec: until then it waited for a hand): a model it did not pass on is not asked again, one no run judged (the money, a lost job) after ASK_AGAIN_H or AGAIN_DAYS. Never before the film judge is ready:
     its own run proves both. He is told what the run found (topicgate._tell), not that it started."""
     from whatifs import drift as DR, publicdoor as DOOR, topicgate as TG
-    if not TG.proven() or TG.in_force() or not DOOR.judge_ready()[0]: return ""
+    if TG.in_force() or not DOOR.judge_ready()[0]: return ""
     cur = TG.asked_model(); mine = [r for r in TG.rows_of(cur) if str(DOOR._ev(r).get("version") or "") == TG.version() and DOOR._ev(r).get("model")]; last = mine[-1] if mine else {}
     if not cur or last.get("status") == "fail": return ""
     st = [s["ts"] for s in _starts("board_g") if s["ts"]]

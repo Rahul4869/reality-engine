@@ -106,15 +106,19 @@ def unsealed(r):
 def line(p, ep, h, st=None):
     """THE LINE (memo 3.6; one family, V4's own): L(h) = the plan's `mult` x the median of our EARLIER long videos' Appetite views at hour h when at
     least the plan's `min_history` of them have a row at h; else `min_views` x h / 48 (no history, hour 9: 375)."""
-    st = st or store(); eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
+    from whatifs import lifetime as LIFE
+    st = st or store(); eps = {e.get("episode_id"): e for e in st.rows("Episodes")}; book = LIFE.films(st); seen = {}
+    for r in st.rows("Appetite"): seen[r.get("ep")] = max(seen.get(r.get("ep"), 0.0), float(r.get("views") or 0))
     me = parse_iso((eps.get(ep) or {}).get("slot_et") or ""); planned = {r.get("ep") for r in st.rows("Appetite_Plans")}
     hist = []
     for r in st.rows("Appetite"):
         t = parse_iso((eps.get(r.get("ep")) or {}).get("slot_et") or "")
-        if str(r.get("h")) == str(h) and r.get("ep") != ep and r.get("ep") in planned and t is not None and me is not None and t < me and r.get("views") not in (None, ""):
+        if str(r.get("h")) == str(h) and r.get("ep") != ep and r.get("ep") in planned and t is not None and me is not None and t < me and r.get("views") not in (None, "") \
+                and LIFE.judged(max(seen.get(r.get("ep"), 0.0), book.get(str(eps[r.get("ep")].get("yt_id")), ("", "", 0.0))[2]), t, "long") in LIFE.COUNTS:      # TINY NUMBERS
             hist.append(float(r["views"]))
-    if len(hist) >= int(p["min_history"]): return float(p["mult"]) * statistics.median(hist)
-    return float(p["min_views"]) * h / 48
+    floor = float(p["min_views"]) * h / 48
+    if len(hist) >= int(p["min_history"]): return max(float(p["mult"]) * statistics.median(hist), floor if S("JUDGED_ON", bool) else 0.0)      # three films at 8 views made it 40
+    return floor
 
 def fires(p, h, views, askers, L):
     """THE FIRE's rule (memo 3.6): from the plan's `first_h` on, views at the line with at least `ask_authors` asking authors, or `alone_x` x the line alone."""

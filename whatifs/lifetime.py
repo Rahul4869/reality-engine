@@ -110,6 +110,31 @@ def early(published, kind="short", now=None):
     t = published if isinstance(published, dt.datetime) else parse_iso(published)
     return bool(S("JUDGED_ON", bool) and kind == "short" and t and (now or now_utc()) - t < dt.timedelta(hours=48))
 
+def films(st=None):
+    """{yt_id: (kind, public since, the most public views it is known to have)} of our own films, from tabs Monitor48, Analytics and Lifetime: what judged() is asked about ONE film whose
+    row holds no views or no day of its own. A film YouTube tested late counts from then on."""
+    st = st or store(); out = {}
+    def put(y, kind, pub, v):
+        k, p, n = out.get(str(y), ("", "", 0.0)); out[str(y)] = (k or kind or "", p or pub or "", max(n, _n(v)))
+    for r in st.rows("Monitor48"):
+        for c in ("v24", "v48"): put(r.get("yt_id"), r.get("kind"), r.get("published"), r.get(c))
+    for r in core.safe_rows(TAB):
+        for m in _js(r.get("marks")).values(): put(r.get("yt_id"), r.get("kind"), r.get("published"), m[1] if isinstance(m, list) and len(m) > 1 else 0)
+    slots = {str(e.get("yt_id")): e.get("slot_et") for e in st.rows("Episodes") if e.get("yt_id")}
+    for r in st.rows("Analytics"): put(r.get("yt_id"), "long" if str(r.get("yt_id")) in slots else "", slots.get(str(r.get("yt_id"))), r.get("views"))
+    return out
+
+def counts(yt_id, kind, book, views=0):
+    """May a usual, a median or an example lean on this film of ours (`book` = films())? `views` = a newer count of it."""
+    k, pub, n = book.get(str(yt_id), ("", "", 0.0))
+    return judged(max(n, _n(views)), pub, k or kind) in COUNTS
+
+def tested_words(kind, state, words, days, public, published, now=None):
+    """(state, words) of a verdict as he may read it: a Short YouTube has not tested yet is neither growing nor stopped, whatever its best day was (LIFE_PUSH_VIEWS = 100 views in a day)."""
+    n = max(_n(public), sum(_n(d[1]) for d in days or []))
+    if kind != "short" or judged(n, published, kind) != "untested" or early(published, kind, now): return state, words
+    return state, f"Not tested by YouTube yet ({int(n):,} views)"
+
 def share_ok(views):
     """May a SHARE of these views (stayed, watched) be read at all? From RETENTION_MIN_VIEWS views on."""
     return not S("JUDGED_ON", bool) or _n(views) >= S("RETENTION_MIN_VIEWS", float)
@@ -145,6 +170,7 @@ def _read(row, marks, t, now, rows):
     covered = max(0, min(LAST, max([d[0] + 1 for d in table] + [age - BR.LATENCY_DAYS]))); table = [d for d in table if any(d[1:])]
     seen = marks[max(marks, key=int)][1] if marks else None
     state, words = verdict(table, covered, push_line(row.get("kind"), rows, y), seen)
+    if state in ("growing", "stopped"): state, words = tested_words(row.get("kind"), state, words, table, seen, t, now)
     s = step(marks, table, covered, (now - t).total_seconds() / 86400, row.get("kind"))      # JOB 56: the 48-hour step beside the verdict
     if s["words"]: words = f"{words}. {s['words']}"
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")

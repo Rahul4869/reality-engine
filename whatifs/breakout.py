@@ -111,15 +111,25 @@ def _views(yt_ids):
         for it in (r.json().get("items") or []): out[it["id"]] = int(it.get("statistics", {}).get("viewCount", 0) or 0)
     return out
 
-def _recent_videos(now):
-    """(key, yt_id, published, kind) for long videos and Shorts published in the last BREAKOUT_WINDOW_H + 26 hours."""
+HIT_DAYS = 14                 # H4 (22 Dec 2026): a slow hit counts too - of 181 Shorts over 20,000 views 36 still grew 10 % or more on days 5 to 14
+
+def _recent_videos(now, hours=None):
+    """(key, yt_id, published, kind) for long videos and Shorts published in the last `hours`, else in the last BREAKOUT_WINDOW_H + 26 hours."""
     out = []
     from whatifs.brain import _short_ids
     for e in store().rows("Episodes"):
         if e.get("yt_id") and e.get("slot_et"): out.append((e["episode_id"], e["yt_id"], e["slot_et"], "long"))
     for key, y, pub, _, _ in _short_ids(): out.append((key, y, pub, "short"))
-    win = (S("BREAKOUT_WINDOW_H", float) + 26) * 3600
+    win = (S("BREAKOUT_WINDOW_H", float) + 26 if hours is None else hours) * 3600
     return [x for x in out if parse_iso(x[2]) and 0 <= (now - parse_iso(x[2])).total_seconds() <= win]
+
+def tested_marks(col, kind, but="", own=None, st=None):
+    """TINY NUMBERS: the counts at one mark (`col` = v24 or v48) of our EARLIER films of this kind a usual may be made of: those YouTube tested (lifetime.counts), never the film
+    itself (`but`) and, with `own`, only these video keys."""
+    from whatifs import lifetime as LIFE
+    st = st or store(); book = LIFE.films(st)
+    return [float(r[col]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get(col) not in (None, "") and r.get("yt_id") != but
+            and (own is None or r.get("video_key") in own) and LIFE.counts(r.get("yt_id"), kind, book)]
 
 def short_winner(v, hist):
     """(is it a winner, the base it was measured against): a Short's public views at one mark against the median of the channel's EARLIER Shorts at
@@ -175,10 +185,10 @@ def hits(vids, views, now):
     if line <= 0: return []
     from whatifs import ladder as LAD
     st = store(); own = {r.get("id") for r in LAD.rows()}; had = {q.get("video_key") for q in st.rows(LAD.QUEUE)}; out = []
-    marks = [m for m in st.rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "") and m.get("video_key") in own]
     for key, y, pub, kind in vids:
         if kind != "short" or key not in own or key in had or y not in views: continue
-        hist = [float(m["v48"]) for m in marks if m.get("yt_id") != y]
+        if float(views[y]) < line: continue
+        hist = tested_marks("v48", "short", y, own, st)
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
         if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)): continue
         if LAD.order_followup(key, y, float(views[y]), base, max(1, int((now - parse_iso(pub)).total_seconds() // 3600)), now): out.append(key)
@@ -192,10 +202,10 @@ def monitor(now=None):
     if not S("BREAKOUT_MONITOR_ON", bool): return []
     now = now or now_utc(); st = store()
     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}
-    vids = _recent_videos(now)
-    if not vids: return []
-    views = _views([v[1] for v in vids])
-    try: hits(vids, views, now)                                # C5: before the marks - a hit never waits for its 24th hour
+    vids = _recent_videos(now); slow = [v for v in _recent_videos(now, 24 * HIT_DAYS) if v[3] == "short" and v not in vids] if S("HIT_VIEWS", float) > 0 else []      # H4: read for a hit alone
+    if not vids and not slow: return []
+    views = _views([v[1] for v in vids + slow])
+    try: hits(vids + slow, views, now)                                # C5: before the marks - a hit never waits for its 24th hour
     except Exception as e: log(f"the line of a hit was not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
              for key, y, pub, kind in vids if y in views and (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]      # RUL-MU2fix 12: a video with no reading gets no 0-view snapshot
@@ -222,7 +232,7 @@ def monitor(now=None):
             from whatifs import ladder as LAD
             if not LAD.row(key): continue                             # only a standalone Short has a topic to follow up (never a cut-down reel)
             own = {x.get("id") for x in LAD.rows()}                    # ... and it is compared with its own kind only: cut-down reels, pilots and cast reels are other products
-            hist = [float(r[col]) for r in st.rows("Monitor48") if r.get("kind") == "short" and r.get(col) not in (None, "") and r.get("yt_id") != y and r.get("video_key") in own]
+            hist = tested_marks(col, "short", y, own, st)
             hit, base = short_winner(float(row[col]), hist)
             lr = LAD.row(key) or {}; why = ""
             if not hit and base and float(row[col]) >= S("SHORTS_BREAKOUT_X", float) * base:      # UPDATE 1 U8 (revised): a near winner held back by the floor says so
@@ -239,10 +249,10 @@ def monitor(now=None):
             if why and why not in str((LAD.row(key) or {}).get("note") or ""): LAD._set(key, note=LAD._note(LAD.row(key) or {}, why))      # his dashboard reads the ladder row
             continue
         if col != "v48": continue
-        hist = [float(r["v48"]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get("v48") not in (None, "") and r.get("yt_id") != y]
+        hist = tested_marks("v48", kind, y, None, st)
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
         v = float(row[col])
-        hit = (v >= S("BREAKOUT_MULT", float) * base) if base else (v >= S("BREAKOUT_MIN_VIEWS", float))
+        hit = v >= max(S("BREAKOUT_MULT", float) * (base or 0.0), S("BREAKOUT_MIN_VIEWS", float) if S("JUDGED_ON", bool) or not base else 0.0)      # TINY NUMBERS: 100 views beside a usual of 20 take off nowhere
         if hit:
             found.append({"key": key, "yt_id": y, "views": v, "base": base, "kind": kind})
             from whatifs import ladder as LAD

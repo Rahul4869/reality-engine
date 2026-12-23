@@ -144,7 +144,7 @@ def _winner(monkeypatch, setting, views):
     from whatifs import publish as PUB
     for k in ("WINNER_FLOOR_VIEWS", "WINNER_ENGAGED_MIN", "WINNER_APV_MIN", "WINNER_APV_MIN_C", "SHORTS_BREAKOUT_X", "BREAKOUT_MIN_HISTORY"): setting(k, core.DEFAULTS[k][0])
     _quiet(monkeypatch)
-    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=LNOW, v24=50, v48=50)                 # the usual at 24 hours: 50 public views
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=LNOW, v24=50, v48=900)                # the usual at 24 hours: 50 public views; tested by its 48th (TINY NUMBERS)
     _short("SHW", "pSHW", 0, now=LNOW - dt.timedelta(hours=25))
     monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.8, 80.0))                         # its other bars met: engaged 80%, watched 80%
     monkeypatch.setattr(PUB, "yt_engaged", lambda vid, s: views, raising=False)

@@ -107,6 +107,7 @@ def test_the_weight_of_an_opening_holds_still_and_moves_when_its_turn_comes():
 
 
 def test_a_judges_paid_proof_waits_too(desk, monkeypatch):
+    monkeypatch.setattr(desk.RP, "_topic", lambda now: "")                                          # H5: the topic gate's own first proof is no change of a judge
     _public(5); _tested_and_waiting(desk, monkeypatch); open_change(desk.day)
     for _ in range(3): desk.tick()
     assert desk.sent == [] and DR._tstate()["gem_pro"]["state"] == "proof"

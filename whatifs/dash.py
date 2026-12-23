@@ -738,7 +738,8 @@ def build_snapshot():
         try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next episode (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
         except Exception: nr = None
     mode = G.budget_mode()
-    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in st.rows("Lessons")[-5:]]
+    from whatifs import growth as GRL
+    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in GRL.served(st.rows("Lessons"))[-5:]]
     rules = [{"text": str(r.get("rule"))[:200], "confidence": "high" if r.get("status") == "active" else "medium", "loop": "fast"} for r in st.rows("Playbook") if r.get("status") in ("active",)][-3:]
     two = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
     acks = [{"id": str(r.get("id") or ""), "verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]

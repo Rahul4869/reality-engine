@@ -2,10 +2,18 @@
 from __future__ import annotations
 from whatifs.core import S, log, store, now_utc, parse_iso, scrub
 
+def bonus_of(v, vals):
+    """The bonus of a pilot at `v` views beside the earlier ones (`vals`): against the median of those YouTube tested, three at least (TINY NUMBERS, lifetime.STEP_TESTED); 0 while it
+    was not tested itself."""
+    import statistics
+    from whatifs import lifetime as LIFE
+    low = LIFE.STEP_TESTED if S("JUDGED_ON", bool) else 0; fair = [x for x in vals if x >= low]
+    if v < low or len(fair) < 3 or not statistics.median(fair): return 0.0
+    m = S("PILOT_MAX_BONUS", float); return round(min(m, max(-m, ((v / statistics.median(fair)) - 1.0) * m)), 2)
+
 def measure(now=None):
     """After PILOT_MEASURE_HOURS: engaged views -> a bonus (0..PILOT_MAX_BONUS) added to the premise's bench score. Never raises."""
     from whatifs import publish as PUB
-    import statistics
     now = now or now_utc(); st = store(); done = 0
     rows = st.rows("Pilots")
     vals = [float(r["views"]) for r in rows if str(r.get("views", "")).strip() not in ("",)]
@@ -16,8 +24,7 @@ def measure(now=None):
             v = PUB.yt_engaged_views(r["yt_id"], t.strftime("%Y-%m-%d"))
             if v is None: v = PUB.yt_views(r["yt_id"])
             if v is None: continue
-            med = statistics.median(vals) if len(vals) >= 3 else None
-            bonus = round(min(S("PILOT_MAX_BONUS", float), max(-S("PILOT_MAX_BONUS", float), ((v / med) - 1.0) * S("PILOT_MAX_BONUS", float))) if med else 0.0, 2)
+            bonus = bonus_of(v, vals)
             st.update("Pilots", "id", r["id"], {"views": int(v), "bonus": bonus}); vals.append(float(v)); done += 1
             if bonus:
                 for b in st.rows("Premise_Bench"):

@@ -69,8 +69,8 @@ def test_link_pack_all_false_keeps_the_winners_only_rule(monkeypatch, setting):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     setting("LINK_PACK_ALL", "FALSE")
     _week(scored=True)
-    views = {"s0": 50, "s1": 900, "s2": 60, "s3": 70, "s4": 2000, "s5": 40}
-    assert SL.link_pack(views=views) == ["s4", "s1", "s3"]          # above the median (65), best first, at most SHORTS_LINK_MAX
+    views = {"s0": 1000, "s1": 9000, "s2": 1200, "s3": 1400, "s4": 20000, "s5": 950}      # TINY NUMBERS: all of them tested by YouTube (900 views); under it none is a winner of the week
+    assert SL.link_pack(views=views) == ["s4", "s1", "s3"]          # above the median (1,300), best first, at most SHORTS_LINK_MAX
     text = _card()
     assert "studio.youtube.com/video/s4/edit" in text and "s0/edit" not in text and "youtu.be" not in text
 

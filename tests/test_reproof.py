@@ -26,6 +26,13 @@ def desk(world, monkeypatch):
     return world
 
 
+@pytest.fixture(autouse=True)
+def _no_topic_run(monkeypatch):
+    """H5 (23 Dec 2026): a topic gate that was never proven starts its own first proof; here only the two judges' proofs are counted (its tests: test_topicgate_advice_22dec.py)."""
+    from whatifs import reproof as RP
+    monkeypatch.setattr(RP, "_topic", lambda now: "")
+
+
 def _at55():
     """His cell typed at Rs 55: what a bound that a proof does not fit does."""
     core.set_setting("STILLS_PROOF_MOST_INR", "55"); core.set_setting("STILLSCAP100_DONE", "stamped")

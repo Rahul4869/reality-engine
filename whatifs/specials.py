@@ -244,10 +244,12 @@ def _assemble(clips, beats, cards, end_card, sound, out_path, W, H):
 def _format_scores():
     """Median engaged views at 7 days per format (from the Specials tab)."""
     import statistics
+    from whatifs import lifetime as LIFE
     per = {}
     for r in store().rows("Specials"):
         try: v = float(r.get("views_7d"))
         except (TypeError, ValueError): continue
+        if LIFE.judged(v, r.get("ts")) not in LIFE.COUNTS: continue      # TINY NUMBERS
         per.setdefault(r.get("format"), []).append(v)
     return {f: statistics.median(v) for f, v in per.items() if v}
 

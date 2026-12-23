@@ -83,7 +83,7 @@ def test_it_is_one_of_the_proofs_and_holds_no_model_by_itself(desk):
 
 
 def test_the_pipeline_proves_it_again_by_itself_once_for_each_model(desk, monkeypatch):
-    desk.tick(); assert desk.sent == []                                                              # never proven: nothing is started for it
+    assert not TG.proven()                                                                          # its very first proof: test_its_very_first_proof_starts_by_itself
     TG._write("pass", {}, {}, 4.0); desk.tick(); assert desk.sent == []                              # in force
     _other_model(); assert not TG.in_force() and _ready()[0]
     for _ in range(4): desk.tick(); desk.day += D
@@ -94,6 +94,16 @@ def test_the_pipeline_proves_it_again_by_itself_once_for_each_model(desk, monkey
     for _ in range(3): desk.day += 30 * D; desk.tick()
     assert len(desk.sent) == 1 and not TG.in_force() and _ready()[0]                                 # that model did not pass: its word stays advice, nothing is paid again
     _on(HELIUM); from tests.test_k2_losses import _proven; _proven(); desk.tick(); assert len(desk.sent) == 2 and desk.sent[1][1] == {"form": "D", "mode": "topic", "model": HELIUM}      # another model in use: once
+
+
+def test_its_very_first_proof_starts_by_itself(desk):
+    """H5 (23 Dec 2026): until now the first proof waited for a hand, and the gate held nothing. RED: no row at all - nothing was started."""
+    desk.tick(); assert desk.sent == [("calibrate.yml", {"form": "D", "mode": "topic", "model": PRO})] and not TG.proven(), desk.sent
+    for _ in range(3): desk.tick(); desk.day += H
+    assert len(desk.sent) == 1                                                                       # once
+    TG._write("fail", {}, {}, 4.0, "its two runs do not agree")
+    for _ in range(3): desk.day += 30 * D; desk.tick()
+    assert len(desk.sent) == 1 and not TG.in_force() and _ready()[0]                                 # a model that did not pass is not asked again, and nothing stops
 
 
 def test_an_hour_without_titles_is_asked_again_after_a_day(desk, monkeypatch):

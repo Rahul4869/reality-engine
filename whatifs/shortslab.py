@@ -67,6 +67,14 @@ def _pos(v):
     try: return float(v) > 0
     except (TypeError, ValueError): return False
 
+def winners(shorts, v):
+    """The Shorts of the week above the week's median, best first, at most SHORTS_LINK_MAX - among those YouTube tested (lifetime.judged): 30 views beside 9 and 5 win nothing."""
+    from whatifs import lifetime as LIFE
+    fair = [s for s in shorts if LIFE.judged(v.get(s[0]), s[1]) in LIFE.COUNTS]
+    if len(fair) < 2: return []
+    med = statistics.median([v[s[0]] for s in fair])
+    return sorted([s for s in fair if v[s[0]] > med], key=lambda s: -v[s[0]])[:S("SHORTS_LINK_MAX", int)]
+
 def link_pack(now=None, views=None):
     """Create the weekly link card. LINK_PACK_ALL TRUE (Duet job 40): every public Short of the week with its long video; FALSE: the winners above
     the week's median views, at most SHORTS_LINK_MAX. Returns the list of Short ids listed."""
@@ -76,14 +84,13 @@ def link_pack(now=None, views=None):
     v = views if views is not None else views_many([s[0] for s in shorts])
     vals = [v[s[0]] for s in shorts if s[0] in v]
     if len(vals) < 2: return []
-    med = statistics.median(vals)
-    winners = sorted([s for s in shorts if v.get(s[0], 0) > med], key=lambda s: -v.get(s[0], 0))[:S("SHORTS_LINK_MAX", int)]
-    if not winners: return []
+    won = winners(shorts, v)
+    if not won: return []
     from whatifs import notify as NT
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = the full episode" for s in winners)
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = the full episode" for s in won)
     NT.send("linkpack", f"This week's winning Shorts: link each to its full episode (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
-    return [s[0] for s in winners]
+    return [s[0] for s in won]
 
 def _link_all(now):
     """The card that names, for every public Short of the week, the long video to set as its Related video (one tap list; YouTube Help 14075157:

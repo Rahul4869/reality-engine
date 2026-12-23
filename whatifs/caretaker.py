@@ -248,7 +248,8 @@ def advisor(now=None):
     eps = [e for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(now.strftime("%Y-%m")) and e.get("yt_id")]
     per_video = spent / len(eps) if eps else 0.0
     tips = []
-    sp = [r for r in store().rows("Specials") if r.get("views_7d") not in (None, "")]
+    from whatifs import lifetime as LIFE
+    sp = [r for r in store().rows("Specials") if r.get("views_7d") not in (None, "") and LIFE.judged(r["views_7d"], r.get("ts")) in LIFE.COUNTS]      # TINY NUMBERS
     if len(sp) >= 2:
         last2 = [float(r["views_7d"]) for r in sp[-2:]]; med = statistics.median([float(r["views_7d"]) for r in sp]) if len(sp) >= 3 else None
         if med and all(v < 0.5 * med for v in last2): tips.append("The last two specials did less than half their usual views: try a different format or occasion next.")

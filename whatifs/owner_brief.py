@@ -116,17 +116,19 @@ def learn(now=None):
     """Weekly: owner briefs used >= 7 days ago get their outcome vs the channel median (views at the last pull). Owner picks at or above the median
     become calibration examples (OWNER_TASTE_PROVEN) for the scout and the research brief. Returns the lessons written."""
     st = store(); an = {r.get("episode_id"): r for r in st.rows("Analytics") if r.get("episode_id")}
-    views = [float(r.get("views") or 0) for r in an.values() if r.get("views") not in (None, "")]
+    from whatifs import lifetime as LIFE
+    slots = {e.get("episode_id"): e.get("slot_et") for e in st.rows("Episodes")}; fair = lambda r: LIFE.judged(r.get("views"), slots.get(r.get("episode_id")), "long") in LIFE.COUNTS      # TINY NUMBERS
+    views = [float(r.get("views") or 0) for r in an.values() if r.get("views") not in (None, "") and fair(r)]
     if len(views) < 3: return []
     med = statistics.median(views); out = []
     proven = json.loads(S("OWNER_TASTE_PROVEN") or "[]")
     for b in st.rows("Owner_Briefs"):
-        if b.get("status") != "USED" or b.get("outcome_json") or b.get("episode_id") not in an: continue
+        if b.get("status") != "USED" or b.get("outcome_json") or b.get("episode_id") not in an or not fair(an[b["episode_id"]]): continue
         a = an[b["episode_id"]]; v = float(a.get("views") or 0); ratio = v / med if med else 0
         oc = {"views": v, "channel_median": med, "ratio": round(ratio, 2), "ctr": a.get("ctr"), "avg_view_pct": a.get("avg_view_pct"), "src": "Analytics", "at": iso()}
         st.update("Owner_Briefs", "id", b["id"], {"outcome_json": json.dumps(oc), "status": "MEASURED"})
         lesson = f"Owner brief '{b.get('premise', '')[:70]}': {v:.0f} views = {ratio:.1f}x the channel median ({med:.0f})"
-        if ratio >= 1.0: proven.append({"premise": b.get("premise"), "ratio": round(ratio, 2)}); lesson += " -> added to the scout's proven examples"
+        if ratio >= 1.0: proven.append({"premise": b.get("premise"), "ratio": round(ratio, 2), "at": iso()}); lesson += " -> added to the scout's proven examples"
         out.append(lesson)
     set_setting("OWNER_TASTE_PROVEN", json.dumps(proven[-12:]))
     for l in out: log(l)
@@ -135,4 +137,5 @@ def learn(now=None):
 def taste_block():
     try: pr = json.loads(S("OWNER_TASTE_PROVEN") or "[]")
     except Exception: pr = []
+    if S("JUDGED_ON", bool): pr = [{k: v for k, v in p.items() if k != "at"} for p in pr if p.get("at")]      # TINY NUMBERS: an entry without a day was measured against the rejected films
     return ("\nOWNER'S PROVEN PICKS (measured: at or above the channel median; prefer premises with this kind of pull): " + json.dumps(pr[-8:], ensure_ascii=False)) if pr else ""

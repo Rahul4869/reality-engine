@@ -242,7 +242,8 @@ def experiment_results(ep, vid, release, metrics):
             f"shares_{col}": metrics.get("shares", ""), f"country_{col}": json.dumps(metrics.get("countries") or {})[:300]}
     store().update_where("Experiments", {"episode_id": ep}, vals)
     countries = metrics.get("countries") or {}
-    if countries and col in ("7d", "28d"):
+    from whatifs import lifetime as LIFE
+    if countries and col in ("7d", "28d") and LIFE.share_ok(metrics.get("views")):      # TINY NUMBERS: nine of ten views are no region
         top, share = max(countries.items(), key=lambda kv: kv[1]) if countries else ("", 0)
         targets = [x.strip().upper() for x in str(S("TARGET_REGIONS") or "").split(",") if x.strip()]
         if share >= S("REGION_DOMINANCE_SHARE", float):
