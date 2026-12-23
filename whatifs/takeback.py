@@ -31,7 +31,8 @@ def _files(sha):
 def _tell(n, words, back=False):
     """One line; a card that asks him only when the repair could not be taken back (`back` = it was)."""
     from whatifs import notify as NT
-    NT.send("repair_back" if back else "repair_waiting", words, tier="week", default="nothing for you to do" if back else "the fault stays as it is", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
+    if back: NT.send("repair_back", words, tier="week", default="nothing for you to do", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
+    else: NT.send("repair_waiting", words, tier="week", default="the fault stays as it is", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
 
 def _find(now):
     """(number, title, commit, the commit before it, main's head) of the newest repair of the last day whose tests are red while the commit before it was green, or None."""
