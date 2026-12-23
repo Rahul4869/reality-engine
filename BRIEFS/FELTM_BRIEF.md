@@ -51,6 +51,11 @@ Both machines ran really through the new code (USD 0.50). Do its list "What K ch
 - NOT PROVEN: "the same man" after an edit (the proof was given an empty place). The real proof run asks it again with own2_face.jpg.
 - THE CLIP MODEL'S FILTER STAYS OFF: its licence (OpenMDW-1.1, read today at openmdw.ai and on the model's card) allows commercial use and has no clause on it; the older NVIDIA licence that has one is not this model's. In its place, before every clip: the word check on every order, and the stills look on the picture. Neither may be skipped, not in a proof either.
 
+## TWO RULINGS (added 23 Dec 07:07 IST): FELT_MACHINE_2.md is on BRIEFS/; FILM_AGENT.md follows within the hour
+- FELT_MACHINE_2.md: with fixed rules and no eye about 1 film in 3 comes out clean. It is the FALL-BACK, not the first proof: no run of it is started.
+- THE MAIN ROAD under ruling: the films made by hand were made by ONE AI agent alone; the same agent is to run in a GitHub job on the pipeline's own API credit, with our machines as its tools (FILM_AGENT.md).
+- UNTIL IT IS THERE, K does what both roads need: take in M; the lock that asks the form; FELT_MACHINE_2 part 2's code tools (marks on the body, falls and rises, dark and drained colour, dye, black with the clock), each a function with a plain call and a test; the offline chain from an approved script to a finished file and its gates. Not: kinds.json, choose(), refuse(), ladders.
+
 ## PART K JOINS THE MACHINE (added 23 Dec 06:03 IST; it overrides point 6 of PART K where they differ)
 - YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
 - THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
