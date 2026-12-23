@@ -225,7 +225,7 @@ def cadence(now=None, skip_wait=False):
     fresh = parse_iso(S("RESUMED_AT"))
     held = [t for t, h, _ in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, STAYS_BACK) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
@@ -3517,6 +3517,7 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
 
 HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
 HANDOVER_OLD = "HELD (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: never handed again; T9 (F15): KEPT (_kept) - it no longer counts as made, one grouped line tells him
+STAYS_BACK = "HELD (finished too long ago, or before your Resume: it stays back)"      # the last rows, order 8 (release.give_up): KEPT, a lost place, never a failure of the breaker's
 HANDOVER_TWICE = "HELD (the hand-over failed twice)"      # JOB 26 D9: what the code before T9 wrote for a Short kept after two failed hand-overs (rows on record carry it)
 HANDOVER_OLD_WORDS = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # T9 (F15): what THE ONE PR R1 wrote - such a row is converted to HANDOVER_OLD once
 HANDOVER_RETRY = "UPLOAD_WAITING (the hand-over failed; tried again {when})"      # T9 (F38): a failed retry - tried again once a day until CARD_OLD_DAYS from its making

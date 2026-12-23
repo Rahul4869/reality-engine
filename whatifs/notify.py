@@ -372,14 +372,14 @@ def old_waived(ref):
     return any(r.get("kind") == OLD_KIND and r.get("episode_id") == str(ref) and r.get("status") == "ANSWERED" and str(r.get("answer") or "").upper().startswith(OLD_PUBLISH)
                for r in store().rows("Owner_Actions"))
 
-def old_ask(ref, what="video"):
+def old_ask(ref, what="video", why=""):
     """REST W4: ONE row a video, whatever became of it (key old_private|<ref>): which video, that it is kept private, Publish it / Leave it private.
-    No tap: it stays private and the row leaves by itself after CARD_OLD_DAYS (item 638). Never raises; the row id or ""."""
+    No tap: it stays private and the row leaves by itself after CARD_OLD_DAYS (item 638). `why` = another reason than its age (release.old_short). Never raises; the row id or ""."""
     key = f"{OLD_KIND}|{ref}"
     try:
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
         d = S("CARD_OLD_DAYS", float); vid = title_of(ref, start=True)
-        txt = (f"{vid} was made more than {d:g} days ago, so it was not published by itself: it is kept private. "
+        txt = (f"{vid} {why or f'was made more than {d:g} days ago'}, so it was not published by itself: it is kept private. "
                f"Publish it: it goes through the same checks as a new {what} and goes up only if they pass. Leave it private: it stays private.")
         return send(OLD_KIND, txt, [("Publish it", f"{OLD_PUBLISH} {ref}"), ("Leave it private", f"{OLD_KEEP} {ref}")], episode=str(ref), tier="week",
                     default="it stays private", expires_h=d * 24, dedupe_key=key)

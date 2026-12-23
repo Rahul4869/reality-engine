@@ -520,13 +520,14 @@ def _ready_silence(row):
     """v12 B-OWNER (PART 7): the default of a `special_ready` card that expired unanswered. The special is posted (`approve`, the function his tap
     calls) only when its Specials row still waits, uploads are open, nothing is paused and its own check result recorded at making is a pass;
     otherwise nothing is posted and the card is not renewed."""
-    from whatifs import launch as LA, notify as NT
+    from whatifs import launch as LA, notify as NT, release as REL
     from whatifs.manage import paused
     sid = str(row.get("episode_id") or "")
     rec = next((r for r in store().rows("Specials") if r.get("id") == sid), None)
     if not rec: out = f"not posted: {sid} not found"
     elif rec.get("status") != "AWAITING_APPROVAL": out = f"not posted: {sid} no longer waits ({rec.get('status')})"
     elif str(rec.get("checks") or "").lower() != "pass": out = f"not posted: {sid} has no check on record"
+    elif rec.get("kind") == "short" and REL.old_short(rec): out = f"not posted: {REL.ask_old(rec, now_utc())}"      # the last rows, order 8 b: his silence never posts one finished before his Resume (he is asked once)
     elif NT.old_hold(rec, sid, keys=("made", "ts"), what="Short" if rec.get("kind") == "short" else "video"): out = f"not posted: {sid} was made more than CARD_OLD_DAYS days ago"      # JOB 26 D5: his silence never posts a film that old (he is asked once)
     elif not LA.uploads_open(): out = "not posted: uploads are not open"
     elif paused(): out = "not posted: the engine is paused"
@@ -559,7 +560,8 @@ def ready_sweep():
         from whatifs import shorts2 as SH2; SH2.relook()
     except Exception as e: log(f"the Shorts kept for a look that could not run were not looked at again: {scrub(e)[:160]}", "WARN")
     if not S("TWO_SCREENS_ON", bool): return 0
-    from whatifs import notify as NT
+    from whatifs import notify as NT, release as REL
+    from whatifs.manage import paused
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for r in st.rows("Specials"):
         if r.get("kind") == "short" and str(r.get("checks") or "").strip().lower() != "pass":      # K13 (MEND list; F7): an open review of a Short that is NOT checked - a card of the older code
@@ -571,6 +573,7 @@ def ready_sweep():
         if r.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") in ("special_ready", "special_review") and m.get("episode_id") == r.get("id")]
         if not mine or mine[-1].get("kind") != "special_ready" or mine[-1].get("status") != "DEFAULTED": continue
+        if r.get("kind") == "short" and not paused() and REL.old_short(r): REL.ask_old(r, now_utc()); continue      # the last rows, order 8 b: one card; when it ended without his yes the Short is closed and its place made up
         if NT.old_hold(mine[-1], r.get("id"), what="Short" if r.get("kind") == "short" else "video"): continue      # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing posted; REST W4: he is asked once
         try:
             if str(_ready_silence(mine[-1])).startswith("posted"): n += 1

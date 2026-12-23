@@ -765,12 +765,55 @@ def _release(sid, path, cov, now):
     if yt and not was: LAD.went_public(sid, yt, now)                                # the ladder's clock starts when the Short really went public
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}
 
+# ------------------------------------------------------------------ the last rows, order 8 (23 Dec 2026): old finished Shorts (cell OLD_SHORTS_ASK)
+YES = ("SPECIAL APPROVE", "SPECIAL GOOD", "SHORTS KEPT POST")                          # his own taps that send that very Short
+
+def old_short(row):
+    """Was this Short finished before his last Resume (RESUMED_AT) and has he not said yes to it - by a tap on one of its own cards or by "Publish it"? Then nothing sends it by itself."""
+    made, back = parse_iso(row.get("made")), parse_iso(S("RESUMED_AT"))
+    if not S("OLD_SHORTS_ASK", bool) or not made or not back or made >= back: return False
+    from whatifs import notify as NT
+    sid = str(row.get("id") or "")
+    return not NT.old_waived(sid) and not any(str(m.get("episode_id") or "") == sid and m.get("status") == "ANSWERED" and m.get("channel") not in ("self", "lapse") and str(m.get("answer") or "").upper().startswith(YES)
+                                              for m in store().rows("Owner_Actions"))
+
+def ask_old(row, now):
+    """ONE card for such a Short (notify.old_ask: Publish it / Leave it private; silence = private), sent once. When it ended without his yes the Short is given up, with no second line. Returns why it is not sent."""
+    from whatifs import notify as NT
+    sid = str(row["id"]); NT.old_ask(sid, "Short", "was finished before your Resume")
+    card = next((m for m in store().rows("Owner_Actions") if m.get("dedupe_key") == f"{NT.OLD_KIND}|{sid}"), None)
+    if card and card.get("status") not in ("OPEN", "QUEUED"): give_up([row], now); return "it was finished before your Resume and stays back"
+    return "it was finished before your Resume: it waits for your word"
+
+def give_up(rows, now, say=""):
+    """Shorts nothing will send any more: the line first (`say`; not sent = nothing is closed, the next tick tries again), then each one's records and row are closed and its place is owed again
+    (makeup._lost_made; one made in an earlier month is carried into this one). Returns how many."""
+    from whatifs import makeup as MU, notify as NT, shorts2 as SH
+    if say:
+        try: NT.send("special_held", say, (), tier="now", dedupe_key=f"special_held|stays_back|{iso(now)}")
+        except Exception as e: log(f"the line about {len(rows)} old Short(s) was not sent ({scrub(e)[:120]}) - tried again at the next tick", "WARN"); return 0
+    try: MU.turn(now)
+    except Exception as e: log(f"the month's make-up turn was not read ({scrub(e)[:120]})", "WARN")
+    for row in rows:
+        sid = str(row["id"]); was = dict(row)
+        for r in records(sid):
+            if not _out(r): _save(sid, r["platform"], now, state=SKIPPED, checked=iso(now), note="not sent: finished too long ago, or before his Resume")
+        store().update("Specials", "id", sid, {"status": SH.STAYS_BACK})
+        try: MU.lost_late(was, now)
+        except Exception as e: log(f"Short {sid}: its place was not carried ({scrub(e)[:120]})", "WARN", sid)
+        log(f"Short {sid} stays back: nothing sends it any more; its place is made up", episode=sid)
+    return len(rows)
+
 def _door(sid, row, path, have, now):
     """T11 of job 26: '' when the film judge's pass for THIS cut lets the Short out (publicdoor.may_go_public), else why not - and nothing is sent.
     Nothing of it out yet: a "fail" is the FILE_HELD family (a lost place, made up), "no film verdict" waits on its record for the judge (settle asks
     again), any other no is the release rule's refusal (kept). Something out already: the platforms not yet sent wait, the record says why."""
     from whatifs import publicdoor as DOOR
     if all((have.get(p) or {}).get("native_id") or (have.get(p) or {}).get("state") in FINAL for p in PLATFORMS): return ""
+    if old_short(row) and not any(_out(r) for r in have.values()):                  # the last rows, order 8 b: finished before his Resume - one card asks, nothing goes by itself
+        why = ask_old(row, now); word = f"UPLOAD_WAITING ({why})"[:120]
+        if "waits for your word" in why and row.get("status") != word: store().update("Specials", "id", sid, {"status": word})
+        return why
     ok, why = DOOR.may_go_public(sid, "R1", path, "short", now)
     if ok:                                                                          # the last rows, order 4 c (23 Dec 2026): not on the day of a real disaster of its kind - its records stay QUEUED, settle asks again at every tick
         from whatifs import newsday as NEWS
@@ -1049,7 +1092,7 @@ def settle(now=None):
     nothing. Returns the ids it worked on."""
     if not on(): return []
     from whatifs import launch as LA, publish as PUB
-    now = now or now_utc(); done = []; by = {}
+    now = now or now_utc(); done = []; by = {}; late = []
     for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
@@ -1060,7 +1103,10 @@ def settle(now=None):
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
-        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
+        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)):              # past the ladder's window nothing is sent any more
+            from whatifs import shorts2 as SH
+            if t0 and S("OLD_SHORTS_ASK", bool) and not SH._kept(row) and not any(_out(r) for r in recs.values()) and not _busy(recs.values(), now): late.append(row)      # the last rows, order 8 a: never dropped in silence
+            continue
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)
@@ -1071,4 +1117,9 @@ def settle(now=None):
                 if late or not waits_yt or PUB.yt_read(y.get("native_id")).get("processed"): short(sid, now=now); done.append(sid)
             elif all(r.get("state") in FINAL for r in recs.values()): gate(sid, now); done.append(sid)
         except Exception as e: log(f"release settle of {sid} failed: {scrub(e)[:160]}", "WARN", sid)
+    if late:
+        from whatifs import notify as NT
+        names = ", ".join(NT.title_of(r["id"], start=i == 0) for i, r in enumerate(late[:3])) + (f" and {len(late) - 3} more" if len(late) > 3 else ""); one = len(late) == 1
+        give_up(late, now, f"{names} {'was' if one else 'were'} finished more than {S('LADDER_WINDOW_DAYS', int)} days ago and never went out, so {'it is' if one else 'they are'} kept, not posted. "
+                           f"{'A new Short takes its place' if one else 'New Shorts take their places'}. Nothing is asked.")
     return done

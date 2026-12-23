@@ -34,7 +34,7 @@ def _cadence_rows(mk):
 def _lost_made(r):
     """JOB 26 D6: a Short MADE and never posted by any road - kept back by its file gate, by his Remake, or after its hand-over failed too long."""
     from whatifs import shorts2 as SH, specials as SP
-    return SH._file_held(r) or (SH._made(r) and str(r.get("status") or "") in (SP.REMADE, SH.HANDOVER_OLD))
+    return SH._file_held(r) or (SH._made(r) and str(r.get("status") or "") in (SP.REMADE, SH.HANDOVER_OLD, SH.STAYS_BACK))
 
 def short_lost(mk):
     """Shorts of the cadence of month mk that were NOT made (held at the short gate, or their job crashed) and, LOST SHORT 15 Dec, those MADE and kept
