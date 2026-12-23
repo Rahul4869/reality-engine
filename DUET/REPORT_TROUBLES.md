@@ -2,7 +2,7 @@
 Branch desk/troubles-23dec. Red = ced49a14 (g2online + cuts). A life = tools/livesim.py; "alone" = 16 days, trouble from 31 Dec, never healed, figures of January 1-10. All figures MEASURED. Paths are whatifs/.
 
 ## WORST FIRST: what still stands still
-- 8 PICTURE MAKER GONE: 0 made, 3 paid tries, Rs 272 (design only, below). He is NOT told the reason. `forever` stops the paying and tells him (makers.py): join it, not built twice.
+- 8 PICTURE MAKER GONE: 0 made, 3 paid tries, Rs 272. He is NOT told the reason. `forever` stops the paying and tells him (makers.py): join it, not built twice.
 - 6 THE FILM JUDGE'S OWN MODEL GONE: nothing is paid and his mail says why every day - but the Shorts wait until a newer judge is PROVEN, by hand.
 - 1: after 10 Jan the Shorts go on without Claude; the Review Board and the council do not.
 
@@ -20,7 +20,7 @@ Branch desk/troubles-23dec. Red = ced49a14 (g2online + cuts). A life = tools/liv
 | all in turn (d, 70 days) | 28 public, gap 25.3 days* | 36 public, gap 18.9* |
 | quiet life a, 70 days | 56 public, 71 made, gap 6.6 days | 54 public, 71 made, gap 5.8 |
 | quiet life, 65 days* | 56 public, 57 made, gap 4.8 | the same, day for day |
-*Without luck: the tool's viewer fails 1 film in 10, its judge 1 in 6, by the film's number, so two lives never draw alike. In these both say yes and the tool's writer avoids an opening it was told of (a changed copy, not in the branch). With luck d gave 20 public before, 14 after (15 films refused, not 11; my first fault below still in), gap 42.3 and 31.2.
+*Without luck: the tool's viewer fails 1 film in 10, its judge 1 in 6, by the film's number, so two lives never draw alike. In these both say yes and the tool's writer avoids an opening it was told of (a changed copy). With luck d gave 20 public before, 14 after (15 films refused, not 11; my first fault below still in), gap 42.3 and 31.2.
 
 ## THE MENDS: code - live caller - cell
 - 1: org/psyche.py:100 (Google gives the marks when Claude refuses) - shorts2.py:2742, :2500; org/finance.py:446 credit_ends - manage.py:450, :617 - AUTO_RELOAD_ON silences it.
@@ -36,19 +36,19 @@ JOIN: touched in shorts2.py failed_as, cadence, _breaker, run (its except), relo
 ## MY OWN TWO FAULTS, found only by living the base too, both mended
 "Finished films first" also held back Shorts that had only kept his day of silence (45 public, base 56); the freed money first went into dearer clips (Rs 198 a Short, base 156).
 
-## 8: THE SECOND PICTURE MAKER - design and price, nothing bought
-Only one maker can draw the figure from its sheet. First choice: Seedream v4.5 edit on fal, USD 0.04 a picture, up to 10 references; then FLUX.2 pro edit, Seedream 5.5 edit (prices on fal's pages, 22 Dec). Proof: two banked Shorts drawn again (16 pictures, about Rs 75), then the live stills look twice on both sets and on the first maker's own (6 looks, about Rs 22). Pass = no "figure" and no "style" flag. **About Rs 100, at most Rs 190: his yes first.** Then one row in samplekinds.KINDS; never two makers in one Short.
+## 8: THE SECOND PICTURE MAKER - his yes of 23 Dec is given (at most Rs 190); NOTHING BOUGHT YET
+Seedream v4.5 edit on fal, USD 0.04 a picture (CHECKED on fal's page), then FLUX.2 pro edit. My first price (16 pictures) was wrong: it does not fit the sample stops - Rs 53.1 of 70 for pictures, 480.5 of 500 for all (MEASURED from the runs' ledgers). No stop is raised; the proof is cut to fit: the three pictures with the man in our own set that passes, drawn again (Rs 14.04), then the live stills look twice on that set (about Rs 7). Pass = no "figure", no "style" flag.
+Ready: samplekinds.py pic_second (a sample run may buy it, no Short names it), DUET/SECOND_MAKER_PROOF.json, tests. MISSING: the row on main (the job Sample buys main's kinds only); a start of that job; a job that shows given pictures to the live look (none does).
 
 ## CHECKS
-- The free rehearsal: GREEN, exit 0, on 480ac629 (after it only tests and docs changed).
+- The free rehearsal: GREEN, exit 0, on 480ac629 (after it only tests, docs and the unused row pic_second).
 - All 580 test files ran once, the 83 near my code again at the end. 8 tests are red, the same 8 on ced49a14: in job_imports, job3_short_formats, onepr_g, rehearse_22dec, v12_b10, v12_floor, v12_floor_his_word, v12_hdgate.
 - filmjudge 6c6385c10ac3, stillsproof 08c469298573, topicgate fd6dc0647683: the same before and after. Plan Guard GREEN; proving/ and shim/ untouched.
-- Older tests that pinned a replaced rule or sentence were moved, each with its reason: v11_stage_e, v11_shorts, pr11_growth, duet20_pins, v12_b10, v12_v5_5, v810 and the word tests.
+- Older tests that pinned a replaced rule were moved, each with its reason.
 
 ## NOT CHECKED
-- The other test files on the very last commit: about 500 ran a few commits earlier.
+- About 500 test files last ran a few commits before the end.
 - No real service was asked: every refusal is the test world's.
 - fal's balance has no free read: it heals by his told recharge or an answer. A 5xx, or a failure that names no maker, still counts to the 72 hours.
-- In d Google's cap and zero share one switch; each was lived alone too.
 - In d two Shorts stay "MAKING" for ever after a lost machine (red too; not in the brief).
 - Which code: quiet life, a without luck, 9 and the healed 1, 3, 5: 149472dd (after it only tests and docs changed); the rest 2c77ed0f to 996c653b. The words of 15 were counted at ee973f39.

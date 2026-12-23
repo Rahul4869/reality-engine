@@ -10,6 +10,7 @@ import requests
 # max_refs = reference pictures it takes; start = it takes a first frame; voice = it takes a voice name; ext = the file it gives.
 KINDS = {
     "pic_google":          {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},
+    "pic_second":          {"bound": 0.04,  "provider": "fal",    "model": "fal-ai/bytedance/seedream/v4.5/edit", "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # TROUBLES 8: NOT proven - a sample run may buy it, no Short names it (fal's page, 23 Dec 2026: USD 0.04 a picture)
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
@@ -73,6 +74,8 @@ def _voice_model(http):
 
 # THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
 BODY = {
+    "pic_second": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1440, "height": 2560}, "num_images": 1, "max_images": 1,      # its smallest 9:16 (fal's schema: 2560 x 1440 pixels at least)
+                                      "enable_safety_checker": True, "seed": n},
     "pic_plain": lambda t, s, r, v, n, m: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
                                      "num_inference_steps": 4},                                                        # media.py:233-234
     "clip_heygen_768_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "768p", "seed": n},      # clips.args on core.py:1515
@@ -92,7 +95,7 @@ BODY = {
     "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
 }
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
-FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
+FIXED_USD = {"pic_second": 0.04, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
 
 def _out(kind, state, why, usd=None, data=None, extra=None, model=None):
@@ -106,6 +109,7 @@ def _refused(kind, text, start, refs, voice, seed=None):
     k = KINDS[kind]
     if not isinstance(text, str) or not text.strip() or not text.isascii() or len(text) > (VOICE_TEXT_MOST if k["voice"] else TEXT_MOST): return "the words are empty, not plain or too long"
     if not isinstance(refs, (list, tuple)) or len(refs) > k["max_refs"]: return "more references than the kind takes (%d)" % k["max_refs"]
+    if kind == "pic_second" and not refs: return "this maker draws from a reference picture only"
     if (start is not None) != k["start"]: return "a first frame is needed for a clip and only for a clip"
     if (voice is not None) != k["voice"]: return "a voice is needed for a voice and only for a voice"
     if voice is not None and (not isinstance(voice, str) or not 1 <= len(voice) <= 40 or not set(voice) <= VOICE_CHARS): return "the voice name is not plain"

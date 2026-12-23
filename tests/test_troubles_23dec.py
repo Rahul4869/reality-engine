@@ -1,6 +1,6 @@
 """TROUBLES_BRIEF of 22 Dec 2026: each trouble the 70-day test life found (DUET/REPORT_LIVESIM.md), one test per rule of its mend. The lives themselves
 are `tools/livesim.py --trouble "<its words>"`; what they said is in DUET/REPORT_TROUBLES.md."""
-import datetime as dt
+import datetime as dt, json, os
 import pytest
 from whatifs import core, notify as NT
 from whatifs.core import store
@@ -342,3 +342,21 @@ def test_the_ready_card_says_that_the_film_judge_has_the_last_word(world, monkey
     monkeypatch.setattr(DOOR, "LEGACY", False); TO.eye_card("SH1", "A", 24, ""); (c,) = rows("special_ready")
     assert "posted by your silence" in c["text"] and "The film judge has not passed it yet: it goes out only once it does" in c["text"], c["text"]
     DOOR.record("SH2", "pass", {}, "d", "j"); TO.eye_card("SH2", "B", 24, ""); assert "film judge" not in rows("special_ready")[-1]["text"]
+
+
+# ------------------------------------------------------------------ trouble 8: the second picture maker's proof, prepared - nothing bought
+def test_the_second_makers_card_is_whole_and_fits_what_the_sample_stops_leave():
+    """The three pictures with the man in the set our own stills proof passes (own2, own4, own6_back), the same words, drawn by the second maker from the kept sheet.
+    23 Dec, read from the runs' ledgers: Rs 53.1 of the 70 for pictures and Rs 480.5 of the 500 for all samples are spent - no stop is raised for it."""
+    from whatifs import samples as SMP, samplekinds as SK
+    raw = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "SECOND_MAKER_PROOF.json"), "rb").read(); card = json.loads(raw)
+    assert SMP.check_card(raw, {}) == [] and card["step"] == "stills" and [i["kind"] for i in card["items"]] == ["pic_second"] * 3
+    assert all(i["refs"] == ["kept:sheet_B"] for i in card["items"])
+    past = {"p": {"inr": 53.1, "step": "stills"}, "o": {"inr": 427.4, "step": "r2"}}
+    assert sum(SK.KINDS[i["kind"]]["bound"] for i in card["items"]) * SMP.USD_INR_FLOOR <= SMP.ceiling("stills", past, 1e9)
+
+def test_the_second_maker_is_in_the_table_only_and_no_short_can_draw_with_it():
+    """Until it is proven it is a row a sample run may buy: no job of a Short names it."""
+    import glob
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert [os.path.basename(f) for f in glob.glob(os.path.join(root, "whatifs", "**", "*.py"), recursive=True) if "pic_second" in open(f, encoding="utf-8").read()] == ["samplekinds.py"]
