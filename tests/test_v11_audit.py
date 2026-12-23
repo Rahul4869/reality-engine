@@ -20,6 +20,8 @@ def test_jobs_that_run_the_pipeline_can_message_the_owner_and_start_jobs():
                 assert "GH_MERGE_TOKEN" not in t and "GH_TOKEN: ${{ github.token }}" in t and "actions: write" in t, p      # wrote (the API repair), so it holds no merge token - it starts claude-build.yml with its own token
             elif p.replace("\\", "/").endswith("/calibrate.yml"):      # STAGE 1 (18 Dec), the film judge's proving run: it sends outside films' addresses to a model, so like research.yml it holds
                 assert "GH_MERGE_TOKEN" not in t and "GH_ACTIONS_TOKEN" not in t, p      # no merge token (a pin moved BY DESIGN; tests/test_s1j_workflow.py pins the same)
+            elif p.replace("\\", "/").endswith("/logscan.yml"):      # the last rows, order 9 a (23 Dec, a pin moved BY DESIGN): it reads the public logs and tells him by one card - no merge, no start of a job
+                assert "GH_MERGE_TOKEN" not in t and "GH_ACTIONS_TOKEN" not in t, p
             else: assert "GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}" in t, p
 
 def test_tick_may_start_workflows_and_special_accepts_new_kinds():

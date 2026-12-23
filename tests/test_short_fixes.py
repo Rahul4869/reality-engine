@@ -353,7 +353,7 @@ def test_f4_skip_wait_leaves_out_the_two_time_questions_alone_and_every_other_do
     ok, why = SH.cadence(NOW4, skip_wait=True); assert not ok and "in a row were held or crashed" in why                     # the stop after three held
     src = __import__("inspect").getsource(SH.run)
     asks = [l.strip()[:90] for l in src.splitlines() if "skip_wait" in l]
-    assert len(asks) == 3 and "due(now, skip_wait)" in asks[1] and "cadence(now, skip_wait)[0]" in asks[2], asks          # run() passes it to the two door questions, nowhere else
+    assert len(asks) == 3 and "due(now, skip_wait)" in asks[1] and "cadence(now, skip_wait or not (episode_id " in asks[2], asks          # the last rows, order 6 (a pin moved BY DESIGN): or the day may take a second one. run() passes it to the two door questions, nowhere else
 
 
 def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots_money(monkeypatch):

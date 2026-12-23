@@ -1092,7 +1092,7 @@ def settle(now=None):
     nothing. Returns the ids it worked on."""
     if not on(): return []
     from whatifs import launch as LA, publish as PUB
-    now = now or now_utc(); done = []; by = {}; late = []
+    now = now or now_utc(); done = []; by = {}; over = []
     for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
@@ -1105,7 +1105,7 @@ def settle(now=None):
         t0 = parse_iso(row.get("made"))
         if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)):              # past the ladder's window nothing is sent any more
             from whatifs import shorts2 as SH
-            if t0 and S("OLD_SHORTS_ASK", bool) and not SH._kept(row) and not any(_out(r) for r in recs.values()) and not _busy(recs.values(), now): late.append(row)      # the last rows, order 8 a: never dropped in silence
+            if t0 and S("OLD_SHORTS_ASK", bool) and not SH._kept(row) and not any(_out(r) for r in recs.values()) and not _busy(recs.values(), now): over.append(row)      # the last rows, order 8 a: never dropped in silence
             continue
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
@@ -1117,9 +1117,9 @@ def settle(now=None):
                 if late or not waits_yt or PUB.yt_read(y.get("native_id")).get("processed"): short(sid, now=now); done.append(sid)
             elif all(r.get("state") in FINAL for r in recs.values()): gate(sid, now); done.append(sid)
         except Exception as e: log(f"release settle of {sid} failed: {scrub(e)[:160]}", "WARN", sid)
-    if late:
+    if over:
         from whatifs import notify as NT
-        names = ", ".join(NT.title_of(r["id"], start=i == 0) for i, r in enumerate(late[:3])) + (f" and {len(late) - 3} more" if len(late) > 3 else ""); one = len(late) == 1
-        give_up(late, now, f"{names} {'was' if one else 'were'} finished more than {S('LADDER_WINDOW_DAYS', int)} days ago and never went out, so {'it is' if one else 'they are'} kept, not posted. "
+        names = ", ".join(NT.title_of(r["id"], start=i == 0) for i, r in enumerate(over[:3])) + (f" and {len(over) - 3} more" if len(over) > 3 else ""); one = len(over) == 1
+        give_up(over, now, f"{names} {'was' if one else 'were'} finished more than {S('LADDER_WINDOW_DAYS', int)} days ago and never went out, so {'it is' if one else 'they are'} kept, not posted. "
                            f"{'A new Short takes its place' if one else 'New Shorts take their places'}. Nothing is asked.")
     return done
