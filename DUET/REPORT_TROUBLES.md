@@ -38,7 +38,7 @@ JOIN: touched in shorts2.py failed_as, cadence, _breaker, run (its except), relo
 
 ## 8: THE SECOND PICTURE MAKER - his yes of 23 Dec is given (at most Rs 190); NOTHING BOUGHT
 Seedream v4.5 edit on fal, USD 0.04 a picture (CHECKED on fal's page), then FLUX.2 pro edit. My first price (16 pictures) was wrong: it does not fit the sample stops - Rs 53.1 of 70 for pictures, 480.5 of 500 for all (MEASURED from the runs' ledgers). No stop is raised; the proof is cut to fit: the three pictures with the man in our own set that passes, drawn again (Rs 14.04), then the live stills look twice on that set (about Rs 7). Pass = no "figure", no "style" flag.
-Ready: samplekinds.py pic_second (a sample run may buy it, no Short names it), DUET/SECOND_MAKER_PROOF.json, tests. MISSING: the row on main (the job Sample buys main's kinds only); a start of that job; a job that shows given pictures to the live look (none does).
+Ready: samplekinds.py pic_second (a sample run may buy it, no Short names it), DUET/SECOND_MAKER_PROOF.json, tests. MISSING: the row on main (pull request 64 brings it); a start of that job; a job that shows given pictures to the live look (none does).
 
 ## CHECKS
 - The free rehearsal: GREEN, exit 0, on 480ac629 (after it only tests, docs and the unused row pic_second).
