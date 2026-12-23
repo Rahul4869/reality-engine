@@ -101,6 +101,13 @@ def _out(kind, state, why, usd=None, data=None, extra=None, model=None):
             "model": model or KINDS.get(kind, {}).get("model", ""), "why": why}
 
 
+def unsteady(kind, x):
+    """Why `x` is no steadiness for a call of `kind` ("" = it is one): ElevenLabs' takes only, its own scale (0 = the freest, 1 = the steadiest; read on the seller's page 23 Dec 2026)."""
+    k = KINDS[kind]
+    if not (k["voice"] and k["provider"] == "fal"): return f"{kind} takes none"
+    return "" if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 else "a number from 0 to 1"
+
+
 def _refused(kind, text, start, refs, voice, seed=None):
     """Why the call may not be asked at all ("" = it may): nothing is sent for a refused call and it costs 0."""
     k = KINDS[kind]
@@ -252,13 +259,13 @@ def _usd(kind, text, j):
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
-def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None):
+def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None):
     """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
-    start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take. failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
+    start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take; stability = how steady an ElevenLabs take is spoken (None = the table's 0.5). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
     in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
     if kind not in KINDS: return {"state": "failed", "usd": 0.0, "data": None, "extra": None, "model": "", "why": "not a kind of the table"}
     refs = tuple(refs) if isinstance(refs, (list, tuple)) else refs
-    why = _refused(kind, text, start, refs, voice, seed)
+    why = _refused(kind, text, start, refs, voice, seed) or (unsteady(kind, stability) if stability is not None else "")
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
     mid = k["model"]
@@ -268,6 +275,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None):
         if not mid: return _out(kind, "failed", "no Google voice model on Google's list by the pipeline's own pick")
     try: body = BODY[kind](text, start, refs, voice, SEED if seed is None else seed, mid)
     except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__, model=mid)
+    if stability is not None: body["stability"] = stability
     try:
         state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
         if state != "paid": return _out(kind, state, why, model=mid)
