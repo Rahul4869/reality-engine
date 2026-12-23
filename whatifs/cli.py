@@ -39,7 +39,7 @@ def research_round():
     except ORG.CapReached as x: log(f"the Observatory waits: {x}", "WARN")
     except Exception as x: log(f"the Observatory's weekly run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
-        if BRD.due() and not MD.learn_paused("the Review Board"): ORG.run("D3", "assess", BRD.assess, budget="org")
+        if BRD.due() and not MD.learn_paused("the Review Board") and not MD.wait_over("the Review Board"): ORG.run("D3", "assess", BRD.assess, budget="org")
     except ORG.CapReached as x: log(f"Review Board waits: {x}", "WARN")
     except Exception as x: log(f"Review Board session failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
@@ -52,6 +52,8 @@ def council_round():
     from whatifs.manage import paused
     try:
         if not COUNCIL.on() or paused() or not COUNCIL.due(): return False
+        from whatifs.models import wait_over
+        if wait_over("the Council's session", 8): return False
         COUNCIL.take_up()
         ORG.run("C", "session", COUNCIL.session, budget="org", urgency=COUNCIL.urgency())
         return True

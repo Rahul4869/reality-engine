@@ -149,7 +149,7 @@ def read(ids):
 
 
 def slate_ok(row, now=None):
-    """(may it be told now, why not): the proven judge passes it, or - no proof - its near hit is live and over BIG, or another live one stands near it. A no burns nothing: the row stays open."""
+    """(may it be told now, why not): the proven judge passes it, or - no proof - its named hit still stands with over BIG views, however old, or another live one stands near it. A no burns nothing: the row stays open."""
     from whatifs import topicgate as TPG
     if not on(): return True, ""
     now = now or now_utc(); prem, mark = str(row.get("premise") or ""), SLATE.get(str(row.get("id") or ""), {})
@@ -160,7 +160,7 @@ def slate_ok(row, now=None):
     try: h = read([mark["near"]]).get(mark["near"])
     except Exception as e: return False, f"its near hit could not be read ({scrub(e)[:80]})"
     if not h: return False, "its near hit is gone"
-    if h["views"] < BIG or not _young(h["published"], BIG_DAYS, now): return False, f"its near hit has {h['views']:,.0f} views and went public {str(h['published'])[:10]}: not over a million in the last {BIG_DAYS} days"
+    if h["views"] < BIG: return False, f"its near hit has {h['views']:,.0f} views: not over a million"      # its age refuses nothing (the desk, 23 Dec 2026): the five were judged one by one before, the 60 days are for new topics
     return True, ""
 
 

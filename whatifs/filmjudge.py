@@ -213,7 +213,6 @@ def code_gates(m):
     return bad
 
 RECORD_ONLY = ("median_shot_s", "longest_shot_s", "third_rate_per_10s")      # list 2, row 1 (23 Dec 2026): at most 5 of the study's 33 hits pass these three - recorded, never a hold (cell FILM_PACE_HOLDS). NOT in version(): GATES is unchanged
-STILL_EP, STILL_EXAM = "FILM-STILL", "still_exam"      # the still floor's own proof on Feature_Ledger (whatifs/stillexam.py)
 
 def held_gates(m):
     """code_gates, without the three pace numbers while FILM_PACE_HOLDS is FALSE: what a film is HELD for."""
@@ -227,17 +226,6 @@ def still_time(path):
     if r.returncode != 0 or f.size < 2 * 36 * 64: raise RuntimeError(f"the film's movement could not be read (ffmpeg {r.returncode})")
     f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); d = np.abs(np.diff(f, axis=0)).mean(axis=1)
     return round(100.0 * float((d < 1.0).mean()), 1)
-
-def still_proven():
-    """Has the still floor passed its exam at the limit it is asked with now? Until then it is a number on the row and holds nothing."""
-    from whatifs import publicdoor as PD
-    rs = PD._rows(STILL_EP, STILL_EXAM)
-    return bool(rs) and rs[-1].get("status") == "pass" and str(PD._ev(rs[-1]).get("max")) == str(S("FILM_STILL_MAX", float))
-
-def still_miss(pct):
-    """True when a film of this still time is held: over FILM_STILL_MAX (0 = no floor), and the floor is proven."""
-    most = S("FILM_STILL_MAX", float)
-    return bool(most > 0 and pct is not None and pct > most and still_proven())
 
 def failed_measured(m):
     """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
@@ -1195,7 +1183,7 @@ def film_verdict(film_id, kind, path=None):
     try: still = still_time(p)
     except Exception as e: still = None; log(f"film judge: the still time of {fid} was not read: {scrub(str(e))[:120]}", "WARN", fid)
     ev = {"form": form, "digest": digest, "version": v, "measures": dict(m, still_pct=still)}
-    bad = held_gates(m) + ["still_time"] * still_miss(still)      # list 2, row 1: the pace is recorded; a film that stands still is the one floor, once it is proven
+    bad = held_gates(m)                                           # list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))

@@ -86,6 +86,14 @@ def test_a_slate_topic_without_a_near_hit_is_replaced_and_not_burnt(monkeypatch)
     _slate(monkeypatch, {}); assert SH._slate_topic("D", road=False)["slate_id"] == "1-thundercloud"                                     # the trial of a pause is no launch
 
 
+def test_the_slates_five_are_never_refused_for_the_age_of_their_hit_and_the_judge_still_reads_them(monkeypatch):
+    """The desk, 23 Dec 2026: the five were judged one by one before; the 60 days are for NEW topics. A proven judge still has its say, and a hit that is gone or was never big is no hit."""
+    old = lambda views: monkeypatch.setattr(ROAD, "read", lambda ids: {v: {"id": v, "title": "", "views": views, "published": core.iso(NOW - dt.timedelta(days=700))} for v in ids})
+    old(2_100_000); assert len(ROAD.SLATE) == 5 and [ROAD.slate_ok({"id": i, "premise": p}, NOW) for i, p in zip(ROAD.SLATE, "vwxyz")] == [(True, "")] * 5
+    old(40_000); assert not ROAD.slate_ok(SLATE[0], NOW)[0]
+    old(2_100_000); monkeypatch.setattr(ROAD, "holds", lambda: True); monkeypatch.setattr(TPG, "judge", lambda *a, **k: ("no", "2 of 10")); ok, why = ROAD.slate_ok(SLATE[0], NOW); assert not ok and "the topic judge" in why
+
+
 def test_the_held_out_pairs_are_a_row_of_their_own_and_the_first_proof_keeps_its_version(monkeypatch):
     v = TPG.version(); from whatifs import governor as G; monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(ROAD, "titles", lambda ids: {i: ("Stand-in Hit " if any(i == h for h, _f in ROAD.HELD_OUT) else "Stand-in Flop ") + i for i in ids})
