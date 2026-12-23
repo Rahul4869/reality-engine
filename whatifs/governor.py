@@ -569,12 +569,12 @@ TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip
 TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
 _TRIAL = {}                    # {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
 
-def trial_starts():
+def trial_starts(only=None):
     """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
     has used TRIAL_MOST_INR less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
-    What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
+    What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts (only: of these Shorts - FELTK 7: the proof counts its own topic's tries of today)."""
     from whatifs import costguard as CG
-    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("slate") or "").strip()}
+    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("slate") or "").strip()} if only is None else set(only)
     past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids)
     after = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)
     _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})

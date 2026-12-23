@@ -11,15 +11,21 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR)"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); felt_film = ONE film of one ordeal, written and made by the pipeline alone with the free machines, kept privately, never published (stop Rs 594 and USD 3.60 of the free credit)"
         required: false
         default: door
         type: choice
-        options: [door, design, stills]
+        options: [door, design, stills, felt_film]
+      topic:
+        description: "mode felt_film only: the id of its topic (whatifs/data/felt_topics.json)"
+        required: false
+        default: lake-ice
+        type: string
 permissions:
   contents: read
 jobs:
   calibrate:
+    if: ${{ !startsWith(inputs.mode, 'felt') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -71,3 +77,66 @@ jobs:
       - name: Calibrate the film judge
         if: inputs.mode != 'stills'
         run: python -m whatifs.filmjudge calibrate "$JUDGE_FORM" "$JUDGE_MODE"
+  felt:          # FELTK 7 (23 Dec 2026): the proof of the felt machine (whatifs/feltproof.py), a job of its own - it holds the makers' keys and no key that posts or tells
+    if: ${{ startsWith(inputs.mode, 'felt') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: felt
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      FELT_TOPIC: ${{ inputs.topic }}
+      WI_WORK: felt_work
+    steps:
+      - name: The film's clock (it buys nothing its job would cut off - the Short's clock counts 60 minutes, this job has 120)
+        run: echo "SHORT_T0=$(( $(date +%s) + 3300 ))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+        with:
+          extra: espeak-ng fonts-dejavu-core
+      - uses: actions/cache@v5
+        with:
+          path: fonts
+          key: fonts-v1
+      - name: The fonts of a Short's captions (as special.yml; one that cannot be fetched stops the job before any paid step)
+        run: |
+          mkdir -p fonts
+          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: models-${{ hashFiles('.github/hf-models.txt') }}
+          restore-keys: models-
+      - name: Python packages (same as special.yml)
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: One film of one ordeal (made by the pipeline alone; its takes and its bill are printed, no word of it; nothing is published)
+        run: python -m whatifs.feltproof felt_film "$FELT_TOPIC"
+      - name: Every take and why it was chosen or not (for the next try; the finished film is not in it)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: felt-takes-${{ github.run_id }}
+          path: |
+            felt_work/*/takes/
+            felt_work/*/takes.json
+          retention-days: 30
+          if-no-files-found: ignore

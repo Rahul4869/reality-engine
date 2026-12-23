@@ -2778,7 +2778,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
+    proof = dict(rehearse) if isinstance(rehearse, dict) else None              # FELTK 7 (23 Dec 2026): the proof's own topic (whatifs/feltproof.py) - a trial of one ordeal, not the slate's
+    one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse and not proof else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
@@ -2798,7 +2799,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         won = (order.get("format") or next((str(r.get("format") or "") for r in _rows() if r.get("id") == (order or hit).get("video_key")), "")) if order or hit else ""
         if won in FMT.SHORTS and (order.get("push") or won in FMT.short_shares()) and (brk or est_inr(won) <= est_inr(fmt)): fmt = won      # ROLES B5: the push's Short on a winner keeps the winner's format; desk P2: so does the first follow-up, while that format is on
         fmt = _judged_form(fmt)                                                       # C5: no setting stops all Shorts - an unproven form's Short is made in form D
-        if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = _slate_topic(fmt)               # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
+        if rehearse: fmt = FMT.SLATE_FORMS[0]; topic = proof or _slate_topic(fmt)      # the trial: the slate's first open row in the slate's form, whatever the shares, an order or the bench say
         else: topic = topic or pick_topic(order, now, fmt)                            # ... then a topic that fits it
         if not topic: log("Shorts: the launch slate has no open row for a trial" if rehearse else "Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
         if topic.get("refused"): hist = history(but=_refused_films(topic["slate_id"]))      # the row's second film: the refused one, which nobody saw, is no earlier Short to it
@@ -2823,7 +2824,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
            **({"follow_of": str(topic["follow_of"])} if topic.get("follow_of") else {})}      # the hit join: the hit this Short follows, whoever pays it; JOB 57: a slate row's id on its Short's row - never picked again once made (but once more after the film judge's no), two noes of a judge at most
     if fmt == "D" and not wait: rec["outcome"] = outcome_for(fmt, topic)      # JOB 38 (G3): form D's ONE outcome, on its record (the next pick counts it)
     if rehearse:
-        _TRIAL.add(ep); left = G.trial_starts()                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's
+        from whatifs import feltproof as FP
+        _TRIAL.add(ep); left = G.trial_starts(**({"only": FP.today(topic["premise"])} if proof else {}))                                  # his item 1057: at most Rs 594 in all, a stop of the trial's own beside the month's
         if left <= 0: log("Shorts: the trial's Rs 594 are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
     if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=(wait.get("voice_tries") or "") if FACTS_AGAIN in str(wait.get("status")) else _voice_tries(wait) + 1)      # its next try (LESSONS 2: a wait for its facts was no try of its voice)
     try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)

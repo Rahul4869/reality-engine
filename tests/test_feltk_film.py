@@ -9,25 +9,40 @@ from tests.test_cuts_22dec import PICS
 from tests.test_s1d_clips import _d_run
 
 
-@pytest.fixture(autouse=True)
-def _as_it_ships(setting, monkeypatch):
+def _cells(setting, monkeypatch):
     for k in ("SHORT_WPS", "SHORT_LUFS", "SHORT_TRUE_PEAK_DB", "SHORT_END_WITHIN_DB", "SHORT_BED_PAD_ON", "SHORT_TITLE_KEPT_ON", "SHORT_NAME_MARK_ON", "SHORT_CLIP_KIND"): setting(k, core.DEFAULTS[k][0])
     setting("FELT_FORM_ON", "TRUE"); setting("FELT_LONG_ON", "FALSE"); setting("SHORT_FACTS_ON", "TRUE")
     monkeypatch.setattr(G, "d_clip_s", lambda now=None: 8 * LK.clip_s())      # the month pays eight clips
     monkeypatch.setattr(SH, "_sight_still", lambda *a, **k: pytest.fail("a man was shown as a still moved by code"))
 
 
-def _run(monkeypatch, tmp_path, setting, ep):
-    """The real run; a bought picture is one of the bank, a bought clip starts on the picture it was given (as the seller's does)."""
-    _d_run(monkeypatch, tmp_path, setting); door, make = SL.buy, SH.make; n = [0]; got = {}
+@pytest.fixture(autouse=True)
+def _as_it_ships(setting, monkeypatch): _cells(setting, monkeypatch)
+
+
+def _makers(monkeypatch):
+    """A bought picture is one of the bank, a bought clip starts on the picture it was given (as the seller's does)."""
+    door = SL.buy; n = [0]
     def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
         door(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed); n[0] += 1
         if path.endswith(".mp4"): grow(path, start, seed=n[0], w=360, h=640)
         else: shutil.copyfile(PICS[n[0] % len(PICS)], path)
         return path
+    monkeypatch.setattr(SL, "buy", buy)
+
+
+def _as_it_runs(monkeypatch, tmp_path, setting):
+    """For the proof (tests/test_feltk_proof.py): the same world, the free machines in it; the call puts them in and gives them back."""
+    def ready(): _cells(setting, monkeypatch); _d_run(monkeypatch, tmp_path, setting); _makers(monkeypatch); [setting(c, "FALSE") for c in ("FELT_FORM_ON", "SHORT_FACTS_ON")]; return stand_in(monkeypatch, str(tmp_path / "machine"), bank=PICS)[0]
+    return ready
+
+
+def _run(monkeypatch, tmp_path, setting, ep):
+    """The real run; what it made, measured."""
+    _d_run(monkeypatch, tmp_path, setting); make = SH.make; got = {}; _makers(monkeypatch)
     def made(sc, v, pl, *a, **k):
         x = make(sc, v, pl, *a, **k); f = str(tmp_path / f"{ep}.mp4"); shutil.copyfile(x["path"], f); got.update(pl=pl, path=f, m=x); return x
-    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SH, "make", made); r = SH.run(force=True, publish=False, now=core.now_utc(), episode_id=ep); assert got, r
+    monkeypatch.setattr(SH, "make", made); r = SH.run(force=True, publish=False, now=core.now_utc(), episode_id=ep); assert got, r
     if os.environ.get("FELT_KEEP"): shutil.copyfile(got["path"], os.path.join(os.environ["FELT_KEEP"], f"{ep}.mp4"))      # by hand: to look at it
     pl = got["pl"]; m = FJ.measures(got["path"]); wd = os.path.join(core.WORK, ep); row = [r for r in core.store().rows("Specials") if r.get("id") == ep][-1]; return pl, m, got, wd, row
 
