@@ -57,7 +57,7 @@ OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48
 
 # CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
 
-OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
+OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0", "SHORT_TRIAL_UNSETTLED_ON": "FALSE"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
 
 class NetworkBlocked(OSError):
     """T0 (F51): a test tried to connect to an address that is not this machine."""

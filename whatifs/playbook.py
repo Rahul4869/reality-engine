@@ -244,7 +244,7 @@ def _tested(r, st):
     return f"tested by YouTube: {out['on'][0]} of {out['on'][1]} with it, {out['off'][0]} of {out['off'][1]} without"
 
 def judge_shorts(st=None, now=None):
-    """The running trial decided once both sides have their Shorts: kept at SHORT_TRIAL_MARGIN or more, else dropped as not shown. A free slot goes to the oldest
+    """The running trial decided once both sides have their Shorts: kept at SHORT_TRIAL_MARGIN or more, dropped at as much worse; between the two it is not settled and goes on, 90 days at most. A free slot goes to the oldest
     queued rule; with none waiting (nor a filed pattern of the Observatory) the oldest kept rule of SHORT_KEPT_DAYS days or more must win again. Returns the changes."""
     from whatifs import growth as GR
     from whatifs.org import learning as LRN
@@ -252,9 +252,12 @@ def judge_shorts(st=None, now=None):
     if r:
         pn, pf = int(_num(r.get("plays_on")) or 0), int(_num(r.get("plays_off")) or 0); need = max(1, S("SHORT_TRIAL_PLAYS", int)); n9 = S("SHORT_TRIAL_GAP_900", int); bar = n9 / need if n9 > 0 else S("SHORT_TRIAL_MARGIN", float); gap = None
         if min(pn, pf) >= need:
-            gap = round((_num(r.get("sum_on")) or 0) / pn - (_num(r.get("sum_off")) or 0) / pf, 4); new = "active" if gap >= bar - 1e-9 else "retired"
-            why = (f"{'kept' if new == 'active' else 'not shown at our size'}: {_num(r.get('sum_on')) or 0:.0f} of {pn} Shorts told to passed 900 views in 48 hours, {_num(r.get('sum_off')) or 0:.0f} of {pf} not told to (kept from {n9} in {need} more)" if n9 > 0 else
-                   f"{'kept' if gap >= bar else 'not shown at our size'}: {gap * 100:+.0f} points of viewers who stayed ({pn} Shorts told to, {pf} not; the bar is {bar * 100:+.0f}); " + _tested(r, st))
+            gap = round((_num(r.get("sum_on")) or 0) / pn - (_num(r.get("sum_off")) or 0) / pf, 4); new = "active" if gap >= bar - 1e-9 else "retired"; late = parse_iso(r.get("since")) and now - parse_iso(r["since"]) >= dt.timedelta(days=SHORT_TRIAL_DAYS); word = "kept" if new == "active" else "not shown at our size"
+            if new == "retired" and S("SHORT_TRIAL_UNSETTLED_ON", bool):                      # TINY_NUMBERS row 12 (23 Dec 2026): a small gap is no loss - ten a side throw a rule that truly helps by six points away about eight times in ten
+                if gap > -bar + 1e-9 and not late: return out
+                word = f"not settled in {SHORT_TRIAL_DAYS} days" if gap > -bar + 1e-9 else "did worse"
+            why = (f"{word}: {_num(r.get('sum_on')) or 0:.0f} of {pn} Shorts told to passed 900 views in 48 hours, {_num(r.get('sum_off')) or 0:.0f} of {pf} not told to (kept from {n9} in {need} more)" if n9 > 0 else
+                   f"{word}: {gap * 100:+.0f} points of viewers who stayed ({pn} Shorts told to, {pf} not; the bar is {bar * 100:+.0f}); " + _tested(r, st))
         elif parse_iso(r.get("since")) and now - parse_iso(r["since"]) >= dt.timedelta(days=SHORT_TRIAL_DAYS): new, why = "retired", f"unanswered: {pn} Shorts told to and {pf} not were read in {SHORT_TRIAL_DAYS} days"
         else: return out
         st.update(TAB, "rule_id", r["rule_id"], {"status": new, "note": why[:200], "gap": "" if gap is None else gap, "since": iso(now)}); out.append((r["rule_id"], new, why))
