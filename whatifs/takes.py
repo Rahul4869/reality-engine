@@ -45,6 +45,10 @@ def _turn(pl):
     while s is not None and s.get("src") == "chain": s = by.get(s.get("after"))
     return s["i"] if s else None
 def _seeds(pl, s): t = KIN.lib()["picture_tries"]; return t["turn"] if s["i"] == _turn(pl) else t["scene"]
+def _parts(n):
+    """Tries of one picture as jobs: a machine makes no more than so many of one job (freemotion.MOST_TRIES)."""
+    from whatifs import freemotion as FM
+    m = (getattr(FM, "MOST_TRIES", None) or {}).get("scene") or n; return [min(m, n - a) for a in range(0, n, m)]
 def _tries(s, k): return KIN.lib()["opening"]["tries"] if s["i"] < KIN.lib()["opening"]["clips"] else k["tries"]
 
 def usd(pl):
@@ -66,7 +70,8 @@ def shut(ep, cell, need):
     if not S(cell, bool): return f"{cell} is FALSE"
     try: from whatifs import freemotion as FM, takepick as _TP      # noqa: F401
     except ImportError: return "the free machines (freemotion) or the take pick (takepick) are not in this tree"
-    if FM is None or not all(callable(getattr(FM, f, None)) for f in ("pictures", "clips", "stop_usd", "used_usd")): return "the free machines have no pictures(), clips() or count in this tree"
+    if FM is None or not all(callable(getattr(FM, f, None)) for f in ("pictures", "clips", "stop_usd", "used_usd", "on")): return "the free machines have no pictures(), clips() or count in this tree"
+    if not FM.on(): return "the free machines have no passed proof on file, or their switch is off (FREE_MOTION_PROOF, FREE_MOTION_ON)"
     try: mine, stop, left = used(ep), S("FELT_FILM_USD", float), float(FM.stop_usd()) - float(FM.used_usd())
     except Exception as e: return f"what the free machines have used could not be counted ({type(e).__name__})"
     if mine + need > stop: return f"the film's stop: USD {mine + need:.2f} asked with what it used, at most {stop:g} (FELT_FILM_USD)"
@@ -85,7 +90,7 @@ def _file(st, wd, s, what, paths, r=None):
         name = f"{s['i'] + 1}_{what}_{n + 1}__{os.path.basename(p)}"; to = os.path.join(d, name)
         if os.path.abspath(p) != os.path.abspath(to): shutil.copyfile(p, to)
         e = (r or {}).get("each", [])[n:n + 1]; e = e[0] if e else {"ok": True, "why": [], "m": {}}; out.append(to)
-        st["table"].append({"shot": s["i"] + 1, "what": what, "take": n + 1, "file": name, "ok": bool(e.get("ok")), "why": list(e.get("why") or []), "used": bool(r) and r.get("i") == n, "chosen": str((r or {}).get("why") or "") if (r or {}).get("i") == n else "", "second": e.get("second"), "seen": e.get("seen") or [], "m": e.get("m") or {}})
+        st["table"].append({"shot": s["i"] + 1, "what": what, "take": n + 1, "file": name, "ok": bool(e.get("ok")), "why": list(e.get("why") or []), "used": bool(r) and r.get("i") == n, "chosen": str((r or {}).get("why") or "") if (r or {}).get("i") == n else "", "second": e.get("second"), "seen": e.get("seen") or [], "refuser": e.get("refuser") or {}, "m": e.get("m") or {}})
     return out
 
 def _ask(st, what, jobs, ep):
@@ -100,8 +105,7 @@ def _ask(st, what, jobs, ep):
 
 NOTED = {"wrong_way", "wrong_man", "wrong_gear"}      # written on the row, they throw nothing out (the desk, 23 Dec: the exam of code alone failed)
 def _pick(paths, kind, ref, look=None):
-    """What code says of each take (takepick.choose), then the look's order over those that can be used, then the second question on the winner of a clip: {i, why, each, order (the best first)}. A refused winner =
-    this shot has no take."""
+    """What code says of each take (takepick.choose), then the look's order over those that can be used: {i, why, each, order (the best first)}."""
     from whatifs import takepick as TP
     r = TP.choose(paths, kind, ref=ref); each = [dict(e, why=list(e.get("why") or [])) for e in r["each"]]; i = r["i"]; why = str(r.get("why") or "")
     for e in each: e["ok"] = bool(e.get("ok")) or bool(e["why"]) and set(e["why"]) <= NOTED
@@ -110,9 +114,6 @@ def _pick(paths, kind, ref, look=None):
     if q:
         at = sorted(ok); ok = [at[n] for n in q]; i = ok[0]; why = f"the look put it first of {len(ok)}" + ("; it would cut none of them into the film" if look.none else "")
         for n, f in look.faults.items(): each[at[n]]["seen"] = f
-    if i is not None and look and look.what in MOVING:
-        no, w = refuse(paths[i], kind, look.wish)
-        if no: each[i]["ok"] = False; each[i]["why"].append(f"refused: {scrub(w)[:60]}"); i, ok = None, []
     return {"i": i, "why": why, "each": each, "order": ok}
 
 def says(st):
@@ -159,9 +160,9 @@ def begin(sc, pl, ep, wd, sheet, redo=None):
     log(f"Short {ep}: at most USD {min(u['sum'], S('FELT_FILM_USD', float)):.2f} of the free credit for this film ({u['takes']['scene']} scenes, {u['takes']['edit']} edits, {u['takes']['clip']} clips)", "INFO", ep); n = KIN.lib()["picture_tries"]
     try:
         ref = man(sheet, wd); own = [s for s in _shots(pl, ("picture",)) if not s.get("inside")]; ks = {s["i"]: _kind(s) for s in own}
-        got = _ask(st, "pictures", [{"key": str(s["i"]), "make": "scene", "words": scene_words(s, ks[s["i"]]), "refs": [], "seeds": _seeds(pl, s), "w": SCENE[0], "h": SCENE[1]} for s in own], ep); base = {}
+        got = _ask(st, "pictures", [{"key": str(s["i"]) + (f"+{q}" if q else ""), "make": "scene", "words": scene_words(s, ks[s["i"]]), "refs": [], "seeds": c, "w": SCENE[0], "h": SCENE[1]} for s in own for q, c in enumerate(_parts(_seeds(pl, s)))], ep); base = {}
         for s in own:
-            t = got.get(str(s["i"])) or []
+            t = [p for q in range(len(_parts(_seeds(pl, s)))) for p in got.get(str(s["i"]) + (f"+{q}" if q else "")) or []]
             if t: r = _pick(t, ks[s["i"]], None, Look(sc, s, ks[s["i"]], ep, wd, "scene")); q = _file(st, wd, s, "scene", t, r); base[s["i"]] = q[r["i"]] if r["i"] is not None else None
         got = _ask(st, "pictures", [{"key": str(s["i"]), "make": "edit", "words": man_words(s, ks[s["i"]]), "refs": [base[s["i"]], ref], "seeds": n["edit"], "w": EDIT[0], "h": EDIT[1]} for s in own if base.get(s["i"])], ep)
         for s in own:
@@ -241,12 +242,14 @@ def clips(st, sc, pl, ep, wd):
     except Exception as e: _why(st, f"{type(e).__name__} ({scrub(e)[:80]})", ep)
     _save(st, wd); log(f"Short {ep}: {says(st)}", "INFO", ep)
 
-def _take_in(st, sc, pl, got, kinds, ref, ep, wd, what, alone):
-    """The takes of one order looked at, filed and chosen, a shot after the one it goes on from. `alone` = {shot: the picture it was started from} for a clip that goes on from a take that was already there."""
+def _take_in(st, sc, pl, got, kinds, ref, ep, wd, what, alone, old=None):
+    """The takes of one order looked at, filed and chosen, a shot after the one it goes on from. `alone` = {shot: the picture it was started from} for a clip that goes on from a take that was already there.
+    `old` = {shot: the take it has and the second question refused}: it stands first among the new ones and is ranked with them."""
     used_ = {}
     for s in _shots(pl):
         i = str(s["i"]); t = got.get(i) or []; k = kinds.get(s["i"])
         if not t: continue
+        t = [(old or {})[i], *t] if i in (old or {}) else t
         r = _pick(t, k, ref, Look(sc, s, k, ep, wd, what))
         if s["src"] == "chain" and s["i"] not in alone:      # only a take that goes on from the one shown before it
             a = str(s["after"])
@@ -256,12 +259,16 @@ def _take_in(st, sc, pl, got, kinds, ref, ep, wd, what, alone):
         nxt = _child(pl, s); after = got.get(str(nxt["i"])) if nxt else None; own = [_whose(t, p) for p in after or []]
         if after and r["i"] is not None and r["i"] not in own:      # the machine went on from another take of this shot: that one, when it can be used too
             r["i"] = next((n for n in r["order"] if r["each"][n]["ok"] and n in own), r["i"])
+        no = False
+        if r["i"] is not None and what == "clip" and S("FELT_REFUSE_ON", bool): no, r["each"][r["i"]]["refuser"] = refuse(t[r["i"]], k, wish(s, k), Look(sc, s, k, ep, wd, what))
         q = _file(st, wd, s, what, t, r)
-        if r["i"] is not None: used_[i] = r["i"]; st["raw"][i] = q[r["i"]]; st["second"][i] = {"jumps": (r["each"][r["i"]].get("m") or {}).get("jumps") or []}; st["alone"] += [s["i"]] if s["i"] in alone else []
+        if r["i"] is not None: used_[i] = r["i"]; st["raw"][i] = q[r["i"]]; st["second"][i] = {"jumps": (r["each"][r["i"]].get("m") or {}).get("jumps") or []}; st["alone"] += [s["i"]] if s["i"] in alone and not (i in (old or {}) and r["i"] == 0) else []
+        if no and nxt is None: st.setdefault("refused", []).append(s["i"])      # a take the next shot goes on from is kept: a new one would tear that shot off
 
 def _again(st, sc, pl, kinds, ref, ep, wd):
-    """ONE more round for the shots without a take, inside the same money (kinds.json "remakes": so many takes over all of them), new seeds; what goes on from one of them is asked again with it."""
-    miss = [s for s in _shots(pl) if s["i"] in kinds and str(s["i"]) not in st["raw"]]; L = KIN.lib(); jobs = []; alone = {}
+    """ONE more round for the shots without a take, then for those whose take the second question refused (a refused take is never lost: it is ranked with the new ones), inside the same money (kinds.json "remakes":
+    so many takes over all of them), new seeds; what goes on from one without a take is asked again with it."""
+    miss = [s for s in _shots(pl) if s["i"] in kinds and str(s["i"]) not in st["raw"]] + [s for s in _shots(pl) if s["i"] in (st.get("refused") or []) and str(s["i"]) in st["raw"]]; L = KIN.lib(); jobs = []; alone = {}
     if not miss or "again" in st["done"]: return
     st["done"].append("again"); miss = miss[:L["remakes"]]; tries = max(1, L["remakes"] // len(miss)); keys = set()
     for s in miss:
@@ -273,7 +280,7 @@ def _again(st, sc, pl, kinds, ref, ep, wd):
         keys.add(str(s["i"])); jobs.append(_job(pl, s, kinds[s["i"]], ep, wd, st, tries, "again", after, img))
     m = L["meter"]["clip"]; why = shut(ep, "FELT_TRIES_ON", (m["load_s"] + sum(j["secs"] * L["fps"] * j["tries"] for j in jobs) * m["frame_s"]) * m["usd_s"])
     if why: _why(st, "no second round: " + why, ep); return
-    _take_in(st, sc, pl, _ask(st, "clips", jobs, ep), kinds, ref, ep, wd, "again", alone)
+    _take_in(st, sc, pl, _ask(st, "clips", jobs, ep), kinds, ref, ep, wd, "again", alone, {str(s["i"]): st["raw"][str(s["i"])] for s in miss if str(s["i"]) in st["raw"]})
 
 # ------------------------------------------------------------------ the look that ranks (the desk, 23 Dec: BRIEFS/EYE_EXAM.md - the question is the one that was measured, only its film, man, clothes and shot are
 # this film's. It puts a good take first more often than luck does, its marks throw nothing out and its "none" is only written down: it cannot refuse)
@@ -314,9 +321,56 @@ def wish(s, k, still=False):
     """THE SHOT in plain words: the picture, what moves, how it ends, and the kind's own line - what must be seen, what is wrong in it."""
     return " ".join(x for x in (_line(s.get("seen") if s.get("inside") else s["picture"]), "" if still else _line("; ".join(s.get("moves") or [])), _line("At its end: " + str(s["last"])) if s.get("last") and not still else "", k["eye"]) if x)
 
-def refuse(path, kind, wish):
-    """The SECOND question, on the winner alone: (is it refused, why). Its words and its exam are not in yet (the desk, 23 Dec): it asks nothing and refuses nothing until they are."""
-    return False, ""
+# THE SECOND QUESTION (BRIEFS/EYE_EXAM.md 2, the desk, 23 Dec): asked of the take that won. As a gate it FAILED its exam (it refuses 71 of 100 faulty takes and 26 of 100 good ones; the bar was 15), so only ONE of
+# its answers orders anything, one more round, and the refused take is ranked with the new ones. Its words are the measured ones; the film, the man, the shot and how the take is shown are this film's.
+REFUSE_ROLE, ORDERS = "take_refuse", "foreign_thing"
+REFUSE_ASKS = """You check ONE take made by an AI for one shot of a short vertical film: {film} Think of a viewer who sees it once, at full speed, on a phone.
+
+THE SHOT: {wish}
+THE MAN: {man}
+THE SHEET: a clip is shown as 12 frames in time order, row by row, the second under each. After it two of its frames are shown large. Blur and grain in the small frames are no fault.
+
+FIRST write "seen": what a stranger who does not know the shot would say he sees, and in a clip what happens from first to last frame. At most 15 words.
+THEN answer each question with yes or no. Yes only if the viewer would notice it without searching. Of a clip only its best 2 seconds in a row are used: yes only if no 2 seconds are free of it.
+- main_thing_wrong: compare "seen" with THE SHOT. Is the main thing missing, or would the stranger call it something else? Storm cloud must look like soft cloud: yes if it looks like rock, a canyon, a waterfall, smoke, an explosion or a mushroom cloud. Water, ice, smoke and light must come from where they come in nature: yes if they shoot out of his mouth or head or trail behind him like a rocket. He must be where the shot puts him and in its danger: yes if he stands on the ground, or sits on or clings to a bare pole.
+- man_too_far: the shot shows him from outside, and from head to foot, without the parachute, he is less than a twentieth of the height of the picture (in a clip: in most frames)?
+- broken_body: is a face, hand, arm or leg missing, doubled, melted, turned to smoke, grown into something, or bent as no body bends? (glass, bones or ice that the shot asks for are no fault)
+- other_man: is he another man than the one named above: another face, much older, a long beard?
+- wrong_way: does he, or the world around him, move against the shot, such as sinking where he should be pulled up, or towards us where he should be torn away? (clips only)
+- still: does he hang there with almost nothing happening to him? (clips only)
+- foreign_thing: does something stand in it that does not belong and catches the eye: a bar or handle over his head, a second man or parachute, an object out of nowhere, writing?
+NOT asked, never a reason to cut: colour of lips or skin, a colour cast, clothes, a sleeve, the shape of the parachute, a strange far background. Those are mended later.
+LAST: would you have to cut this take out of the film because of a yes above? Yes or no. Name the one fault that weighs most, or "none".
+
+ANSWER with one line of strict JSON and nothing else:
+{{"take":"{name}","seen":"<at most 15 words>","yes":["main_thing_wrong"],"cut":"yes","fault":"main_thing_wrong"}}"""
+
+def refuse(path, kind, wish, by):
+    """The second question, on the winner of a shot (`by` = the look at this shot): (does it order one more round, {seen, yes, cut, fault} for the row). Only a thing that does not belong in the picture orders one;
+    an answer nobody can read, or a look that breaks, orders nothing."""
+    from whatifs import models as M
+    try:
+        import cv2
+        name = f"winner_{by.s['i'] + 1}"; d = os.path.join(by.wd, FOLDER); os.makedirs(d, exist_ok=True); img = os.path.join(d, name + ".jpg"); v, fps = _read(path); one(v, fps, img); big = []
+        for n, q in enumerate((0.33, 0.67)): big.append(os.path.join(d, f"{name}_{n + 1}.jpg")); f = v[int(q * (len(v) - 1))]; h = min(1280, f.shape[0]); cv2.imwrite(big[-1], cv2.resize(f, (int(f.shape[1] * h / f.shape[0]), h), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 92])
+        man = os.path.join(by.wd, "man.png"); text = REFUSE_ASKS.format(film=by.film(), wish=wish, man=HIS_FACE if _faced(by.s, kind) else NO_FACE, name=name)
+        r = M.ask_watch(REFUSE_ROLE, LOOK_SYSTEM, text, ([{"label": "THE MAN", "frames": [man]}] if os.path.isfile(man) else []) + [{"label": "THE SHEET", "frames": [img]}, {"label": "LARGE", "frames": big}], max_tokens=900, think=2500, waits=(30,), episode=by.ep, caption="{label}:")
+        if not isinstance(r, dict) or not isinstance(r.get("yes"), list): raise ValueError("its answer cannot be read")
+        yes = [str(w)[:20] for w in r["yes"]][:8]; return ORDERS in yes, {"seen": " ".join(str(r.get("seen") or "").split())[:160], "yes": yes, "cut": str(r.get("cut") or "")[:5], "fault": str(r.get("fault") or "")[:20]}
+    except Exception as e: log(f"Short {by.ep}: the second question on the take of shot {by.s['i'] + 1} gave no answer ({type(e).__name__}: {scrub(e)[:120]}) - the take stands", "WARN", by.ep); return False, {}
+
+def one(v, fps, out, n=12, cols=4, w=316):
+    """One take alone on a sheet: n frames from its first to its last, row by row, the second under each."""
+    import cv2, numpy as np
+    h = int(w * v[0].shape[0] / v[0].shape[1]); cells = []
+    for x in (int(round(q)) for q in np.linspace(0, len(v) - 1, n)): c = np.full((h + 22, w + 4, 3), 255, np.uint8); c[:h, :w] = cv2.resize(v[x], (w, h), interpolation=cv2.INTER_AREA); cv2.putText(c, f"{x / fps:.1f}", (4, h + 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1); cells.append(c)
+    im = np.vstack([np.hstack(cells[a:a + cols]) for a in range(0, n, cols)]); k = min(1.0, SIDE_MOST / max(im.shape[:2])); cv2.imwrite(out, cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+def _dead(path, kind):
+    """What makes a bought clip no clip of this film, by code alone (takepick.code: it cannot be read, stands still, is black, another scene is in it); "" = it can be used."""
+    try: from whatifs import takepick as TP
+    except ImportError: return ""
+    e = TP.code(path, kind) or {}; return "" if e.get("ok") else ", ".join(w for w in e.get("why") or [] if w not in NOTED)
 
 def _faced(s, k):
     """Is his face in this shot, by its own words?"""
@@ -332,12 +386,13 @@ class Look:
             if len(got) == 1: return got[0]
             keep = 2 if self.still else 1; last = [n for q in got for n in q[:keep]]; r.shuffle(last); top = self._sheet(paths, last); return top + [n for q in got for n in q[keep:]]      # more sheets than one: a final between their best
         except Exception as e: log(f"Short {self.ep}: the look at the takes of shot {self.s['i'] + 1} gave no answer ({type(e).__name__}: {scrub(e)[:120]}) - code's choice stands", "WARN", self.ep); self.none, self.faults = False, {}; return None
+    def film(self): return f"{_line(self.sc.get('title')).replace('?.', '?')} One man; {' '.join(str(F._dict(self.sc.get('ordeal')).get('what') or '').split()).rstrip('.')}."
     def _sheet(self, paths, at):
         from whatifs import models as M
         self.n += 1; name = f"sheet_{self.s['i'] + 1}_{self.what}{'_' + str(self.n) if self.n > 1 else ''}.jpg"; img = os.path.join(self.wd, FOLDER, name); os.makedirs(os.path.dirname(img), exist_ok=True); sheet([paths[n] for n in at], img, self.still)
         names = [chr(65 + n) for n in range(len(at))]; man = os.path.join(self.wd, "man.png"); f = _faced(self.s, self.k)
         with open(img + ".json", "w", encoding="utf-8") as h: json.dump(dict(zip(names, at)), h)      # which take each letter was: for the next try
-        text = LOOK_ASKS.format(film=f"{_line(self.sc.get('title')).replace('?.', '?')} One man; {' '.join(str(F._dict(self.sc.get('ordeal')).get('what') or '').split()).rstrip('.')}.", wish=wish(self.s, self.k, self.still), man=STAND_IN if self.what == "scene" and f else HIS_FACE if f else NO_FACE, names=", ".join(names),
+        text = LOOK_ASKS.format(film=self.film(), wish=wish(self.s, self.k, self.still), man=STAND_IN if self.what == "scene" and f else HIS_FACE if f else NO_FACE, names=", ".join(names),
                                 sheet=PICTURE_SHEET if self.still else CLIP_SHEET, gear=F.worn_here(self.s).rstrip("."), name=name[:-4])
         views = ([{"label": "THE MAN", "frames": [man]}] if os.path.isfile(man) else []) + [{"label": "THE SHEET", "frames": [img]}]
         r = M.ask_watch(LOOK_ROLE, LOOK_SYSTEM, text, views, max_tokens=900, think=2500, waits=(30,), episode=self.ep, caption="{label}:"); q = r.get("rank") if isinstance(r, dict) else None
@@ -374,7 +429,11 @@ def looks_most(fmt):
     has no order), and for every other form."""
     if not (F.on(fmt) and F.ordeal() and S("FELT_EYE_ON", bool)): return 0
     n, t = F._ord().SHOTS, KIN.lib()["picture_tries"]; own = n // 2; one = lambda q: 1 if q <= SHEET_MOST else math.ceil(q / SHEET_MOST) + 1
-    return ((own - 1) * one(t["scene"]) + one(t["turn"]) + own * one(t["edit"]) + own if S("FELT_FREE_PICTURES_ON", bool) else 0) + (n + KIN.lib()["remakes"] // 2 if S("FELT_TRIES_ON", bool) else 0)
+    return ((own - 1) * one(t["scene"]) + one(t["turn"]) + own * one(t["edit"]) + own if S("FELT_FREE_PICTURES_ON", bool) else 0) + (n + KIN.lib()["remakes"] // (1 if S("FELT_REFUSE_ON", bool) else 2) if S("FELT_TRIES_ON", bool) else 0)
+
+def refusals_most(fmt):
+    """The most second questions one film may ask: one a shot, on its winner. 0 with its cell off, without the free clips, and for every other form."""
+    return F._ord().SHOTS if F.on(fmt) and F.ordeal() and S("FELT_REFUSE_ON", bool) and S("FELT_TRIES_ON", bool) else 0
 
 def eye_only(pl):
     """Why this film is for the desk's eye and is not published ('' = it may be): an ordeal, while the look that chooses its takes has not passed its exam."""
@@ -492,8 +551,8 @@ def shot(st, raws, shots, s, clip, wd, ep, sheet, eye, W, H, worst=False):
     if chain: last_frame(st["shown"][str(s["after"])], img, ends.get(str(s["after"])))
     try:
         LK.clip(img, LK.clip_words(s), raw, ep, sheet, seed=f"{ep}|{i}|clip"); paid = 1
-        k = _kind(s); no, w = refuse(raw, k, wish(s, k))
-        if no: raise RuntimeError(f"the clip bought for shot {i + 1} cannot be used either: {scrub(w)[:80]}")
+        dead = _dead(raw, _kind(s))
+        if dead: raise RuntimeError(f"the clip bought for shot {i + 1} cannot be used either: {dead}")
         piece(raw, False)
     except Exception as x: drop(st, shots, s, clip, wd, ep, W, H, x, worst)
     return paid

@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "psyche_g", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn", "facts_second", "take_look")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn", "facts_second", "take_look", "take_refuse")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
@@ -117,6 +117,7 @@ HOOK_JUDGE_TOK = (600, 1100)      # THE ONE PR (the desk's ruling): one first-li
                                   # candidate in; the scores out WITH the model's thinking, billed as output (models: candidatesTokenCount + thoughtsTokenCount)
 HOOK_REWRITE_TOK = (450, 60)      # one first-line rewrite (role hooks: Sonnet) - the lines in, one sentence out
 
+TAKE_REFUSE_TOK = (6500, 700)      # FELTK (23 Dec 2026): the second question on one take - a sheet of 12 frames, two large ones, the man, its text (my count; 453 to 907 tokens out were measured)
 TAKE_LOOK_TOK = (4500, 500)        # FELTK (23 Dec 2026): one look at a sheet of takes - 138,000 tokens in for 31 sheets, 359 to 453 out (BRIEFS/EYE_EXAM.md, measured; USD 0.39 a film)
 FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a Short's first picture (beat.look) - the picture and the question in; three words out WITH the model's thinking. ESTIMATED, none is measured yet
 
@@ -126,7 +127,7 @@ def hook_call_inr(kind="judge"):
     if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
-        p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = TAKE_LOOK_TOK if kind == "takes" else HOOK_REWRITE_TOK
+        p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = {"takes": TAKE_LOOK_TOK, "refuse": TAKE_REFUSE_TOK}.get(kind, HOOK_REWRITE_TOK)
     return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 117.0), 4)
 
 def write_inr(fmt):
@@ -405,6 +406,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import takes as TK
         n_ = TK.looks_most(fmt or FMT.short_current())
         if n_: _short_L.append(_line("take_looks", "the takes of each shot seen on one sheet and put in an order, the best first (the most a film may ask)", n_, hook_call_inr("takes"), "ai_writing", "", None, {"watch:take_look": n_}))      # FELTK (23 Dec 2026): only for one ordeal, only with FELT_EYE_ON
+        n_ = TK.refusals_most(fmt or FMT.short_current())
+        if n_: _short_L.append(_line("take_refusals", "the take that won each shot seen once more, large: a thing that does not belong in it orders one more round", n_, hook_call_inr("refuse"), "ai_writing", "", None, {"watch:take_refuse": n_}))      # FELTK (23 Dec 2026): only for one ordeal, only with FELT_REFUSE_ON
         from whatifs import shortfacts as SF
         if SF.on():                                                      # LESSONS 2 (22 Dec 2026): its science looked up at a source before its voice is bought
             _short_L.append(_line("short_facts", f"its science looked up at a source before its voice is bought: at most {SF.LOOKS} looks (one, when every line stands; the rewrite between them asks the month's money itself, as every mend)", SF.LOOKS, SF.look_inr(), "ai_writing", "", None, {"text:research": SF.LOOKS}))

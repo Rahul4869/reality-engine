@@ -7,7 +7,7 @@ from whatifs.core import S, log, now_utc, store
 
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 TOPICS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "felt_topics.json")
-CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
+CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "FELT_REFUSE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
 
 
 def topics():
@@ -17,12 +17,21 @@ def today(premise):
     """The ids of today's Shorts of this premise: what an earlier, broken try of the proof cost counts in its stop (governor.trial_starts)."""
     d = f"{now_utc():%Y-%m-%d}"; return {str(r.get("id")) for r in store().rows("Specials") if str(r.get("ts") or "")[:10] == d and str(r.get("premise") or "").strip().lower() == premise.strip().lower()}
 
+def no_keys():
+    gone = [k for k in KEYS if not os.environ.get(k)]; return f"{' and '.join(gone)} {'are' if len(gone) > 1 else 'is'} missing from the secrets of this repository" if gone else ""
+
+def machines():
+    """The free machines' own proof (freemotion.proof_felt: two scenes, one edit, a clip and one that goes on from it, at most USD 0.95 of their credit). It writes FREE_MOTION_PROOF and makes no film. It is here because
+    free_motion.yml is not on main yet, and GitHub starts no workflow file that main does not hold."""
+    from whatifs import freemotion as FM
+    ok = FM.proof_felt(); print("The free machines " + ("have passed their proof: a film can be asked of them (mode felt_film)." if ok else "have NOT passed their proof: no film is asked of them. The reason stands in the lines above and in the cell FREE_MOTION_PROOF.")); core.flush_log(); return 0 if ok else 1
+
 def why_not(name):
     """Why the proof is not begun ('' = it is), asked before a word is written: the keys, the topic, the parts in the tree, the free machines' stops for a whole film."""
-    gone = [k for k in KEYS if not os.environ.get(k)]
-    if gone: return f"{' and '.join(gone)} {'are' if len(gone) > 1 else 'is'} missing from the secrets of this repository"
+    if no_keys(): return no_keys()
     if name not in {t["id"] for t in topics()}: return f"'{name[:40]}' is no topic of the proof (it may be {', '.join(t['id'] for t in topics())})"
-    return TK.shut("", "FELT_TRIES_ON", S("FELT_FILM_USD", float))
+    from whatifs import publicdoor as DOOR
+    why = TK.shut("", "FELT_TRIES_ON", S("FELT_FILM_USD", float)); return why + "; start this workflow with the mode felt_machines first" if "no passed proof" in why else why or DOOR.felt_lock("D")
 
 def table(wd):
     """Every take of the film: which shot, what was wrong with it, which one is used and why. No word of the film."""
@@ -44,8 +53,9 @@ def bill(ep):
     except Exception as e: print(f"the free machines: not counted ({type(e).__name__})")
 
 def main(argv):
-    if len(argv) != 2 or argv[0] != "felt_film": print("usage: python -m whatifs.feltproof felt_film <topic>"); return 2
-    core.FORCED.update(CELLS); why = why_not(argv[1])
+    if len(argv) != 2 or argv[0] not in ("felt_film", "felt_machines"): print("usage: python -m whatifs.feltproof felt_film|felt_machines <topic>"); return 2
+    if argv[0] == "felt_machines" and not no_keys(): return machines()
+    core.FORCED.update(CELLS); why = no_keys() or why_not(argv[1])
     if why: print(f"The proof is not begun: {why}. Nothing was made and nothing was paid."); return 1
     from whatifs import shorts2 as SH
     t = next(x for x in topics() if x["id"] == argv[1]); ep = f"SHF{now_utc():%Y%m%d%H%M}"; r = SH.run(force=True, publish=False, episode_id=ep, rehearse={"premise": t["premise"], "origin": "proof"}) or {}

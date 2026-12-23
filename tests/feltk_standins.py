@@ -37,6 +37,8 @@ class Road:
     def on(self): return True
     def stop_usd(self): return self.stop
     def used_usd(self, rows=None): return self.spent
+    def freed_inr(self): return 0.0
+    def line(self): return ""
     def pictures(self, jobs, episode):
         self.asked.append(("pictures", jobs)); out = {}
         for j in jobs:

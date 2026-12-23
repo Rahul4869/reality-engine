@@ -11,11 +11,11 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); felt_film = ONE film of one ordeal, written and made by the pipeline alone with the free machines, kept privately, never published (stop Rs 594 and USD 3.60 of the free credit)"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); felt_film = ONE film of one ordeal, written and made by the pipeline alone with the free machines, kept privately, never published (stop Rs 594 and USD 3.60 of the free credit); felt_machines = the free machines' own proof first, no film (at most USD 0.95 of the free credit)"
         required: false
         default: door
         type: choice
-        options: [door, design, stills, felt_film]
+        options: [door, design, stills, felt_film, felt_machines]
       topic:
         description: "mode felt_film only: the id of its topic (whatifs/data/felt_topics.json)"
         required: false
@@ -96,6 +96,7 @@ jobs:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       FELT_TOPIC: ${{ inputs.topic }}
+      FELT_MODE: ${{ inputs.mode }}
       WI_WORK: felt_work
     steps:
       - name: The film's clock (it buys nothing its job would cut off - the Short's clock counts 60 minutes, this job has 120)
@@ -128,8 +129,11 @@ jobs:
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
+      - name: The free machines' client, in a folder of its own (it touches none of the packages above; without it every clip would be bought, so the job stops here when it cannot be had)
+        timeout-minutes: 5
+        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
       - name: One film of one ordeal (made by the pipeline alone; its takes and its bill are printed, no word of it; nothing is published)
-        run: python -m whatifs.feltproof felt_film "$FELT_TOPIC"
+        run: python -m whatifs.feltproof "$FELT_MODE" "$FELT_TOPIC"
       - name: Every take and why it was chosen or not (for the next try; the finished film is not in it)
         if: always()
         uses: actions/upload-artifact@v6
@@ -138,5 +142,6 @@ jobs:
           path: |
             felt_work/*/takes/
             felt_work/*/takes.json
+            out/free_motion/
           retention-days: 30
           if-no-files-found: ignore

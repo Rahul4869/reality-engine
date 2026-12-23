@@ -75,10 +75,10 @@ class Eye:
         rank = sorted(n, key=lambda x: order.index(at[x]) if order else at[x]); return {"sheet": "s", "faults": {rank[0]: ["ugly_colour"]}, "rank": rank, "none_usable": True}
 
 
-def _look(monkeypatch, wd, setting, on=True, bad=(), refuse=(), **k):
+def _none(*shots): return {f"clip_{n - 1}_{q}" for n in shots for q in range(6)}      # every free take of these shots is broken, the second round's too
+def _look(monkeypatch, wd, setting, on=True, bad=(), **k):
     from whatifs import models as M
-    road, pick = stand_in(monkeypatch, os.path.join(wd, "m"), bad=bad); setting("FELT_EYE_ON", "TRUE" if on else "FALSE"); eye = Eye(**k); monkeypatch.setattr(M, "ask_watch", eye); sc, pl = _plan(); _own(pl, wd)
-    monkeypatch.setattr(TK, "refuse", lambda path, kind, wish: (True, "two heads") if any(wish == TK.wish(s, TK._kind(s)) for s in TK._shots(pl) if s["i"] + 1 in refuse) else (False, "")); return road, pick, eye, sc, pl
+    road, pick = stand_in(monkeypatch, os.path.join(wd, "m"), bad=bad); setting("FELT_EYE_ON", "TRUE" if on else "FALSE"); eye = Eye(**k); monkeypatch.setattr(M, "ask_watch", eye); sc, pl = _plan(); _own(pl, wd); return road, pick, eye, sc, pl
 
 
 def _through(sc, pl, wd): st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd); return st
@@ -120,11 +120,11 @@ def test_the_pictures_get_the_tries_and_the_turns_first_picture_the_most():
         assert all(TK._tries(s, TK._kind(s)) == 2 for s in TK._shots(pl)) and KIN.lib()["picture_tries"]["edit"] == 3
 
 
-def test_the_refused_winner_is_one_more_round_then_the_paid_maker(wd, monkeypatch, setting):
-    road, pick, eye, sc, pl = _look(monkeypatch, wd, setting, refuse={4}); st = _through(sc, pl, wd); orders = [j for w, j in road.asked if w == "clips"]; assert len(orders) == 2, [len(o) for o in orders]
+def test_a_shot_without_a_take_is_one_more_round_then_the_paid_maker(wd, monkeypatch, setting):
+    road, pick, eye, sc, pl = _look(monkeypatch, wd, setting, bad=_none(4)); st = _through(sc, pl, wd); orders = [j for w, j in road.asked if w == "clips"]; assert len(orders) == 2, [len(o) for o in orders]
     kid = [s["i"] for s in pl["shots"] if s.get("after") == 3 and s["src"] == "chain"]; assert {j["key"] for j in orders[1]} == {"3", *map(str, kid)} and sum(j["tries"] for j in orders[1]) <= KIN.lib()["remakes"]
     assert {j["seed"] for j in orders[1]}.isdisjoint({j["seed"] for j in orders[0]}) and "3" not in st["raw"] and "2" in st["raw"]
-    assert "shot 4 (refused: two heads)" in TK.says(st) and "again" in {r["what"] for r in st["table"]}, TK.says(st)
+    assert "shot 4 (still)" in TK.says(st) and "again" in {r["what"] for r in st["table"]}, TK.says(st)
     _through(sc, pl, wd); assert len([1 for w, _j in road.asked if w == "clips"]) == 2                                                       # a third one never
 
 
@@ -155,7 +155,7 @@ def test_the_ways_and_the_man_are_written_and_throw_nothing_out(wd, monkeypatch,
 
 # ------------------------------------------------------------------ the paid maker's clip, the dropped shot
 def _shot(monkeypatch, wd, setting, none=(), broken=(), pace=1.0):
-    road, pick, eye, sc, pl = _look(monkeypatch, wd, setting, refuse=none)
+    road, pick, eye, sc, pl = _look(monkeypatch, wd, setting, bad=_none(*none) | {f"raw{n - 1}" for n in none})      # what is bought for these shots is a dead clip too
     for s in pl["shots"]: s["start"], s["end"] = round(s["start"] * pace, 3), round(s["end"] * pace, 3)
     st = _through(sc, pl, wd); raws = {int(i): p for i, p in st["raw"].items()}; bought = []
     def clip(img, text, path, ep, sheet, seed=None):
@@ -175,7 +175,7 @@ def test_a_shot_no_maker_can_make_is_dropped_and_the_one_before_it_goes_on(wd, m
     assert len(b) == SH._frames(s) and float(np.abs(a[-1].astype(int) - b[0].astype(int)).mean()) < 25                                      # the same take runs on over it
 
 
-def test_a_refused_clip_is_dropped_too_but_never_two_and_never_the_worst(wd, monkeypatch, setting):
+def test_a_clip_nobody_sold_is_dropped_too_but_never_two_and_never_the_worst(wd, monkeypatch, setting):
     st, pl, run, bought = _shot(monkeypatch, wd, setting, none={4, 7}, broken={3, 6})
     with pytest.raises(RuntimeError, match="nothing billed"): run()
     st["dropped"] = []; worst = pl["felt"]["worst"] - 1; s = pl["shots"][worst]

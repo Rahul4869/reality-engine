@@ -6,6 +6,9 @@
  "remakes": 4,
  "meter": {"scene": {"usd_s": 0.00135, "take_s": 3.0, "load_s": 60.0}, "edit": {"usd_s": 0.0011, "take_s": 44.0, "load_s": 90.0}, "clip": {"usd_s": 0.00262, "frame_s": 0.17, "load_s": 212.0}},
  "refused": [
+  {"says": "a mushroom-shaped cloud reads as a bomb: say a soft grey storm cloud", "rx": "\\bmushroom\\w*\\b"},
+  {"says": "hail as single balls is drawn as eggs: say white hail that streaks past", "rx": "\\bhail ?stones?\\b|\\b(?:ice|hail) ?balls?\\b|\\b(?:balls?|lumps?|chunks?) of (?:ice|hail)\\b"},
+  {"says": "an open belly came out as lumps: show his chest, or his belly from outside", "rx": "\\bbowels?\\b|\\bintestines?\\b|\\bentrails\\b|\\bopen(?:ed)? (?:belly|stomach|abdomen|guts?)\\b|\\b(?:belly|stomach|abdomen) (?:is |are )?(?:cut|split|torn|opened)\\b"},
   {"says": "a golf ball is drawn as a golf ball", "rx": "\\bgolf ?balls?\\b"},
   {"says": "an egg is drawn as an egg", "rx": "\\beggs?\\b"},
   {"says": "a feather is drawn as a feather", "rx": "\\bfeathers?\\b"},

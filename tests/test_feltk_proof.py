@@ -25,11 +25,24 @@ def test_without_the_two_keys_it_says_one_plain_sentence_and_nothing_is_begun(mo
     assert FP.main(["felt_film", "lake-ice"]) == 1; said = capsys.readouterr().out.strip().splitlines()[-1]; assert "MODAL_TOKEN_SECRET" in said and "MODAL_TOKEN_ID" not in said and "Nothing was made" in said and said.count(". ") <= 1, said
 
 
-@pytest.mark.parametrize("case", ["topic", "parts", "month"])
-def test_what_else_stops_it_before_a_word_is_paid(monkeypatch, tmp_path, capsys, keys, case):
-    if case != "parts": stand_in(monkeypatch, str(tmp_path / "m"), **({"used": 24.0} if case == "month" else {}))
+@pytest.mark.parametrize("case", ["topic", "parts", "month", "lock", "machines"])
+def test_what_else_stops_it_before_a_word_is_paid(monkeypatch, tmp_path, capsys, keys, setting, case):
+    import sys, whatifs
+    if case != "parts": road, _p = stand_in(monkeypatch, str(tmp_path / "m"), **({"used": 24.0} if case == "month" else {}))
+    else:
+        for m in ("freemotion", "takepick"): monkeypatch.setitem(sys.modules, "whatifs." + m, None); monkeypatch.delattr(whatifs, m, raising=False)
+    if case == "lock": setting("SCENE_FELT_OK", "FALSE")
+    if case == "machines": monkeypatch.setattr(road, "on", lambda: False)
     _never(monkeypatch); assert FP.main(["felt_film", "nowhere" if case == "topic" else "lake-ice"]) == 1
-    said = capsys.readouterr().out; assert {"topic": "is no topic of the proof", "parts": "are not in this tree", "month": "the month's stop"}[case] in said and "Nothing was made" in said, said
+    said = capsys.readouterr().out; assert {"topic": "is no topic of the proof", "parts": "are not in this tree", "month": "the month's stop", "lock": "SCENE_FELT_OK is not TRUE", "machines": "start this workflow with the mode felt_machines first"}[case] in said and "Nothing was made" in said, said
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_the_machines_are_proven_by_a_mode_of_their_own_which_makes_no_film(monkeypatch, tmp_path, capsys, keys, setting, ok):
+    """free_motion.yml is not on main, so no side branch can start it: the machines' own proof (freemotion.proof_felt, at most USD 0.95 of the free credit) is a mode of this workflow too. It needs no scene he felt."""
+    road, _p = stand_in(monkeypatch, str(tmp_path / "m")); _never(monkeypatch); setting("SCENE_FELT_OK", "FALSE"); asked = []; road.proof_felt = lambda: asked.append(1) or ok
+    assert FP.main(["felt_machines", "lake-ice"]) == (0 if ok else 1) and asked == [1]; out = capsys.readouterr().out; assert ("have passed" if ok else "have NOT passed") in out and "THE FILM" not in out, out
+    monkeypatch.delenv("MODAL_TOKEN_ID"); assert FP.main(["felt_machines", "lake-ice"]) == 1 and asked == [1] and "MODAL_TOKEN_ID" in capsys.readouterr().out
 
 
 def test_it_starts_one_film_of_the_topic_for_itself_alone_with_its_own_money_stop(monkeypatch, tmp_path, capsys, keys):
@@ -67,13 +80,15 @@ def test_the_bill_says_what_was_cash_and_what_was_free(monkeypatch, tmp_path, ca
 
 def test_the_workflow_starts_it_by_hand_only_and_keeps_every_take_for_the_next_try():
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8")); on = wf.get("on") or wf[True]; assert list(on) == ["workflow_dispatch"]
-    i = on["workflow_dispatch"]["inputs"]; assert "felt_film" in i["mode"]["options"] and i["mode"]["default"] == "door" and i["topic"]["default"] == "lake-ice" and i["topic"]["required"] is False
+    i = on["workflow_dispatch"]["inputs"]; assert {"felt_film", "felt_machines"} <= set(i["mode"]["options"]) and i["mode"]["default"] == "door" and i["topic"]["default"] == "lake-ice" and i["topic"]["required"] is False
     j = wf["jobs"]["felt"]; assert j["if"] == "${{ startsWith(inputs.mode, 'felt') }}" and "!startsWith(inputs.mode, 'felt')" in wf["jobs"]["calibrate"]["if"] and j["timeout-minutes"] == 120 and wf["permissions"] == {"contents": "read"}
     for k in FP.KEYS + ("ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "SHEET_ID"): assert j["env"][k] == "${{ secrets." + k + " }}", k
     assert not any(k.startswith(("META", "WA_", "GH_MERGE")) for k in j["env"])                                         # it can post nowhere and tell nobody
-    st = j["steps"]; run = next(s for s in st if "feltproof" in str(s.get("run"))); assert run["run"] == 'python -m whatifs.feltproof felt_film "$FELT_TOPIC"' and j["env"]["FELT_TOPIC"] == "${{ inputs.topic }}"
-    up = st[-1]; assert up["if"] == "always()" and up["uses"].startswith("actions/upload-artifact@") and "takes" in up["with"]["path"] and "takes.json" in up["with"]["path"] and ".mp4" not in up["with"]["path"].replace("takes/", "") and up["with"]["retention-days"] >= 14
-    assert j["env"]["WI_WORK"] in up["with"]["path"]
+    st = j["steps"]; run = next(s for s in st if "feltproof" in str(s.get("run"))); assert run["run"] == 'python -m whatifs.feltproof "$FELT_MODE" "$FELT_TOPIC"' and j["env"]["FELT_TOPIC"] == "${{ inputs.topic }}" and j["env"]["FELT_MODE"] == "${{ inputs.mode }}"
+    from whatifs import freemotion as FM
+    own = next(n for n, s in enumerate(st) if "modal-client" in str(s.get("run"))); assert f'"modal=={FM.CLIENT}"' in st[own]["run"] and own < st.index(run) and not st[own].get("continue-on-error")      # without its client the free road is shut and every clip would be bought
+    up = st[-1]; assert up["if"] == "always()" and up["uses"].startswith("actions/upload-artifact@") and "takes" in up["with"]["path"] and "takes.json" in up["with"]["path"] and ".mp4" not in up["with"]["path"].replace("takes/", "").replace("out/free_motion/", "") and up["with"]["retention-days"] >= 14
+    assert j["env"]["WI_WORK"] in up["with"]["path"] and "out/free_motion/" in up["with"]["path"]
 
 
 def test_the_topics_are_premises_alone():
