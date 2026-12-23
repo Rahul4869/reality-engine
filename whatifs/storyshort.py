@@ -134,6 +134,7 @@ def read(raw):
     raw = _dict(raw, "the answer"); raw = raw["story"] if isinstance(raw.get("story"), dict) else raw
     st = {k: _need(raw.get(k), k, 240) for k in FACT_KEYS}; st["never"] = _t(raw.get("never"), 300)
     st["well"] = _pick(raw.get("well"), WELLS, "well"); st["id"] = re.sub(r"[^a-z0-9-]", "", _t(raw.get("id"), 60).lower())
+    if isinstance(raw.get("set"), str) and (of_set := re.sub(r"[^a-z0-9-]", "", _t(raw["set"], 60).lower())): st["set"] = of_set      # the set it was planned in (set_of): the set's long film is made from its Shorts
     beats = _list(raw.get("beats"), "beats", 4, 16); n = len(beats)
     m = _dict(raw.get("mood"), "mood"); main = _pick(m.get("main"), MOODS, "mood.main")
     st["mood"] = {"main": main, "second": _pick(m.get("second"), MOODS + ("",), "mood.second", ""), "turn_beat": _i(m.get("turn_beat") or 0, 0, n, "mood.turn_beat")}
