@@ -332,6 +332,7 @@ def test_the_bound_of_125_stops_one_dear_look_among_the_first_four_and_two_early
     assert row["status"] == "pass" and rig5.n == 20 and len(look_lines(seen)) == 20, (ev_of(row), rig5.n)
 
 def test_the_design_run_starts_only_on_a_room_that_covers_its_whole_bound(monkeypatch, tmp_path):
+    monkeypatch.setenv("GITHUB_RUN_ID", "")      # 23 Dec 2026: the row holds the run's own number, and run 51244024758 has a "124" in it: red by chance, and red again at every re-run
     seen = _seen_logs(monkeypatch); rig = DRig(monkeypatch, tmp_path / "under"); monkeypatch.setattr(FJ, "run_bound", lambda: 124.0); row = rig.run(); ev = ev_of(row)
     assert row["status"] == "fail" and "money: the room is under the design run's bound" in ev["why"] and rig.n == 0 and rig.asked == [] and len(design_rows()) == 1, ev          # Rs 0, and the money door is not even asked
     assert [m for m, p in seen if "Rs 124" in m] and not [p for m, p in seen if p and "124" in p] and "124" not in json.dumps(ev)          # the room is the month's figure: the private run log only

@@ -23,14 +23,14 @@ Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and 
 - **A consequence to know**: until three earlier Shorts are tested, a winner needs 10,000 views at its 24- or 48-hour mark (or 20,000 up to day 14). Before, 3 times a tiny usual ordered a paid follow-up.
 
 ## Tests
-- The whole suite, file by file, on this machine: 616 files, about 9,000 tests passed (MEASURED); 43 reds found and mended (30 of them old tests that called 300 views "the usual": their films are bigger now, the rule was not touched). 3 tests stay red HERE and are red on main here too: two miss this channel's font on the machine, one reads my folder's name as a model's. 284 files ran before the small numbers and group 2 finished; they run once more on the final code now.
+- The whole suite, file by file, on this machine: 616 files, about 9,000 tests passed (MEASURED); 43 were red once: 40 are mended (28 of them old tests that called 300 views "the usual": their films are bigger now, the rule was not touched), 3 stay red HERE and are red on main here too: two miss this channel's font on the machine, one reads my folder's name as a model's. 284 files ran before the small numbers and group 2 finished; they run once more on the final code now.
 - Rehearsal GREEN after each join and on the final code. The 70-day life (MEASURED, made / public / longest gap): after forever 71 / 56 / 6.6 days, tools 71 / 54 / 8.5, outside 69 / 51 / 8.5, small numbers 66 / 48 / 7.2, group 2 finished **72 / 55 / 4.0 days**, Rs 26,581 in 70 days, never over a month's cap. Its breaks are the known kinds: a tick cut by its 15-minute clock (3), cards nobody taps in it. The spread between lives is the simulated judges' holds (INFERRED).
 
 ## Not done, not checked
 - Of the small numbers: H2 (it changes form D's orders in formats.py, forbidden to me); H3 and row 12 (group 6), row 14, H6, H8 (group 7); H7, H10: no build by the paper; H9, H12: a look by hand. Scores the rejected LONG films gave to old strategies stay on the Sheet.
 - FOUND, on main too: owner_brief.learn has no caller, so "his proven topics" never reach a writer.
 - NOT CHECKED: a real WhatsApp from the Worker; the services' real answers for a dead model, key or step; a real test of a found maker; his live Sheet; GitHub's own Checks (they do not run on this branch).
-- desk/g2join-23dec has one newer commit, bf24f53c. NOT TAKEN: one part of its check is red (test_m4_design_look: "124" found in a row's own numbers, by chance, INFERRED). Tried on a copy: two clashes, both "keep both" (notify.KINDS: monthly_fault AND repair_waiting, api_audit_wait; the count in test_v12_owner becomes 88).
+- desk/g2join-23dec has one newer commit, bf24f53c. NOT TAKEN: its check has one red part. The cause is chance, not the commit: test_m4_design_look forbids the digits 124, and GitHub's run number was 51244024758 (CHECKED; a re-run keeps the number and stays red, a new push does not; the test is mended here). Tried on a copy: two clashes, both "keep both" (notify.KINDS: monthly_fault AND repair_waiting, api_audit_wait; the count in test_v12_owner becomes 88).
 - desk/troubles-23dec: not taken, as ordered. Groups 5 to 7: not begun, my task ends here.
 
 ## Protected files changed beyond group 3's list
