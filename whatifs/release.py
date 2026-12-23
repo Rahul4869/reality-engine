@@ -733,6 +733,23 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         _save(sid, platform, now, state=stt, tries=tries, note=f"try {tries}: {scrub(e)[:200]}")
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt
 
+# ------------------------------------------------------------------ two films of ours never go public close together (FOLLOW2 row 1, 23 Dec 2026)
+def _near(sid, now):
+    """Did another film of ours go public less than PUBLIC_GAP_H hours ago, does one within them, or is one being sent right now? A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
+    its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video: its public time or its slot. Only films that are or will be
+    public count, so the wait always ends; a tab that cannot be read holds nothing."""
+    from whatifs import hdgate as HG, ladder as LAD, publish as PUB
+    h = S("PUBLIC_GAP_H", float)
+    if h <= 0: return False
+    try:
+        st = store(); recs = [r for r in records() if r.get("platform") == "youtube" and r.get("id") != sid]
+        if _busy(recs, now): return True
+        up = {r.get("yt_id"): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; up.update({r.get("yt_id"): r["posted"] for r in LAD.rows() if r.get("posted")})
+        up.update({r.get("vid"): r.get("public_at") if r.get("state") in (HG.PUBLIC, HG.CAP) else r.get("uploaded") if r.get("state") == HG.WAITING else "" for r in st.rows(HG.TAB)})
+        ts = [up.get(r["native_id"]) for r in recs if _out(r)] + [e.get("public_at") or e.get("slot_et") for e in st.rows("Episodes") if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
+        return any(t and abs((now - t).total_seconds()) < h * 3600 for t in map(parse_iso, ts))
+    except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
+
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row
 def _release(sid, path, cov, now):
     from whatifs import launch as LA, ladder as LAD
@@ -758,6 +775,8 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (the pipeline is paused)"})
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
+    if not any(map(_out, have.values())) and _near(sid, now):                       # it stays QUEUED, no try is counted: settle asks again at every tick
+        why = f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     try: path, digest = master(row, path)
     except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
         if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)
