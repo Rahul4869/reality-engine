@@ -1,4 +1,4 @@
-"""The film agent: one Claude makes one Short alone with the tools of the film (plan, pictures, clips, a joined draft, mending), and the runner here counts every stop and joins the last saved cut."""
+"""The film agent: one Claude makes one Short alone with the film's tools; the runner counts every stop and joins the last saved cut. See docs/CURRENT/SYSTEM.md."""
 # HOW THE PAST IS KEPT SMALL. The service answers 400 when anything before a replayed thinking block has changed (Opus 5.6 and Sonnet 5.6, on every account), so no earlier turn is ever edited:
 # inside a PAGE the messages only grow, and a new page is a NEW conversation of one user message that the runner writes from its own record (script, state table, orders and the agent's line a take,
 # the last turns in words, the man's crop, the last two pictures). A page ends after FOLD_TURNS turns, when the prompt cache has gone cold anyway, after a saved cut, and at 70% of a stop, when
