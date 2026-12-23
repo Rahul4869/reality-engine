@@ -84,6 +84,8 @@ def _same_error_recently(sig):
         return len(json.loads(out or "[]")) > 0
     except Exception: return False
 
+DONE, LEFT = [("Done", "OK")], "nothing is changed"      # his card's one button and what his silence does (23 Dec 2026)
+
 def main_failed(why, key=""):
     """desk I1: a repair that did not come off, or a repair job that broke itself, is told to him ONCE - one message a failed run (or a `key`) in 7 days.
     The words name the job, the reason and the page a coding assistant can read. Never raises."""
@@ -94,7 +96,7 @@ def main_failed(why, key=""):
         if any(t and (core.now_utc() - t).total_seconds() < 7 * 86400 for t in old): return
         page = f"https://github.com/{repo}/actions/runs/{run}" if repo and run else ""
         NT.mail("repair_waiting", f"Not repaired: {os.environ.get('WF_NAME') or 'a job of the pipeline'}", f"<p>{why[:1].upper() + why[1:]}. Nothing was changed.</p>"
-                + (f"<p>To have it mended, give this page to a coding assistant: <a href='{page}'>{page}</a></p>" if page else ""), dedupe_key=key)
+                + (f"<p>To have it mended, give this page to a coding assistant: <a href='{page}'>{page}</a></p>" if page else ""), buttons=DONE, default=LEFT, dedupe_key=key)
     except Exception as e: print("he was not told:", str(e)[:120])
 
 def main_moved(how, sha):
@@ -207,7 +209,7 @@ def main():
     auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "FALSE")).upper() in ("TRUE", "YES", "1", "ON")
     protected = rel.replace("\\", "/") in PROTECTED
     if auto and not risky and not protected:
-        subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False)
+        if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
     else:
         why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else "AUTO_MERGE_REPAIRS is FALSE")
         print("not auto-merged:", why)
@@ -234,7 +236,7 @@ def _tell_owner(rel, why, url=""):
     try:
         from whatifs import notify as NT
         NT.mail("repair_waiting", "A code repair is waiting for you", f"<p>The Repair Bot fixed <b>{rel}</b> and all tests passed, but it was not merged automatically because {why}.</p>"
-                + (f"<p><a href='{url}'>Open the change</a>, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, Pull requests tab, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>"), dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
+                + (f"<p><a href='{url}'>Open the change</a>, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, Pull requests tab, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>"), buttons=DONE, default=LEFT, dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
     except Exception as e: print("email failed:", str(e)[:120])
 
 if __name__ == "__main__":

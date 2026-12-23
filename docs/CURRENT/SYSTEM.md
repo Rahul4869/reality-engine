@@ -1116,6 +1116,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
+| Google's audit answer | api_audit_wait | card | needs | nothing changes; it is reported in the morning message |
+| A repair needs you | repair_waiting | card | needs | it waits on your list |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
 | Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
 | A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |

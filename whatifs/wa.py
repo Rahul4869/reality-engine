@@ -376,10 +376,10 @@ def send_menu_groups(text="What do you want to see?"):
 
 def send_action(row):
     """notify hook for 'now' messages. Never raises.
-    v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row starts a message (`push("alarm")`); every other row waits for the two lists."""
+    v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row and a hit (notify.TOLD_ONCE) start a message (`push("alarm")`); every other row waits for the two lists."""
     if _on():
         from whatifs import notify as NT
-        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM else ""
+        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE else ""
         except Exception as e: log(f"WhatsApp alarm not sent ({type(e).__name__})", "WARN"); return ""
     if not configured(): return ""
     try:

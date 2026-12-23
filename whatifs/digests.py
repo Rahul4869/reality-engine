@@ -211,15 +211,17 @@ def needs_tick(now=None):
     rows = NT.waiting()
     if not rows: return False
     go, said = _due_again(rows, now, loc.date()) if NT.cards_on() else (True, None)
-    if said is not None and said != str(S("NEEDS_SAID") or ""): set_setting("NEEDS_SAID", said)
-    if not go: return False
-    try: WA.push("needs", now=now)
+    keep = lambda: said is not None and said != str(S("NEEDS_SAID") or "") and set_setting("NEEDS_SAID", said)
+    if not go: keep(); return False
+    went = False                                                                       # 23 Dec 2026: a row counts as said only when the message or the mail went out
+    try: went = bool(WA.push("needs", now=now))
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
     n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
-    try: PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
-                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")
+    try: went = bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
+                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
-    set_setting("NEEDS_SENT", loc.date().isoformat()); return True
+    if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
+    keep(); set_setting("NEEDS_SENT", loc.date().isoformat()); return True
 
 def tick(now=None):
     out = []
