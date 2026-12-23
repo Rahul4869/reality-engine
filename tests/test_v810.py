@@ -308,7 +308,7 @@ def test_gemini_credit_tracking_and_low_balance_email(monkeypatch, setting):
     setting("GEMINI_FUNDED_USD", "0"); assert G.gemini_left_usd() is None                                 # 0 = not tracked (G2: the older tests' Sheet has told an amount, conftest)
     setting("GEMINI_FUNDED_USD", "5"); core.cost("gemini_tts", "google", 1000, 3.0); assert G.gemini_left_usd() == pytest.approx(2.0, abs=0.01)
     sent = []; from whatifs import publish as PUB; monkeypatch.setattr(PUB, "email", lambda s, h, kind="essential": sent.append((s, h)))
-    MG.money_check(); assert any("Gemini" in h for s, h in sent)
+    MG.money_check(); assert any("data-n='Google credit'>$2.00<" in h for s, h in sent)      # TROUBLES 1: the service and what is left (it looked for a word of the untrue line "no new video without Claude")
 
 def test_setup_seeds_cast_and_refreshes_old_cap_notes():
     st = core.store(); st.ensure_tabs(); st.append("Settings", [{"key": "BUDGET_CEILING_INR", "value": "4000", "note": "hard ₹3,500 cap"}])
