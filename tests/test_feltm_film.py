@@ -15,7 +15,7 @@ def film(free, monkeypatch, tmp_path):
     monkeypatch.setattr(FM, "WAIT_S", {"scene": WAIT, "edit": WAIT, "clip": WAIT}); monkeypatch.setattr(FM, "SEEN", {}); made = []; on = free.on
     def with_meter(**cfg): return on(**dict({"meter": 1.0}, **cfg))
     def make(left=4.0): f = FM.Film("SHFILM", str(tmp_path / f"wd{len(made)}"), left); made.append(f); return f
-    monkeypatch.setattr(FM, "store", lambda: pytest.fail("a film's job has no Sheet")); free.on = with_meter; yield free, make
+    monkeypatch.setattr(FM, "store", lambda: 1 / 0); free.on = with_meter; yield free, make      # a film's job may have no Sheet
     for f in made: f.close()
 
 
@@ -150,6 +150,18 @@ def test_the_accounts_meter_is_the_months_stop_where_there_is_no_sheet(film):
     c.on(meter=1.0); c.cfg.pop("meter"); r = make().pictures([_scene("a")]); assert not r["ok"] and "meter" in r["note"] and _starts(c) == []      # it cannot be read: nothing is started
 
 
+def test_with_a_tab_the_months_count_stands_and_every_ask_is_booked(film, monkeypatch):
+    """The maker's job of FILM_AGENT holds rows that were given to it: the month's count so far, and what it books itself is carried to the job that has the Sheet."""
+    c, make = film; monkeypatch.setattr(FM, "store", core.store); c.on(); c.cfg.pop("meter"); f = make(); f.ep = "SHBOOKED"; FM.book("BEFORE", 1.0)
+    a = f.pictures([_scene("a", n=1)]); b = f.pictures([_scene("b", n=1)]); z = f.close(); r = [x for x in _rows() if x["ep"] == "SHBOOKED"]; assert a["ok"] and b["ok"] and len(r) == 3 and len({x["run"] for x in r}) == 3      # the meter cannot be read, the count can
+    assert sum(float(x["usd"]) for x in r) == pytest.approx(f.usd(), abs=1e-3) and [int(x["asked"]) for x in r] == [1, 1, 0] and all(x["state"] == "closed" for x in r)
+    FM.book("OTHER", FM.stop_usd() - FM.used_usd() - 0.01); n = len(_starts(c)); q = make().pictures([_scene("c", n=1)]); assert not q["ok"] and "money" in q["note"] and len(_starts(c)) == n
+
+
+def test_his_switch_shuts_them(film, setting):
+    c, make = film; c.on(); setting("FREE_MOTION_ON", "FALSE"); r = make().pictures([_scene("a", n=1)]); assert not r["ok"] and "switched off" in r["note"] and _starts(c) == []
+
+
 def test_the_makers_job_is_the_seams(film):
     c, _m = film; c.on(); job = type("Job", (), {"wd": str(_m().wd), "left_usd": 4.0, "topic": "ice"})(); f = FM.film(job); assert FM.film(job) is f and f.pictures([_scene("a", n=1)])["ok"]; job.left_usd = 0.0
     assert not FM.film(job).pictures([_scene("b", n=1)])["ok"]; assert f.close()["ok"]
@@ -168,6 +180,7 @@ def test_every_take_lies_on_the_films_shelf_and_another_job_fetches_it(film, tmp
 
 # ------------------------------------------------------------------ the two guards of a clip
 def test_no_clip_without_its_word_check_and_its_look(film, monkeypatch, tmp_path, setting):
+    import whatifs; monkeypatch.setitem(sys.modules, "whatifs.filmtools", None); monkeypatch.delattr(whatifs, "filmtools", raising=False)      # the join (23 Dec 2026): a tree without the agent's tools
     c, make = film; c.on(); f = make(); looks = []; says = {"r": {"ok": False, "shows": True, "clean": False, "why": "a third hand", "show": ""}}
     monkeypatch.setattr(SH, "_picture_eye", lambda img, say, pic, ep, *a: looks.append(img) or says["r"]); setting("SHORT_PICTURE_MEND_ON", "FALSE"); setting("SHORT_STILLS_LOOK_ON", "FALSE")      # the pipeline's switches of the look do not reach it
     r = f.clips([_clip(tmp_path, "0", "he is torn apart, blood and gore everywhere")]); assert not r["ok"] and "words" in r["note"] and looks == []      # the words first: no look is paid for them
@@ -182,7 +195,8 @@ def test_a_film_with_the_agents_tools_asks_their_look(film, monkeypatch, tmp_pat
     """filmtools.seen (part K): the agent's job has no key for the picture eye; its own look keeps its answers beside the film. An answer that is a reason, or a look that breaks, is a no."""
     c, make = film; c.on(); f = make(); asked = []; says = [""]
     def seen(job, r, path): asked.append((job.wd, job.ep)); return says[0] if isinstance(says[0], str) else 1 / 0
-    monkeypatch.setitem(sys.modules, "whatifs.filmtools", type("T", (), {"seen": staticmethod(seen)})); monkeypatch.setattr(SH, "_picture_eye", lambda *a: pytest.fail("not this one"))
+    import whatifs; stub = type("T", (), {"seen": staticmethod(seen)}); monkeypatch.setattr(whatifs, "filmtools", stub, raising=False)
+    monkeypatch.setitem(sys.modules, "whatifs.filmtools", stub); monkeypatch.setattr(SH, "_picture_eye", lambda *a: pytest.fail("not this one"))
     says[0] = "it shows a wound"; r = f.clips([_clip(tmp_path, "0")]); assert not r["ok"] and "a wound" in r["note"] and asked == [(f.wd, f.ep)]
     says[0] = None; r = f.clips([_clip(tmp_path, "0")]); assert not r["ok"] and r["usd"] == 0 and _starts(c) == []; says[0] = ""; assert f.clips([_clip(tmp_path, "0", tries=1)])["ok"]
 
