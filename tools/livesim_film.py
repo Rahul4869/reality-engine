@@ -94,4 +94,4 @@ def install(life, job, clock):
     if life.special.get("film", True):
         from tools import livesim_ready as R
         R.install(life, job, clock, put)
-        if life.special.get("story"): R.story(life, put)
+        if life.special.get("story"): R.story(life, put); LW.MISSED.update(life.special.get("missed", {}))
