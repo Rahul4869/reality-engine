@@ -106,3 +106,18 @@ THE HANDBOOK SAYS NOW:
 WHAT STAYS from ice film 3: one ordeal that gets worse, true facts, "you", silence before the hit, real breath, the end that runs into the start.
 CHECKS the runner makes on the shot list before a machine is asked: at most 8 moves; each names where he is, which way he faces and how deep; at least two thirds say "whole body"; else the hand writes it again.
 MONEY: fewer pictures and fewer pieces to look at; report what it saves. NOT PROVEN: a chain of three clips keeps the man and the place. So the first ask of clips is ONE chain (the fall and the sinking, about 9 s); the hand looks at it before it asks for the rest; if the man changes in it, moves of two clips.
+
+## ADDED 23 Dec, order 13: ORDER 12 WAS TOO STRICT. THIS WINS OVER ITS POINTS 2, 3 AND ITS CHECKS; its points 1, 4, 5, 6, 7 stand
+WHY: order 12 rested on ONE film. Two more were watched as films (stills every 0.5 to 0.75 s, no sound, nothing kept): "What If Time Stopped For 5 Seconds" (T2IXHs8UKd0, 46 s, 16.5 million) and the first 42 s of "What If You Absorbed 1% of the Sun's Power?" (pmpFqIqFAwA). Both change the picture about every 2 s, as our ice film does, and the first shows faces close. So MANY PICTURES IS NOT THE FAULT. What both have and ours had not:
+- HE ACTS AND THE WORLD ANSWERS, in nearly every picture: he lifts his hand in the black and does not see it; pushes the air and it holds; steps and cannot; pushes one raindrop and it stays. In ours he is only suffering.
+- ONE PLACE THAT COMES BACK: the same street, tree and clock at 0, 8, 12 and 41 s, the same clothes. A cut then feels like one film. (The second film changes places; there the same jacket and the growing glow carry it.)
+- ONE SIGN THAT GROWS or holds: the street clock; the glow on him.
+- A CLEAN SCREEN: one small line of words at one height; a big number in two places only.
+- A SMALL FACE: puzzled, looking, straining. No scream in what was seen.
+THE HANDBOOK SAYS NOW, in place of points 2 and 3 of order 12:
+2. SIX TO SIXTEEN PICTURES in 30 s, the hand chooses beat by beat: a LONG MOVE (3 to 6 s) where the body travels (the fall, the sinking, getting out), a SHORT PICTURE (about 2 s) where one fact is shown. None under 1.5 s but the hit. Two neighbours never show the same view with the same act.
+3. EACH PICTURE IS ONE ACT AND ITS ANSWER. The shot list has two columns: HE DOES / THE SAND ANSWERS (pulls one foot up / the other goes deeper; presses his hands down / they go in; leans back and spreads / his legs come up). True facts only. A picture in which he only stands and suffers is cut.
+3a. THE HOME VIEW: the same wide side view, ground cut open, with the one landmark, comes back at least three times, each time with the sand higher on him. The sand line on his body (shin, knee, waist, chest) is the one sign that grows; no clock.
+3b. The whole man in at least half of the film. A close view only where it shows the act (foot, hand, mouth at the surface); a face alone at most twice.
+CHECKS on the shot list before a machine is asked: 6 to 16 pictures; each names act, answer, place, side he faces, depth; the home view at least three times with the depth rising; whole body in at least half; else the hand writes it again.
+MONEY AND RISK: short pictures are what the machines have already done, so the film no longer hangs on the chain of clips. The one chain (the fall and the sinking, about 9 s) is still asked first; if the man changes in it, that beat is told in short pictures from the home view. No stop is moved.
