@@ -21,7 +21,7 @@ FOUND, on main too: owner_brief.learn has no live caller, so "his proven topics"
 ## CHECKS
 Free rehearsal at 07ccb106, its last code: green (exit 0).
 Tests: the new ones are green; the 250 or so neighbour files run now, 77 are through, no new red (test_join_11dec ran out of its 25 minutes and is run again).
-Red before me: test_job2b_tick.py (7 of 10, the same on the base I cut from); g4online has mended it since (1f0644ff).  Also one test each of test_onepr_g.py and test_job3_short_formats.py.
+Red before me: test_job2b_tick.py (7 of 10, the same on the base I cut from); g4online has mended it since (1f0644ff). test_v12_floor.py (1 of 118: two test files of the base ask for what the serial runner does not give); mended there since (842d41cf).  Also one test each of test_onepr_g.py and test_job3_short_formats.py.
 The WHOLE suite was not run on this branch.
 
 ## FOR THE JOINER
