@@ -18,8 +18,9 @@ def parse_iso(s: str) -> dt.datetime | None:
 def env(name: str, default: str = "") -> str: return (os.environ.get(name) or default).strip()
 
 # ---------------- Google sign-in (one long-life code, refreshed automatically) ----------------
-_gtok = {"main": {"v": None, "exp": 0, "scope": ""}, "drive": {"v": None, "exp": 0, "scope": ""}}
+_gtok = {"main": {"v": None, "exp": 0, "scope": ""}, "drive": {"v": None, "exp": 0, "scope": ""}, "yt": {"v": None, "exp": 0, "scope": ""}}
 # v8.9.2: Google refuses drive.file in the same consent as the YouTube permissions, so Drive has its own key (G_REFRESH_DRIVE).
+# 23 Dec 2026: a YouTube channel of its own has its own key (G_REFRESH_YT): it opens YouTube alone, the Sheet and the mail stay with G_REFRESH. Not set = G_REFRESH opens everything, as before.
 # A G_REFRESH made before that rule (it already holds drive.file) keeps working for Drive when G_REFRESH_DRIVE is not set.
 GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube",
                  "https://www.googleapis.com/auth/youtube.upload",
@@ -32,24 +33,26 @@ DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 class GoogleSignInDead(RuntimeError):
     """v12 DRIFT S8 step 23: Google answered `invalid_grant` - the saved sign-in (G_REFRESH) is dead: revoked, or the 7-day life of a project still
     in Testing ran out. A RuntimeError, so every existing handler still works; pre-flight sends the alarm that needs no Google (notify.out_of_band)."""
+    kind = "main"                                    # "yt" = the channel's own key (G_REFRESH_YT): the Sheet and the mail still work
 
 def google_access(kind: str = "main") -> str:
     t = _gtok[kind]
     if t["v"] and time.time() < t["exp"] - 120: return t["v"]
-    rt = (env("G_REFRESH_DRIVE") or env("G_REFRESH")) if kind == "drive" else env("G_REFRESH")
+    rt = (env("G_REFRESH_DRIVE") or env("G_REFRESH")) if kind == "drive" else env("G_REFRESH_YT") if kind == "yt" else env("G_REFRESH")
     data = {"client_id": env("G_CLIENT_ID"), f"client_{SC}": env("G_CLIENT_KEY"),
             f"refresh_{TK}": rt, "grant_type": f"refresh_{TK}"}
     r = requests.post(f"https://oauth2.googleapis.com/{TK}", data=data, timeout=30)
     if r.status_code != 200:
-        msg = f"Google {'Drive ' if kind == 'drive' else ''}sign-in failed ({r.status_code}): {r.text[:300]}"
+        msg = f"Google {'Drive ' if kind == 'drive' else 'YouTube ' if kind == 'yt' else ''}sign-in failed ({r.status_code}): {r.text[:300]}"
         try: err = (r.json() or {}).get("error", "")
         except (ValueError, AttributeError): err = ""
-        if str(err).lower() == "invalid_grant": raise GoogleSignInDead(msg)      # v12 DRIFT S8 step 23: the saved sign-in is dead, not Google busy
+        if str(err).lower() == "invalid_grant": dead = GoogleSignInDead(msg); dead.kind = kind; raise dead      # v12 DRIFT S8 step 23: the saved sign-in is dead, not Google busy
         raise RuntimeError(msg)
     j = r.json(); t["v"] = j[f"access_{TK}"]; t["exp"] = time.time() + int(j.get("expires_in", 3600)); t["scope"] = j.get("scope", "")
     if j.get(f"refresh_{TK}_expires_in"): t["rt_exp"] = time.time() + int(j[f"refresh_{TK}_expires_in"])      # v12 DRIFT S8 step 23: only a time-limited sign-in (a project in Testing) carries it
     return t["v"]
-def gheaders() -> dict: return {"Authorization": "Bearer " + google_access()}
+def gheaders() -> dict: return {"Authorization": "Bearer " + (google_access("yt") if env("G_REFRESH_YT") else google_access())}      # YouTube; the Sheet and the mail: gmain_headers when the channel has its own key
+def gmain_headers() -> dict: return {"Authorization": "Bearer " + google_access()}
 def gdrive_headers() -> dict: return {"Authorization": "Bearer " + google_access("drive")}
 
 # ---------------- storage ----------------
@@ -323,7 +326,7 @@ class SheetStore:
                 if len(live) >= SHEET_PER_MIN: time.sleep(60 - (now - live[0]))      # pacing: wait ONCE until the oldest is 60 s old, never a loop on the clock - above 60 a minute Google answers 429
                 sent.append(time.monotonic())      # a retry is one more request: every attempt is paced and counted
                 _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
-                r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
+                r = requests.request(method, url, headers=gmain_headers() if env("G_REFRESH_YT") else gheaders(), timeout=60, **kw)
                 if r.status_code == 429:
                     _SHEET_CALLS["quota"] += 1
                     if quota_s >= SHEET_QUOTA_WAIT_S:      # still refused after two refilled minutes: a real quota failure, counted apart (firstrun group 3)
@@ -867,6 +870,7 @@ DEFAULTS = {
  "CLIFF_PAID_WORDS": ("2", "v12 V4b step 3b (check cliffhanger, PAID): Part 2 opens on Part 1's question - at least this many of the cliff's word stems (all of them when it has fewer) return in the voice units that start inside the first CLIFF_PAID_S seconds; the writers' one fix (PART 2 FIX) asks for the same number in the first three sentences [with SALVO_ON]"),
  "CLIFF_PAID_S": ("30", "v12 V4b step 3b (check cliffhanger, PAID): the seconds of Part 2's real voice timeline in which Part 1's question must return [with SALVO_ON]"),
  "UPLOAD_CHECK_AT": ("", "auto - when the upload check last ran"),
+ "YT_CHANNEL_MARK": ("", "auto - a fingerprint of the YouTube channel Setup was run with (never its id): a film is sent only while our key still opens that channel. Moving to another channel on purpose: empty this cell, then run Setup once. Empty = not checked"),
  "UPLOAD_LOCK_ALERT_AT": ("", "auto - last urgent lock email (at most one a day)"),
  "PICK_DEADLINE_BEFORE_SLOT_H": ("2", "v9.3.1: a title/thumbnail pick is applied until this many hours before release (was 6 h after the variants were made, which refused same-day picks)"),
  "TASTE_TITLES": ("", "auto - your last title picks over the machine's A (a taste signal for the Packager)"),
@@ -2140,7 +2144,7 @@ def set_setting(key, value):
 # ---------------- logging ----------------
 _logbuf, _lock = [], threading.Lock()
 JOB = {"name": "job", "episode": ""}
-_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
+_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
                 "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "OWNER_EMAIL", "GH_MERGE_TOKEN", "GH_TOKEN", "WA_RELAY_KEY",
                 "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "AA_API_KEY", "CC_OAUTH_TOKEN", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")      # AF-L7b (M6): every key the workflows hold
 def scrub(text):
