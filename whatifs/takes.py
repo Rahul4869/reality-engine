@@ -475,7 +475,12 @@ def gate(pl, gf):
 def few(path, pick):
     """([(number, frame)] for the numbers pick(how many, frames a second) names, how many, frames a second) of a clip, one frame held at a time beside them: a whole film is more than a machine holds."""
     import cv2
-    cap = cv2.VideoCapture(str(path)); fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0); n = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1)); ns = [min(n - 1, max(0, int(x))) for x in pick(n, fps)]; got, i, f = {}, 0, None
+    cap = cv2.VideoCapture(str(path)); fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    if n < 1:      # its header does not say: counted
+        n = 0
+        while cap.grab(): n += 1
+        cap.release(); cap = cv2.VideoCapture(str(path))
+    n = max(1, n); ns = [min(n - 1, max(0, int(x))) for x in pick(n, fps)]; got, i, f = {}, 0, None
     while i <= max(ns, default=0):
         ok, g = cap.read()
         if not ok: break

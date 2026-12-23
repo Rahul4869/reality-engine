@@ -4,7 +4,7 @@ BOTH ROADS RUN OFFLINE END TO END with stand-in makers (CHECKED): the ordeal thr
 THE WORST FIRST
 1. PLAN GUARD IS RED, and with it the Checks: model names are typed in filmagent.py:9,11 and its two test files. Not my files. DUET/FILMAGENT_GUARD.diff mends it: in a scratch tree the guard was green, their 57 tests and the join passed. `git apply DUET/FILMAGENT_GUARD.diff` before a merge; the proof run does not need it.
 2. AN AGENT FILM CANNOT PASS EVERY GATE ON ITS OWN. "slop" reads a long video only; the captions', bed's and voice's checks need a voice; the film judge needs its calibration. Each says "cannot judge" by name, and that is no pass. The door files the film privately with every reason; nothing is published.
-3. The ice film he called good used USD 4.30 of machines; the stop is 4.00: gate "costguard" says no by name. Not softened.
+3. ROOM FOR ONE FILM THIS MONTH: M read USD 18.87 on the account's meter (23 Dec, 08:40 IST); our stop is 25, the machines' pass takes up to 0.95, a film up to 4.00. The ice film he called good used 4.30: over 4.00 the gate "costguard" says no by name. Not softened.
 4. FALL-BACK, items 1 and 2 of FELT_MACHINE_2 (four kinds, three base pictures): NOT BUILT. They replace the nine kinds my order's DONE names; the agent's tools came first. The nine-kind form stands, unproven.
 5. An ordeal made by the fixed form is held by "take_look" (made, kept, never handed on) until takepick.LOOK_PROVEN is true.
 6. No daily job asks for an agent film: only the hand-started mode does.

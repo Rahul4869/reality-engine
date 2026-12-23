@@ -1,6 +1,6 @@
 """FILM_AGENT (23 Dec 2026), PART K: the tools the film-making agent works with (whatifs/filmtools.py) - the frozen seam, the work folder nobody leaves, the machines' orders (words checked and every picture
 looked at before a clip, one film's machines kept up between its asks), what code draws and never a model, the joined draft. No key, no network, no money: the machines are stand-ins here, tests/test_filmtools_real.py runs them through."""
-import json, os, types
+import json, os, subprocess, types
 import cv2, numpy as np, pytest, soundfile as sf
 from whatifs import core, filmtools as T, freemotion as FM, models as M
 
@@ -145,6 +145,14 @@ def test_the_whole_film_is_looked_at_without_holding_all_its_frames(job, monkeyp
     all_ = lambda *a: pytest.fail("every frame was held"); monkeypatch.setattr(T, "read", all_); monkeypatch.setattr(TK, "_read", all_); held = []; from whatifs import takepick as TP; monkeypatch.setattr(TP, "_face", lambda f: held.append(f.shape))
     r = do(job, "look", file="a.mp4", frames=3, **{"from": 0.5}); s = do(job, "sheet", files=["a.mp4", "a.mp4"]); m = do(job, "measure", file="a.mp4"); assert r["ok"] and s["ok"] and m["ok"] and len(held) >= 12 and m["note"].split(";")[0] == want[2]["note"].split(";")[0] and "2.0 s, 48 frames, 24 a second, 180 x 320" in m["note"], (r, s, m)
     for a, x in zip(first, (r, s)): assert np.abs(cv2.imread(os.path.join(job.wd, x["files"][0])).astype(int) - a).mean() < 0.5          # the same picture as before
+
+
+def test_a_clip_whose_header_does_not_say_how_long_it_is_is_counted(job):
+    """A stream written without its length would else be read as one single frame, and nobody told."""
+    from whatifs import takes as TK
+    p = os.path.join(job.wd, "s.webm")
+    with open(p, "wb") as f: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(job.wd, "a.mp4"), "-an", "-c:v", "libvpx", "-f", "webm", "pipe:1"], stdout=f, check=True)
+    got, n, fps = TK.few(p, lambda n, f: [0, n // 2, n - 1]); assert (n, fps, [x for x, _g in got]) == (48, 24.0, [0, 24, 47]) and np.abs(got[0][1].astype(int) - got[2][1]).mean() > 1
 
 
 CHECKED = {k: {"evidence": f"{k} looked at", "verdict": "pass"} for k in ("first_sight", "body", "foreign", "direction", "paint", "man")}
