@@ -13,7 +13,7 @@ FAMS = [f"F{i:02d}_x" for i in range(1, 13)]
 
 @pytest.fixture(autouse=True)
 def _ship(setting, monkeypatch):
-    for k in ("TOPIC_ROAD_ON", "TOPIC_HELDOUT_MIN"): setting(k, core.DEFAULTS[k][0])
+    setting("TOPIC_ROAD_ON", core.DEFAULTS["TOPIC_ROAD_ON"][0])
     monkeypatch.setattr(core, "now_utc", lambda: NOW); monkeypatch.setattr(SH, "launch_slate", lambda path=None: [])
 
 
@@ -86,20 +86,21 @@ def test_a_slate_topic_without_a_near_hit_is_replaced_and_not_burnt(monkeypatch)
     _slate(monkeypatch, {}); assert SH._slate_topic("D", road=False)["slate_id"] == "1-thundercloud"                                     # the trial of a pause is no launch
 
 
-def test_the_held_out_pairs_are_a_row_of_their_own_and_the_first_proof_keeps_its_version(monkeypatch):
-    v = TPG.version(); from whatifs import governor as G; monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
-    monkeypatch.setattr(ROAD, "titles", lambda ids: {i: ("Stand-in Hit " if any(i == h for h, _f in ROAD.HELD_OUT) else "Stand-in Flop ") + i for i in ids})
-    row = TPG.calibrate(); held = TPG._rows(ROAD.HELD); assert row["status"] == "pass" and TPG._ev(row)["version"] == v == TPG.version() and len(held) == 1 and TPG._ev(held[0])["pairs"] == "10 of 10"
-    assert ROAD.holds() and len(ROAD.HELD_OUT) == 10 and not {i for p in ROAD.HELD_OUT for i in p} & {i for p in TPG.PAIRS for i in p}
-    core.store().append("Feature_Ledger", [dict(held[0], status="fail")]); assert TPG.ready()[0] and not ROAD.holds()                    # 6 of 10: its word is advice, the near-hit rule stands
+def test_one_exam_and_its_pass_puts_the_judge_in_force(monkeypatch):
+    v = TPG.version(); from whatifs import governor as G; monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); assert not ROAD.holds()
+    row = TPG.calibrate(); assert row["status"] == "pass" and TPG._ev(row)["version"] == v == TPG.version() and ROAD.holds()
+    assert [r["feature"] for r in core.store().rows("Feature_Ledger") if r["stage"] == TPG.STAGE] == [TPG.CALIBRATED]                     # one row: no second exam behind it
 
 
 def test_its_first_proof_starts_once(monkeypatch, setting):
-    from whatifs import publicdoor as PD, governor as G
+    from whatifs import publicdoor as PD, governor as G, filmjudge as FJ
     n = []; monkeypatch.setattr(TPG, "calibrate", lambda *a, **k: n.append(1) or core.store().append("Feature_Ledger", [{"ts": core.iso(NOW), "episode_id": TPG.CALIB_ID, "stage": TPG.STAGE, "feature": TPG.CALIBRATED, "status": "fail", "evidence": "{}"}]))
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (False, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); ROAD.first_proof(); assert not n      # the film judge comes first
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (True, "")); setting("PAUSED", "TRUE"); ROAD.first_proof(); assert not n
     setting("PAUSED", "FALSE"); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (False, "no room")); ROAD.first_proof(); assert not n
+    monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(FJ, "run_bound", lambda: TPG.EXAM_MOST_INR - 1)
+    ROAD.first_proof(); assert not n                                                                                                       # the month's room is under the exam's most: it waits, and no row is written
+    monkeypatch.setattr(FJ, "run_bound", lambda: 600.0)
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); ROAD.first_proof(); ROAD.first_proof(); assert n == [1]                                            # a row, whatever it says: never again by itself
 
 

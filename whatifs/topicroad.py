@@ -1,11 +1,11 @@
 """The road of a Short's topic: 30 found, 8 kept by free code, the proven judge or a live hit of others decides, and no family twice in five. See docs/CURRENT/SYSTEM.md."""
 # List 2, rows 4 and 5 (23 Dec 2026, ruling 3: reach is the idea). shorts2.pick_topic asks `sift` for a bench topic and `slate_ok` for a row of the launch slate. The judge is the topic
-# gate as it was proven (whatifs/topicgate.py, version() untouched); it holds a topic only when its own 15 pairs AND the ten held-out pairs below passed (`holds`). Until then it is not
+# gate as it was proven (whatifs/topicgate.py, version() untouched); it holds a topic only when its one exam of 40 pairs passed (`holds`; topicgate.PAIRS, 23 Dec 2026). Until then it is not
 # paid and a topic is made only beside a NEAR live hit. Never asked of: a winner's follow-up, a topic he sent, a refused film's second telling, the trial Short. Cell TOPIC_ROAD_ON.
 from __future__ import annotations
 import datetime as dt, json, os, re, time
 
-from whatifs.core import FAKE, S, cost_mark, iso, log, now_utc, parse_iso, safe_rows, scrub, store
+from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, safe_rows, scrub
 
 FOUND, ASKED = 30, 8                 # topics looked at a Short, and how many of them the judge reads
 FIRST = 5                            # the first Shorts after his Resume: their hit has over BIG views
@@ -16,12 +16,7 @@ STOP = set("what would happen happened happens your yours you're if if's this th
 # The launch slate: the hit the desk named beside each row (BRIEFS/LAUNCH_SLATE_22DEC.md section 2: public ids) and its family.
 SLATE = {"1-thundercloud": {"near": "2FGshBIdFjs", "family": "F06_nature"}, "2-space-leak": {"near": "rPViU0TCdZI", "family": "F09_space"}, "3-ten-times-taller": {"near": "2d6Ciu3INeA", "family": "F03_scale"},
          "4-elevator": {"near": "5OHrckRlwOY", "family": "F05_tech"}, "5-corn-silo": {"near": "9_WNQtFkz3U", "family": "F07_places"}}
-# THE HELD-OUT PAIRS: ten (high, low) films of one channel, posted within days of each other (the study of 23 Dec 2026). No pair of topicgate.PAIRS is among them. Titles are read at run time, never kept.
-HELD_OUT = (("9AXOjHwur_w", "eNvwXCSCi3k"), ("O8W5uq0RzPg", "tBKPY0ja5w4"), ("4TXBRQ-3oZw", "i1Ndrv4PjLA"), ("IrsHFsVhL8o", "sef1XT9uDO8"), ("MCgVP8OKo5c", "R86MuZAmdM8"),
-            ("BoHBOOExqds", "Gi4El225vKE"), ("XlN1Ms4T6NU", "p_Sw0ZGn_rw"), ("gyOZv_ckZQU", "QQCgvUtiIvc"), ("ob4_mDwWkM0", "ZAgoY0dzP2U"), ("ZQnJl6rQs50", "FbJsxhgeDyU"))
-HELD = "heldout"                     # its row on Feature_Ledger, beside topicgate.CALIBRATED
-HELD_CLOCK_S = 5 * 60
-LEARN_JOB_MIN, PROOF_MIN = 60, 18    # the learning job's hour (learn.yml), and what the first proof needs of it: its own clock, the held-out pairs', and a last call each
+LEARN_JOB_MIN, PROOF_MIN = 60, 18    # the learning job's hour (learn.yml), and what the first proof needs of it: its own clock, the last calls and the two readings of the titles
 
 
 def on(): return S("TOPIC_ROAD_ON", bool)
@@ -92,12 +87,9 @@ def _families(now):
 
 # ---- THE ROAD ------------------------------------------------------------------------------------------------------------------------------------------
 def holds():
-    """May the topic judge pass and refuse topics? Its own proof is good for the version in use, and so are the held-out pairs (cell TOPIC_HELDOUT_MIN; 0 = not asked)."""
+    """May the topic judge pass and refuse topics? Its exam is passed, for the version in use."""
     from whatifs import topicgate as TPG
-    if not TPG.ready()[0]: return False
-    if S("TOPIC_HELDOUT_MIN", int) <= 0: return True
-    rs = [r for r in TPG._rows(HELD) if TPG._ev(r).get("version") == TPG.version()]
-    return bool(rs) and rs[-1].get("status") == "pass"
+    return TPG.ready()[0]
 
 
 def sieve0(rows, now=None):
@@ -188,33 +180,6 @@ def touch_line(now=None):
 
 
 # ---- THE PROOF -----------------------------------------------------------------------------------------------------------------------------------------
-def titles(ids):
-    from whatifs import topicgate as TPG
-    return {i: f"Stand-in {'Hit' if any(i == h for h, _f in HELD_OUT) else 'Flop'} {n}" for n, i in enumerate(ids)} if FAKE else TPG.titles(ids)
-
-
-def heldout(room):
-    """The ten held-out pairs, titles only, by the judge as it is, straight after its own proof passed: a row of its own, pass from TOPIC_HELDOUT_MIN pairs on (a tie against). It spends at most
-    `room` rupees, what the proof left of its one bound. Returns (the row, what it cost)."""
-    from whatifs import topicgate as TPG
-    need, spent, t0, tot, why = S("TOPIC_HELDOUT_MIN", int), 0.0, time.time(), {}, ""; worst = TPG.EST_INR / TPG.RUNS
-    try:
-        T = titles([i for p in HELD_OUT for i in p])
-        with cost_mark(TPG.COST_MARK):
-            for i in [i for p in HELD_OUT for i in p if str(T.get(p[0]) or "").strip() and str(T.get(p[1]) or "").strip()]:
-                got = []
-                for run in range(TPG.RUNS):
-                    if spent + worst > room: why = why or "the money of the proof ran out"; break
-                    if time.time() - t0 > HELD_CLOCK_S: why = why or "its clock ran out"; break
-                    got.append(TPG._score(TPG.card(T[i], "", ""), run, None)); c = TPG._spent_inr(); spent += c; worst = max(worst, c)
-                if len(got) == TPG.RUNS and all(g is not None for g in got): tot[i] = sum(g[0] for g in got)
-    except Exception as e: why = f"it broke: {scrub(str(e))[:120]}"
-    n = sum(1 for h, f in HELD_OUT if h in tot and f in tot and tot[h] > tot[f]); why = why or ("" if n >= need else f"the higher film scored above the lower in {n} of {len(HELD_OUT)} pairs, under {need}")
-    row = {"ts": iso(), "episode_id": TPG.CALIB_ID, "stage": TPG.STAGE, "feature": HELD, "status": "fail" if why else "pass", "promise": "",
-           "evidence": json.dumps({"version": TPG.version(), "pairs": f"{n} of {len(HELD_OUT)}", "need": need, "rupees": round(spent, 2), "why": why, "run": os.environ.get("GITHUB_RUN_ID", "")}, sort_keys=True)}
-    store().append("Feature_Ledger", [row]); return row, spent
-
-
 def first_proof():
     """The daily learning job: the topic judge that was NEVER proven is proven once, when the film judge is ready and the month's growth room can pay (its own money door is asked again inside).
     A row, whatever it says, and this never starts it again. Never raises."""
@@ -224,7 +189,7 @@ def first_proof():
         if not on() or paused() or TPG._rows(TPG.CALIBRATED) or not PD.judge_ready(SH.FMT.SLATE_FORMS[0])[0]: return None
         t0 = float(os.environ.get("WI_JOB_T0") or 0)
         if t0 and LEARN_JOB_MIN - (time.time() - t0) / 60 < PROOF_MIN: log("topic gate: its first proof waits for a day whose learning job has room for it"); return None      # row 19 (23 Dec 2026): it ran the job over its hour in the test life
-        most = FJ.run_bound()
-        if most <= 0 or not G.extras_allowed(most, kind="extra")[0]: return None
+        most = TPG.EXAM_MOST_INR
+        if FJ.run_bound() < most or not G.extras_allowed(most, kind="extra")[0]: return None
         log(f"topic gate: its first proof starts (at most Rs {most:.0f})"); return TPG.calibrate()
     except Exception as e: log(f"topic gate: its first proof was not started: {scrub(str(e))[:160]}", "WARN"); return None
