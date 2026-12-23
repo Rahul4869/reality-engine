@@ -28,6 +28,18 @@ def test_each_line_goes_out_in_its_tone_and_the_tag_is_never_a_word_of_the_film(
     assert [u["text"] for u in v["timeline"]["units"]] == [l["say"] for i, l in enumerate(lines) if i not in v["left_out"]] and not any("[" in w["w"] for u in v["timeline"]["units"] for w in u["words"])
     assert {a["voice"] for a in seller} == {EL._voice_id(x) for x in SV.voices(st).values() if x in (EL.short_voice(), *(SV.voices(st)[l["who"]] for l in lines))}
 
+def test_all_that_one_speaker_says_goes_out_in_one_request(seller, tmp_path, setting):
+    """One breath through the whole film: a voice asked again after every other speaker begins again each time. The price is the same, it is paid by the letter."""
+    st = first(); lines = ST.spoken(st); who = list(dict.fromkeys(l["who"] for l in lines)); runs = sum(a["who"] != b["who"] for a, b in zip(lines, lines[1:])) + 1; assert runs > len(who) > 1
+    v = SV.speak(st, "SHV8", str(tmp_path)); assert len(seller) == len(who) == v["timeline"]["tts_stats"]["requests"]
+    for w in who:
+        mine = [l["say"] for l in lines if l["who"] == w]; text = next(a["text"] for a in seller if mine[0] in a["text"]); at = [text.index(x) for x in mine]; assert at == sorted(at), w
+    assert [u["text"] for u in v["timeline"]["units"]] == [l["say"] for i, l in enumerate(lines) if i not in v["left_out"]]      # each line back in its own place
+    seller.clear(); setting("ELEVEN_CHUNK_CHARS", "500"); SV.speak(st, "SHV9", str(tmp_path)); assert max(len(a["text"]) for a in seller) <= 500 and len(seller) >= len(who)      # a request keeps its most letters
+
+def test_a_long_narration_goes_out_as_before():
+    us = [V.Unit("One.", speaker="NARRATOR"), V.Unit("Two.", speaker="MIRA"), V.Unit("Three.", speaker="NARRATOR")]; assert EL.chunks(us, 4500) == [[0], [1], [2]]
+
 def test_every_tone_has_its_mark_and_each_mark_is_one_word():
     assert set(ST.TONES) - set(SV.MARKS) == {"close"} and set(SV.MARKS) <= set(ST.TONES) and all(re.fullmatch(r"\[[a-z]+\]", m) for m in SV.MARKS.values())
     assert EL.tags(V.Unit("Run.", direction="whispering")) == ["[whispers]"]                                     # any other Short's line: as before

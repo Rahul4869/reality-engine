@@ -78,7 +78,7 @@ def speak(st, ep, wd):
     us = _units(st); units = [u for u, _s in us]; kind = (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4"
     with EL.forcing("eleven", kind):
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
-        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.prime(units)
+        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e

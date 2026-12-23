@@ -273,6 +273,12 @@ def chunks(units, limit):
             else: runs.append([i])
     return runs
 
+def by_speaker(units, limit):
+    """All that one speaker says in one request (<= limit characters), whoever speaks between: a story's voice goes through the film in one breath. [[indexes]]."""
+    who = {}
+    for i, u in enumerate(units): who.setdefault(str(u.speaker).upper(), []).append(i)
+    return [[ids[j] for j in g] for ids in who.values() for g in chunks([units[i] for i in ids], limit)]
+
 # ---------------------------------------------------------------- the reply: audio and the service's own timings
 def _norm(w): return re.sub(r"[^a-z0-9']", "", str(w).lower())
 
@@ -641,7 +647,7 @@ class ElevenBackend:
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
-        self._lock = threading.Lock(); self.purse = None; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
+        self._lock = threading.Lock(); self.purse = None; self.whole = False; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
     def _one(self, g, units):
         """One request for the lines `g` (one speaker), its audio cut into lines at the service's own word timings. The TV join (REVIEW1 line 27, the
@@ -681,7 +687,7 @@ class ElevenBackend:
         """Every paid request of the narration. The TV join: the money door ONCE (the narration's purse: one read of the month's money, fal's door
         once), the requests bounded (Purse.cap: the planned requests, one more a line, the tries of one), and the first failed request stops the queue - the
         requests not yet sent are never sent, and the narration waits for no more than the requests already in flight (Duet job 11 T-2)."""
-        self.units = units; groups = chunks(units, min(TEXT_MAX, max(500, S("ELEVEN_CHUNK_CHARS", int))))
+        self.units = units; groups = (by_speaker if self.whole else chunks)(units, min(TEXT_MAX, max(500, S("ELEVEN_CHUNK_CHARS", int))))
         self.stats["chunks"] = len(groups)
         usd = sum(len(say(units[i])) + 1 for g in groups for i in g) / 1000.0 * usd_1k(self.mid)
         self.purse = Purse(short=self.short); self.purse.cap = len(groups) + len(units) + max(1, S("ELEVEN_MAX_RETRIES", int)); self.stats["request_cap"] = self.purse.cap
