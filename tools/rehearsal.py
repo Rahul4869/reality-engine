@@ -261,6 +261,7 @@ def run(ep_id=None):
         set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here each waits SHORT_EYE_WAIT_H for his eye (PART O O3) and goes out by his Good
         set_setting("HD_GATE_ON", "TRUE")                                           # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the rehearsal walks it - its Shorts go up private and out through the gate
         t12 = now_utc() - dt.timedelta(days=7)
+        ah12 = str(S("LOCALIZE_AFTER_HIT_ON") or "FALSE"); set_setting("LOCALIZE_AFTER_HIT_ON", "FALSE")      # 23 Dec 2026: no Short is translated before the channel's first hit; both lanes are walked here as they run after it (the wait itself: tests/test_shortlearn_23dec.py)
         ho12 = str(S("SHORT_LOCALIZE_HOLDOUT") or "0")      # v12 F314 (RULING_U3I C4): a Short's first release pass runs inside SH12.run (shorts2.py 710), so the lane is set for each run - "1" holds out EVERY id (SH), "0" none (SHB): both branches are walked in every run, whatever minute it starts
         set_setting("SHORT_LOCALIZE_HOLDOUT", "1"); rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:])
         said12 = eye_good(st, rs12.get("id") if rs12.get("ok") else "", when=t12)      # PART O O3 (the desk's ruling at the tools join): handed to his eye, nothing out; his Good through the answer route
@@ -292,7 +293,7 @@ def run(ep_id=None):
         held12 = any(r.get("yt_id") == sp12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations"))
         assert (tr12[0] == REL12.OFF and tr12[1].startswith("held out")) == held12 == HR12.held_out(rs12["id"]), ("the held-out lane and the Short's receipt disagree", tr12)
         assert held12 and not any(r.get("yt_id") == spb12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations")) and trb12[0] == REL12.KEPT, ("SH was not held out, or SHB was not translated", tr12, trb12)
-        set_setting("SHORT_LOCALIZE_HOLDOUT", ho12)
+        set_setting("SHORT_LOCALIZE_HOLDOUT", ho12); set_setting("LOCALIZE_AFTER_HIT_ON", ah12)
         lag12 = max(0, int(S("LANGUAGE_WATCH_LAG_DAYS") or 0))      # CODEREVIEW_U3I 3 (coordinator's note): the cell is read by name - its default 3 once T-F314d is applied, 0 before it
         HR12.watch_tick(now_utc() + dt.timedelta(days=1 + lag12))   # SH (made 7 days ago) is then 8 + lag days old and ripe; the offline YouTube answers US 60, IN 20, BR 5
         HR12.watch_tick(now_utc() + dt.timedelta(days=2 + lag12))   # a day later SHB (made 48 hours after SH) is 7 + lag days old and ripe too: both arms are read
