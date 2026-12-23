@@ -44,7 +44,7 @@ def _seed(seed):
 def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
-    w, h = FAKE_SIZE; sd = seed if seed is not None else text
+    w, h = FAKE_SIZE[::-1] if kind == "pic_google_wide" else FAKE_SIZE; sd = seed if seed is not None else text
     if SK.KINDS[kind]["ext"] == "png":
         MD.fake_image(path, w, h, sd, text, fine=True); MD._fake_apart(path, w, h, sd, text, True); return path
     if SK.KINDS[kind]["ext"] != "mp4": raise ValueError(f"{kind} has no offline stand-in: a form-D Short's voice is spoken by the voice job")

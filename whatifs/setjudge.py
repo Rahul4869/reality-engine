@@ -5,7 +5,7 @@ from __future__ import annotations
 # verdict() here and is itself not changed; the word "long" stays out of publicdoor.JUDGED_KINDS, so the ordinary long video, the monthly compilation and Case Files stay shut (tests/test_set_judge.py
 # asks each road). WHAT IT IS: it stops broken films. It says nothing about whether a film will be watched, and every text of it that he can read says so (SAYS).
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
-from whatifs.core import S, log, scrub, store, cost_mark
+from whatifs.core import S, log, now_utc, parse_iso, scrub, set_setting, store, cost_mark
 
 KIND = "setfilm"
 FEATURE, EP = "set_judge_proof", "JUDGE-setfilm"      # the proof's row on tab Feature_Ledger (stage public_door): a name of its own, so the Shorts' door never reads it
@@ -27,7 +27,8 @@ ROWS = {      # what each look is asked, one word each, and only about the secon
 PROVEN_ON = ("words_match", "ends_whole")              # the rows a planted copy touches: only these are asked in the proof
 LATE_S, CUT_S = 20.0, 25.0                             # the plants: every picture this much late | the film stops in the middle of what is said, about this long before its end
 BASE_S, BASE_FILMS = 150.0, 4                          # the proof's film: finished Shorts one after another, until it is at least this long, so many at the most
-PROOF_MOST_INR = 80.0                                  # the proof's hard stop, held before every look: six looks and three third looks at their usual price, and the dearest one more look
+PROOF_TRIES, PROOF_REST_H = 2, 24.0                      # a proof that could not look is tried so many times a version, once a day
+PROOF_MOST_INR = 80.0                                  # the hard stop of all tries of one version together, held before every look: six looks and three third looks at their usual price, and the dearest one more look
 COPY_MIB = 14.0                                        # the copy a look gets, picture and sound: under what goes inline in one request (models.INLINE_MAX less the third that base64 adds)
 COPY = (640, 8)                                        # its longer side and its frames a second (Google reads one frame a second)
 
@@ -182,6 +183,8 @@ def looks_inr(seconds):
     from whatifs import filmjudge as FJ
     return (FJ.LIVE_LOOKS + FJ.LIVE_THIRD) * FJ._worst_inr(seconds)
 
+def not_proven(): return "not proven: " + ", ".join(k for k in ROWS if k not in PROVEN_ON)      # what stands on the row of every film of a set
+
 def verdict(film_id, path=None):
     """(status, evidence) of ONE made film of a set: "pass", "fail" or "void" (no verdict: it stays private and is looked at again, at most filmjudge.LIVE_TRIES times). Never raises."""
     from whatifs import filmjudge as FJ, governor as G, publicdoor as PD, release as REL
@@ -195,7 +198,7 @@ def verdict(film_id, path=None):
     except Exception as e: return void(f"its master could not be had: {e}")
     try: bad, m = code_half(p, record(row))
     except Exception as e: return void(f"its master could not be measured: {type(e).__name__}: {e}", digest=digest)
-    ev = {"digest": digest, "version": v, "measures": m}
+    ev = {"digest": digest, "version": v, "not_proven": [k for k in ROWS if k not in PROVEN_ON], "measures": m}
     if bad: log(f"set judge: {fid} fails: {'; '.join(bad)}", "WARN", fid); return "fail", dict(ev, why="; ".join(bad)[:240] + f" ({SAYS})")
     tries = len(PD._rows(fid, FJ.TRIED))
     if tries >= FJ.LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
@@ -278,15 +281,21 @@ def proof_inr(seconds=BASE_S + 20):
 def prove(set_id=""):
     """THE PROOF, a command of its own (python -m whatifs.setjudge prove [set]): finished Shorts shown as a look is shown a long film (pieces, a grey second between two), and two planted copies of it: every
     picture 20 s late, and a last piece that stops in the middle of what is said. Each copy is asked the row its fault touches, the clean one both; two looks each and a third where they differ. Both plants caught
-    and the clean one clean = the pass row of this version. It stops before a look that could take it past PROOF_MOST_INR. A version that failed is not asked again.
+    and the clean one clean = the pass row of this version. It stops before a look that could take all tries of this version past PROOF_MOST_INR. A version that failed, or was tried PROOF_TRIES times, is not asked again.
     WHAT IT PROVES: that these looks see pictures that do not belong to the words and a film that has no end. It proves nothing about the other rows (written on its row), and nothing about hits."""
     from whatifs import filmjudge as FJ, governor as G, notify as NT, publicdoor as PD, release as REL
-    v = version(); spent, dearest, n = 0.0, 0.0, 0
+    v = version(); spent, dearest, n, stopped = 0.0, 0.0, 0, False; had, over, tried = _tried(v)
     def row(status, why):
-        PD._put(EP, FEATURE, status, {"version": v, "why": why[:300], "rupees": round(spent, 2), "looks": n, "set": str(set_id), "proven_rows": list(PROVEN_ON), "not_proven_rows": [k for k in ROWS if k not in PROVEN_ON]})
-        log(f"set judge: the proof of the looks: {status} - {why}", "INFO" if status == "pass" else "WARN"); return PD._rows(EP, FEATURE)[-1]
+        PD._put(EP, FEATURE, status, {"version": v, "why": why[:300], "rupees": round(spent, 2), "looks": n, "money_stop": stopped, "set": str(set_id), "proven_rows": list(PROVEN_ON), "not_proven_rows": [k for k in ROWS if k not in PROVEN_ON]}); set_setting("SET_PROOF_BEGUN", "")
+        log(f"set judge: the proof of the looks: {status} - {why}", "INFO" if status == "pass" else "WARN")
+        if status == "fail" or (status == "void" and _tried(v)[1]):      # not passed, and not asked again: one line a version
+            try: NT.send("judge_void", f"The long films of the sets wait: the check that looks at them {'did not pass its own test' if status == 'fail' else 'could not be tried out'} ({SAYS}). None is made or paid for meanwhile, the Shorts go on. Nothing to do.", dedupe_key=f"{PD.VOID_KEY}|{KIND}|{v}")
+            except Exception as x: log(f"the line that the sets' long films wait was not sent: {scrub(x)[:120]}", "WARN")
+        return PD._rows(EP, FEATURE)[-1]
     old = [r for r in _proofs() if str(PD._ev(r).get("version") or "") == v]
-    if old: return old[-1]
+    if old or over: return (old or tried)[-1]
+    lost = S("SET_PROOF_BEGUN").split("|")
+    if lost[0] == v: spent, n = float(lost[1]), int(lost[2]); return row("void", "an earlier run was cut off: what it had asked for is counted, nothing was asked now")
     work = tempfile.mkdtemp(prefix="set_proof_"); files, sec = [], 0.0; at = lambda name: os.path.join(work, name)
     try:
         for r in _base(set_id):
@@ -295,18 +304,18 @@ def prove(set_id=""):
             except Exception as e: log(f"set judge: a Short's master was not read for the proof ({scrub(e)[:100]}): the next one is taken", "WARN")
         if sec < BASE_S: return row("void", f"fewer than {BASE_S:.0f} s of finished Shorts could be read ({sec:.0f} s): nothing was asked")
         usual, most = proof_inr(sec); print(f"the proof of the looks: about Rs {usual:.0f} (6 looks), it stops at Rs {most:.0f}")
-        ok, why = G.extras_allowed(most, kind="extra")
+        ok, why = G.extras_allowed(most - had, kind="extra")
         if not ok: log(f"set judge: the money door said no: {why}", "WARN", public="set judge: the money door said no (the reason is in the run log)"); return row("void", "the money door said no: nothing was asked")
         whole = lambda fs: [(f, 0.0, FJ._duration(f)) for f in fs]
         copies = {"late": copy_of(whole([plant(f, "late", at(f"l{i}.mp4")) for i, f in enumerate(files)]), at("late.mp4")), "cut": copy_of(whole(files[:-1] + [plant(files[-1], "cut", at("c.mp4"))]), at("cut.mp4")), "clean": copy_of(whole(files), at("clean.mp4"))}
         class Stop(Exception): pass
         def ask(path):
-            nonlocal spent, dearest, n
+            nonlocal spent, dearest, n, stopped
             s = FJ._duration(path)
             for again in (0, 1):      # one more try of a look that was lost on the way
-                if spent + max(FJ._worst_inr(s), dearest) > most: raise Stop(f"money: one more look could pass Rs {most:.0f} (Rs {spent:.2f} spent, {n} looks)")      # THE MONEY STOP
+                if had + spent + max(FJ._worst_inr(s), dearest) > most: stopped = True; raise Stop(f"money: one more look could pass Rs {most:.0f} (Rs {had + spent:.2f} spent, {n} looks in this try)")      # THE MONEY STOP
                 if again: FJ._wait(FJ.RETRY_WAIT_S)
-                a = look(path, PROVEN_ON); c = FJ._spent_inr()
+                set_setting("SET_PROOF_BEGUN", f"{v}|{spent + max(FJ._worst_inr(s), dearest):.2f}|{n + 1}"); a = look(path, PROVEN_ON); c = FJ._spent_inr()      # on the Sheet before it is asked: a job that dies hides no money
                 if a is None and FJ._VOID["why"] == "lost": c = max(c, FJ._worst_inr(s))
                 spent += c; dearest = max(dearest, c); n += 1
                 if a is not None or FJ._VOID["why"] not in ("transport", "lost"): break
@@ -320,16 +329,29 @@ def prove(set_id=""):
                     word, rows = settle(ls, touched)
                     if word == ("pass" if k == "clean" else "fail"): continue
                     if word == "hold": raise Stop(f"{want}: its looks did not settle {', '.join(rows)}")
-                    out = row("fail", f"{want}: " + (", ".join(f"{x} is a no" for x in rows) if k == "clean" else "not caught"))
-                    try: NT.send("judge_void", f"The long films of the sets wait: the check that looks at them missed a planted fault ({SAYS}). None is made or paid for meanwhile, the Shorts go on. Nothing to do.", dedupe_key=f"{PD.VOID_KEY}|{KIND}")
-                    except Exception as x: log(f"the line that the sets' long films wait was not sent: {scrub(x)[:120]}", "WARN")
-                    return out
+                    return row("fail", f"{want}: " + (", ".join(f"{x} is a no" for x in rows) if k == "clean" else "not caught"))
         except Stop as e: return row("void", str(e))
-        try: NT.close_key(f"{PD.VOID_KEY}|{KIND}", "the looks are proven")
+        try: NT.close_key(f"{PD.VOID_KEY}|{KIND}|", "the looks are proven", prefix=True)
         except Exception: pass
         return row("pass", f"both planted copies caught, the clean one clean ({n} looks): {SAYS}")
     except Exception as e: return row("void", f"the proof broke: {type(e).__name__}: {scrub(str(e))[:200]}")
     finally: shutil.rmtree(work, ignore_errors=True)
+
+def _tried(v):
+    """What this version's proofs that could not look cost: (rupees spent, over, their rows). A try is one that asked or spent something; over = PROOF_TRIES of them, or the money stop was reached."""
+    from whatifs import publicdoor as PD
+    rs = [r for r in PD._rows(EP, FEATURE) if str(r.get("status") or "").lower() == "void" and str(PD._ev(r).get("version") or "") == v]; ev = [PD._ev(r) for r in rs]; paid = [float(e.get("rupees") or 0) for e in ev]
+    return sum(paid), any(e.get("money_stop") for e in ev) or sum(1 for e, p in zip(ev, paid) if p > 0 or e.get("looks")) >= PROOF_TRIES, rs
+
+def proof_due(set_id, now=None):
+    """Does the road of the sets (setfilm.due) start the proof by itself now? Switched on and not paused, this version neither proven, failed nor tried out, no try today, BASE_S of finished Shorts of the set, and the money door
+    has room for what is left of its hard stop."""
+    from whatifs import governor as G, manage as MG, publicdoor as PD
+    v = version()
+    if not on() or MG.paused() or any(str(PD._ev(r).get("version") or "") == v for r in _proofs()): return False
+    had, over, rows = _tried(v); last = max((parse_iso(r.get("ts")) for r in rows if parse_iso(r.get("ts"))), default=None)
+    if over or (last and ((now or now_utc()) - last).total_seconds() < PROOF_REST_H * 3600): return False
+    return sum(float(r.get("sec") or 0) for r in finished(set_id)[:BASE_FILMS]) >= BASE_S and G.extras_allowed(PROOF_MOST_INR - had, kind="extra")[0]
 
 if __name__ == "__main__":      # python -m whatifs.setjudge price | prove [the set's id]
     from whatifs.core import flush_costs, flush_log

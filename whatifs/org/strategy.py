@@ -209,7 +209,7 @@ def judge(now=None, st=None):
     risk_row(now, st); return n
 
 # ------------------------------------------------------------------ THE RISK LINE (rule SPLIT reads it)
-LONG_SPECIALS = ("compilation", "casefiles")      # FX-D (CR_MG_D 5): the Specials kinds that are long videos (the month's compilation, the Case Files countdown) - never a short upload
+LONG_SPECIALS = ("compilation", "casefiles", "setfilm")      # FX-D (CR_MG_D 5): the Specials kinds that are long videos (the month's compilation, the Case Files countdown) - never a short upload
 
 def uploads(now=None, days=28, st=None):
     """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = every Specials row with a yt_id made in it, but a long one (LONG_SPECIALS)."""

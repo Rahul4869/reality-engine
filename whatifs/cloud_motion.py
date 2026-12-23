@@ -13,7 +13,7 @@ USD_RUN_MOST = 1.50                         # one run's most, whatever is asked 
 BOOT, TAIL = 60, 15                         # seconds counted for the start and the end nobody sees
 # ---- the time, MEASURED 22 Dec 2026 (BRIEFS/FREE_MOTION_RESULT.md): 212 s a start with BOOT in it, then machine seconds for each second of clip
 LOAD_S = 152
-GEN = {(480, 832): 1.88, (720, 1280): 4.09}
+GEN = {(480, 832): 1.88, (720, 1280): 4.09, (1280, 720): 5.11}      # the wide one is NOT MEASURED: as many points as the upright one, counted a quarter dearer so that no sum is too low
 FPS = 24
 # ---- THE TAKES OF A FELT SHORT (FELTM, 23 Dec 2026): several tries a shot in one start. MEASURED 23 Dec 2026 over 9 starts of the film made by hand: the model is in after 39 to 86 s, the
 # first clip of a start takes 17 s more than the ones after it, 97 frames at 720 x 1280 take 15.5 s

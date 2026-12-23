@@ -61,7 +61,7 @@ def start(now=None):
         n, last = _asked(fid); gap = max(min(24, 2 ** max(0, n - 1)), TRY_GAP_H if DOOR._rows(fid, FJ.TRIED) else 0)
         if not last or now - last >= dt.timedelta(hours=gap): due.append(fid)
     if not due: return False
-    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH"):
+    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH", "SET_LAST_DISPATCH"):
         t = parse_iso(S(cell))
         if t and now - t < dt.timedelta(minutes=JUST_SENT_MIN): return False
     runs = (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []
