@@ -7,7 +7,7 @@ import requests
 from whatifs import samplekinds as SK, tts_gemini as TG
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KIND_NAMES = {"pic_google", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
+KIND_NAMES = {"pic_google", "pic_second", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
               "clip_omni_720_3s", "voice_el_v4", "voice_el_turbo", "voice_google", "music_1min"}
 FIELDS = {"bound", "provider", "model", "max_refs", "start", "voice", "ext"}
 FAL_KEY, GEM_KEY = "falkeyTESTONLY123", "gemkeyTESTONLY456"
@@ -88,7 +88,7 @@ def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"
 
 FAL_REPLY = {"png": {"images": [{"url": "https://v3.fal.media/files/a.png"}]}, "mp4": {"video": {"url": "https://v3.fal.media/files/a.mp4"}},
              "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"word": "TEST", "start": 0.0, "end": 0.4}]}}
-ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
+ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_second": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
         "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)),
         "voice_el_v4": dict(voice="Brian"), "voice_el_turbo": dict(voice="Brian"), "voice_google": dict(voice="Kore"), "music_1min": {}}
 
@@ -116,7 +116,7 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
         assert v["start"] is k.startswith("clip_") and v["voice"] is k.startswith("voice_"), k
     assert SK.KINDS["clip_h3max_768_3s"]["max_refs"] == 2                       # R14 (1): H3 Max at most 2 references
     assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
-        "pic_google": 0.06, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
+        "pic_google": 0.06, "pic_second": 0.04, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
         "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6}
 
 
@@ -131,6 +131,8 @@ def test_every_kind_has_one_call_and_one_bound():
 # ------------------------------------------------------------------ the request body of each kind (size and seconds fixed by main)
 WANT = {
     "pic_plain": {"prompt": "TEST WORDS", "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True, "num_inference_steps": 4},
+    "pic_second": {"prompt": "TEST WORDS", "image_urls": [_uri(REF1), _uri(REF2)], "image_size": {"width": 1440, "height": 2560}, "num_images": 1, "max_images": 1,
+                   "enable_safety_checker": True, "seed": SK.SEED},
     "clip_heygen_768_5s": {"prompt": "TEST WORDS", "image_url": _uri(START), "duration": 5, "resolution": "768p", "seed": SK.SEED},
     "clip_h3max_768_3s": {"prompt": "TEST WORDS", "image_url": _uri(START), "reference_image_urls": [_uri(REF1), _uri(REF2)], "duration": 3.0,
                           "resolution": "768P", "aspect_ratio": "9:16", "prompt_expansion_mode": "disabled", "seed": SK.SEED},
@@ -179,7 +181,7 @@ def test_the_heygen_body_is_the_pipelines_own_row_and_a_seed():
     assert {k: v for k, v in WANT["clip_heygen_768_5s"].items() if k != "seed"} == clips.args(row, _uri(START), "TEST WORDS", 5)      # clips.py:93-101
 
 
-SEEDED = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "voice_el_v4", "voice_el_turbo")
+SEEDED = ("pic_second", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "voice_el_v4", "voice_el_turbo")
 
 
 @pytest.mark.parametrize("kind", sorted(KIND_NAMES))
@@ -229,7 +231,7 @@ def test_refs_past_a_kinds_max_are_refused(case, monkeypatch):
                 "no_start_on_a_clip": ("clip_omni_720_3s", {}), "voice_on_a_picture": ("pic_plain", dict(voice="Brian")), "no_voice": ("voice_el_v4", {}),
                 "bad_voice": ("voice_google", dict(voice="Kore; rm -rf")), "voice_text_501": ("voice_el_v4", dict(voice="Brian", text="A" * 501)),
                 "text_901": ("pic_plain", dict(text="A" * 901)), "empty_text": ("pic_plain", dict(text="")), "unknown_kind": ("clip_kling_4k", {}),
-                "ref_not_a_pair": ("pic_google", dict(refs=(b"raw",))), "no_key": ("pic_plain", {}),
+                "ref_not_a_pair": ("pic_google", dict(refs=(b"raw",))), "second_without_a_sheet": ("pic_second", {}), "no_key": ("pic_plain", {}),
                 "bad_seed": ("clip_heygen_768_5s", dict(start=START, seed="7")), "seed_too_big": ("voice_el_v4", dict(voice="Brian", seed=2 ** 32))}[case]
     if case == "no_key": monkeypatch.delenv("FAL_KEY")
     text = kw.pop("text", "TEST WORDS"); fk = Fake()
@@ -245,7 +247,7 @@ def test_the_settle_rule_of_each_kind():
         elif SK.KINDS[kind]["provider"] == "fal": fk = _fal_ok(reply, MP4)
         else: fk = _gem_ok(reply)
         out = SK.call(kind, text, http=fk, **ARGS[kind]); assert out["state"] == "paid", out; return out["usd"]
-    assert paid("pic_plain") == 0.003 and paid("clip_heygen_768_5s") == 0.175 and paid("music_1min") == 0.6
+    assert paid("pic_second") == 0.04 and paid("pic_plain") == 0.003 and paid("clip_heygen_768_5s") == 0.175 and paid("music_1min") == 0.6
     assert paid("voice_el_v4", text="A" * 250) == pytest.approx(0.02) and paid("voice_el_turbo", text="A" * 500) == pytest.approx(0.02)
     for k in ("clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s", "voice_google", "pic_google", "clip_h3max_768_3s"):
         assert paid(k) == SK.KINDS[k]["bound"], k                                                    # nothing in the reply says the cost: the bound
