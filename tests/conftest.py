@@ -108,6 +108,7 @@ def _test_file():
 def _public_door_legacy(monkeypatch):
     from whatifs import publicdoor as DOOR
     monkeypatch.setattr(DOOR, "LEGACY", _test_file() in LEGACY_DOOR_FILES)
+    monkeypatch.setattr(DOOR, "OLD_FORMS", True)      # FELTK 6: the older tests make Shorts of the older forms after his yes; the lock that asks the form has its own tests (tests/test_feltk_lock.py)
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):

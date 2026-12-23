@@ -28,6 +28,8 @@ def own_sheet() -> None:
     makes the whole story; the owner's own Sheet keeps its share."""
     from whatifs.core import set_setting
     from whatifs import manage as MG
+    from whatifs import publicdoor as PD
+    PD.OLD_FORMS = True      # FELTK 6: the demo's Short is of an older form
     MG.setup(); set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
 
 def run(out: str) -> dict:

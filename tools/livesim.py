@@ -434,6 +434,7 @@ def load(root, workdir):
         if p.endswith(".py") and not p.endswith("__init__.py") and p != "cli.py":
             try: importlib.import_module("whatifs." + p[:-3].replace("/", "."))
             except ImportError as e: print(f"not loaded: {p} ({e})")
+    from whatifs import publicdoor as PD_F; PD_F.OLD_FORMS = True      # FELTK 6: the test life makes Shorts of the older forms (his lock asks the form)
     from whatifs.org import registry as REG, palace as PAL; from whatifs import truth as TR      # three scans of the code's own text are the same in every job: read once here, kept
     def once(mod, name):
         real, kept = getattr(mod, name), {}
@@ -462,6 +463,7 @@ def seed_sheet(money):
     """Runs as a job of its own before the life: what stands on his Sheet at the Resume that the code's defaults do not give (the desk's papers of 22 Dec 2026), and the proof rows the paid
     proving runs of that day wrote. His own taps go through the pipeline's own answers."""
     from whatifs import core as C, publicdoor as D, filmjudge as FJ, stillsproof as SP, push as PU, allin as AI, notify as NT
+    C.set_setting("SCENE_FELT_OK", "TRUE")      # his own act (item 1081): in the test life he felt a scene, or it would make no Short
     C.set_setting("OPERATOR_EMAIL", "owner@example.invalid"); C.set_setting("PREVIEW_ALLOWED_ROLES", "gem_pro"); __import__("whatifs.models").models.discover_models(); C.set_setting("IG_USER_ID", "2"); C.set_setting("FB_PAGE_ID", "1"); C.set_setting("WA_LAST_INBOUND_AT", C.iso())
     for k in ("FAL_FUNDED_USD", "ANTHROPIC_FUNDED_USD"): C.set_setting(k, "")      # his balances are not known here: "not told" (governor.fund_told); an empty balance is a trouble of life d
     C.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): Google's balance is told and enough - no Short starts without it (publicdoor.google_short); never told is a trouble of its own (ALONE)

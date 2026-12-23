@@ -444,6 +444,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             from whatifs import shorts2 as SH
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import publicdoor as PD_F; PD_F.OLD_FORMS = True      # FELTK 6: the sweep walks the older forms
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
             MG.setup()
@@ -539,6 +540,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
         else:                                                                      # the recipe of the end-to-end test in tests/test_v12_org.py
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import publicdoor as PD_F; PD_F.OLD_FORMS = True      # FELTK 6: the sweep walks the older forms
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
             V.KokoroBackend = lambda blend: ToneVoice()

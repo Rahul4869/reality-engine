@@ -229,9 +229,9 @@ def _cover():
 JUDGE_FORM = "D"                                     # STAGE 1 D11: the form stage 1 makes - the film judge's check writes THE ROW of this form (episode_id JUDGE-<form>)
 
 def _felt_line():
-    """No Short is paid before he felt a scene: the door's own line on the Videos card as long as it is so, "" once his cell SCENE_FELT_OK is TRUE."""
+    """No Short is paid before he felt a scene: the door's own line on the Videos card as long as it is so, "" once his cell SCENE_FELT_OK is TRUE and the kind of film he felt is made."""
     from whatifs import publicdoor as PD
-    return PD.FELT_LINE if PD.felt_lock() else ""
+    return PD.felt_line()
 
 def _sheet_line():
     """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);

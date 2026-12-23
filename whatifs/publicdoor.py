@@ -12,6 +12,7 @@ SAMPLE = "SMP"                           # a sample film (samples.SAMPLE_EP): ne
 REFUSALS = ("HELD_BY_OWNER", "KILLED")   # HIS refusals (and a Short whose status starts "HELD (his word"): refused for ever, a pass included
 HIS_WORD = "HELD (his word"
 NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
+OLD_FORMS = False                         # tests/conftest.py and the offline tools (rehearsal, sweep, demo, livesim) set it: they make Shorts of the older forms too once he said he felt a scene. Nothing in whatifs/ sets it
 LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
 ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
          "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel"}
@@ -350,6 +351,8 @@ TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the to
 FELT_KEY = "feltscene"                     # his rule (item 1081): no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
 FELT_LINE = ("No Short is made or paid for yet: first a joined ten-second scene must make you feel it. When one does, set the cell SCENE_FELT_OK to TRUE on your Sheet. "
              "Shorts already made are still checked and published.")
+FORM_LINE = ("No Short is made or paid for yet: you felt a scene, and from now on only films of that kind are made. That kind is not switched on yet. Nothing for you to do. "
+             "Shorts already made are still checked and published.")      # FELTK (23 Dec 2026): his yes never pays for a film of an older kind
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
 
 
@@ -430,9 +433,14 @@ def skipped(why):
 
 
 FELT_WHY = "no Short is started until"      # how his lock's sentence begins
-def felt_lock():
-    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
-    return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+def felt_lock(form=None, sc=None):
+    """Why no Short may be paid for now, in one plain sentence, or "": his cell SCENE_FELT_OK (he felt the scene; FALSE as it ships, set by him alone) AND the Short is of the form he felt (felt.is_the_form; the desk,
+    23 Dec: his yes never pays for the old films). form None = the one that would be made; sc = a script that waits, which says itself what it is."""
+    if not S("SCENE_FELT_OK", bool): return f"{FELT_WHY} a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+    from whatifs import felt as F
+    if OLD_FORMS or F.is_the_form(form or "D", sc): return ""
+    return f"{FELT_WHY} it is a film of the kind he felt ({'form ' + str(form) if form not in (None, 'D') else 'what form D makes now'} is an older kind; the cells FELT_FORM_ON and FELT_LONG_ON say which is made)"
+def felt_line(): return "" if not felt_lock() else FORM_LINE if S("SCENE_FELT_OK", bool) else FELT_LINE
 
 
 def may_start(kind, now=None, form=None):
@@ -445,14 +453,14 @@ def may_start(kind, now=None, form=None):
     HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     if kind == "short":
-        why_f = felt_lock()
+        why_f = felt_lock(form); key_f = FELT_KEY + ("|form" if S("SCENE_FELT_OK", bool) else "")
         if why_f:
             log(f"short: not started - {why_f}", "WARN")
             try:
-                if not any(r.get("dedupe_key") == FELT_KEY for r in store().rows("Owner_Actions")): NT.send("scene_wait", FELT_LINE, dedupe_key=FELT_KEY)
+                if not any(r.get("dedupe_key") == key_f for r in store().rows("Owner_Actions")): NT.send("scene_wait", felt_line() or FORM_LINE, dedupe_key=key_f)
             except Exception as x: log(f"the line that Shorts wait for a scene he feels was not sent: {scrub(x)[:120]}", "WARN")
             return False, why_f
-        try: NT.close_key(FELT_KEY, "you felt a scene")
+        try: NT.close_key(FELT_KEY, "you felt a scene"); NT.close_key(FELT_KEY + "|form", "the kind of film you felt is made now")
         except Exception: pass
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:

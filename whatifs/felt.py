@@ -57,6 +57,9 @@ def on(fmt="D"):
 def ordeal(sc=None):
     """The felt form as ONE ORDEAL (FELTK, 23 Dec 2026: whatifs/ordeal.py)? A script says so itself; before there is one (sc None): what the writer is asked for now, unless FELT_LONG_ON asks for the older film."""
     return isinstance(sc.get("ordeal"), dict) if isinstance(sc, dict) else on() and not S("FELT_LONG_ON", bool)
+def is_the_form(fmt, sc=None):
+    """Is this the kind of film he felt: form D as ONE ORDEAL? What is asked for now, or what a script says it is. His lock (publicdoor.felt_lock) opens for no other: the fifty-second film was only "better"."""
+    return on(fmt) and ordeal(sc)
 def _ord():
     from whatifs import ordeal as ORD
     return ORD

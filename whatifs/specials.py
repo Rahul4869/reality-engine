@@ -348,7 +348,7 @@ def run(kind="special", force=False, publish=True):
     try:
         if not S("SPECIALS_ON", bool) and not force: return {"ok": False, "why": "SPECIALS_ON is FALSE"}
         from whatifs import publicdoor as DOOR
-        if DOOR.felt_lock(): return {"ok": False, "why": DOOR.felt_lock()}                      # a special reel is a paid Short too: none before he felt a scene
+        if DOOR.felt_lock("a special reel"): return {"ok": False, "why": DOOR.felt_lock("a special reel")}                      # a special reel is a paid Short too: none before he felt a scene
         from whatifs import shortslab as SL
         if kind != "cast_intro" and not SL.allowed_today(): return {"ok": False, "why": "the 14-Shorts-a-week ceiling is reached"}
         occasion, topical = None, ""

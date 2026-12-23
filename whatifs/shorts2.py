@@ -59,7 +59,16 @@ def voice_waiting(now=None, slate=False):
         if FACTS_AGAIN in str(r.get("status")): return True              # LESSONS 2: it waits for a look at a source, not for a voice - the next tick
         t = parse_iso(r.get("ts")); return not t or (now - t).total_seconds() >= 3600 * VOICE_WAIT_H[min(_voice_tries(r), len(VOICE_WAIT_H)) - 1]
     w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and (str(r.get("slate") or "").strip() if slate else due_(r))]
-    return min(w, key=lambda r: str(r.get("ts") or "")) if w else None
+    return next((r for r in sorted(w, key=lambda r: str(r.get("ts") or "")) if not _old_form(r)), None)
+
+def _old_form(r):
+    """FELTK 6 (23 Dec 2026): a waiting Short written in an older form than the one he felt is set aside with its reason (publicdoor.felt_lock: his yes pays for no old film) - it never stands before the others at every tick."""
+    from whatifs import publicdoor as DOOR
+    if not S("SCENE_FELT_OK", bool): return False                       # nothing is started at all: it keeps its place
+    try: d = json.loads(r.get("draft") or "{}")
+    except ValueError: d = {}
+    if DOOR.felt_lock() or not DOOR.felt_lock(str(r.get("format") or d.get("fmt") or ""), d.get("sc") or {}): return False
+    _put(dict(r, status="FAILED (set aside: written in an older form than the one he felt)")); log(f"Short {r.get('id')}: its script waits in an older form - set aside, nothing paid", "WARN", str(r.get("id"))); return True
 
 def _resumed(row):
     """THIRD PR T9 (TV-b): (brk, ep, hist, fmt, topic, choice) of a waiting Short, as its first run had them - its order, format, topic and hook."""
@@ -2733,6 +2742,7 @@ def _judged_form(fmt):
     has a share) - before, the pick stayed on that form at every tick and no Short was made at all. Whatever named it: a share, SHORT_FORMAT_FORCE or
     a winner's form. No judged form = the form as it came: the door (publicdoor.may_start) then stops the run and tells him, as before."""
     from whatifs import publicdoor as DOOR
+    if DOOR.felt_lock(fmt) and not DOOR.felt_lock("D"): return "D"      # FELTK 6: his yes is for the form he felt - no share makes another
     ok, why = DOOR.judge_ready(fmt)
     if ok: return fmt
     to = next((f for f in ("D", *FMT.short_shares()) if f != fmt and DOOR.judge_ready(f)[0]), None)
