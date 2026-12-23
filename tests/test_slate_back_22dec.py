@@ -240,7 +240,7 @@ def PU_stop():
     PU.stop("the walk again", JAN)
 
 def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(world, slate):
-    _noes(world, 1); case(world, HIT_JAN - dt.timedelta(hours=4), 14, HIT_JAN)
+    _noes(world, 1); case(world, HIT_JAN - dt.timedelta(hours=4), 26, HIT_JAN)      # to the month's end: at 12 a month the rest is spread after the hit
     got = [(r.get("slate") or "", bool(r.get("follow_of") or SH._followup(r))) for r in rows() if r["id"] != "SHOLD"]
     first = [i for i, (_s, f) in enumerate(got) if f]; assert got[0] == ("row1", False) and first[0] == 1 and not any(s for s, _f in got[first[0]:first[-1] + 1]), got
     assert [s for s, f in got if not f][1:5] == ["row1", "row2", "row3", "row4"] and not alarms(), got
@@ -250,7 +250,7 @@ def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(wor
 def test_in_a_hit_month_every_passed_film_goes_out_and_one_over_the_plan_does_not(world, extra):
     """The month's planned Shorts and the hit's seven, both kinds: `extra` the winner's part paid, the rest told by planned Shorts. What may be made may also go out."""
     from whatifs import push as PU
-    PU.start(JAN); world.now = now = JAN + dt.timedelta(days=30, hours=9); n = MU.month_count("2027-01", now); assert n >= 20
+    PU.start(JAN); world.now = now = JAN + dt.timedelta(days=30, hours=9); n = MU.month_count("2027-01", now); assert n == 12      # item 1115
     def film(sid, k, **more):
         """One film: made, passed by the judge, asked at the door, then seen public on YouTube."""
         t = core.iso(JAN + dt.timedelta(hours=20 * k + 1)); core.store().append("Specials", [dict({"ts": t, "id": sid, "kind": "short", "format": "D", "status": "POSTED", "made": t, "premise": sid}, **more)])
