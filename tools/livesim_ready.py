@@ -22,7 +22,12 @@ def install(life, job, clock, put):
     def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
         with open(standing(life.kit, total), "rb") as f: data = f.read()
         ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}").encode()
+        if getattr(life, "special", {}).get("story"):           # a story is measured by ear as well (storyrun.heard): its own mix stands under the ready picture
+            t = out + ".own.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", standing(life.kit, total), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", t], check=True)
+            with open(t, "rb") as f: data = f.read()
+            os.remove(t)
         with open(out, "wb") as f: f.write(data + struct.pack(">I", 8 + len(note)) + b"free" + note)
+        return out
     def record(path):
         with open(path, "rb") as f: f.seek(max(0, os.path.getsize(path) - 2000)); m = re.search(rb"LIVESIM:([\w-]+):([\d.]+):([\d.,]*)\|", f.read())
         return (float(m.group(2)), [float(x) for x in m.group(3).split(b",") if x and float(x) > 0.05]) if m else None
@@ -44,3 +49,9 @@ def install(life, job, clock, put):
     put(SH._frame_at, lambda clip, t, out: open(out, "wb").write(life.kit.picture(hashlib.md5(f"{clip}{t}".encode()).hexdigest())) and None); put(SH._loop_diff, lambda path: 0.009); put(SH.regrade, lambda made, shots: {})
     put(ST.small_copy, lambda path, out, seconds=None: shutil.copyfile(path, out))
     CON.FEATURES = [(a, b, (lambda ctx: (CON.PASS, "the ready film of the life (not measured)")) if b == "short_file" and a in PASSED else c, *d) for a, b, c, *d in CON.FEATURES]
+
+def story(life, put):
+    """What the story road needs beside it: a shot that code moves (storypics.moved) is a small clip. Its voices, pictures, clips and looks are all asked and paid at the pipeline's own doors; its sound is made and measured for real."""
+    from whatifs import storypics as SP
+    def moved(img, out, secs, k, fps=30): shutil.copyfile(life.kit.small_clip(), out); return out
+    put(SP.moved, moved)
