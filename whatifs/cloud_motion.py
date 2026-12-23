@@ -1,7 +1,7 @@
 """FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. See docs/CURRENT/SYSTEM.md."""
 import time
 T0 = time.time()                    # on the machine: the moment our code starts there
-import base64, io, json, os, signal, sys, threading
+import base64, io, json, os, re, signal, sys, threading
 if __package__: modal = None        # inside the pipeline: only this file's sums are read, the client is never asked for (it lives in a folder of its own, whatifs/freemotion.py `_py`)
 else: import modal
 
@@ -98,11 +98,43 @@ def _mp4(v):
 
 
 def watch(p, rate, t0=T0, boot=BOOT):
-    """The machine ends itself at its money (`allow`) or its time (`until`), whatever it is doing. (Both machines' watch: cloud_pictures.py's too.)"""
+    """The machine ends itself at its money (`allow`) or its time (`until`), whatever it is doing; and one that stays up for a film's next order (p["wait"] seconds) when nobody asked for that long, whoever
+    is gone. One watch for its whole life: each order gives it new figures. (Both machines' watch: cloud_pictures.py's too.)"""
+    LIFE.update(allow=p["allow"], until=p["until"], wait=p.get("wait") or 0, free=0.0)
+    if LIFE["on"]: return
+    LIFE["on"] = True
     def look():
-        while (time.time() - t0 + boot) * rate < p["allow"] and time.time() < p["until"]: time.sleep(0.25)
+        while (time.time() - t0 + boot) * rate < LIFE["allow"] and time.time() < LIFE["until"] and not (LIFE["wait"] and LIFE["free"] and time.time() > LIFE["free"] + LIFE["wait"] + SPARE): time.sleep(0.25)
         os._exit(9)
     threading.Thread(target=look, daemon=True).start()
+
+
+# ---- a machine that serves several orders of ONE film (FILM_AGENT_BUILD, 23 Dec 2026): what it holds in its memory stays there between them
+SPARE = 5                                   # seconds after the wait at which a machine ends itself, should nobody have closed it
+ME, HELD, LIFE = os.urandom(6).hex(), {}, {"on": False, "allow": 0.0, "until": 0.0, "wait": 0, "free": 0.0}
+SHELF = os.environ.get("FREE_MOTION_SHELF") or "/t"      # where the volume of the takes hangs on the machine
+
+def stay(orders):
+    """One order on a machine that may get another: when it is over, or broke, or nobody listens any more, the wait begins."""
+    try: yield from orders
+    finally: LIFE["free"] = time.time()
+
+def shelve(p, j, x, ext):
+    """A take laid on the shelf of this film as well (p["shelf"], a folder of the volume): one that cannot be written loses nothing, it goes home all the same."""
+    if not p.get("shelf") or not x.get(ext): return
+    try:
+        d = os.path.join(SHELF, *p["shelf"].split("/")); os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, f"{p['name']}_{_plain(j['key'])}_s{x['take'] + 1}{'_' + x['fault'] if x['fault'] else ''}.{ext}"), "wb") as f: f.write(x[ext])
+        p["laid"] = p.get("laid", 0) + 1
+    except OSError: pass
+
+def laid(p):
+    """The shelf made fast before the machine says that it is done: how many takes lie there."""
+    if not p.get("laid"): return {}
+    try: T.commit(); return {"laid": p["laid"]}
+    except Exception: return {}
+
+def _plain(x): return re.sub(r"[^A-Za-z0-9-]+", "-", str(x))[:40] or "x"
 
 
 def film(p):
@@ -148,9 +180,11 @@ def takes(p):
     from concurrent.futures import ThreadPoolExecutor
     from PIL import Image
     fits = lambda s: (time.time() - T0 + START_S + s) * RATE <= p["allow"] and time.time() + s <= p["until"]
-    yield {"hello": round(time.time() - T0, 1)}
-    if not fits(TAKES_LOAD_S - time.time() + T0): yield {"end": "stop"}; return
-    watch(p, RATE, T0, START_S); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
+    yield {"hello": round(time.time() - T0, 1), "me": ME}; watch(p, RATE, T0, START_S)
+    if "clip" not in HELD:
+        if not fits(TAKES_LOAD_S - time.time() + T0): yield {"end": "stop"}; return
+        HELD["clip"] = _load(); yield {"loaded": round(time.time() - T0, 1)}
+    pipe = HELD["clip"]
     pic = {k: Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB") for k, b in p["files"].items()}
     jobs, made, line, d, hand = p["jobs"], {j["i"]: [] for j in p["jobs"]}, [], tempfile.mkdtemp(), ThreadPoolExecutor(3); on = {j["after"] for j in jobs}; left, broke, end = p["remakes"], 0, ""
     stands = lambda i: [x for x in made[i] if x["said"].result()["ok"]]                                        # waits until the takes of this shot are sifted
@@ -163,7 +197,8 @@ def takes(p):
         x = {"i": j["i"], "take": k, "seed": int(j["seed"]) + k, "from": go["take"] if go else None, "s": round(time.time() - t, 1), "err": err, "end": v[-GOES_ON:]}
         x["said"] = hand.submit(_sift, v, first, j, p["drop"], os.path.join(d, f"{j['i']}_{k}.mp4")); made[j["i"]].append(x); line.append(x)
     def home(wait=False):
-        while line and (wait or line[0]["said"].done()): x = line.pop(0); yield {k: x[k] for k in ("i", "take", "seed", "from", "s", "err")} | x["said"].result()
+        while line and (wait or line[0]["said"].done()):
+            x = line.pop(0); x = {k: x[k] for k in ("i", "take", "seed", "from", "s", "err")} | x["said"].result(); shelve(p, next(j for j in jobs if j["i"] == x["i"]), x, "mp4"); yield x
     for n, j in enumerate(jobs):
         go = next(iter(stands(j["after"])), None) if j["after"] is not None else None
         if j["after"] is not None and not go: continue
@@ -182,7 +217,7 @@ def takes(p):
         if not fits(take_s(j) * 1.3): break
         left -= 1; go = next(iter(stands(j["after"])), None) if j["after"] is not None else None; shoot(j, go); yield from home()
         if broke > 1: end = "crash"
-    yield from home(wait=True); yield {"end": end}
+    yield from home(wait=True); yield {"end": end, **laid(p)}
 
 
 def fetch():
@@ -193,15 +228,19 @@ def fetch():
 
 
 ALLOW = float(os.environ.get("FREE_MOTION_ALLOW") or 0) or USD_RUN_MOST            # what this run may cost at most: Modal's own time-out is made of it
+WAIT = float(os.environ.get("FREE_MOTION_WAIT") or 0)                              # seconds a machine stays up for a film's next order; 0 = one order and it is gone
 if modal:
     app = modal.App("free-motion")
     W = modal.Volume.from_name("still-to-clip-weights", create_if_missing=True, version=2)
+    T = modal.Volume.from_name("felt-takes", create_if_missing=True, version=2)     # the shelf: a folder a film, every take in it
     _get = modal.Image.debian_slim(python_version="3.12").pip_install("huggingface_hub==2.8.0")
     _film = (modal.Image.debian_slim(python_version="3.12")
              .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
                           "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}))
     _one = dict(max_containers=1, min_containers=0, scaledown_window=2, single_use_containers=True, startup_timeout=300)      # one machine, no spare, closed at once; no retry is the client's default (it refuses the word itself beside a function that streams)
+
+    _stay = dict(_one, scaledown_window=int(WAIT) + 2 * SPARE, single_use_containers=False) if WAIT else _one      # Modal's own end of an idle machine: the last of three (the client's clock, the machine's, this)
 
     @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
                   timeout=max(1, int(ALLOW / RATE - BOOT)), **_one)
@@ -210,9 +249,9 @@ if modal:
     _takes = _film.pip_install("opencv-python-headless==4.13.0.92")                 # the sift reads the takes with it (whatifs/takepick.py, laid beside this file by whatifs/freemotion.py `_child`)
     if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")): _takes = _takes.add_local_python_source("takepick")
 
-    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
-                  timeout=max(1, int(ALLOW / RATE - START_S)), **_one)
-    def takes_it(p): yield from takes(p)
+    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
+                  timeout=max(1, int(ALLOW / RATE - START_S)), **_stay)
+    def takes_it(p): yield from stay(takes(p))
 
     @app.function(image=_get, cpu=(2, 4), memory=(32 * 512, 32 * 1024), volumes={"/w": W}, timeout=2400, **_one)
     def fetch_weights(): fetch()
@@ -223,12 +262,19 @@ CODES = {"AuthError": "refused", "PermissionDeniedError": "refused", "ResourceEx
 
 
 def meter_full(p):
-    """Has the account's own meter of this month's credit no room for this run? It counts what the Sheet cannot know (every run made by hand). A meter the client may not read says no: the Sheet's count stands."""
+    """Has the account's own meter of this month's credit no room for this run? It counts what the Sheet cannot know (every run made by hand). None = the client may not read it: then the Sheet's count
+    stands, and where there is no Sheet (a film's own job, p["alone"]) nothing is started."""
     if not p.get("stop"): return False
     try:
         gone = float(modal.Workspace.from_context().billing.summary().metered_cost)      # before the free gigabytes are taken off: a little high, never low
-    except Exception: return False
-    return gone + p["allow"] > p["stop"]
+    except Exception: return None
+    return gone + p["allow"] - p.get("spent", 0.0) > p["stop"]
+
+
+def _break_off():
+    """The main thread is interrupted, wherever it is (a PC without real signals: at its next step; there a signal to oneself is a kill, and a killed client closes nothing)."""
+    if os.name == "nt": import _thread; _thread.interrupt_main()
+    else: os.kill(os.getpid(), signal.SIGINT)
 
 
 class Run:
@@ -244,11 +290,11 @@ class Run:
     def ask_it(self, told): return film_it.remote_gen(told)
     def keep(self, x):
         if x["mp4"]:
-            with open(os.path.join(self.d, f"c{x['i']}.mp4"), "wb") as f: f.write(x["mp4"])
+            with open(os.path.join(self.out, f"c{x['i']}.mp4"), "wb") as f: f.write(x["mp4"])
         self.r["clips"][str(x["i"])] = {"fault": x["fault"], "takes": x["takes"]}
 
     def __init__(self, d):
-        self.d, self.t0, self.end = d, time.time(), None
+        self.d, self.out, self.t0, self.end = d, d, time.time(), None; self.t1 = self.t0      # t1 = when the order came that is worked on
         with open(os.path.join(d, "in.json")) as f: self.p = json.load(f)
         self.up = self.get = self.got = self.ask = self.hello = 0.0; self.since, self.starts = 0.0, 0
         self.r = {"why": "", "err": "", "closed": False, "usd": 0.0, "starts": 0, "clips": {}}; self.save()      # on disk before anything is asked for: no report = no machine
@@ -264,32 +310,41 @@ class Run:
         with open(p + ".new", "w") as f: json.dump(self.r, f)
         os.replace(p + ".new", p)
 
+    def over(self, now):
+        return ("stop" if self.usd() >= self.p["allow"] else "time" if now > self.t1 + self.p["limit"] else
+                "busy" if self.ask and not self.hello and now - self.ask > self.p["busy"] else "")
+
     def guard(self):
         """The watch: a reason to stop is written down, the run is interrupted once (that closes the machine), and 15 seconds later this process ends."""
         why = ""
         while not why:
             time.sleep(0.2); now = time.time()
             if self.end: return
-            why = ("stop" if self.usd() >= self.p["allow"] else "time" if now > self.t0 + self.p["limit"] else
-                   "busy" if self.ask and not self.hello and now - self.ask > self.p["busy"] else "")
-        self.r["why"] = self.r["why"] or why; self.save(); os.kill(os.getpid(), signal.SIGINT); time.sleep(15)
+            why = self.over(now)
+        self.r["why"] = self.r["why"] or why; self.save(); _break_off(); time.sleep(15)
         if not self.end: self.save(); os._exit(3)
 
     def work(self):
-        if meter_full(self.p): return "credit"
-        lacks = self.lacks()
+        full = meter_full(self.p)
+        if full or full is None and self.p.get("alone"): return "credit" if full else "meter"
+        lacks = [] if self.starts else self.lacks()
         if lacks: self.get = time.time(); self.bring(lacks); self.got = time.time()
-        if time.time() + self.need() > self.t0 + self.p["limit"] and self.get: return "time"      # the weights took it: they are there for the next Short
-        self.ask = time.time()
-        for x in self.ask_it({k: self.p[k] for k in self.told} | {"until": self.t0 + self.p["limit"]}):
+        if time.time() + self.need() > self.t1 + self.p["limit"] and self.get: return "time"      # the weights took it: they are there for the next Short
+        self.ask, end = time.time(), ""
+        for x in self.ask_it({k: self.p[k] for k in self.told} | {"until": self.t1 + self.p["limit"]}):
             if "hello" in x:
-                self.starts += 1; self.since, self.hello = (float(x["hello"]), time.time()) if self.starts == 1 else (self.since, self.hello)
-                if self.starts > 1: return "restart"                                # Modal starts an interrupted run again by itself: it would be paid twice
-                if self.usd() + self.p["ahead"] * self.rate > self.p["allow"]: return "stop"      # so long in coming that the money no longer reaches to the last clip
+                why = self.hi(x)
+                if why: return why
             elif "i" in x: self.keep(x); self.save()
             elif "loaded" in x: self.r["load_s"] = x["loaded"]
-            elif "end" in x: return x["end"]
-        return ""
+            elif "end" in x: self.r["laid"], end = x.get("laid", 0), x["end"]        # heard to its own end: a call that is let go of early is cancelled over there, and may take the machine with it
+        return end
+
+    def hi(self, x):
+        """A machine says that it is there: why the order ends here all the same, or ''."""
+        self.starts += 1; self.since, self.hello = (float(x["hello"]), time.time()) if self.starts == 1 else (self.since, self.hello)
+        if self.starts > 1: return "restart"                                        # Modal starts an interrupted run again by itself: it would be paid twice
+        return "stop" if self.usd() + self.p["ahead"] * self.rate > self.p["allow"] else ""      # so long in coming that the money no longer reaches to the last clip
 
     def go(self):
         signal.signal(signal.SIGINT, signal.default_int_handler); threading.Thread(target=self.guard, daemon=True).start()
@@ -316,10 +371,83 @@ class Takes(Run):
     def ask_it(self, told): return takes_it.remote_gen(told)
     def keep(self, x):
         if x["mp4"]:
-            with open(os.path.join(self.d, f"t{x['i']}_{x['take']}.mp4"), "wb") as f: f.write(x["mp4"])
+            with open(os.path.join(self.out, f"t{x['i']}_{x['take']}.mp4"), "wb") as f: f.write(x["mp4"])
         self.r.setdefault("takes", []).append({k: x[k] for k in ("i", "take", "seed", "from", "s", "err", "fault", "ok", "why")})
 
 
+class Warm:
+    """The same run for a film that asks several times (laid over Takes or Pictures): one machine takes order after order, as long as the next one comes inside the wait. It is closed when the wait is over,
+    when the job lets go of us or is gone (our standard input ends, however it went), when an order ends with a reason, and at the film's money. The machine keeps the same three clocks itself.
+    THE COUNT: from the machine's first line, with the wait in it; the time before a machine answers is not billed (MEASURED 23 Dec 2026: three starts, the bill 3 s over the machine's own clock)."""
+    def __init__(self, d):
+        self.gone = self.born = self.free = 0.0; self.me, self.left, self.on, self.n = "", False, True, 0
+        super().__init__(d); self.told = tuple(self.told) + ("wait", "shelf", "name"); self.place()
+        self.hold = os.dup(0); no = os.open(os.devnull, os.O_RDONLY); os.dup2(no, 0); os.close(no); threading.Thread(target=self.leash, daemon=True).start()      # the leash is ours alone: whatever process the client starts finds an empty input
+
+    def leash(self):
+        try:
+            while os.read(self.hold, 64): pass
+        except OSError: pass
+        self.left = True
+
+    def place(self): self.out = os.path.join(self.d, str(self.n)); os.makedirs(self.out, exist_ok=True); self.r.update(takes=[], why="", err="", load_s=0.0, laid=0)
+
+    def usd(self):
+        now = self.end or time.time(); u = self.gone + ((self.up or now) - self.t0) * FETCH_RATE
+        if self.get: u += ((self.got or now) - self.get + BOOT) * FETCH_RATE
+        if self.born: u += (now - self.born + self.boot + TAIL) * self.rate
+        elif self.ask: u += min(now - self.ask, self.boot + TAIL) * self.rate
+        return u
+
+    def over(self, now):
+        if self.usd() >= self.p["allow"]: return "stop"
+        return "" if not self.on else "left" if self.left else "time" if now > self.t1 + self.p["limit"] else "busy" if self.ask and not self.hello and now - self.ask > self.p["busy"] else ""
+
+    def hi(self, x):
+        if self.hello: return "restart"
+        same = x["me"] == self.me
+        if self.born and not same: self.gone += (min(time.time(), self.free + self.p["wait"] + SPARE) - self.born + self.boot + TAIL) * self.rate      # the one we knew was taken away while nobody asked: it is counted to the end of its wait
+        if not same: self.me, self.born = x["me"], time.time() - float(x["hello"]); self.starts += 1
+        self.hello = time.time(); return "stop" if self.usd() + (self.p["ahead"] - (self.p["load"] if same else 0)) * self.rate > self.p["allow"] else ""
+
+    def work(self):
+        while True:
+            self.on, self.t1, self.ask, self.hello = True, time.time(), 0.0, 0.0; why = super().work(); self.on, self.free = False, time.time()
+            if why: return why
+            self.save(); p = os.path.join(self.d, f"done_{self.n}.json")
+            with open(p + ".new", "w") as f: json.dump(self.r, f)
+            os.replace(p + ".new", p); self.n += 1
+            if not self.next(): return ""
+
+    def next(self):
+        """The film's next order, taken in; False = there is none."""
+        p = os.path.join(self.d, f"order_{self.n}.json")
+        while not self.left and time.time() < self.free + self.p["wait"]:
+            if os.path.isfile(p):
+                with open(p) as f: self.p = json.load(f)
+                os.replace(p, p + ".taken"); self.place(); return True
+            time.sleep(0.05)
+        return False
+
+
+def shelf(d):
+    """The shelf from home, no machine asked: a film's folder brought here (in.json's get) or files laid there (its put). report.json says how many."""
+    with open(os.path.join(d, "in.json")) as f: p = json.load(f)
+    n, err = 0, ""
+    try:
+        if p.get("put"):
+            with T.batch_upload(force=True) as b:
+                for q in p["put"]: b.put_file(q, f"/{p['run']}/{os.path.basename(q)}"); n += 1
+        else:
+            for e in T.listdir(p["run"]):
+                with open(os.path.join(p["get"], os.path.basename(e.path)), "wb") as f:
+                    for b in T.read_file(e.path): f.write(b)
+                n += 1
+    except Exception as e: err = type(e).__name__[:40]
+    with open(os.path.join(d, "report.json"), "w") as f: json.dump({"n": n, "err": err}, f)
+
+
 if __name__ == "__main__":
-    with open(os.path.join(sys.argv[1], "in.json")) as _f: _what = json.load(_f).get("what")
-    (Takes if _what == "clip" else Run)(sys.argv[1]).go()
+    with open(os.path.join(sys.argv[1], "in.json")) as _f: _in = json.load(_f)
+    if _in.get("what") == "shelf": shelf(sys.argv[1])
+    else: (type("WarmTakes", (Warm, Takes), {}) if WAIT else Takes if _in.get("what") == "clip" else Run)(sys.argv[1]).go()

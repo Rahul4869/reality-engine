@@ -170,7 +170,7 @@ def test_the_felt_proof_starts_each_machine_once(free, monkeypatch, tmp_path):
 
 def test_the_workflow_knows_the_felt_proof():
     f = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "free_motion.yml"), encoding="utf-8")); on = f.get("on", f.get(True)); assert on["workflow_dispatch"]["inputs"]["what"]["options"] == ["clips", "felt"]
-    run = [s for s in f["jobs"]["proof"]["steps"] if "whatifs.freemotion proof" in str(s.get("run"))]; assert len(run) == 1 and "inputs." not in run[0]["run"] and run[0]["env"]["WHAT"] == "${{ inputs.what }}"
+    run = [s for s in f["jobs"]["proof"]["steps"] if "whatifs.freemotion proof" in str(s.get("run"))]; assert len(run) == 1 and "inputs." not in run[0]["run"] and run[0]["env"]["WHAT"] == "${{ inputs.what }}" and "GEMINI_KEY" in run[0]["env"]
 
 
 def test_his_workspace_and_his_keys_reach_no_log(free, monkeypatch, tmp_path):
