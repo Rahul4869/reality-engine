@@ -55,5 +55,8 @@ Not mended: the daily job of his Resume day is cut at 60 minutes (28 min waiting
 10 the small part only, C: ladder.py:316. LONG_FIRST_FREE.
 
 ## CHECKS
-@@CHECKS@@
+New tests: tests/test_ow1_* to test_ow30_*. Free rehearsal: green (exit 0) at dcf7b07c; after it only premise.py's one number, tests and tools changed; a last one at the head runs now.
+Older tests: about 40 files near my changes are green, among them v12_owner 217, v12_strategy 156, s1j 122, v12_short 36, stage1b, cuts, finish_7dec. The whole suite is running here (extra); GitHub runs it at a pull request.
+Red before me too: one test of test_onepr_g.py and one of test_job3_short_formats.py.
+Changed older tests: v12_owner (87 asked kinds), v12_strategy (+film_changed), paused_learn (+backup_proof), stage1b (the scripts count), conftest (new cells off).
 JOINS: troubles-23dec also edits makeup.py and adds `yt_account` (keep mine); safechange-22dec has its own Go back card beside row 16; felt-23dec has feeling.py too (mine keeps its bars and sums).
