@@ -410,6 +410,7 @@ def as_still(shots, s):
 
 def cut_seen(a, b):
     """Is the change from planned shot `a` to `b` one the finished file shows? A clip's later view only in a clearly other framing (VIEW_SEEN); every other change yes."""
+    if b.get("src") == "chain" and b.get("kind") and a.get("i") == b.get("after"): return False      # FELTK: the clip and its camera go on where they were
     if b.get("inside") and b.get("src") == "picture": return False      # FELT2: the shot before drains into the look inside, no cut (felt.drain)
     if b.get("src") != "same" or b.get("type") != "kling" or (b.get("cam") and a.get("cam") != b.get("cam")): return True      # FELT: between two cameras every change is one
     x, y = (float(s.get("zoom") or 1.0) for s in (a, b)); return max(x, y) / min(x, y) >= VIEW_SEEN - 1e-6
@@ -452,17 +453,24 @@ def pace_report(pl, fmt):
     if first > pc["first_s"]: p.append(f"the first change comes at {first:g} s (by {pc['first_s']:g} s)")
     if last > pc["last_s"]: p.append(f"the last shot is {last:g} s long (at most {pc['last_s']:g} s)")
     if min(rates) < pc["third_per_10s"]: p.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
-    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
+    fl = (pl or {}).get("felt") or {}; said = []
+    if fl.get("ordeal"):                                                 # FELTK (23 Dec 2026): eight clips, a camera that stays - its pace is written down, never met by cutting closer; what holds is that its worst stands to the end
+        from whatifs import felt as FELT, ordeal as ORD
+        said, p = p, []
+        p = [x for x in said if (x.startswith("the first change") or x.startswith("the last shot"))]; said = [x for x in said if x not in p]
+        w = next((s for s in shots if s.get("i") == int(fl.get("worst") or 0) - 1), None); at = float(w["end"]) / dur if w else 0.0
+        if at < 1 - ORD.PEAK: p.append(f"the worst shot leaves the screen when {at:.0%} of the film is over on this voice: it stands in the last {ORD.PEAK:.0%}")
+    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p and not said
     if told and not (pl or {}).get("felt") and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):      # FELT: its pictures show what is done to him, they explain nothing
         p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
     from whatifs.org import shortseat as SEAT
     slow = max((float(s.get("slow") or 1.0) for s in shots if s.get("type") == "kling"), default=1.0)      # JOB 30 E5: a clip is never slowed past STRETCH_MAX (30%) - held here, before any picture is paid
     if slow > SEAT.STRETCH_MAX + 1e-3: p.append(f"a clip is played {(slow - 1) * 100:.0f}% slower than it was made (never more than {(SEAT.STRETCH_MAX - 1) * 100:.0f}%)")
     if (pl or {}).get("open"):                                             # P1 (beat row 4, HARD): every shot before SHORT_OPEN_S is a moving clip, never under SHORT_OPEN_FLOOR of them - held here before any picture is paid; the target of five pictures is never read here
-        upto, least = S("SHORT_OPEN_S", float), max(1, S("SHORT_OPEN_FLOOR", int)); early = [s for s in shots if s.get("src") == "picture" and not s.get("inside") and float(s["start"]) < upto - 1e-6]; n = sum(1 for s in early if s.get("type") == "kling")
+        upto, least = S("SHORT_OPEN_S", float), max(1, S("SHORT_OPEN_FLOOR", int)); early = [s for s in shots if (s.get("src") == "picture" or (fl.get("ordeal") and s.get("src") == "chain")) and not s.get("inside") and float(s["start"]) < upto - 1e-6]; n = sum(1 for s in early if s.get("type") == "kling")
         p += [f"the shot at {float(s['start']):g} s is not a moving clip (every shot before {upto:g} s is one)" for s in early if s.get("type") != "kling"]
         if n < least: p.append(f"the opening has {n} moving clip{'s' if n != 1 else ''} (at least {least})")
-    return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p}
+    return {"shots": len(ln), "per_60s": round(len(ln) * 60.0 / dur, 1), "median_s": med, "longest_s": longest, "first_s": first, "last_s": last, "thirds": rates, "explain": ex, "in_pace": in_pace, "problems": p, **({"recorded": said} if fl.get("ordeal") else {})}
 
 
 def moments(shots, fmt, total, subject=""):
@@ -1309,7 +1317,7 @@ def scenes_report(path, pl, fmt):
     raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
     if (pl or {}).get("felt"):                                          # FELT (23 Dec 2026): its scenes are its rungs, and what an effect does to the picture (three white frames, a black start) is no scene
         from whatifs import felt as FELT
-        lo, hi = FELT.RUNGS; fx = FELT.jumps(pl); raw = [(c, d) for c, d in raw if not any(abs(c - x) <= 0.04 for x in fx)]
+        lo, hi = FELT.RUNGS if not pl["felt"].get("ordeal") else (2, 2 * len(pl["shots"])); fx = FELT.jumps(pl); raw = [(c, d) for c, d in raw if not any(abs(c - x) <= 0.04 for x in fx)]
     cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
     st = [float(s["start"]) for s in sc]      # T1 (job 26): every planned start has its cut; any other jump is named with its scene

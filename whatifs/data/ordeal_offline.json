@@ -109,7 +109,7 @@
     "from": 12,
     "to": 9,
     "sound": "wet wool dragging over ice",
-    "say": "You are awake. You are strong. Your arms slide back anyway."
+    "say": "You are awake. You are strong. You slide back."
    },
    {
     "kind": "goes-on",
@@ -142,7 +142,7 @@
     "basis": "Cooled nerves and muscles of the forearm stop working within about ten minutes in water near freezing, long before the mind goes."
    },
    {
-    "said": "You are awake. Your arms slide back anyway",
+    "said": "You are awake. You are strong. You slide back",
     "basis": "Swimming failure comes before general hypothermia: core temperature is still nearly normal when the arms give out."
    }
   ]
@@ -257,7 +257,7 @@
     "from": 4,
     "to": 5,
     "sound": "a rising electric hum",
-    "say": "You cannot see it. You feel your hair rise again."
+    "say": "You cannot see it. Your hair is rising again."
    },
    {
     "kind": "cut-open",

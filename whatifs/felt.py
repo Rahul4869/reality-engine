@@ -169,6 +169,20 @@ RUBRIC = ("Rank these films for a vertical Short, best first, as a tired viewer 
           "(1) is something being done to a body in the first frame, and does it turn round completely by second 2; (2) is it ONE event that grows, every picture worse BECAUSE of the one before, or a list; (3) at which second would your thumb move - later is better, never is best; "
           "(4) does the worst moment turn your stomach; (5) do the words say what it means for you, or teach; (6) is it true. The films are anonymous; never guess who wrote them.")
 
+# FELTK point 3 (OPEN_ROWS_2 ruling 1, FELT_MACHINE): of the film judge's code gates an ordeal is HELD for what it promises (the first change, the last shot, frame 1's light, the words a second, no fade);
+# its length and its pace are RECORDED. filmjudge.GATES stays whole.
+PACE = ("median_shot_s", "longest_shot_s", "third_rate_per_10s")
+def _film(film):
+    """Is this film - its plan, or its row on tab Specials (column steps, key "form") - an ordeal? The film says so, never the cell of today."""
+    f = film or {}
+    if _dict(f.get("felt")).get("ordeal"): return True
+    try: return _dict(json.loads(str(f.get("steps") or "{}"))).get("form") == "ordeal"
+    except ValueError: return False
+def recorded(bad, film):
+    """Those of the missed gates (a list of their names) that are only written down for this film."""
+    return [k for k in bad if k in PACE or (k == "length_s" and not S("FELT_LENGTH_HOLDS", bool))] if _film(film) else []
+def held(bad, film): out = recorded(bad, film); return [k for k in bad if k not in out]
+
 def rubric(): return _ord().RUBRIC if ordeal() else RUBRIC
 def kept(sc): return _ord().KEPT if ordeal(sc or {}) else KEPT
 
@@ -440,18 +454,23 @@ def _gap(v, sc, k, long_s, name):
     units = [dict(u, start=t(u["start"]), end=t(u["end"]), words=[dict(w, s=t(w["s"]), e=t(w["e"])) for w in u.get("words") or []]) for u in us]; d = round(float(v["seconds"]) + more, 3)
     return dict(v, timeline=dict(tl, units=units, duration=d), seconds=d, **{name: [t(a), t(b)]})
 
+def _hit(sc, tl, tm, sound=""):
+    """{shot, hush: [from, to], sound} of the flip on the real voice; {} = the script has none."""
+    ss, fl = shots(sc), flip_at(sc)
+    if not fl: return {}
+    k = sum(len(said(s).split()) for s in ss[:fl]); ws = _spoken(tl); j = round(k * len(ws) / max(1, len(text(sc).split()))) - 1
+    return {"shot": fl, "hush": [round(max(tm[fl][0] - HUSH_S, ws[j][1] if 0 <= j < len(ws) else 0.0), 3), tm[fl][0]], "sound": " ".join(str(_dict(sc.get("flip")).get("sound") or sound or "").split())}
+
 def plan(sc, tl, fmt="D"):
     """The pictures of a felt Short, by code from its shots and the REAL voice timeline (no model, nothing paid): every camera of the script is ONE picture and ONE clip, bought where it is first
     seen; every later shot of that camera is the same clip from the second it had reached, in another framing. No shot is a still. The loop is the first clip played backwards."""
+    if ordeal(sc): return _ord().plan(sc, tl, fmt)
     from whatifs import beat as BEAT, formats as FMT, looks as LK, shortab as AB
     sc = quick(sc, tl); ss, rs, f = shots(sc), rungs(sc), FMT.SHORTS[fmt]; tm = heard(sc, tl); total = tm[-1][1]; clip = LK.clip_s(); last = tm[-1][0]
     loop_at = BEAT.loop_start(last, round(max(last + END_S, total - min(max(0.0, S("SHORT_LOOP_S", float)), clip)), 2), total)
     tm[-1] = (last, loop_at); on_, first, seen, frames, out = {}, {}, {}, {}, []
     for s, (a, b) in zip(ss, tm): on_[s.get("cam")] = on_.get(s.get("cam"), 0.0) + b - a
-    roles = f["beats"]; spare = free(); fl = flip_at(sc); hit = {}
-    if fl:
-        k = sum(len(said(s).split()) for s in ss[:fl]); ws = _spoken(tl); j = round(k * len(ws) / max(1, len(text(sc).split()))) - 1
-        hit = {"shot": fl, "hush": [round(max(tm[fl][0] - HUSH_S, ws[j][1] if 0 <= j < len(ws) else 0.0), 3), tm[fl][0]], "sound": " ".join(str(_dict(sc.get("flip")).get("sound") or rs[0].get("sound") or "").split())}
+    roles = f["beats"]; spare = free(); hit = _hit(sc, tl, tm, rs[0].get("sound"))
     for i, (s, (a, b)) in enumerate(zip(ss, tm)):
         c, n = str(s.get("cam") or f"shot {i}"), _int(s.get("rung")); r = rs[n - 1]; slow = round(max(1.0, on_[s.get("cam")] / clip), 4)
         x = {"i": i, "beat": n - 1, "scene": n - 1, "type": "kling", "src": "picture", "start": a, "end": b, "picture": str(s.get("seen") or "").strip(), "said": said(s), "frame": "wide", "body": True, "sight": True, "view": "close",
@@ -719,6 +738,7 @@ def effect(s, pl, W, H):
     if k == "shake" and s["i"] == 1: return ""      # the film's first cut stays as the pictures make it: a blow on it hid it from the film judge once (MEASURED 23 Dec 2026)
     if k == "shake": return (f"scale={2 * round(W * 0.54)}:{2 * round(H * 0.54)},crop={W}:{H}:x='(iw-ow)/2*(1+0.95*exp(-5*t)*sin(n*2.3))':y='(ih-oh)/2*(1+0.95*exp(-5*t)*sin(n*3.1+1))',setsar=1,")
     if not s.get("i"): return ""
+    if k == "all-black": return "drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,"      # FELTK: black with the gauge, the whole shot
     if k == "darken": return f"eq=brightness='-0.18*min(1,{T}/1.2)':eval=frame,"
     if k == "tunnel": return f"vignette=angle='0.35+0.9*min(1,t/{max(0.3, 0.8 * (float(s['end']) - float(s['start']))):.2f})':eval=frame," if s["i"] == mine[-1]["i"] else ""      # the sight closes in the rung's last shot: a whole rung in the dark shows no cuts (MEASURED 23 Dec 2026)
     if t0 > 0: return ""
@@ -762,6 +782,8 @@ def cue(kind, seed="", sr=48000):
 
 def hole(pl):
     """(start, end) of the held breath as the plan shows it (its one shot without words); None without one."""
+    h = ((pl or {}).get("felt") or {}).get("hole")
+    if h: return float(h[0]), float(h[1])      # FELTK: over the end of the shot before the worst
     for s in (pl or {}).get("shots") or []:
         if s.get("felt") and not s.get("said") and s.get("src") != "loop": return float(s["start"]), float(s["end"])
     return None

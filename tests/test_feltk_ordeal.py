@@ -108,7 +108,7 @@ def test_a_rewrite_keeps_what_it_left_out():
 
 def test_the_time_is_about_thirty_seconds_with_the_hit_by_second_two_and_the_worst_to_the_end():
     for f in _films():
-        sc = FELT.carry(f); tm = FELT.times(sc); assert 26 <= tm[-1][1] <= 34, tm; assert 1.3 <= tm[1][0] <= 2.05, tm
+        sc = FELT.carry(f); tm = FELT.times(sc); assert 25 <= tm[-1][1] <= 34, tm; assert 1.3 <= tm[1][0] <= 2.05, tm
         assert FELT.breath_at(sc) == sum(len(s["say"].split()) for s in f["shots"][:f["worst"] - 1])      # one silent breath, right before the worst
 
 

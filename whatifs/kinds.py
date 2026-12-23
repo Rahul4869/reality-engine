@@ -21,6 +21,13 @@ def refused(words, how="move"):
     t = str(words or "")
     return [r["says"] for r in lib()["refused"] if (how in r["where"] if r.get("where") else True) and re.search(r["rx"], t, re.I) and not (r.get("unless") and re.search(r["unless"], t, re.I))]
 
+ZOOM_MOST, STEP_IN, STEP_SHAKE, SHAKE_MOST = 1.40, 1.04, 0.25, 3.2      # a clip that goes on: the camera goes on with it - from the framing it had reached a little closer, a little more shaken
+def camera(k, before=None):
+    """The code's camera over a shot of kind k: {zoom, look, roll: each from and to, shake, blur}. `before` = the camera of the shot it goes on from: it begins where that one ended, and nothing jumps."""
+    if not before: return {"zoom": list(k["zoom"]), "look": copy.deepcopy(k["look"]), "roll": list(k["roll"]), "shake": k["shake"], "blur": k["blur"]}
+    z, at, r = before["zoom"][1], before["look"][1], before["roll"][1]
+    return {"zoom": [z, round(max(z, min(ZOOM_MOST, z * STEP_IN)), 3)], "look": [list(at), list(at)], "roll": [r, round(-0.7 * r if r else 1.5, 2)], "shake": round(min(SHAKE_MOST, before["shake"] + STEP_SHAKE), 2), "blur": 0}
+
 def afflictions(): return copy.deepcopy(lib()["afflictions"])
 def found(words):
     """The afflictions these words do to him - only what code can recognise ({"cold"}, {"cold", "heat"}, set() = none it knows)."""

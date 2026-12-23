@@ -7,7 +7,7 @@ import json, os, re
 from whatifs import felt as F, kinds as KIN
 from whatifs.core import S
 
-SHOTS, WORDS = 8, (72, 92)        # eight clips; at three words a second beside the hush, the hit and the breath: 27 to 34 s
+SHOTS, WORDS = 8, (70, 90)        # eight clips; at three words a second beside the hush, the hit and the breath: 26 to 33 s
 OPENING = 3                       # the first shots: three takes each instead of two (kinds.json "opening"), his face among them
 GOES_ON = 3                       # the fewest shots that go on from the last frames of the one before: the camera stays, so do the marks
 PEAK = 0.12                       # the worst shot is still on the screen in this last part of the film
@@ -219,3 +219,39 @@ def misses(sc):
     if hook > F.HOOK_WORDS: p.append(f"the first sentence has {hook} words (at most {F.HOOK_WORDS})")
     if run: p.append(f"shot {', '.join(run)} ends inside a sentence: only the first shot does")
     return p
+
+# ------------------------------------------------------------------ the plan: eight shots on the real voice (shorts2.plan)
+LEN = (24.0, 36.0)                # the seconds aimed at: what the money and the voice job count with; the finished length is recorded (felt.held)
+
+def plan(sc, tl, fmt="D"):
+    """The pictures of an ordeal, by code from its shots and the REAL voice timeline (no model, nothing paid): every shot is one clip of its kind; one that goes on starts on the last frames of the clip
+    before it and its camera begins where that one's ended; black is the clip before it with the light out; the loop is the first clip played backwards, short."""
+    from whatifs import formats as FMT, looks as LK, shortab as AB
+    ss, f, clip = F.shots(sc), FMT.SHORTS[fmt], LK.clip_s(); tm = F.heard(sc, tl); total = tm[-1][1]; W = F.worst(sc); th = F.thing(sc); roles = f["beats"]; o = sc["ordeal"]
+    loop_at = round(max(tm[-1][0] + F.END_S, total - LOOP_S), 2); tm[-1] = (tm[-1][0], loop_at); ws = F._spoken(tl); out, take = [], -1
+    for i, (s, (a, b)) in enumerate(zip(ss, tm)):
+        k = KIN.get(s["kind"]); n = s.get("after"); dark = k["id"] == "black-gauge"; chain = isinstance(n, int) and not dark; prev = out[-1]["i"] if out else None
+        if not (chain and prev == n): take += 1                  # a take on the screen: everything the camera shows without a cut
+        x = {"i": i, "beat": i, "scene": take, "type": "kling", "src": "same" if dark else "chain" if chain else "picture", "start": a, "end": b, "picture": str(s.get("seen") or "").strip(), "said": F.said(s), "frame": "wide", "body": True,
+             "sight": True, "view": "close", "label": "", "role": roles[0] if not i else roles[2] if i == len(ss) - 1 else roles[1], "figure": True, "cam": str(i + 1), "buy": 0 if dark else clip, "slow": round(max(1.0, (b - a) / clip), 4),
+             "kind": k["id"], "take": take, "marks": s.get("marks") or [], "last": str(s.get("last") or "").strip(), "camera": KIN.camera(k, out[n]["camera"] if chain else None), "scene_s": round(b - a, 2), "maker": "paid",
+             "moves": [m for m in [str(s.get("move") or "").strip().rstrip(".")] if m],
+             "felt": {"view": s.get("view"), "force": str(o.get("what") or "").strip(), "part": str(s.get("part") or "").strip(), "light": str(sc.get("light") or "").strip(), "gear": str(sc.get("gear") or "").strip(), "worn": "", "place": str(sc.get("place") or "").strip(),
+                      "thing": f"The {th['name'].removeprefix('the ').removeprefix('The ')}: {th['look']}" if th["look"] and F.names(sc, s) else ""}}
+        if chain: x["after"] = n
+        if dark: of = next(j for j in range(i - 1, -1, -1) if out[j]["src"] != "same"); x.update(of=of, part=1, at=0.0, zoom=1.0, slow=out[of]["slow"], picture=out[of]["picture"]); [x.pop(q) for q in ("moves", "scene_s", "maker")]
+        if s.get("edit") is not None and k["view"] == "inside": x.update(edit=s["edit"], inside={"what": str(o.get("what") or "").strip()})
+        out.append(x)
+    out.append({"i": len(out), "beat": out[-1]["beat"], "scene": out[-1]["scene"], "type": "kling", "src": "loop", "loop": True, "start": loop_at, "end": total, "picture": out[0]["picture"], "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0,
+                "label": "", "role": out[-1]["role"], "cam": "loop", "felt": out[0]["felt"], "slow": round(max(1.0, (total - loop_at) / clip), 4)})
+    sc_ = []
+    for t in range(take + 1):
+        mine = [x for x in out[:-1] if x["take"] == t]; sc_.append({"start": mine[0]["start"], "end": mine[-1]["end"], "label": "", "role": mine[0]["role"]})
+    k = F.breath_at(sc); j = min(len(ws) - 1, max(1, round((k or 1) * len(ws) / max(1, len(F.text(sc).split()))))) if ws else 0; hole = [round(ws[j - 1][1], 3), round(ws[j][0], 3)] if k and ws else None
+    early = [x for x in out[:-1] if x["src"] in ("picture", "chain") and not x.get("inside") and x["start"] < S("SHORT_OPEN_S", float) - 1e-6]; own = [x for x in out[:-1] if x["src"] in ("picture", "chain")]; hit = F._hit(sc, tl, tm, ss[0].get("sound"))
+    pl = {"format": fmt, "seconds": total, "shots": out, "scenes": sc_, "loop_at": loop_at, "top_s": F.TOP_S,
+          "felt": {"ordeal": str(o.get("affliction") or ""), "worst": W, "thing": th["name"], **({"flip": hit} if hit else {}), **({"hole": hole} if hole else {}), "gauge": sc.get("gauge") or {},
+                   "rungs": [{"from": s.get("from"), "to": s.get("to"), "fx": "all-black" if s["kind"] == "black-gauge" else "none", "sound": s.get("sound") or KIN.get(s["kind"])["sound"]} for s in ss]},
+          "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)}, "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0},
+          "verdict": "", "open": {"clips": len(early), "pictures": sum(1 for x in early if x["src"] == "picture"), "target": AB.OPEN_TARGET, "all": len(own)}}
+    return dict(pl, sounds=F.sounds(out, pl, fmt, total, sc.get("place")))

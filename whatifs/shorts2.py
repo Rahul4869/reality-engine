@@ -135,6 +135,7 @@ def _note_open(ep, pl):
     """P1 (beat row 4): a form-D Short's opening as planned - its clips, its pictures, the target of five - on its row (column steps, key "open"): a
     record to read our own numbers from, never a gate."""
     if (pl or {}).get("open"): _STEPS_SEEN.setdefault(str(ep), {})["open"] = dict(pl["open"])
+    if ((pl or {}).get("felt") or {}).get("ordeal"): _STEPS_SEEN.setdefault(str(ep), {})["form"] = "ordeal"      # FELTK: the film judge reads on the row what kind of film it is (felt.held)
 
 def _note_missed(ep, missed):
     """Rulings b and c (22 Dec 2026): what a form-D Short missed and was not held for (shortseat.notes) - on its row (column steps, key "missed")."""
@@ -2909,7 +2910,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
             # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
             def _judged():                                       # JOB 24 B: the look, the stranger and the file gate - once, and again after a file mend
-                bad = _film_pace(made["path"], rec["script"], fmt, ep)      # DESK B1b: the film judge's own free gates first - a film it must fail buys no look
+                bad = _film_pace(made["path"], rec["script"], fmt, ep, pl)      # DESK B1b: the film judge's own free gates first - a film it must fail buys no look
                 if bad: return None, None, {"ok": False, "failed": bad, "rows": []}
                 lk = None
                 from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
@@ -3005,18 +3006,18 @@ def _ev(e, n=150, tail=70):
 FILM_PACE_SAYS = {"length_s": "its length {} s", "median_shot_s": "its usual shot {} s", "longest_shot_s": "its longest shot {} s", "third_rate_per_10s": "its cuts in each third {} per 10 s",
                   "first_change_s": "its first cut at {} s", "last_shot_s": "its last shot {} s", "words_per_s": "its voice {} words a second", "fade": "it ends in a fade to dark"}      # (a fade that could not be read fails the gate too: said so below) DESK B1b: filmjudge.GATES as he reads them (frame 1's light is told as short_first tells it)
 
-def _film_pace(path, script, fmt, ep):
+def _film_pace(path, script, fmt, ep, pl=None):
     """DESK B1b (22 Dec): the film judge's own CODE GATES (filmjudge.measures and code_gates, read, never copied) on the finished file, BEFORE the look bar and
     the stranger are paid: the judge fails this very file for certain on them (film_verdict asks them first, for free), so a miss buys no look. Returns
     [(check, evidence)] - frame 1's light as short_first, in the words _code_fix mends by code (the judge's floor is 75, that check's 70); every other miss as
     film_pace, held. [] = inside them, a form without the judge's pace (formats.pace), or a file that could not be measured: the road goes on as before."""
     if not FMT.pace(fmt): return []
-    from whatifs import filmjudge as FJ
+    from whatifs import felt as FELT, filmjudge as FJ
     def rng(k):
         lo, hi = FJ.GATES[k]; return f"at least {lo:g}" if hi is None else f"at most {hi:g}" if lo is None else f"{lo:g} to {hi:g}"
     def num(x): return ", ".join(num(y) for y in x) if isinstance(x, (list, tuple)) else "not read" if x is None else f"{x:g}"
     try:
-        m = FJ.measures(path, script); bad = FJ.code_gates(m); out = []
+        m = FJ.measures(path, script); bad = FELT.held(FJ.code_gates(m), pl); out = []      # FELTK: an ordeal's length and pace are recorded, not held
         if "frame0_light" in bad:
             r = SEAT.light_of(path)
             out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {FJ.GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))

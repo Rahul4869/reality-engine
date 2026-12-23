@@ -255,6 +255,8 @@ def shape_report(sc, fmt, units=None, plan=None):
     and no plate, the last shot is the first clip returning (the loop), and the captions are on, above the platform's buttons."""
     lines = FMT.short_lines(sc); lo, hi = FMT.short_len(fmt) if fmt in FMT.SHORTS else (S("SHORT_MIN_S", float), S("SHORT_MIN_S", float))
     sec = _seconds(units, plan); words = len(AUD.spoken(FMT.short_text(sc)).split()); p = []
+    from whatifs import felt as FELT
+    if FELT.ordeal(sc or {}) and not S("FELT_LENGTH_HOLDS", bool): lo, hi = 0.0, 1e9      # FELTK (23 Dec 2026): the length of one ordeal is recorded ("seconds", "band"), its words are counted (felt.misses)
     if sec is not None and sec < lo - 0.05: p.append(f"the Short is {sec:.0f} s long (format {fmt}: {lo:g} to {hi:g} s)")
     if sec is not None and sec > hi + 0.05: p.append(f"the Short is {sec:.0f} s long (format {fmt}: {lo:g} to {hi:g} s)")
     asks = list(dict.fromkeys(m.group(0).lower() for l in lines for m in ASK_RX.finditer(AUD.spoken(l))))
@@ -278,6 +280,7 @@ def shape_report(sc, fmt, units=None, plan=None):
         from whatifs import shortab as AB
         pace = AB.pace_report(plan, fmt)                         # STAGE 1 D6: a form with a pace of its own (D) - its shots at the film judge's code numbers, a shot in four explaining
         if "na" not in pace: p.extend(pace["problems"])
+    if hi == 1e9: lo, hi = FMT.short_len(fmt)
     return {"seconds": None if sec is None else round(sec, 1), "band": (lo, hi), "words": words, "asks": asks, "handback": back, "problems": p[:8]}
 
 # ------------------------------------------------------------------ the writers' one fix: everything a rewrite can repair, named
