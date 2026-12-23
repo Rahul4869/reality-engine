@@ -13,6 +13,8 @@ CATCH = ("still", "wrong_way", "wrong_man", "broken_body")      # the labels' ow
 # "The second overlaps": two numbers, no bar in the ruling - any overlap at all, and at least half of the picked second inside used_from_s..used_to_s - each beside its chance (the same
 # length laid at every place it could stand in that clip).
 # The kept one first (a finding, no rule): shots with a kept take and 2 or more takes that pass; the measures are RANKERS, typed here before any was read.
+# THE RESULT (23 Dec 2026, the even shots, once, with the rules below as they stand): VOID by its size (13 shots) and BOTH BARS FAILED: kept takes thrown out 2 of 16, faults caught 2 of 5
+# (DUET/REPORT_FELTP.md). No measure of RANKERS puts the kept take first more often than luck. So: this code throws out what is plainly broken; it does not pick the best.
 RANKERS = ("amount", "peak", "contrast", "face_size", "sharp", "light", "zoom", "same_man")
 
 # ---- THE RULES' NUMBERS, each with the place it comes from
