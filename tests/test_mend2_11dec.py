@@ -191,7 +191,7 @@ def test_m2_6_run_tells_the_pick_a_premise_fixed_before_the_format_and_the_norma
     class Stop(Exception): pass
     real = FMT.short_pick; picks = []
     monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(), **k: picks.append((real(ep, hist, **k), k.get("premise", None))) or picks[-1][0])
-    monkeypatch.setattr(SH, "history", lambda n=10: [{"id": f"SHH{i}", "format": "A", "hook": "", "script": ""} for i in range(5)])     # B is furthest below its share
+    monkeypatch.setattr(SH, "history", lambda n=10, **k: [{"id": f"SHH{i}", "format": "A", "hook": "", "script": ""} for i in range(5)])     # B is furthest below its share
     monkeypatch.setattr(SH, "hook_for", lambda *a, **k: (_ for _ in ()).throw(Stop()))                                  # stopped right after the topic: nothing is written or paid
     given = {"p": ""}; monkeypatch.setattr(SH, "_order_premise", lambda q: given["p"])
 
