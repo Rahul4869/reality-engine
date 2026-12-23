@@ -1,16 +1,18 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, datetime as dt, io, json, os, shutil, signal, subprocess, sys, tempfile, time
-from whatifs.core import FAKE, S, iso, log, now_utc, set_setting, store
-from whatifs import cloud_motion as CM
+import base64, datetime as dt, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, zlib
+from whatifs.core import FAKE, S, WORK, iso, log, now_utc, set_setting, store
+from whatifs import cloud_motion as CM, cloud_pictures as CP
 
 TAB = "Free_Motion"
 CLIENT = "1.7.1"                    # Modal's client, in a folder of its own (special.yml, free_motion.yml): nothing of it touches the pipeline's packages
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
+SIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")
 CREDIT_USD = 30.0                   # Modal's credit a month (modal.com/pricing, 22 Dec 2026): no cell can lift the stop above it
 LIMIT_MIN = 20                      # the longest a Short ever waits for its free clips
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
+PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
 PROOF_STILLS = (("data/stills_bases/own3_plain.jpg", "He walks slowly forward out of the underpass toward the camera, his coat moves in the wind. The camera stands still."),
                 ("data/stills_bases/own4_run.jpg", "He runs fast toward the camera while the tornado behind him turns and comes closer, dust and leaves fly past. The camera moves back with him."),
                 ("data/stills_bases/own5_car.jpg", "The tornado turns behind the car, dust streams across the road, the car's door shakes in the wind. The camera moves slowly closer."))
@@ -60,11 +62,12 @@ def _py():
 
 def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if os.environ.get(k)}      # the two keys and no other: whatever the client does, it holds nothing else of his
 
-def _child(d, limit, allow):
+def _child(d, limit, allow, script="cloud_motion.py"):
     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
     workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended."""
-    shutil.copy(CM.__file__, os.path.join(d, "cloud_motion.py")); no = subprocess.DEVNULL
-    p = subprocess.Popen([_py(), "cloud_motion.py", d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
+    for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
+        if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
+    no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
     try: p.wait(limit); return True
     except subprocess.TimeoutExpired: return False
     finally:
@@ -96,7 +99,7 @@ def _run(run, ep, jobs, wd, room, limit):
         send = []
         for j in jobs:
             b = io.BytesIO(); stills[j["i"]] = im = _png(j["img"], j["w"], j["h"]); im.save(b, "PNG"); send.append(dict({k: j[k] for k in ("i", "text", "w", "h", "secs", "seed")}, png=base64.b64encode(b.getvalue()).decode()))
-        with open(os.path.join(d, "in.json"), "w") as f: json.dump({"jobs": send, "allow": most, "limit": max(limit / 2, limit - 20), "busy": BUSY_S, "ahead": max(0.0, _need_s(jobs) - CM.BOOT), "drop": drop}, f)
+        with open(os.path.join(d, "in.json"), "w") as f: json.dump({"jobs": send, "allow": most, "limit": max(limit / 2, limit - 20), "busy": BUSY_S, "ahead": max(0.0, _need_s(jobs) - CM.BOOT), "drop": drop, "stop": stop_usd()}, f)
         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
         log(f"free motion: {len(jobs)} clips asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
@@ -136,10 +139,12 @@ def _ask(run, ep, jobs, wd, room, limit):
     if min(room, CM.USD_RUN_MOST) < need * CM.RATE * 1.1: return {}, "credit", {}
     got, row = _run(run, ep, jobs, wd, room, limit); return got, row["why"], row
 
-def clips(ep, jobs, wd):
+def clips(ep, jobs, wd=None):
     """{shot index: the file of its clip} of one form-D Short, all from ONE start of one machine (shorts2.make, before it buys the first clip). jobs =
     [{i, img, text, start, secs, seed}]. A shot that is not in the answer is bought from today's maker. It never raises, never takes longer than
-    _limit_s(), and starts at most once for a Short: a Short made again, or a second try of its job, is made by today's maker."""
+    _limit_s(), and starts at most once for a Short: a Short made again, or a second try of its job, is made by today's maker.
+    clips(jobs, episode) = a felt film's order of takes (FELTM_BRIEF, the interfaces): `takes` below."""
+    if wd is None: return takes("clip", ep, jobs)
     if not jobs or not on(): return {}
     try:
         rows = _rows()
@@ -148,6 +153,140 @@ def clips(ep, jobs, wd):
         if not row: log(f"free motion: not started ({why}): today's maker", "INFO", ep)
         _tell("" if got else why or "crash"); return got
     except Exception as e: log(f"free motion: {type(e).__name__}: today's maker", "WARN", ep); _tell("crash"); return {}
+
+# ------------------------------------------------------------------ a felt film's takes (FELTM, 23 Dec 2026): several of every picture and every clip, one start of one machine an order
+FILM_USD = 3.60                     # one film's stop in US dollars, all its starts together (FELT_MACHINE 1); the cell FELT_FILM_USD (part K) moves it
+WHAT = {"scene": "scenes", "edit": "edits", "clip": "clips"}
+MOST_TRIES = {"scene": 12, "edit": 4, "clip": 4}      # tries of one job; more is a mistake in the order
+def _film_usd():
+    try: return float(S("FELT_FILM_USD") or FILM_USD)
+    except (TypeError, ValueError): return FILM_USD
+
+def _safe(x): return re.sub(r"[^A-Za-z0-9_-]+", "-", str(x))[:60] or "x"
+
+def _words(j, what):
+    """The words of an order as they go out, or why they do not: plain and not too long, and nothing the pipeline's own word check calls harm (packaging.ad_risk). The video model's own checker is off
+    (cloud_motion._load says why), so this and the look at the stills stand before a clip."""
+    from whatifs import packaging as PKG
+    t = " ".join(str(j.get("words") or "").split())
+    if not t or not t.isascii() or len(t) > 4000: return "", "its words are empty, not plain or too long"
+    bad = PKG.ad_risk(t); return ("", f"its words are refused: {str(bad)[:60]}") if bad else (t, "")
+
+def _order(what, jobs, ep):
+    """The jobs as the machine gets them and the pictures they name, each once: ([job], {name: base64}, [key]) - a job whose picture, size, words or parent is not in order is left out and said. A clip
+    that goes on from another comes after it (all first clips, then all second ones: the sift of a parent is done by then)."""
+    ok, files, names = {}, {}, {}
+    def pic(path, w=0, h=0):
+        k = (os.path.abspath(path), w, h)
+        if k not in names:
+            b = io.BytesIO()
+            if w: _png(path, w, h).save(b, "PNG")
+            else:
+                from PIL import Image
+                with Image.open(path) as im: im.convert("RGB").save(b, "PNG")
+            names[k] = f"p{len(names)}"; files[names[k]] = base64.b64encode(b.getvalue()).decode()
+        return names[k]
+    for j in jobs:
+        key = str(j["key"])
+        try:
+            w, h = int(j["w"]), int(j["h"]); words, why = _words(j, what); why = why or ("its key is asked twice" if key in ok else "")
+            if what == "clip" and (w, h) not in CM.GEN: why = why or f"no clip is made at {w} x {h}"
+            if why: raise ValueError(why)
+            tries = max(1, min(MOST_TRIES[what], int(j.get("tries" if what == "clip" else "seeds") or 1))); seed = int(j.get("seed") if j.get("seed") is not None else zlib.crc32(f"{ep}|{key}|{what}".encode())) % 2 ** 31
+            x = {"key": key, "words": words, "tries": tries, "w": w, "h": h, "seed": seed}
+            if what == "clip":
+                a = str(j["after"]) if j.get("after") is not None else None
+                if a is None and not j.get("first"): raise ValueError("it has no first picture and no clip to go on from")
+                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h) if a is None else None, last=pic(j["last"], w, h) if j.get("last") else None)
+            else: x["refs"] = [pic(p) for p in j.get("refs") or []]
+            if what == "edit" and not x["refs"]: raise ValueError("an edit without a picture")
+            ok[key] = x
+        except Exception as e: log(f"free takes: {what} {key} is not asked - {str(e)[:90] if isinstance(e, ValueError) else type(e).__name__}", "WARN", ep)
+    deep = {}
+    def depth(k, seen=()):
+        if k not in ok or k in seen: return None                                       # its parent is not asked, or the chain bites its own tail
+        if k not in deep: a = ok[k].get("after"); d = 0 if a is None else depth(a, (*seen, k)); deep[k] = None if d is None else d + (a is not None)
+        return deep[k]
+    keys = sorted((k for k in ok if depth(k) is not None), key=lambda k: deep[k])
+    for k in ok:
+        if k not in keys: log(f"free takes: clip {k} is not asked - the clip it goes on from is not", "WARN", ep)
+    at = {k: n for n, k in enumerate(keys)}; out = [dict(ok[k], i=at[k]) for k in keys]
+    for x in out: x.pop("key"); x.update({"after": at[x["after"]] if x["after"] is not None else None} if what == "clip" else {})
+    return out, files, keys
+
+def _shape(path, what):
+    """(width, height, frames) of a take as it lies here; (0, 0, 0) = it cannot be read."""
+    if what != "clip":
+        from PIL import Image
+        try:
+            with Image.open(path) as im: im.load(); return (*im.size, 1)
+        except Exception: return 0, 0, 0
+    import cv2
+    cap = cv2.VideoCapture(path); w, h, n = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)), 0
+    while cap.grab(): n += 1
+    cap.release(); return (w, h, n) if n else (0, 0, 0)
+
+def _takes_run(what, jobs, files, keys, ep, run, room, limit):
+    """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row)."""
+    M = CP if what != "clip" else CM; rate = CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; secs = (lambda t: CP.pictures_s(what, jobs, t)) if what != "clip" else (lambda t: CM.takes_s(jobs, t))
+    most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
+    if limit < secs(False): return {}, "late", {}
+    if most < secs(False) * rate * 1.1: return {}, "credit", {}                       # not even one try of each
+    d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
+    try:
+        with open(os.path.join(d, "in.json"), "w") as f:
+            json.dump({"what": what, "make": what, "jobs": jobs, "files": files, "remakes": CM.REMAKES, "allow": most, "limit": max(limit / 2, limit - 20), "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "drop": float(_margin()), "stop": stop_usd()}, f)
+        store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
+        if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
+        log(f"free takes: {len(jobs)} {WHAT[what]}, {sum(j['tries'] for j in jobs)} tries, asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
+        t0 = time.time(); whole = _child(d, limit, most, os.path.basename(M.__file__)); r = {"closed": True, "usd": 0.0, "why": "crash"}
+        try:
+            with open(os.path.join(d, "report.json")) as f: r = json.load(f)
+        except (OSError, ValueError): pass
+        got, bad, came = {}, [], sorted(r.get("takes") or [], key=lambda x: (x["i"], x["take"])); ext = "mp4" if what == "clip" else "jpg"
+        for x in came:
+            j, key = jobs[x["i"]], keys[x["i"]]; src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault = x["fault"]
+            if os.path.isfile(src):
+                w, h, n = _shape(src, what); fault = fault or ("" if (w, h) == (j["w"], j["h"]) and (what != "clip" or n >= j["n"] - 4) else "shape")
+                at = os.path.join(to, f"{_safe(run)}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)      # a faulty take is kept beside the others and not handed on
+                if not fault: got.setdefault(key, []).append(at)
+            if fault: bad.append(f"{key}:{fault}")
+        why = str(r.get("why") or ("" if whole else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
+        row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
+        try: done = store().update(TAB, "run", run, row)
+        except Exception: done = False
+        if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
+        n = sum(len(v) for v in got.values()); log(f"free takes: {n} {WHAT[what]} for {len(got)} of {len(jobs)} orders came home in {time.time() - t0:.0f} s, USD {usd:.2f} counted, the model in after {r.get('load_s', 0):.0f} s, "
+            f"{sum(x['s'] for x in came) / max(1, len(came)):.1f} s a take" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else ""), "INFO", ep)
+        return got, why, row
+    finally: shutil.rmtree(d, ignore_errors=True)
+
+def takes(what, jobs, ep, proof=False):
+    """{key: [files, lowest seed first]} of one order of `what` (scene, edit, clip) from one start of one machine; {} = the free road is shut and the caller buys as before. It never raises, waits for no
+    machine longer than BUSY_S, and asks first: the switch and the proof, the month's stop, the film's, then (in the client's process) the account's own meter."""
+    if not jobs or not (on() or proof): return {}
+    try:
+        rows = _rows(); mine = [r for r in rows if str(r.get("ep")) == str(ep)]
+        room = min(stop_usd() - used_usd(rows), _film_usd() - sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
+        if not (all(os.environ.get(k) for k in KEYS) and _py()): got, why, row = {}, "key", {}
+        else:
+            send, files, keys = _order(what, jobs, ep)
+            if not send: return {}
+            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s())
+        if not row: log(f"free takes: no machine is asked for {len(jobs)} {WHAT[what]} ({why}): bought as before", "INFO", ep)
+        if not proof: _tell("" if got else why or "crash")
+        return got
+    except Exception as e:
+        log(f"free takes: {type(e).__name__}: bought as before", "WARN", ep)
+        if not proof: _tell("crash")
+        return {}
+
+def pictures(jobs, episode):
+    """{key: [files]} of a felt film's pictures (FELTM_BRIEF, the interfaces): job = {key, make: scene | edit, words, refs: [files], seeds, w, h}. All scenes in one start (Ming-Image), all edits in one
+    (Qwen-Image-Edit). A key that is not in the answer is bought as before."""
+    got = {}
+    for make in ("scene", "edit"): got.update(takes(make, [j for j in jobs or [] if j.get("make") == make], episode))
+    return got
 
 # ------------------------------------------------------------------ his one line
 SAID = {"credit": "this month's free hours are used up", "key": "its key is missing on GitHub", "refused": "its key is no longer accepted", "busy": "no free machine was to be had",
@@ -184,9 +323,26 @@ def proof():
     ok = len(got) == len(jobs); set_setting("FREE_MOTION_PROOF", f"{iso()} {'pass' if ok else 'fail'} USD {usd:.2f}" + ("" if ok else f" {why or 'crash'}"))
     log(f"free motion: the proof {'passed' if ok else 'FAILED (' + (why or 'crash') + ')'}: {len(got)} of {len(jobs)} clips, USD {usd:.2f} counted", "INFO" if ok else "WARN"); return ok
 
+FELT_MOVE = "From the very first frame the storm hits him violently: his head jerks aside, his eyes squeeze shut and tear open again, his cheeks shake, his mouth gasps, his hair whips. The camera shakes. One continuous shot, no cut, realistic physics."
+def proof_felt():
+    """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
+    one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "stills_bases", "own3_plain.jpg")
+    scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A photograph, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
+    a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
+                        scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)
+    b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 is the man. Put the man of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",
+                        "refs": [a["face"][0], own], "seeds": 1, "w": 928, "h": 1664}], ep, proof=True) if a.get("face") else {}
+    job = {"words": FELT_MOVE, "kind": {"id": "proof", "view": "extreme-close"}, "tries": 1, "w": 720, "h": 1280, "last": None}
+    c = takes("clip", [dict(job, key="hit", first=b["man"][0], after=None, secs=97 / 24, seed=1), dict(job, key="on", first=None, after="hit", secs=57 / 24, seed=2)], ep, proof=True) if b.get("man") else {}
+    for f in [f for g in (a, b, c) for v in g.values() for f in v]: shutil.copy(f, os.path.join(out, os.path.basename(f).split("__", 1)[1]))
+    rows = [r for r in _rows() if str(r.get("ep")) == ep]; usd = sum(_n(r.get("usd"), 0.0) for r in rows); why = " ".join(str(r.get("why") or "") for r in rows).strip(); ok = (len(a), len(b), len(c)) == (2, 1, 2)
+    set_setting("FREE_MOTION_PROOF", f"{iso()} {'pass' if ok else 'fail'} USD {usd:.2f} felt" + ("" if ok else f" {why or 'crash'}"[:80]))
+    log(f"free takes: the proof {'passed' if ok else 'FAILED (' + (why or 'crash') + ')'}: {len(a)} of 2 scenes, {len(b)} of 1 edit, {len(c)} of 2 clips, USD {usd:.2f} counted", "INFO" if ok else "WARN"); return ok
+
 def main(argv):
-    if list(argv) != ["proof"]: raise SystemExit("python -m whatifs.freemotion proof")
-    ok = proof()
+    if list(argv) not in (["proof"], ["proof", "felt"]): raise SystemExit("python -m whatifs.freemotion proof [felt]")
+    ok = proof_felt() if len(argv) > 1 else proof()
     from whatifs.core import flush_log
     flush_log(); raise SystemExit(0 if ok else 1)
 
