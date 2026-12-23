@@ -142,7 +142,7 @@ def test_a_story_told_before_is_known_and_a_new_one_is_not():
     st = ST.read(raw()); old = [{"title": q["title"], "well": q["well"], "power": q["power"], "text": ST.text(q)} for q in ST.first_list()]
     assert ST.again(st, old) == ""
     for mine in ({"title": "What if your grandmother could taste your lies?"}, {"title": "x", "well": "SAVING", "power": "she tastes my lies in her tea"}, {"title": "x", "text": ST.text(st)}): assert ST.again(st, old + [mine])
-    assert "again" in [c for c, _s in ST.faults(st, [{"title": st["title"]}])]
+    found = ST.faults(st, [{"title": st["title"]}]); assert "again" in [c for c, _s in found] and len(ST.broken(found)) == 1 and "again" in ST.broken(found)[0]      # it is held, never made a second time
 
 def test_a_president_is_no_real_person_and_the_older_shorts_ban_stands():
     r = raw(); r["title"] = "What If You Were President And Your Grandmother Tasted It?"; assert "unsafe" not in codes(ST.read(r))
