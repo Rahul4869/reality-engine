@@ -44,7 +44,7 @@ def test_the_topic_judges_proof_waits_for_a_day_with_room(monkeypatch, setting):
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (True, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setenv("WI_JOB_T0", str(time.time() - 45 * 60)); ROAD.first_proof(); assert not n      # a quarter of an hour left of its hour: tomorrow
     monkeypatch.setenv("WI_JOB_T0", str(time.time() - 20 * 60)); ROAD.first_proof(); assert n == [1]
-    yml = open(".github/workflows/learn.yml", encoding="utf-8").read(); assert int(re.search(r"timeout-minutes: (\d+)", yml).group(1)) == ROAD.LEARN_JOB_MIN and ROAD.PROOF_MIN * 60 > TPG.CLOCK_STOP_S + ROAD.HELD_CLOCK_S
+    yml = open(".github/workflows/learn.yml", encoding="utf-8").read(); assert int(re.search(r"timeout-minutes: (\d+)", yml).group(1)) == ROAD.LEARN_JOB_MIN and ROAD.PROOF_MIN * 60 > TPG.CLOCK_STOP_S + 120
 
 
 def test_it_is_the_last_paid_step_of_the_learning_job_and_the_job_writes_its_start():
