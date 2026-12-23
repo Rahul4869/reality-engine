@@ -415,7 +415,7 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
          # the story road (24 Dec 2026): cell STORY_ON is TRUE from the day before the Resume; everything else as life a. short_min: special.yml's own clock since that road (the older lives keep the hour they were lived with)
          "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "cells": {"STORY_ON": "TRUE"}},
-         "h": {"said": "the story road with the free machines at work", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "short_min": 90, "cells": {"STORY_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
+         "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"STORY_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
