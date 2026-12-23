@@ -27,11 +27,11 @@ on:
         default: quicksand
         type: string
       hand:
-        description: "mode filmagent: dear = the newest Opus makes the film (as it ships); cheap = the newest Sonnet, about half the price. The look at the joined draft stays with the dear one. The same script may be started once with each: everything after the script is made anew"
+        description: "mode filmagent, the hand that makes the film: dear = the newest Opus, effort high (as it ships); dear-medium = the same, it writes less; cheap = the newest Sonnet, effort high. The look at the joined draft stays with the dear one. The same script may be started once with each"
         required: false
         default: dear
         type: choice
-        options: [dear, cheap]
+        options: [dear, dear-medium, cheap]
       voice:
         description: "mode filmagent: yes = the film speaks - ONE take of its lines on the pipeline's own voice, about Rs 8 to 12 (costguard's line); no = exactly the film without a voice. Nobody types yes before the owner has agreed to that sum"
         required: false

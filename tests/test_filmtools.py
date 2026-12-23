@@ -4,7 +4,7 @@ import json, os, subprocess, types
 import cv2, numpy as np, pytest, soundfile as sf
 from whatifs import core, filmtools as T, freemotion as FM, models as M
 
-NAMES = "pictures edit clips sharpen sheet look check measure mark fall rise dark dye black_clock shake crop strain layer caption sound join".split()
+NAMES = "pictures edit clips sharpen sheet look check measure mark fall rise dark dye shake crop strain sound join".split()
 W, H, FPS = 180, 320, 24
 SKIN = (120, 150, 205)      # BGR
 

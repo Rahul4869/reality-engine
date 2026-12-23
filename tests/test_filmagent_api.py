@@ -146,7 +146,7 @@ class Kit:
                 for p in files: open(p, "wb").write(b"clip")
             return {"ok": True, "usd": self.usd.get(name, 0.0), "files": files, "note": f"{len(files)} came home for {SCRIPT['title']}"}
         return go
-    def tools(self, names=("pictures", "edit", "clips", "sharpen", "sheet", "measure", "mark", "fall", "rise", "dark", "dye", "black_clock", "shake", "crop", "strain", "layer", "caption", "sound", "join")):
+    def tools(self, names=("pictures", "edit", "clips", "sharpen", "sheet", "measure", "mark", "fall", "rise", "dark", "dye", "shake", "crop", "strain", "sound", "join")):
         order = {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"words": {"type": "string"}, "seeds": {"type": "integer"}}, "required": ["words"]}}}, "required": ["orders"]}
         takes = {"type": "object", "properties": {"takes": {"type": "array", "items": {"type": "string"}}}}; cut = {"type": "object", "properties": {"cut_list": {"type": "array", "items": {"type": "object"}}}, "required": ["cut_list"]}
         return {n: {"schema": order if n in FA.MACHINE else cut if n == "join" else takes, "say": f"the tool {n}", "fn": self.fn(n)} for n in names}

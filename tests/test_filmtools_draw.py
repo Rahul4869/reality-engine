@@ -56,11 +56,6 @@ def test_a_wrong_garment_is_dyed_and_nothing_else_is(job):
     for i in (0, 47): c = cloth(v[i], i * .4); assert c.max() - c.min() < 12 and c.mean() < 45, c; assert np.abs(skin(v[i], i * .4) - skin(a[i], i * .4)).max() < 6 and np.abs(sand(v[i]) - sand(a[i])).max() < 6
 
 
-def test_the_black_carries_a_clock_that_runs(job):
-    r = do(job, "black_clock", seconds=1.5, clock=[59, 62], label="under water"); v, fps = frames(job, r["files"][0]); assert fps == 30 and len(v) == 45 and np.median(v[0]) < 4 and .002 < (v[0].max(2) > 120).mean() < .25 and np.abs(v[0].astype(int) - v[-1]).max() > 100
-    assert T.clock_text(59) == "0:59" and T.clock_text(61.4) == "1:01" and T.clock_text(12.6, "number") == "13" and v[0].shape[:2] == (1280, 720)
-
-
 def test_a_picture_that_stands_in_moves_all_the_same(job):
     r = do(job, "shake", file="p.png", seconds=1.5, strength=1.0, zoom=[1.0, 1.25], hit=0.5); v, fps = frames(job, r["files"][0]); assert fps == 30 and len(v) == 45
     d = [np.abs(v[i + 1].astype(int) - v[i]).mean() for i in range(44)]; assert min(d) > .5 and max(d) == max(d[13:17]), (min(d), int(np.argmax(d)))      # it never stands still, and the blow is where it was asked
@@ -77,25 +72,21 @@ def test_the_strain_goes_back_and_forth_over_a_good_moment(job):
     near = [int(np.argmin([np.abs(f.astype(int) - g).mean() for g in a])) for f in v[::3]]; assert min(near) >= 9 and max(near) <= 12 + w + 2 and any(x > y for x, y in zip(near, near[1:])) and any(x < y for x, y in zip(near, near[1:])), near
 
 
-def test_a_layer_pulses_where_it_presses(job):
-    r = do(job, "layer", file="p.png", kind="pressure", box=BODY, amount=[0.3, 1.0], seconds=2.0); v, _ = frames(job, r["files"][0]); g = [red(f[190:230, 60:110].reshape(-1, 3).mean(0)) for f in v]; o = red(sand(v[-1])) - red(sand(v[0])); assert max(g) - g[0] > 15 and abs(o) < 5
-    up = np.diff(g); assert (up > 0).any() and (up < -.2).any()      # it beats
-    assert red(frames(job, do(job, "layer", file="p.png", kind="cold", box=BODY, amount=[1.0, 1.0], seconds=1.0)["files"][0])[0][5][190:230, 60:110].reshape(-1, 3).mean(0)) < g[0]
-
-
 # ------------------------------------------------------------------ words and sound
+def _joined(job, *lines): return frames(job, do(job, "join", cuts=[{"file": "a.mp4"}], captions=list(lines))["files"][0])[0]
+
+
 def test_words_stand_only_while_they_are_said_and_inside_the_frame(job):
-    r = do(job, "caption", file="a.mp4", lines=[{"text": "The harder you pull, the harder it holds you down", "from": 0.5, "to": 1.5}]); v, a = frames(job, r["files"][0])[0], frames(job, "a.mp4")[0]; d = [np.abs(x.astype(int) - y).max(2) for x, y in zip(v, a)]
-    assert (d[5] > 60).mean() < .002 and (d[24] > 60).mean() > .01 and (d[44] > 60).mean() < .002; ys, xs = np.nonzero(d[24] > 90); assert xs.min() > .03 * W and xs.max() < .97 * W and ys.min() > .5 * H and ys.max() < .9 * H
-    assert not do(job, "caption", file="a.mp4", lines=[{"text": "blood and gore", "from": 0, "to": 1}])["ok"]
+    v, a = _joined(job, {"text": "The harder you pull, the harder it holds you", "from": 0.4, "to": 1.6}), _joined(job); d = [np.abs(x.astype(int) - y).max(2) for x, y in zip(v, a)]; h, w = d[0].shape
+    assert (d[8] > 60).mean() < .002 and (d[20] > 60).mean() > .004 and (d[40] > 60).mean() > .004 and (d[54] > 60).mean() < .002; ys, xs = np.nonzero(d[20] > 90); assert xs.min() > .03 * w and xs.max() < .97 * w and ys.min() > .5 * h and ys.max() < .8 * h
+    r = do(job, "join", cuts=[{"file": "a.mp4"}], captions=[{"text": "blood and gore", "from": 0, "to": 1}]); assert not r["ok"], r
 
 
 def test_what_a_viewer_should_do_stands_in_a_second_colour_at_the_same_height(job):
     """Order 6 of 23 Dec: the words that tell him what to DO are told apart at a glance; all words keep one height, clear of the lowest fifth."""
-    say = {"text": "Lean back", "from": 0.0, "to": 1.0}; a, b = (frames(job, do(job, "caption", file="a.mp4", lines=[dict(say, **k)])["files"][0])[0][10].astype(int) for k in ({}, {"do": True})); w = frames(job, "a.mp4")[0][10].astype(int)
-    on = lambda f: np.abs(f - w).max(2) > 90; lit = lambda f: f[on(f) & (f[..., 1] > 200)].mean(0)      # the letters, without their dark edge
-    assert lit(a)[0] > 200 and lit(b)[1] > 220 and lit(b)[0] < 150 and lit(b)[2] < 150, (lit(a), lit(b)); ya, yb = (np.nonzero(on(f))[0] for f in (a, b)); assert abs(ya.min() - yb.min()) <= 2 and yb.max() < .8 * H
-    long_ = frames(job, do(job, "caption", file="a.mp4", lines=[dict(say, text="The sand you stirred settles down again and packs tight around them")])["files"][0])[0][10].astype(int); assert np.nonzero(on(long_))[0].max() < .81 * H          # three lines too
+    v, a = _joined(job, {"text": "Lean back", "from": 0.0, "to": 0.9}, {"text": "Lean back", "from": 1.0, "to": 1.8, "do": True}), _joined(job); on = [np.abs(v[i].astype(int) - a[i]).max(2) > 90 for i in (10, 40)]
+    lit = [v[i][m & (v[i][..., 1] > 200)].mean(0) for i, m in zip((10, 40), on)]; assert lit[0][0] > 200 and lit[1][1] > 220 and lit[1][0] < 150 and lit[1][2] < 150, lit      # the letters, without their dark edge
+    y = [np.nonzero(m)[0] for m in on]; assert abs(y[0].min() - y[1].min()) <= 2 and max(x.max() for x in y) < .8 * v[0].shape[0]
 
 
 def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job, monkeypatch):

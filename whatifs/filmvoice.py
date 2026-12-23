@@ -11,7 +11,6 @@ UNDER_DB = 7.0                    # the rest is turned down to this much under t
 STEP_S, RAMP = 0.05, 5            # the hand on the rest: 20 times a second, a quarter of a second to come and go
 HIT_S = 2.5                       # a sound up to this long is a hit of its moment, no bed: check short_bed measures the bed beside it, as beside the hits of a Short's own plan
 TOP_WORDS, TOP_S, TOP_LEAST_S = 6, 1.9, 1.2      # the words of the first frame: at most six, gone by 1.9 s, never shorter than they can be read
-DO_Y = .765                       # what the viewer should do stands under the lit words, over the platform's own
 
 
 class NoVoice(Exception): pass
@@ -48,18 +47,31 @@ def tell(v):
     """What the agent reads of its take on every page."""
     return (f"THE VOICE TAKE of this film is made and fixed: voice/voice.wav, {v['seconds']:.1f} s (every word's seconds: voice/words.txt). The runner lays it from second 0 under every join and burns its words in, lit as they are said; you cannot change, move or cut it. ITS SECONDS SET YOUR CUTS: the picture shows what the line says while it is said.\n"
             + "\n".join(f"{u['start']:.2f}-{u['end']:.2f} {u['text']}" for u in v["units"])
-            + f"\n- A join shorter than the voice is refused. `captions` hold no spoken line now, only: the words of the first frame (one line from 0, at most {TOP_WORDS} words, gone by {TOP_S:g} s; they stand at the top) and what the viewer should do (do: true)."
+            + f"\n- A join shorter than the voice is refused. `captions` hold no spoken line now, only: the words of the first frame (one line from 0, at most {TOP_WORDS} words, gone by {TOP_S:g} s) and what the viewer should do (do: true). ONE LINE AT A TIME, all at one height: while a line of yours stands, the spoken words are not shown."
             + "\n- While it speaks everything in `sounds` is turned down to at least 5 dB under it. Between sentences let the place go on sounding, clearly quieter than the voice, and lay a short sound on every cut that falls into a pause. The loudest cry goes into a pause, never under a word.")
 
 # ------------------------------------------------------------------ the join (whatifs/filmtools.py)
 def own_lines(lines):
-    """The agent's own words beside a voice: (the promise of the first frame, its last second, the lines that say what to do)."""
+    """The agent's own lines beside a voice: the promise of the first frame, up to its last second, then the lines that say what to do."""
     top = [x for x in lines if x["from"] < .05 and not x.get("do")]; rest = [x for x in lines if x not in top]
     if len(top) != 1: raise NoVoice(f"the first frame needs its words: one line in `captions` from 0, at most {TOP_WORDS} words, a promise of the worst thing to come")
     if len(top[0]["text"].split()) > TOP_WORDS: raise NoVoice(f"the first frame carries at most {TOP_WORDS} words, six words read at a glance: '{top[0]['text'][:60]}'")
     odd = next((x for x in rest if not x.get("do")), None)
     if odd: raise NoVoice(f"'{odd['text'][:40]}': spoken words are lit by the runner; here stands only what the viewer should do (do: true)")
-    return " ".join(top[0]["text"].split()), max(TOP_LEAST_S, min(TOP_S, float(top[0]["to"]))), rest
+    end = max(TOP_LEAST_S, min(TOP_S, float(top[0]["to"])))
+    if any(x["from"] < end for x in rest): raise NoVoice(f"one line at a time: until {end:.1f} s the words of the first frame stand there")
+    return [dict(top[0], to=end)] + rest
+
+def _lit(units, lines):
+    """The spoken words that are shown: none that begins while a line of the agent's own stands, none that runs into one."""
+    out = []
+    for u in units:
+        run = []
+        for w in u["words"]:
+            if any(x["from"] <= w["s"] + .02 and w["s"] < x["to"] for x in lines): run = []; continue
+            if not run: run = []; out.append(run)
+            run.append(dict(w, e=min([w["e"]] + [x["from"] for x in lines if w["s"] < x["from"]])))
+    return [{"text": " ".join(w["w"] for w in r), "start": r[0]["s"], "end": r[-1]["e"], "words": r} for r in out]
 
 def _speech(v, sr, n):
     import soundfile as sf
@@ -85,12 +97,16 @@ def lay(rest, v, sr, sounds=()):
     AB.master(mix, v["units"], stems=list(st.values())); T = len(rest) / sr
     return mix, {"stems": st, "skip": [[round(a, 3), round(min(T, a + s), 3)] for a, s in sounds if s <= HIT_S]}
 
-def words(v, top, top_s, seconds, W, H, out):
-    """The ass file of a joined film - the spoken words lit as every Short's are, the promise at the top - and what the gates need to read them again."""
+def tall(H): from whatifs import shortab as AB; m = AB.measure(H); return m["ratio"] * AB.sizes(H, m)["Cap"] / H      # the capitals of the lit words, as a share of the picture
+
+def words(v, lines, top, y, seconds, W, H, out):
+    """The ass file of a joined film: the spoken words lit as every Short's are, at the one height of all its words - and what the gates need to read them again. The agent's own lines are drawn by the join."""
     from whatifs import formats as FMT, shortab as AB
-    f = FMT.SHORTS["D"]; pl = {"format": "D", "felt": {"ordeal": True}, "seconds": seconds, "loop_at": seconds, "scenes": [{"start": 0.0, "end": seconds}], "shots": [], "top_s": top_s, "promise": {"text": top, "at": 0.0},
-                               "captions": {"on": True, "margin": float(f["caption_margin"]), "words": int(f["caption_words"])}}
-    AB.ass({"units": v["units"]}, out, pl, W, H); return out, {"top": top, "top_s": top_s, "captions": pl["captions"], "type": pl.get("type")}
+    f = FMT.SHORTS["D"]; m = AB.measure(H); n = int(f["caption_words"]); gone = max(x["to"] for x in lines if not x.get("do")); margin = round(1 - y - tall(H) / 2 - (1 - m["top"] - m["ratio"]) * AB.CAP_FS, 4)      # so that the capitals' middle stands at y (shortab.ass: cap_mv)
+    pl = {"format": "", "felt": {"ordeal": True}, "seconds": seconds, "loop_at": seconds, "scenes": [{"start": 0.0, "end": seconds}], "shots": [], "top_s": gone, "promise": {"text": "", "at": 0.0}, "captions": {"on": True, "margin": margin, "words": n}}
+    AB.ass({"units": _lit(v["units"], lines)}, out, pl, W, H); t = dict(pl.get("type") or {}); fits = AB._fits(W, H, m)
+    t.update(top_gone=True, cap_gone=[[round(a, 3), round(e, 3)] for a, e, _w in AB.caption_groups(v["units"], n, fits) if any(a < x["to"] and e > x["from"] - .02 for x in lines)])      # no line at the top, and where a line of the agent's own stands no caption is looked for
+    return out, {"top": top, "top_s": gone, "captions": pl["captions"], "type": t}
 
 def burn(out): from whatifs import shortab as AB; q = lambda p: str(p).replace("\\", "/").replace(":", "\\:").replace("'", ""); return f"ass={q(out)}:fontsdir={q(AB.fonts_dir())}"
 

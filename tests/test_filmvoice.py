@@ -143,7 +143,11 @@ def test_its_words_are_lit_as_a_shorts_are_and_seen_on_the_sheet(job, setting):
     y = AB.type_report(f, pl, job.voice["units"]); assert not y["problems"], y
     u = job.voice["units"][1]; at = (u["words"][1]["s"] + u["words"][1]["e"]) / 2; c = cv2.VideoCapture(f); c.set(cv2.CAP_PROP_POS_FRAMES, round(at * T.OUT_FPS)); g = c.read()[1]; c.release()
     band = g[int(.62 * g.shape[0]):int(.72 * g.shape[0])].reshape(-1, 3).astype(int); white = (band.min(1) > 235).sum(); amber = (band[:, 2] > 200) & (band[:, 1] > 120) & (band[:, 1] < 215) & (band[:, 0] < 130); assert white > 500 and amber.sum() > 300          # some words white, the one being said in the accent
-    s = cv2.imread(os.path.join(job.wd, r["files"][1])); assert s[:320, :180][15:60].max(2).astype(int).mean() != 0 and np.percentile(s[10:60, 5:175].min(2), 99) > 200          # the promise stands on the first frame of the sheet
+    s = cv2.imread(os.path.join(job.wd, r["files"][1])); assert np.percentile(s[195:235, 5:175].min(2), 97) > 200 > np.percentile(s[10:60, 5:175].min(2), 99)          # the promise stands on the first frame of the sheet, at the height of all words, nothing at the top
+    c = cv2.VideoCapture(f); fs = [c.read()[1] for _i in range(int(T.OUT_FPS * 6.5))]; c.release(); H = fs[0].shape[0]
+    def rows(t, col): x = fs[round(t * T.OUT_FPS)].astype(int); on = (np.abs(x - np.array(col)).max(2) < 60).sum(1) > 3; on[:int(.55 * H)] = on[int(.8 * H):] = False; z = np.nonzero(on)[0]; return (z.min(), z.max()) if len(z) else None
+    own, spoken = rows(5.5, T.DO), rows(at, (255, 255, 255)); assert own and spoken and abs(sum(own) - sum(spoken)) / 2 < .012 * H, (own, spoken)          # one height for the agent's line and the spoken words
+    assert rows(5.5, (32, 178, 255)) is None          # one line at a time: no word is lit while it stands
 
 
 def test_the_agent_hears_at_every_join_what_the_gates_will_say_of_its_sound_and_words(job):

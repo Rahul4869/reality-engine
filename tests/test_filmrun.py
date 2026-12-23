@@ -109,7 +109,7 @@ def test_without_its_loop_it_says_so_and_nothing_is_begun(monkeypatch, capsys):
     assert FR.main(["agent", "quicksand"]) == 1; assert "filmagent" in capsys.readouterr().out
 
 
-CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "captions": [{"text": "The sand has you.", "from": 0, "to": 1.4}, {"text": "It holds.", "from": 1.5, "to": 2.5}]}
+CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "captions": [{"text": "The sand has you.", "from": 0, "to": 0.9}, {"text": "It holds.", "from": 0.9, "to": 1.5}]}
 def _made(job, film, **k):
     os.makedirs(os.path.join(job.wd, "takes"), exist_ok=True); open(os.path.join(job.wd, "takes", "t.mp4"), "wb").write(b"take"); p = os.path.join(job.wd, "film.mp4"); open(p, "wb").write(open(film, "rb").read())
     return dict({"ok": True, "film": p, "saved": CUT, "usd_api": 5.5, "usd_machine": 3.1, "calls": 40, "minutes": 61.0, "tokens_a_call": 1, "stop": "finished", "join": "joined", "model": "fake-opus", "ledger": []}, **k)

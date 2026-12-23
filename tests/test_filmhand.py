@@ -17,9 +17,9 @@ def _out(p): return dict(l.split("=", 1) for l in p.read_text().splitlines())
 # ------------------------------------------------------------------ which hand
 def test_the_form_names_the_hand_and_the_eye_stays_with_the_dear_one(open_road, setting, monkeypatch, tmp_path):
     out = tmp_path / "o"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); got = {}
-    for h in ("", "dear", "cheap"): out.write_text(""); monkeypatch.setenv("FILM_HAND", h); assert FR.main(["before", "quicksand"]) == 0; got[h] = _out(out)
+    for h in ("", "dear", "dear-medium", "cheap"): out.write_text(""); monkeypatch.setenv("FILM_HAND", h); assert FR.main(["before", "quicksand"]) == 0; got[h] = _out(out)
     dear, cheap = M.model("opus"), M.model("sonnet"); c = {h: json.loads(g["cells"]) for h, g in got.items()}; p = {h: json.loads(g["price"]) for h, g in got.items()}
-    assert dear != cheap and [c[h]["FILM_AGENT_MODEL"] for h in ("", "dear", "cheap")] == [dear, dear, cheap] and {c[h]["FILM_AGENT_EYE_MODEL"] for h in c} == {dear}
+    assert dear != cheap and [c[h]["FILM_AGENT_MODEL"] for h in ("", "dear", "dear-medium", "cheap")] == [dear, dear, dear, cheap] and [c[h]["FILM_AGENT_EFFORT"] for h in ("", "dear", "dear-medium", "cheap")] == ["high", "high", "medium", "high"] and {c[h]["FILM_AGENT_EYE_MODEL"] for h in c} == {dear}
     assert p["dear"] == {dear: M.prices("opus", dear)} and p["cheap"] == {cheap: M.prices("sonnet", cheap), dear: M.prices("opus", dear)} and p["cheap"][cheap]["out"] < p["cheap"][dear]["out"]
     setting("FILM_AGENT_EYE_MODEL", cheap); out.write_text(""); assert FR.main(["before", "quicksand"]) == 0 and json.loads(_out(out)["cells"])["FILM_AGENT_EYE_MODEL"] == cheap          # a cell of its own
 
@@ -48,6 +48,29 @@ def test_the_look_at_the_draft_is_asked_of_the_eyes_model_and_counted_at_its_pri
     d = json.load(open(os.path.join(_k.wd, "agent_ledger.json"), encoding="utf-8")); assert d["usd_eye"] == r["usd_eye"]
 
 
+def test_the_eye_looks_as_hard_whichever_hand_makes_the_film(tmp_path, monkeypatch):
+    r, c, _k = _film(tmp_path, monkeypatch, {"FILM_AGENT_EFFORT": "medium"}); assert {b["output_config"]["effort"] for b in c.bodies if b.get("tools")} == {"medium"} and {b["output_config"]["effort"] for b in c.bodies if not b.get("tools")} == {"high"}
+
+
+def test_the_hands_bill_is_split_into_what_it_wrote_what_was_new_and_what_was_read_again(tmp_path, monkeypatch):
+    """Order 11: the table that decides the next cut - and it adds up to the hand's dollars."""
+    r, c, _k = _film(tmp_path, monkeypatch, {}); b = r["bill"]; p = FA.PRICES["fake-opus"]; u = [u for x, u in zip(c.bodies, c.usages) if x.get("tools")]; assert set(b) == {"written", "pictures", "text", "again", "lost"}
+    assert b["written"] == pytest.approx(sum(x["output_tokens"] for x in u) * p["out"] / 1e6, abs=1e-3) and b["again"] == pytest.approx(sum(x["cache_read_input_tokens"] for x in u) * p["read"] * p["in"] / 1e6, abs=1e-3) and b["lost"] == 0
+    assert sum(b.values()) == pytest.approx(r["usd_api"] - r["usd_eye"], abs=2e-3) and b["pictures"] > 0 and b["text"] > b["pictures"]      # one sheet was looked at; the handbook is new text once
+
+
+def test_an_answer_that_never_came_is_a_line_of_its_own(tmp_path, monkeypatch):
+    r, c, _k = API.film(tmp_path, [SAVE, {"hang": True}, DONE], monkeypatch); assert r["bill"]["lost"] > 0 and sum(r["bill"].values()) == pytest.approx(r["usd_api"] - r["usd_eye"], abs=2e-3)
+
+
+def test_the_door_knows_the_loops_own_tools(): assert FR.OWN == FA.LOOP
+
+
+def test_the_five_dearest_turns_say_what_they_were_for():
+    rows = [{"turn": 0, "tool": "claude", "usd": .3}] + [{"turn": t, "tool": "claude", "usd": u} for t, u in enumerate((.1, .5, .2, .4, .6, .05), 1)] + [{"turn": 5, "tool": "claude", "usd": .9, "eye": 1}, {"turn": 5, "tool": "join", "usd": 0.0}, {"turn": 5, "tool": "save", "usd": 0.0}, {"turn": 2, "tool": "clips", "usd": 1.9}]
+    d = FR.dearest(rows); assert [(x["turn"], x["usd"]) for x in d] == [(5, .6), (2, .5), (4, .4), (0, .3), (3, .2)] and d[0]["for"] == "join, save" and d[1]["for"] == "clips" and d[3]["for"] == "the start"
+
+
 def test_without_a_name_for_the_eye_it_is_the_hands_own_as_before(tmp_path, monkeypatch):
     r, c, _k = _film(tmp_path, monkeypatch, {}); assert r["ok"] and {b["model"] for b in c.bodies} == {"fake-opus"}
 
@@ -70,12 +93,20 @@ def test_clips_asked_and_clips_kept_are_counted_through_every_tool(monkeypatch, 
     _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0; said = json.load(open(os.path.join(core.WORK, "said.json"))); assert (said["clips_asked"], said["clips_kept"]) == (4, 2)
 
 
-NUMBERS = {"calls": 41, "tokens_a_call": 38000, "usd_eye": 0.4, "looks_usd": 0.3, "clips_asked": 18, "clips_kept": 9}
+NUMBERS = {"bill": {"written": 3.0, "pictures": 1.0, "text": 0.8, "again": 0.5, "lost": 0.0}, "dearest": [{"turn": 5, "usd": 0.6, "for": "join, save"}], "calls": 41, "tokens_a_call": 38000, "usd_eye": 0.4, "looks_usd": 0.3, "clips_asked": 18, "clips_kept": 9}
 def test_two_runs_on_one_script_stand_side_by_side_and_the_second_is_not_held_for_being_like_the_first(open_road, monkeypatch, film, tmp_path, capsys):
     _judges(monkeypatch); FR.door(_kit(tmp_path, film, hand="dear", api_usd=6.0, usd=3.0, **NUMBERS), "SHA1"); one = capsys.readouterr().out; r = FR.door(_kit(tmp_path, film, hand="cheap", api_usd=3.1, usd=2.5, **dict(NUMBERS, calls=55, clips_kept=7)), "SHA2"); two = capsys.readouterr().out
     assert r["gates"]["likeness"][0] == "pass" and "SIDE BY SIDE" in one and "SIDE BY SIDE" in two; t = {l.split("|")[0].strip(): [x.strip() for x in l.split("|")[1:]] for l in two[two.index("SIDE BY SIDE"):].splitlines() if "|" in l}
     assert t["hand"] == ["cheap", "dear"] and t["calls"] == ["55", "41"] and t["tokens a call"] == ["38000", "38000"] and t["USD hand"] == ["2.40", "5.30"] and t["USD eye"] == ["0.40", "0.40"] and t["USD looks at pictures"] == ["0.30", "0.30"] and t["USD machines"] == ["2.50", "3.00"] and t["minutes"] == ["70", "70"] and t["clips asked"] == ["18", "18"] and t["clips kept"] == ["7", "9"]
+    assert t["- written"] == ["3.00", "3.00"] and t["- new pictures"] == ["1.00", "1.00"] and t["- new text"] == ["0.80", "0.80"] and t["- read again"] == ["0.50", "0.50"] and "turn 5: USD 0.60 for join, save" in two
     assert "quicksand" not in two.lower(); s = json.loads(next(x for x in core.store().rows("Specials") if x["id"] == "SHA2")["steps"]); assert s["run"]["hand"] == "cheap" and s["run"]["clips_kept"] == 7
+
+
+def test_the_door_says_what_the_whole_film_cost_in_rupees_and_holds_none_for_it(open_road, monkeypatch, film, tmp_path, capsys):
+    """Order 11: the target is a number to look at; no film is held for it."""
+    _judges(monkeypatch); core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SHA4", "item": i, "provider": "x", "units": 1, "inr": x, "basis": "x"} for i, x in (("facts", 12.5), ("film_agent", 936.0))]); r = FR.door(_kit(tmp_path, film, hand="dear", api_usd=8.0, usd=3.0, **NUMBERS), "SHA4"); out = capsys.readouterr().out
+    rows = sum(float(x["inr"]) for x in core.store().rows("Cost_Log") if x["episode_id"] == "SHA4"); free = 3.0 * core.S("USD_INR", float); assert rows > 750 and f"THE BILL: Rs {rows + free:.0f} in all" in out and f"Rs {rows:.0f} in cash" in out and "aim 750" in out and "cost" not in [g for g in r["held"] if g != "costguard"]
+    s = json.loads(next(x for x in core.store().rows("Specials") if x["id"] == "SHA4")["steps"]); assert s["run"]["inr"] == pytest.approx(rows, abs=1)
 
 
 def test_a_film_whose_maker_left_no_numbers_says_so_and_nothing_breaks(open_road, monkeypatch, film, tmp_path, capsys):
@@ -85,4 +116,4 @@ def test_a_film_whose_maker_left_no_numbers_says_so_and_nothing_breaks(open_road
 # ------------------------------------------------------------------ the workflow
 def test_the_form_has_the_hand_with_the_dear_one_as_it_ships():
     w = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8")); q = (w.get("on") or w[True])["workflow_dispatch"]["inputs"]["hand"]
-    assert q["type"] == "choice" and q["options"] == ["dear", "cheap"] and q["default"] == "dear" and w["jobs"]["film_before"]["env"]["FILM_HAND"] == "${{ inputs.hand }}" and core.DEFAULTS["FILM_AGENT_EYE_MODEL"][0] == "" and len((w.get("on") or w[True])["workflow_dispatch"]["inputs"]) <= 10
+    assert q["type"] == "choice" and q["options"] == ["dear", "dear-medium", "cheap"] == list(FR.HANDS) and q["default"] == "dear" and w["jobs"]["film_before"]["env"]["FILM_HAND"] == "${{ inputs.hand }}" and core.DEFAULTS["FILM_AGENT_EYE_MODEL"][0] == "" and len((w.get("on") or w[True])["workflow_dispatch"]["inputs"]) <= 10
