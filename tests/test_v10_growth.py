@@ -157,9 +157,9 @@ def test_link_pack_lists_only_winners_once_a_week(monkeypatch, setting):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     setting("LINK_PACK_ALL", "FALSE")                                                               # Duet job 40: the winners-only card is the cell's FALSE (tests/test_job40_linkpack.py)
     _eps_with_reels(3, 30)
-    views = {"s0a": 50, "s0b": 900, "s1a": 60, "s1b": 70, "s2a": 2000, "s2b": 40}
+    views = {"s0a": 950, "s0b": 1900, "s1a": 960, "s1b": 970, "s2a": 5000, "s2b": 940, "s3a": 300}      # TINY NUMBERS: tested films; one of 300 views is none
     ids = SL.link_pack(views=views)
-    assert ids == ["s2a", "s0b", "s1b"] and SL.link_pack(views=views) == ids                      # above the median (65), best first
+    assert ids == ["s2a", "s0b", "s1b"] and SL.link_pack(views=views) == ids                      # above the median (965), best first
     cards = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "linkpack"]; assert len(cards) == 1 and cards[0]["tier"] == "week" and "studio.youtube.com/video/s2a/edit" in cards[0]["text"]
 
 def test_the_hourly_link_card_is_retired_the_winner_rule_spots_a_short_that_takes_off():
