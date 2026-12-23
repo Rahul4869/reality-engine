@@ -55,7 +55,7 @@ def test_the_ceiling_counts_domains_strong_sources_quotes_freshness_and_phantoms
     assert RND.ceiling(0, True, 1, True, 0) == 0 and RND.ceiling(1, False, 0, True, 0) == 4 and RND.ceiling(2, False, 0, True, 0) == 6
     assert RND.ceiling(3, True, 1.0, True, 0) == 10 and RND.ceiling(3, True, 1.0, False, 0) == 8 and RND.ceiling(3, True, 1.0, True, 2) == 6
     assert RND.ceiling(3, True, 1.0, True, 0, domain_only=True) == 6 and RND.ceiling(1, False, 0, False, 3) == 0
-    v = RND.verify(reply([src(0), src(1), src(2)], [{"text": "Three domains agree on re-hooks.", "sources": [0, 1, 2]}]), call(quotes=False), "technique")
+    v = RND.verify(reply([src(0), src(1), src(2)], [{"text": "Three domains agree on re-hooks.", "sources": [0, 1, 2]}]), call(quotes=False), "technique", now=dt.datetime(2026, 11, 11, 12, 0, tzinfo=dt.timezone.utc))      # near its sources' days: a technique's source is fresh for 730 days, so on the real clock this was red from October 2028 on
     assert v["ceiling"] == 9 and v["quoted_share"] == 0.0
 
 def test_gemini_grounding_is_matched_by_domain_only_and_tops_out_at_six():
