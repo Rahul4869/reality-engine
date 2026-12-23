@@ -405,7 +405,8 @@ class Film:
     def __enter__(self): return self
     def __exit__(self, *_e): self.close()
 
-    def pictures(self, jobs): return self._safe("scene", jobs)
+    def pictures(self, jobs):      # an order whose jobs all say make "edit" is an edit's: the interface of `pictures` holds here too
+        return self._safe("edit" if isinstance(jobs, (list, tuple)) and jobs and all(isinstance(j, dict) and j.get("make") == "edit" for j in jobs) else "scene", jobs)
     def edit(self, jobs): return self._safe("edit", jobs)
     def clips(self, jobs): return self._safe("clip", jobs)
 
@@ -440,8 +441,8 @@ class Film:
         others = sum(u.most() - u.told for w, u in self.m.items() if w != what)
         for _try in (0, 1):
             u = self.m.get(what) or self.m.setdefault(what, _Up(what, _wait_s(what))); room = left - others + u.told                                                                  # what this machine may come to in all, the part that was told before with it
-            secs = (lambda t: CP.pictures_s(what, send, t)) if what != "clip" else (lambda t: CM.takes_s(send, t)); load = CP.MODELS[what]["load_s"] if what != "clip" else CM.TAKES_LOAD_S
-            least, spent = (secs(False) - (load if u.up() else 0)) * u.rate, u.usd(); most = min(secs(True) * 1.2 * u.rate, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST)
+            secs = (lambda t: CP.pictures_s(what, send, t)) if what != "clip" else (lambda t: CM.takes_s(send, t)); load = CP.MODELS[what]["load_s"] + CP.MODELS[what]["first_s"] if what != "clip" else CM.TAKES_LOAD_S + CM.FIRST_S      # what a machine that is up has behind it
+            least, spent = (secs(False) - (load + CM.BOOT - CM.SPARE if u.up() else 0)) * u.rate, u.usd(); most = min(secs(True) * 1.2 * u.rate, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST)
             if spent + least * 1.1 > room: self._gather(); return self._no(f"the film's money: USD {max(0.0, room - spent):.2f} is left for it, one try of each needs {least * 1.1:.2f}")
             allow = min(room, spent + most); limit = min(ASK_S, secs(True) * 1.5 + BUSY_S); self.n += not _try; name = f"{what}{self.n}"
             r, warm, at = u.ask({"what": what, "make": what, "jobs": send, "files": files, "remakes": CM.REMAKES, "allow": allow, "spent": spent, "limit": limit, "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "load": load,
