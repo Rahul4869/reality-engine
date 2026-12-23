@@ -2118,6 +2118,7 @@ def S(key, cast=str):
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     try: return cast(v)
     except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+CHANNEL_IS = "<<CHANNEL_IS>>"      # STAGE 1b row 13: where a prompt says what this channel is (channel_is)
 CHANNEL_TOKEN = "<<CHANNEL>>"
 _CHANNEL_WARNED = []          # RULING_B10D D12: the empty-name warning is given once per process
 def channel_name():
@@ -2128,9 +2129,13 @@ def channel_name():
         _CHANNEL_WARNED.append(True)
         log("CHANNEL_NAME is empty: the shipped default name is used - set your channel's name in tab Settings", "WARN")
     return DEFAULTS["CHANNEL_NAME"][0]
+def channel_is():
+    """What this channel is, in one half sentence: the one text every department that still thinks is told."""
+    if S("STORY_ON", bool): return "a YouTube channel of short animated what-if stories in a warm, stylised 3D look, in which somebody like the viewer wakes up with one impossible power and it changes a day with the people close to him"
+    return "a YouTube channel of stop-motion courtroom comedies about science what-ifs"
 def channel_text(text):
-    """A prompt kept as module data with CHANNEL_TOKEN where the channel is named: the name is put in when the text is used."""
-    return str(text).replace(CHANNEL_TOKEN, channel_name())
+    """A prompt kept as module data with CHANNEL_TOKEN where the channel is named (and CHANNEL_IS where it says what it is): both are put in when the text is used."""
+    return str(text).replace(CHANNEL_TOKEN, channel_name()).replace(CHANNEL_IS, channel_is())
 def set_setting(key, value):
     st = store(); global _settings_cache
     if not st.update("Settings", "key", key, {"value": value}):

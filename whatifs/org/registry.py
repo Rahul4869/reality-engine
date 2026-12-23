@@ -139,9 +139,15 @@ CHECK_OWNER = {
     "drawn_plan": "D6", "drawn_shown": "D6",                                                                                        # v12 DRAWN: the drawn scenes on the shot list and on the finished file
 }
 
+RESTS = ("D2", "D3", "C")      # STAGE 1b row 13: the weekly research, the Board that judges it and the Council that decides on it change the old road's films alone. D2's free daily look and its watch on the platforms' rules go on
+def rests(dept):
+    """Does this department's paid thinking rest, because the story road makes the films? Then it asks nothing, waits for nothing, and no money is kept back for it."""
+    from whatifs import storyshort as STY
+    return dept in RESTS and STY.on()
+
 def runnable(dept):
     """Can this department act today (does any call site run it under the runner)? The escalation ladder skips a holder that cannot."""
-    return dept in ENTRY and (dept not in OFF_SWITCH or S(OFF_SWITCH[dept], bool))
+    return dept in ENTRY and (dept not in OFF_SWITCH or S(OFF_SWITCH[dept], bool)) and (dept == "D2" or not rests(dept))
 
 def inject(dept, trigger=None):
     """How the playbook reaches this run: 'prompt' for a creative run named in PROMPT while ORG_PROMPT_INJECT is on, else the department's base mode."""
