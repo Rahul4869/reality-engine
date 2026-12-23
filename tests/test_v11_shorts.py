@@ -54,6 +54,10 @@ def test_a_short_of_the_cadence_is_core_production_and_a_follow_up_obeys_the_gua
     assert SH._budget_ok(30)[0] is True                                                # core: the extras guard is not asked
     monkeypatch.setattr(G, "production_room_inr", lambda: 100.0); monkeypatch.setattr(G, "full_episode_inr", lambda: 600.0)
     monkeypatch.setattr(G, "episodes_left_this_month", lambda now=None: 1); monkeypatch.setattr(G, "max_long_videos", lambda: 4); monkeypatch.setattr(G, "long_videos_this_month", lambda: 0)      # desk A3: the stand-in takes the run's day
+    monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short",)); monkeypatch.setattr("whatifs.publicdoor.LEGACY", False)
+    assert SH._budget_ok(30)[0] is True and SH._budget_ok(101)[0] is False              # TROUBLES 9: while no long video can start its money is the Shorts' - never more than there is
+    monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short", "long")); assert SH._budget_ok(30)[0] is True      # ... nor is it kept when what is left starts none (Rs 100 of 600)
+    monkeypatch.setattr(G, "production_room_inr", lambda: 620.0)
     ok, why = SH._budget_ok(30); assert ok is False and "kept for 1 long slot" in why   # but never the money a long video needs
     _quiet(monkeypatch); st = core.store()
     st.append("Episodes", [{"episode_id": "E7", "premise": "What if the Sun went out?", "title": "The Sun On Trial"}])
