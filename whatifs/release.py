@@ -505,7 +505,10 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     rc = _paid_receipt(vid, rc, was_paid)
     t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first      # v12 F302: lifted above the thumbnail and the translations
     if rc.get("thumbnail", [""])[0] not in (SENT, OFF, REFUSED):
-        if not cov: rc["thumbnail"] = [OFF, "no cover (SHORT_THUMB_ON is FALSE, or none was kept): YouTube picks a frame"]
+        if not S("SHORT_THUMB_ON", bool): rc["thumbnail"] = [OFF, "SHORT_THUMB_ON is FALSE: YouTube picks a frame"]
+        elif not cov:                                                              # 23 Dec 2026 (his item 1195): a cover that is not there is a missing part, never "good"
+            rc["thumbnail"] = ([WAITING, "its kept cover could not be fetched this pass"] if str(row.get("cover") or "").strip() and not late
+                               else [REFUSED, "it has no cover of its own: YouTube picks a frame"])
         else:
             left = 0 if FAKE else max(0.0, S("SHORT_THUMB_WAIT_S", float)) if first else 0
             while not got.get("processed") and left > 0:
@@ -521,7 +524,7 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     if rc.get("captions", [""])[0] not in (SENT, OFF, REFUSED):                    # X_SEO item 5: our exact words, once (400 quota units)
         try:
             os.makedirs(WORK, exist_ok=True); srt = SEO.captions(row, os.path.join(WORK, f"{row['id']}.srt"))
-            if not srt: rc["captions"] = [OFF, "no timed lines that fit the script: YouTube's own captions stand"]
+            if not srt: rc["captions"] = [REFUSED, "no timed lines that fit the script: YouTube's own captions stand"]
             else: rc["captions"] = [SENT, "our own caption file"] if PUB.yt_captions(vid, srt) else [REFUSED, "YouTube refused the caption file"]
         except Exception as e: log(f"release: {vid}: the caption file was not sent ({scrub(e)[:120]})", "WARN"); rc["captions"] = [REFUSED, "the caption file could not be sent"]
     if rc.get("translations", [""])[0] not in (KEPT, OFF, SKIPPED, REFUSED):      # v12 F302: the Short's words in its first languages; a Short whose last word was kept, off, skipped or refused is never asked again
@@ -855,6 +858,16 @@ def _tell_missing(sid, now):
     m = _missing_memo(sid)
     for _ in range(2 if m and missing(sid) else 0): MEM.escalate(m["id"], TOLD, now=now)
 
+PARTS = {"thumbnail": "its own cover", "captions": "our caption file"}
+
+def _tell_parts(sid):
+    """23 Dec 2026 (his item 1195: no step left out): a Short that is up without its cover or its caption file is told to him in one line, once. Nothing waits for him."""
+    from whatifs import notify as NT
+    r = next((x for x in records(sid) if x["platform"] == "youtube"), {}); rc = r.get("receipts") or {}; key = f"short_part|{sid}"
+    gone = [k for k in PARTS if r.get("state") == FLAWED and (rc.get(k) or [""])[0] == REFUSED]
+    if not gone or any(x.get("dedupe_key") == key for x in store().rows("Owner_Actions")): return
+    NT.send("short_part", f"\"{' '.join(str((_short_row(sid) or {}).get('title') or sid).split())[:80]}\" is on YouTube without {' and '.join(PARTS[k] for k in gone)}: {'; '.join(rc[k][1] for k in gone)[:240]}. It stays up; you need do nothing.", dedupe_key=key)
+
 def again(sid, now=None):
     """v12 B7c (issue 115): he kept a Short that never went up - every platform it is missing on gets ONE more try at the next pass, inside the
     sending window. Returns what he is told ('' = nothing is missing here)."""
@@ -918,6 +931,8 @@ def short(sid, path=None, cover_path=None, now=None):
     recs = records(sid)
     if recs and all(r.get("state") in FINAL for r in recs) and not all(str(r.get("checked") or "").strip() for r in recs): gate(sid, now)
     _tell_missing(sid, now)                                                         # v12 B7c (issue 115): a Short past its tries goes straight to his list
+    try: _tell_parts(sid)
+    except Exception as e: log(f"release: {sid}: a missing part was not told: {scrub(e)[:120]}", "WARN", sid)
     return out
 
 def report(sid, now=None):

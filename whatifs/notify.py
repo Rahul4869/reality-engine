@@ -57,6 +57,7 @@ KINDS = {
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
     **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
     **_kinds(INFORM, "posted", "short_shape"),      # JOB 38 (G8): a Short YouTube may not show as a Short (too long, or not vertical) - told once, nothing deleted
+    **_kinds(INFORM, "posted", "short_part"),      # 23 Dec 2026 (his item 1195): a Short is up without its own cover or its caption file (release._tell_parts) - told once
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
     **_kinds(INFORM, "plan", "monthly_brief", "yearly_look", "preview_none", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
@@ -182,7 +183,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "style_pick": "whatifs.sheets:auto_lock", "sheets_review": "whatifs.sheets:auto_lock", "sheets_locked": "whatifs.sheets:auto_lock", "title_pick": "whatifs.packaging:rotate_tick", "short_title": "whatifs.packaging:short_titles",
     "voice_pick": "whatifs.manage:tick", "voice_trial": "whatifs.eleven:picked", "script_preview": "whatifs.preprod:run", "maker_line": "whatifs.maker:attach", "owner_verdict": "whatifs.org.verdicts:sync",
     "scheduled": "whatifs.manage:release", "live": "whatifs.manage:release", "audio_drop": "whatifs.manage:release", "below_bar": "whatifs.premise:below_bar_mail", "slot_skipped": "whatifs.manage:_produce_slot", "hd_late": "whatifs.hdgate:long_tick",
-    "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
+    "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "short_part": "whatifs.release:_tell_parts", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
     "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
     "ledger_miss": "whatifs.publicdoor:record_adopted", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
     # the changes of the code, the organisation and what he wrote

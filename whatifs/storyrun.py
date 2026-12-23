@@ -85,6 +85,18 @@ def cover_of(st):
             if k in own and len(x["figures"]) == 1 and 2 * i <= len(st["beats"]) and max(near, 0.5) > best[0]: best = (max(near, 0.5), k)
     return best[1], st["screen"] if len(st["screen"].split()) <= COVER_WORDS else ""
 
+def cover_file(st, got, ep, wd):
+    """The film's cover, drawn by code: from the picture of its moment (cover_of), else once more from the film's own frame there (the middle of that shot's clip: no caption lies on it). "" = neither could be read."""
+    from whatifs import shorts2 as SH
+    k, words = cover_of(st); out = os.path.join(wd, "cover.jpg")
+    def frame():
+        p = os.path.join(wd, "cover_frame.png"); c = got["clips"][k - 1]
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{_long(c) / 2:.2f}", "-i", c, "-frames:v", "1", p], check=True, timeout=120); return p
+    for what, src in (("its picture", lambda: got["pictures"][k - 1]), ("the film's own frame", frame)):
+        try: return SH.cover(src(), words, out)
+        except Exception as e: log(f"the cover of Short {ep} was not drawn from {what} ({scrub(e)[:100]})", "WARN", ep)
+    return ""
+
 def film(st, v, pl, got, ep, wd):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
@@ -94,9 +106,7 @@ def film(st, v, pl, got, ep, wd):
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
-    k, words = cover_of(st)
-    try: cov = SH.cover(got["pictures"][k - 1], words, p("cover.jpg"))
-    except Exception as e: cov = ""; log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
+    cov = cover_file(st, got, ep, wd)
     return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst}
 
 
