@@ -587,12 +587,16 @@ def seen(x):
     """A shot as the viewer sees it: how it begins -> how it ends; one that runs backwards begins with its end."""
     return " -> ".join((x["end"], x["start"]) if x.get("reverse") else (x["start"], x["end"]))
 
+def in_words(x):
+    """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind and on somebody's body, which the makers get in fields of their own."""
+    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
+
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
     who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what']}"]
     for k, b in enumerate(st["beats"], 1):
         out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
-                   + " | SEEN: " + " / ".join(seen(x) for x in b["shots"]))
+                   + " | SEEN: " + " / ".join(in_words(x) for x in b["shots"]))
     return "\n".join(out)
 
 def opened(st, k, why, told=()):
@@ -622,7 +626,7 @@ def retell(st, ep):
     "" = switched off, or no answer: nothing is held."""
     from whatifs.models import ask
     if not S("STORY_RETELL_ON", bool): return ""
-    try: out = _t(ask("story_retell", RETELL, "\n".join(seen(x) for b in st["beats"] for x in b["shots"]), want_json=False, max_tokens=1500, temperature=0.3, episode=ep), 1500); why = "an empty answer"
+    try: out = _t(ask("story_retell", RETELL, "\n".join(in_words(x) for b in st["beats"] for x in b["shots"]), want_json=False, max_tokens=1500, temperature=0.3, episode=ep), 1500); why = "an empty answer"
     except Exception as e: out, why = "", scrub(e)[:120]
     if not out: log(f"Short {ep}: nobody told the story back from its pictures ({why}): the judge reads it without that, nothing is held", "WARN", ep)
     return out

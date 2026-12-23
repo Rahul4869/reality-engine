@@ -42,3 +42,10 @@ def test_a_shot_that_runs_back_faster_than_it_fell_still_ends_whole(tmp_path):
 
 
 def test_the_writer_may_ask_for_it(): assert 'together with "same"' in ST.form()
+
+
+def test_whoever_reads_the_story_is_told_what_is_in_a_bubble_far_behind_and_worn(monkeypatch, setting):
+    from whatifs import models as M
+    st = first(); x = ST.shots(st)[1]; assert ST.in_words(x) == ST.seen(x) or any(x.get(c) for c in ("bubble", "crowd", "wears")); x.update(bubble="a dog as a king", crowd="ten small dancers", wears="a yellow raincoat")
+    line = ST.in_words(x); assert line.startswith(ST.seen(x)) and all(w in line for w in ("in the thought bubble: a dog as a king", "far behind, small: ten small dancers", "worn here: a yellow raincoat"))
+    assert line in ST._plain(st); got = []; setting("STORY_RETELL_ON", "TRUE"); monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: got.append(prompt) or "five sentences"); ST.retell(st, "SHST"); assert line in got[0]
