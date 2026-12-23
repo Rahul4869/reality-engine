@@ -1,1 +1,1420 @@
-[]
+[
+ {
+  "id": "grain-silo",
+  "premise": "What if you sink in a grain silo?",
+  "title": "What If You Sink In A Grain Silo?",
+  "last": "He hangs on the ladder above the corn, his legs free, and breathes.",
+  "place": "inside one tall round steel grain bin half full of yellow corn, a steel ladder bolted to the wall, the roof hatch open above",
+  "light": "one shaft of daylight from the roof hatch, dust hanging in it",
+  "sign": "the corn line on his legs",
+  "ordeal": {
+   "affliction": "sinking",
+   "what": "the corn drains out of a hole in the floor and pulls him down into the funnel it makes",
+   "want": "the steel ladder on the wall, one long step away",
+   "line": "once the corn is past his knees it holds him, and no pull of his own frees his legs",
+   "mark": "corn"
+  },
+  "beats": [
+   {
+    "line": "The corn under you starts to flow.",
+    "does": "stands on the corn",
+    "answers": "the corn slides under his boots toward the middle",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "It pours out below and pulls you in.",
+    "does": "takes a step back",
+    "answers": "the corn carries him toward the middle",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "Moving grain acts like quicksand. It buries you in seconds.",
+    "does": "pulls one foot up",
+    "answers": "the other foot sinks to the shin",
+    "view": "close",
+    "state": 25
+   },
+   {
+    "line": "You kick. The corn climbs your shins.",
+    "does": "kicks at the corn",
+    "answers": "the corn climbs up his shins",
+    "view": "home",
+    "state": 35
+   },
+   {
+    "line": "You have two or three seconds to act.",
+    "does": "turns to the wall",
+    "answers": "the ladder is one long step away",
+    "view": "move",
+    "state": 40
+   },
+   {
+    "line": "Wait, and in five you are trapped.",
+    "does": "stops kicking",
+    "answers": "the corn reaches below his knees",
+    "view": "home",
+    "state": 45
+   },
+   {
+    "line": "So you stop fighting it. You throw yourself at the wall.",
+    "does": "dives for the wall",
+    "answers": "his chest hits the steel beside the ladder",
+    "view": "move",
+    "state": 45
+   },
+   {
+    "line": "Your fingers close on a rung.",
+    "does": "grabs the lowest rung",
+    "answers": "the steel holds",
+    "view": "close",
+    "state": 45
+   },
+   {
+    "line": "In 22 seconds, it would cover you.",
+    "does": "hangs on the rung",
+    "answers": "the corn pours down past his legs",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "Pull with your arms. Your legs slide out.",
+    "does": "pulls himself up the ladder",
+    "answers": "his legs slide out of the corn",
+    "view": "close",
+    "state": 20
+   },
+   {
+    "line": "Up. And up.",
+    "does": "climbs",
+    "answers": "the corn drains away beneath him",
+    "view": "move",
+    "state": 5
+   },
+   {
+    "line": "The corn runs on below you. You breathe.",
+    "does": "hangs above the corn",
+    "answers": "the corn sinks away under his boots",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The moving grain acts like quicksand and buries the worker in seconds.",
+    "source": "OSHA fact sheet, Grain Storage Bins",
+    "link": "https://osha.gov/Publications/grainstorageFACTSHEET.pdf"
+   },
+   {
+    "claim": "From the time the auger starts, you have 2-3 seconds to react. In 4-5 seconds you are trapped.",
+    "source": "OSHA fact sheet, Grain Storage Bins",
+    "link": "https://osha.gov/Publications/grainstorageFACTSHEET.pdf"
+   },
+   {
+    "claim": "After 22 seconds, you are completely covered.",
+    "source": "OSHA fact sheet, Grain Storage Bins",
+    "link": "https://osha.gov/Publications/grainstorageFACTSHEET.pdf"
+   },
+   {
+    "claim": "The grain's behavior and weight make it extremely difficult for a worker to get out of the grain without assistance.",
+    "source": "OSHA fact sheet, Grain Storage Bins",
+    "link": "https://osha.gov/Publications/grainstorageFACTSHEET.pdf"
+   }
+  ],
+  "proof": {
+   "views": 76000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "space-station",
+  "premise": "What if you get stuck floating in a space station?",
+  "title": "What If You Get Stuck Floating In Space?",
+  "last": "His hand closes on the handrail on the wall, and he holds on.",
+  "place": "the middle of one wide white module of a space station, hatches on every side, a handrail on the wall out of reach",
+  "light": "even white cabin light, no shadows",
+  "sign": "the gap between his fingers and the wall",
+  "ordeal": {
+   "affliction": "other",
+   "what": "he floats in the middle of the module with nothing in reach, and nothing to push on",
+   "want": "the handrail on the wall",
+   "line": "in the middle of the module no kick and no stroke moves him to a wall",
+   "mark": "the gap"
+  },
+  "beats": [
+   {
+    "line": "You push off the wall too softly. And you stop.",
+    "does": "pushes off the wall",
+    "answers": "he drifts out and stops in the middle",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "The wall is just out of reach.",
+    "does": "reaches for the wall",
+    "answers": "his fingers close on air",
+    "view": "close",
+    "state": 20
+   },
+   {
+    "line": "You can get stuck like this, floating in the middle.",
+    "does": "stretches his whole body",
+    "answers": "the gap stays",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "So swim. Kick hard.",
+    "does": "kicks and swims",
+    "answers": "he barely moves",
+    "view": "move",
+    "state": 35
+   },
+   {
+    "line": "Flailing gets you almost nowhere.",
+    "does": "swims harder",
+    "answers": "he only turns where he hangs",
+    "view": "home",
+    "state": 40
+   },
+   {
+    "line": "Blow hard? You move, a little. Slowly.",
+    "does": "blows out hard",
+    "answers": "he drifts a finger's width",
+    "view": "close",
+    "state": 40
+   },
+   {
+    "line": "Wait, and the fans would pull you to an air vent.",
+    "does": "stops and waits",
+    "answers": "the air carries him the wrong way",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "But you have shoes. Take one off.",
+    "does": "pulls off one shoe",
+    "answers": "the shoe floats in his hand",
+    "view": "close",
+    "state": 50
+   },
+   {
+    "line": "Throw it hard, away from the wall.",
+    "does": "throws the shoe away from the wall",
+    "answers": "the shoe flies off, and he moves the other way",
+    "view": "move",
+    "state": 40
+   },
+   {
+    "line": "Push one way, and you go the other.",
+    "does": "drifts toward the wall",
+    "answers": "the wall comes closer",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "Your hand finds the rail. You hold on.",
+    "does": "grabs the handrail",
+    "answers": "the rail holds him",
+    "view": "close",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Chris Hadfield: you can get stuck floating in the center of Node 1, where open space is biggest; wait long enough, you will get pulled to an air inlet.",
+    "source": "Upworthy, quoting astronaut Chris Hadfield's 2011 answers",
+    "link": "https://www.upworthy.com/?p=2104"
+   },
+   {
+    "claim": "Blowing hard would move you a little, but slowly; flailing moves you only slightly.",
+    "source": "Upworthy, on the same video of Chris Hadfield",
+    "link": "https://www.upworthy.com/?p=2104"
+   },
+   {
+    "claim": "Pushing an object makes it fly away from you and you move backward: an equal and opposite push (Newton's third law, shown by astronaut Mark Vande Hei).",
+    "source": "Space.com on NASA's STEMonstrations video",
+    "link": "https://www.space.com/40242-astronaut-tests-newton-third-law-space-video.html"
+   }
+  ],
+  "proof": {
+   "views": 58000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "avalanche",
+  "premise": "What if you are caught in an avalanche?",
+  "title": "What If You Get Caught In An Avalanche?",
+  "last": "He sits up in the snow on the open slope, out to the waist, breathing the clear air.",
+  "place": "one steep white mountain slope under a ridge, a lone dark pine at its edge, the snow cut open from the side",
+  "light": "bright clear winter sun, blue sky",
+  "sign": "the snow over him and how hard it sets",
+  "ordeal": {
+   "affliction": "sinking",
+   "what": "the slope breaks and the snow carries him down and closes over him",
+   "want": "the surface, one arm's length above",
+   "line": "once the snow stops it sets hard, and a buried man can no longer move",
+   "mark": "snow"
+  },
+  "beats": [
+   {
+    "line": "The slope cracks, and the snow takes you.",
+    "does": "steps onto the slope",
+    "answers": "the snow breaks loose and carries him",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "It pulls you under. You are heavier than it is.",
+    "does": "goes under",
+    "answers": "the snow closes over his chest",
+    "view": "move",
+    "state": 30
+   },
+   {
+    "line": "So swim. Swim hard, or you sink.",
+    "does": "swims with arms and legs",
+    "answers": "he stays near the top of the flow",
+    "view": "home",
+    "state": 40
+   },
+   {
+    "line": "It slows. Push one hand up, now.",
+    "does": "thrusts one hand up",
+    "answers": "his hand breaks out into the air",
+    "view": "close",
+    "state": 50
+   },
+   {
+    "line": "Clear a space in front of your mouth.",
+    "does": "cups his face with the other hand",
+    "answers": "a small hollow opens in front of his mouth",
+    "view": "close",
+    "state": 60
+   },
+   {
+    "line": "It stops. And sets like concrete.",
+    "does": "tries to move",
+    "answers": "the snow holds him fast",
+    "view": "home",
+    "state": 80
+   },
+   {
+    "line": "Spit to find which way is up? It does not matter.",
+    "does": "stays still",
+    "answers": "his hand is already up in the sun",
+    "view": "move",
+    "state": 80
+   },
+   {
+    "line": "The air in the snow goes bad as you breathe.",
+    "does": "breathes slowly into the hollow",
+    "answers": "the hollow holds",
+    "view": "close",
+    "state": 85
+   },
+   {
+    "line": "But your hand is out. Dig down from it.",
+    "does": "digs with the free hand",
+    "answers": "snow breaks off around his arm",
+    "view": "home",
+    "state": 70
+   },
+   {
+    "line": "Your face comes free. Air.",
+    "does": "pushes his head up",
+    "answers": "his face breaks out into the sun",
+    "view": "close",
+    "state": 40
+   },
+   {
+    "line": "You sit up on the slope. You breathe.",
+    "does": "sits up",
+    "answers": "the clear air fills his chest",
+    "view": "home",
+    "state": 10
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A human body is about three times denser than avalanche debris and it tends to sink unless it's swimming hard.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   },
+   {
+    "claim": "Push a hand upward. Clear an air space in front of your mouth.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   },
+   {
+    "claim": "After the avalanche comes to a stop, the debris will instantly set up like concrete.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   },
+   {
+    "claim": "It doesn't matter which way is up.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   },
+   {
+    "claim": "People die because their carbon dioxide builds up in the snow around their mouth.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   },
+   {
+    "claim": "Unless you are very near the surface or have a hand sticking up out of the snow, it's almost impossible to dig yourself out.",
+    "source": "Utah Avalanche Center, FAQ",
+    "link": "https://utahavalanchecenter.org/education/faq"
+   }
+  ],
+  "proof": {
+   "views": 40000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "frozen-pole",
+  "premise": "What if your tongue gets stuck to a frozen pole?",
+  "title": "What If Your Tongue Gets Stuck To A Frozen Pole?",
+  "last": "He stands by the pole, his tongue back in his mouth, the bottle in his hand.",
+  "place": "one grey steel pole in an empty snowy schoolyard, a backpack on the snow at its foot",
+  "light": "bright low winter sun, long blue shadows",
+  "sign": "the white frost spreading on the steel around his tongue",
+  "ordeal": {
+   "affliction": "cold",
+   "what": "the wet of his tongue freezes to the steel and the steel drinks the heat from it",
+   "want": "the warm water bottle in his backpack, at his feet",
+   "line": "pulled, the tongue leaves a piece of itself on the steel",
+   "mark": "frost"
+  },
+  "beats": [
+   {
+    "line": "One touch, and your tongue is frozen to the pole.",
+    "does": "licks the steel pole",
+    "answers": "his tongue sticks fast",
+    "view": "home",
+    "state": 15
+   },
+   {
+    "line": "You pull. It holds.",
+    "does": "pulls his head back",
+    "answers": "the tongue stretches and stays",
+    "view": "close",
+    "state": 25
+   },
+   {
+    "line": "The steel takes heat faster than your body can give it.",
+    "does": "breathes out hard",
+    "answers": "white frost spreads on the steel",
+    "view": "home",
+    "state": 35
+   },
+   {
+    "line": "It pulls heat up to 400 times better than your tongue.",
+    "does": "presses his hands to his cheeks",
+    "answers": "the frost creeps wider",
+    "view": "close",
+    "state": 45
+   },
+   {
+    "line": "Pull harder? The pole keeps a piece of your tongue.",
+    "does": "tenses to yank",
+    "answers": "the tongue does not give",
+    "view": "home",
+    "state": 55
+   },
+   {
+    "line": "So stop. Do not pull.",
+    "does": "goes still",
+    "answers": "the pole holds him there",
+    "view": "move",
+    "state": 60
+   },
+   {
+    "line": "The bottle in your bag. Warm water.",
+    "does": "reaches down for his bag",
+    "answers": "his fingers find the bottle",
+    "view": "move",
+    "state": 60
+   },
+   {
+    "line": "Pour it where the tongue meets the pole.",
+    "does": "pours warm water on the pole",
+    "answers": "the frost runs off as water",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "The ice lets go.",
+    "does": "eases his head back",
+    "answers": "his tongue slides free",
+    "view": "close",
+    "state": 10
+   },
+   {
+    "line": "Your tongue is free. And it is all yours.",
+    "does": "steps back from the pole",
+    "answers": "the pole stands bare and wet",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The metal takes heat faster than your body can replenish it (Frank J. DiSalvo, Cornell).",
+    "source": "Live Science, Will Your Tongue Really Stick to a Frozen Flagpole?",
+    "link": "https://www.livescience.com/32237-will-your-tongue-really-stick-to-a-frozen-flagpole.html"
+   },
+   {
+    "claim": "The metal is a much better conductor than your tongue (up to 400 times more powerful).",
+    "source": "Live Science, Will Your Tongue Really Stick to a Frozen Flagpole?",
+    "link": "https://www.livescience.com/32237-will-your-tongue-really-stick-to-a-frozen-flagpole.html"
+   },
+   {
+    "claim": "Pulling it off tears off a piece of your tongue.",
+    "source": "Live Science, Will Your Tongue Really Stick to a Frozen Flagpole?",
+    "link": "https://www.livescience.com/32237-will-your-tongue-really-stick-to-a-frozen-flagpole.html"
+   },
+   {
+    "claim": "Pour warm water on the area where the tongue meets the pole, and the tongue should come free.",
+    "source": "Live Science, Will Your Tongue Really Stick to a Frozen Flagpole?",
+    "link": "https://www.livescience.com/32237-will-your-tongue-really-stick-to-a-frozen-flagpole.html"
+   }
+  ],
+  "proof": {
+   "views": 34000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "volcano-edge",
+  "premise": "What if you stand at the edge of a volcano?",
+  "title": "What If You Stand At The Edge Of A Volcano?",
+  "last": "He sits on the high rim by the black rock and breathes the clear wind.",
+  "place": "the grey ash rim of a smoking crater, a small hollow just below the rim, one tall black rock at the top of the slope",
+  "light": "flat grey daylight through thin haze",
+  "sign": "how far down into the hollow he has gone",
+  "ordeal": {
+   "affliction": "no-air",
+   "what": "the hollow below the rim is full of an invisible gas that pushes the air out",
+   "want": "the rim above, one step up the slope",
+   "line": "in the gas he blacks out within a few breaths, and the hollow keeps him",
+   "mark": "ash"
+  },
+  "beats": [
+   {
+    "line": "The rim crumbles under you. You slide into a hollow.",
+    "does": "slides down the ash",
+    "answers": "the ground drops him into the hollow",
+    "view": "home",
+    "state": 15
+   },
+   {
+    "line": "You fear the crater below. It is not what kills you here.",
+    "does": "looks down at the smoking crater",
+    "answers": "the crater smokes far below",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "The hollow is full of a gas you cannot see.",
+    "does": "breathes in",
+    "answers": "nothing looks wrong",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "It is heavier than air. It pools in low ground.",
+    "does": "sits down in the hollow",
+    "answers": "his breath comes short",
+    "view": "close",
+    "state": 40
+   },
+   {
+    "line": "Enough of it, and you black out fast.",
+    "does": "rubs his eyes",
+    "answers": "the slope tilts in front of him",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "You want to lie down. Do not.",
+    "does": "starts to lie back",
+    "answers": "his body sinks deeper into the hollow",
+    "view": "move",
+    "state": 60
+   },
+   {
+    "line": "Climb. Even one step up the slope may be enough.",
+    "does": "crawls up the ash",
+    "answers": "the ash slides under his hands",
+    "view": "home",
+    "state": 65
+   },
+   {
+    "line": "Up out of the low ground.",
+    "does": "pulls himself over the rim",
+    "answers": "the wind hits his face",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "You breathe the wind. Your head clears.",
+    "does": "breathes in the wind",
+    "answers": "the slope stops tilting",
+    "view": "close",
+    "state": 10
+   },
+   {
+    "line": "You sit on the high rim, far from the hollow.",
+    "does": "sits by the black rock",
+    "answers": "the clear air holds him",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Because cold carbon dioxide gas is heavier than air it can flow into low-lying areas.",
+    "source": "USGS Volcano Hazards Program",
+    "link": "https://www.usgs.gov/programs/vhp/volcanic-gases-can-be-harmful-health-vegetation-and-infrastructure"
+   },
+   {
+    "claim": "At mixing ratios exceeding about 15%, carbon dioxide quickly causes unconsciousness and death.",
+    "source": "USGS Volcano Hazards Program",
+    "link": "https://www.usgs.gov/programs/vhp/volcanic-gases-can-be-harmful-health-vegetation-and-infrastructure"
+   },
+   {
+    "claim": "It is important to avoid small depressions and low areas that might be CO2 traps; even a single step upslope may be adequate to escape death.",
+    "source": "USGS Volcano Hazards Program",
+    "link": "https://www.usgs.gov/programs/vhp/volcanic-gases-can-be-harmful-health-vegetation-and-infrastructure"
+   }
+  ],
+  "proof": {
+   "views": 33000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "falling-elevator",
+  "premise": "What if your elevator falls?",
+  "title": "What If Your Elevator Falls?",
+  "last": "He lies on the floor of the stopped car, hands over his head, and breathes.",
+  "place": "one steel elevator car in a tall dark shaft, cut open from the side, the steel rails on the shaft wall",
+  "light": "the car's one white ceiling light, the shaft dark around it",
+  "sign": "how fast the car is dropping",
+  "ordeal": {
+   "affliction": "other",
+   "what": "the car drops down the shaft and he falls with it",
+   "want": "the brakes on the rails",
+   "line": "a car that hits the bottom at full speed throws him into the floor",
+   "mark": "speed"
+  },
+  "beats": [
+   {
+    "line": "A bang above you. The floor drops.",
+    "does": "grabs the handrail",
+    "answers": "the car falls down the shaft",
+    "view": "home",
+    "state": 20
+   },
+   {
+    "line": "You float off the floor.",
+    "does": "lets go of the rail",
+    "answers": "he lifts in the falling car",
+    "view": "move",
+    "state": 30
+   },
+   {
+    "line": "But this car hangs on four to eight steel cables.",
+    "does": "looks up at the ceiling",
+    "answers": "the ceiling light flickers",
+    "view": "home",
+    "state": 40
+   },
+   {
+    "line": "Each one can hold it alone.",
+    "does": "reaches for the wall",
+    "answers": "his hand slides on the steel",
+    "view": "close",
+    "state": 45
+   },
+   {
+    "line": "And if it falls too fast, brakes grab the rails.",
+    "does": "braces against the wall",
+    "answers": "the car shakes",
+    "view": "home",
+    "state": 60
+   },
+   {
+    "line": "Jump at the end? It saves two or three miles an hour.",
+    "does": "bends his knees to jump",
+    "answers": "the car keeps falling",
+    "view": "move",
+    "state": 65
+   },
+   {
+    "line": "So do not jump. Lie flat on your back.",
+    "does": "lies flat on the floor",
+    "answers": "his whole back meets the floor",
+    "view": "home",
+    "state": 70
+   },
+   {
+    "line": "Cover your face and head.",
+    "does": "covers his head with his arms",
+    "answers": "the light goes out",
+    "view": "close",
+    "state": 70
+   },
+   {
+    "line": "The brakes bite.",
+    "does": "presses flat",
+    "answers": "steel grinds on steel outside",
+    "view": "move",
+    "state": 50
+   },
+   {
+    "line": "The car slows. And stops.",
+    "does": "holds still",
+    "answers": "the car stops dead in the shaft",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "You are still. You breathe.",
+    "does": "breathes out",
+    "answers": "the shaft is quiet",
+    "view": "close",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Traction elevators use four to eight steel cables, and each one can hold the car alone.",
+    "source": "Live Science, How to Survive an Elevator Free Fall",
+    "link": "https://www.livescience.com/33445-how-survive-falling-elevator.html"
+   },
+   {
+    "claim": "If the car descends too fast, the governor activates brakes on the elevator's travel rails.",
+    "source": "Live Science, How to Survive an Elevator Free Fall",
+    "link": "https://www.livescience.com/33445-how-survive-falling-elevator.html"
+   },
+   {
+    "claim": "Jumping at the last moment reduces the speed by 2 or 3 mph at best.",
+    "source": "Live Science, How to Survive an Elevator Free Fall",
+    "link": "https://www.livescience.com/33445-how-survive-falling-elevator.html"
+   },
+   {
+    "claim": "The consensus advice is to lie flat on your back on the floor and cover your face and head to guard against debris.",
+    "source": "Live Science, How to Survive an Elevator Free Fall",
+    "link": "https://www.livescience.com/33445-how-survive-falling-elevator.html"
+   }
+  ],
+  "proof": {
+   "views": 32000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "sinking-car",
+  "premise": "What if your car sinks?",
+  "title": "What If Your Car Sinks Into A Lake?",
+  "last": "He lies on the grass of the bank under the willow, wet, coughing, and breathing.",
+  "place": "inside one small grey car going nose down into a wide brown lake, the bank and one willow tree behind it, cut open from the side to show the water line",
+  "light": "grey afternoon light through the windows",
+  "sign": "the water line inside the car",
+  "ordeal": {
+   "affliction": "sinking",
+   "what": "the car fills with water and goes down with him strapped in it",
+   "want": "the open air outside the side window",
+   "line": "once the water is over the windows he cannot push the door or the window open",
+   "mark": "water"
+  },
+  "beats": [
+   {
+    "line": "Your car is in the lake. It floats, for now.",
+    "does": "grips the wheel",
+    "answers": "the car tips nose down",
+    "view": "home",
+    "state": 15
+   },
+   {
+    "line": "It floats for seconds, or a few minutes.",
+    "does": "reaches for his phone",
+    "answers": "the water reaches his shoes",
+    "view": "close",
+    "state": 20
+   },
+   {
+    "line": "Call for help? No. There is no time.",
+    "does": "drops the phone",
+    "answers": "the water reaches his knees",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "Wait for it to fill, then open the door? Nonsense.",
+    "does": "pushes at the door",
+    "answers": "the door will not open",
+    "view": "move",
+    "state": 40
+   },
+   {
+    "line": "You have about one minute. Go now.",
+    "does": "unclips his seat belt",
+    "answers": "the belt slides off",
+    "view": "close",
+    "state": 45
+   },
+   {
+    "line": "Belt off. Window open.",
+    "does": "presses the window button",
+    "answers": "the window slides down",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "The lake pours in.",
+    "does": "takes a deep breath",
+    "answers": "the water hits his chest",
+    "view": "move",
+    "state": 70
+   },
+   {
+    "line": "Out through the window. Now.",
+    "does": "pulls himself out through the window",
+    "answers": "the water pushes against him",
+    "view": "close",
+    "state": 80
+   },
+   {
+    "line": "Behind you, the car goes under.",
+    "does": "kicks free of the car",
+    "answers": "the car sinks away below",
+    "view": "home",
+    "state": 90
+   },
+   {
+    "line": "Swim for the bank.",
+    "does": "swims to the bank",
+    "answers": "the bank comes closer",
+    "view": "move",
+    "state": 40
+   },
+   {
+    "line": "Grass under you. You breathe.",
+    "does": "crawls onto the grass",
+    "answers": "the air fills his chest",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The vehicle's only going to float on the surface of the water for seconds to several minutes (Gerry Dworkin).",
+    "source": "NPR, 2024, quoting Gerry Dworkin and Gordon Giesbrecht",
+    "link": "https://www.npr.org/2024/03/26/1241003930/car-submerged-underwater-escape"
+   },
+   {
+    "claim": "Disengage your seat belt, open your windows, and then get out as soon as you can; waiting for the car to fill is nonsense, the escape needs to occur immediately.",
+    "source": "NPR, 2024, quoting Gerry Dworkin and Gordon Giesbrecht",
+    "link": "https://www.npr.org/2024/03/26/1241003930/car-submerged-underwater-escape"
+   },
+   {
+    "claim": "Drivers have about one minute to act once the vehicle enters the water; they should not call 911 before getting out.",
+    "source": "NPR, 2024, quoting Gerry Dworkin and Gordon Giesbrecht",
+    "link": "https://www.npr.org/2024/03/26/1241003930/car-submerged-underwater-escape"
+   },
+   {
+    "claim": "Once the car is fully underwater, water pressure against the windows and doors can make them hard to open.",
+    "source": "NPR, 2024, quoting Gerry Dworkin and Gordon Giesbrecht",
+    "link": "https://www.npr.org/2024/03/26/1241003930/car-submerged-underwater-escape"
+   }
+  ],
+  "proof": {
+   "views": 31000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "deep-dive",
+  "premise": "What if you dive too deep into the ocean?",
+  "title": "What If You Dive Too Deep?",
+  "last": "He floats at the surface by the yellow buoy, face up in the sun, breathing.",
+  "place": "open blue sea over white sand far below, one white rope hanging straight down from a yellow buoy",
+  "light": "bright sun from above, blue light fading below",
+  "sign": "how deep he is on the rope",
+  "ordeal": {
+   "affliction": "weight",
+   "what": "the deeper he goes, the more the water squeezes the air in his lungs, and the less he floats",
+   "want": "the bright surface by the yellow buoy",
+   "line": "deep enough, the water stops lifting him and pulls him down",
+   "mark": "depth"
+  },
+  "beats": [
+   {
+    "line": "One breath, and you dive down the rope.",
+    "does": "dives head first beside the rope",
+    "answers": "the water closes over him",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "Every 10 meters down, the water pushes one more atmosphere.",
+    "does": "kicks down along the rope",
+    "answers": "his ears ache",
+    "view": "move",
+    "state": 25
+   },
+   {
+    "line": "It squeezes the air in your lungs smaller.",
+    "does": "pinches his nose",
+    "answers": "his chest grows tight",
+    "view": "close",
+    "state": 35
+   },
+   {
+    "line": "Past about 10 meters, you stop floating.",
+    "does": "stops kicking",
+    "answers": "he keeps going down",
+    "view": "home",
+    "state": 45
+   },
+   {
+    "line": "Now the sea pulls you down.",
+    "does": "looks down the rope",
+    "answers": "the sand comes up below",
+    "view": "move",
+    "state": 55
+   },
+   {
+    "line": "Your breath is running short. Turn.",
+    "does": "turns head up",
+    "answers": "the surface is a bright circle far above",
+    "view": "home",
+    "state": 65
+   },
+   {
+    "line": "Kick. Pull on the rope.",
+    "does": "pulls himself up the rope",
+    "answers": "he rises slowly",
+    "view": "close",
+    "state": 60
+   },
+   {
+    "line": "It is heavy work at first.",
+    "does": "kicks hard",
+    "answers": "the rope slides through his hands",
+    "view": "move",
+    "state": 50
+   },
+   {
+    "line": "Then your lungs grow again, and the sea lifts you.",
+    "does": "rises along the rope",
+    "answers": "he speeds up toward the light",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "The last few meters feel light.",
+    "does": "breathes out a little",
+    "answers": "bubbles rise around him",
+    "view": "close",
+    "state": 10
+   },
+   {
+    "line": "Air. You float. You breathe.",
+    "does": "breaks the surface",
+    "answers": "the sun hits his face",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "For every 33 feet (10.06 meters) you go down, the pressure increases by one atmosphere.",
+    "source": "NOAA National Ocean Service",
+    "link": "https://oceanservice.noaa.gov/facts/pressure.html"
+   },
+   {
+    "claim": "As you descend, water pressure compresses the air in your lungs, reducing volume and buoyancy; you become negatively buoyant usually after 10-12 meters.",
+    "source": "SSI, How to Master Freediving Buoyancy",
+    "link": "https://www.divessi.com/en/blog/how-to-master-freediving-buoyancy-10370.html"
+   },
+   {
+    "claim": "On the way back up, lung expansion restores buoyancy, making the final few meters feel lighter.",
+    "source": "SSI, How to Master Freediving Buoyancy",
+    "link": "https://www.divessi.com/en/blog/how-to-master-freediving-buoyancy-10370.html"
+   }
+  ],
+  "proof": {
+   "views": 14000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "plane-fall",
+  "premise": "What if you fall from a plane without a parachute?",
+  "title": "What If You Fall From A Plane With No Parachute?",
+  "last": "He lies in deep snow under the fir trees, alive, and breathes.",
+  "place": "the open sky high over a dark forest of fir trees deep in snow, a white snow slope among them",
+  "light": "bright clear sky, the sun low",
+  "sign": "how far he has fallen toward the trees",
+  "ordeal": {
+   "affliction": "other",
+   "what": "he falls from the plane with nothing to slow him but the air",
+   "want": "the snow under the fir trees below",
+   "line": "hit flat ground at full speed, and the ground stops him all at once",
+   "mark": "speed"
+  },
+  "beats": [
+   {
+    "line": "The door opens, and you fall out. No parachute.",
+    "does": "tumbles out of the plane",
+    "answers": "the sky takes him",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "You think you fall faster and faster. You do not.",
+    "does": "tumbles over and over",
+    "answers": "the wind roars around him",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "The air holds you at about 120 miles an hour.",
+    "does": "falls on",
+    "answers": "the wind presses his face",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "Dive head first, and it goes up to 200.",
+    "does": "tips head down",
+    "answers": "the trees rush up faster",
+    "view": "close",
+    "state": 40
+   },
+   {
+    "line": "Flatten out. Belly down, arms and legs wide.",
+    "does": "spreads arms and legs",
+    "answers": "he slows to about 110",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "Trees. Their branches can slow you down.",
+    "does": "steers with his arms",
+    "answers": "he drifts over the firs",
+    "view": "close",
+    "state": 70
+   },
+   {
+    "line": "Snow has caught others who fell like this.",
+    "does": "aims for the deep snow",
+    "answers": "the snow slope comes up",
+    "view": "move",
+    "state": 80
+   },
+   {
+    "line": "Firs and snow once broke a fall from 18,000 feet.",
+    "does": "falls into the treetops",
+    "answers": "the branches whip and bend under him",
+    "view": "home",
+    "state": 90
+   },
+   {
+    "line": "That fall ended in a sprained leg.",
+    "does": "drops through the branches",
+    "answers": "branch after branch slows him",
+    "view": "close",
+    "state": 95
+   },
+   {
+    "line": "Deep snow takes you.",
+    "does": "lands in the snow",
+    "answers": "the snow swallows the blow",
+    "view": "move",
+    "state": 100
+   },
+   {
+    "line": "You lie still. You breathe. You are alive.",
+    "does": "lies in the snow",
+    "answers": "the forest is quiet",
+    "view": "home",
+    "state": 100
+   }
+  ],
+  "facts": [
+   {
+    "claim": "In a normal position for a skydiver, the speed is around 120 miles per hour (Rhett Allain).",
+    "source": "KCUR, How to Survive a 10,000-foot Fall, quoting physicist Rhett Allain and Jim Hamilton",
+    "link": "https://www.kcur.org/2018-08-24/how-to-survive-a-10-000-foot-fall"
+   },
+   {
+    "claim": "Stomach down, arms and legs spread, a skydiver falls at roughly 110 mph; in a diving posture, as fast as 200 mph.",
+    "source": "Indiana Public Media, A Moment of Science",
+    "link": "https://www.ipm.org/show/amomentofscience/2019-09-16/skydivers-control-terminal-velocity"
+   },
+   {
+    "claim": "A good thing to land on might be a tree, because you could hit the branches as you're going down; snow has caught survivors.",
+    "source": "KCUR, How to Survive a 10,000-foot Fall, quoting physicist Rhett Allain and Jim Hamilton",
+    "link": "https://www.kcur.org/2018-08-24/how-to-survive-a-10-000-foot-fall"
+   },
+   {
+    "claim": "Nicholas Alkemade fell 18,000 feet without a parachute; his fall was broken by fir trees and a soft snow cover, and he suffered only a sprained leg.",
+    "source": "Wikipedia, Nicholas Alkemade",
+    "link": "https://en.wikipedia.org/wiki/Nicholas_Alkemade"
+   }
+  ],
+  "proof": {
+   "views": 10000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "no-oxygen",
+  "premise": "What if the air had no oxygen for 5 seconds?",
+  "title": "What If The Air Had No Oxygen For 5 Seconds?",
+  "last": "He stands by the bus stop sign, breathing the good air again, the street bright around him.",
+  "place": "one empty city street at noon, a red bus stop sign on a pole beside him",
+  "light": "bright midday sun",
+  "sign": "how long he has held his breath",
+  "ordeal": {
+   "affliction": "no-air",
+   "what": "the air around him holds no oxygen, and one breath of it takes the oxygen he has",
+   "want": "his next breath of good air",
+   "line": "one or two breaths of it and he falls without a warning",
+   "mark": "breath"
+  },
+  "beats": [
+   {
+    "line": "The oxygen is gone from the air. Right now.",
+    "does": "stands by the bus stop",
+    "answers": "the street looks the same",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "You would expect to gasp and choke. You would not.",
+    "does": "breathes in without knowing",
+    "answers": "he feels nothing",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "You get no warning. You cannot sense it.",
+    "does": "looks around",
+    "answers": "nothing has changed",
+    "view": "home",
+    "state": 30
+   },
+   {
+    "line": "And one or two breaths of it can knock you out.",
+    "does": "feels his knees go soft",
+    "answers": "the street tilts",
+    "view": "close",
+    "state": 40
+   },
+   {
+    "line": "So the breath in your chest is all you have.",
+    "does": "holds his breath",
+    "answers": "his cheeks swell",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "Do not breathe out. Do not breathe in.",
+    "does": "presses his lips shut",
+    "answers": "his chest aches for air",
+    "view": "close",
+    "state": 60
+   },
+   {
+    "line": "Hold it.",
+    "does": "grips the sign pole",
+    "answers": "the pole holds him up",
+    "view": "move",
+    "state": 70
+   },
+   {
+    "line": "Hold it.",
+    "does": "squeezes his eyes shut",
+    "answers": "his heart pounds",
+    "view": "home",
+    "state": 80
+   },
+   {
+    "line": "Then the oxygen is back.",
+    "does": "lets the breath go",
+    "answers": "the air rushes in",
+    "view": "move",
+    "state": 50
+   },
+   {
+    "line": "You breathe. And it is good air.",
+    "does": "breathes deep",
+    "answers": "his head clears",
+    "view": "close",
+    "state": 20
+   },
+   {
+    "line": "The street is bright. You are fine.",
+    "does": "stands up straight",
+    "answers": "the street hums around him",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The exposed person has no warning and cannot sense that the oxygen level is too low.",
+    "source": "US Chemical Safety Board, Hazards of Nitrogen Asphyxiation",
+    "link": "https://www.csb.gov/assets/1/20/sb-nitrogen-6-11-03.pdf?13883"
+   },
+   {
+    "claim": "Breathing an atmosphere with too little oxygen can cause unconsciousness after only one or two breaths.",
+    "source": "US Chemical Safety Board, Hazards of Nitrogen Asphyxiation",
+    "link": "https://www.csb.gov/assets/1/20/sb-nitrogen-6-11-03.pdf?13883"
+   },
+   {
+    "claim": "Normal air holds 20.9 percent oxygen.",
+    "source": "US Chemical Safety Board, Hazards of Nitrogen Asphyxiation",
+    "link": "https://www.csb.gov/assets/1/20/sb-nitrogen-6-11-03.pdf?13883"
+   }
+  ],
+  "proof": {
+   "views": 4000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "lightning",
+  "premise": "What if lightning is about to strike you?",
+  "title": "What If Lightning Is About To Strike You?",
+  "last": "He sits in the closed car at the foot of the hill, the storm on the roof, safe.",
+  "place": "one bare grassy hilltop under a black storm cloud, a dirt path down to one small grey car parked at the foot of the hill",
+  "light": "dark storm light, the grass bright green against the black cloud",
+  "sign": "how low and near the storm cloud has come",
+  "ordeal": {
+   "affliction": "current",
+   "what": "lightning from the storm cloud strikes the high bare ground he stands on",
+   "want": "the hard-topped car at the foot of the hill",
+   "line": "out on the bare hill there is no place where the storm cannot reach him",
+   "mark": "storm"
+  },
+  "beats": [
+   {
+    "line": "Thunder. And you are on top of a bare hill.",
+    "does": "stands on the hilltop",
+    "answers": "the black cloud rolls over him",
+    "view": "home",
+    "state": 20
+   },
+   {
+    "line": "No place outside is safe in a storm.",
+    "does": "looks around the bare hill",
+    "answers": "there is nothing but grass",
+    "view": "move",
+    "state": 30
+   },
+   {
+    "line": "Crouch low, the old advice says? It does little to protect you.",
+    "does": "starts to crouch",
+    "answers": "the cloud comes lower",
+    "view": "home",
+    "state": 40
+   },
+   {
+    "line": "Your hair stands up? That is no warning to count on.",
+    "does": "touches his hair",
+    "answers": "the air hums",
+    "view": "close",
+    "state": 50
+   },
+   {
+    "line": "You need a building, or a hard metal roof.",
+    "does": "spots the car below",
+    "answers": "the car sits at the foot of the hill",
+    "view": "move",
+    "state": 55
+   },
+   {
+    "line": "So run. Down off the high ground.",
+    "does": "runs down the path",
+    "answers": "the cloud flashes above him",
+    "view": "home",
+    "state": 65
+   },
+   {
+    "line": "The car. Get in.",
+    "does": "pulls the car door open",
+    "answers": "the door swings wide",
+    "view": "close",
+    "state": 75
+   },
+   {
+    "line": "Shut the door.",
+    "does": "slams the door shut",
+    "answers": "the noise falls away",
+    "view": "home",
+    "state": 80
+   },
+   {
+    "line": "Lightning hits the hill above you.",
+    "does": "sits still",
+    "answers": "the flash lights the car",
+    "view": "move",
+    "state": 90
+   },
+   {
+    "line": "You are in the car. You are safe.",
+    "does": "breathes out",
+    "answers": "the storm beats on the roof",
+    "view": "close",
+    "state": 90
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The National Weather Service stopped recommending the crouch in 2008; the crouch simply doesn't provide a significant level of protection.",
+    "source": "National Weather Service, The Lightning Crouch",
+    "link": "https://www.weather.gov/safety/lightning-crouch"
+   },
+   {
+    "claim": "Get inside a substantial building or hard-topped metal vehicle before threatening weather arrives; there is no safe place outside in a thunderstorm.",
+    "source": "National Weather Service, The Lightning Crouch",
+    "link": "https://www.weather.gov/safety/lightning-crouch"
+   },
+   {
+    "claim": "Promoting the crouch for when a person's hair stands on end gives the false impression that people will get a warning sign.",
+    "source": "National Weather Service, The Lightning Crouch",
+    "link": "https://www.weather.gov/safety/lightning-crouch"
+   }
+  ],
+  "proof": {
+   "views": 2000000,
+   "note": "the best Short on this premise, as the owner's job text gives it (Job 59); not counted here"
+  }
+ },
+ {
+  "id": "thundercloud",
+  "premise": "What if your parachute opens inside a thundercloud?",
+  "title": "What If Your Parachute Opens In A Thundercloud?",
+  "last": "He lies in the soft floor of the forest under the white parachute, alive.",
+  "place": "inside one huge grey storm cloud, then the dark forest below it, a white parachute above him",
+  "light": "dim grey light inside the cloud, then evening light under it",
+  "sign": "how high the rising air has carried him",
+  "ordeal": {
+   "affliction": "pull",
+   "what": "the rising air of the storm cloud lifts him and his parachute up instead of letting him down",
+   "want": "the forest under the cloud",
+   "line": "the cloud carries him up and down until the storm lets go",
+   "mark": "lift"
+  },
+  "beats": [
+   {
+    "line": "You jump into a storm cloud. Your parachute opens.",
+    "does": "falls into the grey cloud",
+    "answers": "the white parachute snaps open above him",
+    "view": "home",
+    "state": 10
+   },
+   {
+    "line": "A parachute takes you down. Not here.",
+    "does": "hangs in the straps",
+    "answers": "the rising air lifts him",
+    "view": "move",
+    "state": 20
+   },
+   {
+    "line": "The storm's rising air carries you up with it.",
+    "does": "looks down",
+    "answers": "the grey goes on below him",
+    "view": "home",
+    "state": 35
+   },
+   {
+    "line": "Up and up, inside the cloud.",
+    "does": "grips the straps",
+    "answers": "the cloud lifts him higher",
+    "view": "close",
+    "state": 45
+   },
+   {
+    "line": "You pull your lines. The air lifts you anyway.",
+    "does": "pulls hard on the lines",
+    "answers": "the parachute swings",
+    "view": "home",
+    "state": 55
+   },
+   {
+    "line": "So hold on to the straps.",
+    "does": "holds the straps tight",
+    "answers": "he swings under the parachute",
+    "view": "move",
+    "state": 60
+   },
+   {
+    "line": "Coming down from one has taken 40 minutes.",
+    "does": "holds on",
+    "answers": "the cloud tosses him",
+    "view": "close",
+    "state": 70
+   },
+   {
+    "line": "Then the falling air wins. You sink.",
+    "does": "feels the drop",
+    "answers": "the cloud lets him down",
+    "view": "home",
+    "state": 50
+   },
+   {
+    "line": "Out of the cloud. The forest below.",
+    "does": "looks down",
+    "answers": "dark trees come up at him",
+    "view": "move",
+    "state": 30
+   },
+   {
+    "line": "Branches. Then the ground.",
+    "does": "lands among the trees",
+    "answers": "the parachute catches on a branch",
+    "view": "close",
+    "state": 10
+   },
+   {
+    "line": "You are on the ground. You are alive.",
+    "does": "lies on the forest floor",
+    "answers": "the storm rolls away above",
+    "view": "home",
+    "state": 0
+   }
+  ],
+  "facts": [
+   {
+    "claim": "William Rankin ejected at 47,000 feet into a storm; the storm affected the barometric parachute switch and caused it to open high in the storm.",
+    "source": "Wikipedia, William Rankin",
+    "link": "https://en.wikipedia.org/wiki/William_Rankin"
+   },
+   {
+    "claim": "He was carried by updrafts inside the storm; it had been 40 minutes since he ejected when he came down in a forest.",
+    "source": "Wikipedia, William Rankin",
+    "link": "https://en.wikipedia.org/wiki/William_Rankin"
+   },
+   {
+    "claim": "Convection is upward atmospheric motion that transports whatever is in the air along with it; later the updraft is overcome by the downdraft.",
+    "source": "NOAA National Severe Storms Laboratory, Severe Weather 101",
+    "link": "https://www.nssl.noaa.gov/education/svrwx101/thunderstorms/"
+   }
+  ],
+  "proof": {
+   "views": 0,
+   "note": "no count was given for this premise"
+  }
+ }
+]
