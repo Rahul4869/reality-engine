@@ -47,7 +47,7 @@ def room(clips, sec):
 def _spent(ep): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and r.get("basis") != "summary")
 
 def _pays(p, ep, pics, clips, sec, spoken=True):
-    """THE MONEY STOP, asked before the voices, before every batch of pictures, before the clips and before the film: what was spent on it and all that is still to come stay under SET_COST_MAX_INR, and the month's own door
+    """THE MONEY STOP, asked before the voices, the people, every batch of pictures, before the clips and before the film: what was spent on it and all that is still to come stay under SET_COST_MAX_INR, and the month's own door
     has room for the rest. Raises Waits; told once."""
     from whatifs import governor as G, notify as NT
     from whatifs.core import flush_costs
@@ -149,13 +149,29 @@ def moved(img, out, secs, view, k):
     if p.wait(): raise RuntimeError("the picture could not be moved")
     return out
 
+def beside(p, wd, ks):
+    """Two moments of the set's Shorts side by side as one wide clip, no picture paid: each upright clip fills half the frame, its middle and upper part (720 wide, shown 954 wide). Returns the shots whose moments could
+    not be had: they are drawn wide from their own words."""
+    lad = {str(r.get("id")): str(r.get("footage") or "") for r in store().rows("Ladder")}; xs = ST.shots(p["film"]["script"]); here, need, got, gone = SPL.standing(p), {}, {}, []; pair = lambda k: (xs[k - 1]["from"], xs[k - 1]["beside"])
+    for k in ks:
+        for ref in pair(k): n, b = map(int, ref.split(".")); need.setdefault(n, set()).add(b)
+    for n, bs in need.items():
+        if here[n][0] == "made": got.update({f"{n}.{b}": f for b, f in PICS.moments(lad.get(here[n][1], ""), os.path.join(wd, f"moments{n}"), sorted(bs)).items()})
+    half = "scale=954:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=954:1080:(iw-954)/2:(ih-1080)*0.3,setsar=1,fps=30"
+    for k in ks:
+        a, b = (got.get(ref) for ref in pair(k)); out = os.path.join(wd, f"c{k:03d}.mp4")
+        if not (a and b): gone.append(k); continue
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", f"[0:v]{half},pad=966:1080:0:0:color=0xF3E3C8[l];[1:v]{half}[r];[l][r]hstack=shortest=1[v]", "-map", "[v]", *CODE, out], check=True, timeout=300)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-frames:v", "1", os.path.join(wd, f"p{k:03d}.png")], check=True, timeout=60)
+    return gone
+
 CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", "-an")      # every piece alike, so they are joined without another loss
 
 def _cut(p, k, clock, pulses, wd):
     """Shot k as a piece of the film, to its very frame: its clip (forwards or backwards) or its moved picture; where we are inside a body the picture swells with the heart, as in the Shorts."""
     fs = p["film"]["script"]; x = ST.shots(fs)[k - 1]; a, z = clock[k - 1]["start"], clock[k - 1]["end"]; n = max(1, round(z * FPS) - round(a * FPS)); out, src = os.path.join(wd, f"s{k:03d}.mp4"), os.path.join(wd, f"c{x['same'] if x['back'] else k:03d}.mp4")
     swell = STR.swell([t - a for t in pulses if a - 0.2 <= t < z], W, H)
-    if not (x["clip"] or x["back"]): src = moved(os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), os.path.join(wd, "m.mp4"), n / FPS, x["view"], k); slow = 1.0
+    if not (x["clip"] or x["back"] or x["beside"]): src = moved(os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), os.path.join(wd, "m.mp4"), n / FPS, x["view"], k); slow = 1.0
     else: slow = max(1.0, n / FPS / max(0.1, STR._long(src)))
     vf = ",".join(t for t in ("reverse" if x["back"] else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
@@ -182,14 +198,17 @@ def make(p, ep, wd):
         with open(at("voice.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
         _store(p, "voice", wd, ["voice.wav", "voice.json"])
     with open(at("voice.json"), encoding="utf-8") as f: v = json.load(f)
-    sec = v["seconds"]; lost = {int(k) for note in have.values() for k in note.get("lost") or []}; todo = [k for k in pics if k not in lost and not os.path.exists(at(f"p{k:03d}.png"))]; film_ = [k for k in clips if not os.path.exists(at(f"c{k:03d}.mp4"))]
+    pairs = [k for k, x in enumerate(xs, 1) if x["beside"]]
+    if pairs and "beside" not in have: have["beside"] = {"drawn": beside(p, wd, pairs)}; _store(p, "beside", wd, [f"{a}{k:03d}.{b}" for k in pairs if k not in have["beside"]["drawn"] for a, b in (("c", "mp4"), ("p", "png"))], have["beside"])
+    for k in have.get("beside", {}).get("drawn") or []: xs[k - 1]["beside"] = ""
+    pics = SPL.drawn(fs); sec = v["seconds"]; lost = {int(k) for note in have.values() for k in note.get("lost") or []}; todo = [k for k in pics if k not in lost and not os.path.exists(at(f"p{k:03d}.png"))]; film_ = [k for k in clips if not os.path.exists(at(f"c{k:03d}.mp4"))]
     by = PICS.makers(ep, at("made"), (Wide, WideStandIn)) if todo or film_ else []; os.makedirs(at("made"), exist_ok=True)
     try:
         refs, page = {}, {}
         if by:
             if "people" in have: sh = {n[6:-4]: at(n) for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n)}
             else:
-                _clock(PICTURES_MIN); sh = {}
+                _clock(PICTURES_MIN); _pays(p, ep, len(todo), len(film_), sec); sh = {}
                 for i, f in people(p, ep, wd, by).items():
                     with Image.open(f) as im: im.convert("RGB").save(at(f"sheet_{i}.png")); sh[i] = at(f"sheet_{i}.png")
                 _store(p, "people", wd, [f"sheet_{i}.png" for i in sh])
@@ -224,14 +243,14 @@ def _lost(xs, lost):
 
 def _other_side(fs, k, lost):
     """Shot k has no picture: it shows the one before it, from another side."""
-    xs = ST.shots(fs); n = next(i for i in range(k - 1, 0, -1) if ST.base(fs, i) not in lost); xs[k - 1].update(same=n, view=["left", "right"] if xs[n - 1]["view"][1] != "right" else ["right", "left"])
+    xs = ST.shots(fs); n = next(i for i in range(k - 1, 0, -1) if ST.base(fs, i) not in lost and not xs[i - 1]["beside"]); xs[k - 1].update(same=n, view=["left", "right"] if xs[n - 1]["view"][1] != "right" else ["right", "left"])
 
 
 # ------------------------------------------------------------------ one job
 def describe(p, rec):
     """The words under the film: its question, its chapters, its Shorts."""
     yt = [str(r.get("yt_id")) for r in SJ.finished(p["id"]) if str(r.get("yt_id") or "").strip()]
-    return "\n".join([p["question"]["ask"], "", *[f"{int(t // 60)}:{int(t % 60):02d} {name}" for t, name in rec["chapters"]], *(["", "The Shorts about the same people:", *[f"https://youtube.com/shorts/{v}" for v in yt]] if yt else [])])
+    return "\n".join([p["question"]["ask"], "", *[f"{int(t // 60)}:{int(t % 60):02d} {name}" for t, name in rec["chapters"]], *(["", "The Shorts about the same people:", *[f"https://www.youtube.com/shorts/{v}" for v in yt]] if yt else [])])
 
 def _film(p, now):
     """The long film of a set: made as far as this job carries it, then kept, on record, judged, and handed to the door."""
