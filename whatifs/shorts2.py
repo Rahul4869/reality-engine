@@ -103,8 +103,8 @@ def close_dead(now=None):
     now = now or now_utc(); out = []
     for r in _rows():
         if not _cut(r, now): continue
-        run, old = str(r.get("run") or "").strip(), (parse_iso(r.get("ts")) or now - dt.timedelta(days=9)) < now - dt.timedelta(hours=DEAD_H)
-        try: state = str((MG._gh(f"/actions/runs/{run}") or {}).get("status") or "") if run else ""
+        job, old = str(r.get("run") or "").strip(), (parse_iso(r.get("ts")) or now - dt.timedelta(days=9)) < now - dt.timedelta(hours=DEAD_H)
+        try: state = str((MG._gh(f"/actions/runs/{job}") or {}).get("status") or "") if job else ""
         except Exception as e: state = "completed" if "answered 404" in str(e) else ""      # GitHub keeps no such run any more: it is over
         if state != "completed" and (state or not old): continue
         try: store().update("Specials", "id", r["id"], {"status": DEAD}); out.append(r["id"]); log(f"Short {r['id']}: its machine died before the film was finished - closed, its topic is free", "WARN", r["id"])
