@@ -60,6 +60,7 @@ def test_the_title_rule_is_advice_for_the_writer_never_a_hold():
 
 # ------------------------------------------------------------------ 5. a refused row is loud
 def test_a_refused_row_is_an_alarm_that_names_the_row_and_the_reason(slate):
+    core.set_setting("TWO_SCREENS_ON", "TRUE")                                                # the live default
     slate([dict(ROW, title="Rain Falls Up"), dict(ROW, id="T2")])
     assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2"                                  # the rows behind it are not blocked
     a = _alarms(); assert len(a) == 1 and a[0]["kind"] == "special_held" and a[0]["tier"] == "week"
@@ -86,7 +87,7 @@ def test_an_alarm_that_cannot_be_sent_never_stops_the_pick(slate, monkeypatch):
     said = []; monkeypatch.setattr(SH, "log", lambda m, *a, **k: said.append(m))
     def down(*a, **k): raise TimeoutError("planted")
     monkeypatch.setattr(NT, "send", down); slate([dict(ROW, title="Rain Falls Up"), dict(ROW, id="T2")])
-    assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2" and any("alarm" in m and "T1" in m for m in said), said
+    assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2" and any("the word on launch slate row T1 was not sent" in m for m in said), said
 
 
 def test_a_good_slate_raises_no_alarm(slate):

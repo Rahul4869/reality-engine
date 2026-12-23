@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      WI_CRASH_FILE: last_error.txt       # every job that uploads the crash record names where it is
       # the tests a date has bitten once: one is added when its fault is mended, none is taken away
       # (left out for their minutes: the two whole-film tests, test_job3_short_formats and test_pr14_short_pictures, and test_v12_hdgate, which lives on its own day now)
       BITTEN: >-
@@ -78,7 +79,7 @@ jobs:
         run: |
           set +e
           python -m whatifs.cli rehearsal 2>&1 | tail -n 60; rc=${PIPESTATUS[0]}
-          [ "$rc" = 0 ] || { [ -s last_error.txt ] || echo "LOOK AHEAD $DAY"; echo "FAILED the free rehearsal"; } >> last_error.txt
+          [ "$rc" = 0 ] || { grep -qs "^LOOK AHEAD " last_error.txt || echo "LOOK AHEAD $DAY"; echo "FAILED the free rehearsal"; } >> last_error.txt
           exit "$rc"
       - if: failure()                   # repair.yml downloads error-<run id>
         uses: actions/upload-artifact@v6
