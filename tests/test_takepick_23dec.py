@@ -92,6 +92,13 @@ def test_another_man_and_a_bleached_shirt(tmp_path, monkeypatch):
     assert T.code(good, {"view": "inside"}, "ref")["ok"]          # a face of glass is not asked
     assert T.code(good, {"view": "medium"})["ok"]                 # no reference, no question
 
+def test_the_two_face_files_are_the_ones_named_and_can_be_read():
+    import hashlib
+    for name, sha in ((T.YUNET, "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"), (T.SFACE, "fb143eea07838aa532d1c95df5f69899974ea0140e1fba05e94204be13ed74ee")):
+        assert hashlib.sha256((ROOT / "whatifs" / "data" / "faces" / name).read_bytes()).hexdigest() == sha
+    assert T._tools() is not None and T._face(np.full((640, 360, 3), 90, np.uint8)) is None
+    e = T._tools()[1].feature(np.full((112, 112, 3), 90, np.uint8)); assert e.size == 128
+
 def test_without_the_face_files_it_says_not_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(T, "FACES", str(tmp_path)); r = T.choose([clip(tmp_path / "a.mp4", grows())], {"view": "medium"}, ref="none.jpg")
     assert r["i"] == 0 and r["each"][0]["m"]["not_checked"] == ["wrong_man", "wrong_gear"] and "not checked: wrong_gear, wrong_man" in r["why"]
