@@ -910,7 +910,7 @@ def _rupload(url, path):
 class Unsure(RuntimeError):
     """ONEPOST (23 Dec 2026): the call that makes a Reel public was sent and the platform has not said whether it is out. It is asked again later, never sent again."""
 
-NOT_OUT_MIN = 15      # ONEPOST: minutes after that call before "ready, not published" is a no: until then the platform may still be at it
+NOT_OUT_MIN = 60      # ONEPOST: minutes after that call before "ready, not published" is a no (Meta names no time): a Reel that comes an hour late costs less than a second one
 
 def reel_out(platform, box):
     """ONEPOST: is the Reel out whose publishing call was sent? `box` = what went on record right before it: the id of its Instagram container or Facebook video,
@@ -933,7 +933,7 @@ def reel_out(platform, box):
             if pub.get("publish_status") == "published": return cid
             no = "error" in (said, pub.get("status"), pub.get("publish_status"), (st.get("processing_phase") or {}).get("status"), (st.get("uploading_phase") or {}).get("status")) \
                 or said in ("expired", "upload_failed") or (late and pub.get("status") == "not_started" and said in ("uploading", "upload_complete", "ready"))
-    except Exception as e: said = f"{type(e).__name__}: {str(e)[:100]}"
+    except Exception as e: said = type(e).__name__                # never its words: they can carry the account's id, and the log is public
     if no: return ""
     raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
 
@@ -947,7 +947,7 @@ def _ig_finish(ig, cid, base=None, before=None):
     box = dict(base or {}, container=cid, at=iso(now_utc()))
     if before: before(box)                                       # ONEPOST: on record BEFORE the call that makes it public (a raise here publishes nothing)
     try: p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = p.get("id")
-    except Exception as e: p, mid = str(e)[:160], ""
+    except Exception as e: p, mid = type(e).__name__, ""
     mid = mid or reel_out("instagram", box)                      # ONEPOST: no id came back - Instagram is asked, before any other road
     if not mid: raise RuntimeError(f"IG publish: {p}")
     return mid
@@ -1090,7 +1090,7 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, befo
     box = {"container": vid, "at": iso(now_utc())}
     if before: before(box)                                       # ONEPOST: as Instagram's (_ig_finish)
     try: f = requests.post(gv() + f"{page}/video_reels", data=fb_reel_finish(description, vid), headers=MH(), timeout=60).json(); ok = f.get("success")
-    except Exception as e: f, ok = str(e)[:160], False
+    except Exception as e: f, ok = type(e).__name__, False
     if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB finish: {f}")
     _fb_wait(vid)
     return vid
