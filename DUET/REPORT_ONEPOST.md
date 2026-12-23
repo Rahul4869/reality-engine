@@ -1,12 +1,12 @@
 # ONEPOST - a film is posted at most once on Instagram and Facebook (23 Dec 2026)
-Branch desk/onepost-23dec from main a0cdf021. Nothing real was sent: Meta is a stand-in in tests/test_onepost.py.
+Branch desk/onepost-23dec from main a0cdf021. Meta is a stand-in (tests/test_onepost.py).
 
 ## Red on main (25 of the first 30 tests), green now (32 of 32; 2 added later)
 - Lost answers (timeout, 500, empty) after Instagram TOOK the Reel: 4 Reels of one film in one pass. Now 1.
 - Not taken, or the question gets no answer: main sent again unasked. Now it waits and is asked at the next tick.
 - Killed at the publishing call, or the Sheet failed right after it: 2 Reels on Instagram, 2 on Facebook. Now 1.
 - A tick during a send of hours took it over after 1 hour. Now 6 hours.
-- Green on main and still green: link road, promise frame, Facebook's tries, a clear no.
+- Green before and after: link road, promise frame, Facebook's tries, a clear no.
 
 ## Live callers
 - publish.reel_out (publish.py:901) asks the platform; called by _ig_finish :937, fb_reel :1080, release._ask_reel release.py:354.
