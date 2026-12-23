@@ -4,7 +4,7 @@ from tests.test_story_write import raw
 
 
 def test_a_storys_set_is_read_and_stands_on_its_row():
-    r = raw(); r["set"] = "Set-One"; st = ST.read(r); assert st["set"] == "set-one"; ST.keep(st, "SHSET1"); assert ST.set_of("SHSET1") == "set-one" and not ST.set_waits("SHSET1")      # the long film's own row is not there: nothing waits for it
+    r = raw(); r["set"] = "Set-One"; st = ST.read(r); assert st["set"] == "set-one"; ST.keep(st, "SHSET1"); assert ST.set_of("SHSET1") == "set-one" and ST.set_waits("SHSET1")      # the set's own row is written with its first story: its long film is still to come
 
 def test_a_story_of_no_set_is_as_before():
     st = ST.read(raw()); assert "set" not in st; ST.keep(st, "SHSET2"); assert ST.set_of("SHSET2") == ""
