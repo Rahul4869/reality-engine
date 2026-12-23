@@ -408,7 +408,7 @@ def planned_today(now=None):
     return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
 
 def hit_ahead(now=None):
-    """Items 640 and 1115 (23 Dec 2026): at 12 Shorts a month a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
+    """Item 640 (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
     So on a day of an open hit with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
     from whatifs import push as PU
     now = now or now_utc(); q = planned_follow(now) if S("HIT_DAILY_ON", bool) else None

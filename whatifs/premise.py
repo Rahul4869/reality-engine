@@ -207,7 +207,7 @@ def _cold_fresh():
 
 COLD_REFILL_N = 3            # UPDATE 1 U5: the premises cold start asks of the bench at least
 ROAD_REFILL_N = 7            # row 19 (23 Dec 2026): ... and the topic road, while its judge is not proven: a Short a day until the next request (three a week left most slots of the test life empty)
-COLD_REFILL_DAYS = 3         # ... at most once in this many days (COLD_REFILL_AT); 7 until item 1115: 12 Shorts a month need new topics sooner
+COLD_REFILL_DAYS = 3         # ... at most once in this many days (COLD_REFILL_AT); 7 until 23 Dec 2026: the topic road needs new topics sooner
 NEAR_READY = 3               # the topic road: this many ready topics beside a live hit are enough, fewer and new ones are asked for
 
 def _cold_owed(have):

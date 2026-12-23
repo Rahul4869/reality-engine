@@ -304,7 +304,7 @@ def turn(now=None):
     now = now or now_utc(); mk = _mk(now)
     if str(S("MAKEUP_CARRY") or "").startswith(mk + ":"): return carried(mk)
     from whatifs import governor as G
-    pm = _prev(mk); sh, lg = (0, 0) if pm < str(S("MAKEUP_FROM") or "") else (short_left_over(pm), long_left_over(pm, now=now)); took_l = 0      # item 1115: what December did not make is not laid on January's 12
+    pm = _prev(mk); sh, lg = (0, 0) if pm < str(S("MAKEUP_FROM") or "") else (short_left_over(pm), long_left_over(pm, now=now)); took_l = 0      # MAKEUP_FROM empty = every month's unmade ones are carried
     gone = min(sh, max(0, carried(pm)[0] - short_made(pm))); sh -= gone; holds = not sh      # the open rows, row 9: what was already carried once and not made lapses (the oldest are made first); one weekly line says it
     def fits(s_, l_):
         return G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int) + s_, extra_inr=l_ * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float), now=now)["fits"]

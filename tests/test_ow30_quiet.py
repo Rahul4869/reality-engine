@@ -21,14 +21,13 @@ def test_a_short_without_a_topic_says_so_once_in_four_days(quiet, setting):
     setting("JUDGE_FROM", "2027-01-19T05:30:00Z"); SH._no_topic_told(NOW); assert not _told()      # a day is no alarm
     setting("JUDGE_FROM", "2027-01-10T05:30:00Z")
     for h in (0, 6, 20): SH._no_topic_told(NOW + dt.timedelta(hours=h))
-    one = _told(); assert len(one) == 1 and one[0]["text"].startswith("No new Short is started") and "over a million views" in one[0]["text"] and "60 days" in one[0]["text"] and "topic of your own" in one[0]["text"]
+    one = _told(); assert len(one) == 1 and one[0]["text"].startswith("No new Short is started") and "no topic left" in one[0]["text"] and "topic of your own" in one[0]["text"]
     SH._no_topic_told(NOW + dt.timedelta(days=4)); assert len(_told()) == 2                         # it still waits: told again after four days
 
 
 def test_the_reason_is_the_one_that_holds(monkeypatch, setting):
     setting("TOPIC_ROAD_ON", "TRUE")
-    monkeypatch.setattr(ROAD, "holds", lambda: False); monkeypatch.setattr(ROAD, "first_five", lambda now=None: True); assert "over a million views" in ROAD.why_none(NOW)
-    monkeypatch.setattr(ROAD, "first_five", lambda now=None: False); assert "over a million" not in ROAD.why_none(NOW) and "doing well" in ROAD.why_none(NOW)
+    monkeypatch.setattr(ROAD, "holds", lambda: False); assert "no topic left" in ROAD.why_none(NOW)      # item 1146: a missing hit holds nothing any more
     monkeypatch.setattr(ROAD, "holds", lambda: True); assert "topic check" in ROAD.why_none(NOW)
 
 

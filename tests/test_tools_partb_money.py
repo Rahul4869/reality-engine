@@ -350,10 +350,7 @@ def test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced(setting, m
     month's money stop holds the last of them. No limit is raised by code (DUET/FIT_JOB_34.md has the month's figures after his tap).
     MOVED BY JOB 53 item 2: January counts 23 until December's first tries earn 27 - with nothing measured here, 23 Shorts and Rs 11,270."""
     from whatifs import push as PU
-    from tests.conftest import OLD_JANUARY
-    _shipped(setting, monkeypatch)
-    for k, v in OLD_JANUARY.items(): setting(k, v)      # the January of 23 Shorts this figure was read for (12 since item 1115)
-    _fill(); _cap(setting, 5800)
+    _shipped(setting, monkeypatch); _fill(); _cap(setting, 5800)
     start = dt.datetime(2026, 12, 13, 6, tzinfo=dt.timezone.utc); _clock(monkeypatch, start); assert PU.start(start)
     _clock(monkeypatch, JAN)
     assert G.cap_inr() == 8875 and G.push_shorts(12) == 23 and PU.winner_part() == 900

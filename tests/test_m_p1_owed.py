@@ -24,7 +24,7 @@ def _his_december():
 @pytest.fixture
 def his_plan(monkeypatch):
     from tests.conftest import OLD_CLIPS, OLD_MOTION, OLD_SIGHTS      # noqa: F401
-    for k in ("SHORTS_TRACK_ON", "SHORTS_START_HOUR_IST", "SHORTS_NEED_MASTERS", "MAKEUP_ON", "SHORTS_PER_WEEK", "SHORTS_WEEKLY_CAP", "PUSH_SHORTS_PER_WEEK"):      # PUSH_MONTH_SHORTS stays the older one (conftest OLD_JANUARY; item 1115)
+    for k in ("SHORTS_TRACK_ON", "SHORTS_START_HOUR_IST", "SHORTS_NEED_MASTERS", "MAKEUP_ON", "SHORTS_PER_WEEK", "SHORTS_WEEKLY_CAP", "PUSH_MONTH_SHORTS", "PUSH_SHORTS_PER_WEEK"):
         core.set_setting(k, core.DEFAULTS[k][0])
     core.set_setting("SHORTS_PER_MONTH", "12"); core.set_setting("MAKEUP_CARRY", "")
     core.set_setting("PUSH_ON", "TRUE"); core.set_setting("PUSH_UNTIL", "2027-01-31")      # the push runs: December's count is 18 (T5d)

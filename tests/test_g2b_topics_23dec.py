@@ -1,6 +1,6 @@
 """Group 2b (23 Dec 2026): what a fresh reader found on the topic road's branch. 1 and 3: a topic the proven judge refused leaves the eight it reads and the count of what is ready, and a
 topic beside a live hit is seen however many stand before it. 2: a film that was gone before the first look closes nothing. 4: a dollar he typed stays on the second day too. 5: a repair
-that was taken back asks him for nothing. And item 1115 (12 Shorts a month): new topics are asked for while fewer than three stand beside a live hit, every third day at most. Offline."""
+that was taken back asks him for nothing. And new topics are asked for while fewer than three stand beside a live hit, every third day at most. Offline."""
 import datetime as dt, json
 import pytest
 
@@ -50,7 +50,7 @@ def test_a_topic_beside_a_live_hit_is_seen_behind_thirty_four_others():
     bench(35, near=(34,)); got = SH.pick_topic(None, NOW, "D"); assert got and got["bench_id"] == "B34", got
 
 
-# ------------------------------------------------------------------ item 1115: three near topics wait, every third day at most
+# ------------------------------------------------------------------ three near topics wait, every third day at most
 def test_new_topics_are_asked_for_while_fewer_than_three_stand_beside_a_live_hit(monkeypatch, setting):
     monkeypatch.setattr(PRM, "now_utc", lambda: NOW); monkeypatch.setattr(ROAD, "now_utc", lambda: NOW); setting("COLD_REFILL_AT", ""); bench(12, near=(0, 1, 2)); have = PRM.bench_rows(mark_stale=False)
     of = lambda *ids: [b for b in have if b["bench_id"] in ids or int(b["bench_id"][1:]) > 2]

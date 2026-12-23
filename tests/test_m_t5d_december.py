@@ -10,7 +10,7 @@ def _push(monkeypatch, now):
 
 def test_december_counts_18_with_the_push_on(monkeypatch):
     now = T("2026-12-20 06:00"); _push(monkeypatch, now)
-    assert json.loads(core.DEFAULTS["PUSH_MONTH_SHORTS"][0])["2026-12"] == 18
+    assert json.loads(core.DEFAULTS["PUSH_MONTH_SHORTS"][0]) == {"2026-12": 18}
     assert PU.terms(now, 3, 12) == (5, 18, 24.0)
     assert MU.month_count("2026-12", now) == 18
 

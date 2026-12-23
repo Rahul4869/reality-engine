@@ -21,9 +21,8 @@ DEC, JAN, FEB = T("2026-12-19 12:00"), T("2027-01-01 12:00"), T("2027-02-01 12:0
 
 def _his(setting, monkeypatch):
     """Every cell as it ships, then the nine cells the desk saw on his Sheet on 18 Dec (tests/test_m_allin_tap.py), then stage 1's Short: form D = 100."""
-    from tests.conftest import OLD_JANUARY
     _shipped(setting, monkeypatch, ab=False)
-    for k, v in list(OLD_JANUARY.items()) + list(HIS_SHEET_18DEC): setting(k, v)      # item 1115: these money tests walk the January of 23 Shorts they were written for
+    for k, v in HIS_SHEET_18DEC: setting(k, v)
     setting("CLAUDE_CREDIT_LINES", LINES_JSON)
     for k in ("S1", "S2", "S3", "A", "B", "C", "D"): setting("SHORT_SHARE_" + k, "100" if k == "D" else "0")
     core._settings_cache = None; _forget()

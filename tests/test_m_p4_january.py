@@ -11,7 +11,7 @@ def _push(monkeypatch, now):
 def test_the_push_rate_follows_its_dated_setting(monkeypatch):
     jan = T("2027-01-01 06:00"); _push(monkeypatch, jan)
     assert PU.terms(jan, 3, 12) == (6, 23, 24.0)                                    # MOVED BY JOB 53 item 2 (his item 873): 23 until December's first tries earn 27 (push.jan_count; nothing measured here); was ceil(6 x 31 / 7) = 27
-    assert json.loads(core.DEFAULTS["PUSH_WEEK_SHORTS"][0]) == {"2027-01": 3}      # MOVED BY item 1115: 3 a week ships; the 6 above is the older cell (conftest OLD_JANUARY)
+    assert json.loads(core.DEFAULTS["PUSH_WEEK_SHORTS"][0]) == {"2027-01": 6}
     dec = T("2026-12-31 06:00")
     assert PU.terms(dec, 3, 12) == (5, 18, 24.0)                                    # December: 5 a week, his 18 (T5d)
     feb = T("2027-02-01 06:00")

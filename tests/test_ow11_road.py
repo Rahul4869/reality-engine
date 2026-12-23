@@ -1,5 +1,5 @@
-"""List 2, rows 4 and 5 (23 Dec 2026, ruling 3): reach is the idea. 30 topics found, 8 kept by free code, the proven judge reads the 8; until it is proven a topic is made only beside a
-live hit of others, and no family comes twice in five Shorts. The launch slate's five go the same road. Offline."""
+"""List 2, rows 4 and 5 (23 Dec 2026, ruling 3): reach is the idea. 30 topics found, 8 kept by free code, the proven judge reads the 8; until it is proven a topic beside a live
+hit of others comes first, and a family told in the last four Shorts comes last: an order, never a hold (item 1146). The launch slate's five go the same road. Offline."""
 import datetime as dt, json
 
 import pytest
@@ -41,8 +41,9 @@ def test_thirty_found_and_eight_asked(monkeypatch):
     assert SH.pick_topic(None, NOW, "D")["premise"] == rows[5]
 
 
-def test_no_near_hit_and_no_proof_is_not_made_and_the_judge_is_not_paid(monkeypatch):
-    bench(6); monkeypatch.setattr(TPG, "_ask", lambda *a, **k: pytest.fail("a judge without a proof was asked")); assert SH.pick_topic(None, NOW, "D") is None
+def test_no_near_hit_and_no_proof_is_made_all_the_same_and_the_judge_is_not_paid(monkeypatch):
+    """Item 1146 (more posts): without a live hit the best of the bench is told; a hit only comes first."""
+    bench(6); monkeypatch.setattr(TPG, "_ask", lambda *a, **k: pytest.fail("a judge without a proof was asked")); t = SH.pick_topic(None, NOW, "D"); assert t["bench_id"] == "B0" and "near" not in t, t
     bench(8, near=(7,)); t = SH.pick_topic(None, NOW, "D"); assert t["bench_id"] == "B7" and t["near"]["id"] == "hit7", t
 
 
@@ -53,17 +54,17 @@ def test_a_hit_is_near_when_ours_changes_one_thing_of_it():
     assert not ROAD.near({"premise": "What if a black hole passed by Earth?"}, live)                      # the same film again is no topic of ours
 
 
-def test_the_first_five_ask_a_hit_over_a_million(monkeypatch):
-    bench(3, near=(1,)); core.store().update("Small_Watch", "id", "w1", {"views": 90_000}); assert SH.pick_topic(None, NOW, "D") is None
-    core.set_setting("JUDGE_FROM", core.iso(NOW - dt.timedelta(days=30)))
-    for i in range(5): made(i, "F99")
-    assert SH.pick_topic(None, NOW, "D")["bench_id"] == "B1"                                              # from the sixth on a small channel's hit is enough
+def test_a_hit_over_a_million_comes_before_a_small_channels_in_the_first_five(monkeypatch):
+    bench(3, near=(1, 2)); core.store().update("Small_Watch", "id", "w1", {"views": 90_000}); assert SH.pick_topic(None, NOW, "D")["bench_id"] == "B2"
+    core.store().update("Premise_Bench", "bench_id", "B2", {"status": "USED"}); assert SH.pick_topic(None, NOW, "D")["bench_id"] == "B1"      # none over a million left: a small channel's hit, before a topic without one
+    core.store().update("Premise_Bench", "bench_id", "B1", {"status": "USED"}); assert SH.pick_topic(None, NOW, "D")["bench_id"] == "B0"
 
 
-def test_a_second_of_one_family_in_five_waits(monkeypatch):
+def test_a_second_of_one_family_in_five_comes_last_and_never_waits(monkeypatch):
     bench(14, near=(0, 1, 12)); made(1, FAMS[0], days=1); t = SH.pick_topic(None, NOW, "D"); assert t["bench_id"] == "B1", t      # B0 and B12 share the family of the last Short
-    core.store().update("Premise_Bench", "bench_id", "B1", {"status": "USED"}); assert SH.pick_topic(None, NOW, "D") is None      # nothing else: it waits
-    assert SH.pick_topic(None, NOW + dt.timedelta(days=2), "D")["bench_id"] in ("B0", "B12")                                      # but never for ever
+    for r in core.store().rows("Premise_Bench"):
+        if r["bench_id"].startswith("B") and r["bench_id"] not in ("B0", "B12"): core.store().update("Premise_Bench", "bench_id", r["bench_id"], {"status": "USED"})
+    assert SH.pick_topic(None, NOW, "D")["bench_id"] in ("B0", "B12")                                      # nothing else is left: it is told the same day
 
 
 def test_the_cell_brings_the_old_pick_back(setting):
@@ -120,7 +121,7 @@ def test_a_full_bench_without_a_near_hit_is_refilled_with_the_live_hits_first(mo
                                            {"ts": core.iso(NOW), "video_id": "big", "title": "A big one", "views": 4_000_000, "multiple": 5, "published": core.iso(NOW - dt.timedelta(days=30))}])
     assert PRM._cold_fresh() == {"big"} and PRM._cold_owed(have); txt = PRM._demand_text(); assert txt.index('"big"') < txt.index('"small"')
     core.set_setting("COLD_REFILL_AT", core.iso(NOW - dt.timedelta(days=2))); assert not PRM._cold_owed(have)                                       # every third day at most
-    core.set_setting("COLD_REFILL_AT", ""); near = [{"premise": "What if x", "demand_json": json.dumps({"video_id": "big"})}]; assert PRM._cold_owed(have + near * 2) and not PRM._cold_owed(have + near * 3)      # item 1115: three wait
+    core.set_setting("COLD_REFILL_AT", ""); near = [{"premise": "What if x", "demand_json": json.dumps({"video_id": "big"})}]; assert PRM._cold_owed(have + near * 2) and not PRM._cold_owed(have + near * 3)      # three wait
     monkeypatch.setattr(ROAD, "holds", lambda: True); assert PRM._cold_fresh() == set()                                                             # a proven judge needs no hit
 
 

@@ -1,16 +1,16 @@
-"""The road of a Short's topic: 30 found, 8 kept by free code, the proven judge or a live hit of others decides, and no family twice in five. See docs/CURRENT/SYSTEM.md."""
+"""The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. See docs/CURRENT/SYSTEM.md."""
 # List 2, rows 4 and 5 (23 Dec 2026, ruling 3: reach is the idea). shorts2.pick_topic asks `sift` for a bench topic and `slate_ok` for a row of the launch slate. The judge is the topic
 # gate as it was proven (whatifs/topicgate.py, version() untouched); it holds a topic only when its one exam of 40 pairs passed (`holds`; topicgate.PAIRS, 23 Dec 2026). Until then it is not
-# paid and a topic is made only beside a NEAR live hit. Never asked of: a winner's follow-up, a topic he sent, a refused film's second telling, the trial Short. Cell TOPIC_ROAD_ON.
+# paid and holds nothing: a topic beside a NEAR live hit comes first, then the bench's order (his item 1146: more posts; the test life of 23 Dec stood still under the older rule). Never asked of: a winner's follow-up, a topic he sent, a refused film's second telling, the trial Short. Cell TOPIC_ROAD_ON.
 from __future__ import annotations
 import datetime as dt, json, os, re, time
 
 from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, safe_rows, scrub
 
 FOUND, ASKED = 30, 8                 # topics looked at a Short, and how many of them the judge reads
-FIRST = 5                            # the first Shorts after his Resume: their hit has over BIG views
+FIRST = 5                            # the first Shorts after his Resume: a hit over BIG views comes before a small channel's
 BIG, BIG_DAYS, SMALL_DAYS = 1_000_000, 60, 14
-FAMILY_N, FAMILY_WAIT_D = 5, 2       # no family twice in five Shorts; a topic waits for that at most two days after the last Short, or nothing would ever be made again
+FAMILY_N = 5                         # a family told in the last four Shorts comes last; it never makes a Short wait
 STOP = set("what would happen happened happens your yours you're if if's this that there with from have were they them then than into when where which while will could should does just only ever never about after before every "
            "suddenly really actually stopped started became become turned made make".split())
 # The launch slate: the hit the desk named beside each row (BRIEFS/LAUNCH_SLATE_22DEC.md section 2: public ids) and its family.
@@ -62,7 +62,7 @@ def near(row, hits):
 
 
 def wanted(now=None):
-    """The ids of the live hits a topic must stand near to now, for the bench's weekly refill (premise._cold_fresh): a bench full of far topics would stop every Short. Empty: road off, or a proven judge."""
+    """The ids of the live hits a topic should stand near to now, for the bench's refill (premise._cold_fresh). Empty: road off, or a proven judge."""
     return set() if not on() or holds() else {h["id"] for h in live(now, big=first_five(now))}
 
 
@@ -78,11 +78,10 @@ def first_five(now=None):
 
 
 def _families(now):
-    """(the families of the newest FAMILY_N - 1 made Shorts, hours since the last one)."""
-    fam = {str(b.get("premise") or "").strip().lower(): str(b.get("family") or "") for b in safe_rows("Premise_Bench")}; rows = _made(now)[-(FAMILY_N - 1):]
+    """The families of the newest FAMILY_N - 1 made Shorts."""
+    fam = {str(b.get("premise") or "").strip().lower(): str(b.get("family") or "") for b in safe_rows("Premise_Bench")}
     of = lambda r: SLATE.get(str(r.get("slate") or ""), {}).get("family") or fam.get(str(r.get("premise") or "").strip().lower()) or ""
-    t = parse_iso(rows[-1].get("made")) if rows else None
-    return {of(r) for r in rows} - {""}, t
+    return {of(r) for r in _made(now)[-(FAMILY_N - 1):]} - {""}
 
 
 # ---- THE ROAD ------------------------------------------------------------------------------------------------------------------------------------------
@@ -110,32 +109,29 @@ def sieve0(rows, now=None):
 
 
 def sift(rows, now=None):
-    """The bench topics a Short may be made from, best first. Proven judge: it reads the ASKED and those it passes come, highest first. No proof: nothing is paid, and only a topic beside a
-    near live hit comes, in the bench's order (the first FIRST Shorts: a hit over BIG). A family of the last four Shorts waits, at most FAMILY_WAIT_D days after the last one."""
+    """The bench topics a Short may be made from, best first; a family of the last four Shorts comes last. Proven judge: it reads the ASKED and those it passes come, highest first. No proof:
+    nothing is paid and nothing is held - a topic beside a near live hit comes first (in the first FIRST Shorts one over BIG before a small channel's), then the others in the bench's order;
+    only what the free check keeps away from (topicgate.STAY_AWAY) is left out."""
     from whatifs import topicgate as TPG
-    now = now or now_utc(); hot = live(now); rows = sorted(unrefused(rows), key=lambda b: not near(b, hot))      # beside a live hit first, before the list is cut at FOUND
-    fams, last = _families(now); late = [b for b in rows if str(b.get("family") or "") in fams]; waits = last is not None and now - last < dt.timedelta(days=FAMILY_WAIT_D)
-    new = [b for b in rows if b not in late]; out = []
-    for some in ([new] if waits else [new, late]):
+    now = now or now_utc(); hits = live(now); fams = _families(now); rows = unrefused(rows); out = []
+    late = [b for b in rows if str(b.get("family") or "") in fams]
+    for some in ([b for b in rows if b not in late], late):
         if holds():
-            for b in sieve0(some, now):
+            for b in sieve0(sorted(some, key=lambda b: not near(b, hits)), now):      # beside a live hit first, before the list is cut at FOUND
                 st, why = TPG.judge(str(b["premise"]), "", "short", title=str(b.get("headline") or ""), family=str(b.get("family") or ""))
                 if st == "pass": out.append((-sum(int(x) for x in re.findall(r"\d+", why)[:2]), len(out), b))
-            out.sort(key=lambda g: g[:2]); got = [g[2] for g in out]
+            if out: return [g[2] for g in sorted(out, key=lambda g: g[:2])]
         else:
-            hits = live(now, big=first_five(now)); keep = {id(b) for b in sieve0(some, now)} if len(some) > ASKED else None
-            got = [dict(b, near=near(b, hits)) for b in some[:FOUND] if near(b, hits) and (keep is None or id(b) in keep) and not TPG.step0(str(b.get("headline") or ""), "", str(b.get("premise") or ""))[0]]
-        if got: return got
-    log(f"topic road: none of {min(len(rows), FOUND)} topics is made now" + (" - the judge passed none" if holds() else f": no live hit {'over a million views ' if first_five(now) else ''}stands near one") + (f"; {len(late)} wait, their family was told in the last four Shorts" if late and waits else ""), "WARN")
-    return []
+            top = live(now, big=True) if first_five(now) else hits
+            beside = [(0 if near(b, top) else 1 if h else 2, dict(b, near=h) if h else b) for b in some if not TPG.step0(str(b.get("headline") or ""), "", str(b.get("premise") or ""))[0] for h in [near(b, hits)]]
+            out += [b for _k, b in sorted(beside, key=lambda g: g[0])]
+    if not out: log(f"topic road: none of {len(rows)} topics is made now - the {'judge passed none' if holds() else 'free check keeps away from all of them'}", "WARN")
+    return out
 
 
 def why_none(now=None):
     """Why no topic may be told now, in his words (shorts2._no_topic_told)."""
-    if not on(): return "the list has no topic left that no Short has used."
-    if holds(): return "the topic check passed none of the topics on the list."
-    return ("your first five Shorts are made only about a topic close to another channel's film with over a million views in the last 60 days, and none on the list is close to one now." if first_five(now) else
-            "a Short is made only about a topic close to a film of another channel that is doing well now, and none on the list is close to one.")
+    return "the topic check passed none of the topics on the list." if on() and holds() else "the list has no topic left that no Short has used."
 
 
 # ---- THE LAUNCH SLATE ----------------------------------------------------------------------------------------------------------------------------------
