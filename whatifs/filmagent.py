@@ -6,9 +6,9 @@
 import base64, copy, json, math, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from whatifs import core, models as M
 
-MODEL = "claude-opus-5-6"
+MODEL = ""          # none is typed here: the cell FILM_AGENT_MODEL, or the newest Opus of tab Models (whatifs/filmrun.py, before)
 # USD a million tokens in and out, the cache as shares of the price in (the form of the cell MODEL_PRICES); a model with no row here is not started
-PRICES = {"claude-opus-5-6": {"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}, "claude-sonnet-5-6": {"in": 2.0, "out": 10.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}}
+PRICES = {}          # filled by the runner from models.prices, for the one model it starts
 API_USD, MACHINE_USD, MINUTES, CALLS = 9.0, 4.0, 120.0, 60          # the four stops, when no cell says otherwise
 CLOSE_AT, DRAFT_BY = 0.70, 0.40                                     # pictures and clips close at 70% of any stop; a joined draft is asked for by 40%
 CLOSED, MACHINE = ("pictures", "clips"), ("pictures", "edit", "clips", "sharpen")

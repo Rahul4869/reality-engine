@@ -5,6 +5,12 @@ import cv2, numpy as np
 import pytest
 from whatifs import core, filmagent as FA
 
+@pytest.fixture(autouse=True)
+def priced():
+    """The model and its price as the runner hands them in (the price page's figures of 23 Dec 2026, under stand-in names)."""
+    row = lambda i, o: {"in": i, "out": o, "read": 0.05, "w5": 1.25, "w1h": 2.0}
+    with pytest.MonkeyPatch.context() as m: m.setattr(FA, "MODEL", "fake-opus"); m.setattr(FA, "PRICES", {"fake-opus": row(4.0, 20.0), "fake-sonnet": row(2.0, 10.0)}); yield
+
 CHARS_A_TOKEN = 2.5          # the models overview: one million tokens is about 2.5 million characters on the current tokenizer
 SCRIPT = {"title": "Mudflat Zanzibar", "lines": ["If crimson walruses swallow your trousers,", "never applaud beneath the lighthouse.", "Paddle sideways until breakfast."], "facts": ["Walruses weigh plenty"]}
 EYE_SAYS = "Shot 1: a man falls. WORST: shot 2 reads as standing."
@@ -201,10 +207,10 @@ def _png(w, h, _d={}):
 def test_a_call_is_priced_as_the_pipeline_prices_it(monkeypatch):
     from whatifs import models as M
     u = {"input_tokens": 1000, "cache_read_input_tokens": 50000, "cache_creation_input_tokens": 9000, "cache_creation": {"ephemeral_5m_input_tokens": 5000, "ephemeral_1h_input_tokens": 4000}, "output_tokens": 2000}
-    for mid, fam in (("claude-opus-5-6", "opus"), ("claude-sonnet-5-6", "sonnet")):
+    for mid, fam in (("fake-opus", "opus"), ("fake-sonnet", "sonnet")):
         monkeypatch.setattr(core, "FORCED", {"DRIFT_ON": "TRUE", "MODEL_PRICES": json.dumps({mid: FA.PRICES[mid]})}); assert FA.usd_of(u, mid) == pytest.approx(M.claude_usd(fam, u, mid)[0])
-    assert FA.usd_of(u, "claude-opus-5-6") == pytest.approx((1000 * 4 + 50000 * 0.2 + 5000 * 5 + 4000 * 8 + 2000 * 20) / 1e6)          # the price table of the overview page, by hand
-    whole = dict(u); whole.pop("cache_creation"); assert FA.usd_of(whole, "claude-opus-5-6") > FA.usd_of(u, "claude-opus-5-6")          # a write whose life is not told is counted at the dearer rate
+    assert FA.usd_of(u, "fake-opus") == pytest.approx((1000 * 4 + 50000 * 0.2 + 5000 * 5 + 4000 * 8 + 2000 * 20) / 1e6)          # the price table of the overview page, by hand
+    whole = dict(u); whole.pop("cache_creation"); assert FA.usd_of(whole, "fake-opus") > FA.usd_of(u, "fake-opus")          # a write whose life is not told is counted at the dearer rate
 
 def test_the_real_client_is_never_reached_in_fake_mode():
     with pytest.raises(RuntimeError): FA.Api().send({}, 5)

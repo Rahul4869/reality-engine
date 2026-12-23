@@ -1,5 +1,6 @@
 """tools/livesim.py: its checks see a break, a ref is lived on its own code; and (only with LIVESIM_SHORT=1: it takes over two minutes) ten days of the real jobs with two troubles."""
 import os
+import pathlib
 import pickle
 import re
 import shutil
@@ -11,15 +12,18 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+_LIFE = []          # made once a process: a test file asks for no `tmp_path_factory` (test_v12_floor)
 @pytest.fixture(scope="module")
-def life(tmp_path_factory):
+def life():
+    if _LIFE: return _LIFE[0]
+    from tests.conftest import _TMP
     if os.environ.get("LIVESIM_SHORT") != "1": pytest.skip("the ten-day life takes over two minutes (130 to 160 s measured on 22 Dec 2026): LIVESIM_SHORT=1 runs it")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
-    d = tmp_path_factory.mktemp("life"); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+    d = pathlib.Path(_TMP) / "life"; d.mkdir(); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
     r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
-    return dict(w, table=(d / "life.md").read_text(encoding="ascii"))
+    _LIFE.append(dict(w, table=(d / "life.md").read_text(encoding="ascii"))); return _LIFE[0]
 
 
 def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]

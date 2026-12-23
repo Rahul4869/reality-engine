@@ -3,7 +3,7 @@ money. The stand-in Claude refuses a changed earlier turn as the real one does, 
 import json, os, re, sys, time
 import pytest
 from whatifs import core, filmagent as FA
-from tests.test_filmagent_api import CUT, EYE_SAYS, SCRIPT, Claude, Clock, GoodWall, Kit, NoWall, film
+from tests.test_filmagent_api import CUT, EYE_SAYS, SCRIPT, Claude, Clock, GoodWall, Kit, NoWall, film, priced      # noqa: F401 - fixture
 
 ORDER = {"orders": [{"words": "a man falls through the ice", "seeds": 4}, {"words": "hands on the ice from below"}]}
 SAVE, JOIN, LOOK = {"use": [("save", CUT)]}, {"use": [("join", CUT)]}, {"use": [("sheet", {"takes": ["takes/a.mp4"]})]}
@@ -29,7 +29,7 @@ def test_a_whole_film_from_the_plan_to_the_joined_file(tmp_path, monkeypatch):
     assert r["ok"] and r["stop"] == "finished" and r["join"] == "joined" and open(r["film"], "rb").read().startswith(b"film") and r["saved"]["cut_list"][0]["to"] == 2
     assert r["calls"] == len(c.bodies) == 12 and r["usd_machine"] == pytest.approx(0.5) and r["usd_api"] == pytest.approx(sum(FA.usd_of(u, r["model"]) for u in c.usages), abs=1e-3)
     assert set(r) == {"ok", "film", "saved", "usd_api", "usd_machine", "calls", "minutes", "tokens_a_call", "stop", "join", "model", "ledger"}
-    assert {b["model"] for b in c.bodies} == {"claude-opus-5-6"} and {b["output_config"]["effort"] for b in c.bodies} == {"high"}
+    assert {b["model"] for b in c.bodies} == {"fake-opus"} and {b["output_config"]["effort"] for b in c.bodies} == {"high"}
     d = json.load(open(os.path.join(k.wd, "agent_ledger.json"), encoding="utf-8")); assert d["stop"] == "finished" and d["rows"] == r["ledger"] and "saved" not in d and "film" not in d
 
 def test_the_first_call_proves_the_account_before_any_machine(tmp_path, monkeypatch):
@@ -163,7 +163,7 @@ def test_a_busy_service_is_asked_six_times_and_a_cut_line_is_paid_for(tmp_path, 
 def test_another_model_and_a_model_without_a_price_end_the_work(tmp_path, monkeypatch):
     r, c, k = film(tmp_path, [SAVE, dict(THINK, model="claude-other-9")], monkeypatch); assert r["stop"] == "other_model" and r["ok"]
     r, c, k = film(tmp_path / "2", WHOLE, monkeypatch, cells={"FILM_AGENT_MODEL": "claude-new-7"}); assert (r["stop"], c.bodies) == ("no_price", [])
-    r, c, k = film(tmp_path / "3", WHOLE, monkeypatch, cells={"FILM_AGENT_MODEL": "claude-sonnet-5-6", "FILM_AGENT_EFFORT": "odd"}); assert r["ok"] and r["model"] == "claude-sonnet-5-6" == c.bodies[3]["model"] and c.bodies[3]["output_config"] == {"effort": "high"}
+    r, c, k = film(tmp_path / "3", WHOLE, monkeypatch, cells={"FILM_AGENT_MODEL": "fake-sonnet", "FILM_AGENT_EFFORT": "odd"}); assert r["ok"] and r["model"] == "fake-sonnet" == c.bodies[3]["model"] and c.bodies[3]["output_config"] == {"effort": "high"}
 
 
 # ------------------------------------------------------------------ tools that fail
@@ -174,14 +174,15 @@ def test_a_tool_that_fails_breaks_or_answers_nonsense_does_not_end_the_film(tmp_
     for n, answer in enumerate((None, {"ok": False, "usd": 0.2, "files": [], "note": "the order was bad"}, {"ok": True, "usd": "nan", "files": ["../../x.png", 7], "note": None}, {"ok": 1})):
         monkeypatch.setattr(Kit, "fn", (lambda real: lambda self, name: (lambda job, **a: answer) if name == "clips" else real(self, name))(Kit.fn)); r, c, k = film(tmp_path / str(n), [SAVE, CLIPS, DONE], monkeypatch); clean(c); assert r["stop"] == "finished" and r["ok"] and 0 <= r["usd_machine"] <= 0.3; monkeypatch.undo()
 
-def test_a_tool_that_does_not_come_back_is_given_up(tmp_path, monkeypatch, capfd):
+def test_a_tool_that_does_not_come_back_is_given_up(tmp_path, monkeypatch, printed):
+    said_ = printed()
     kept = []; monkeypatch.setattr(FA, "MACHINE_S", 0.2); real = Kit.fn
     class Q(FA._Quiet):
         def __init__(self): kept.append(self)
     monkeypatch.setattr(FA, "_Quiet", Q); monkeypatch.setattr(Kit, "fn", lambda self, name: (lambda job, **a: time.sleep(1.5) or print("LATE WORDS")) if name == "clips" else real(self, name))
     try: r, c, k = film(tmp_path, [SAVE, CLIPS, PICS, DONE], monkeypatch); time.sleep(1.8); print("after the film")
     finally: kept[0].open()
-    clean(c); out = capfd.readouterr().out; assert r["ok"] and r["stop"] == "finished" and "tool_late" in codes(r) and "closed_machine" in codes(r) and "log_kept_shut" in out and "LATE" not in out and "after the film" not in out
+    clean(c); out = said_.readouterr().out; assert r["ok"] and r["stop"] == "finished" and "tool_late" in codes(r) and "closed_machine" in codes(r) and "log_kept_shut" in out and "LATE" not in out and "after the film" not in out
 
 def test_the_last_join_falls_back_and_says_so(tmp_path, monkeypatch):
     two = {"use": [("save", {"cut_list": [{"file": "takes/a.mp4", "from": 1, "to": 3}]})]}; real = Kit.fn
@@ -207,13 +208,14 @@ def test_the_shell_is_there_only_behind_a_wall(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ what the public may read
-def test_the_public_log_holds_no_word_of_the_film(tmp_path, monkeypatch, capfd):
+def test_the_public_log_holds_no_word_of_the_film(tmp_path, monkeypatch, printed):
+    said_ = printed()
     odd = {"use": [("clips", ORDER), (SCRIPT["title"], {}), ("caption", {"takes": SCRIPT["lines"]})], "text": SCRIPT["lines"][2]}
-    r, c, k = film(tmp_path, [LINES, PICS, LOOK, odd, JOIN, SAVE, DONE], monkeypatch, broken=("clips",), chatty=True); out, err = capfd.readouterr(); assert r["ok"] and err == "" and out.count("film agent | ") == len(r["ledger"]) == len(out.splitlines())
+    r, c, k = film(tmp_path, [LINES, PICS, LOOK, odd, JOIN, SAVE, DONE], monkeypatch, broken=("clips",), chatty=True); out, err = said_.readouterr(); assert r["ok"] and err == "" and out.count("film agent | ") == len(r["ledger"]) == len(out.splitlines())
     words = {w.lower() for t in [SCRIPT["title"], "walruses"] + SCRIPT["lines"] + SCRIPT["facts"] + [o["words"] for o in ORDER["orders"]] for w in re.findall(r"[A-Za-z]{4,}", t)} - {"film", "from"}
     public = (out + json.dumps(r["ledger"]) + open(os.path.join(k.wd, "agent_ledger.json"), encoding="utf-8").read()).lower(); assert not [w for w in words if re.search(rf"\b{w}\b", public)] and k.wd.lower() not in public and "toolu" not in public
     assert all(re.fullmatch(r"film agent \| t\d+ \| [a-z_]+ \| \d+ s \| USD \d+\.\d{3} \| [a-z0-9_]+", x) for x in out.splitlines()), out[:400]
-    assert SCRIPT["lines"][1] in open(os.path.join(k.wd, "agent_private", "printed.txt"), encoding="utf-8").read(); print("open again"); assert "open again" in capfd.readouterr().out          # what the tools printed is kept, privately; the log is open again after the film
+    assert SCRIPT["lines"][1] in open(os.path.join(k.wd, "agent_private", "printed.txt"), encoding="utf-8").read(); print("open again"); assert "open again" in said_.readouterr().out          # what the tools printed is kept, privately; the log is open again after the film
 
 def test_a_fault_of_the_runner_itself_still_ends_in_a_joined_film(tmp_path, monkeypatch):
     real = FA._Film.count
