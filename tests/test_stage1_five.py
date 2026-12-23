@@ -1,4 +1,4 @@
-"""STAGE 1, row 1 (24 Dec 2026): the set's other five stories, word for word SET_ONE_V6.md 2 to 6, each in its own file of whatifs/data/story/first/."""
+"""STAGE 1, row 1 (24 Dec 2026): the set's other five stories, word for word SET_ONE_V7.md 2 to 6, each in its own file of whatifs/data/story/first/."""
 import json, os
 import pytest
 from whatifs import freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST
@@ -9,9 +9,9 @@ from whatifs.storyshort import cast      # as it ships
 
 FIVE = ("hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back")      # the order they are told in, after INVISIBLE
 NEW = {"TATTOO", "PAINTER", "DRIVER", "MUM"}      # drawn once for their film: no kept sheet yet
-SAID = {"hundred-feet-tall": (117, 45.5, 16), "read-minds": (122, 47.8, 16), "boss": (115, 45.3, 15), "stop-time": (121, 47.6, 16), "take-back": (124, 48.6, 16)}      # the paper's own COUNT lines: words, seconds, pictures
+SAID = {"hundred-feet-tall": (114, 45.6, 17), "read-minds": (127, 47.8, 16), "boss": (112, 45.3, 16), "stop-time": (120, 47.7, 17), "take-back": (122, 48.7, 18)}      # words, seconds, shots: version 7's lines and the pictures they need
 LINE = {"hundred-feet-tall": "What If You Woke Up 100 Feet Tall?", "read-minds": "What If You Could Read Minds?", "boss": "Your Boss Had To Work For You?", "stop-time": "What If You Could Stop Time?", "take-back": "What If You Could Undo Any Mistake?"}      # the small line in the picture
-ENTERS = {"hundred-feet-tall": 12, "read-minds": 12, "boss": 11, "stop-time": 15, "take-back": 15}      # the picture where the music comes in, and it stays
+ENTERS = {"hundred-feet-tall": 13, "read-minds": 12, "boss": 12, "stop-time": 16, "take-back": 17}      # the picture where the music comes in, and it stays
 
 @pytest.fixture(autouse=True)
 def as_shipped(monkeypatch):
@@ -51,7 +51,7 @@ def test_every_word_that_goes_to_a_maker_passes_its_door(n):
     pl = STR.plan(st, spoken(st)); assert STR.topic_line(st) == LINE[n] and STR.cover_of(st)[0] in ST.pictures(st) and len(pl["shots"]) == len(ST.shots(st))
 
 def test_every_take_back_is_a_clip_that_runs_backwards_and_so_is_its_sound():
-    f = json.loads(ST._file(os.path.join("first", "take-back.json"))); st = tale("take-back"); assert [k for k, x in enumerate(ST.shots(st), 1) if x.get("reverse")] == [1, 2, 4, 9] and not any(x.get("reverse") for n in FIVE[:4] for x in ST.shots(tale(n)))
+    f = json.loads(ST._file(os.path.join("first", "take-back.json"))); st = tale("take-back"); assert [k for k, x in enumerate(ST.shots(st), 1) if x.get("reverse")] == [2, 4, 6, 11] and not any(x.get("reverse") for n in FIVE[:4] for x in ST.shots(tale(n)))
     back = [(b["shots"][h["shot"] - 1].get("reverse"), h["what"]) for b in f["beats"] for h in b["sound"]["hits"] if h.get("backwards")]; assert back and all(r for r, _w in back) and {w for _r, w in back} == {"splat", "window_break", "ball_leaves", "latch"}
 
 def test_the_street_is_cut_dead_on_every_breath_in_and_back_on_every_breath_out():

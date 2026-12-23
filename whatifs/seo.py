@@ -8,7 +8,7 @@ from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, scrub, set_setti
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seo", "typed.json")
 CATEGORY = "24"                 # Entertainment: a story is not Science & Technology (cell YT_CATEGORY stays the science Shorts')
 NO_TOPIC = ("everything", "anything", "something", "nothing", "everyone", "someone", "anyone", "could", "would", "without",
-            "nobody", "another", "except", "while", "until", "woke", "wake", "waking", "turn", "turned", "got", "get", "gets", "showed", "shows", "saw", "sees", "see", "allowed", "tell", "told", "read", "held", "made", "make", "went", "had", "has", "have", "only", "think", "thinks", "feet tall")      # and the helper verbs of a title: "woke" is a word of politics (24 Dec 2026)
+            "nobody", "another", "except", "while", "until", "woke", "wake", "waking", "turn", "turned", "got", "get", "gets", "showed", "shows", "saw", "sees", "see", "allowed", "tell", "told", "read", "held", "made", "make", "went", "had", "has", "have", "only", "think", "thinks", "thoughts", "feet tall")      # and the helper verbs of a title: "woke" is a word of politics (24 Dec 2026)
 PLAYLISTS = (                   # first fit wins, the last takes the rest: (name, the title words that put a story there, its two sentences)
     ("What if your girlfriend ...", r"\b(girlfriend|wife)\b", "What if stories about you and your girlfriend. One impossible thing happens, and you live it with her."),
     ("What if your crush ...", r"\bcrush\b", "What if stories about the one you cannot stop thinking about. One impossible thing happens between you."),
