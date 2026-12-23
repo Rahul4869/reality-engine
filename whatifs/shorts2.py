@@ -3046,7 +3046,7 @@ def _film_pace(path, script, fmt, ep, pl=None):
         lo, hi = FJ.GATES[k]; return f"at least {lo:g}" if hi is None else f"at most {hi:g}" if lo is None else f"{lo:g} to {hi:g}"
     def num(x): return ", ".join(num(y) for y in x) if isinstance(x, (list, tuple)) else "not read" if x is None else f"{x:g}"
     try:
-        m = FJ.measures(path, script); bad = FELT.held(FJ.code_gates(m), pl); out = []      # FELTK: an ordeal's length and pace are recorded, not held
+        m = FJ.measures(path, script); bad = FJ.code_gates(m); bad = FELT.held(bad, pl) if (pl or {}).get("felt") else bad; out = []      # FELTK: an ordeal's length and pace are recorded, not held
         if "frame0_light" in bad:
             r = SEAT.light_of(path)
             out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {FJ.GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))

@@ -523,7 +523,7 @@ def short_len(key):
     """(shortest, longest) seconds a Short of this format may be (SHORT_MIN_S and the format's own cell: levers of D14)."""
     if key == "D":
         from whatifs import felt as FELT
-        if FELT.ordeal(): from whatifs import ordeal as ORD; return ORD.LEN      # FELTK (23 Dec 2026): one ordeal, about 30 s
+        if FELT.on() and FELT.ordeal(): from whatifs import ordeal as ORD; return ORD.LEN      # FELTK (23 Dec 2026): one ordeal, about 30 s
     if SHORTS.get(key, {}).get("camera") == "scenes": _, lo, hi = scenes_cells(key); hi = min(hi, PLATFORM_MAX_S); return min(lo, hi), max(lo, hi)        # JOB 3: a format of scenes has its own shortest; PART B C: never past the platform's three minutes
     lo = S("SHORT_MIN_S", float); hi = S(SHORTS[key]["max_s"], float) if key in SHORTS else lo
     return lo, max(lo, hi)
@@ -535,7 +535,7 @@ def word_band(key, wps=None, near=(0.9, 0.85)):
     count: both at the middle of the judge's band). Any other format, as before: its seconds at `wps` (SHORT_WPS when None), drawn in by `near`."""
     if key == "D":
         from whatifs import felt as FELT
-        if FELT.ordeal(): from whatifs import ordeal as ORD; return ORD.WORDS      # FELTK: counted by its own order
+        if FELT.on() and FELT.ordeal(): from whatifs import ordeal as ORD; return ORD.WORDS      # FELTK: counted by its own order
     lo, hi = short_len(key)
     if pace(key):
         from whatifs import filmjudge as FJ

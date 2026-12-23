@@ -67,8 +67,7 @@ def regenerate_bank(force=False, episode=None):
                      "status": "FRESH", "episode_id": "", "used_at": ""})
     if len(rows) < 5:
         log(f"premise bank: only {len(rows)} new premise(s) survived dedup - old bank kept", "WARN"); return 0
-    for r in prem:
-        if r.get("status") == "FRESH": st.update("Premises", "premise_id", r["premise_id"], {"status": "RETIRED"})
+    st.update_many("Premises", "premise_id", [r["premise_id"] for r in prem if r.get("status") == "FRESH"], {"status": "RETIRED"})
     st.append("Premises", rows); set_setting("PREMISE_BANK_MONTH", month)
     log(f"premise bank regenerated: {len(rows)} new premises for {month}"); return len(rows)
 

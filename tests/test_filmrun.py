@@ -16,18 +16,24 @@ def _own(monkeypatch, tmp_path):
     monkeypatch.setenv("MODAL_TOKEN_ID", "ak-x" * 5); monkeypatch.setenv("MODAL_TOKEN_SECRET", KEY); monkeypatch.setenv("GITHUB_RUN_ID", "777")
 
 
-@pytest.fixture
-def open_road(setting, monkeypatch):
+def opened(setting, monkeypatch):
     setting("SCENE_FELT_OK", "TRUE"); setting("FREE_MOTION_PROOF", "2026-12-23T10:00:00Z pass USD 0.80 felt"); setting("FREE_MOTION_ON", "TRUE"); setting("BUDGET_TOTAL_INR", "20000")
     monkeypatch.setattr(SF, "look", lambda sc, t, ep, role="research": {"ok": True, "why": "", "bad": []})
 
 
+@pytest.fixture
+def open_road(setting, monkeypatch): opened(setting, monkeypatch)
+
+
+_FILM = []          # made once a process: a test file asks for no `tmp_path_factory` (test_v12_floor)
 @pytest.fixture(scope="session")
-def film(tmp_path_factory):
+def film():
     """Four pictures of 1.5 s that move, with real cuts between them, and a sound from its first frame."""
-    p = str(tmp_path_factory.mktemp("film") / "a.mp4"); n = 4; look = ("color=0xF0E8D8", "color=0x203050", "color=0xE8F0F0", "color=0x902020"); box = ("0:0:iw/2:ih:0x303030", "0:0:iw:ih/2:0xF0F0D0", "iw/2:0:iw/2:ih:0x204020", "0:ih/2:iw:ih/2:0xF0F0F0")
+    if _FILM: return _FILM[0]
+    from tests.conftest import _TMP
+    p = os.path.join(_TMP, "filmrun_a.mp4"); n = 4; look = ("color=0xF0E8D8", "color=0x203050", "color=0xE8F0F0", "color=0x902020"); box = ("0:0:iw/2:ih:0x303030", "0:0:iw:ih/2:0xF0F0D0", "iw/2:0:iw/2:ih:0x204020", "0:ih/2:iw:ih/2:0xF0F0F0")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + [x for c, d in zip(look, box) for x in ("-f", "lavfi", "-i", f"{c}:s=540x960:r=30:d=1.5,drawbox={d}:fill,noise=alls=40:allf=t,crop=500:900:x='20+18*sin(9*t)':y='20+18*cos(7*t)',scale=540:960")]
-                   + ["-f", "lavfi", "-i", "sine=330:d=6", "-filter_complex", "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]", "-map", "[v]", "-map", f"{n}:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", p], check=True); return p
+                   + ["-f", "lavfi", "-i", "sine=330:d=6", "-filter_complex", "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]", "-map", "[v]", "-map", f"{n}:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", p], check=True); _FILM.append(p); return p
 
 
 def _kit(tmp_path, film, **k):

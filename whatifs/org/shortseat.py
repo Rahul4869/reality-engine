@@ -256,7 +256,7 @@ def shape_report(sc, fmt, units=None, plan=None):
     lines = FMT.short_lines(sc); lo, hi = FMT.short_len(fmt) if fmt in FMT.SHORTS else (S("SHORT_MIN_S", float), S("SHORT_MIN_S", float))
     sec = _seconds(units, plan); words = len(AUD.spoken(FMT.short_text(sc)).split()); p = []
     from whatifs import felt as FELT
-    if FELT.ordeal(sc or {}) and not S("FELT_LENGTH_HOLDS", bool): lo, hi = 0.0, 1e9      # FELTK (23 Dec 2026): the length of one ordeal is recorded ("seconds", "band"), its words are counted (felt.misses)
+    if (sc or {}).get("ordeal") and FELT.ordeal(sc) and not S("FELT_LENGTH_HOLDS", bool): lo, hi = 0.0, 1e9      # FELTK (23 Dec 2026): the length of one ordeal is recorded ("seconds", "band"), its words are counted (felt.misses)
     if sec is not None and sec < lo - 0.05: p.append(f"the Short is {sec:.0f} s long (format {fmt}: {lo:g} to {hi:g} s)")
     if sec is not None and sec > hi + 0.05: p.append(f"the Short is {sec:.0f} s long (format {fmt}: {lo:g} to {hi:g} s)")
     asks = list(dict.fromkeys(m.group(0).lower() for l in lines for m in ASK_RX.finditer(AUD.spoken(l))))

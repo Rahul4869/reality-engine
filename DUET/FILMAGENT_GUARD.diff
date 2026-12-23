@@ -30,7 +30,7 @@ index b1c2e03e..1e548ac9 100644
  def test_the_real_client_is_never_reached_in_fake_mode():
      with pytest.raises(RuntimeError): FA.Api().send({}, 5)
 diff --git a/tests/test_filmagent_loop.py b/tests/test_filmagent_loop.py
-index a6cc535c..cb68f57a 100644
+index a6cc535c..2bcb99e7 100644
 --- a/tests/test_filmagent_loop.py
 +++ b/tests/test_filmagent_loop.py
 @@ -3,7 +3,7 @@ money. The stand-in Claude refuses a changed earlier turn as the real one does,
@@ -60,19 +60,121 @@ index a6cc535c..cb68f57a 100644
  
  
  # ------------------------------------------------------------------ tools that fail
+@@ -174,14 +174,15 @@ def test_a_tool_that_fails_breaks_or_answers_nonsense_does_not_end_the_film(tmp_
+     for n, answer in enumerate((None, {"ok": False, "usd": 0.2, "files": [], "note": "the order was bad"}, {"ok": True, "usd": "nan", "files": ["../../x.png", 7], "note": None}, {"ok": 1})):
+         monkeypatch.setattr(Kit, "fn", (lambda real: lambda self, name: (lambda job, **a: answer) if name == "clips" else real(self, name))(Kit.fn)); r, c, k = film(tmp_path / str(n), [SAVE, CLIPS, DONE], monkeypatch); clean(c); assert r["stop"] == "finished" and r["ok"] and 0 <= r["usd_machine"] <= 0.3; monkeypatch.undo()
+ 
+-def test_a_tool_that_does_not_come_back_is_given_up(tmp_path, monkeypatch, capfd):
++def test_a_tool_that_does_not_come_back_is_given_up(tmp_path, monkeypatch, printed):
++    said_ = printed()
+     kept = []; monkeypatch.setattr(FA, "MACHINE_S", 0.2); real = Kit.fn
+     class Q(FA._Quiet):
+         def __init__(self): kept.append(self)
+     monkeypatch.setattr(FA, "_Quiet", Q); monkeypatch.setattr(Kit, "fn", lambda self, name: (lambda job, **a: time.sleep(1.5) or print("LATE WORDS")) if name == "clips" else real(self, name))
+     try: r, c, k = film(tmp_path, [SAVE, CLIPS, PICS, DONE], monkeypatch); time.sleep(1.8); print("after the film")
+     finally: kept[0].open()
+-    clean(c); out = capfd.readouterr().out; assert r["ok"] and r["stop"] == "finished" and "tool_late" in codes(r) and "closed_machine" in codes(r) and "log_kept_shut" in out and "LATE" not in out and "after the film" not in out
++    clean(c); out = said_.readouterr().out; assert r["ok"] and r["stop"] == "finished" and "tool_late" in codes(r) and "closed_machine" in codes(r) and "log_kept_shut" in out and "LATE" not in out and "after the film" not in out
+ 
+ def test_the_last_join_falls_back_and_says_so(tmp_path, monkeypatch):
+     two = {"use": [("save", {"cut_list": [{"file": "takes/a.mp4", "from": 1, "to": 3}]})]}; real = Kit.fn
+@@ -207,13 +208,14 @@ def test_the_shell_is_there_only_behind_a_wall(tmp_path, monkeypatch):
+ 
+ 
+ # ------------------------------------------------------------------ what the public may read
+-def test_the_public_log_holds_no_word_of_the_film(tmp_path, monkeypatch, capfd):
++def test_the_public_log_holds_no_word_of_the_film(tmp_path, monkeypatch, printed):
++    said_ = printed()
+     odd = {"use": [("clips", ORDER), (SCRIPT["title"], {}), ("caption", {"takes": SCRIPT["lines"]})], "text": SCRIPT["lines"][2]}
+-    r, c, k = film(tmp_path, [LINES, PICS, LOOK, odd, JOIN, SAVE, DONE], monkeypatch, broken=("clips",), chatty=True); out, err = capfd.readouterr(); assert r["ok"] and err == "" and out.count("film agent | ") == len(r["ledger"]) == len(out.splitlines())
++    r, c, k = film(tmp_path, [LINES, PICS, LOOK, odd, JOIN, SAVE, DONE], monkeypatch, broken=("clips",), chatty=True); out, err = said_.readouterr(); assert r["ok"] and err == "" and out.count("film agent | ") == len(r["ledger"]) == len(out.splitlines())
+     words = {w.lower() for t in [SCRIPT["title"], "walruses"] + SCRIPT["lines"] + SCRIPT["facts"] + [o["words"] for o in ORDER["orders"]] for w in re.findall(r"[A-Za-z]{4,}", t)} - {"film", "from"}
+     public = (out + json.dumps(r["ledger"]) + open(os.path.join(k.wd, "agent_ledger.json"), encoding="utf-8").read()).lower(); assert not [w for w in words if re.search(rf"\b{w}\b", public)] and k.wd.lower() not in public and "toolu" not in public
+     assert all(re.fullmatch(r"film agent \| t\d+ \| [a-z_]+ \| \d+ s \| USD \d+\.\d{3} \| [a-z0-9_]+", x) for x in out.splitlines()), out[:400]
+-    assert SCRIPT["lines"][1] in open(os.path.join(k.wd, "agent_private", "printed.txt"), encoding="utf-8").read(); print("open again"); assert "open again" in capfd.readouterr().out          # what the tools printed is kept, privately; the log is open again after the film
++    assert SCRIPT["lines"][1] in open(os.path.join(k.wd, "agent_private", "printed.txt"), encoding="utf-8").read(); print("open again"); assert "open again" in said_.readouterr().out          # what the tools printed is kept, privately; the log is open again after the film
+ 
+ def test_a_fault_of_the_runner_itself_still_ends_in_a_joined_film(tmp_path, monkeypatch):
+     real = FA._Film.count
 diff --git a/tests/test_filmagent_wall.py b/tests/test_filmagent_wall.py
-index 2a869c7b..3bee80b4 100644
+index 2a869c7b..7d42f18d 100644
 --- a/tests/test_filmagent_wall.py
 +++ b/tests/test_filmagent_wall.py
-@@ -2,7 +2,7 @@
+@@ -2,36 +2,35 @@
  import os, shlex, shutil, sys, time, types
  import pytest
  from whatifs import core, filmagent as FA
 -from tests.test_filmagent_api import CUT, film
 +from tests.test_filmagent_api import CUT, film, priced      # noqa: F401 - fixture
  
- real = pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("bwrap"), reason="the wall is bubblewrap on Linux: not on this machine, run it online")
+-real = pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("bwrap"), reason="the wall is bubblewrap on Linux: not on this machine, run it online")
++def _real():
++    if not sys.platform.startswith("linux") or not shutil.which("bwrap"): pytest.skip("the wall is bubblewrap on Linux: not on this machine, run it online")
  KEY = "canary-key-of-the-job"
+ 
+ 
+ @pytest.fixture
+ def wall(tmp_path, monkeypatch):
++    _real()
+     monkeypatch.setenv("ANTHROPIC_KEY", KEY); wd = tmp_path / "wd"; wd.mkdir(); (tmp_path / "secret.txt").write_text("outside words"); w = FA.Wall(str(wd)); assert w.up and w.code == "ok", w.code; return w
+ 
+-@real
+ def test_the_shell_has_its_tools_and_the_work_folder(wall):
+     r = wall.run("python3 -c 'import cv2, numpy as np; cv2.imwrite(\"a.png\", np.zeros((64, 36, 3), np.uint8))' && ffmpeg -v error -loop 1 -i a.png -t 1 -pix_fmt yuv420p a.mp4 && ls"); assert r["ok"] and "a.mp4" in r["note"], r
+     assert os.path.getsize(os.path.join(wall.wd, "a.mp4")) > 0
+ 
+-@real
+ def test_the_shell_has_no_network_no_key_and_no_other_file(wall, tmp_path):
+     r = wall.run("cat /proc/net/dev; python3 -c 'import socket; socket.create_connection((\"1.1.1.1\", 443), 3)'"); assert not r["ok"] and "eth" not in r["note"] and "Error" in r["note"], r
+     r = wall.run("env; cat /proc/[0-9]*/environ; ls /proc | grep -c '^[0-9]'"); assert KEY not in r["note"] and "ANTHROPIC" not in r["note"] and "GITHUB" not in r["note"], r
+     r = wall.run(f"cat {shlex.quote(str(tmp_path / 'secret.txt'))}; ls -la {shlex.quote(os.path.dirname(os.path.dirname(core.__file__)))} /home/runner ~/.ssh /etc/passwd /var/run/docker.sock"); assert "outside words" not in r["note"] and not r["ok"], r
+     r = wall.run("touch /usr/x /etc/x /x_probe; echo w > ../out.txt; ls"); assert not os.path.exists("/usr/x") and not os.path.exists(tmp_path / "out.txt")
+ 
+-@real
+ def test_the_shell_is_killed_whole_and_its_output_is_cut(wall):
+     t = time.time(); r = wall.run("(while true; do date > alive.txt; sleep 0.2; done) & sleep 50", 2); assert not r["ok"] and "killed after 2 s" in r["note"] and time.time() - t < 15
+     p = os.path.join(wall.wd, "alive.txt"); time.sleep(0.6); a = os.path.getmtime(p); time.sleep(1.2); assert os.path.getmtime(p) == a          # the child in the background died with it
+     r = wall.run("seq 1 100000"); assert r["ok"] and len(r["note"]) <= FA.SHELL_CHARS and "\n2\n" in r["note"] and "100000" in r["note"] and "... cut ..." in r["note"]
+ 
+-@real
+ def test_a_link_out_of_the_work_folder_is_taken_away(tmp_path, monkeypatch):
++    _real()
+     out = tmp_path / "f"; out.mkdir(); (tmp_path / "secret.png").write_bytes(b"x")
+     r, c, k = film(out, [{"use": [("save", CUT)]}, {"use": [("shell", {"command": f"ln -s {tmp_path}/secret.png takes/l.png; ln -s /proc p; echo ok"})]}, {"use": [("sheet", {"takes": ["takes/l.png"]})]}, {"use": [("finish", {})]}], monkeypatch, wall=FA.Wall(str(_wd(out))))
+     assert r["ok"] and not os.path.lexists(os.path.join(k.wd, "takes", "l.png")) and not os.path.lexists(os.path.join(k.wd, "p"))
+diff --git a/tests/test_livesim.py b/tests/test_livesim.py
+index ee5145f4..93843c54 100644
+--- a/tests/test_livesim.py
++++ b/tests/test_livesim.py
+@@ -1,5 +1,6 @@
+ """tools/livesim.py: its checks see a break, a ref is lived on its own code; and (only with LIVESIM_SHORT=1: it takes over two minutes) ten days of the real jobs with two troubles."""
+ import os
++import pathlib
+ import pickle
+ import re
+ import shutil
+@@ -11,15 +12,18 @@ import pytest
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ 
+ 
++_LIFE = []          # made once a process: a test file asks for no `tmp_path_factory` (test_v12_floor)
+ @pytest.fixture(scope="module")
+-def life(tmp_path_factory):
++def life():
++    if _LIFE: return _LIFE[0]
++    from tests.conftest import _TMP
+     if os.environ.get("LIVESIM_SHORT") != "1": pytest.skip("the ten-day life takes over two minutes (130 to 160 s measured on 22 Dec 2026): LIVESIM_SHORT=1 runs it")
+     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
+-    d = tmp_path_factory.mktemp("life"); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
++    d = pathlib.Path(_TMP) / "life"; d.mkdir(); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+     r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
+-    return dict(w, table=(d / "life.md").read_text(encoding="ascii"))
++    _LIFE.append(dict(w, table=(d / "life.md").read_text(encoding="ascii"))); return _LIFE[0]
+ 
+ 
+ def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
 diff --git a/whatifs/filmagent.py b/whatifs/filmagent.py
 index 768c95be..300ae743 100644
 --- a/whatifs/filmagent.py

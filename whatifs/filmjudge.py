@@ -1167,7 +1167,7 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: return void(f"its master could not be measured: {e}", digest=digest)
     ev = {"form": form, "digest": digest, "version": v, "measures": m}
     from whatifs import felt as FELT
-    said = code_gates(m); bad = FELT.held(said, row)      # FELTK (23 Dec 2026): GATES as they stand; for a film of ONE ORDEAL its length and its pace are recorded, not held
+    said = code_gates(m); bad = FELT.held(said, row) if "ordeal" in str(row.get("steps") or "") else said      # FELTK (23 Dec 2026): GATES as they stand; for a film of ONE ORDEAL its length and its pace are recorded, not held
     if said != bad: ev["recorded"] = [k for k in said if k not in bad]
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)

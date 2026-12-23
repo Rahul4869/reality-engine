@@ -168,14 +168,15 @@ def test_the_makers_job_is_the_seams(film):
 
 
 # ------------------------------------------------------------------ the shelf
-def test_every_take_lies_on_the_films_shelf_and_another_job_fetches_it(film, tmp_path, capfd):
+def test_every_take_lies_on_the_films_shelf_and_another_job_fetches_it(film, tmp_path, printed):
+    said_ = printed()
     c, make = film; real = FM._env; FM._env, was = (lambda: dict(real(), FREE_MOTION_SHELF=c.log + ".shelf")), FM._env
     try:
         c.on(); f = make(); r = f.pictures([_scene("a"), _scene("b", "FLATSCENE", 1)]); got = FM.fetch(f.run, str(tmp_path / "got")); assert [os.path.basename(x) for x in got] == ["scene1_a_s1.jpg", "scene1_a_s2.jpg", "scene1_b_s1_flat.jpg"]
         with open(got[0], "rb") as x, open(r["files"][0], "rb") as y: assert x.read() == y.read()
         p = tmp_path / "film.txt"; p.write_text("the film"); assert FM.lay(f.run, [str(p)]) == 1 and len(FM.fetch(f.run, str(tmp_path / "again"))) == 4 and FM.fetch("another-run", str(tmp_path / "none")) == []
     finally: FM._env = was
-    out = "".join(capfd.readouterr()) + r["note"]; assert WORKSPACE not in out and "modal.com" not in out and "the man on the ice" not in out and not any(v in out for v in KEYS.values())
+    out = "".join(said_.readouterr()) + r["note"]; assert WORKSPACE not in out and "modal.com" not in out and "the man on the ice" not in out and not any(v in out for v in KEYS.values())
 
 
 # ------------------------------------------------------------------ the two guards of a clip

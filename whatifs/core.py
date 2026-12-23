@@ -270,6 +270,11 @@ class LocalStore:
             if str(r.get(key_col)) == str(key):
                 r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
         return False
+    def update_many(self, tab, key_col, keys, changes):
+        keys = {str(k) for k in keys}; hit = [r for r in self.d.get(tab, []) if str(r.get(key_col)) in keys]
+        for r in hit: r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]})
+        if hit: self.save()
+        return len(hit)
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name)."""
         for r in self.d.get(tab, []):
@@ -429,6 +434,17 @@ class SheetStore:
                 self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
                 return True
         return False
+    def update_many(self, tab, key_col, keys, changes):
+        """FELTK (23 Dec 2026): the same change to many rows by ONE read and ONE write (update() asks twice a row, at most 50 a minute: 280 rows were 24 minutes of the learning job). How many rows."""
+        keys = {str(k) for k in keys}; v = self._all(tab, fresh=True) if keys else []
+        if not v or key_col not in v[0]: return 0
+        hdr = v[0]; ki = hdr.index(key_col); hit = [n for n, row in enumerate(v) if n and ki < len(row) and str(row[ki]) in keys]
+        if not hit: return 0
+        full = [[(row[i] if i < len(row) else "") for i in range(len(hdr))] for row in v[hit[0]:hit[-1] + 1]]      # from the first of them to the last: the rows between go back as they were read
+        for n in hit:
+            for c, val in changes.items():
+                if c in hdr: full[n - hit[0]][hdr.index(c)] = _cell(val)
+        self._req("PUT", self.API + self.id + f"/values/{tab}!A{hit[0] + 1}?valueInputOption=RAW", json={"values": full}); return len(hit)
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name), so two strategies that share a name in different
         dimensions can never overwrite each other."""

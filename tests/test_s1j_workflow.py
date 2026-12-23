@@ -7,10 +7,14 @@ ON = WF[True]
 def test_calibrate_has_no_schedule():
     assert set(ON) == {"workflow_dispatch"} and "schedule" not in ON and "push" not in ON and "pull_request" not in ON
 
+# FELTK + FILM_AGENT (23 Dec 2026): the other modes have jobs of their own. Each condition of the file, word for word: the run's own mode, "however the step before ended", and what the film's first job said (his lock, its money, its facts)
+OF_THE_MODE = ("if: inputs.mode == 'stills'", "if: inputs.mode != 'stills'", "if: ${{ !startsWith(inputs.mode, 'felt') && !startsWith(inputs.mode, 'film') }}", "if: ${{ startsWith(inputs.mode, 'felt') }}", "if: ${{ inputs.mode == 'filmagent' }}",
+               "if: inputs.mode == 'filmagent'", "if: always()", "- if: always()", "if: ${{ needs.film_before.outputs.go == 'true' }}", "if: ${{ always() && (inputs.mode == 'filmdoor' || needs.film_before.outputs.go == 'true') }}")
+
 def test_calibrate_runs_while_paused():
     """The run never asks the tick or the pause switch: its one gate is the money door (extras_allowed), which has no pause test."""
     j = WF["jobs"]["calibrate"]; text = open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8").read()
-    assert "cli tick" not in text and "PAUSED" not in text and all(l.strip() in ("if: inputs.mode == 'stills'", "if: inputs.mode != 'stills'") for l in text.splitlines() if "if:" in l)          # MOVED BY JOB 45: the only conditions are the run's own mode (stills runs the stills proof alone); it was no 'if:' at all
+    assert "cli tick" not in text and "PAUSED" not in text and all(l.strip() in OF_THE_MODE for l in text.splitlines() if "if:" in l)          # MOVED BY JOB 45: the only conditions are the run's own mode (stills runs the stills proof alone); it was no 'if:' at all
     src = open(os.path.join(ROOT, "whatifs", "filmjudge.py"), encoding="utf-8").read()
     assert "most = run_bound()" in src and "extras_allowed(most" in src and "PAUSE" not in src.upper().replace("PAUSED", "")
     assert j["timeout-minutes"] == 120 and WF["permissions"] == {"contents": "read"}

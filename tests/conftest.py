@@ -194,6 +194,27 @@ def pytest_collection_modifyitems(config, items):
         config.hook.pytest_deselected(items=dropped); items[:] = kept
 
 @pytest.fixture
+def printed():
+    """`said = printed()` as a test's first line, then said.readouterr(): all that this process and what it starts print, by their two file numbers. In plain Python and begun inside the test: the proof's
+    serial runner knows no `capfd` (test_v12_floor), and pytest takes both file numbers back between a fixture and its test."""
+    import collections, io
+    Said, held = collections.namedtuple("Said", "out err"), []
+    def on():
+        sys.stdout.flush(); sys.stderr.flush(); files = [io.TextIOWrapper(tempfile.TemporaryFile(buffering=0), encoding="utf-8", errors="replace", newline="", write_through=True) for _ in (1, 2)]
+        held.append((files, [os.dup(1), os.dup(2)], (sys.stdout, sys.stderr)))
+        for fd, f in zip((1, 2), files): os.dup2(f.fileno(), fd)
+        sys.stdout, sys.stderr = files; return Read()
+    class Read:
+        def readouterr(self):
+            got = []
+            for f in held[0][0]: f.flush(); f.buffer.seek(0); got.append(f.buffer.read().decode("utf-8", "replace")); f.buffer.seek(0); f.buffer.truncate()
+            return Said(*got)
+    yield on
+    for files, real, py in held:
+        sys.stdout, sys.stderr = py
+        for fd, r, f in zip((1, 2), real, files): os.dup2(r, fd); os.close(r); f.close()
+
+@pytest.fixture
 def setting():
     def _set(key, value): core.set_setting(key, value)
     return _set
