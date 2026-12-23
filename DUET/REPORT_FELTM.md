@@ -1,5 +1,5 @@
 # REPORT FELTM (23 Dec 2026): the free machines of a felt film. Branch desk/feltm-23dec
-SECOND PIECE (23 Dec, 08:00 IST): ONE START SERVES SEVERAL ASKS. `freemotion.film(job)` -> .pictures(jobs), .edit(jobs), .clips(jobs), .close(); each answers {ok, usd, files, note}, never raises. K has it in the agent's job already.
+SECOND PIECE (23 Dec, 08:00 IST): ONE START SERVES SEVERAL ASKS. `freemotion.film(job)` -> .pictures(jobs), .edit(jobs), .clips(jobs), .close(); each answers {ok, usd, files, note}, never raises. K has it in the agent's job already; since then Film books each ask on the tab itself and prices a warm ask without a start: K copies cloud_*.py and freemotion.py anew.
 | the scene machine, really run once, bill USD 0.137 (counted 0.205) | seconds | counted |
 |---|---|---|
 | first ask, two pictures | 63.6 | USD 0.111 |
@@ -47,4 +47,4 @@ The clip start was at first refused at home (the counts of the first two were hi
 5. takepick.py must be in the tree with P's later rule (only dead files rejected).
 
 ## Tests
-New: test_feltm_takes.py 22, test_feltm_body.py 7, green; test_job_imports 3 green; red on the base (no such modules). test_docs_current + test_v12_b0b: 58 green. Job 58's own: 57 green, 1 red, the same one on the base (test_a_rehearsal_never_reaches_the_real_machine: it sets HOME, which Python does not read on Windows). The whole suite was NOT run. Versions unmoved: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stillsproof 08c469298573. Job 58's machine tests now also run on Windows (the fake client no longer needs fork).
+test_feltm_film 24 (each of the machine's clocks, the leash, the shared money and the look broken once: red), test_feltm_sounds 5, test_feltm_takes 22, test_feltm_body 7, test_job_imports 3, test_docs_current + test_v12_b0b 58: green. K's whole agent job ran green offline over these files in a scratch copy. Job 58's own: 57 green, 1 red, the same one on the base (test_a_rehearsal_never_reaches_the_real_machine: it sets HOME, which Python does not read on Windows). The whole suite was NOT run. Versions unmoved: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stillsproof 08c469298573. Job 58's machine tests now also run on Windows (the fake client no longer needs fork).

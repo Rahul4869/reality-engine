@@ -1,47 +1,16 @@
-diff --git a/tests/test_filmtools_draw.py b/tests/test_filmtools_draw.py
-index e5c20e1..c037130 100644
---- a/tests/test_filmtools_draw.py
-+++ b/tests/test_filmtools_draw.py
-@@ -90,9 +90,11 @@ def test_words_stand_only_while_they_are_said_and_inside_the_frame(job):
-     assert not do(job, "caption", file="a.mp4", lines=[{"text": "blood and gore", "from": 0, "to": 1}])["ok"]
- 
- 
--def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job):
--    assert T.SOUNDS and all(os.path.isfile(p) for p, _s in T.SOUNDS.values())
--    for n in list(T.SOUNDS) + ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
-+def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job, monkeypatch):
-+    from whatifs import realsounds as RS
-+    assert set(T.SOUNDS) == set(RS.SHELF) and all(n in T.TOOLS["sound"]["schema"]["properties"]["name"]["description"] for n in RS.SHELF); r = do(job, "sound", name="breath", seconds=2.0); assert r["ok"] and "no ear" in r["note"] and RS.used(job.wd) == ["breath"]
-+    monkeypatch.setattr(RS, "path", lambda n: None); r = do(job, "sound", name="gasp-1", seconds=1.0); assert not r["ok"] and "cannot be had" in r["note"]      # it did not come: said, never raised
-+    for n in ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
-     r = do(job, "sound", name="a siren", seconds=1.0); assert not r["ok"] and "low-hit" in r["note"]
-     r = do(job, "sound", name="body", seconds=10.0, worst=[7.0, 9.0]); assert r["ok"]      # his heart and breath under a whole film (part M's bodytrack)
- 
 diff --git a/whatifs/filmtools.py b/whatifs/filmtools.py
-index 70787ab..ecce38d 100644
+index df1f93f..8536cdf 100644
 --- a/whatifs/filmtools.py
 +++ b/whatifs/filmtools.py
-@@ -1,8 +1,9 @@
- """The closed list of tools the film-making agent works with: the free machines, what code draws, sound, join. See docs/CURRENT/SYSTEM.md."""
- # FILM_AGENT (23 Dec 2026), PART K. THE SEAM (BRIEFS/FILM_AGENT_BUILD.md): TOOLS = {name: {"schema", "say", "fn"}}; fn(job, **args) -> {"ok", "usd" (the machine's own bill of this ask; 0 for code), "files" (inside
--# the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the run counts it in the API stop (whatifs/filmrun.py, _counted). fn never
-+# the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the loop counts it in its API stop. fn never
+@@ -3,6 +3,7 @@
+ # the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the run counts it in the API stop (whatifs/filmrun.py, _counted). fn never
  # raises: a bad order is ok False and why. job = {.wd, .script, .left_usd, .topic} and, when it is there, .ep (the name its bill is written under). No key, no Sheet and no address is ever part of an answer.
  import json, math, os, re, subprocess
 +from whatifs import realsounds as RS
  from whatifs.core import log, scrub
  
  TOOLS = {}
-@@ -115,7 +116,7 @@ def _open():
- def _ask(job, r, what, jobs, said):
-     """One ask of the film's machines (freemotion.film: one start serves all asks of a film while the machine waits; the film's and the month's money are asked there, and each ask says its own dollars)."""
-     if not jobs: raise Bad("nothing was asked: " + "; ".join(said))
--    got = getattr(_open().film(job), what)(jobs); r["usd"] = float(got["usd"]); r["files"] = [_rel(job, p) for p in got["files"]]; note = "; ".join(([("; ".join(said))[:170]] if said else []) + [str(got["note"])])
-+    got = getattr(_open().film(job), what)(jobs); r["usd"] = float(got["usd"]); r["files"] = [_rel(job, p) for p in got["files"]]; note = "; ".join([str(got["note"])] + said)
-     if not got["ok"]: raise Bad(note)
-     return {"note": note}
- 
-@@ -471,19 +472,19 @@ def measure(job, r, file):
+@@ -548,19 +549,19 @@ def measure(job, r, file):
  
  # ------------------------------------------------------------------ sound
  SR = 48000
@@ -66,7 +35,12 @@ index 70787ab..ecce38d 100644
      elif name in TONES: x = F.cue(TONES[name], ep(job), SR)[:n]
      elif name == "wind": x = (low(60) * 3 + .25 * low(9)) * (1 + .5 * np.sin(2 * np.pi * .23 * t + 1) + .3 * np.sin(2 * np.pi * .61 * t))
      elif name == "water": x = (low(24) + .3 * low(5)) * (1 + .8 * np.sin(2 * np.pi * .16 * t - 1.4)) ** 2
-@@ -496,7 +497,7 @@ def sound(job, r, name, seconds, worst=None):
+@@ -569,11 +570,11 @@ def sound(job, r, name, seconds, worst=None):
+         w = worst or [seconds * .7, seconds * .9]
+         if not 0 <= w[0] < w[1] <= seconds: raise Bad("the worst seconds are not inside the film")
+         x = BT.track(seconds, tuple(w), take=sf.read(BT.BREATH, dtype="float64"))
+-    else: raise Bad(f"there is no sound '{name[:30]}': {', '.join([*SOUNDS, *TONES, *BEDS, 'body'])}")
++    else: raise Bad(f"there is no sound '{name[:30]}': {', '.join([*TONES, *BEDS, 'body', *SOUNDS])}")
      x = np.asarray(x, np.float64); f = min(len(x) // 4, int(.03 * SR)); x = x / (np.abs(x).max() + 1e-9) * .7
      if name not in TONES and f: x[:f] *= np.linspace(0, 1, f)
      if f: x[-f:] *= np.linspace(1, 0, f)
@@ -75,3 +49,22 @@ index 70787ab..ecce38d 100644
  
  def wave(path):
      """The samples of any file with sound, mono at SR."""
+diff --git a/tests/test_filmtools_draw.py b/tests/test_filmtools_draw.py
+index e5c20e1..c037130 100644
+--- a/tests/test_filmtools_draw.py
++++ b/tests/test_filmtools_draw.py
+@@ -90,9 +90,11 @@ def test_words_stand_only_while_they_are_said_and_inside_the_frame(job):
+     assert not do(job, "caption", file="a.mp4", lines=[{"text": "blood and gore", "from": 0, "to": 1}])["ok"]
+ 
+ 
+-def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job):
+-    assert T.SOUNDS and all(os.path.isfile(p) for p, _s in T.SOUNDS.values())
+-    for n in list(T.SOUNDS) + ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
++def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job, monkeypatch):
++    from whatifs import realsounds as RS
++    assert set(T.SOUNDS) == set(RS.SHELF) and all(n in T.TOOLS["sound"]["schema"]["properties"]["name"]["description"] for n in RS.SHELF); r = do(job, "sound", name="breath", seconds=2.0); assert r["ok"] and "no ear" in r["note"] and RS.used(job.wd) == ["breath"]
++    monkeypatch.setattr(RS, "path", lambda n: None); r = do(job, "sound", name="gasp-1", seconds=1.0); assert not r["ok"] and "cannot be had" in r["note"]      # it did not come: said, never raised
++    for n in ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
+     r = do(job, "sound", name="a siren", seconds=1.0); assert not r["ok"] and "low-hit" in r["note"]
+     r = do(job, "sound", name="body", seconds=10.0, worst=[7.0, 9.0]); assert r["ok"]      # his heart and breath under a whole film (part M's bodytrack)
+ 
