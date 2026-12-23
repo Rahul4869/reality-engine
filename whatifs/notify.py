@@ -155,7 +155,8 @@ REASONS = {
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low",
                             "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "org_lever", "budget_pct")},
-    **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready", "fact_wrong")},
+    **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready", "fact_wrong",
+                           "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
     **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
 }
 OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path
