@@ -108,8 +108,11 @@ def test_it_waits_for_money_a_pause_and_the_film_judge(desk, monkeypatch):
     from whatifs import governor
     TG._write("pass", {}, {}, 4.0); _other_model()
     core.set_setting("PAUSED", "TRUE"); desk.tick(); core.set_setting("PAUSED", "FALSE"); core.set_setting("PROOF_SELF_ON", "FALSE"); desk.tick(); core.set_setting("PROOF_SELF_ON", "TRUE")
-    with monkeypatch.context() as m: m.setattr(governor, "extras_allowed", lambda *a, **k: (False, "no room")); desk.tick()
-    with monkeypatch.context() as m: m.setattr(PD, "judge_ready", lambda form=None: (False, "not ready")); desk.tick()
+    m = pytest.MonkeyPatch()      # undone by hand: the proof's serial runner knows no `context` (tests/test_v12_floor.py)
+    try: m.setattr(governor, "extras_allowed", lambda *a, **k: (False, "no room")); desk.tick()
+    finally: m.undo()
+    try: m.setattr(PD, "judge_ready", lambda form=None: (False, "not ready")); desk.tick()
+    finally: m.undo()
     assert desk.sent == []; desk.tick(); assert len(desk.sent) == 1
     core.set_setting("PAUSED", "TRUE"); monkeypatch.setenv("JUDGE_MODEL", PRO); monkeypatch.setenv("JUDGE_MODE", "topic"); assert desk.RP.begin("topic_gate") is False      # he paused after the start
     core.set_setting("PAUSED", "FALSE"); desk.day += D; desk.tick(); assert len(desk.sent) == 2
