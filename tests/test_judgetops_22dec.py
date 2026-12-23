@@ -1,7 +1,7 @@
 """Desk, 22 Dec 2026 (TOPS_BRIEF point 1; STALE_AFTER_JANUARY A1): THE FIVE NAMED TOPS CAN BE DELETED BY THEIR OWNERS, and then every film would be paid for and
 never posted. A free look a week says which are still public; a gone one's place is taken by the next of the set, then by a spare; in the middle of a film's looks
 too, inside the same money stop; with too few left no Short is started. The judge's version does not move. No key, no network, no money."""
-import datetime as dt, json, os
+import datetime as dt, json, os, pathlib, tempfile
 import pytest
 from whatifs import core, filmjudge as FJ, manage as MG, publicdoor as PD
 try: from whatifs import judgetops as JT          # new in this job: each test fails on its own before it exists
@@ -17,8 +17,12 @@ SP = [s["id"] for s in SPARES]
 AD = FJ.address
 
 
-@pytest.fixture(scope="module")
-def film(tmp_path_factory): return make_film(tmp_path_factory.mktemp("film") / "good.mp4", 60, shot=1.6)
+_FILM = []
+@pytest.fixture
+def film():
+    """One film for the whole file, made once - by hand: the proof's serial runner has no fixture scope and no tmp_path_factory (tests/test_v12_floor.py)."""
+    if not _FILM: _FILM.append(make_film(pathlib.Path(tempfile.mkdtemp()) / "good.mp4", 60, shot=1.6))
+    return _FILM[0]
 
 
 @pytest.fixture

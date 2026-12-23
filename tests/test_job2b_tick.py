@@ -61,8 +61,10 @@ def _live(setting):
 def _tick(monkeypatch, hold, local, d):
     """One tick on a stub of Google that holds `d` (a copy of the offline store's tabs), with the batch or without it."""
     from whatifs import manage as MG
+    from whatifs import models as MDL
     from whatifs.org import finance as FIN
     local.d = copy.deepcopy(d); monkeypatch.setattr(core, "_store", local); FIN.forget(); core._settings_cache = None
+    monkeypatch.setattr(MDL, "_models", None)                                   # a tick is a job of its own: the list of models is not remembered from the one before (judgetops: the tick asks for it)
     G, sent, dispatched = _on_sheet(monkeypatch, hold)
     a = MG.tick()
     with core._lock: core._logbuf.clear()
