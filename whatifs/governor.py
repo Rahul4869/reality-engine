@@ -334,7 +334,7 @@ def _org_wired_caps():
     from whatifs.org import runner as ORG, registry as REG
     if not ORG.on(): return {}
     caps = REG.caps(); res = S("RESEARCH_ON", bool)
-    return {d: float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3"))}
+    return {d: float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3")) and not REG.rests(d)}
 
 def org_caps_inr():
     """v12 V4b step 9 (memo 3.9): the sum of the caps of exactly the departments org_left_inr counts - the part of the envelope production already keeps back."""
@@ -442,7 +442,9 @@ def episodes_left_this_month(now=None):
 
 def _long_shut():
     """P1: no long video may start - the public door's list of the kinds a proven judge can pass (publicdoor.JUDGED_KINDS) is there and holds no
-    "long". Without the list nothing stops a long video: not shut."""
+    "long". Without the list nothing stops a long video: not shut. While the story road is on none starts either (publicdoor.OLD_LONGS)."""
+    from whatifs import storyshort as STY
+    if STY.on(): return True
     try:
         from whatifs import publicdoor as PD
         return "long" not in getattr(PD, "JUDGED_KINDS", ("long",)) and not PD.LEGACY
@@ -452,14 +454,16 @@ def long_kept(now=None, left=None):
     """P1 (P1_RULING section 3, breaks 5 a-c): how many long videos the month's money sums keep money for. `left` = those still to come as the reader
     counts them (None: the publishing days left, at most the month's count less those made) - and while no long video may start (_long_shut), at most
     LONG_KEPT_SHUT of them, 0 in the month's last LONG_RELEASE_DAYS days. A door opened inside a month (LONG_SHUT_MONTH holds it) raises nothing
-    before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed."""
+    before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed.
+    STAGE 1b row 13: while the story road is on nothing is kept for one - the money goes to the Shorts."""
+    from whatifs import storyshort as STY
     now = now or now_utc()
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
     import calendar
     days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
+    keep = 0 if STY.on() or days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
 
 def long_shut_note(now=None):

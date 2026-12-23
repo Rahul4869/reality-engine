@@ -41,7 +41,8 @@ def bank_due():
 
 def regenerate_bank(force=False, episode=None):
     """One Claude call (about Rs 4-8 a month). Old FRESH seeds (template or last month's) are retired, new ones added. Never raises: on failure the old bank stays."""
-    if not (force or bank_due()): return 0
+    from whatifs import storyshort as STY
+    if STY.on() or not (force or bank_due()): return 0
     from whatifs.models import learn_paused, wait_over
     if learn_paused("the month's premise bank") or (not force and wait_over("the month's premise bank")): return 0
     from whatifs.models import ask_batch as ask                   # v9: non-urgent = Message Batches (falls back to a normal call)
@@ -315,12 +316,11 @@ def refill_bench(force=False, episode=None):
     """Daily learning job: when READY bench premises fall below PREMISE_BENCH_MIN, generate new ones with EXTRA EFFORT (PREMISE_BENCH_EFFORT), score
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
     for every remaining video plus the refill. Never raises. Returns the number of premises added."""
-    if not S("PREMISE_BENCH_ON", bool): return 0
-    from whatifs import topicroad as ROAD
+    from whatifs import storyshort as STY, topicroad as ROAD
+    if not S("PREMISE_BENCH_ON", bool) or STY.on(): return 0      # STAGE 1b row 13: a story is no topic of this list
     have = own_rows(bench_rows()); full = len(have) >= S("PREMISE_BENCH_MIN", int); have = ROAD.unrefused(have) if ROAD.on() else have      # a topic the proven judge refused is not ready, whatever its row says
     want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
-    from whatifs import storyshort as STY
-    cold = not force and full and not STY.on() and (_cold_owed(have) or (len(have) < S("PREMISE_BENCH_MIN", int) and _cold_rested()))      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits; and a list full of refused ones asks at the same pace | the story road: a story takes no topic from the list, the long videos' own need above stays
+    cold = not force and full and (_cold_owed(have) or (len(have) < S("PREMISE_BENCH_MIN", int) and _cold_rested()))      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits; and a list full of refused ones asks at the same pace | the story road: a story takes no topic from the list, the long videos' own need above stays
     if cold: want = max(want, ROAD_REFILL_N if S("TOPIC_ROAD_ON", bool) else COLD_REFILL_N)
     if not force and not cold and full: return 0
     if want <= 0: return 0
