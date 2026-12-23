@@ -22,7 +22,7 @@ SLOT_AHEAD_H = 1.0                      # his card stands at least this long bef
 
 # ------------------------------------------------------------------ the money
 def lines(base, shots=None, seconds=None):
-    """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free as far as this month's free machine dollars reach, bought for the rest -, the looks at them, and of the
+    """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
     from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
@@ -30,7 +30,7 @@ def lines(base, shots=None, seconds=None):
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
     left = 1 if shots else max(1, max(1, S("SHORTS_PER_MONTH", int)) - SH.made_this_month()); free = 0.0; cash = 0.0
     if FM.on():
-        try: room = max(0.0, FM.stop_usd() - FM.used_usd()); free = min(1.0, room / (usd * left)); cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
+        try: room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
     n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
     fam = MDL.route("story_writer")[0]; w, h = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
@@ -256,7 +256,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         left = SH.time_left_min()
         if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid", rec, "FAILED", {"skipped": "time"})
         if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, "the engine was paused while it was written: no picture paid", rec, "FAILED", {"skipped": "paused"})
-        from whatifs import storypics as PICS
+        from whatifs import costguard as CG, storypics as PICS
+        planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its first picture: the film itself uses the free credit up
         try: got = PICS.make(st, v["secs"], ep, wd)
         except PICS.Held as e:
             SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED", {"held": True})
@@ -265,8 +266,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         if ep in SH._TRIAL: G.trial_clips_paid()
         made = film(st, v, pl, got, ep, wd)
-        from whatifs import costguard as CG
-        CG.reconcile(ep, CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]), "short story")
+        CG.reconcile(ep, planned, "short story")
         gf = judged(made, st, v, pl, rec, ep, wd); SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)
     except Exception as e:

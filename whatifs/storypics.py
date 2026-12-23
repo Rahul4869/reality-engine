@@ -255,11 +255,20 @@ def _time(FM, what, jobs):
     if left >= need + SH2.MAKE_MIN / 2: return True
     log(f"the free machine is not asked for {len(jobs)} {what}s: {need:.0f} minutes of work, {left:.0f} left in the job", "WARN"); return False
 
+_FREE = {}      # {film: do the free machines make it}: settled before its first picture, for all of it
+
 def makers(ep, wd):
+    """Who makes this film: the free machines when the month's credit holds the WHOLE of it (FELT_FILM_USD, less what it has used), so that it never ends in the middle of a film; the bought makers alone otherwise, and he is told
+    once a month. Beside a machine they only make what it does not bring home."""
     from whatifs import freemotion as FM
     out = []
     try:
-        if FM.on() and FM._py() and all(os.environ.get(k) for k in FM.KEYS): out.append(Machine(ep, wd))
+        if FM.on() and FM._py() and all(os.environ.get(k) for k in FM.KEYS):
+            m = Machine(ep, wd)
+            if ep not in _FREE:
+                left, need = FM.credit_left(), m.film.left(); _FREE[ep] = left + 1e-9 >= need
+                if not _FREE[ep]: FM._tell("credit"); log(f"Short {ep}: USD {max(0.0, left):.2f} of the free machines' month are left and a whole film is counted at {need:.2f}: the bought makers make all of it", "WARN", ep)
+            if _FREE[ep]: out.append(m)
     except Exception as e: log(f"Short {ep}: the free machines are not asked ({type(e).__name__}): the stand-in makers do it", "WARN", ep)
     return out + [StandIn(ep, wd)]
 
