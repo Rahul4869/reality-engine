@@ -26,12 +26,28 @@ jobs:
           LIVESIM_SHORT: "1"
           WI_FAKE: "1"
         run: python -m pytest tests/test_livesim.py -q
+      - name: The short life again, its logs kept - where a cut job stood
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p out
+          python tools/livesim.py --life s --keep out/ks --out out/lifes.md 2>&1 | tail -n 30 || true
+          grep -rhE "LIVESIM CUT" out/ks/logs | cut -c1-900 || true
+          for f in $(grep -rlE "LIVESIM CUT" out/ks/logs | head -3); do echo "=== $f"; tail -n 60 "$f" | cut -c1-300; done
+      - name: The same short life on group 2 alone
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin desk/g2online-22dec
+          python tools/livesim.py --life s --ref FETCH_HEAD --keep out/kg --out out/lifeg.md 2>&1 | tail -n 30 || true
+          grep -rhE "LIVESIM CUT" out/kg/logs | cut -c1-900 || true
       - name: Eleven days, after his tap
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p out
           python tools/livesim.py --life a --days 11 --money after --out out/life11.md --keep out/k11 2>&1 | tail -n 40; rc=${PIPESTATUS[0]}
           cat out/life11.md; grep -qE "public [1-9]" out/life11.md || { echo "::error::no public Short in 11 days"; exit 1; }; exit "$rc"
       - name: Seventy days, after his tap
+        if: ${{ !cancelled() }}
         run: |
           python tools/livesim.py --life a --days 70 --money after --out out/life70.md --keep out/k70 2>&1 | tail -n 40; rc=${PIPESTATUS[0]}
           cat out/life70.md; grep -qE "public [1-9]" out/life70.md || { echo "::error::no public Short in 70 days"; exit 1; }; exit "$rc"
