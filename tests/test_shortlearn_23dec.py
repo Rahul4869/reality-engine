@@ -200,3 +200,10 @@ def test_the_optimizer_pays_nothing_until_five_shorts_have_passed_900_views(monk
     _short("y4", views=899); assert LRN.optimize(NOW, store()) == [] and rig.asks == [] and not store().rows("Optimizer")
     assert "optimizer: waits until 5 Shorts have passed 900 views (4 so far)" in LRN.summary(store(), NOW) and core.S("OPTIMIZER_ON") == "TRUE"
     _short("y5", views=1200); assert [r["card"] for r in LRN.optimize(NOW, store())] == ["hook"] and rig.asks == ["optimizer"]
+
+
+def test_no_money_is_set_aside_for_the_optimizer_while_it_waits(setting):
+    from whatifs import costguard as CG
+    line = lambda: [x for x in CG._org_lines() if x["key"] == "optimizer"]
+    setting("OPT_MIN_SHORTS", "5"); assert line() == []
+    setting("OPT_MIN_SHORTS", "0"); assert len(line()) == 1 and line()[0]["inr"] > 200
