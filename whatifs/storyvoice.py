@@ -26,7 +26,7 @@ def _units(st):
     from whatifs.voice import Unit
     out = []
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark = MARKS.get(l["tone"], ""); out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], ""), l.get("heard", ""); out.append((u, bool(l.get("spare"))))
     return out
 
 def _part(secs, mine, lead, tail):
@@ -98,7 +98,7 @@ def speak(st, ep, wd):
     raw = np.zeros(int(round(total * V.SR)), np.float32); rows = []
     for i, u in enumerate(units):
         if i in out: continue
-        a = starts[i]; n = int(a * V.SR); x = parts[i][:max(0, len(raw) - n)]; raw[n:n + len(x)] += x; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
+        a = starts[i]; n = int(a * V.SR); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
         rows.append({"i": len(rows), "text": u.text, "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": w, "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
                      "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0})
     V._write_wav(base + "_raw.wav", raw, V.SR); V._master(base + "_raw.wav", base + ".wav"); os.remove(base + "_raw.wav")

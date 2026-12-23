@@ -259,6 +259,16 @@ def two(event, mood, sec):
     root = ROOTS[mood]; return _pad(tuple(root + s for s in ((-7, 0, 5, 9, 17) if event == "join" else (-3, 0, 4, 9))), sec, min(1.2, 0.6 * sec), min(0.7, 0.3 * sec), 2400 if event == "join" else 1300)
 
 
+# ------------------------------------------------------------------ from where a line is heard
+WHERE = {"far": (0.55, 320.0, 3200.0, 0.45, 0.5), "unseen": (0.95, 90.0, 4600.0, 0.12, 0.2)}      # how loud, the pitches that are left of it, how long the place answers and how strongly (an ear has not judged it yet)
+
+def heard(x, sr, how):
+    """A spoken line as it sounds from there: softer, without its edges, and with what the place throws back, so that it is wider and rings on after its last word. "" = as it was spoken."""
+    if not how or not len(x): return x
+    g, lo, hi, sec, wet = WHERE[how]; m = int(sec * sr); n = len(x) + m; X = np.fft.rfft(np.asarray(x, np.float64), 2 * n); f = np.fft.rfftfreq(2 * n, 1 / sr); X *= g / np.sqrt(1 + (lo / np.maximum(f, 1.0)) ** 4) / np.sqrt(1 + (f / hi) ** 8)
+    t = np.arange(m) / sr; r = _rng(how, "place").standard_normal(m) * np.exp(-6.9 * t / sec) * (t > 0.011); r *= wet / np.sqrt(np.sum(r ** 2)); return np.fft.irfft(X * (1 + np.fft.rfft(r, 2 * n)), 2 * n)[:n].astype(np.asarray(x).dtype)
+
+
 # ------------------------------------------------------------------ all of it as one track
 def _gate(n, spans, up, down):
     """1 inside the spans, 0 outside: opened in `up` seconds, closed in `down` seconds (both inside the neighbour's time, never inside the span)."""

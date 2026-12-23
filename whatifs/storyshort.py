@@ -23,6 +23,7 @@ VOICES = {                      # the voices a figure may speak with, as the wri
     NARRATOR: "the narrator's own voice, for the one whose story it is",      # FOLLOW2 row 5 (23 Dec 2026)
 }
 TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
+HEARD = ("", "far", "unseen")      # from where a line is heard: from the front as every line, from far away, or near from somebody the picture does not show (storysound.heard)
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
 HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door", "chair", "whistle", "horn", "siren", "whoosh", "boom", "splash", "snap", "bonk")      # the sounds code can place on a frame (storysound.hit)
@@ -157,7 +158,7 @@ def read(raw):
         for l in _list(b.get("lines"), f"{at}: lines", 0, 6):
             l = _dict(l, f"{at}: a line"); who = _id(l.get("who"), f"{at}: who speaks")
             if who != NARRATOR and who not in ids: raise Unread(f"{at}: {who} speaks and is no figure")
-            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot")})
+            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), **({"heard": h} if (h := _pick(l.get("heard"), HEARD, f"{at}: from where a line is heard", "")) else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot")})
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
@@ -401,7 +402,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, @@PLACES@@ of them, five or more different situations],
  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
  "beats": [{"feeling": "one or two words", "place": "CAFE", "figures": ["who is in the picture"],
-   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>}],
+   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
