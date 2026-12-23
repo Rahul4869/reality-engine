@@ -37,6 +37,9 @@ Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D on
 7. THE PROOF WORKFLOW felt_machine_proof.yml: started by hand only; makes ONE film of a given topic, uploads it privately as the trial Short does, prints the takes' table, never publishes. Lake ice rewritten to one ordeal is its first topic.
 8. FACTS: this form makes no film without whatifs/shortfacts.py (branch desk/lessons-22dec). Take that one file and its tests in, by cherry-pick or by hand, and say so.
 
+## PART M WAS TAKEN OVER (23 Dec 06:35 IST)
+The online builder of PART M stood still on an approval request and had pushed nothing. PART M is now built by a helper of the help desk, on the same branch desk/feltm-23dec. If you are that online builder and awake again: push what you have as desk/feltm-online-23dec, write three lines on what is in it, and stop. PART K changes nothing: the interfaces stay.
+
 ## PART M - branch desk/feltm-23dec, cut from origin/duet/job58-freemotion
 Files: whatifs/cloud_pictures.py (new), cloud_motion.py, freemotion.py, .github/workflows/free_motion.yml, tests/test_feltm_*.py.
 1. PICTURES on the free machine: scenes (Ming-Image-0.2-Design, 1152x2048) and edits of the same man (Qwen-Image-Edit-2511, 25 steps, 928x1664, one reference crop), all scenes of a film in one start, all edits in one start. Model, commit and licence written beside each. Weights in the volume the clip maker already uses.
