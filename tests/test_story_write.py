@@ -243,7 +243,7 @@ def test_the_topics_words_stand_in_the_title_and_the_first_line():
     r = with_words("grandmother", "lie"); r["title"] = "What If She Knew?"; r["beats"][0]["lines"][0]["say"] = "What if she could taste it all?"
     said = topic_says(r); assert all(w in said for w in ("the title", "the first spoken line", "'grandmother', 'lie'")) and "screen" not in said      # no words of its own on the screen: the captions show the first line
 
-@pytest.mark.parametrize("a, b, same", [("feel", "feeling", True), ("deleted", "delete", True), ("deleting", "deleted", True), ("lie", "lied", True), ("photo", "photos", True), ("ex", "ex", True), ("ex", "exam", False), ("lie", "live", False), ("phone", "phantom", False)])
+@pytest.mark.parametrize("a, b, same", [("feel", "feeling", True), ("deleted", "delete", True), ("deleting", "deleted", True), ("lie", "lied", True), ("photo", "photos", True), ("ex", "ex", True), ("ex", "exam", False), ("lie", "live", False), ("phone", "phantom", False), ("cat", "categories", False), ("art", "artificial", False)])
 def test_a_word_is_known_in_its_everyday_forms(a, b, same): assert ST.says([a], f"Then you {b}, quietly.") is same
 
 @pytest.mark.parametrize("words", [None, [], ["lie"], "lie", ["a", "b", "c", "d", "e"], [7, {}]])
@@ -280,6 +280,15 @@ def stock(monkeypatch):
 
 def follows(*ids):
     for i, x in enumerate(ids): ST.keep(ST.read(raw()) | {"shape": x}, f"P{i}")
+
+def test_a_shape_rests_for_three_stories_and_then_the_one_unused_longest_comes_first(stock):
+    stock[0] = [_shape(x, "anybody", "joy", "turn") for x in "abcdef"]; ids = lambda: [x["id"] for x in ST.shapes("nothing near")[0]]
+    assert ids() == ["a", "b", "c"]; follows("b", "a", "c", "d", "e"); assert ids() == ["f", "b", "a"]      # c, d and e rest; f was never used, b longer ago than a
+    stock[0] = stock[0][2:5]; assert ST.shapes("nothing near") == ([], "every shape was used by the last stories")
+
+def test_the_shape_of_the_draft_stays_on_the_story_that_was_rewritten(asked, stock):
+    asked.say["story_writer"] = [raw() | {"shape": "last-call"}, raw() | {"why_twice": "the rewrite", "shape": "never-shown"}]; asked.say["jury"] = [{"cheap": "the sneeze"}]
+    st, _notes = ST.write("S1"); assert st["why_twice"] == "the rewrite" and st["shape"] == "last-call" and "last-call" in st["followed"]
 
 def test_the_writer_sees_the_shapes_without_source_and_example_and_names_the_one_it_follows(asked, stock):
     asked.say["story_writer"] = [raw() | {"shape": "last-call"}]; st, notes = ST.write("S1"); prompt = asked.log[0][2]

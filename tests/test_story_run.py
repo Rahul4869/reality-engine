@@ -35,6 +35,7 @@ def test_the_small_line_is_the_films_own_question_in_four_to_eight_words():
         assert " ".join(s.lower().split()) in " ".join(title), s                                             # words of its own title in their own order, nothing added
     assert STR.topic_line(dict(first(), title="What If You Could Hear Every Thing Your Mother Thinks?", topic_words=["hear", "thinks"])) == "You Could Hear Every Thing Your Mother Thinks?"
     assert STR.topic_line(dict(first(), title="What If Cats Ruled The World And Every Single Dog Had To Pay Them Rent?", topic_words=["cats", "rent"])) == ""      # eight words cannot hold it: no line, never a list
+    assert STR.topic_line(dict(first(), title="What If Old Cats Ruled The World And Dogs Paid Rent?", topic_words=["cats", "rent"])) == ""      # "Ruled the world and dogs paid rent" fits and has lost the cats
 
 def test_it_stands_from_the_first_frame_to_four_seconds_and_over_the_last_three_in_its_own_rows(tmp_path, setting):
     st = first(); v = spoken(st); pl = STR.plan(st, v); path = AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_); lines = _topic_lines(path); T = v["seconds"]
