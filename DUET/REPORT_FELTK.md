@@ -1,4 +1,4 @@
-FELTK CLOSED for orders 1 to 13 at 3bde6efb (code). 989 tests in PART K's own 40 files, all green; two reds of PART M's files under OPEN. The machines' pass may run now, then his yes, then ONE film.
+FELTK CLOSED for orders 1 to 13 at 3bde6efb (code; one test after it, c6ac4bfa). 989 tests in PART K's own 40 files, all green; two reds of PART M's files under OPEN. The machines' pass may run now, then his yes, then ONE film.
 (The head closed before, cd7cee57, HELD EVERY ORDINARY SHORT: the voice take was a step no department's register knew. My fault, mended in 7408f7c1.)
 REPORT FELTK (branch desk/feltk-23dec, cut from desk/felt2-23dec 6a4c83ba; A, M and P are in). Labels: CHECKED, MEASURED, INFERRED, NOT CHECKED.
 BOTH ROADS RUN OFFLINE END TO END with stand-ins (CHECKED): the ordeal through shorts2.run, the film agent from script to private folder. NO REAL MACHINE, MODEL, VOICE OR GITHUB JOB HAS RUN IT. Whether a film is felt is unknown. Rs 0 spent.
@@ -11,10 +11,10 @@ THE WORST FIRST
 5. No daily job asks for an agent film.
 
 ORDER OF A REAL RUN (workflow "Calibrate the film judge", branch desk/feltk-23dec)
-a) mode felt_machines, all else as it stands. Only the two Modal secrets are needed. Without them: "The proof is not begun: ... missing from the secrets of this repository. Nothing was made and nothing was paid."
+a) mode felt_machines, all else as it stands. Only the two Modal secrets are needed. Without them it says "The proof is not begun: ... missing" and nothing is paid.
 b) HE sets SCENE_FELT_OK to TRUE. No proof forces it.
 c) mode filmagent, film_topic quicksand, hand dear, voice no. A no reads "NOT BEGUN: <word>. No film was asked for.": topic, hand, his_lock (b is missing), machines (a is missing, or a stop), money, facts, voice.
-voice yes costs about Rs 8 to 11 more (costguard: 8.42 at 30 s, 11.23 at 40 s): only after he agreed. A re-started agent job is refused: start anew. A film made elsewhere: mode filmdoor with one zip link.
+voice yes costs about Rs 8 to 11 more (costguard: 8.42 at 30 s, 11.23 at 40 s): only after he agreed. A re-started agent job is refused: start anew. A film made elsewhere: mode filmdoor, one zip link.
 
 THE FORM NOW (orders 9 to 13), and what holds it (CHECKED, tests/test_filmform.py)
 - No machine is asked while the shot list has not 6 to 16 pictures; or one lacks his act, its answer, his place, the side he faces, his depth; or the home view does not come back 3 times with him deeper; or under half show the whole man; or a face alone stands there more than twice; or two neighbours are the same view and act.
@@ -25,8 +25,8 @@ THE FORM NOW (orders 9 to 13), and what holds it (CHECKED, tests/test_filmform.p
 - The fresh eye says the JOURNEY it saw.
 
 WHAT ONE RUN COSTS
-- Claude at most USD 9 = Rs 1,053; questions and gates at most Rs 118; so at most Rs 1,171 cash. Machines at most USD 4 of free credit. A's table: USD 4.26 at 3,000 written tokens a turn, 8.69 at 7,500.
-- The aim of Rs 750 is printed beside the real sum at the door; nothing is held for it.
+- Claude at most USD 9 = Rs 1,053; questions and gates at most Rs 118; so at most Rs 1,171 cash. Machines: USD 4 of free credit. A's table: USD 4.26 at 3,000 written tokens a turn, 8.69 at 7,500.
+- The aim of Rs 750 is printed beside the real sum; nothing is held for it.
 - The run's report splits the hand's bill (written, new pictures, new text, read again, lost) and names the five dearest turns. hand = dear, dear-medium (writes less) or cheap; the eye stays the dear one at effort high.
 - Order 13 saves (INFERRED) about 8 clip takes of 34, some USD 0.5 of free credit.
 
@@ -50,7 +50,8 @@ DONE, POINT BY POINT (CHECKED)
 - Proof versions before = after: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stills 08c469298573. GATES not edited.
 
 OPEN
-- FOR PART M, two reds, the same on M's own head fd1b61f9 (CHECKED), not my files, not touched: test_safety (free_motion.yml:39, a remark behind the secret: put it on a line of its own) and test_v12_drift (realsounds.py:8-9 names huggingface.co and creativecommons.org: the drift book has no row for them). My own two of that kind are mended (8a046d6e, 3bde6efb).
+- main (0d3ae69f) HAS MOVED: a trial join (nothing merged) clashes in 34 files, 16 of them through the base. The film runs from this branch; the join is work of its own.
+- FOR PART M, two reds, the same on M's head fd1b61f9 (CHECKED), not touched: test_safety (free_motion.yml:39: put the remark behind the secret on its own line) and test_v12_drift (realsounds.py:8-9 names two hosts without a drift-book row).
 - The takes on the machines' private volume are emptied by nothing.
 - NO EAR HAS HEARD M's 27 real sounds. Their credit line (Specials, steps.credit) must go into the description by whoever builds the publish step.
 - Touched outside my list for the join: shortseat, shortab, filmjudge.film_verdict, specials, fakes, models, governor, dash, publicdoor, notify, org/floor, org/registry, costguard, truth, core, five tools, conftest, checks.yml.
@@ -60,5 +61,5 @@ Real machines with these orders; the loop with the real service; the jobs on Git
 
 TESTS
 PART K's own 40 files: 989 passed, 0 failed (the film files at a444e933, the others at 99721b75).
-Wide run: 533 of 616 files on heads with order 13, the rest still running. Red: one test each in test_job3_short_formats and test_onepr_g (red on the base too), and M's two above.
+Wide run: all 616 test files, each at 99721b75 or later. Red: 5 files, none by PART K: test_job3_short_formats, test_onepr_g, test_v12_hdgate (its date, 16 December, is past), red on the base too; test_safety, test_v12_drift (M's). test_v12_org was red through K: mended at c6ac4bfa.
 Rehearsal GREEN at a444e933. PLAN GUARD GREEN, gen_docs without a difference.
