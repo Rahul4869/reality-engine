@@ -311,6 +311,12 @@ def own_question(v, st):
     ok = q.endswith("?") and q.count("?") == 1 and QUESTION_WORDS[0] <= _words(q) <= QUESTION_WORDS[1] and any(len(w) > 2 and w not in _ANY_FILM and says([w], film) for w in re.findall(r"[a-z]+", q.lower()))
     return q if ok and not (NO_ASK.search(q) or COM.BAD.search(q) or slop(q) or REL.text_issues("instagram", q) or WC.hard({"beats": [{"line": q}]})) else ""
 
+def topic_of(sid):
+    """The words in which people name what the story that Short `sid` tells is about (its topic_words); [] = none kept, or its cell cannot be read."""
+    r = next((r for r in reversed(rows()) if sid and str(r.get("short_id")) == str(sid)), None)
+    try: return [w for w in (json.loads(r.get("json") or "{}").get("topic_words") or []) if isinstance(w, str)] if r else []
+    except (ValueError, TypeError, AttributeError): return []
+
 def question_of(sid):
     """The own question of the story that Short `sid` tells, looked at once more (his Sheet holds it); "" = it has none, or its cell cannot be
     read: that ends nothing for the others."""
