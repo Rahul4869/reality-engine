@@ -482,6 +482,7 @@ def lead(now=None):
 
 def _follow(order):
     """The words of a winner's order: the same private feeling, a NEW story. The hit's own story stands in the Stories tab under its Short's id."""
+    if (order or {}).get("say"): return str(order["say"])      # a Short of a set: its place in the set (setplan)
     hit = str((order or {}).get("after") or ""); r = next((x for x in rows() if hit and str(x.get("short_id")) == hit), None)
     if not r:      # the hit is an older film, no story of ours: what is known of it is its title
         return f"THIS TIME: our film '{_t(order['title'], 120)}' is being watched by very many people. Find the private wish or dread it touches and write a NEW story from it: people, places and an ending of its own, never the same film again." if hit and _t(order.get("title")) else ""
@@ -612,8 +613,10 @@ def keep(st, ep, notes=(), now=None):
 
 def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then the first list, then one the writer finds. Its row is kept. Raises Held."""
-    st = None if order else first(now); notes = []
-    if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
+    from whatifs import setplan as SPL
+    got = None if order or not S("SET_ON", bool) else SPL.next_story(ep, now); st = got[0] if got else None if order else first(now); notes = []      # a set's Short that is due goes before the first list
+    if got: notes = got[1]
+    elif st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
     else: st, notes = write(ep, order, now)
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out
     log(f"Short {ep}: the story '{st['title']}' ({seconds(st):g} s, {len(st['beats'])} beats, {len(pictures(st))} pictures)" + (f"; not perfect: {'; '.join(notes)[:300]}" if notes else ""), "INFO", ep)

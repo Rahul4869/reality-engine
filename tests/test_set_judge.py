@@ -1,6 +1,6 @@
 """The judge of a set's long film and the door that asks it (23 Dec 2026). Its code half is proven here on planted copies of one made film: every fault caught, the clean one not. Its looks are stood in: no
 real service is asked, nothing is paid. The ordinary long video, the monthly compilation and Case Files stay refused in the very words of before, the set's judge proven and its cell on. Offline only."""
-import datetime as dt, json, os, shutil, subprocess, sys
+import contextlib, datetime as dt, json, os, pathlib, shutil, subprocess, sys
 import pytest
 from whatifs import cli, core, episode as EP, filmjudge as FJ, governor as G, judgejob as JJ, manage as MG, preprod as PP, preview as PV, publicdoor as DOOR, publish as PUB, release as REL, setjudge as SJ, spinoff as SPO
 from tests.test_m_judge_ready import _plant_cli, _ready
@@ -13,10 +13,19 @@ def rec(**kw):
     frm = ["", "1.4", "", "2.7", "", "3.3", "", "4.9", ""]
     return dict({"shots": [[i * 4.0, i * 4.0 + 4.0, f, i + 1] for i, f in enumerate(frm)], "chapters": [[0, "What did he hear?"], [12.0, "The key"], [24.0, "The door"]]}, **kw)
 
+@contextlib.contextmanager
+def swap():
+    """What is set in here is undone at its end, and nothing else is (the proof's own runner knows no monkeypatch.context: tests/test_v12_floor.py)."""
+    m = pytest.MonkeyPatch()
+    try: yield m
+    finally: m.undo()
+
 @pytest.fixture(scope="module")
-def film(tmp_path_factory):
-    """One wide film that moves and sounds, level as the master step leaves it."""
-    p = tmp_path_factory.mktemp("setfilm") / "clean.mp4"
+def film():
+    """One wide film that moves and sounds, level as the master step leaves it; made once a process."""
+    from tests.conftest import _TMP
+    p = pathlib.Path(_TMP) / "set_film_clean.mp4"
+    if p.exists(): return p
     ff("-f", "lavfi", "-i", f"testsrc2=size=1920x1080:rate=10:duration={SEC},eq=brightness='0.3*t/{SEC}':eval=frame", "-f", "lavfi", "-i", f"anoisesrc=color=pink:duration={SEC}:sample_rate=48000:seed=7", "-af", "loudnorm=I=-14:TP=-3:LRA=7", *FAST, "-shortest", p); return p
 
 @pytest.fixture(autouse=True)
@@ -171,7 +180,7 @@ def test_a_proof_that_could_not_look_is_void_and_may_be_asked_again(shorts, monk
 
 def test_no_proof_without_enough_finished_shorts_or_money(shorts, monkeypatch):
     a = seen(monkeypatch)
-    with monkeypatch.context() as m: m.setattr(G, "extras_allowed", lambda est, kind="": (False, "no room")); r = SJ.prove(shorts)
+    with swap() as m: m.setattr(G, "extras_allowed", lambda est, kind="": (False, "no room")); r = SJ.prove(shorts)
     assert r["status"] == "void" and "money" in json.loads(r["evidence"])["why"] and a == []
     DOOR.record("SH4", "fail", {}, "x", "j"); assert "fewer than" in json.loads(SJ.prove(shorts)["evidence"])["why"] and a == []
 
@@ -180,6 +189,52 @@ def test_the_proof_needs_no_set_a_held_short_of_ours_without_a_fault_does(shorts
     st = core.store(); [DOOR.record(f"SH{i}", "fail", {}, "x", "j") for i in range(1, 5)]; assert SJ.finished(shorts) == [] and SJ._base("") == []
     st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": f"SH{i}", "stage": "short_file", "feature": "short_stranger", "status": "PASS", "evidence": "", "promise": ""} for i in range(1, 5)])
     asked = seen(monkeypatch); assert [r["id"] for r in SJ._base("")] == ["SH4", "SH3", "SH2", "SH1"] and SJ.prove()["status"] == "pass" and len(asked) == 6
+
+@pytest.fixture
+def told(monkeypatch):
+    from whatifs import notify as NT
+    out = []; monkeypatch.setattr(NT, "send", lambda k, t, **kw: out.append((t, kw["dedupe_key"]))); return out
+
+def test_the_sets_road_starts_the_proof_by_itself_once_and_never_paused_or_switched_off(shorts, monkeypatch, setting, told):
+    """The help desk, 23 Dec: after 10 January nobody types the command, so the road of the sets runs it: from 150 s of finished Shorts of the set on, once a version, inside the month's money, after his Resume alone."""
+    now = core.now_utc(); setting("PAUSED", "FALSE"); assert SJ.proof_due(shorts, now); setting("PAUSED", "TRUE"); assert not SJ.proof_due(shorts, now); setting("PAUSED", "FALSE"); setting("SET_ON", "FALSE"); assert not SJ.proof_due(shorts, now); setting("SET_ON", "TRUE")
+    with swap() as m: m.setattr(G, "extras_allowed", lambda est, kind="": (est < SJ.PROOF_MOST_INR, "no room")); assert not SJ.proof_due(shorts, now)
+    DOOR.record("SH4", "fail", {}, "x", "j"); assert not SJ.proof_due(shorts, now); DOOR.record("SH4", "pass", {}, REL.sha(os.path.join(PUB._fake_drive(), "SH4.mp4")), "j"); assert SJ.proof_due(shorts, now)      # 144 s are too few
+    seen(monkeypatch); assert SJ.prove(shorts)["status"] == "pass" and not SJ.proof_due(shorts, now + dt.timedelta(days=9)) and told == []
+    monkeypatch.setattr(SJ, "version", lambda: "another"); assert SJ.ready()[0] is False and SJ.proof_due(shorts, now)      # the questions or the model moved: it is proven again
+
+def test_a_failed_proof_is_never_started_again_and_said_once(shorts, monkeypatch, setting, told):
+    setting("PAUSED", "FALSE"); seen(monkeypatch, late={"words_match": "yes", "ends_whole": "yes"}); assert [SJ.prove(shorts)["status"] for _ in (1, 2)] == ["fail", "fail"] and not SJ.proof_due(shorts, core.now_utc() + dt.timedelta(days=30))
+    assert len(told) == 1 and SJ.version() in told[0][1] and "the Shorts go on" in told[0][0] and SJ.SAYS in told[0][0]
+
+def test_a_proof_that_could_not_look_is_tried_twice_and_the_third_try_is_refused(shorts, monkeypatch, setting, told):
+    setting("PAUSED", "FALSE"); now = core.now_utc(); day = lambda d: now + dt.timedelta(days=d, minutes=1); clock = [now]; monkeypatch.setattr(DOOR, "iso", lambda *a: core.iso(clock[0]))
+    with swap() as m: m.setattr(SJ, "_base", lambda s: []); assert SJ.prove(shorts)["status"] == "void" and not SJ.proof_due(shorts, day(0)) and SJ.proof_due(shorts, day(1)) and told == []      # nothing was asked: no try
+    for i in (1, 2):
+        clock[0] = day(i); assert SJ.proof_due(shorts, day(i)); seen(monkeypatch, late=None); assert SJ.prove(shorts)["status"] == "void" and not SJ.proof_due(shorts, day(i)) and len(told) == (i == 2)
+    asked = seen(monkeypatch); assert not SJ.proof_due(shorts, day(40)) and SJ.prove(shorts)["status"] == "void" and asked == [] and len(told) == 1 and "Nothing to do" in told[0][0] and SJ.version() in told[0][1]      # nor by hand
+    monkeypatch.setattr(SJ, "version", lambda: "another"); assert SJ.proof_due(shorts, day(40)) and SJ.prove(shorts)["status"] == "pass"
+
+def test_rs_80_stop_all_tries_of_a_version_together(shorts, monkeypatch, setting, told):
+    setting("PAUSED", "FALSE"); seen(monkeypatch, spent=45.0, late=None); assert SJ.prove(shorts)["status"] == "void" and told == []; later = core.now_utc() + dt.timedelta(days=2); room = []
+    with swap() as m: m.setattr(G, "extras_allowed", lambda est, kind="": (room.append(est) or True, "")); assert SJ.proof_due(shorts, later)
+    asked = seen(monkeypatch, spent=20.0); r = SJ.prove(shorts); ev = json.loads(r["evidence"]); assert r["status"] == "void" and len(asked) == 1 and ev["rupees"] == 20 and "Rs 65.00 spent" in ev["why"] and room == [35.0]      # 45 + 20: one more could pass 80
+    assert len(told) == 1 and not SJ.proof_due(shorts, later + dt.timedelta(days=40))
+
+def test_a_proof_whose_job_was_cut_off_counts_as_a_try_with_its_money(shorts, monkeypatch, setting, told):
+    """A machine that dies in the middle writes no row: what it had asked for, the look in the air at its worst, is counted by the next job, so that all tries together stay under Rs 80."""
+    setting("PAUSED", "FALSE"); seen(monkeypatch, cut=[{"words_match": "yes", "ends_whole": "no"}, "dead"]); real = SJ.look
+    def look(p, *a, **k):
+        if len([1 for x in calls]) == 3: raise SystemExit("cut off")
+        calls.append(1); return real(p, *a, **k)
+    calls = []; monkeypatch.setattr(SJ, "look", look)
+    with pytest.raises(SystemExit): SJ.prove(shorts)
+    assert SJ._proofs() == [] and SJ._tried(SJ.version())[2] == []; monkeypatch.setattr(SJ, "look", real); asked = seen(monkeypatch); r = SJ.prove(shorts); ev = json.loads(r["evidence"])
+    assert r["status"] == "void" and "cut off" in ev["why"] and asked == [] and ev["looks"] == 4 and 3 * 5.5 + 5.5 <= ev["rupees"] < 40 and not SJ.proof_due(shorts, core.now_utc()) and told == []; assert SJ.prove(shorts)["status"] == "pass" and core.S("SET_PROOF_BEGUN") == ""
+
+def test_the_films_own_row_names_what_is_not_proven(film, monkeypatch, setting):
+    setting("SET_ON", "TRUE"); row_of(film); prove(); left = [k for k in SJ.ROWS if k not in SJ.PROVEN_ON]; assert len(left) == 5 and SJ.not_proven() == "not proven: " + ", ".join(left)
+    looks(monkeypatch, [YES, YES]); assert SJ.verdict("SF1", str(film))[1]["not_proven"] == left; looks(monkeypatch, [dict(YES, voice_ok="no")] * 2); s, ev = SJ.verdict("SF1", str(film)); assert s == "fail" and ev["not_proven"] == left
 
 def test_the_two_plants_are_what_they_say(tmp_path):
     """The same clock runs in picture and sound: brightness goes up with each second; one word is said, from 0:32 to 0:34."""
@@ -212,7 +267,7 @@ def test_a_film_that_waited_too_long_is_held_on_its_own_row(film, setting):
 def test_every_other_long_film_is_refused_in_todays_words(monkeypatch, capsys, setting, on):
     """R1: the word "long" would open four roads to the old long video. The set's judge proven and switched on opens none of them, nor the compilation, nor Case Files."""
     _ready(); prove(); setting("SET_ON", on); monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); assert DOOR.JUDGED_KINDS == ("short",)
-    with monkeypatch.context() as m: ran = _plant_cli(m); m.setattr(sys, "argv", ["whatifs.cli", "produce", "2026-12-26T15:00:00Z"]); cli.main()
+    with swap() as m: ran = _plant_cli(m); m.setattr(sys, "argv", ["whatifs.cli", "produce", "2026-12-26T15:00:00Z"]); cli.main()
     assert ran == [] and json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": False, "skipped": "judge_void"}      # cli
     r = EP.produce((core.now_utc() + dt.timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ"))
     assert r["ok"] is False and r["skipped"] == "judge_void" and r["why"].endswith("no proven film judge can pass a film of the kind 'long' yet") and core.store().rows("Episodes") == []      # episode.produce
