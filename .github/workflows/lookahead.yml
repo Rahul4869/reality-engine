@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 60
     env:
       # the tests a date has bitten once: one is added when its fault is mended, none is taken away
+      # (left out for their minutes: the two whole-film tests, test_job3_short_formats and test_pr14_short_pictures, and test_v12_hdgate, which lives on its own day now)
       BITTEN: >-
         tests/test_docs_current.py
         tests/test_job49_proof_prod.py
@@ -38,6 +39,7 @@ jobs:
         tests/test_s1d_look.py::test_est_inr_of_d_counts_the_plain_kind_cell
         tests/test_dash1_figures.py::test_the_plan_line_reads_the_cadence_in_force
         tests/test_face2.py::test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_the_keys_line
+        tests/test_v12_rnd.py::test_the_ceiling_counts_domains_strong_sources_quotes_freshness_and_phantoms
     steps:
       - uses: actions/checkout@v6
         with:
