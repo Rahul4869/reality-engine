@@ -3,7 +3,7 @@
 # names `cells` closes by itself when every named cell has changed since the message; every other row closes by his tap "Done" (notify.answer).
 from __future__ import annotations
 import datetime as dt, json, os, re
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, set_setting
 
 TAB = "Duties"
 AHEAD_DAYS = 7                                                   # the message goes this many days before the day
@@ -102,8 +102,34 @@ def _text(r, late):
     if late: return f"LATE - a duty of yours was due on {r['date']} and is not done: {r['what']}.{where} Tap Done when it is done."
     return f"A duty of yours falls due on {r['date']}: {r['what']}.{where} Tap Done when it is done."
 
+def _flash_step(r, now, st):
+    """Google's Flash text price of 1 Jan 2027 is on the Sheet already (PRICE_GEM_FLASH_IN_2027 / _OUT_2027); on the day the pipeline writes it into the
+    two cells itself: models._flash_cells switches by date alone, but the money estimates of a Short's looks (shorts2, costguard) read the two cells."""
+    new = {f"PRICE_GEM_FLASH_{x}": _val(f"PRICE_GEM_FLASH_{x}_2027") for x in ("IN", "OUT")}
+    try: ok = all(float(v) > 0 for v in new.values())
+    except (TypeError, ValueError): ok = False
+    if not ok: return None                                          # no listed price to write: the duty is told as before
+    if now.date() < _day(r["date"]): return ""
+    for c, v in new.items(): set_setting(c, v)
+    return "the pipeline wrote Google's new price into both cells"
+
+def _weekly_minutes(r, now, st):
+    """How long the first weekly research run took, read from its own Sessions row; above WEEKLY_MOST_MIN it is a line for the desk, never a chore of his."""
+    if now.date() < _day(r["date"]): return ""
+    took = [(parse_iso(x.get("started")), parse_iso(x.get("ended"))) for x in st.rows("Sessions") if str(x.get("dept")) == "D2" and str(x.get("trigger")) == "weekly"]
+    took = sorted((a, b) for a, b in took if a and b)
+    if not took: log("for the desk, not sent to the owner (duty): no weekly research run has a start and an end, so its length could not be read", "WARN"); return "no weekly run has an end on record"
+    m = (took[0][1] - took[0][0]).total_seconds() / 60
+    if m > WEEKLY_MOST_MIN: log(f"for the desk, not sent to the owner (duty): the first weekly research run took {m:.0f} minutes, above {WEEKLY_MOST_MIN}: bound its questions by time", "WARN")
+    return f"the first weekly run took {m:.0f} minutes"
+
+WEEKLY_MOST_MIN = 45
+BY_CODE = {      # his item 1053 (23 Dec 2026, seen in the 70-day practice life): a duty the pipeline can do itself is never his card. The first words of `what` -> fn(row, now, st): a reason = done, "" = not its day yet, None = the code cannot: he is told
+    "re-read Google's price page and set both Flash text price cells": _flash_step,
+    "read the duration of the first weekly run": _weekly_minutes}
+
 def sweep(now=None, st=None):
-    """The tick's step (one a tick). (1) a row whose event has happened gets its real day; (2) a duty not done whose day is within 7 days is told
+    """The tick's step (one a tick). (0) a duty of BY_CODE is done by the code, never told; (1) a row whose event has happened gets its real day; (2) a duty not done whose day is within 7 days is told
     to him ONCE (`told` and `was` written in the same update); (3) one whose named cells ALL differ from `was` is closed by code; (4) one whose day
     passed undone is told again, urgent, ONCE (`late`). With DUTIES_ON FALSE nothing is written or sent. Returns how many messages were sent."""
     if not on(): return 0
@@ -111,6 +137,11 @@ def sweep(now=None, st=None):
     from whatifs import notify as NT
     _resolve(st)
     for r in due(now, AHEAD_DAYS, st):
+        fn = next((f for words, f in BY_CODE.items() if str(r["what"]).startswith(words)), None)
+        did = fn(r, now, st) if fn else None
+        if did is not None:
+            if did: _close(st, r["date"], r["what"], now, "by code: " + did)
+            continue
         cells, d = _cells(r), _day(r["date"])
         try: was = json.loads(r.get("was") or "{}")
         except ValueError: was = {}

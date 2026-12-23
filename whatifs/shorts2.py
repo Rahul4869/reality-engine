@@ -649,16 +649,17 @@ def slate_issues(row):
     return p
 
 def _slate_alarm(sid, text):
-    """The desk, 22 Dec (slate, point 5): a launch Short that is not made is TOLD to him - an alarm (notify kind "pipeline_stop", one of his fixed list)
-    that names the row and the reason, beside the log line. Once a row and reason: one still open is counted on it (notify._alarm), one he has closed is
-    not sent again for the same words. Never raises, never blocks the rows behind it."""
+    """The desk, 22 Dec (slate, point 5): a launch Short that is not made is TOLD to him - the row and the reason, beside the log line. Once a row
+    and reason: one closed is not sent again for the same words. Never raises, never blocks the rows behind it. 23 Dec 2026 (his item 1053; seen in the
+    70-day practice life): it was the alarm "Production stopped", which nothing closed but his Seen and which stood under "Needs you" for 50 days - while
+    nothing had stopped, the next row took its place. Now it is information (kind `special_held`): it asks nothing and leaves by itself after 14 days."""
     import hashlib
-    key = f"pipeline_stop|slate|{sid}|{hashlib.sha1(str(text).encode()).hexdigest()[:8]}"
+    key = f"slate|{sid}|{hashlib.sha1(str(text).encode()).hexdigest()[:8]}"
     try:
         from whatifs import notify as NT
         if any(r.get("dedupe_key") == key and r.get("status") not in ("OPEN", "QUEUED") for r in store().rows("Owner_Actions")): return
-        NT.send("pipeline_stop", text, tier="now", urgent=True, dedupe_key=key)
-    except Exception as e: log(f"Shorts: the alarm of launch slate row {sid} was not sent ({scrub(e)[:100]}): {text[:200]}", "WARN")
+        NT.send("special_held", text + " Nothing for you to do.", (), tier="week", dedupe_key=key)
+    except Exception as e: log(f"Shorts: the word on launch slate row {sid} was not sent ({scrub(e)[:100]}): {text[:200]}", "WARN")
 
 def slate_picture(sid):
     """The desk, 22 Dec (FIRST_PICTURES.md): the path of the approved first picture of slate row `sid` - only when the row names one, the file is there, its

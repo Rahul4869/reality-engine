@@ -23,7 +23,7 @@ def slate(tmp_path, monkeypatch):
 def _script(**kw):
     s = json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: D\n")); return dict(s, **kw)
 
-def _alarms(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("pipeline_stop|slate|")]
+def _alarms(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("slate|")]
 
 def _short(sid, slate_id, made=True, status="POSTED", n=0, **kw):
     t = core.iso(NOW + dt.timedelta(minutes=n))
@@ -62,7 +62,9 @@ def test_the_title_rule_is_advice_for_the_writer_never_a_hold():
 def test_a_refused_row_is_an_alarm_that_names_the_row_and_the_reason(slate):
     slate([dict(ROW, title="Rain Falls Up"), dict(ROW, id="T2")])
     assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2"                                  # the rows behind it are not blocked
-    a = _alarms(); assert len(a) == 1 and a[0]["kind"] == "pipeline_stop" and a[0]["tier"] == "now"
+    a = _alarms(); assert len(a) == 1 and a[0]["kind"] == "special_held" and a[0]["tier"] == "week"
+    from whatifs import notify as NT      # 23 Dec 2026, seen in the 70-day practice life: as an alarm "Production stopped" it stood under "Needs you" until his Seen, and the next row had taken its place long since
+    assert not NT.may_ask(a[0]) and not NT.stops(a[0]) and a[0]["expires_at"] and a[0]["id"] not in {r["id"] for r in NT.waiting()}
     assert "T1" in a[0]["text"] and "Rain Falls Up" in a[0]["text"] and FMT.d_title_issues("Rain Falls Up")[0] in a[0]["text"], a[0]["text"]
     SH.pick_topic(None, NOW, "D"); assert len(_alarms()) == 1                                # the same fault: one alarm
     core.store().update("Owner_Actions", "id", a[0]["id"], {"status": "ANSWERED", "answer": "SEEN"})
