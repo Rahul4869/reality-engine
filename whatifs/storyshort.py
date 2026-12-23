@@ -4,7 +4,7 @@
 from __future__ import annotations
 import json, os, re
 
-from whatifs.core import iso, log, now_utc, quiet, S, scrub, store
+from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -482,17 +482,30 @@ def _clean(comment):
     t = _t(comment, 160)
     return "" if not t or triage(t) == "spam_risk" or BAD.search(t) or PII.search(t) or _ORDER.search(t) else t.replace('"', "'")
 
+def views():
+    """{a Short's id: (its YouTube id, the most public views known of it or None, whether that count is the one of its 48-hour mark)}: from its row of tab Specials, the 48-hour monitor and tab Lifetime. The ladder's own
+    row is asked last: it is brought up to date only on the road of the long videos (ladder.read), so a story's row there may stay as it was before the film was public."""
+    from whatifs import lifetime as LIFE
+    by = lambda tab, key: {str(r.get(key)): r for r in safe_rows(tab) if str(r.get(key) or "")}; mon, life, lad = by("Monitor48", "yt_id"), by(LIFE.TAB, "yt_id"), by("Ladder", "id"); out = {}
+    for sid, r in {**lad, **by("Specials", "id")}.items():
+        l = lad.get(sid) or {}; yt = str(r.get("yt_id") or l.get("yt_id") or ""); got = []
+        for x in (mon.get(yt) or {}, l):
+            try: got += [int(float(x["v48"]))] if str(x.get("v48") or "").strip() else []
+            except ValueError: pass
+        far = int(LIFE.counted(life[yt])) if yt in life else 0; at48 = max(got, default=None)
+        out[sid] = (yt, far, False) if far > (at48 or 0) else (yt, at48, True)
+    return out
+
 def came_back(now=None):
     """Section 9 of the book, filled in: for each of the last stories that is public its moment, power, plant, ending, its views, where viewers left and
     stayed, and the most liked comments. "" while nothing is public. Reading only; whatever cannot be read is left out and logged."""
     from whatifs import community as COM, storycold as COLD
     from whatifs.org import learning as LRN
-    st = store(); lad = {str(r.get("id")): r for r in st.rows("Ladder")}; out = []; heard = 0; unseen = COLD.never()      # a film nobody was shown teaches nothing
+    st = store(); seen = views(); out = []; heard = 0; unseen = COLD.never()      # a film nobody was shown teaches nothing
     for r in reversed(rows()):
-        l = lad.get(str(r.get("short_id") or "")) or {}; yt = str(l.get("yt_id") or "")
+        yt, n, at48 = seen.get(str(r.get("short_id") or "")) or ("", None, True)
         if not yt or str(r.get("short_id")) in unseen: continue
-        v = str(l.get("v48") or "").strip(); n = int(float(v)) if v else None
-        word = "views not read yet" if n is None else f"{n:,} views at 48 hours ({'pushed on' if n >= PUSHED else 'passed' if n >= PASSED else 'not passed' if n >= 900 else 'not fully tried'})"
+        word = "views not read yet" if n is None else f"{n:,} views {'at 48 hours' if at48 else 'so far'} ({'pushed on' if n >= PUSHED else 'passed' if n >= PASSED else 'not passed' if n >= 900 else 'not fully tried'})"
         part = [f"- '{r.get('title')}' | well {r.get('well')} | moment: {r.get('moment')} | power: {r.get('power')} | plant: {r.get('plant')} | end: {r.get('end')} | {word}"]
         try: part += ["  viewers " + _t(x, 200) for x in LRN.teach_lines(yt, st) if x.startswith(("lost", "held"))]
         except Exception as e: log(f"story road: where viewers left was not read: {scrub(e)[:100]}", "WARN")
@@ -506,11 +519,10 @@ def came_back(now=None):
     return "\n".join(out)
 
 def lead(now=None):
-    """The well a new story is asked from first, or "": the well of the best story that passed (1,500 views at 48 hours) and has had no story from its well since."""
-    lad = {str(r.get("id")): r for r in store().rows("Ladder")}; best = ("", PASSED - 1); later = set()
+    """The well a new story is asked from first, or "": the well of the best story that passed (1,500 views, `views`) and has had no story from its well since."""
+    seen = views(); best = ("", PASSED - 1); later = set()
     for r in reversed(rows()):
-        try: v = int(float((lad.get(str(r.get("short_id") or "")) or {}).get("v48") or 0))
-        except (TypeError, ValueError): v = 0
+        v = (seen.get(str(r.get("short_id") or "")) or ("", 0, True))[1] or 0
         if v > best[1] and r.get("well") not in later: best = (str(r.get("well")), v)
         later.add(r.get("well"))
     return best[0]

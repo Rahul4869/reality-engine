@@ -336,6 +336,19 @@ def test_the_writer_is_priced_as_the_model_that_writes(setting):
     setting("SCRIPT_MODEL", "fable"); assert M.route("story_writer")[0] == "fable" and cost() == pytest.approx(want("fable"), abs=0.02)
     setting("MODEL_ROUTES", '{"story_writer": "sonnet"}'); assert cost() == pytest.approx(want("sonnet"), abs=0.02)
 
+def test_the_writer_sees_the_views_of_a_film_whose_step_on_the_ladder_was_never_read(asked, monkeypatch):
+    """The ladder is read only on the road of the long videos, which is shut: a story's row there keeps no YouTube id and no views for ever."""
+    st = ST.read(raw()); s = core.store(); monkeypatch.setattr(COM, "fetch_comments", lambda vid, **k: [])
+    ST.keep(dict(st, well="BELONGING"), "SH1"); shorts(id="SH1", yt_id="yt1", title=st["title"]); s.append("Ladder", [{"id": "SH1", "yt_id": "", "state": "MADE"}])
+    assert "views not read yet" in ST.came_back() and ST.lead() == ""
+    s.append("Monitor48", [{"yt_id": "yt1", "video_key": "SH1", "kind": "short", "v24": 900, "v48": 5000}])
+    assert "5,000 views at 48 hours (passed)" in ST.came_back() and ST.lead() == "BELONGING"
+    s.append("Lifetime", [{"yt_id": "yt1", "video_key": "SH1", "kind": "short", "marks": json.dumps({"2": ["2027-01-03", 4000], "7": ["2027-01-08", 21000]}), "days": "[]"}])
+    assert "21,000 views so far (pushed on)" in ST.came_back()      # it went on growing: the higher count is the truth
+
+def test_a_story_that_is_not_public_yet_teaches_nothing(asked):
+    st = ST.read(raw()); ST.keep(st, "SH1"); shorts(id="SH1", yt_id="", title=st["title"]); assert ST.came_back() == ""
+
 def test_a_winners_follow_up_is_a_new_story_from_the_same_feeling():
     st = ST.read(raw()); ST.keep(st, "SH1"); w = ST.ask_words({"after": "SH1"})
     assert "NEW story from the same feeling" in w and st["moment"] in w and "Another power" in w
