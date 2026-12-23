@@ -2820,7 +2820,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and not _kept(r)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road

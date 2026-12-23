@@ -219,7 +219,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": "", "hook": "", "script": "", "sec": "", "slate": ST.MARK + "new", **({"follow_of": key} if key else {})}
     if rehearse:
         SH._TRIAL.add(ep)
-        if G.trial_starts() <= 0: log(f"Shorts: the trial's Rs {G.TRIAL_MOST_INR:.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
+        if G.trial_starts() <= 0: log(f"Shorts: the trial's Rs {G.trial_most():.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
     if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate")}, voice_tries=SH._voice_tries(wait) + 1)
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
