@@ -1018,6 +1018,7 @@ def test_the_appetite_line_fires_once_on_the_plan_s_numbers_and_hour_48_is_the_m
     st.append("Appetite_Plans", [{"ep": e, "role": "long", "yt_id": "V" + e, "state": "frozen"} for e in ("EPH1", "EPH2", "EPH3", "EPL9")]
               + [{"ep": "EPL1", "role": "long", "yt_id": "VL1", "state": "frozen", "plan": json.dumps(P)}, {"ep": "EPL2", "role": "long", "yt_id": "VL2", "state": "frozen", "plan": json.dumps(P)}])
     st.append("Appetite", [{"ep": e, "yt_id": "V" + e, "h": 9, "views": v} for e, v in (("EPH1", 100), ("EPH2", 300), ("EPH3", 200), ("EPL9", 5000))])
+    st.append("Monitor48", [{"yt_id": "V" + e, "video_key": e, "kind": "long", "published": f"2099-02-0{i}T12:00:00Z", "v48": 2000} for i, e in ((1, "EPH1"), (2, "EPH2"), (3, "EPH3"))])      # TINY NUMBERS: films YouTube tested in the end
     assert APP.line(P, "EPL1", 9) == 1000.0 and APP.line(dict(P, min_history=4), "EPL1", 9) == 375.0          # three earlier videos' median x 5; a later video never counts
     asks = [{"id": f"a{i}", "author": f"U{i % 5}", "text": t} for i, t in enumerate(ASKS)]
     monkeypatch.setattr(PUB, "FAKE_FAULTS", {"youtube": {"comments": {"VL1": asks}, "stats": {"VL1": {"views": 1000, "likes": 9, "comments": 10}}}})
