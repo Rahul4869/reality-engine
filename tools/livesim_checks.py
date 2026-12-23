@@ -77,7 +77,7 @@ def day(life, d, pr):
     life.lines.append({"day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
                        "why": "; ".join(dict.fromkeys(str(r["status"])[:60] for r in held))[:90]})
 
-OLD_TOPIC = ("bench", "premise_judge_claude", "premise_judge_gemini", "short_script", "short_fix")      # who is asked when the older road looks for a Short's topic or writes one; premise_bank, once a month, is the long videos' (whatifs/manage.py)
+OLD_TOPIC = ("bench", "premise_bank", "premise_judge_claude", "premise_judge_gemini", "short_script", "short_fix")      # who is asked when the older road looks for a topic or writes a Short: all at rest while the story road is on
 def told(w):
     """[(the Short's id, the story's id)] of every story that was begun, in their order, and the ids of the first list. Its files are read as they lie: a call of the pipeline's own would open a store in the
     process every later job is forked from."""
