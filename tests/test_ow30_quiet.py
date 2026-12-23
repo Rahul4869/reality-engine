@@ -90,3 +90,11 @@ def test_every_stand_in_of_the_ready_film_takes_what_the_real_step_is_given():
     for real, new in pairs:
         p = inspect.signature(real).parameters.values(); inspect.signature(new).bind(*[1 for x in p if x.kind in (x.POSITIONAL_ONLY, x.POSITIONAL_OR_KEYWORD)])
     assert "still_time" in {r.__name__ for r, _ in pairs}
+
+
+def test_the_weekly_refill_near_the_live_hits_asks_for_a_whole_week_of_shorts(monkeypatch, setting):
+    """The two away lives: three topics a week near a live hit, five and more Shorts a week - the list ran dry and the slots passed. The same one request a week now asks for the week's Shorts."""
+    from whatifs import premise as PRM, governor as G
+    n = []; monkeypatch.setattr(PRM, "_bench_make", lambda want, episode: n.append(want) or ([], [])); monkeypatch.setattr(PRM, "bench_rows", lambda **k: [{"premise": f"What if {i}", "src": "original"} for i in range(12)])
+    monkeypatch.setattr(PRM, "_cold_fresh", lambda: {"big"}); monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 9000.0); setting("PAUSED", "FALSE")
+    setting("TOPIC_ROAD_ON", "TRUE"); setting("COLD_REFILL_AT", ""); PRM.refill_bench(); setting("TOPIC_ROAD_ON", "FALSE"); setting("COLD_REFILL_AT", ""); PRM.refill_bench(); assert n == [7, PRM.COLD_REFILL_N]
