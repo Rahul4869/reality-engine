@@ -309,7 +309,7 @@ def _wa_price(ask):
     t = int(now_utc().timestamp()); code, j = ask(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_WABA_ID')}", {"fields": f"currency,pricing_analytics.start({t - 30 * 86400}).end({t}).granularity(MONTHLY).dimensions(PRICING_CATEGORY)"},
                                                   {"Authorization": f"Bearer {env('WA_TOKEN')}"})
     try:
-        pts = [p for d in (j.get("pricing_analytics") or {}).get("data") or [] for p in d.get("data_points") or []]; fx = {"INR": 1.0, "USD": S("USD_INR", float)}[j["currency"]]
+        pts = [p for d in (j.get("pricing_analytics") or {}).get("data") or [] for p in d.get("data_points") or []]; fx = {"INR": GST, "USD": S("USD_INR", float)}[j["currency"]]      # both with the tax, as the cells count
         assert code == 200
         for cat, cell in (("UTILITY", "PRICE_WA_UTILITY_INR"), ("SERVICE", "PRICE_WA_SERVICE_INR")):
             n, c = (sum(float(p.get(f) or 0) for p in pts if p.get("pricing_category") == cat) for f in ("volume", "cost"))

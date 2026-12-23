@@ -232,7 +232,9 @@ def test_whatsapps_real_price_is_read_from_his_own_account(monkeypatch, setting)
     def wa(cost, cur="INR"): return {"currency": cur, "pricing_analytics": {"data": [{"data_points": [{"pricing_category": "UTILITY", "volume": 10, "cost": cost}, {"pricing_category": "SERVICE", "volume": 5, "cost": 0}]}]}}
     def world(code, body): return asks({"frankfurter": (200, {"rates": {"INR": 92}}), "er-api": (200, {"rates": {"INR": 92}}), "graph.facebook.com": (code, body)})
     assert TW.probe_rate(world(200, wa(1.2)))[0] == "ok" and core.S("PRICE_WA_UTILITY_INR") == "1.0"
-    TW.probe_rate(world(200, wa(0.2, "USD"))); assert abs(core.S("PRICE_WA_UTILITY_INR", float) - 2.34) < 0.02 and core.S("PRICE_WA_SERVICE_INR", float) == 1.0
+    TW.probe_rate(world(200, wa(0.2, "USD"))); assert abs(core.S("PRICE_WA_UTILITY_INR", float) - 2.34) < 0.02 and core.S("PRICE_WA_SERVICE_INR", float) == 0.14
+    core.set_setting("PRICE_WA_UTILITY_INR", "0.14"); TW.probe_rate(world(200, wa(1.15))); assert core.S("PRICE_WA_UTILITY_INR") == "0.14"      # Meta's Rs 0.115 and the tax: what the cell says since group 2 (joined 23 Dec 2026)
+    TW.probe_rate(world(200, wa(1.5))); assert core.S("PRICE_WA_UTILITY_INR", float) == 0.18                                     # Rs 0.15 at Meta = 0.177 with the tax, as the cell counts
     core.set_setting("PRICE_WA_UTILITY_INR", "1.0"); s, n = TW.probe_rate(world(400, {"error": {}})); assert s == "ok" and "WhatsApp" in n and core.S("PRICE_WA_UTILITY_INR") == "1.0"
 
 

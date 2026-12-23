@@ -1,0 +1,90 @@
+name: Look Ahead
+# THE CALENDAR (the desk, 22 Dec 2026): twice in one day a check of ours was found that turns red by the date alone, and red Checks mean that the repair bot can mend
+# nothing. So once a month the checks that such a date has bitten, and the free rehearsal, run on ONE day still to come: 00:30 India time on the 1st after next month's
+# end, about 60 days ahead. One machine, about 17 minutes (about USD 0.10 a month when the repository is private: GitHub's USD 0.006 a minute, read 22 Dec 2026). A red one goes the
+# way of every failed job (repair.yml hears this name; tools/repair.py tells him, and buys nothing). No key is in this job, it pays nothing, and no video waits for it.
+on:
+  schedule:
+    - cron: "40 2 3 * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  ahead:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      WI_CRASH_FILE: last_error.txt       # every job that uploads the crash record names where it is
+      # the tests a date has bitten once: one is added when its fault is mended, none is taken away
+      # (left out for their minutes: the two whole-film tests, test_job3_short_formats and test_pr14_short_pictures, and test_v12_hdgate, which lives on its own day now)
+      BITTEN: >-
+        tests/test_docs_current.py
+        tests/test_job49_proof_prod.py
+        tests/test_pr11_growth.py
+        tests/test_m9_public_door.py
+        tests/test_v94a.py::test_extras_pause_before_production_is_squeezed
+        tests/test_v12_council_4.py
+        tests/test_partb_to.py::test_to6_his_silence_posts_a_checked_short_only_through_the_release_gate
+        tests/test_partb_to.py::test_to6_the_first_three_shorts_wait_72_hours_for_his_eye
+        tests/test_judge_here.py::test_the_whole_road_from_the_made_short_to_the_publish_call
+        tests/test_v12_release.py::test_an_approved_short_waits_when_uploads_are_closed_and_the_real_tick_sends_it
+        tests/test_v12_mru1e.py
+        tests/test_v12_v4c_1.py
+        tests/test_v12_motion.py::test_the_line_the_model_pick_may_cost_pays_the_floor_too
+        tests/test_v12_motion.py::test_what_the_split_leaves_free_buys_more_seconds_up_to_the_target
+        tests/test_v87.py::test_a_full_nine_video_month_fits_under_the_production_line
+        tests/test_v12_f305.py::test_the_second_look_has_its_line_and_the_month_still_fits
+        tests/test_v12_learn_16.py::test_the_judge_has_its_line_and_the_month_still_fits
+        tests/test_s1d_whole.py
+        tests/test_s1d_look.py::test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots
+        tests/test_s1d_look.py::test_est_inr_of_d_counts_the_plain_kind_cell
+        tests/test_dash1_figures.py::test_the_plan_line_reads_the_cadence_in_force
+        tests/test_face2.py::test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_the_keys_line
+        tests/test_v12_rnd.py::test_the_ceiling_counts_domains_strong_sources_quotes_freshness_and_phantoms
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=packages.lock          # as Checks'
+      - name: "Tools (the render job's retrying font step, for the rehearsal)"
+        run: |
+          mkdir -p fonts
+          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - id: clock
+        uses: ./.github/actions/clock
+        with:
+          at: edge
+      - name: The tests on that day
+        env:
+          DAY: ${{ steps.clock.outputs.day }}
+        run: |
+          set +e
+          python -m pytest $BITTEN -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+          [ "$rc" = 0 ] || { echo "LOOK AHEAD $DAY"; grep -oE "^(FAILED|ERROR) [^ ]+" "$RUNNER_TEMP/unit.log" || echo "ERROR the tests did not run"; } > last_error.txt
+          exit "$rc"
+      - name: The free rehearsal on that day
+        if: ${{ !cancelled() && steps.clock.outputs.day }}
+        env:
+          WI_FAKE: "1"
+          WI_SMALL: "1"
+          WI_WORK: rh
+          DAY: ${{ steps.clock.outputs.day }}
+        run: |
+          set +e
+          python -m whatifs.cli rehearsal 2>&1 | tail -n 60; rc=${PIPESTATUS[0]}
+          [ "$rc" = 0 ] || { grep -qs "^LOOK AHEAD " last_error.txt || echo "LOOK AHEAD $DAY"; echo "FAILED the free rehearsal"; } >> last_error.txt
+          exit "$rc"
+      - if: failure()                   # repair.yml downloads error-<run id>
+        uses: actions/upload-artifact@v6
+        with:
+          name: error-${{ github.run_id }}
+          path: last_error.txt
+          retention-days: 3
+          if-no-files-found: ignore

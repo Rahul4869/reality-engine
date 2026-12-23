@@ -539,6 +539,7 @@ def premortem(now=None, st=None):
     st = st or store(); now = now or now_utc(); mk = iso(now)[:7]
     again = _event_this_month(now, st) and str(S("PREMORTEM_AGAIN_MONTH") or "") != mk
     if str(S("PREMORTEM_MONTH") or "") == mk and not again: return None
+    if M.learn_paused("the month's pre-mortem"): return None
     ensure_register(st, now); est = S("PREMORTEM_EST_INR", float)
     from whatifs import costguard as CG
     def kept(why):

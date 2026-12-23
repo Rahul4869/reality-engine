@@ -202,6 +202,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on) |
 | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
 | PAUSED | FALSE | TRUE stops everything |
+| SCENE_FELT_OK | FALSE | YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published |
 
 **Writers' room and show**
 
@@ -298,6 +299,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
+| lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
 | newest.yml | Newest parts | 37 2 9 * * | workflow_dispatch | rehearsal |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
@@ -1123,6 +1125,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
 | Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
 | Nothing made until the judge is ready | judge_void | inform | plan | nothing changes; it is reported in the morning message |
+| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
@@ -1193,3 +1196,4 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
 | A fault came back | monthly_fault | card | needs | nothing changes; it is reported in the morning message |
+| WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |

@@ -165,3 +165,13 @@ def test_the_stop_button_stays_as_long_as_the_daily_ones_run(box, setting):
     assert open_h("SHW") == 9 * 24 and "on any of those days" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
     setting("PUSH_ON", "FALSE"); LAD.order_followup("SHV", "ytSHV", 9000, 1000, 24, FOUND)
     assert open_h("SHV") == 9 * 24 and "on any of those days" in card("SHV")["text"]      # the hit join (22 Dec, BY DESIGN; was one follow-up only, 24 h): push on or off, the planned Shorts of its 7 days (2 more to catch up) tell its follow-ups
+
+
+def test_a_hits_card_promises_no_short_while_the_scene_lock_is_shut(box, setting):
+    """23 Dec 2026, where request 62 meets group 2: no Short of any kind is paid before he felt a scene, and the card of a hit said "being made within 24 hours. Nothing to do"."""
+    core.store().append("Specials", [{"ts": iso(FOUND), "id": k, "kind": "short", "format": "S2", "premise": k, "title": k, "status": "POSTED"} for k in ("SHW", "SHV")])
+    def card(k): return next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"breakout|yt{k}")
+    setting("SCENE_FELT_OK", "FALSE"); assert LAD.order_followup("SHW", "ytSHW", 9000, 1000, 24, FOUND)["status"] == "ORDERED"
+    c = card("SHW"); assert "being made" not in c["text"] and "Nothing to do" not in c["text"] and "SCENE_FELT_OK" in c["text"] and "BREAKOUT NO SHW" in c["buttons"] and c["default_action"] != "the follow-up is made", c
+    setting("SCENE_FELT_OK", "TRUE"); LAD.order_followup("SHV", "ytSHV", 9000, 1000, 24, FOUND); c = card("SHV")
+    assert "is being made within" in c["text"] and "Nothing to do" in c["text"] and "SCENE_FELT_OK" not in c["text"] and c["default_action"] == "the follow-up is made", c

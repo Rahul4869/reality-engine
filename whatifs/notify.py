@@ -44,6 +44,7 @@ KINDS = {
     **_kinds(CARD, "needs", "go_back"),      # SAFECHANGE 5 (22 Dec 2026): a merged change that may have broken a job or a Short - one tap takes it out (builds.went_bad)
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "monthly_fault"),      # OUTSIDE 3: a fault the monthly check found to come back (at most three a month) - Build fix / Leave it; silence builds nothing
+    **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -52,6 +53,7 @@ KINDS = {
     **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
     **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
     **_kinds(INFORM, "posted", "short_shape"),      # JOB 38 (G8): a Short YouTube may not show as a Short (too long, or not vertical) - told once, nothing deleted
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
@@ -65,7 +67,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty", "budget_all", "google_credit")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -80,7 +82,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
-    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready",
+    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos",
@@ -97,6 +99,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
     "monthly_fault": "A fault came back",      # OUTSIDE 3
+    "wa_currency": "WhatsApp not in rupees",
 }
 
 def title_of(ref, start=False):
@@ -155,9 +158,10 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
 REASONS = {
     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low",
-                            "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+                            "wa_currency", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "owed_money", "org_lever", "budget_pct")},
-    **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready")},
+    **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
+                           "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
     **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
 }
 OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path

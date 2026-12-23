@@ -1411,7 +1411,8 @@ def optimize(now=None, st=None):
     """The weekly run: take OPT_CARDS_PER_RUN cards of `_opt_order`; before ANY call each passes three gates (its judge's exam, the round cap, the money), each a line of `summary`."""
     if not S("OPTIMIZER_ON", bool) or not on(): return []
     from whatifs.org import exam as EX
-    from whatifs import governor as GOV
+    from whatifs import governor as GOV, models as MDL
+    if MDL.learn_paused("the week's rewrite of a rule card"): return []
     st = st or store(); now = now or now_utc(); done = []; _sites()
     for card in _opt_order(st, now):
         if len(done) >= S("OPT_CARDS_PER_RUN", int): break
@@ -1422,7 +1423,6 @@ def optimize(now=None, st=None):
         if not GOV.extras_allowed(S("OPT_ROUND_EST_INR", float), "optimizer")[0]: _opt_row(st, card, now, "skipped", "no room in the month for an optimizer round"); continue
         if card not in OPT_SITES: _opt_row(st, card, now, "skipped", f"no writer of {card} has registered its briefs and gates"); continue
         try:
-            from whatifs import models as MDL
             with MDL.cost_as("optimizer"): done.append(_opt_round(card, st, now))      # FX-E (MG-E CR 2 / SF 1 / TG 1): every paid call of the round (the reflection, 2 x OPT_BRIEFS writes, 2 x OPT_BRIEFS judge calls) has Cost_Log role "optimizer[:<task>]", so GROWTH_ITEMS ",optimizer" sees the whole round
         except Exception as e:                                                  # FX-E (MG-E CR 4 / SF 3): a round that stops after paying leaves its row - the ISO week is closed (no daily re-buy), OPT_ROUNDS_MAX counts it, the weekly line names it
             log(f"optimizer round of {card} stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")

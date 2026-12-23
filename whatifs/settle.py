@@ -104,10 +104,14 @@ def watchdog_settled(row):
     age = MEM.watchdog_age_h()
     return "the watchdog ran again" if age is not None and age <= 6 else ""
 
+def currency_settled(row):
+    """22 Dec 2026: the WhatsApp account's currency (wa.currency_watch, read every day) is the rupee now."""
+    return "the WhatsApp account is in rupees" if str(S("WA_CURRENCY_SEEN") or "").startswith("INR") else ""
+
 TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "recharge": balance_settled,
          "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled,
          "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled,      # T28 of job 26
-         "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen
+         "wa_currency": currency_settled, "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen
 
 def register(kind, fn):
     """A kind's own test: fn(row) -> a plain reason when the card is settled, else ""."""

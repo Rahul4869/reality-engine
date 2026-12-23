@@ -3,7 +3,7 @@ the Short's door and its receipt; the long video's gate and his window are step 
 makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed, never on a read that failed. Each rule
 both ways, one fault at a time. No keys, no network."""
 import ast, datetime as dt, json, os
-import pytest
+import pytest, time_machine
 from whatifs import core, shorts2 as SH, release as REL, publish as PUB, notify as NT, launch as LA, hdgate as HG
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,6 +11,11 @@ UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 16, 6, 0, tzinfo=UTC)          # a Wednesday
 M = dt.timedelta(minutes=1)
 
+@pytest.fixture(autouse=True)
+def _their_own_day():
+    """THE CALENDAR (22 Dec 2026): every test here asks for NOW - but the look over a Short's pictures asks the money door on the clock on the wall
+    (shorts2._budget_ok), and in a month's first days, at the seed limit, the money of four long videos still to come refuses it: 16 of these were red."""
+    with time_machine.travel(NOW): yield
 @pytest.fixture(autouse=True)
 def _no_faults():
     import shutil; shutil.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)      # RUL-M2R: the offline stand-in's records (WORK/_platform, merged by id) never leak between tests - EPL12, SHHD14, SHHD21 are each used by two tests
@@ -508,7 +513,9 @@ def test_his_window_card(monkeypatch, setting, gate_on):
     assert len(c) == 1 and c[0]["episode_id"] == "EPL04" and json.loads(c[0]["buttons"]) == [["Done", "DONE"]] and c[0]["default_action"] == "it goes out without an end screen"
     assert __import__("re").fullmatch(r"'Title EPL04' goes public on \w{3} \d+ \w{3}, 8:00 pm\. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
                                       r"https://studio\.youtube\.com/video/" + vid + "/edit", c[0]["text"]), c[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
-    assert c[0]["id"] in {r["id"] for r in NT.needs()} and c[0]["expires_at"]
+    assert NT.optional(c[0]) and c[0]["id"] not in {r["id"] for r in NT.needs()} and c[0]["expires_at"]      # G2 (22 Dec 2026): it goes out without him, so its tap is optional: on the video's own row, not in "Needs you"
+    setting("CARDS_RULE_ON", "FALSE")      # ... and from here on the older list, which WhatsApp's "needs" carried it in
+    assert c[0]["id"] in {r["id"] for r in NT.needs()}
     bodies = []; monkeypatch.setattr(WA, "in_window", lambda now=None: True); monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or "wamid.N")
     assert WA.push("needs", now=_t(12, 35)) and f"CARD|{c[0]['id']}" in json.dumps(bodies[-1])
     PUB.FAKE_FAULTS["youtube"] = {"sd": True}; _long("EPL05")

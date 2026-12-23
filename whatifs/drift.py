@@ -1769,6 +1769,8 @@ def probe_search_tool(ask=None):
     """Step 18 (book row V3, weekly, PAID and tiny: one call with max_uses 1; the probes stop at DRIFT_PROBE_CAP_INR a week). The CURRENT type
     searched and was read = "ok"; refused -> the same probe with ANTH_SEARCH_TOOL_NEXT: accepted = ONE card api_drift and a Model_Changes row
     (kind "api"); the cell is never moved by code."""
+    from whatifs.models import learn_paused
+    if learn_paused("the weekly look at Claude's search tool"): return WAIT      # paid: it stays due and is made after his Resume, never written down as a look that failed
     ask = ask or _ask_search
     if _probe_inr() >= S("DRIFT_PROBE_CAP_INR", float): return "blind", f"the week's probe money (Rs {S('DRIFT_PROBE_CAP_INR')}) is spent"
     cur, nxt = S("ANTH_SEARCH_TOOL") or "web_search_20250305", S("ANTH_SEARCH_TOOL_NEXT")

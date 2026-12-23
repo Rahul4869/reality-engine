@@ -86,7 +86,7 @@ def _go(body, kind=None, now=None):
 def _bill(body, kind):
     """v12 B-OWNER (PART 8; item 151: overhead, never a video's money): every delivered message is a Cost_Log row of item "whatsapp", episode "owner"
     (off every video) - a template at PRICE_WA_UTILITY_INR, a message inside the window free while the month's service messages are under
-    WA_SERVICE_FREE_PER_MONTH and at PRICE_WA_SERVICE_INR after it. Both prices are stated ceilings, not Meta's rates. Never raises."""
+    WA_SERVICE_FREE_PER_MONTH and at PRICE_WA_SERVICE_INR after it. Both prices are Meta's rupee rates for India with GST. Never raises."""
     try:
         from whatifs import core as C, costguard as CG
         tpl = body.get("type") == "template"
@@ -606,6 +606,31 @@ def template_status():
                          params={"name": S("WA_OPEN_TEMPLATE")}, timeout=30).json().get("data", [])
         return str((d[0] if d else {}).get("status") or "")
     except Exception as e: log(f"WhatsApp template status not read: {scrub(e)[:120]}", "WARN"); return ""
+
+def currency_watch(get=None):
+    """22 Dec 2026: the currency of his WhatsApp Business Account, read once each daily learning job, in a pause too - one free GET of the account's field
+    `currency` (developers.facebook.com/docs/graph-api/reference/whats-app-business-account). Meta: from 1 January 2027 it no longer delivers for accounts of
+    businesses in India that are not in rupees. Not INR = ONE card, never said again while that currency stands (cell WA_CURRENCY_SEEN); INR = nothing, and an
+    open card closes itself (settle.currency_settled). Not readable = one log line without the account's id (the repository's logs are public), no card. Nothing
+    is ever sent to Meta here: a move to a rupee account needs his typed yes."""
+    if FAKE and get is None: return ""
+    cur, why = "", "WA_TOKEN or WA_WABA_ID is not set"
+    if env("WA_TOKEN") and env("WA_WABA_ID"):
+        try:
+            import requests
+            r = (get or requests.get)(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_WABA_ID')}", headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
+                                      params={"fields": "currency"}, timeout=30)
+            d = r.json(); cur = str(d.get("currency") or "").strip().upper(); why = f"Meta's answer {r.status_code} (code {(d.get('error') or {}).get('code')}) holds no currency"
+        except Exception as e: why = type(e).__name__             # its name only: its words hold the address with the account's id
+    if not re.fullmatch(r"[A-Z]{3}", cur): log(f"WhatsApp: the account's currency was not read: {why}", "WARN"); return ""
+    if cur == str(S("WA_CURRENCY_SEEN") or "").split(" ")[0]: return cur
+    if cur != "INR":
+        from whatifs import notify as NT
+        NT.send("wa_currency", f"WhatsApp may stop on 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat and "
+                "it is prepared, then you add your card to it yourself. Meta names the accounts of businesses in India; whether one paid by card is meant is not known. Nothing was changed: your dashboard "
+                "and your e-mail carry everything meanwhile.",
+                [("Done", "OK")], tier="now", default="nothing is changed; your dashboard and your e-mail carry everything", dedupe_key=f"wa_currency|{cur}")
+    set_setting("WA_CURRENCY_SEEN", f"{cur} {iso()}"); return cur
 
 def ensure_subscribed():
     """v10.2 (#11): Meta only delivers inbound messages after the app is subscribed to the WhatsApp Business Account (POST subscribed_apps)."""

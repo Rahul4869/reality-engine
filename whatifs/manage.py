@@ -541,6 +541,11 @@ def tick():
                 from whatifs import premise as PR_; set_setting("PREMISE_REFILL_OWED", "")      # cleared first: a refill is tried once, never at every tick
                 PR_.refill_bench(force=owed == "FORCE" and not PR_.bench_rows())      # setup's forced fill only while the bench is still empty
         except Exception as x: log(f"owed bench refill skipped: {scrub(x)}", "WARN")
+        try:                                                    # the week's look at the niche a pause held (trend_scout): its own job, once - the cell is cleared there, and tried again at the next tick only when GitHub refused
+            if str(S("TRENDS_OWED") or "").strip().upper() == "TRUE":
+                from whatifs import builds as BLD
+                if BLD.dispatch("trends.yml", {}): set_setting("TRENDS_OWED", "")
+        except Exception as x: log(f"owed look at the niche skipped: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (S-2): the seed's one-time judging, paid only outside a pause - at the first tick after his Resume / Start,
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
@@ -875,6 +880,12 @@ def trend_scout():
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
     try: DR.run("weekly")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
+    from whatifs.models import learn_paused                      # his pause (22 Dec 2026: Rs 30.74 were paid here on 21 December, paused): the free looks above ran, nothing below is paid
+    owed = str(S("TRENDS_OWED") or "").strip().upper() == "TRUE"
+    if learn_paused("the week's look at the niche"):
+        if not owed: set_setting("TRENDS_OWED", "TRUE")          # the first tick after his Resume starts this job once: the writers read its week for 13 days at most
+        flush_log(); return {}
+    if owed: set_setting("TRENDS_OWED", "")
     finds = []                                                    # FOREVER 8 (C4): whose videos the searches found
     found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
     if not FAKE:
@@ -1054,6 +1065,8 @@ def learn():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: waprice_upgrade(st)                                     # WhatsApp's two prices at Meta's true rate (1.0 -> 0.14), once
+    except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
@@ -1186,6 +1199,9 @@ def learn():
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # 22 Dec 2026: is his WhatsApp account in rupees? One free read a day, in a pause too (Meta: from 1 January 2027 others may not be delivered)
+        from whatifs import wa as WA1; WA1.currency_watch()
+    except Exception as x: log(f"the WhatsApp account's currency was not looked at: {scrub(x)}", "WARN")
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
     except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")
@@ -1526,6 +1542,26 @@ def usdinr_upgrade(st):
         elif v != float(USDINR_NEW): log(f"JOB 30 E4: the cell USD_INR holds {raw[:20]!r}, neither the old 99 nor the new {USDINR_NEW}: left as it is - a dollar is counted at that figure until it is changed", "WARN")
     set_setting("USDINR_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"JOB 30 E4: a dollar is counted at Rs {USDINR_NEW} from now on (was 99): what his card really pays, India's GST included")
+    return done
+
+WAPRICE_CELLS = ("PRICE_WA_UTILITY_INR", "PRICE_WA_SERVICE_INR")
+WAPRICE_OLD, WAPRICE_NEW = 1.0, "0.14"      # the made-up rupee of the first build; core.DEFAULTS: Meta's Rs 0.115 with India's 18% GST
+
+def waprice_upgrade(st):
+    """22 Dec 2026, ONE time (as usdinr_upgrade moves a cell): his live WhatsApp prices move from the made-up 1.0 to Meta's true rate, only where a cell still holds 1
+    as a number. Any other figure (one he typed) is left as it is and named in ONE WARN line. Stamped; never runs twice. A cell that is not there, or already at
+    0.14, is passed without a word."""
+    if str(S("WAPRICE_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done, his = [], []
+    for k in WAPRICE_CELLS:
+        if k not in have: continue
+        try: v = float(have[k])
+        except ValueError: v = None
+        if v == WAPRICE_OLD: set_setting(k, WAPRICE_NEW); done.append(k)
+        elif v != float(WAPRICE_NEW): his.append(f"{k} {have[k][:20]!r}")
+    set_setting("WAPRICE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if his: log(f"WhatsApp's price: {', '.join(his)} is neither the old 1.0 nor Meta's {WAPRICE_NEW}: left as it is, his messages are counted at that figure", "WARN")
+    if done: log(f"WhatsApp's price: a message is counted at Rs {WAPRICE_NEW} from now on (was 1.0): Meta's rate for India with GST ({', '.join(done)})")
     return done
 
 STILLSCAP_OLD = 100.0         # JOB 45's STILLS_PROOF_MOST_INR (their films read at LOW)
@@ -2115,6 +2151,10 @@ def _top_up(st):
         have = {r["name"] for r in st.rows("Strategies")}; new = [r for r in strategy_rows() if r["name"] not in have]
         if have and new: st.append("Strategies", new); log(f"{len(new)} new strategy option(s) added to the Strategies tab")
     except Exception as x: log(f"strategy top-up skipped: {scrub(x)}", "WARN")
+    try:                                                         # 22 Dec 2026: the owner's own lock on paid Shorts needs its row, or he has no cell to set; what stands there is never touched
+        keys = {r.get("key") for r in st.rows("Settings")}
+        if keys and "SCENE_FELT_OK" not in keys: st.append("Settings", [{"key": "SCENE_FELT_OK", "value": DEFAULTS["SCENE_FELT_OK"][0], "note": DEFAULTS["SCENE_FELT_OK"][1]}])
+    except Exception as x: log(f"the row SCENE_FELT_OK was not added: {scrub(x)}", "WARN")
     PB.ensure_seed(st)
 
 _YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -2341,6 +2381,8 @@ def _evolve():
     try:
         for new_name, old_name in GR.rollbacks(): log(f"strategy rollback: {new_name} -> {old_name}")
     except Exception as x: log(f"strategy rollback check skipped: {scrub(x)}", "WARN")
+    from whatifs.models import learn_paused
+    if learn_paused("the replacing of weak strategies"): return               # a cut and its replacement are one step: no strategy leaves with nothing in its place
     st = store(); rows = st.rows("Strategies")
     rules = [r["item"] for r in st.rows("Trend_Brief") if r["kind"] == "rule"][-8:]
     for dim in {r["dimension"] for r in rows}:
@@ -2491,6 +2533,8 @@ def money_check():
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
+    from whatifs.models import learn_paused
+    if learn_paused("the monthly brief"): flush_log(); return
     rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
@@ -2569,6 +2613,8 @@ def setup():
     except Exception as x: log(f"clip price move skipped: {scrub(x)}", "WARN")
     try: ladderprice_upgrade(st)                                 # JOB 30 E5: the living HeyGen rung of his ladder at fal's true price (0.10 -> 0.175), once
     except Exception as x: log(f"the ladder price's move skipped: {scrub(x)}", "WARN")
+    try: waprice_upgrade(st)                                     # WhatsApp's two prices at Meta's true rate (1.0 -> 0.14), once
+    except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once

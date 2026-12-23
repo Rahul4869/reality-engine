@@ -74,6 +74,7 @@ def note_stop(out, now=None):
 def _doors(now, start):
     """The doors that are shut NOW, the first one first, each as (why, what he can do)."""
     from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, makers as MK, steward as STW
+    if DOOR.felt_lock(): yield "no Short is started until a joined ten-second scene has made you feel it", "Once a scene did, open your Sheet, tab Settings, and set the cell SCENE_FELT_OK to TRUE."      # the join with group 2 (his item 1081)
     if LA.lock_state() == "on": yield "YouTube keeps every video of ours private (its upload lock is on)", "Open YouTube Studio on your phone and read the messages from YouTube there. The lock is checked again by itself."
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()

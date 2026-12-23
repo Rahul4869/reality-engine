@@ -155,6 +155,7 @@ def fresh_store(tmp_path):
     core.set_setting("BENCH_EMPTY_REFILL_ON", "FALSE")      # FOREVER 5: the older tests end at "no topic" as written; its own tests: tests/test_forever_topics.py
     core.set_setting("JUDGE_FROM", "2020-01-01T00:00:00Z")      # G3_NEXT 1b (22 Dec 2026): the older tests' Sheet has had his Resume before every film in it; until it every film of ours is an old one (tests/test_tiny_numbers.py)
     core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
+    core.set_setting("SCENE_FELT_OK", "TRUE")      # his lock (item 1081): no Short before he felt a scene; every test that makes one says he did - the lock's own tests: tests/test_rehearse_22dec.py
     core.set_setting("SHORT_HOOK_WORDS_AIM", "12")      # UPDATE2 E2: the older tests' briefs keep the hook of 12 words they were written to; the aim of 8 has its own tests (tests/test_update2_e2.py)
     yield
     core._settings_cache = None

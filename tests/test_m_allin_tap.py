@@ -193,3 +193,11 @@ def test_a_session_cannot_write_these_cells():
                 a = n.args[0]
                 if isinstance(a, ast.Constant) and a.value in ("BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR"): found.append(os.path.basename(f))
     assert set(found) <= {"allin.py"}, found
+
+
+def test_the_public_log_says_only_that_it_was_set(his, capsys):
+    """Log audit of 23 Dec 2026 (run 51084890567, line 253): his budget and credit cells stood in a public log with their figures. Public: the cells' names. His Sheet: every figure."""
+    row = _card(); capsys.readouterr(); _tap(row); out = capsys.readouterr().out; core.flush_log()
+    line = [l for l in out.splitlines() if "budget tap" in l]; assert len(line) == 1 and "BUDGET_CEILING_INR" in line[0] and "MONTH_CAP_OVERRIDES" in line[0], out
+    figures = set(SIX.values()) | {"15203", "20,000", "6375"}; assert not [f for f in figures if len(f) > 2 and f in out], out
+    kept = " ".join(str(r.get("message")) for r in core.store().rows("Run_Log")); assert all(f in kept for f in SIX.values()) and "15203" in kept

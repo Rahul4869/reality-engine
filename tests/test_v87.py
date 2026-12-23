@@ -2,7 +2,7 @@
 watch-time-per-impression packaging score, CTR unit check, relative retention, dip finder, and the maintenance reserve INSIDE the cap. No keys, no network."""
 import json, os, datetime as dt, random
 import numpy as np
-import pytest
+import pytest, time_machine
 from whatifs import core, growth as GR, governor as G, playbook as PB, sound as SD, render as RN, room as ROOM, manage as MG, episode as EP, prompts as P
 from whatifs.sampler import draw as DRAW
 
@@ -20,14 +20,18 @@ def test_reserve_is_inside_the_cap(setting):
     ok, why = G.can_start_episode(); assert not ok and "maintenance" in why
     _spend(95); assert G.monthly_cap_reached(maintenance=True)
 
-def test_a_full_nine_video_month_fits_under_the_production_line(setting):
+@pytest.mark.parametrize("day, low, high", [("2026-12-16", 445, 465), ("2027-01-16", 475, 495)])      # THE CALENDAR (22 Dec 2026): Google's Flash costs twice as much from 1 January 2027 (manage.N3_PRICES, "then"): measured 458.21 before that day and 487.50 after it, the band's width kept
+def test_a_full_nine_video_month_fits_under_the_production_line(setting, day, low, high):
+    with time_machine.travel(core.parse_iso(day + "T12:00:00Z"), tick=False): _a_full_month_fits(setting, low, high)
+
+def _a_full_month_fits(setting, low, high):
     setting("KLING_CLIPS", "3"); setting("KLING_MIN_CLIPS", "3")      # v10.2: this golden describes the 3-clip plan; option C's 4 scenes are tested in test_v102
     setting("PRICE_KLING_USD", "0.25")      # v10.1: this cost golden keeps the Kling 2.1 price; the new $0.35 is tested in test_v101
     d = {"stills": 52, "living": 8, "kling": 3, "episode_id": "EPC"}
     with_palace = EP.est_cost_inr(d); assert G.palace_prompt_inr() == 15              # v12 B6a: the Palace in the creative prompts is in every estimate (Rs 15 a long video)
     setting("ORG_PROMPT_INJECT", "FALSE")      # v12 B6a: this golden describes the NINE-video month of the v8.11 cost profile; the Palace allowance and the owner's 4-a-month plan are tested in test_v12_creative
     per = EP.est_cost_inr(d); assert round(with_palace - per, 2) == 15
-    assert 445 < per < 465 and core.S("LLM_EST_INR", float) == 170      # MOVED BY JOB 34 END (E4: a dollar is Rs 117): measured 458.21; the band was 405..425 at Rs 99, its width kept. v9: AI_SAVER_ON by default (v8.11: 200; Opus script, thinking 40). v12 V2d: the one cost model - no table read under room v2 (-55), 3 start pictures counted (+19.9), stills at the price really paid (+7.2), the voice by the second (-5.2), the writing without the cut-downs' call (-6), the line-up (+0.5)
+    assert low < per < high and core.S("LLM_EST_INR", float) == 170      # MOVED BY JOB 34 END (E4: a dollar is Rs 117): measured 458.21; the band was 405..425 at Rs 99, its width kept. v9: AI_SAVER_ON by default (v8.11: 200; Opus script, thinking 40). v12 V2d: the one cost model - no table read under room v2 (-55), 3 start pictures counted (+19.9), stills at the price really paid (+7.2), the voice by the second (-5.2), the writing without the cut-downs' call (-6), the line-up (+0.5)
     assert 8 * per <= core.S("BUDGET_CEILING_INR", float)                 # v8.11: 8 videos fit the cap on padded estimates; 9 do not (see the v8.11 report:
     plan = G.plan_for_episode(per, 9)                                      # AI-side savings, never visual cuts) - and the planner keeps every picture and clip
     assert plan["tier"] == "full" and plan["kling"] == 3

@@ -157,6 +157,15 @@ def test_the_reason_is_the_door_that_is_shut_in_plain_words(live, setting, monke
     assert len(why) <= 300 and len(do) <= 300
 
 
+def test_his_own_lock_is_the_reason_and_he_is_told_the_cell(live, setting):
+    """The join with group 2 (23 Dec 2026, his item 1081): no Short starts before a joined scene made him feel it. The card must say so, never "no single cause"."""
+    now = T0 + 5 * D; setting("SCENE_FELT_OK", "FALSE")
+    with _at(now): why, do = SIL.reason(now, T0)
+    assert "ten-second scene" in why and "SCENE_FELT_OK" in do and "TRUE" in do and "_" not in why, (why, do)
+    setting("SCENE_FELT_OK", "TRUE")
+    with _at(now): assert "ten-second" not in SIL.reason(now, T0)[0]
+
+
 def test_the_makers_job_leaves_its_last_stop_and_the_card_says_it(live, setting, monkeypatch):
     """What stopped the job that makes the Shorts is known only inside that job: it leaves it in one cell, the card reads it."""
     now = T0 + 5 * D

@@ -4,7 +4,8 @@ on:
     # desk I1 (22 Dec 2026): + the Shorts' job, the early writers' room and his Fix (each uploads error-<run id>), and Keep Alive (red twice in a row, GitHub would switch
     # every schedule off after 60 quiet days: he is told). Not here: Repair Bot and Claude build (a loop; each tells him itself), Checks and Calibrate (red is a verdict),
     # the taps' jobs (their input is kept and done again by Pipeline's owner_inbox, heard there), and what a person starts by hand and watches.
-    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive, Monthly Check]
+    # Look Ahead (THE CALENDAR, 22 Dec 2026): the monthly look at a day to come; a red one is told, never repaired by itself (tools/repair.py _ahead).
+    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive, Look Ahead, Monthly Check]
     types: [completed]
 permissions:
   contents: write
@@ -59,7 +60,7 @@ jobs:
           # A real Sheets quota error is still skipped: "Sheets busy after retries" (the store after its retries), "Sheets 429", Google's "Quota exceeded".
           if grep -vF 'sheet calls: {' last_error.txt | grep -qiE "Sheets busy after retries|credit is empty|images failed|quota|(sign-in failed \(|sheets |fal submit |claude |gemini |youtube (start|chunk) |reschedule failed |http |status[ :=]+)(401|403|429|500|502|503|504|529)\b|overloaded|rate limit|Google sign-in failed|timed out|policy risk|not public yet|uploadLimitExceeded|forbidden|monthly budget|budget cap|scout failed|all models failed|fact check|character voice|No space left|pre-flight|slot .* already has"; then echo "skip=1" >> $GITHUB_OUTPUT; fi
       - name: Repair with Claude
-        if: steps.k.outputs.skip != '1'
+        if: steps.k.outputs.skip != '1' || github.event.workflow_run.name == 'Look Ahead'
         run: python tools/repair.py
       - name: He is told once when the repair job itself stopped (desk I1 - it is never repaired by itself)
         if: failure()

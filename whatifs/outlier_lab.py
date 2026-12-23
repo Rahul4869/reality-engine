@@ -51,9 +51,10 @@ def run():
     seen = {r.get("video_id") for r in store().rows("Outlier_Lab")}
     try: cands = [c for c in (_small() if small else _search()) if c["id"] not in seen and SW.id_mark(c["id"]) not in seen][:S("OUTLIER_LAB_DAILY", int)]
     except Exception as e: log(f"Outlier Lab search failed: {scrub(e)[:100]}", "WARN"); return []
-    from whatifs.models import ask_video
+    from whatifs.models import ask_video, learn_paused
     from whatifs import craft as CR
     done = []
+    if cands and learn_paused("the Outlier Lab"): return done                 # not filed as seen: they are watched after his Resume
     for c in cands:
         ok, why = G.extras_allowed(watch_inr(), "outlier")                    # UPDATE 1 U4: growth allowance, then production first - never money a video needs
         if not ok: log(f"Outlier Lab paused: {why}"); break

@@ -31,7 +31,7 @@ def _new_sheet(tmp_path, name):
     core._store = core.LocalStore(str(tmp_path / name)); core._store.ensure_tabs(); core._settings_cache = None
     with core._clock: core._cost_buf.clear(); core._session.clear()
     core._base["v"] = None; M.CACHE.__init__(); F.FAKE_ANTHROPIC.reset(); M._models = None; FM.use("")
-    for k, v in (("CREATIVE_REVIEW_FIRST_N", "0"), ("V11_FLIPS_DONE", "test"), ("FORMAT_FORCE", "F2"), ("DEEP_TRIAL_ON", "FALSE")): core.set_setting(k, v)
+    for k, v in (("CREATIVE_REVIEW_FIRST_N", "0"), ("V11_FLIPS_DONE", "test"), ("FORMAT_FORCE", "F2"), ("DEEP_TRIAL_ON", "FALSE"), ("GEMINI_FUNDED_USD", "1000")): core.set_setting(k, v)      # G2 (22 Dec 2026): this Sheet has told Google's balance, as tests/conftest.py
     from tests.conftest import OLD_DRAWN, OLD_LIVING, OLD_LOOK
     for k, v in list(OLD_DRAWN.items()) + list(OLD_LIVING.items()) + list(OLD_LOOK.items()): core.set_setting(k, v)              # v12 DRAWN: a new Sheet starts from the shipped defaults - the number cards as they were here
     MG.setup(); core.set_setting("VOICE", "C"); core.set_setting("LADDER_ON", "TRUE")

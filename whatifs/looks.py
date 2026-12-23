@@ -359,7 +359,8 @@ def buyer(shot, sheet_path):
         asked, lost = _fit(shot, more, first, again)
         if lost:
             from whatifs.core import log
-            log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode)
+            log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode,
+                public=f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut ({len(lost)} part(s) lost)")
         return MK.buy("figure" if fig else "plain", kind, asked, episode, path, sheet=sheet_path if fig else None, seed=seed)[0], None
     still.takes_first = True      # CUTS (22 Dec 2026): a picture made again is told what to draw instead before anything else of its shot (shorts2._mend_words)
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again

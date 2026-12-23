@@ -1141,3 +1141,148 @@ How to read a row
 | caretaker tips, craftbook._aired() | changed | caretaker.py:252 | caretaker.py:241 advisor itself, weekly; craftbook.py:199 replay | on (CARD_CALIB_ON TRUE) | through judged and counts; no test of their own names the change | own |
 | _topic() first proof (H5) | changed | reproof.py:191 | reproof.py:188 tick | PROOF_SELF_ON | test_topicgate_advice_22dec::test_its_very_first_proof_starts_by_itself | own |
 | _th(), nth winner (H11) | new | ladder.py:422 | ladder.py:455 order_followup | on | test_tiny_numbers_2::test_a_second_winner_of_the_month_adds_its_figure | own |
+
+## newer orders 3: group 2 finished (desk/g2join-23dec) (131 rows)
+
+| function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
+|---|---|---|---|---|---|---|
+| .github/actions/clock/action.yml (53 lines) | file | .github/actions/clock/action.yml:1 | GitHub runs it | as its own switches | test_look_ahead::test_the_look_holds_no_key_and_asks_what_checks_ask | same |
+| .github/workflows/lookahead.yml (90 lines) | file | .github/workflows/lookahead.yml:1 | GitHub runs it | as its own switches | test_look_ahead::test_the_bot_hears_the_look_and_no_word_in_a_tests_name_silences_it | 2 lines read by hand |
+| .github/workflows/repair.yml (3 lines) | file | .github/workflows/repair.yml:7 | GitHub runs it | as its own switches | test_look_ahead::test_the_bot_hears_the_look_and_no_word_in_a_tests_name_silences_it | 1 lines read by hand |
+| own_sheet() | changed | tools/demo.py:24 | tools/demo.py:44 run | reads LADDER_ON TRUE | test_third_demo::test_the_demos_own_sheet_never_draws_a_whole_story_short | same |
+| KEY_SETTINGS | changed | tools/gen_docs.py:11 | tools/gen_docs.py:344 _render | data | through _render: test_asks_22dec::test_the_page_draws_each_optional_tap_on_its_videos_row | same |
+| seed_sheet() | changed | tools/livesim.py:461 | tools/livesim.py:489 begin | on | through the life itself: test_livesim::test_the_life_runs_to_its_last_day_and_makes_shorts | same |
+| resume() | changed | tools/livesim.py:479 | tools/livesim.py:489 begin | on | through the life itself: test_livesim::test_the_life_runs_to_its_last_day_and_makes_shorts | same |
+| install() | changed | tools/livesim_ready.py:18 | tools/livesim_film.py:105 install | on | test_livesim::test_every_stand_in_takes_what_its_real_function_takes | same |
+| run() | changed | tools/rehearsal.py:198 | tools/sweep.py:509 one (+1) | reads ATMOSPHERE_ON TRUE, DUTIES_ON TRUE | test_v12_owner::test_the_ladder_skip_lets_the_morning_message_pass | both sides |
+| _ahead() | new | tools/repair.py:141 | tools/repair.py:156 main | on | test_pr11_growth::test_t0b_switch_off_the_months_plan_is_byte_for_byte_the_old_one | same |
+| main() | changed | tools/repair.py:151 | tools/repair.py:257 <module> | on | test_pr10_machine_time::test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs | both sides |
+| TEST_SETTINGS | changed | tools/sweep.py:8 | tools/sweep.py:446 one | data | test_mend_11dec::test_k9_a_short_is_made_told_and_its_memo_waits_with_the_three_cells_as_shipped | same |
+| _answer() | changed | allin.py:221 | allin.py:306 register | on | test_v12_owner::test_the_ladder_skip_lets_the_morning_message_pass | same |
+| follow() | changed | allin.py:275 | allin.py:214 card | on | test_s1f_visibility::test_after_the_tap_the_cells_follow_a_flip_by_themselves_never_a_typed_figure | same |
+| research_round() | changed | cli.py:20 | tools/rehearsal.py:535 run (+2) | on | test_v12_v5_6::test_the_purge_runs_and_is_judged_with_the_observatory_switched_off | same |
+| main() | changed | cli.py:153 | cli.py:399 <module> | on | test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | both sides |
+| cell SCENE_FELT_OK | new | core.py:492 | publicdoor.py:398 felt_lock (+7) | default "FALSE" | test_rehearse_22dec::test_no_trial_is_bought_before_he_felt_the_ten_second_scene | same |
+| cell TRENDS_OWED | new | core.py:1381 | manage.py:547 tick (+1) | default "" | test_paused_learn_22dec::test_the_trend_scout_a_pause_held_is_started_once_by_the_first_tick_after_his_resume | same |
+| cell PRICE_WA_UTILITY_INR | changed | core.py:1850 | toolwatch.py:314 _wa_price (+3) | default "0.14" | test_v12_owner::test_whatsapp_is_counted_and_capped | same |
+| cell PRICE_WA_SERVICE_INR | changed | core.py:1851 | toolwatch.py:314 _wa_price (+3) | default "0.14" | test_v12_owner::test_whatsapp_is_counted_and_capped | same |
+| cell WAPRICE_FLIPS_DONE | new | core.py:1852 | manage.py:1562 waprice_upgrade | default "" | test_wa_price::test_a_cell_that_holds_one_moves_once | same |
+| cell WA_CURRENCY_SEEN | new | core.py:1853 | settle.py:109 currency_settled (+1) | default "" | test_wa_price::test_dollars_are_one_card_by_mail_and_dashboard_and_never_said_twice | same |
+| cell WA_MONTHLY_CAP_INR | changed | core.py:1855 | costguard.py:67 owner_messages (+3) | default "100" | test_v12_owner::test_whatsapp_is_counted_and_capped | same |
+| owner_messages() | changed | costguard.py:59 | dash.py:694 _owner_money (+2) | on | test_v12_owner::test_a_question_is_marked_answered_only_by_the_road_that_answered_it | same |
+| _felt_line() | new | dash.py:231 | dash.py:1276 _videos | on | through _videos: test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
+| _videos() | changed | dash.py:1250 | dash.py:633 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
+| probe_search_tool() | changed | drift.py:1768 | drift.py:163 run (called by its name from PROBES, drift.py:71) | on | test_paused_learn_22dec::test_the_weekly_look_at_the_search_tool_waits_for_his_resume_and_is_never_called_blind | same |
+| rollover_month() | changed | governor.py:112 | manage.py:612 tick | reads BREAKOUT_FUND_ON TRUE, TREASURY_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| mine_comments() | changed | insights.py:125 | manage.py:1173 learn | reads COMMENT_MINING_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| ai_drafts() | changed | insights.py:164 | manage.py:1173 learn | reads COMMENT_AI_DRAFTS_ON FALSE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| order_followup() | changed | ladder.py:424 | breakout.py:194 hits (+2) | on | test_hit_22dec::test_seven_in_all_also_over_the_turn_of_the_month | both sides |
+| LOOK_GIVES | new | looks.py:179 | looks.py:186 _fit | data | test_s1d_look::test_the_look_cell_picks_the_style_text | same |
+| _fit() | changed | looks.py:181 | looks.py:359 buyer (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| buyer() | changed | looks.py:349 | shorts2.py:2126 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| trend_scout() | changed | manage.py:874 | tools/rehearsal.py:698 run (+1) | reads SMALL_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| WAPRICE_CELLS | new | manage.py:1547 | manage.py:1556 waprice_upgrade | data | through waprice_upgrade: test_wa_price::test_a_cell_that_holds_one_moves_once | same |
+| (WAPRICE_OLD, WAPRICE_NEW) | new | manage.py:1548 | manage.py:1560 waprice_upgrade | data | through waprice_upgrade: test_wa_price::test_a_cell_that_holds_one_moves_once | same |
+| waprice_upgrade() | new | manage.py:1550 | manage.py:1068 learn (+1) | on; its caller reads META_ON TRUE | test_wa_price::test_a_cell_that_holds_one_moves_once | same |
+| _top_up() | changed | manage.py:2147 | manage.py:1035 learn | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| _evolve() | changed | manage.py:2378 | manage.py:1295 learn | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| monthly_brief() | changed | manage.py:2533 | tools/rehearsal.py:820 run (+1) | reads MONTHLY_BRIEF_ON FALSE | test_v12_owner::test_a_second_brief_on_one_day_is_its_own_row | both sides |
+| setup() | changed | manage.py:2557 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
+| _post() | changed | models.py:548 | models.py:577 _claude (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _gemini() | changed | models.py:732 | drift.py:641 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
+| _LEARN_SAID | new | models.py:867 | models.py:877 learn_paused | data | test_paused_learn_22dec (_learn) | same |
+| PAUSE_JOBS | new | models.py:868 | models.py:874 learn_paused | data | through learn_paused: test_paused_learn_22dec::test_no_job_that_starts_by_its_own_clock_pays_in_a_pause | same |
+| learn_paused() | new | models.py:870 | cli.py:219 main (+17) | on; its caller reads MONTHLY_BRIEF_ON FALSE | through main: test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | same |
+| _learn_door() | new | models.py:880 | models.py:733 _gemini (+4) | on | through _gemini: test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | same |
+| ask() | changed | models.py:973 | tools/rehearsal.py:526 run (+87) | on; its caller reads TECHNIQUE_INTAKE_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| ask_batch() | changed | models.py:1053 | insights.py:180 ai_drafts (+3) | reads BATCH_ON TRUE | test_v94a::test_batch_failure_falls_back_once_without_recursion | same |
+| ask_vision() | changed | models.py:1152 | bakeoff.py:79 judge_pair (+6) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| ask_video() | changed | models.py:1169 | outlier_lab.py:62 run (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| ask_sheet() | changed | models.py:1194 | observatory.py:106 watch | on | test_teacher_watch_22dec::test_a_sheet_watch_asks_for_low_thinking_and_has_room_for_its_answer | both sides |
+| ask_watch() | changed | models.py:1244 | org/floor.py:353 session (+2) | on; its caller reads DRAWN_JUDGE_ON TRUE | test_v12_f305::test_the_turned_look_is_of_the_judges_own_chain | same |
+| WAITS | changed | notify.py:70 | tools/gen_docs.py:258 _cards (+2) | data | test_face2::test_f8_a_card_with_no_button_closes_after_336_hours | same |
+| NAMES: contract_hold | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: floor_hold | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: look_hold | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: special_review | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: hd_blocked | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_hdgate::test_an_empty_read_makes_nothing_public | same |
+| NAMES: door_private | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_m9_public_door::test_a_film_that_could_not_be_taken_private_is_asked_every_tick_and_told_once | same |
+| NAMES: judge_void | changed | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: scene_wait | new | notify.py:85 | tools/gen_docs.py:257 _cards (+1) | data | test_asks_22dec::test_the_reasons_are_the_briefs | same |
+| NAMES: wa_currency | new | notify.py:102 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| refresh_lunar_dates() | changed | occasions.py:61 | manage.py:1222 learn | on | through learn: test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| run() | changed | org/audit.py:115 | org/audit.py:185 work | reads AUDITOR_ON FALSE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| _flash_step() | new | org/duties.py:105 | org/duties.py:128 BY_CODE | on | through BY_CODE: test_duties_by_code_23dec::test_the_code_knows_only_duties_that_are_on_the_list | same |
+| _weekly_minutes() | new | org/duties.py:116 | org/duties.py:129 BY_CODE | on | through BY_CODE: test_duties_by_code_23dec::test_the_code_knows_only_duties_that_are_on_the_list | same |
+| WEEKLY_MOST_MIN | new | org/duties.py:126 | org/duties.py:123 _weekly_minutes | data | test_duties_by_code_23dec::test_the_length_of_the_first_weekly_run_is_read_by_the_code | same |
+| BY_CODE | new | org/duties.py:127 | org/duties.py:140 sweep | data | test_duties_by_code_23dec::test_the_code_knows_only_duties_that_are_on_the_list | same |
+| sweep() | changed | org/duties.py:131 | manage.py:518 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| _google_claimed() | changed | org/finance.py:322 | org/finance.py:469 register | on | through register: test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| optimize() | changed | org/learning.py:1410 | org/learning.py:115 daily | reads OPTIMIZER_ON TRUE | test_paused_learn_22dec::test_the_steps_that_stamp_their_day_or_month_do_not_stamp_it_while_paused | same |
+| premortem() | changed | org/risk.py:534 | manage.py:1209 learn | reads PREMORTEM_ON FALSE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| daily() | changed | org/rnd.py:528 | cli.py:28 research_round | reads RESEARCH_ON TRUE | test_v12_v5_6::test_the_purge_runs_and_is_judged_with_the_observatory_switched_off | same |
+| OWNER_ONLY | changed | org/strategy.py:12 | org/council.py:458 _strategy_says (+2) | data | test_m_allin_tap::test_a_session_cannot_write_these_cells | same |
+| run() | changed | outlier_lab.py:44 | org/rnd.py:539 daily | reads OBS_LAB_ENDS_ON TRUE, OUTLIER_LAB_ON TRUE | test_v12_v5_6::test_the_labs_daily_call_has_ended_and_the_switch_brings_it_back | same |
+| TABLE: wa_currency | new | plain.py:75 | plain.py:137 words | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| TABLE | changed | plain.py:14 | plain.py:137 words | data | test_beat_22dec::test_the_table_holds_the_rulings_numbers_and_says_which_rows_mend | both sides |
+| regenerate_bank() | changed | premise.py:42 | manage.py:1302 learn (+1) | on; its caller reads PREMISE_BANK_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| FELT_KEY | new | publicdoor.py:348 | publicdoor.py:464 may_start | data | through may_start: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| FELT_LINE | new | publicdoor.py:349 | dash.py:234 _felt_line (+1) | data | test_rehearse_22dec (his line once, and on the Videos card) | same |
+| felt_lock() | new | publicdoor.py:396 | tools/rehearsal.py:213 run (+8) | on | through run: test_v12_owner::test_the_ladder_skip_lets_the_morning_message_pass | same |
+| skipped() | changed | publicdoor.py:441 | shorts2.py:2683 run | on; its caller reads SHORT_GRADE_ON FALSE | test_judgetops_22dec::test_with_fewer_than_five_left_no_short_is_started_and_he_gets_one_card | same |
+| may_start() | changed | publicdoor.py:447 | tools/livesim_checks.py:19 probe (+8) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| _FACES | new | render.py:79 | render.py:85 face | data | through face: test_rft1_22dec::test_form_ds_writer_is_told_what_his_body_does_and_what_his_face_shows | same |
+| face() | new | render.py:81 | shorts2.py:1492 _face (+1) | on; its caller reads LIFE_LAYER_ON FALSE | test_rft1_22dec::test_form_ds_writer_is_told_what_his_body_does_and_what_his_face_shows | same |
+| _parallax_v87() | changed | render.py:91 | render.py:264 parallax_segment | on; its caller reads LIFE_LAYER_ON FALSE | through parallax_segment: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| parallax_segment() | changed | render.py:254 | episode.py:504 Job.rerender_times (+2) | reads LIFE_LAYER_ON FALSE, PARTICLES_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| currency_settled() | new | settle.py:107 | settle.py:114 TESTS | on | through TESTS: test_desk_q1_quiet::test_a_settle_test_that_cannot_look_never_holds_an_alarm_back | same |
+| TESTS: wa_currency | new | settle.py:114 | settle.py:133 run (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| TESTS: org_watchdog | changed | settle.py:114 | settle.py:133 run (+1) | data | test_desk_q1_quiet::test_the_twelve_alarms_of_21_december_are_not_sent | same |
+| TESTS | changed | settle.py:111 | settle.py:133 run (+1) | data | test_desk_q1_quiet::test_a_settle_test_that_cannot_look_never_holds_an_alarm_back | same |
+| VIEW_ZOOM | new | shortab.py:370 | shortab.py:396 views | data | test_cuts_22dec::test_a_plan_counts_only_the_cuts_its_file_will_show | same |
+| VIEW_SEEN | new | shortab.py:371 | shortab.py:411 cut_seen | data | through cut_seen: test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
+| views() | changed | shortab.py:373 | beat.py:109 _first_cut (+3) | on; its caller reads SHORT_MOTION_ON TRUE | test_beat_22dec::test_paced_keeps_the_plan_nearest_1_6_not_the_first_in_pace | same |
+| as_still() | new | shortab.py:400 | shorts2.py:2255 _trial_clips (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
+| cut_seen() | new | shortab.py:408 | shortab.py:443 pace_report | on | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
+| pace_report() | changed | shortab.py:433 | beat.py:38 numbers (+3) | on | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
+| SLATE_TRIES | changed | shorts2.py:619 | shorts2.py:756 _slate_topic | data | test_slate_back_22dec::test_in_no_order_of_ends_is_one_row_started_more_than_five_times | same |
+| REFUSED_CHARS | changed | shorts2.py:621 | shorts2.py:730 _refusal | data | test_slate_back_22dec::test_the_newest_verdict_counts_and_the_reason_is_short_plain_and_never_empty | same |
+| _slate_alarm() | changed | shorts2.py:653 | shorts2.py:752 _slate_topic (+1) | on | test_slate_back_22dec::test_in_no_order_of_ends_is_one_row_started_more_than_five_times | same |
+| NO_FILE_GATE | new | shorts2.py:701 | shorts2.py:706 _file_no | data | test_slate_back_22dec (a film lost for want of a verdict is no no) | same |
+| _file_no() | new | shorts2.py:702 | shorts2.py:726 _refusal (+1) | on | through _refusal: test_slate_back_22dec::test_the_words_the_make_stops_with_are_the_words_the_row_is_read_by | same |
+| _row_no() | new | shorts2.py:708 | shorts2.py:719 _refused_films (+1) | on | through _refused_films: test_safechange_again::test_a_refused_launch_topic_comes_back_by_its_own_road_and_only_the_model_is_the_old_one | same |
+| STILLS_NO | new | shorts2.py:710 | shorts2.py:714 _stills_no (+1) | data | through _stills_no: test_slate_back_22dec::test_the_words_the_make_stops_with_are_the_words_the_row_is_read_by | same |
+| _stills_no() | new | shorts2.py:711 | shorts2.py:724 _refusal (+1) | on | test_slate_back_22dec::test_the_words_the_make_stops_with_are_the_words_the_row_is_read_by | same |
+| _refused_films() | changed | shorts2.py:716 | contract.py:232 _pictures_alike (+2) | on; its caller reads SHORT_GRADE_ON FALSE | test_safechange_again::test_a_refused_launch_topic_comes_back_by_its_own_road_and_only_the_model_is_the_old_one | same |
+| _refusal() | changed | shorts2.py:721 | shorts2.py:764 _slate_topic | on | test_slate_back_22dec::test_the_words_the_make_stops_with_are_the_words_the_row_is_read_by | same |
+| _slate_topic() | changed | shorts2.py:732 | shorts2.py:566 pick_topic (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | same |
+| (HEAD_AT, HEAD_TOP) | new | shorts2.py:1489 | shorts2.py:1499 _aim | data | through _aim: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _face() | new | shorts2.py:1490 | shorts2.py:1497 _aim (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _aim() | new | shorts2.py:1494 | shorts2.py:1537 _closer (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _sight_still() | changed | shorts2.py:1501 | tools/livesim_ready.py:43 install (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| CLOSER_STEPS | new | shorts2.py:1509 | shorts2.py:1527 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| CLOSER_MARGIN | new | shorts2.py:1510 | shorts2.py:1529 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _joint() | new | shorts2.py:1512 | shorts2.py:1528 _later_view | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _later_view() | new | shorts2.py:1522 | shorts2.py:2183 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _closer() | changed | shorts2.py:1532 | tools/livesim_ready.py:43 install (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _mend_words() | new | shorts2.py:1742 | shorts2.py:1788 _picture_mend (+1) | on; its caller reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_the_eyes_own_remakes_are_counted_in_the_same_two_tries | same |
+| _picture_mend() | changed | shorts2.py:1748 | shorts2.py:2142 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _stills_mend() | changed | shorts2.py:2042 | shorts2.py:2153 make | reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| make() | changed | shorts2.py:2099 | shorts2.py:3130 _file_mend (+2) | reads SHORT_GRADE_ON FALSE, SHORT_PICTURE_MEND_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| _trial_clips() | changed | shorts2.py:2243 | shorts2.py:2176 make | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
+| _open_retry() | changed | shorts2.py:2344 | shorts2.py:2800 run | reads SHORT_OPEN_RETRY_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| run() | changed | specials.py:347 | cli.py:349 main | reads SPECIALS_ON FALSE, SPECIALS_TOPICAL_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _answer() | changed | specials.py:581 | specials.py:645 register | on | test_partb_to::test_to6_dont_publish_posts_nothing_anywhere_and_the_month_makes_its_count_without_it | same |
+| _bill() | changed | wa.py:86 | wa.py:23 _post | on | test_v12_owner::test_a_question_is_marked_answered_only_by_the_road_that_answered_it | same |
+| currency_watch() | new | wa.py:610 | manage.py:1203 learn | on | test_wa_price::test_the_daily_job_reads_it_in_a_pause_too | same |
+
+## my own mends of the join: group 2 (4 rows)
+
+| function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
+|---|---|---|---|---|---|---|
+| _doors(): his own lock is the first reason | changed | silence.py:77 | silence.py:109 reason | SILENCE alarm on | test_forever_silence::test_his_own_lock_is_the_reason_and_he_is_told_the_cell | own |
+| main(): no Go back for Look Ahead | changed | repair.py:152 | repair.yml runs it | on | test_look_ahead::test_a_day_still_to_come_never_offers_to_take_a_change_out_again | own |
+| _wa_price(): with the tax, as the cells count | changed | toolwatch.py:312 | toolwatch.py:336 probe_rate | on | test_tools_watch::test_whatsapps_real_price_is_read_from_his_own_account | own |
+| lookahead.yml on the named machine and packages | changed | .github/workflows/lookahead.yml | GitHub runs it, the 3rd of each month | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | own |
