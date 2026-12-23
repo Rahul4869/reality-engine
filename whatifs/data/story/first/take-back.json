@@ -524,12 +524,12 @@
     {
      "who": "NARRATOR",
      "tone": "stiff",
-     "say": "Second try. Deep voice. She says thanks."
+     "say": "Take two. Deep voice. She says thanks."
     },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Ninth try. Flowers. A poem. A bow. She checks you for fever.",
+     "say": "Take nine. Flowers. A poem. A bow. She checks you for fever.",
      "shot": 2
     }
    ],
