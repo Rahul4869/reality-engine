@@ -435,6 +435,11 @@ def skipped(why):
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
 
 
+def felt_lock():
+    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
+    return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+
+
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
@@ -456,6 +461,16 @@ def may_start(kind, now=None, form=None):
         except Exception: pass
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    if kind == "short":
+        why_f = felt_lock()
+        if why_f:
+            log(f"short: not started - {why_f}", "WARN")
+            try:
+                if not any(r.get("dedupe_key") == FELT_KEY for r in store().rows("Owner_Actions")): NT.send("scene_wait", FELT_LINE, dedupe_key=FELT_KEY)
+            except Exception as x: log(f"the line that Shorts wait for a scene he feels was not sent: {scrub(x)[:120]}", "WARN")
+            return False, why_f
+        try: NT.close_key(FELT_KEY, "you felt a scene")
+        except Exception: pass
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
         try: NT.close_key(key, "the film judge is ready")

@@ -2780,7 +2780,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     from whatifs import publicdoor as DOOR
     ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
-    if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
+    if not ok_j: return {"ok": False, "skipped": "scene_not_felt" if why_j == DOOR.felt_lock() else DOOR.skipped(why_j), "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
     try: from whatifs import manage as MG; MG.voice_upgrade(store())              # LASTING VOICES: the voice cells move here too, for the same reason
@@ -2939,6 +2939,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 if not made: raise
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
+            made = _still_again(sc, v, pl, ep, wd, brk, fmt, made)
             gf = None
             # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
             # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
@@ -3058,10 +3059,30 @@ def _film_pace(path, script, fmt, ep):
             r = SEAT.light_of(path)
             out.append(("short_first", f"frame 1 is too dark for a phone in daylight: mean grey {r['luma']:g} (at least {FJ.GATES['frame0_light'][0]:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"))
         says = ["its ending could not be read for a fade" if k == "fade" and m.get(k) is None else FILM_PACE_SAYS[k].format(num(m.get(k))) + (f" ({rng(k)})" if k in FJ.GATES else "") for k in bad if k != "frame0_light"]
-        if FJ.still_miss(still): says.append(f"{still:.0f}% of it stands still (at most {S('FILM_STILL_MAX', float):g})")      # the one floor: cut again once (remake.cut), then held
         return out + ([("film_pace", "; ".join(says))] if says else [])
     except Exception as e:
         log(f"Short {ep}: its finished file could not be measured before its looks ({scrub(e)[:100]}) - they go on; the film judge measures it again", "WARN", ep); return []
+
+def _still_again(sc, v, pl, ep, wd, brk, fmt, made):
+    """List 2, rows 1 and 2 as the desk ruled them on 23 Dec 2026: a finished film of ours that stands still for more than FILM_STILL_MAX percent (0 = never) is cut again ONCE from what is paid
+    (Rs 0: before its looks, every clip on disk), and goes on whatever comes of it - no exam proves the line, so it holds nothing. It leaves the one remake of a real fault (_file_mend) untouched.
+    Returns the film that goes on: the new one, or the old one when no cut mends it, the clock is short or the new make broke. Never raises."""
+    import copy, shutil
+    from whatifs import filmjudge as FJ, remake as RMK
+    back, old = wd.rstrip("/\\") + ".still", copy.deepcopy(pl)
+    try:
+        most = S("FILM_STILL_MAX", float)
+        if most <= 0 or not RMK.on() or not FMT.pace(fmt) or not _clips_kept(pl, wd) or not _time_for(ep, 0): return made
+        still = FJ.still_time(made["path"]); new = RMK.cut(pl, f"{still:.0f}% of it stands still (at most {most:g})") if still > most else None
+        if not new: return made
+        shutil.rmtree(back, ignore_errors=True); shutil.copytree(wd, back)
+        log(f"Short {ep}: {still:.0f}% of it stands still (the line is {most:g}) - it is cut again once, {len(new)} shots for {len(pl['shots'])}, nothing bought", "INFO", ep)
+        RMK.lay(pl, new, wd, ep); got = make(sc, v, pl, ep, wd, brk=brk, redo={}); _STEPS_SEEN.setdefault(str(ep), {})["still_cut"] = still; return got
+    except Exception as e:
+        log(f"Short {ep}: it was not cut again for standing still ({scrub(e)[:120]}) - it goes on as it was made", "WARN", ep)
+        if os.path.isdir(back): shutil.rmtree(wd, ignore_errors=True); shutil.move(back, wd); pl.clear(); pl.update(old)
+        return made
+    finally: shutil.rmtree(back, ignore_errors=True)
 
 FILE_MEND = "short_file_mend"        # JOB 24 B: the Cost_Log mark of a file mend's re-made pictures and clips and its second look (core.cost_mark)
 FILE_MEND_CHECKS = ("short_stranger", "short_scenes", "short_moving")    # STAGE 1B J7: + short_moving (it names the seconds that do not move: only their shots are bought again); JOB 24 B: the file holds a scene re-make can mend - the stranger named the scenes whose picture missed the voice or is deformed; T1b (job 26): the scenes check named a jump inside a scene

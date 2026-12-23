@@ -42,8 +42,8 @@ def bank_due():
 def regenerate_bank(force=False, episode=None):
     """One Claude call (about Rs 4-8 a month). Old FRESH seeds (template or last month's) are retired, new ones added. Never raises: on failure the old bank stays."""
     if not (force or bank_due()): return 0
-    from whatifs.models import learn_paused
-    if learn_paused("the month's premise bank"): return 0
+    from whatifs.models import learn_paused, wait_over
+    if learn_paused("the month's premise bank") or (not force and wait_over("the month's premise bank")): return 0
     from whatifs.models import ask_batch as ask                   # v9: non-urgent = Message Batches (falls back to a normal call)
     from whatifs.data import FAMILIES, TASTE_LIKED, TASTE_BORING, TASTE_NOTE
     from whatifs import craft as CR
@@ -67,8 +67,7 @@ def regenerate_bank(force=False, episode=None):
                      "status": "FRESH", "episode_id": "", "used_at": ""})
     if len(rows) < 5:
         log(f"premise bank: only {len(rows)} new premise(s) survived dedup - old bank kept", "WARN"); return 0
-    for r in prem:
-        if r.get("status") == "FRESH": st.update("Premises", "premise_id", r["premise_id"], {"status": "RETIRED"})
+    st.update_many("Premises", "premise_id", {r["premise_id"]: {"status": "RETIRED"} for r in prem if r.get("status") == "FRESH"})      # one write (23 Dec 2026)
     st.append("Premises", rows); set_setting("PREMISE_BANK_MONTH", month)
     log(f"premise bank regenerated: {len(rows)} new premises for {month}"); return len(rows)
 
