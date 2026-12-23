@@ -1046,6 +1046,8 @@ def learn():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
+    except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1485,6 +1487,24 @@ def job56_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
+
+MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
+
+def makeupfrom_upgrade(st):
+    """23 Dec 2026 (the desk's ruling on his item 867), ONE time (as usdinr_upgrade moves a cell): his live MAKEUP_FROM moves from empty to 2027-01, only where the cell still
+    holds the old default; and where the first look of January was taken under the old rule, what it carried in from December is put to 0 and the line that promised it
+    is closed. A month typed there is left, with its carry. Stamped (MAKEUPFROM_FLIPS_DONE); never runs twice."""
+    if str(S("MAKEUPFROM_FLIPS_DONE") or "").strip(): return []
+    done = ["MAKEUP_FROM"] if {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}.get("MAKEUP_FROM") == "" else []
+    if done: set_setting("MAKEUP_FROM", MAKEUP_FROM_NEW)
+    from whatifs import makeup as MU, notify as NT
+    was = MU.carried(MAKEUP_FROM_NEW)
+    if any(was) and str(S("MAKEUP_FROM") or "").strip() == MAKEUP_FROM_NEW:
+        set_setting("MAKEUP_CARRY", f"{MAKEUP_FROM_NEW}:0:0"); NT.close_key(f"carry|{MAKEUP_FROM_NEW}", "January makes its own count", prefix=True)
+        log(f"make-up: January makes its own count; the {was[0]} Short(s) and {was[1]} long video(s) carried in from December are not laid on it")
+    set_setting("MAKEUPFROM_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"make-up: MAKEUP_FROM moved from empty to {MAKEUP_FROM_NEW}: what December did not make is not laid on January")
     return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
@@ -2552,6 +2572,8 @@ def setup():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
+    except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
