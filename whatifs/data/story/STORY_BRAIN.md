@@ -42,6 +42,10 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - IN THIS ORDER: the last line first. Then ten first lines, said aloud; keep one. Then what makes the viewer expect that end. Only then the middle. (Dog: "Every morning I steal one shoe. He leaves anyway." and at the end, with HER shoe: "His shoe never works. Let's try hers.") Hold back the REASON, never the fact: he puts two and two together himself.
 - The one the story is about is in the film before second 10, even if only from behind.
 - Two people who matter to each other, a third who upsets it. MANY SITUATIONS, ONE POWER (his item 1169): the power is shown from every side, 5 to 8 different situations and places, each with its own fun, danger or feeling; one room for a whole film was "not too engaging". Something carries us from each to the next (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
+- EACH WAY OUT MAKES THE NEXT TROUBLE. This is the engine that holds him: BUT NOW (trouble) - SO YOU (what he does about it) - and just that opens the next BUT NOW, five to eight times, bigger each time. Situations side by side are a list; a list can be left. Test: take one beat out. If the next still makes sense, the chain is broken: rewrite. (Seen in a new channel whose second film reached 9.5 million: every cure for the giant animal breaks something else.)
+- YOU are the one who does it, from the first word: "You wake up...", never "Kevin wakes up...".
+- FIRST SENTENCE = what somebody DOES this second, never a mood ("a chilling silence fell..."). FIRST PICTURE = one whole thing, bright, read at one glance, with the event in it. The same story with the same words kept 55 of 100 with such a picture and 13 with a dark, puzzling one.
+- THE TITLE QUESTION comes back in the middle, at the worst moment ("So why doesn't it...?").
 - Second 0 to 3: the power is already working on a face. The title question is seen, not explained. Effect AND cause are both seen by second 2 (he hits the pole, she says "Ow!"): a feeling without its cause only confuses.
 - 7 to 10 beats of 4 to 7 seconds. After each beat the viewer asks a NEW question, and the next beat answers it with a turn, not with "and then". The feeling changes at least four times: warm, funny, hot, afraid, ashamed, moved.
 - THE FORBIDDEN AND THE ONLY ONE can be blended into almost any story, as salt, not as the dish. The thrill is not the deed, it is that somebody may come in: whisper, a light under the door, steps, the handle turns. Stop there: the viewer's head does the rest, and the picture stays clean. The world makes room for him, so nobody is hurt by it. And know why it is sweet: what is allowed stops being exciting, so sooner or later being allowed everything must COST him the thrill, or the person. End on the better kind of special: not the rule chose him, somebody did.
@@ -66,6 +70,8 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - It gives more than the title promised: the question was about him, the end is about both of them.
 - The last picture runs into the first without a seam. No moral, no "subscribe", no summary: the voice never says what the film means ("The ones who love you never stop" was such a line, and it was cut: a dog's head on her knees says it).
 - After the turn one last short deed or laugh, then stop at once.
+
+- ONE LAST LINE, the same in every film of a set, short, true, and good to say back. It is what people write under the film and send on.
 
 ## 5. WORDS
 "You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Over the whole film that comes to 2 to 2.5. Leave the biggest moment, and the breath before it, without words. One line people will quote, and it is not a lesson.

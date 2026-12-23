@@ -22,8 +22,9 @@ def test_every_story_of_the_list_can_be_read_and_nothing_in_it_is_broken():
 def test_its_people_are_the_kept_ones_and_no_sheet_is_bought(road, tmp_path):
     kept = {c["id"]: c for c in cast()}
     for st in first_list():
-        for f in st["figures"]: assert all(f[k] == kept[f["id"]][k] for k in ("who", "voice", "words")), (st["id"], f["id"])
-        by, _go = road(st); assert set(SP.sheets(st, "SHST", str(tmp_path), by)) == {f["id"] for f in st["figures"]} and by[0].asked == by[1].asked == []
+        new = [f["id"] for f in st["figures"] if f["id"] not in kept]; assert set(new) <= {"TATTOO", "PAINTER", "DRIVER", "MUM"}, (st["id"], new)      # nobody kept is drawn; these four have no kept sheet yet: the free machine draws one, once
+        for f in st["figures"]: assert f["id"] in new or all(f[k] == kept[f["id"]][k] for k in ("who", "voice", "words")), (st["id"], f["id"])
+        wd = tmp_path / st["id"]; wd.mkdir(); by, _go = road(st); assert set(SP.sheets(st, "SHST", str(wd), by)) == {f["id"] for f in st["figures"]} and by[0].asked == ([("sheets", new)] if new else []) and by[1].asked == []
 
 def test_every_word_that_goes_to_a_maker_passes_its_door():
     for st in first_list():

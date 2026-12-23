@@ -27,7 +27,7 @@ def test_every_kept_person_has_a_whole_sheet_and_words_that_fit_a_storys_field()
     for x in c.values():
         b = open(os.path.join(here, x["file"]), "rb").read(); assert hashlib.sha256(b).hexdigest() == x["sha256"] and Image.open(os.path.join(here, x["file"])).size == (1152, 2048), x["id"]
         assert x["words"].isascii() and len(x["words"]) <= 700 and x["voice"] in (*ST.VOICES, "") and ST.read(dict(raw(), figures=[*(f for f in raw()["figures"] if f["id"] != x["id"]), {k: x[k] for k in ("id", "who", "voice", "words")}]))["figures"][-1]["words"] == x["words"], x["id"]
-    assert [i for i in SEVEN if c[i].get("animal")] == ["BISCUIT"] and c["MAYA"]["voice"] == "SHE" and c["YOU"]["voice"] == "HE" and not c["LILY"]["voice"] and not c["BISCUIT"]["voice"]      # Lily's voice is not chosen yet
+    assert [i for i in SEVEN if c[i].get("animal")] == ["BISCUIT"] and c["MAYA"]["voice"] == "SHE" and c["YOU"]["voice"] == "HE" and c["LILY"]["voice"] == "SHE" and not c["BISCUIT"]["voice"]      # Lily shouts one line in two films: the young woman's voice, from far away, until a girl's own is in storysound.CAST
 
 def test_a_story_with_them_buys_and_draws_no_sheet(road, tmp_path):
     st = tale("LILY", "MAYA"); by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert by[0].asked == by[1].asked == [] and set(sh) == set(SEVEN) and all(os.path.join("data", "story", "cast") in p for p in sh.values())
