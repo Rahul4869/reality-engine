@@ -4,7 +4,7 @@ import copy, json, os
 import pytest
 from PIL import Image
 from whatifs import core, manage as MG, models as M, notify as NT, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST, stranger as STRG
-from tests.test_story_pics import Maker, _pic, bad, eye, fine, first, road as pics      # noqa: F401 - fixtures
+from tests.test_story_pics import Maker, _pic, bad, eye, fine, first      # noqa: F401 - fixtures
 from tests.test_story_run import NOW, H, _shorts, go, quick, road      # noqa: F401 - fixtures
 
 DARK = {"can": "", "odd": ""}
@@ -48,6 +48,13 @@ def test_no_answer_is_asked_for_once_more_and_then_a_note(stranger, tmp_path, no
 
 
 # ------------------------------------------------------------------ the first picture alone, and then make takes it
+@pytest.fixture
+def pics(monkeypatch, tmp_path, eye):
+    """make() of a story with two stand-in makers, as test_story_pics.road has it; `road` is the whole Short here."""
+    monkeypatch.setattr(SP, "frames", lambda path, n=5: [Image.new("RGB", (9, 16), (i, i, i)) for i in range(n)]); monkeypatch.setattr(SP, "moved", lambda img, out, secs, k, fps=30: open(out, "wb").write(b"code") and out)
+    def go_(st, **k): by = [Maker("machine", tmp_path, **k.pop("free", {})), Maker("stand-in", tmp_path, **k.pop("paid", {}))]; monkeypatch.setattr(SP, "makers", lambda ep, wd: by); return by, lambda: SP.make(st, [2.0] * len(ST.shots(st)), "SHST", str(tmp_path / "wd"))
+    return go_
+
 def test_only_the_first_picture_is_drawn_and_make_neither_draws_it_nor_its_people_again(pics, stranger, tmp_path):
     st = story(); st["figures"] = [dict(f, words=f["words"] + " A new hat.") for f in st["figures"]]; stranger.say = [{"can": "she can feel it", "odd": ""}]; by, make = pics(st); wd = str(tmp_path / "wd")      # nobody of it is kept: his people are drawn too
     got, said = SP.frame_zero(st, "SHST", wd); x = ST.shots(st)[0]
@@ -86,6 +93,7 @@ def told(monkeypatch):
 
 @pytest.fixture
 def tale(monkeypatch):
+    monkeypatch.setattr(SH, "_TRIAL", set())      # a trial Short of an earlier test has the same id, and a pause lets a trial through
     st = story(); monkeypatch.setattr(ST, "first_list", lambda: [copy.deepcopy(dict(st, id="whole-day"))]); return copy.deepcopy(st)
 
 def test_a_dark_card_is_refused_before_anything_is_spoken(quick, tale, stranger, told):
