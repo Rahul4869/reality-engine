@@ -499,12 +499,19 @@ def _translations(vid, row, got, late, now):
     if ok is False: return [REFUSED, "YouTube refused the translated title and description"]
     return _shown(sent, langs, PUB.yt_read(vid), late)
 
+IN_SD = "YouTube still shows it in SD"
+
 def _size_receipt(vid, got, late):
-    """The size of the file YouTube holds, asked once it has processed the video. What YouTube never says is closed with those words, never called right."""
+    """The size of the file YouTube holds, asked once it has processed the video, and whether its viewers get it in HD by now: still SD when its settling time is over is said in the row and is no fault (FOLLOW2 row 3:
+    SD films were pushed on too). What YouTube never says is closed with those words, never called right."""
     from whatifs import publish as PUB
     size = PUB.yt_size(vid) if got.get("processed") else None
-    if not size: return [SKIPPED, "YouTube never said the size it holds"] if late else [WAITING, "YouTube has not said the size it holds yet"]
-    return [KEPT if min(size) >= FULL_W else DRIFT, f"{size[0]} x {size[1]}" if min(size) >= FULL_W else f"YouTube holds it at {size[0]} x {size[1]}, not {FULL_W} x 1920"]
+    if size and min(size) < FULL_W: return [DRIFT, f"YouTube holds it at {size[0]} x {size[1]}, not {FULL_W} x 1920"]
+    sd = bool(got.get("processed")) and got.get("hd") is False
+    if sd and not late: return [WAITING, "YouTube does not show it in HD yet"]
+    sd = f"; {IN_SD} {S('RELEASE_SETTLE_H')} hours after it was made" if sd else ""
+    if not size: return [SKIPPED, "YouTube never said the size it holds" + sd] if late else [WAITING, "YouTube has not said the size it holds yet"]
+    return [KEPT, f"{size[0]} x {size[1]}{sd}"]
 
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
@@ -892,12 +899,14 @@ def _tell_missing(sid, now):
 PARTS = {"thumbnail": "its own cover", "captions": "our caption file", "size": "its full size"}
 
 def _tell_parts(sid):
-    """23 Dec 2026 (his item 1195: no step left out): a Short that is up without its cover, its caption file or its full size is told to him in one line, once. Nothing waits for him."""
+    """23 Dec 2026 (his item 1195: no step left out): a Short that is up without its cover, its caption file or its full size is told to him in one line, once; one that YouTube still shows in SD after its settling time
+    in another, once. Nothing waits for him."""
     from whatifs import notify as NT
     r = next((x for x in records(sid) if x["platform"] == "youtube"), {}); rc = r.get("receipts") or {}; key = f"short_part|{sid}"
-    gone = [k for k in PARTS if r.get("state") == FLAWED and (rc.get(k) or [""])[0] in BAD]
-    if not gone or any(x.get("dedupe_key") == key for x in store().rows("Owner_Actions")): return
-    NT.send("short_part", f"\"{' '.join(str((_short_row(sid) or {}).get('title') or sid).split())[:80]}\" is on YouTube without {' and '.join(PARTS[k] for k in gone)}: {'; '.join(rc[k][1] for k in gone)[:240]}. It stays up; you need do nothing.", dedupe_key=key)
+    gone = [k for k in PARTS if r.get("state") == FLAWED and (rc.get(k) or [""])[0] in BAD]; told = {x.get("dedupe_key") for x in store().rows("Owner_Actions")}; name = f"\"{' '.join(str((_short_row(sid) or {}).get('title') or sid).split())[:80]}\""
+    if IN_SD in str((rc.get("size") or ["", ""])[1]) and f"{key}|sd" not in told: NT.send("short_part", f"{name} is up{' at its full size' if rc['size'][0] == KEPT else ''}, and YouTube still shows it in SD {S('RELEASE_SETTLE_H')} hours after it was made. It counts as done; you need do nothing.", dedupe_key=f"{key}|sd")
+    if not gone or key in told: return
+    NT.send("short_part", f"{name} is on YouTube without {' and '.join(PARTS[k] for k in gone)}: {'; '.join(rc[k][1] for k in gone)[:240]}. It stays up; you need do nothing.", dedupe_key=key)
 
 def again(sid, now=None):
     """v12 B7c (issue 115): he kept a Short that never went up - every platform it is missing on gets ONE more try at the next pass, inside the

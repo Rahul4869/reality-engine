@@ -113,12 +113,13 @@ def test_the_thumbnail_is_set_before_the_short_is_public(monkeypatch, setting, g
 
 def test_a_waiting_short_is_open_not_flawed(monkeypatch, setting, gate_on):
     """R18 (4): while it waits, the record is OPEN (a WAITING `privacy` receipt keeps it open), the release gate has not run and `sent` says private;
-    the pass of a later tick at the cap writes KEPT "HD NO (the cap)" and the record is DONE."""
+    the pass of a later tick at the cap writes KEPT "HD NO (the cap)"."""
     PUB.FAKE_FAULTS["youtube"] = {"sd": True}
     _short(monkeypatch, setting, "SHHD12"); y = _yt("SHHD12")
     assert y["state"] == REL.OPEN and y["receipts"]["privacy"][0] == REL.WAITING and json.loads(y["sent"])["status"]["privacyStatus"] == "private" and not _led("SHHD12")
     assert REL.settle(NOW + 60 * M) == ["SHHD12"]; y = _yt("SHHD12")
-    assert y["receipts"]["privacy"] == [REL.KEPT, "public after 60 min; HD NO (the cap)"] and y["state"] == REL.DONE and _led("SHHD12")[0]["status"] == "PASS"
+    assert y["receipts"]["privacy"] == [REL.KEPT, "public after 60 min; HD NO (the cap)"] and y["state"] == REL.OPEN and y["receipts"]["size"][0] == REL.WAITING      # FOLLOW2 row 3 (23 Dec 2026): public, and YouTube still shows it in SD: it is asked again ...
+    REL.settle(NOW + 25 * 60 * M); y = _yt("SHHD12"); assert y["state"] == REL.DONE and REL.IN_SD in y["receipts"]["size"][1] and _led("SHHD12")[0]["status"] == "PASS"      # ... until its day is over: told, never a flaw
 
 def test_the_switch_never_strands_a_short(monkeypatch, setting, gate_on):
     """R18 (4 a): a video is gated by its HD_Wait row, never by what the switch says later - switched off while it waits, the Short still goes public at
