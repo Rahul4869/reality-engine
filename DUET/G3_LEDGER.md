@@ -5,7 +5,7 @@ Not in the rows: tests, papers and docs/CURRENT.
 How to read a row
 - **file:line**: where it stands in the joined code. Paths are under whatifs/ unless they say more.
 - **live caller**: the line that calls it, on a road that begins at a job's start (cli, a workflow, or a door a job registers). "(+3)" = three more. A constant or a table row names its reader.
-- **on or off**: a cell's default, or the switches the function (or its caller) reads with their defaults.
+- **on or off**: a cell's default, or the switches the function (or its caller) reads with their defaults (a caller's switch may guard another part of it).
 - **test**: a test that REALLY RAN the function - recorded while the tests ran, not guessed from names. "through x" = the test of x runs it.
 - **text**: "same" = word for word as on its branch. "both sides" = other words than on its branch: joined by hand with
   the other side, or changed once more by a later step of this join.
