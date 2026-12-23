@@ -254,6 +254,33 @@ def yearly_look(now=None):
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 
+STUDIO_FILMS = 10                       # new public films until his eye on the claims is due again
+
+def studio_card(now=None):
+    """The last rows, order 5 (23 Dec 2026): what no program can read or do in YouTube Studio, on ONE card at most once a week and only when something new is due, each with its exact clicks
+    (YouTube Help 9890437 and 72851, read 23 Dec 2026). Claims: after STUDIO_FILMS new public films. The limits and "Get notified": once. Applying: once for each bar our own reading meets.
+    The cell STUDIO_LOOK remembers what was said. Never in a pause, never before the first public film."""
+    from whatifs import notify as NT, scoreboard as SB
+    from whatifs.manage import paused
+    from whatifs.org import risk as RISK
+    now = now or now_utc(); st = store(); week = now.strftime("%G-W%V")
+    try: was = json.loads(S("STUDIO_LOOK") or "{}")
+    except ValueError: was = {}
+    n = len(RISK._uploads(st, 10 ** 6)); told = list(was.get("told") or [])
+    if paused() or not n or was.get("week") == week: return ""
+    met = []
+    try: r = SB._rows()[-1]; met = sorted({int(b["subs"]) for b in (SB.first_bar(now), SB.bars(now)) if b and SB.met(r, b)})
+    except Exception as e: log(f"the Studio card: the channel's own numbers were not read ({scrub(e)[:80]})", "WARN")
+    due = []
+    if met and f"apply{met[-1]}" not in told: due.append((f"apply{met[-1]}", f"Apply for money: our reading says the channel has reached the numbers for {met[-1]:,} subscribers. Tap Earn in the left menu, then Apply now. If it does not offer it yet, nothing is lost: YouTube counts a few days behind."))
+    if not met and "notified" not in told: due.append(("notified", 'Tap Earn in the left menu, then "Get notified": YouTube then writes to you by itself on the day the channel may earn.'))
+    if "limits" not in told: due.append(("limits", "Tap Settings, then Channel, then Feature eligibility. Intermediate features should say Enabled (it is a phone number, two minutes). Advanced features: if a button offers it, tap it; it raises the number of films a day and lets a Short link to a long video."))
+    if n - int(was.get("films") or 0) >= STUDIO_FILMS: due.append(("claims", f"Tap Content, then Shorts, and look down the column Restrictions of the last {n - int(was.get('films') or 0)} films. It should say None. If one says Copyright, tap the word and then See details: it names the seconds and what to do."))
+    if not due: return ""
+    text = "YouTube Studio, on a computer or in your phone's browser: https://studio.youtube.com . Only you can see or do this. " + " ".join(f"{i}. {t}" for i, (_k, t) in enumerate(due, 1))
+    r = NT.send("studio_look", text, [("Done", "OK")], tier="week", default="nothing stops; you are asked again only when something new is due", expires_h=24 * 28, dedupe_key=f"studio_look|{week}")
+    set_setting("STUDIO_LOOK", json.dumps({"week": week, "films": n if any(k == "claims" for k, _t in due) else int(was.get("films") or 0), "told": told + [k for k, _t in due if k != "claims"]})); return r
+
 # ------------------------------------------------------------------ Advisor (weekly money + growth card)
 def advisor(now=None):
     from whatifs import governor as G, notify as NT

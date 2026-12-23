@@ -1156,6 +1156,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
 | A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
 | Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
+| A look in YouTube Studio | studio_look | card | needs | nothing changes; it is reported in the morning message |
 | A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |

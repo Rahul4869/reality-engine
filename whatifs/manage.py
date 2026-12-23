@@ -1077,7 +1077,7 @@ def learn():
         from whatifs.org import risk as RISK; RISK.daily_look()
     except Exception as x: log(f"the look at our own films skipped: {scrub(x)}", "WARN")
     try:                                                         # the open rows, row 13 (23 Dec 2026): the Sheet's size once a month, and once a year the one mail about what only he can look at
-        from whatifs import caretaker as CTK; CTK.sheet_room(); CTK.yearly_look()
+        from whatifs import caretaker as CTK; CTK.sheet_room(); CTK.yearly_look(); CTK.studio_card()      # the last rows, order 5: + what only he can do in Studio, at most weekly
     except Exception as x: log(f"the ends nobody sees were not looked at: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")

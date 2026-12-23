@@ -1881,6 +1881,7 @@ DEFAULTS = {
  "HD_STEP_MIN": ("15", "v12 B-OWNER (PART 9): the steps, in minutes after the slot, on which the HD gate sets a long video's public time"),
  "HD_GUARD_MIN": ("75", "v12 B-OWNER (PART 9, R22 (3)): a long video YouTube does not show in HD is set to go public at least this many minutes after the tick that saw it, until its cap - above the working clock's longest gap (56 minutes), so the next tick looks before YouTube publishes it"),
  "SHEET_ROOM_MONTH": ("", "auto - the month in which the size of this Sheet was last counted (the open rows, row 13, 23 Dec 2026: Google stops a Sheet at 20 million cells or 100 MB; one card from 8 million)"),
+ "STUDIO_LOOK": ("", "auto - what the YouTube Studio card said last (JSON: its week, the public films counted, the things said once; the last rows, order 5, 23 Dec 2026)"),
  "YEARLY_LOOK_YEAR": ("", "auto - the year whose one mail about the three things only the owner can look at was sent (the open rows, row 13, 23 Dec 2026)"),
  "EXPIRY_CHECK_DAY": ("", "auto - the UTC date of the last key-expiry check (R22 (12): it runs at the first tick at or after 08:00 UTC, once a UTC day)"),
  "OCCASION_DAY": ("", "auto - the UTC date of the last occasion heads-up (R22 (12): the first tick at or after 09:00 UTC, once a UTC day)"),
