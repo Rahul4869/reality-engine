@@ -84,4 +84,40 @@ LAST: would you have to cut this take out of the film because of a yes above? Ye
 ANSWER with one line of strict JSON and nothing else:
 {"take":"<name>","seen":"<at most 15 words>","yes":["main_thing_wrong"],"cut":"yes","fault":"main_thing_wrong"}
 ```
-Scripts, keys, answers: scratchpad\eye_key, eye_ans, refuse_key, refuse_ans.
+## 3. ANOTHER FILM (ice, 132 takes, both questions untouched): IT DOES NOT HOLD
+| Sonnet 5.6 | clips | hard chosen | pictures | faulted refused | kept refused |
+|---|---|---|---|---|---|
+| BAR | 70% | max 10% | 75% | 70% | max 15% |
+| ice (luck) | 4 of 12 = 33% (64%) | 17% (20%) | 5 of 7 = 71% (95%) | 14 of 32 = 44% (32%) | 8 of 37 = 22% (32%) |
+| both films (luck) | 22 of 37 = 59% (59%) | 8% (16%) | 74% (73%) | 44 of 74 = 59% | 17 of 71 = 24% |
+
+VOID on size: 12 clip and 7 picture shots; nearly all ice pictures were good, so they test nothing. It cried "none usable" 4 times, 3 wrongly; without that, clips 6 of 12.
+"AGAIN" BY SHOT (it refuses the ranker's pick, or every take where none was ranked): nothing usable as it came 9 of 15; a good take there 3 of 19 (luck 1 in 100). It sees the ugly: frost needles, claws, gore, bare shoulders. It misses the wrongly READ: both 8 of 8 (hands and face "under" the ice that read as on top), the late fall and the closing fists (4 of 4 each), red gloves (3 of 3). foreign_thing alone: 3 of 15 and 0 of 19.
+RULING: neither decides alone. Film first what mostly comes right.
+
+KINDS, usable as they came / tries, both films (grouped by me after the labels; film 1 has no list of mends, so it may flatter; 8 ice boots pictures left out, their order was wrong):
+| CLIPS | |
+|---|---|
+| whole body near, one blow or pull | 18/23 YES |
+| own hands or the sky, first person | 14/18 YES |
+| face close | 9/20 yes |
+| a deed in two steps | 3/7 yes |
+| own legs, first person | 6/15 yes, ice 0/4 |
+| glass body | 2/7 no |
+| small man under a whole parachute | 5/25 no |
+| frost or blood grows on him | 0/8 no |
+| hands in pain at the lens | 0/7 no |
+| PICTURES | |
+| edit of face or place only | 3/3 yes |
+| man held by ice, water, ground | 30/36 YES |
+| land from above, cloud wall | 20/34 yes |
+| own hands or up, first person | 22/41 yes |
+| glass body | 8/18 yes |
+| own legs, first person | 13/31 yes |
+| face close | 18/51 yes |
+| small man, whole parachute | 8/49 no |
+| man in the blow, in the air | 6/48 no |
+| edit: frost, blood, wet on him | 3/23 no |
+| under the ice, first words | 0/16 no; new words 16/16 |
+
+Scripts, keys, answers: scratchpad\eye_key, eye_ans, refuse_key, refuse_ans, ice_key, ice_ans.

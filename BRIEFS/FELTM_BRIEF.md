@@ -41,6 +41,11 @@ EYE_EXAM.md, second part: it refuses 71% of the faulty takes but 26% of the good
 - When all tries of a round fail the same way, the ORDER is wrong, not the luck: the next round gets new words (what the camera is, where it stands), not new seeds.
 - The scream or strongest act: 0.6 s of a good strain played back and forth beats a whole clip that ends wrong.
 
+## THE EYE DID NOT HOLD ON A SECOND FILM (added 23 Dec 06:58 IST; it overrides "THE EYE" above)
+EYE_EXAM.md, third part: on the ice film's takes the ranker chose a good clip in 4 of 12 shots (luck does better), the refuser missed more than half. Over both films it picks clips no better than luck; it only halves the hard faults (8% against 16%). SO NOTHING IN THE MACHINE MAY LEAN ON THE EYE BEING RIGHT.
+- What works without a chooser (measured on both films): a WHOLE BODY NEAR taking ONE blow or pull 18 of 23 clips; OWN HANDS OR THE SKY IN FIRST PERSON 14 of 18; pictures of a man held by ice, water or ground 30 of 36. What does not: a small man under a parachute, frost or blood growing on him, hands in pain, a glass body, edits that add frost or blood.
+- A NEW RULING is being written on this (FELT_MACHINE_2.md, comes to BRIEFS/ today). UNTIL THEN, K: go on with what no form changes (the plan of an ordeal, the lock that asks the form, shortfacts, lengths and seconds, breath and heart, marks drawn by code, the join with M); do not spend more on choose() and refuse() than the hook and its offline stand-in. M: unchanged.
+
 ## PART K JOINS THE MACHINE (added 23 Dec 06:03 IST; it overrides point 6 of PART K where they differ)
 - YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
 - THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
