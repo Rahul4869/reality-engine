@@ -43,7 +43,7 @@ def test_a_long_video_about_a_promoted_short_ends_on_his_line_and_pays_nothing_f
     def go():                                                     # both Sheets under the same cells (a new Sheet starts from the shipped defaults: the test setup's cells first)
         for k, v in list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_DRAWN.items()) + list(OLD_LIVING.items()) + list(OLD_LOOK.items()): setting(k, v)
         for k in list(OLD_CLIPS) + list(OLD_MOTION) + list(OLD_SIGHTS): setting(k, core.DEFAULTS[k][0])         # ... and the clip market and the motion ladder as shipped: no living clip may land on his line      # PR14: the Short's plan as shipped on BOTH Sheets (the first one had the setup's SHORT_SIGHTS_ON FALSE, the new one the shipped TRUE: two different Shorts, two openings)
-        setting("MONTH_CAP_OVERRIDES", ""); setting("SCENE_FELT_OK", "TRUE")      # the second Sheet is a new one: it starts locked (his item 1081), and this film stands on a Short
+        setting("MONTH_CAP_OVERRIDES", ""); setting("SCENE_FELT_OK", "TRUE"); setting("GEMINI_FUNDED_USD", "1000")      # the second Sheet is a new one: it starts locked (his item 1081) and has not been told Google's balance (G2), and this film stands on a Short
         for k, v in (("FORMAT_FORCE", "F1"), ("INSIDE_ON", "TRUE"), ("ENDINGS_ON", "TRUE"), ("CAMERA_PATH_ON", "TRUE"), ("OWNER_VERDICT_ON", "TRUE"), ("MAKER_LINE_ON", "TRUE"),
                      ("ONE_STORY_ON", "TRUE")): setting(k, v)
         assert climb(core, ep) is True
