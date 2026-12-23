@@ -69,8 +69,8 @@ def test_s2_a_job_cut_while_its_short_is_made_leaves_a_making_row_the_cadence_wa
     rows = [r for r in core.store().rows("Specials") if r.get("kind") == "short"]
     assert made == [1] and len(rows) == 1 and rows[0]["status"] == "MAKING" and not rows[0]["made"], rows             # on record before the paid work, never made
     ok, why = SH.cadence(now + dt.timedelta(minutes=50)); assert not ok and "held or failed" in why, why              # the tick's next look: not due again
-    assert not SH._failed(rows[0]) and SH._failed(dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=61))))          # stale = a crash
-    later = [dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=61)))]
+    assert not SH._failed(rows[0]) and SH._failed(dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=SH.MAKING_STALE_MIN + 1))))          # stale = a crash
+    later = [dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=SH.MAKING_STALE_MIN + 1)))]
     monkeypatch.setattr(SH, "_rows", lambda: later); assert "what if the moon left tonight?" not in SH._spent_premises()[0]      # a crash says nothing about the topic
 
 

@@ -80,13 +80,16 @@ def test_a_film_that_runs_long_gives_up_wordless_time_and_then_its_spare_line(se
     st = next(x for x in ST.first_list() if any(l.get("spare") for b in x["beats"] for l in b["lines"])); full = SV.speak(st, "SHV5", str(tmp_path)); spare = [i for i, l in enumerate(ST.spoken(st)) if l.get("spare")]
     n = full["seconds"] if not full["left_out"] else 0; assert full["seconds"] <= ST.LEN_S[1] + 0.05
     monkeypatch.setattr(ST, "LEN_S", (45, full["seconds"] - 4)); cut = SV.speak(st, "SHV5", str(tmp_path)); assert cut["left_out"] == spare and len(cut["timeline"]["units"]) == len(ST.spoken(st)) - len(spare) and cut["seconds"] <= full["seconds"] - 4 and (not n or cut["seconds"] < n)
-    monkeypatch.setattr(ST, "LEN_S", (45, 500)); assert SV.speak(st, "SHV5", str(tmp_path))["left_out"] == []
+    monkeypatch.setattr(ST, "LEN_S", (45, 500)); whole = SV.speak(st, "SHV5", str(tmp_path)); assert whole["left_out"] == []
+    monkeypatch.setattr(ST, "LEN_S", (45, whole["seconds"] - 0.4)); near = SV.speak(st, "SHV5", str(tmp_path)); assert near["left_out"] == [] and near["seconds"] <= whole["seconds"] - 0.4      # a little too long: only pauses go
 
 def test_a_story_is_never_a_minute_long_it_is_spoken_a_little_faster_and_then_held(seller, tmp_path, monkeypatch):
     assert ST.LEN_S == (45.0, 59.5); st = first(); full = SV.speak(st, "SHV7", str(tmp_path)); assert full["seconds"] <= 59.5 and full["pace"] == 1.0
+    a, b = full["timeline"]["units"][:2]; assert a["text"].startswith("Ow") and full["clock"][2]["start"] <= a["start"] <= 1.3 and b["start"] < 2.4      # he hits the pole, then she cries, then the question
     said = sum(u["end"] - u["start"] for u in full["timeline"]["units"]); least = min(SV.lay(st, [(u["beat"] + 1, u["speaker"], u["end"] - u["start"], l.get("shot", 1)) for u, l in zip(full["timeline"]["units"], ST.spoken(st))], (), SV.PRESS[-1][0])[2] for _ in (0,))
     monkeypatch.setattr(ST, "LEN_S", (45, round(least - 1.0, 2))); v = SV.speak(st, "SHV7", str(tmp_path)); us = v["timeline"]["units"]
     assert 1.0 < v["pace"] <= SV.PACE_MOST == 1.1 and v["seconds"] <= least - 1.0 and sum(u["end"] - u["start"] for u in us) == pytest.approx(said / v["pace"], rel=0.02) and all(w["e"] <= u["end"] + 1e-3 for u in us for w in u["words"])
+    at = lambda film: [w["s"] - u["start"] for u in film["timeline"]["units"] for w in u["words"]]; assert at(v) == pytest.approx([x / v["pace"] for x in at(full)], abs=0.03) and max(at(full)) > 1.5      # the captions follow the faster words
     monkeypatch.setattr(ST, "LEN_S", (45, 20))
     with pytest.raises(ST.Held, match="20 s is the most"): SV.speak(st, "SHV7", str(tmp_path))
 

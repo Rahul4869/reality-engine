@@ -389,8 +389,8 @@ def test_two_shots_in_a_row_that_show_nobody_are_named():
 
 def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
     raw = json.loads(json.dumps(json.loads(open(os.path.join(HERE, "first.json"), encoding="utf-8").read())["stories"][1])); l = raw["beats"][0]["lines"][0]
-    l["shot"] = 1; assert "shot" not in ST.read(raw)["beats"][0]["lines"][0]; l["shot"] = 99
-    with pytest.raises(ST.Unread): ST.read(raw)
+    l["shot"] = 1; assert "shot" not in ST.read(raw)["beats"][0]["lines"][0]; l["shot"] = 5
+    with pytest.raises(ST.Unread, match="begins on shot 5"): ST.read(raw)
 
 def test_the_writer_is_told_the_length_that_stands_above_the_book_and_what_the_cut_film_taught():
     f = ST.form(); assert "at most 59 seconds" in f and "stands above the book" in f and "45 to 70 seconds" not in f
@@ -398,3 +398,12 @@ def test_the_writer_is_told_the_length_that_stands_above_the_book_and_what_the_c
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():
     st = ST.first_list()[0]; a, b, c = st["beats"][0]["shots"]; assert (a["figures"], b["figures"], c["figures"]) == (["SHE"], ["YOU"], ["SHE", "DAD"]) and st["beats"][0]["figures"] == ["SHE", "DAD", "YOU"]
+
+@pytest.mark.parametrize("sec, code, held", [(59.4, "", False), (64.0, "long", False), (67.0, "length", True)])
+def test_a_story_too_long_on_paper_is_told_so_and_held_when_no_pause_could_mend_it(sec, code, held):
+    st = ST.first_list()[1]; b = max(st["beats"], key=lambda b: b["shots"][0]["seconds"]); b["shots"][0]["seconds"] += sec - ST.seconds(st); got = codes(st)
+    assert ST.seconds(st) == pytest.approx(sec, abs=0.11) and [c for c in got if c in ("long", "length")] == ([code] if code else []) and bool([w for w in ST.broken(ST.faults(st)) if "must run" in w]) is held
+
+def test_words_that_wait_for_a_later_shot_have_only_the_time_that_is_left():
+    st = ST.first_list()[0]; b = st["beats"][0]; was, own_ = ST.seconds(st), ST.beat_s(b); assert "words" not in codes(st) and ST.mute_s(b) == pytest.approx(1.1) and ST.mute_s(st["beats"][1]) == 0
+    b["shots"][2]["seconds"] = 2.6; assert "words" in codes(st) and ST.seconds(st) == pytest.approx(was - own_ + 1.1 + ST.beat_words(b) / ST.WPS, abs=0.11)      # 3.7 s of beat, 1.1 of them without a word: 11 words do not fit into the rest
