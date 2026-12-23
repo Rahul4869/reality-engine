@@ -53,7 +53,7 @@ def codes(p, before=()): return [c for c, _s in SPL.faults(p, before) if c not i
 # ------------------------------------------------------------------ the form and its checks
 def test_it_ships_off_and_the_place_for_a_written_set_is_there_and_empty():
     assert core.DEFAULTS["SET_ON"][0] == "FALSE" and [x for x in os.listdir(SPL.DOOR) if x.endswith(".json")] == [] and os.path.exists(os.path.join(SPL.DOOR, "README.md"))
-    assert [core.DEFAULTS[k][0] for k in ("SET_FILM_MIN_S", "SET_FILM_MAX_S", "SET_SHORTS_MIN", "SET_PARTS_MIN", "SET_PICTURES_MOST", "SET_CLIPS_MOST", "SET_COST_MAX_INR", "SET_GO")] == ["490", "720", "5", "5", "60", "22", "976", ""]
+    assert [core.DEFAULTS[k][0] for k in ("SET_FILM_MIN_S", "SET_FILM_MAX_S", "SET_SHORTS_MIN", "SET_PARTS_MIN", "SET_PICTURES_MOST", "SET_CLIPS_MOST", "SET_COST_MAX_INR", "SET_GO")] == ["490", "720", "5", "5", "85", "22", "976", ""]
     assert core.DEFAULTS["COMPILATION_MIN_S"][0] == "1800" and core.DEFAULTS["COMPILATION_CASES_MIN"][0] == "4"      # the monthly compilation's own cells stay what they were
 
 def test_a_whole_set_and_its_outline_are_read_and_nothing_holds_them(raw):
@@ -87,12 +87,49 @@ PLANTS = {
 def test_every_planted_fault_of_a_plan_is_caught(raw, fault):
     PLANTS[fault](raw); got = codes(SPL.read(raw)); assert fault in got, got
 
+def _pairs(raw, most=14):
+    """The first `most` moments of Shorts in the middle of a part, after the first minute and before the last, each beside another Short's moment."""
+    n = 0
+    for k in range(1, 121):
+        x, t = _shot(raw, k), 4.2 * (k - 1)
+        if x.get("from") and n < most and 60 <= t and t + 4.2 <= 444 and 8 <= t % 63 <= 50: s, b = x["from"].split("."); x["beside"] = f"{int(s) % 6 + 1}.{b}"; n += 1
+    return n
+
+def test_two_moments_of_the_shorts_side_by_side_cost_no_picture(raw):
+    """The desk, 23 Dec: the film keeps to what USD 3.6 of the free machine and Rs 976 carry; what the Shorts own already is shown two at a time before anything else is left out."""
+    a = SPL.read(raw); n = _pairs(raw); p = SPL.read(raw); assert n == 14 and codes(p) == [] and len(SPL.drawn(p["film"]["script"])) == len(SPL.drawn(a["film"]["script"])) - 14 and SJ.share_new(SPL.record(p)["shots"], 504) == SJ.share_new(SPL.record(a)["shots"], 504)
+
+@pytest.mark.parametrize("k,how", [(5, {}), (30, {"beside": "2.1"}), (30, {"from": "1.1"}), (30, {"seconds": 7.0}), (47, {}), (117, {}), (30, {"beside": "7.2"}), (31, {})])
+def test_where_two_moments_do_not_stand_side_by_side(raw, k, how):
+    """Never in the first minute, at a join or in the last minute, never the opening of a Short, never long, never a moment that is not there or a picture that comes back."""
+    x = _shot(raw, 30 if k == 31 else k); x.pop("same", None); x.update({"from": "1.3", "beside": "2.4", "clip": False, "start": raw["shorts"][0]["story"]["beats"][2]["shots"][0]["start"]}, **how)
+    if k == 31: _shot(raw, 32).update(same=30, clip=False)
+    if how.get("beside") == "7.2":
+        with pytest.raises(ST.Unread, match="beside"): SPL.read(raw)
+    else: assert "beside" in codes(SPL.read(raw))
+
+def test_todays_prices_refuse_ninety_nine_pictures_and_carry_eighty_five(raw, setting):
+    """The desk's figure: 85 pictures and 22 clips at USD 3.6 of the free machine. At 510 s that is one picture every 6.0 s."""
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > 976 >= SF.price(85, 22, 510, 178)["inr"] and SF.room(22, 510) == 85
+    for k in range(1, 121):
+        x = _shot(raw, k)
+        if x.get("same") and not x.get("clip") and k % 2 == 0: x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})
+    p = SPL.read(raw); assert len(SPL.drawn(p["film"]["script"])) > 85 and "money" in codes(p)      # held, not noted
+
+def test_a_set_told_by_one_narrator_about_ten_people_stands_too(raw):
+    """A hero who never speaks, one narrator, no other voice, ten people in the set: no check counts voices or people by an older set."""
+    raw["figures"][0]["voice"] = ""; raw["figures"] += [{"id": f"OTHER{c}", "who": f"the {w}", "voice": "", "words": f"The {w}: sixty, broad, a red hat"} for c, w in zip("ABCDEFGHI", ("baker", "painter", "postman", "mother", "neighbour", "driver", "nurse", "boss", "guard"))]
+    for s in raw["shorts"]:
+        s["story"]["figures"][0]["voice"] = ""
+        for l in [l for b in s["story"]["beats"] for l in b["lines"]]: l["who"] = "NARRATOR"
+    p = SPL.read(raw); assert codes(p) == [] and len(p["figures"]) == 10
+
 def test_the_answer_is_given_in_no_short_and_not_early(raw):
     r = copy.deepcopy(raw); r["shorts"][3]["story"]["beats"][4]["lines"].append({"who": "NARRATOR", "tone": "calm", "say": "Her grandfather is in the lantern."}); assert any("Short 4" in s and "gives away" in s for c, s in SPL.faults(SPL.read(r)) if c == "answer")
     raw["film"]["parts"][2]["beats"][0]["lines"].append({"who": "NARRATOR", "tone": "calm", "say": "Her grandfather is in the lantern."}); assert any("already at" in s for c, s in SPL.faults(SPL.read(raw)) if c == "answer")
 
 def test_the_limits_of_pictures_and_of_money_hold_the_plan(raw, setting):
-    p = SPL.read(raw); setting("SET_PICTURES_MOST", "39"); assert codes(p) == ["pictures"]; setting("SET_PICTURES_MOST", "60")
+    p = SPL.read(raw); setting("SET_PICTURES_MOST", "64"); assert codes(p) == []; setting("SET_PICTURES_MOST", "63"); assert codes(p) == ["pictures"] and "at most 63 pictures in all" in SPL._fill(SPL.FORM); setting("SET_PICTURES_MOST", "85")      # new ones and those that a Short shows too, together
     setting("SET_COST_MAX_INR", "300"); said = [s for c, s in SPL.faults(p) if c == "money"]; assert len(said) == 1 and "Rs 300 is the most" in said[0] and f"at most {SF.room(22, 504)} pictures" in said[0]
 
 def test_a_set_with_the_hero_or_the_circle_of_an_earlier_one_is_not_made(raw):
@@ -127,6 +164,11 @@ def test_the_first_wave_goes_out_and_the_second_waits_for_a_word(raw, setting, m
     assert SPL.rule({"a": 9 ** 9})[0] is False                                                                       # the place for the rule is there; the rule is not
     setting("SET_GO", "set-other, set-lantern"); assert [_hand_out(i)["set_n"] for i in (3, 4, 5)] == [1, 4, 6] and SPL.next_story("SH9") is None
 
+def test_a_set_may_be_made_in_another_order_than_its_numbers(raw):
+    """The first set is numbered by the days of its week and made in another order; the long film names the numbers."""
+    for s, turn in zip(raw["shorts"], (3, 2, 6, 5, 1, 4)): s.update(wave=1, turn=turn)
+    SPL.keep(SPL.read(raw)); assert [_hand_out(i)["set_n"] for i in range(6)] == [5, 2, 1, 6, 4, 3]
+
 def test_the_rule_lets_a_set_go_on_the_day_it_is_written(raw, monkeypatch):
     p = SPL.read(raw); SPL.keep(p); [_hand_out(i) for i in range(3)]; core.store().append("Ladder", [{"id": f"SH{i}", "v48": 5000} for i in range(3)]); seen = []
     monkeypatch.setattr(SPL, "rule", lambda v: (seen.append(v) or True, "they passed")); assert SPL.next_story("SH9")[0]["set_n"] == 1 and seen == [{"SH0": 5000, "SH1": 5000, "SH2": 5000}]
@@ -134,8 +176,9 @@ def test_the_rule_lets_a_set_go_on_the_day_it_is_written(raw, monkeypatch):
 def test_a_short_that_fails_is_made_again_then_replaced_then_done_without(raw, monkeypatch):
     p = SPL.read(raw); SPL.keep(p); asked = []; other = _story(1); other["title"] = "What If The Moon Owed You Money"; other["beats"][0]["lines"][0]["say"] = "Somebody left a ladder against the moon."; other["beats"][0]["shots"][0]["start"] = "A ladder leans on the moon, " + other["plant"]["what"]
     monkeypatch.setattr(ST, "write", lambda ep, order, now: asked.append(order["say"]) or (ST.read(other), []))
-    a, b = (_hand_out(i, made="", status="FAILED (x)") for i in (0, 1)); assert a["title"] == b["title"] and asked == []
-    c = _hand_out(2, made="", status="FAILED (x)"); assert c["title"] == other["title"] and len(asked) == 1 and "could not be made" in asked[0] and c["id"].endswith("-2b") and "grandfather" in asked[0]
+    a, b = (_hand_out(i, made="", status="FAILED (x)") for i in (0, 1)); assert a["title"] == b["title"] and asked == [] and [x["from"] for x in ST.shots(p["film"]["script"])].count("2.2") == 1
+    c = _hand_out(2, made="", status="FAILED (x)"); left = [x["from"] for x in ST.shots(SPL.current()["film"]["script"])]; assert not [f for f in left if f.startswith("2.")] and [f for f in left if f.startswith("3.")]      # what the lost story would have shown is new now
+    assert c["title"] == other["title"] and len(asked) == 1 and "could not be made" in asked[0] and c["id"].endswith("-2b") and "grandfather" in asked[0]
     d = _hand_out(3, made="", status="FAILED (x)"); assert d["title"] == other["title"] and len(asked) == 1; q = SPL.current(); assert SPL.standing(q)[2] == ("lost", "") and _hand_out(4)["set_n"] == 3
 
 def test_a_story_that_gives_the_answer_away_is_not_made(raw, monkeypatch):
@@ -155,7 +198,7 @@ def _answers(monkeypatch, *said):
 
 def test_the_writer_plans_all_seven_at_once_with_the_limits_before_it(raw, monkeypatch, setting):
     good = outline(raw); bad = copy.deepcopy(good); bad["film"]["parts"][-1]["what"] = "She goes home"; setting("SET_COST_MAX_INR", "976"); asked = _answers(monkeypatch, bad, good); p = SPL.plan("SF1"); assert p["id"] == "set-lantern" and SPL.current()["id"] == p["id"] and len(asked) == 2
-    role, system, prompt = asked[0]; assert role == "story_writer" and "at most 60 new pictures and 22 clips" in system and f"at most {SF.room(22, 530)} pictures in all" in system and "@@" not in system and "500 to 560 seconds" in system and ST.book() in system
+    role, system, prompt = asked[0]; assert role == "story_writer" and "has at most 22 clips" in system and f"at most {SF.room(22, 530)} pictures in all" in system and "@@" not in system and "500 to 560 seconds" in system and ST.book() in system
     assert "does not answer its question" in asked[1][2] and "REWRITE IT ONCE" in asked[1][2] and SPL.plan.__doc__
 
 def test_two_bad_plans_or_no_money_make_no_set(raw, monkeypatch):

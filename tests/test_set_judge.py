@@ -162,7 +162,7 @@ def seen(monkeypatch, spent=5.5, **by):
 def test_both_plants_caught_and_the_clean_one_clean_is_the_pass_row(shorts, monkeypatch, capsys):
     asked = seen(monkeypatch); assert SJ.ready()[0] is False; r = SJ.prove(shorts); assert r["status"] == "pass" and SJ.ready() == (True, "the looks at a set's film are proven")
     assert sorted(k for k, _q in asked) == ["clean", "clean", "cut", "cut", "late", "late"] and all("words_match" in q and "ends_whole" in q and "same_people" not in q and "answered" not in q for _k, q in asked)      # only the rows a plant touches
-    ev = json.loads(r["evidence"]); assert ev["proven_rows"] == ["words_match", "ends_whole"] and set(ev["not_proven_rows"]) == set(SJ.ROWS) - {"words_match", "ends_whole"} and SJ.SAYS in ev["why"]      # what it did not prove stands on its row
+    ev = json.loads(r["evidence"]); assert ev["proven_rows"] == ["words_match", "ends_whole"] and set(ev["not_proven_rows"]) == set(SJ.ROWS) - {"words_match", "ends_whole"} and SJ.SAYS in ev["why"] and ev["films"] == ["SH1", "SH2", "SH3", "SH4"]      # what it did not prove stands on its row, and the Shorts it was made of
     said = capsys.readouterr().out; assert "about Rs " in said and f"stops at Rs {SJ.PROOF_MOST_INR:.0f}" in said
 
 @pytest.mark.parametrize("by,why", [({"late": {"words_match": "yes", "ends_whole": "yes"}}, "pictures 20 s late: not caught"), ({"cut": {"words_match": "yes", "ends_whole": "yes"}}, "a film that stops in the middle: not caught"),

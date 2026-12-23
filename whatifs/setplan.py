@@ -45,7 +45,7 @@ def read(raw):
     if p["hero"] not in [x["id"] for x in p["figures"]]: raise ST.Unread(f"the hero {p['hero']} is not in figures")
     p["shorts"] = []
     for n, x in enumerate(ST._list(raw.get("shorts"), "shorts", 1, SHORTS_MOST), 1):
-        x = ST._dict(x, f"Short {n}"); y = {"n": n, "wave": ST._i(x.get("wave"), 1, 2, f"Short {n}: wave"), "leaves": ST._need(x.get("leaves"), f"Short {n}: leaves", 400), "tries": 0, "story": None}
+        x = ST._dict(x, f"Short {n}"); y = {"n": n, "wave": ST._i(x.get("wave"), 1, 2, f"Short {n}: wave"), "turn": ST._i(x.get("turn") or n, 1, SHORTS_MOST, f"Short {n}: turn"), "leaves": ST._need(x.get("leaves"), f"Short {n}: leaves", 400), "tries": 0, "story": None}
         if x.get("story") is not None:
             try: st = ST.read(x["story"])
             except ST.Unread as e: raise ST.Unread(f"Short {n}: {e}")
@@ -89,6 +89,8 @@ def _more(s, x, k):
     if frm and not re.fullmatch(rf"[1-{SHORTS_MOST}]\.[1-9]\d?", frm): raise ST.Unread(f"{at}: from is '{frm}'; it is a Short and its beat, as 3.7, or empty")
     if s.get("same") not in (None, "", 0, False): x["same"] = ST._i(s["same"], 1, max(1, k - 1), f"{at}: same")
     x.update({"from": frm, "back": s.get("back") is True, "clip": s.get("clip") is True and s.get("back") is not True, "view": [ST._pick(v, VIEWS, f"{at}: view") for v in (view * 2)[:2]]})
+    x["beside"] = ST._t(s.get("beside"), 8)
+    if x["beside"] and (not re.fullmatch(rf"[1-{SHORTS_MOST}]\.[1-9]\d?", x["beside"]) or not frm or x["clip"] or x.get("same")): raise ST.Unread(f"{at}: beside is '{x['beside']}'; it is a second Short and its beat, as 2.4, on a shot that has from and no clip and no same")
     if x["back"] and not x.get("same"): raise ST.Unread(f"{at}: it is played backwards and names no earlier shot (same)")
 
 def _opening(st):
@@ -113,7 +115,7 @@ def record(p, clock=None, made=None):
         if len(ch) < part: ch.append([round(c["start"], 2), p["film"]["parts"][part - 1]["name"]])
     return {"shots": out, "chapters": ch}
 
-def drawn(fs): return ST.pictures(fs)                                                   # every picture that has to be made: one that a Short shows too is drawn again, wide
+def drawn(fs): return [k for k in ST.pictures(fs) if not ST.shots(fs)[k - 1]["beside"]]      # every picture that has to be made: one that a Short shows too is drawn again, wide, unless two of them stand side by side
 def clips(fs): return [k for k, x in enumerate(ST.shots(fs), 1) if x["clip"]]
 
 
@@ -167,6 +169,13 @@ def faults(p, before=()):
         n, b = map(int, x["from"].split(".")); s = by.get(n)
         if not s or s["story"] and b > len(s["story"]["beats"]): add("from", f"shot {k} says it shows beat {b} of Short {n}, which is not there")
         elif s["story"] and not ST.own(x["start"] + " " + x["end"]) & ST.own(ST.shown(s["story"], b)): add("from", f"shot {k} says it shows beat {b} of Short {n}, and nothing in it is seen there")
+    begins = [t for t, _name in record(p)["chapters"][1:]]
+    for k, (x, c) in enumerate(zip(xs, clock), 1):      # two upright moments side by side fill the wide frame and cost no picture; they are no opening, no turn and no end
+        if not x["beside"]: continue
+        n, b = map(int, x["beside"].split(".")); s = by.get(n)
+        if not s or s["story"] and b > len(s["story"]["beats"]) or b == 1 or x["from"].endswith(".1"): add("beside", f"shot {k} puts beat {b} of Short {n} beside {x['from']}: both must be there, and neither the opening of a Short")
+        if c["start"] < SJ.LAST_S or c["end"] > sec - SJ.LAST_S or any(c["start"] < t + SJ.SIDE_S and c["end"] > t - SJ.SIDE_S for t in begins): add("beside", f"shot {k} shows two moments side by side in the first minute, in the last one or where a part begins")
+        if c["end"] - c["start"] > STAND_S or any(ST.base(fs, i) == k for i in range(k + 1, len(xs) + 1)): add("beside", f"shot {k} shows two moments side by side for more than {STAND_S:.0f} s, or a later shot takes its picture again")
     rec = record(p); new, old = SJ.share_new(rec["shots"], sec), SJ.nothing_new(rec["shots"])
     if new < S("SET_NEW_MIN", float): add("new", f"{new:.0%} of the long film is new; at least {S('SET_NEW_MIN', float):.0%}")
     if old > SJ.NEW_S: add("stale", f"for {old:.0f} s no picture comes that was not there before; at most {SJ.NEW_S:.0f}")
@@ -175,11 +184,11 @@ def faults(p, before=()):
     for k, (x, c) in enumerate(zip(xs, clock), 1):      # one picture, one view: how long nothing new is to be seen
         now = None if x["clip"] or x["back"] or x["view"][0] != x["view"][1] else (ST.base(fs, k), x["view"][0]); run = c["end"] - c["start"] + (run if now and now == was else 0.0); was = now
         if now and run > STAND_S: add("stands", f"shot {k} stands still for {run:.0f} s; after {STAND_S:.0f} s there is a cut, a clip, or a camera that goes to another part of the picture (view)")
-    fresh = [k for k in drawn(fs) if not xs[k - 1]["from"]]; film = clips(fs)
-    if len(fresh) > S("SET_PICTURES_MOST", int): add("pictures", f"{len(fresh)} new pictures; at most {S('SET_PICTURES_MOST', int)}: let a shot take an earlier one's picture (same)")
+    film = clips(fs)
+    if len(drawn(fs)) > S("SET_PICTURES_MOST", int): add("pictures", f"{len(drawn(fs))} pictures are drawn; at most {S('SET_PICTURES_MOST', int)}: let a shot take an earlier one's picture (same)")
     if len(film) > S("SET_CLIPS_MOST", int): add("clips", f"{len(film)} clips; at most {S('SET_CLIPS_MOST', int)}: keep them for the opening, the heroes and the turns")
     cost = SF.price(len(drawn(fs)), len(film), sec, SJ.shown_s(SJ.pieces(rec["chapters"], sec)))["inr"]
-    if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures")
+    if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures. First put moments of the Shorts side by side (beside)")
     for u in ST.unsafe(fs): add("unsafe", f"the long film: {u}")
     bad = ST.slop(ST.text(fs))
     if bad: add("slop", "the long film sounds like a machine: " + ", ".join(f"'{x}'" for x in dict.fromkeys(bad)))
@@ -261,7 +270,7 @@ def next_story(ep, now=None):
     p = current() if on() else None
     if not p: return None
     state = standing(p); may = None
-    for s in sorted(p["shorts"], key=lambda s: s["wave"]):
+    for s in sorted(p["shorts"], key=lambda s: (s["wave"], s["turn"], s["n"])):
         if state[s["n"]][0] != "open": continue
         if s["wave"] == 2 and may is None: may, why = go(p, state, now); log(f"set {p['id']}: its second Shorts wait ({why})", "INFO", ep) if not may else None
         if s["wave"] == 2 and not may: return None
@@ -269,6 +278,9 @@ def next_story(ep, now=None):
         if anew:
             s["story"], notes = ST.write(ep, {"say": _order(p, s, old)}, now); s.update(_opening(s["story"]), title=s["story"]["title"]); bad = [say for c, say in faults(p) if c in ("answer", "alike", "hero", "people") and ("Short " + str(s["n"])) in say]
             if bad: raise ST.Held("; ".join(bad)[:300])
+            for x in ST.shots(p["film"]["script"]) if old and p["film"]["script"] else []:      # another story stands here now: what the long film took from the old one is a new moment, drawn for it
+                if x["from"].startswith(f"{s['n']}."): x.update({"from": "", "beside": ""})
+                if x["beside"].startswith(f"{s['n']}."): x["beside"] = ""
             keep({k: v for k, v in p.items() if k != "over"}, now)
         else: notes = [f"{c}: {say}" for c, say in ST.faults(s["story"])]
         return dict(s["story"], id=f"{p['id'][:50]}-{s['n']}" + ("b" if s["tries"] > ST.FIRST_TRIES else ""), set=p["id"], set_n=s["n"]), notes
@@ -288,19 +300,20 @@ FORM = """HAND IN one JSON object and nothing else: the plan of a SET, seven fil
              "what": "what happens, and which Short's moments come back in it, seen now from the other side", "left_out": "what the Short left out here", "mood": "one of @@MOODS@@"}]}}
 THE LONG FILM is no row of the Shorts: it is the one story behind them, seen from the side that no Short showed. It opens on something new, never on the opening of a Short. Each part happens BECAUSE of the one before. It runs @@AIM@@ seconds in all, at least @@NEW@@ per cent of them fresh. Its last two minutes answer the question, in those words, and nothing before them does.
 EACH SHORT is whole without the others: somebody who sees only this one laughs, aches or shivers and has an ending. It never says the answer, and never asks anybody to watch the long film. The six are DIFFERENT: another wish or dread, another place, another opening line and first picture, another mood.
-WHAT IT MAY COST: the long film has at most @@FRESH@@ new pictures and @@CLIPS@@ clips, and at most @@ALL@@ pictures in all with those that come back. Plan it so.
+WHAT IT MAY COST: the long film has at most @@CLIPS@@ clips, and at most @@ALL@@ pictures in all, new ones and those that come back from a Short together. Plan it so.
 Write plain ASCII."""
 SCRIPT = """HAND IN one JSON object and nothing else: {"parts": [{@@BEAT@@}, one for each part you are asked for, in their order]}.
 Each part's beats are a story's beats, as above. A shot says besides:
  "from": "3.7" when beat 7 of Short 3 shows this very moment too (take the scene, seen from this film's side), else leave it out. "clip": true when it is filmed; everything else is a picture in which only the camera moves, and nobody in it is moved, so write it as a moment that can stand.
+ "beside": "2.4" (with from) when beat 4 of Short 2 stands beside it, half the frame each, as those Shorts show them: it costs no picture. At most 6 seconds, never in the first minute, in the last one, within 8 seconds of a part's beginning, and never beat 1 of a Short. Write the shot out all the same.
  "view": ["whole", "left"] where the camera begins and ends in a picture that is not filmed: whole, left, middle, right. A picture that stands on one view for more than 6 seconds is dead. "same": <the number of an EARLIER shot of this film whose picture is taken again, counted through the whole film from 1>. "back": true (with same) when that shot's clip is played backwards.
-CLIPS go to the opening first, then to the heroes and to the turns. A new picture comes at least every 20 seconds. The film is WIDE: write pictures for a wide frame, with somebody on the left and something on the right to go to.
+CLIPS go to the opening first, then to the heroes and to the turns. A new picture comes at least every 20 seconds. The whole film has at most @@ALL@@ pictures; shots with beside or same are none. The film is WIDE: write pictures for a wide frame, with somebody on the left and something on the right to go to.
 A voice tells it as one tells a friend: about 2.5 words a second, never more than 3, and in every part a moment without words. The narrator never says what the picture shows."""
 
 def _fill(t, p=None):
     from whatifs import setfilm as SF
     f = ST.form(); beat = f[f.index('"beats": ['):f.index("}]}\nOPENINGS")] + "}]"; n = S("SET_CLIPS_MOST", int)
-    for k, v in (("BEAT", beat), ("VOICES", ", ".join(ST.VOICES)), ("WELLS", ", ".join(ST.WELLS)), ("MOODS", ", ".join(ST.MOODS)), ("AIM", f"{AIM_S[0]:.0f} to {AIM_S[1]:.0f}"), ("NEW", f"{100 * S('SET_NEW_MIN', float) + 15:.0f}"), ("FRESH", S("SET_PICTURES_MOST", int)), ("CLIPS", n), ("ALL", SF.room(n, sum(AIM_S) / 2))): t = t.replace(f"@@{k}@@", str(v))
+    for k, v in (("BEAT", beat), ("VOICES", ", ".join(ST.VOICES)), ("WELLS", ", ".join(ST.WELLS)), ("MOODS", ", ".join(ST.MOODS)), ("AIM", f"{AIM_S[0]:.0f} to {AIM_S[1]:.0f}"), ("NEW", f"{100 * S('SET_NEW_MIN', float) + 15:.0f}"), ("CLIPS", n), ("ALL", min(S("SET_PICTURES_MOST", int), SF.room(n, sum(AIM_S) / 2)))): t = t.replace(f"@@{k}@@", str(v))
     return t
 
 def _order(p, s, old=None):
