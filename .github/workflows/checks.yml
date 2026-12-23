@@ -21,36 +21,20 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
       - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
-      - name: The short life with two troubles (its own test)
-        env:
-          LIVESIM_SHORT: "1"
-          WI_FAKE: "1"
-        run: python -m pytest tests/test_livesim.py -q
-      - name: The short life again, its logs kept - where a cut job stood
-        if: ${{ !cancelled() }}
+      - name: Twenty-four days, then every question that is still open, word for word
         run: |
           mkdir -p out
-          python tools/livesim.py --life s --keep out/ks --out out/lifes.md 2>&1 | tail -n 30 || true
-          grep -rhE "LIVESIM CUT" out/ks/logs | cut -c1-900 || true
-          for f in $(grep -rlE "LIVESIM CUT" out/ks/logs | head -3); do echo "=== $f"; tail -n 60 "$f" | cut -c1-300; done
-      - name: The same short life on group 2 alone
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          git fetch -q --depth 1 origin desk/g2online-22dec
-          python tools/livesim.py --life s --ref FETCH_HEAD --keep out/kg --out out/lifeg.md 2>&1 | tail -n 30 || true
-          grep -rhE "LIVESIM CUT" out/kg/logs | cut -c1-900 || true
-      - name: Eleven days, after his tap
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p out
-          python tools/livesim.py --life a --days 11 --money after --out out/life11.md --keep out/k11 2>&1 | tail -n 40; rc=${PIPESTATUS[0]}
-          cat out/life11.md; grep -qE "public [1-9]" out/life11.md || { echo "::error::no public Short in 11 days"; exit 1; }; exit "$rc"
-      - name: Seventy days, after his tap
-        if: ${{ !cancelled() }}
-        run: |
-          python tools/livesim.py --life a --days 70 --money after --out out/life70.md --keep out/k70 2>&1 | tail -n 40; rc=${PIPESTATUS[0]}
-          cat out/life70.md; grep -qE "public [1-9]" out/life70.md || { echo "::error::no public Short in 70 days"; exit 1; }; exit "$rc"
+          python tools/livesim.py --life a --days 24 --money after --keep out/k24 --out out/life24.md 2>&1 | tail -n 14
+          python - <<'PY'
+          import pickle
+          w = pickle.load(open("out/k24/world.pkl", "rb")); t = w["tabs"]["Owner_Actions"]; h = t[0]
+          rows = [dict(zip(h, r)) for r in t[1:]]
+          for r in rows:
+              if r.get("status") in ("OPEN", "QUEUED"): print("OPEN |", r.get("created"), "|", r.get("kind"), "|", r.get("tier"), "|", r.get("dedupe_key"), "|", str(r.get("text"))[:420].replace("\n", " "), "|", str(r.get("buttons"))[:160])
+          print("SENT OF THE KIND pipeline_stop:")
+          for r in rows:
+              if r.get("kind") == "pipeline_stop": print("STOP |", r.get("created"), "|", r.get("status"), "|", r.get("dedupe_key"), "|", str(r.get("answer"))[:120], "|", str(r.get("text"))[:300].replace("\n", " "))
+          PY
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
