@@ -500,14 +500,11 @@ def _translations(vid, row, got, late, now):
     return _shown(sent, langs, PUB.yt_read(vid), late)
 
 def _size_receipt(vid, got, late):
-    """The size of the file YouTube holds, asked once it has processed the video, and whether its viewers get it in HD by now. What YouTube never says is closed with those words, never called right."""
+    """The size of the file YouTube holds, asked once it has processed the video. What YouTube never says is closed with those words, never called right."""
     from whatifs import publish as PUB
     size = PUB.yt_size(vid) if got.get("processed") else None
-    if size and min(size) < FULL_W: return [DRIFT, f"YouTube holds it at {size[0]} x {size[1]}, not {FULL_W} x 1920"]
-    if got.get("processed") and got.get("hd") is False:      # 23 Dec 2026: the whole file is there, and the viewers still get it in SD
-        return [DRIFT, f"YouTube still shows it in SD {S('RELEASE_SETTLE_H')} hours after it was made"] if late else [WAITING, "YouTube does not show it in HD yet"]
     if not size: return [SKIPPED, "YouTube never said the size it holds"] if late else [WAITING, "YouTube has not said the size it holds yet"]
-    return [KEPT, f"{size[0]} x {size[1]}"]
+    return [KEPT if min(size) >= FULL_W else DRIFT, f"{size[0]} x {size[1]}" if min(size) >= FULL_W else f"YouTube holds it at {size[0]} x {size[1]}, not {FULL_W} x 1920"]
 
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
