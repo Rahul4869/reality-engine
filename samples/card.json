@@ -1,0 +1,19 @@
+{
+ "card_id": "voice-act-23dec",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.act.a",
+   "kind": "voice_el_v4",
+   "text": "You stretch, and kick the front off your house. [amused] So you did. [surprised] You stand up, and the roof comes too. [excited] She HAS to see this! [amused] One sneeze, and the city's gone. [quietly] So you back away from everybody. [whispers] One more step. [quietly] ...It's gone. [softly] You can't fix a paper moon with these fingers. [warmly] So you lift her up to the real one. [breathless] Now you're terrified. [smiling] And she likes it.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  },
+  {
+   "key": "voice.el.act.b",
+   "kind": "voice_el_v4",
+   "text": "[delighted] You stretch, and kick the front off your house. [dry, amused] So you did. [laughing] You stand up, and the roof comes too. [breathless, like a child] She HAS to see this! [whispers] One sneeze, and the city's gone. [slow, afraid] So you back away from everybody. [very quiet] One more step. [heartbroken] ...It's gone. [sad] You can't fix a paper moon with these fingers. [warm, hopeful] So you lift her up to the real one. [scared, fast] Now you're terrified. [amused] And she likes it.",
+   "voice": "gOupLcAkjEnguROwi4oS"
+  }
+ ]
+}
