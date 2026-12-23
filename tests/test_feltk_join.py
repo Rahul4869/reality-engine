@@ -40,7 +40,7 @@ def test_a_dead_take_is_thrown_out_inside_the_machine_and_made_again_there(real,
 
 def test_without_a_passed_proof_or_with_the_months_stop_reached_no_machine_starts(real, wd, setting):
     sc, pl = _plan(); setting("FREE_MOTION_PROOF", "2026-12-23T10:00:00Z fail USD 0.60"); st = _through(sc, pl, wd); assert _starts(real) == [] and st["raw"] == {} and "no passed proof" in st["why"]
-    setting("FREE_MOTION_PROOF", "2026-12-23T10:00:00Z pass USD 0.60"); core.store().append(FM.TAB, [{"run": "SHOLD", "month": FM.month(), "ep": "SHOLD", "state": "closed", "usd_most": 17.0, "usd": 17.0}])
+    setting("FREE_MOTION_PROOF", "2026-12-23T10:00:00Z pass USD 0.60"); core.store().append(FM.TAB, [{"run": "SHOLD", "month": FM.month(), "ep": "SHOLD", "state": "closed", "usd_most": 24.5, "usd": 24.5}])
     os.remove(os.path.join(wd, TK.FILE)); st = _through(sc, pl, wd); assert _starts(real) == [] and "the month's stop" in st["why"]
 
 
