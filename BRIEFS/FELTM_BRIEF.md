@@ -46,6 +46,11 @@ EYE_EXAM.md, third part: on the ice film's takes the ranker chose a good clip in
 - What works without a chooser (measured on both films): a WHOLE BODY NEAR taking ONE blow or pull 18 of 23 clips; OWN HANDS OR THE SKY IN FIRST PERSON 14 of 18; pictures of a man held by ice, water or ground 30 of 36. What does not: a small man under a parachute, frost or blood growing on him, hands in pain, a glass body, edits that add frost or blood.
 - A NEW RULING is being written on this (FELT_MACHINE_2.md, comes to BRIEFS/ today). UNTIL THEN, K: go on with what no form changes (the plan of an ordeal, the lock that asks the form, shortfacts, lengths and seconds, breath and heart, marks drawn by code, the join with M); do not spend more on choose() and refuse() than the hook and its offline stand-in. M: unchanged.
 
+## PART M IS DONE (added 23 Dec 07:03 IST): desk/feltm-23dec d6f073c2, DUET/REPORT_FELTM.md. PART K, take it in now
+Both machines ran really through the new code (USD 0.50). Do its list "What K changes": FREE_MOTION_USD_MONTH 25 (the owner's own limit on the account is 25 and stops it as well); ONE picture an edit, always (44 s, and the man stays); bodytrack.lay before the mix; WORK/free_takes/ in the run's artifact; takepick.py with only dead files rejected.
+- NOT PROVEN: "the same man" after an edit (the proof was given an empty place). The real proof run asks it again with own2_face.jpg.
+- THE CLIP MODEL'S FILTER STAYS OFF: its licence (OpenMDW-1.1, read today at openmdw.ai and on the model's card) allows commercial use and has no clause on it; the older NVIDIA licence that has one is not this model's. In its place, before every clip: the word check on every order, and the stills look on the picture. Neither may be skipped, not in a proof either.
+
 ## PART K JOINS THE MACHINE (added 23 Dec 06:03 IST; it overrides point 6 of PART K where they differ)
 - YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
 - THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
