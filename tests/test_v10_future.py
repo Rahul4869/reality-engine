@@ -55,8 +55,8 @@ def _bench(n=2):
 
 def test_pilot_bonus_moves_the_bench_score(monkeypatch):
     _bench(1); old = (core.now_utc() - dt.timedelta(hours=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    core.store().append("Pilots", [{"ts": old, "id": f"PLx{i}", "bench_id": "B0" if i == 3 else f"Z{i}", "yt_id": f"y{i}", "views": "" if i == 3 else str(100), "bonus": ""} for i in range(4)])
-    monkeypatch.setattr(PUB, "yt_engaged_views", lambda vid, since: 300)
+    core.store().append("Pilots", [{"ts": old, "id": f"PLx{i}", "bench_id": "B0" if i == 3 else f"Z{i}", "yt_id": f"y{i}", "views": "" if i == 3 else str(1000), "bonus": ""} for i in range(4)])
+    monkeypatch.setattr(PUB, "yt_engaged_views", lambda vid, since: 3000)      # TINY NUMBERS: pilots YouTube tested; under 900 views none earns or costs a bonus
     assert PL.measure() == 1
     b = next(r for r in core.store().rows("Premise_Bench") if r["bench_id"] == "B0"); assert float(b["combined"]) == pytest.approx(9.0)
 

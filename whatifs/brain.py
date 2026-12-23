@@ -91,11 +91,13 @@ def _p_beats(a1, b1, a0, b0, n=4000, seed=7):
 def _untaught(st, fmt, rows, now):
     """TINY NUMBERS: a level no film of ours says anything about any more (its films are of before his first Resume, or YouTube never tested them) loses what was concluded from them -
     status "untested", which rests, praises and forbids nothing (the Palace's mirror of it retires with it)."""
+    from whatifs import changes as CH
     if not S("JUDGED_ON", bool): return
     seen = {f"{fmt}:{fam}:{r.get(fam) or 'unknown'}" for r in rows for fam in FAMILIES}; k = S("BRAIN_PRIOR_STRENGTH", float) * 0.5
-    for t in st.rows("Technique_Evidence"):
+    gone = [t for t in st.rows("Technique_Evidence") if t.get("format") == fmt and str(t.get("technique_id") or "") not in seen and t.get("status") != "untested" and t.get("source_type") in ("own_data", "", None)]
+    if not gone or fmt == "short" and not CH.may_start("the openings", now, st)[0]: return      # SAFECHANGE: the openings' weights hold still while a change is on trial
+    for t in gone:
         tid = str(t.get("technique_id") or "")
-        if t.get("format") != fmt or tid in seen or t.get("status") == "untested" or t.get("source_type") not in ("own_data", "", None): continue
         st.update("Technique_Evidence", "technique_id", tid, {"alpha": round(1 + k, 2), "beta": round(1 + k, 2), "trials": 0, "successes": 0, "n_videos": 0, "p_beats_baseline": 0.5, "effect_pp": 0,
                                                               "status": "untested", "last_validated": "", "expires_at": "", "updated": iso(now)})
         st.append("Brain_Log", [{"ts": iso(now), "event": "status", "technique_id": tid, "from": t.get("status"), "to": "untested", "evidence": "no film of ours that YouTube tested uses it"}])

@@ -189,10 +189,10 @@ def _window_metrics(v, name, days, processed, st, now):
     return m
 
 
-def _usual(kind, name, st, rs=None):
+def _usual(kind, name, st, rs=None, book=None):
     """(median, n): the channel's own usual number for that kind and window - own memos and every member of that kind's digests; under 5 -> None."""
     from whatifs import lifetime as LIFE
-    vals = []; book = LIFE.films(st) if S("JUDGED_ON", bool) else {}; ok = lambda y: not book or LIFE.counts(y, kind, book)      # TINY NUMBERS: a usual is made of films YouTube tested, public since his first Resume
+    vals = []; book = LIFE.films(st) if book is None else book; ok = lambda y: LIFE.counts(y, kind, book)      # TINY NUMBERS: a usual is made of films YouTube tested, public since his first Resume
     for m in (MEM.rows(st) if rs is None else rs):
         b = m.get("body") or {}; mt = b.get("metrics") or {}
         if m.get("type") != "performance_memo" or b.get("window") != name or mt.get("kind") != kind: continue
@@ -238,8 +238,8 @@ def windows(st=None, now=None):
             if v["kind"] != "short" and name in ("7d", "28d"):              # RULINGS_U2m 4: a long video's ledger row names the window it asked for
                 try: _long_ledger(v, name, days, st, now)
                 except Exception as x: log(f"traffic ledger of a long video skipped: {scrub(x)}", "WARN")
-            usual, n = _usual(kind, name, st, rs)
-            own = v["kind"] != "short" or (usual is not None and LIFE.counts(v["yt_id"], "short", book) and (m["views"] >= usual * X or m["views"] * X <= usual))
+            usual, n = _usual(kind, name, st, rs, book)
+            own = v["kind"] != "short" or (usual is not None and LIFE.counts(v["yt_id"], "short", book, m["views"]) and (m["views"] >= usual * X or m["views"] * X <= usual))
             if not own: digest[name] += [v]; continue
             if len(written) >= S("PERF_MEMOS_DAY", int): digest[name].append(v); continue
             y = v["yt_id"]; title = titles.get(y) or titles.get(v.get("video_key")) or str(v.get("video_key") or y)

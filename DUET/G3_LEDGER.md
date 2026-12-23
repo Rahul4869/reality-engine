@@ -598,7 +598,8 @@ How to read a row
 2. **Not on the live road, by their nature** (lists that only the tests hold the code against): UNWATCHED_MAX, NOT_A_DEPENDENCY, NOT_A_DEPENDENCY_MAX (drift.py), SAME, WATCHED, OURS (pricebook.py).
 3. **On a road that is not open yet**: mission_control/worker.js. Cloudflare runs the OLD Worker until his hand has put the new file and the key there.
 4. **Never reached now**: the second half of bettertools.may_start (its own 14-day rule). The one book of changes (changes.may_start) answers first.
-5. Rows marked "both sides" were read by hand. The ones most sides changed: manage.tick, learn and setup, shorts2.run and make, looks.buyer, makers.gone, silence._doors, steward.switch and _log, costguard._org_lines.
+5. **Never called, on main neither** (found by the small-numbers half): owner_brief.learn. Nothing writes OWNER_TASTE_PROVEN, so "his proven picks" never reach a writer. Left as it is: no join lost it.
+6. Rows marked "both sides" were read by hand. The ones most sides changed: manage.tick, learn and setup, shorts2.run and make, looks.buyer, makers.gone, silence._doors, steward.switch and _log, costguard._org_lines.
 
 ## forever (desk/forever-22dec) (150 rows)
 
@@ -1109,3 +1110,34 @@ How to read a row
 |---|---|---|---|---|---|---|
 | UNTAPPED | new | checkup.py:81 | checkup.py:90 simulate | data | through simulate: test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | same |
 | simulate() | changed | checkup.py:82 | cli.py:230 main | on | test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | same |
+
+## small numbers, second half (G3_NEXT of 23 Dec, point 2; my own code) (26 rows)
+
+| function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
+|---|---|---|---|---|---|---|
+| films() | new | lifetime.py:113 | brain.py:108 update_library; breakout.py:130 tested_marks | on | test_tiny_numbers_2::test_the_usual_of_a_winner_is_made_of_tested_shorts_alone | own |
+| counts() | new | lifetime.py:127 | brain.py:108 update_library; learning.py:242 windows | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_an_untested_short_is_never_a_flop_of_its_own | own |
+| tested_words() | new | lifetime.py:132 | lifetime.py:173 _read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_a_hundred_views_a_day_are_not_called_a_push_before_youtube_tested_it | own |
+| tested_marks() | new | breakout.py:126 | breakout.py:191 hits; breakout.py:126 monitor; breakout.py:252 monitor; shorts2.py:523 _earned | on | test_tiny_numbers_2::test_a_hits_line_is_measured_on_tested_shorts_alone | own |
+| monitor() long floor | changed | breakout.py:255 | manage.py:592 tick | BREAKOUT_MIN_VIEWS 2000 | test_tiny_numbers_2::test_a_long_video_takes_off_only_over_the_floor | own |
+| HIT_DAYS, _recent_videos(hours) | new | breakout.py:114 | breakout.py:205 monitor | with HIT_VIEWS 20000 | test_tiny_numbers_2::test_a_slow_hit_gets_its_follow_up_up_to_its_fourteenth_day | own |
+| line() floor | changed | appetite.py:119 | appetite.py:49 read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_the_hourly_line_never_falls_under_the_floor | own |
+| _untaught() | new | brain.py:91 | brain.py:109 update_library | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_what_the_rejected_films_taught_is_taken_back | own |
+| update_library() 60 % | changed | brain.py:136 | brain.py:349 daily | WINNER_ENGAGED_MIN 0.60 | test_tiny_numbers_2::test_proven_needs_the_outside_line_and_not_only_our_own_average | own |
+| early() base | changed | learning.py:663 | breakout.py:215 monitor | on | test_tiny_numbers_2::test_twelve_views_beside_four_are_no_early_breakout | own |
+| _usual() base | changed | learning.py:192 | learning.py:241 windows | on | test_tiny_numbers_2::test_the_usual_of_a_window_leaves_out_untested_and_rejected_films | own |
+| _short_teach() 300 views | changed | learning.py:772 | learning.py:248 windows | RETENTION_MIN_VIEWS 300 | test_tiny_numbers_2::test_a_shorts_lines_are_marked_from_three_hundred_views_on | own |
+| served() | new | growth.py:19 | growth.py:29 lessons_for; dash.py:742 panel; manage.py:2497 monthly_brief | reads JUDGE_FROM | test_tiny_numbers_2::test_the_four_lessons_of_november_are_not_served | own |
+| long_history() | new | manage.py:2068 | manage.py:1227 learn | on | test_tiny_numbers_2::test_the_usual_of_a_long_video_is_made_of_tested_films | own |
+| long_reading() | new | manage.py:2073 | manage.py:1247 learn | on | test_tiny_numbers_2::test_the_learning_job_writes_no_lesson_and_no_credit_from_thirteen_views | own |
+| pkg_rescue() history | changed | manage.py:2175 | manage.py:1175 learn | PKG_RESCUE_ON | test_tiny_numbers_2::test_a_long_videos_pace_is_compared_with_tested_films_alone | own |
+| _hour_rows() median | changed | manage.py:53 | manage.py:64 _learn_hour | on | test_tiny_numbers_2::test_the_posting_hour_is_not_learned_from_a_handful | own |
+| taste_block() | changed | owner_brief.py:140 | room.py:270 run_room | on | test_tiny_numbers_2::test_his_topic_is_proven_by_a_tested_film_alone | own |
+| owner_brief.learn() | changed | owner_brief.py:120 | none | FINDING: NO LIVE CALLER, on main neither - nothing ever writes OWNER_TASTE_PROVEN, so taste_block says nothing | test_tiny_numbers_2::test_his_topic_is_proven_by_a_tested_film_alone | own |
+| experiment_results() 300 views | changed | community.py:246 | manage.py:1158 learn | on | test_tiny_numbers_2::test_a_country_is_not_said_to_dominate_a_handful_of_views | own |
+| winners() | new | shortslab.py:70 | shortslab.py:87 link_pack | off: LINK_PACK_ALL TRUE takes the other road | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
+| bonus_of() | new | pilots.py:5 | pilots.py:27 measure | off: no pilots are made | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
+| _format_scores() | changed | specials.py:252 | specials.py:262 pick_format | off: old special reels | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
+| caretaker tips, craftbook._aired() | changed | caretaker.py:252 | caretaker.py:241 advisor itself, weekly; craftbook.py:199 replay | tips on; the card replay off | through judged and counts; no test of their own names the change | own |
+| _topic() first proof (H5) | changed | reproof.py:191 | reproof.py:188 tick | PROOF_SELF_ON | test_topicgate_advice_22dec::test_its_very_first_proof_starts_by_itself | own |
+| _th(), nth winner (H11) | new | ladder.py:422 | ladder.py:455 order_followup | on | test_tiny_numbers_2::test_a_second_winner_of_the_month_adds_its_figure | own |

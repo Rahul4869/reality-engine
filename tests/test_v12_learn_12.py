@@ -98,10 +98,10 @@ def test_a_shorts_own_memos_ledger_their_sources(monkeypatch):
     from whatifs import brain as BR, manage as MG
     lm = json.dumps([[0.0, 3.0, 0, "kling", False, "line 0"], [3.0, 6.0, 1, "kling", False, "line 1"]])
     for y, age in (("s7", 10.5), ("s28", 31.5)):
-        store().append("Monitor48", [{"yt_id": y, "video_key": "SH-" + y, "kind": "short", "published": iso(NOW - dt.timedelta(days=age)), "v24": "", "v48": "", "updated": ""}])
+        store().append("Monitor48", [{"yt_id": y, "video_key": "SH-" + y, "kind": "short", "published": iso(NOW - dt.timedelta(days=age)), "v24": "", "v48": "900", "updated": ""}])      # TINY NUMBERS: tested by YouTube, else it has no memo of its own
         store().append("Specials", [{"id": "SH-" + y, "kind": "short", "sec": "45.0", "line_map": lm}])
     monkeypatch.setattr(BR, "_short_days", DAYS)
-    monkeypatch.setattr(LRN, "_usual", lambda kind, name, st, rs=None: (1000.0, 6))
+    monkeypatch.setattr(LRN, "_usual", lambda *a, **k: (1000.0, 6))
     calls = []
     def pull(y, t, dur=None, end=None):
         calls.append((y, (end - t).days)); return {"views": 35, "sources": {"SHORTS": 30, "YT_SEARCH": 5}}

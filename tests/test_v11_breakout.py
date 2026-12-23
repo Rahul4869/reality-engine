@@ -48,8 +48,8 @@ def test_monitor_flags_a_breakout_once_and_waits_for_the_owner(monkeypatch, sett
     pub = (now - dt.timedelta(hours=49)).strftime("%Y-%m-%dT%H:%M:%SZ")
     st = core.store()
     st.append("Episodes", [{"episode_id": "E9", "yt_id": "hot", "slot_et": pub, "status": "LIVE"}])
-    st.append("Monitor48", [{"yt_id": f"old{i}", "kind": "long", "v48": 100} for i in range(3)])
-    monkeypatch.setattr(BRK, "_views", lambda ids: {i: 900 for i in ids})            # 9x the usual 100
+    st.append("Monitor48", [{"yt_id": f"old{i}", "kind": "long", "v48": 1000} for i in range(3)])
+    monkeypatch.setattr(BRK, "_views", lambda ids: {i: 9000 for i in ids})           # 9x the usual 1,000 (TINY NUMBERS: 900 beside a usual of 100 takes off nowhere)
     found = BRK.monitor(now)
     assert [f["yt_id"] for f in found] == ["hot"] and BRK.monitor(now) == []            # once
     row = next(r for r in st.rows("Owner_Actions") if r["kind"] == "breakout")
