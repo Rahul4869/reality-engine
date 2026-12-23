@@ -624,7 +624,7 @@ def _fill(f, W, H):
     import cv2
     h, w = f.shape[:2]; z = max(W / w, H / h); g = cv2.resize(f, (max(W, round(w * z)), max(H, round(h * z))), interpolation=cv2.INTER_CUBIC if z > 1 else cv2.INTER_AREA); y, x = (g.shape[0] - H) // 2, (g.shape[1] - W) // 2; return g[y:y + H, x:x + W]
 FILM_MOST_S = 40.0
-MOVES = (5, 8)      # the long moves of a film
+PICTURES, SHORTEST = (6, 16), 1.5      # the pictures of a film; how short one may be that is not the hit
 _CUT = _p("object", "a piece", properties={"file": _p("string", "a clip, or a picture (it stands as it is: move it with shake first)"), "from": _p("number", "its first second (0)", minimum=0), "to": _p("number", "its last second (its end); a picture needs it", minimum=0), "speed": _p("number", "1 = as it is, 2 = twice as fast", minimum=0.5, maximum=4)}, required=["file"])
 _SND = _p("object", "a sound", properties={"file": _p("string", "a sound file"), "at": _p("number", "second it begins", minimum=0), "db": _p("number", "how loud: 0 = as made, -12 = under the rest", minimum=-40, maximum=6)}, required=["file", "at"])
 @tool("join", "The whole film from a cut list: 1080 x 1920, 30 frames a second, its sounds and its words. Gives the film and a sheet of it. Join a whole draft early.", ("cuts",), cuts=_p("array", "the pieces in order", minItems=1, maxItems=40, items=_CUT), sounds=_p("array", "the sounds", maxItems=40, items=_SND),
@@ -689,6 +689,7 @@ def join(job, r, cuts, sounds=(), captions=()):
         c.release()
     while len(seen_) % 8: seen_.append(np.zeros_like(seen_[0]))
     s = np.vstack([np.hstack(seen_[k:k + 8]) for k in range(0, len(seen_), 8)]); k = min(1.0, SHEET_SIDE / max(s.shape[:2])); sh = _new(job, "film-sheet", ".jpg"); cv2.imwrite(sh, cv2.resize(s, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else s, [cv2.IMWRITE_JPEG_QUALITY, 88])
-    return {"files": [_rel(job, out), _rel(job, sh)], "note": f"{T:.1f} s, {len(plan)} pieces" + (f": the form is {MOVES[0]} to {MOVES[1]} long moves" if len(plan) > MOVES[1] else "") + (f"; at {over[0]:.1f} s the words lie on a face, no height is free in every shot" if over else "") + (", no sound" if not len(sounds or ()) else "") + (f". THE GATES would say no: {heard}" if v and heard else "")}
+    brief = ", ".join([str(i) for i, x in enumerate(plan, 1) if x[1] < SHORTEST * OUT_FPS - 1][:6])
+    return {"files": [_rel(job, out), _rel(job, sh)], "note": f"{T:.1f} s, {len(plan)} pieces" + (f": the form is {PICTURES[0]} to {PICTURES[1]} pictures" if len(plan) > PICTURES[1] else "") + (f"; under {SHORTEST} s: piece {brief}" if brief else "") + (f"; at {over[0]:.1f} s the words lie on a face, no height is free in every shot" if over else "") + (", no sound" if not len(sounds or ()) else "") + (f". THE GATES would say no: {heard}" if v and heard else "")}
 
 TOOLS = {n: TOOLS[n] for n in "pictures edit clips sharpen sheet look check measure mark fall rise dark dye shake crop strain sound join".split()}      # the names of the seam, in its order: a tool more or less is an error here

@@ -1,4 +1,4 @@
-"""THE FORM OF THE AGENT'S FILM (FILM_AGENT_BUILD orders 9, 10 and 12, 23 Dec 2026): one journey in at most eight long moves, the whole man in his place, one small line of words at one height, the shake at the hit alone. The shot list is
+"""THE FORM OF THE AGENT'S FILM (FILM_AGENT_BUILD orders 9, 10, 12 and 13, 23 Dec 2026): one journey in 6 to 16 pictures, each an act and its answer, the home view coming back with the sand higher on him, one small line of words at one height, the shake at the hit alone. The shot list is
 judged by code before a machine is asked; the first ask of clips is one long move, looked at before the rest. All offline."""
 import json, os, types
 import cv2, numpy as np, pytest
@@ -8,8 +8,9 @@ from tests.test_filmagent_loop import DONE, SAVE, clean, names, talk, texts
 from tests.test_filmtools import _clip, _frame, do, frames, job, looks, road      # noqa: F401 (fixtures)
 
 
-def _row(n, view="whole body", **k): return dict({"shot": f"{n} | 4 s | he goes one step on", "where": "in the hole, the red rock behind him", "faces": "to the sea, left", "deep": "to the waist", "wet": "wet to the chest", "view": view}, **k)
-LIST = [_row(i) for i in range(1, 5)] + [_row(5, "close"), _row(6, "close")]
+def _row(n, view="whole body", deep="waist", **k): return dict({"shot": f"{n} | 2 s", "does": f"he pulls, try {n}", "answer": "the other leg goes deeper", "where": "in the hole, the red rock behind him", "faces": "to the sea, left", "deep": deep, "wet": "wet to the chest", "view": view}, **k)
+LIST = [_row(1, "home", "shin"), _row(2, "act", "knee"), _row(3, "home"), _row(4, "act"), _row(5), _row(6, "face", "chest"), _row(7, "home", "chest"), _row(8, "act", "chest"), _row(9, "home", "free")]
+def _but(i, **k): return [dict(r, **k) if n == i else r for n, r in enumerate(LIST)]
 def _ledger(rows, lines=()): return {"use": [("ledger", {"table": rows, "lines": list(lines)})]}
 MOVE = {"name": "fall", "first": "takes/a.mp4", "words": "He drops to the waist.", "frames": 97, "goes_on": ["He sinks on.", "It packs hard."]}
 def _clips(*orders): return {"use": [("clips", {"orders": list(orders), "seeds": 2})]}
@@ -17,7 +18,8 @@ def _asked(k): return [a[0] for a in k.asked]
 
 
 # ------------------------------------------------------------------ the shot list, before a machine is asked
-@pytest.mark.parametrize("rows,why", [([], "shot list"), ([_row(i) for i in range(9)], "8"), ([_row(1), _row(2, where="")], "where"), ([_row(1), _row(2, faces=" ")], "faces"), ([_row(1, deep="")], "deep"), ([_row(1), _row(2), _row(3, "close"), _row(4, "close")], "whole body")])
+@pytest.mark.parametrize("rows,why", [([], "shot list"), (LIST[:5], "6 to 16"), (LIST[:5] + [_row(i) for i in range(20, 32)], "6 to 16"), (_but(4, where=""), "where"), (_but(4, faces=" "), "faces"), (_but(4, deep="very"), "deep"), (_but(4, does=""), "does"), (_but(4, answer=""), "answer"),
+    (_but(2, view="whole body"), "home view"), ([dict(r, deep="waist") for r in LIST], "home view"), (_but(4, view="act"), "at least half"), (_but(1, view="face")[:7] + [_row(8, "face", "chest"), _row(9), _row(10)], "face alone"), (_but(4, view="act", does=LIST[3]["does"]) + [_row(10), _row(11)], "same view")])
 def test_no_machine_is_asked_on_a_shot_list_that_breaks_the_form(rows, why, tmp_path, monkeypatch):
     first = _ledger(rows) if rows else {"use": [("ledger", {})]}; r, c, k = loop(tmp_path, [first, {"use": [("pictures", {"orders": [{"words": "a man"}]})]}, SAVE, DONE], monkeypatch); clean(c)
     assert "pictures" not in _asked(k) and r["usd_machine"] == 0 and any(x["tool"] == "pictures" and x["code"] == "shot_list" for x in r["ledger"]) and why in json.dumps(c.bodies[3]["messages"][-1])
@@ -25,7 +27,7 @@ def test_no_machine_is_asked_on_a_shot_list_that_breaks_the_form(rows, why, tmp_
 
 def test_a_whole_list_opens_the_machines_and_stands_on_every_page(tmp_path, monkeypatch):
     r, c, k = loop(tmp_path, [_ledger(LIST), {"use": [("pictures", {"orders": [{"words": "a man"}]})]}] + [{"use": [("ledger", {})]}] * 14 + [SAVE, DONE], monkeypatch); clean(c); assert "pictures" in _asked(k) and r["stop"] == "finished"
-    pages = [texts(b) for b in talk(c)]; assert any("deep: to the waist" in p and "faces: to the sea, left" in p and "view: whole body" in p for p in pages[-3:])
+    pages = [texts(b) for b in talk(c)]; assert any("deep: waist" in p and "faces: to the sea, left" in p and "view: home" in p and "does: he pulls, try 5" in p and "answer: the other leg goes deeper" in p for p in pages[-3:])
 
 
 # ------------------------------------------------------------------ the first clips are one long move, looked at before the rest
@@ -39,7 +41,7 @@ def test_the_look_opens_the_rest(tmp_path, monkeypatch):
 
 
 def test_the_fresh_eye_is_asked_for_the_journey_and_knows_where_he_should_be(tmp_path, monkeypatch):
-    r, c, k = loop(tmp_path, [_ledger(LIST), {"use": [("join", CUT)]}, SAVE, DONE], monkeypatch); clean(c); e = [b for b in c.bodies if not b.get("tools")]; assert len(e) == 1 and "JOURNEY" in e[0]["system"][0]["text"] and "to the sea, left" in texts(e[0]) and "to the waist" in texts(e[0])
+    r, c, k = loop(tmp_path, [_ledger(LIST), {"use": [("join", CUT)]}, SAVE, DONE], monkeypatch); clean(c); e = [b for b in c.bodies if not b.get("tools")]; assert len(e) == 1 and "JOURNEY" in e[0]["system"][0]["text"] and "to the sea, left" in texts(e[0]) and "| waist |" in texts(e[0]) and "he pulls, try 5 | the other leg goes deeper" in texts(e[0])
 
 
 # ------------------------------------------------------------------ a long move out of the machine
@@ -129,4 +131,6 @@ def test_the_picture_shakes_for_three_tenths_of_a_second_at_the_hit_and_nowhere_
     r = do(job, "shake", file="a.mp4", hit=0.5); v, fps = frames(job, r["files"][0]); a, _f = frames(job, "a.mp4"); d = [np.abs(v[i].astype(int) - a[i]).mean() for i in range(len(a))]; assert max(d[:int(.45 * fps)]) < 4 and max(d[int(.85 * fps):]) < 4 and max(d[int(.5 * fps):int(.6 * fps)]) > 8
 
 
-def test_a_draft_of_many_pieces_is_told_the_form(job): r = do(job, "join", cuts=[{"file": "a.mp4", "to": .5}] * 9); assert r["ok"] and "9 pieces" in r["note"] and "5 to 8" in r["note"]
+def test_a_draft_of_many_or_very_short_pieces_is_told_the_form(job):
+    r = do(job, "join", cuts=[{"file": "a.mp4", "to": .4}] * 17); assert r["ok"] and "17 pieces" in r["note"] and "6 to 16" in r["note"]
+    r = do(job, "join", cuts=[{"file": "a.mp4", "to": 1.5}, {"file": "a.mp4", "to": .9}, {"file": "a.mp4", "to": 1.6}]); assert r["ok"] and "under 1.5 s: piece 2" in r["note"] and "6 to 16" not in r["note"], r["note"]
