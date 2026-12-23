@@ -648,7 +648,13 @@ def write(ep, order=None, now=None):
 
 
 # ------------------------------------------------------------------ the first stories, and the memory
-def first_list(): return [read(x) | {"id": x["id"]} for x in json.loads(_file("first.json"))["stories"]]
+def first_list():
+    """The stories first.json names, in their order, each a file of its own in data/story/first. One that cannot be read stops only itself, with one line."""
+    out = []
+    for name in json.loads(_file("first.json"))["stories"]:
+        try: x = json.loads(_file(os.path.join("first", name))); out.append(read(x) | {"id": x["id"]})
+        except Exception as e: log(f"the story {name} of the first list cannot be read and is passed over ({type(e).__name__}: {scrub(e)[:160]})", "WARN")
+    return out
 
 def first(now=None):
     """The next story of the first list, or None when all are told: in their order, each made once. One that is in the making is waited for by its own Short, one that

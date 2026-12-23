@@ -131,8 +131,9 @@ def no_network(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def old_stories(monkeypatch):
-    """STAGE 1 (24 Dec 2026): the older tests know the two people they were written for (data/story/cast/old); as they ship: tests/test_stage1_cast.py"""
+    """STAGE 1 (24 Dec 2026): the older tests know the five stories and the two people they were written for (data/story/cast/old); as they ship: tests/test_stage1_cast.py, tests/test_stage1_first.py"""
     import json; from whatifs import storyshort as ST
+    monkeypatch.setattr(ST, "first_list", lambda: [ST.read(x) | {"id": x["id"]} for x in json.loads(ST._file("first_old.json"))["stories"]])
     monkeypatch.setattr(ST, "cast", lambda: [dict(c, file="old/" + c["file"]) for c in json.loads(ST._file(os.path.join("cast", "old", "cast.json")))["figures"]])
 
 @pytest.fixture(autouse=True)

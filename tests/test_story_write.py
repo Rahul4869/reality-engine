@@ -396,7 +396,7 @@ def test_two_shots_in_a_row_that_show_nobody_are_named():
     st = ST.first_list()[0]; assert "quiet" not in codes(st); xs = st["beats"][1]["shots"]; xs[0]["figures"] = []; xs[1]["figures"] = []; assert "quiet" in codes(st) and not ST.broken(ST.faults(st))
 
 def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
-    raw = json.loads(json.dumps(json.loads(open(os.path.join(HERE, "first.json"), encoding="utf-8").read())["stories"][1])); l = raw["beats"][0]["lines"][0]
+    raw = json.loads(json.dumps(json.loads(open(os.path.join(HERE, "first_old.json"), encoding="utf-8").read())["stories"][1])); l = raw["beats"][0]["lines"][0]
     l["shot"] = 1; assert "shot" not in ST.read(raw)["beats"][0]["lines"][0]; l["shot"] = 5
     with pytest.raises(ST.Unread, match="begins on shot 5"): ST.read(raw)
 
