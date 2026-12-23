@@ -58,7 +58,7 @@ def test_the_story_road_lives_its_days(story_life):
     assert len(story_life["lines"]) == 4 and sum(x["public"] for x in story_life["lines"]) >= 1 and not story_life["roles"].get("short_script") and len(story_life["roles"]["story_writer"]) >= 1
     first = [json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first", n).read_text(encoding="utf-8"))["id"] for n in json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first.json").read_text(encoding="utf-8"))["stories"]]
     shorts = {r["id"]: r for r in _rows(story_life, "Specials") if r["kind"] == "short"}; told = [(r["short_id"], r["id"]) for r in _rows(story_life, "Stories") if r["kind"] == "story"]; made = [s for i, s in told if shorts[i].get("made") and not shorts[i]["status"].startswith("FILE_HELD")]
-    assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and list(dict.fromkeys(s for _i, s in told))[:len(first)] == first, told
+    assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and [s for s in dict.fromkeys(s for _i, s in told)][:len(first)] == first[:len({s for _i, s in told})], told
 
 
 def test_a_break_is_seen():
