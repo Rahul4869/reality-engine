@@ -290,6 +290,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
 | calibrate.yml | Calibrate the film judge | - | workflow_dispatch | - |
 | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
+| checkup.yml | Monthly Check | 37 7 2 * *, 37 7 3-6 * * | workflow_dispatch | checkup, livesim |
 | claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
@@ -463,6 +464,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/changes.py | The one book of what the machine changed by itself, and the watch that reads its Shorts before and after. |
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
+| whatifs/checkup.py | The monthly doctor: last month's faults that came back, at most three, each one card with Build fix. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
 | whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
@@ -1097,8 +1099,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 570.94 |
-| one month | | | 5997.66 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 590.13 |
+| one month | | | 6016.85 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1190,3 +1192,4 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Your Google credit | google_credit | card | money | it waits on your list |
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
+| A fault came back | monthly_fault | card | needs | nothing changes; it is reported in the morning message |

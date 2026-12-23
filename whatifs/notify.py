@@ -196,7 +196,9 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
     "model_dead": ((r"please choose a model", STOPPED, "please choose a model (Discuss)"), (r"No Short or video is made until", STOPPED, "")),      # nobody picks one: the card stays. The second words: the proof of a new judge, joined later
     "model_plan": ((r"please choose a model", STOPPED, "Please choose a model (Discuss)"), (r"no new Short can be made until", STOPPED, "")),
     "model_new": ((r"without your tap", ONLY_HE, "'Use the new one' switches it on probation"),),                    # a newer voice or picture model: only his tap switches it
-    "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
+    "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move"),
+                  (r"no longer takes the pipeline's key", ONLY_HE, "no longer takes the pipeline's key"), (r"every run that uses it stops", STOPPED, "every run that uses it stops"), (r"no run can be started once it is off", STOPPED, "no run can be started once it is off")),      # the join of 23 Dec 2026: TOOLS 2's looks (toolwatch.py) - his hand ends these
+    "voice_gone": ((r"Until then the Shorts wait", STOPPED, "Until then the Shorts wait"),),                           # the voice model is off the seller's list: no stand-in is left (a refused voice that has one stays the pipeline's own)
     "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself
     "build_wait": ((r"BUDGETSET ", HIS_MONEY, "BUDGETSET "),),
     "org_stuck": ((r"Your instruction has not been carried out", ONLY_HE, "Your instruction has not been carried out in time"),),

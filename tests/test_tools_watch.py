@@ -263,3 +263,21 @@ def test_a_maker_taken_off_fal_is_seen_before_the_script_is_paid(monkeypatch):
     m = SK.KINDS["clip_heygen_768_5s"]["model"]; _fal_as_it_is(monkeypatch, {m}); monkeypatch.setattr(MK, "FAKE", False); monkeypatch.setattr(MK, "_page", lambda mid: False if mid == m else True)
     monkeypatch.setattr(MK, "_google", lambda mid: True)
     assert MK.there("clip_heygen_768_5s") is False and MK.look() == ["clip_heygen_768_5s"]
+
+
+@pytest.mark.parametrize("row,note,words", [
+    ("E1", lambda TW: TW._lost_words("fal, its seller, no longer offers it"), "Open Claude"),
+    ("M2", lambda TW: TW.DEAD_KEY, "make a new one with you"),
+    ("V13", lambda TW: TW.probe_github(asks({"/versions": (200, ["2022-11-28", "2026-03-10"]), "matching-refs": (404, {})}))[1], "every run that uses it stops")])
+def test_a_tool_whose_loss_stops_the_shorts_really_asks_him(setting, row, note, words):
+    """The join of 23 Dec 2026: the one rule for what may ask him (CARDS) knows voice_gone and api_drift as things the pipeline settles itself. Where only his hand ends
+    the standstill the card must stand under "Needs you" - else the Shorts wait and nobody says so."""
+    from whatifs import notify as NT
+    setting("CARDS_RULE_ON", "TRUE"); TW.tell(row, note(TW)); c = [r for r in core.store().rows("Owner_Actions") if str(r["dedupe_key"]).startswith(f"drift|{row}|")]
+    assert len(c) == 1 and words in c[0]["text"], c
+    assert NT.asks_him(c[0]) and NT.reason(c[0]) in (NT.STOPPED, NT.ONLY_HE), NT.reason(c[0])
+
+def test_a_tool_the_code_replaces_by_itself_asks_him_nothing(setting):
+    from whatifs import notify as NT
+    setting("CARDS_RULE_ON", "TRUE"); TW.tell("E2", "x: no longer sold on fal. That sound is made by code from now on; no Short waits. " + TW.TO_DO.format(what="put its successor in"))
+    c = [r for r in core.store().rows("Owner_Actions") if str(r["dedupe_key"]).startswith("drift|E2|")]; assert len(c) == 1 and not NT.asks_him(c[0])
