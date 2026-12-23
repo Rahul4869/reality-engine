@@ -115,7 +115,7 @@ def _has_video(path):
         return "video" in r.stdout
     except Exception: return False
 
-def fetch(src, dst):
+def fetch(src, dst, video=True):
     """The rejected video's file from a link he shares (or a local path): a Drive link is fetched by the download form `publish.drive_upload` itself returns;
     any other https address as it is. The link is never printed or logged; a failure names no address."""
     src = str(src or "").strip()
@@ -136,7 +136,7 @@ def fetch(src, dst):
                         f.write(c)
         except RuntimeError: raise
         except Exception as e: raise RuntimeError(f"the link could not be fetched ({type(e).__name__})") from None
-    if not _has_video(dst):
+    if video and not _has_video(dst):          # FILM_AGENT (23 Dec 2026): video False = the package of a finished film (filmrun, mode filmdoor), opened and looked at there
         raise RuntimeError("the link did not give a video file: is it shared with 'Anyone with the link'? A smaller file is enough: the first two minutes of the video.")
     return dst
 

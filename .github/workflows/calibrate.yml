@@ -11,21 +11,31 @@ on:
         default: D
         type: string
       mode:
-        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); felt_film = ONE film of one ordeal, written and made by the pipeline alone with the free machines, kept privately, never published (stop Rs 594 and USD 3.60 of the free credit); felt_machines = the free machines' own proof first, no film (at most USD 0.95 of the free credit)"
+        description: "door = the whole proof, as ever; design = the design look alone (the M4 fix), only after the door row of this version is written; stills = the stills proof alone (job 45: M4 on the stills, bound STILLS_PROOF_MOST_INR); felt_film = ONE film of one ordeal, written and made by the pipeline alone with the free machines, kept privately, never published (stop Rs 594 and USD 3.60 of the free credit); felt_machines = the free machines' own proof first, no film (at most USD 0.95 of the free credit); filmagent = ONE film made by the agent with the pipeline's tools, kept privately, never published (stops USD 9.00 of the API and USD 4.00 of the free credit); filmdoor = a finished film made elsewhere through the same gates"
         required: false
         default: door
         type: choice
-        options: [door, design, stills, felt_film, felt_machines]
+        options: [door, design, stills, felt_film, felt_machines, filmagent, filmdoor]
       topic:
-        description: "mode felt_film only: the id of its topic (whatifs/data/felt_topics.json)"
+        description: "mode felt_film: the id of its topic (whatifs/data/felt_topics.json)"
         required: false
         default: lake-ice
+        type: string
+      film_topic:
+        description: "mode filmagent: the id of its topic (whatifs/data/film_topics.json)"
+        required: false
+        default: quicksand
+        type: string
+      film:          # FILM_AGENT (23 Dec 2026): read from the event file by the code (whatifs/filmrun.py) and never printed: it is in no env block and on no command line
+        description: "mode filmdoor only: a link to ONE zip with film.mp4 and film.json (Drive: Anyone with the link; Restricted again after the run)"
+        required: false
+        default: ""
         type: string
 permissions:
   contents: read
 jobs:
   calibrate:
-    if: ${{ !startsWith(inputs.mode, 'felt') }}
+    if: ${{ !startsWith(inputs.mode, 'felt') && !startsWith(inputs.mode, 'film') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -146,3 +156,141 @@ jobs:
             out/free_motion/
           retention-days: 30
           if-no-files-found: ignore
+  # FILM_AGENT (23 Dec 2026): THREE jobs (whatifs/filmrun.py). film_before asks what only the Sheet knows and holds no agent; film_agent holds the makers' two keys and nothing that posts, tells or reads
+  # the Sheet; film_door holds the Sheet and Drive and no agent. Between them one encrypted file: this repository is public, and so is every artifact of it.
+  film_before:
+    if: ${{ inputs.mode == 'filmagent' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: film
+      cancel-in-progress: false
+    outputs:
+      go: ${{ steps.ask.outputs.go }}
+      ep: ${{ steps.ask.outputs.ep }}
+      used: ${{ steps.ask.outputs.used }}
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      FILM_TOPIC: ${{ inputs.film_topic }}
+      WI_WORK: film_work
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Python packages (same as special.yml)
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: His lock, the machines' proof and stops, the month's money, the script's facts at a source - before a film is asked for
+        id: ask
+        run: python -m whatifs.filmrun before "$FILM_TOPIC"
+  film_agent:
+    if: ${{ needs.film_before.outputs.go == 'true' }}
+    needs: film_before
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      FILM_TOPIC: ${{ inputs.film_topic }}
+      FILM_EP: ${{ needs.film_before.outputs.ep }}
+      FILM_USED: ${{ needs.film_before.outputs.used }}
+      WI_WORK: film_work
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+        with:
+          extra: fonts-dejavu-core
+      - uses: actions/cache@v5
+        with:
+          path: fonts
+          key: fonts-v1
+      - name: The fonts of a Short's captions (as special.yml; one that cannot be fetched stops the job before any paid step)
+        run: |
+          mkdir -p fonts
+          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - name: Python packages (same as special.yml)
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: The free machines' client, in a folder of its own (as in the job felt)
+        timeout-minutes: 5
+        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+      - name: The agent makes one film (its log says turns, tools, seconds, money and codes; no line of the film)
+        timeout-minutes: 125
+        run: python -m whatifs.filmrun agent "$FILM_TOPIC"
+      - name: All it made and what it spent, sealed - on every ending, for the money must reach the book
+        if: always()
+        run: python -m whatifs.filmrun seal
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: film-${{ github.run_id }}-${{ github.run_attempt }}
+          path: film_work/film.sealed
+          retention-days: 7
+          if-no-files-found: warn
+  film_door:
+    if: ${{ always() && (inputs.mode == 'filmdoor' || needs.film_before.outputs.go == 'true') }}
+    needs: [film_before, film_agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: film-door
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      FILM_EP: ${{ needs.film_before.outputs.ep }}
+      FILM_MODE: ${{ inputs.mode }}
+      WI_WORK: film_work
+    steps:
+      - name: The judges' clock (none is asked that this job would cut off)
+        run: echo "SHORT_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - name: Python packages (same as special.yml)
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: The sealed film of the job before (a missing one is said by the next step, and its money is booked at its most)
+        if: inputs.mode == 'filmagent'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: film-${{ github.run_id }}-*
+          merge-multiple: true
+          path: film_work
+      - name: Every gate by its name, the money into the book, the film into the private folder; nothing is published
+        run: |
+          case "$FILM_MODE" in filmagent) python -m whatifs.filmrun door ;; filmdoor) python -m whatifs.filmrun filmdoor ;; esac

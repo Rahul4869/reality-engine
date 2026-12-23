@@ -1,0 +1,30 @@
+[
+ {"id": "quicksand",
+  "premise": "What if you step in quicksand?",
+  "title": "What If You Step In Quicksand?",
+  "last": "He lies on firm sand in full sun, out of it, his chest rising and falling: he breathes.",
+  "place": "one wide flat beach at low tide, wet brown sand, the sea a line far behind",
+  "light": "bright clear daylight, sharp shadows",
+  "ordeal": {"affliction": "grip", "what": "wet sand turns to liquid under his step and packs hard around his legs", "want": "firm sand, an arm away", "line": "at the waist he floats, and no pull of his own gets a leg out", "mark": "wet sand"},
+  "beats": [
+   {"line": "One step, and the ground turns to liquid."},
+   {"line": "You drop to the waist. Then it stops."},
+   {"line": "It cannot swallow you whole: it is twice as dense as you."},
+   {"line": "But it does not let go."},
+   {"line": "Pull one leg out? That takes the force to lift a car."},
+   {"line": "The sand you stirred settles, and packs tight."},
+   {"line": "This is a beach. And the tide is coming."},
+   {"line": "The water reaches your chest."},
+   {"line": "So stop pulling. Lean back."},
+   {"line": "Wriggle one leg, slowly. Water runs in. The grip lets go."},
+   {"line": "Lie flat. Crawl."},
+   {"line": "Firm sand. Breathe."}],
+  "facts": [
+   {"claim": "Quicksand has a density of about 2 grams per millilitre, a human body about 1: he goes in to about the waist and no further.", "source": "National Geographic on Khaldoun, Eiser, Wegdam and Bonn, Nature 437, 635 (2005)", "link": "https://www.nationalgeographic.com/science/article/quicksand-science-why-it-traps-how-to-escape"},
+   {"claim": "Animals and humans will not be drawn into quicksand completely.", "source": "Nature 437, 635 (2005)", "link": "https://www.nature.com/articles/437635a"},
+   {"claim": "It turns liquid when it is moved; then the sand settles into a dense layer that is very hard to move.", "source": "National Geographic on Nature 437, 635 (2005)", "link": "https://www.nationalgeographic.com/science/article/quicksand-science-why-it-traps-how-to-escape"},
+   {"claim": "Pulling a foot out at one centimetre a second takes about the force that lifts a medium-size car.", "source": "National Geographic on Nature 437, 635 (2005)", "link": "https://www.nationalgeographic.com/science/article/quicksand-science-why-it-traps-how-to-escape"},
+   {"claim": "The way out is to wriggle the legs slowly: water flows down between the leg and the sand and loosens it.", "source": "Daniel Bonn, University of Amsterdam, in National Geographic", "link": "https://www.nationalgeographic.com/science/article/quicksand-science-why-it-traps-how-to-escape"},
+   {"claim": "The danger is the tide: caught near the sea he could drown when the water comes in.", "source": "Daniel Bonn, University of Amsterdam, in National Geographic", "link": "https://www.nationalgeographic.com/science/article/quicksand-science-why-it-traps-how-to-escape"},
+   {"claim": "Who is stuck leans or sits back to spread the weight.", "source": "HM Coastguard's advice, in Countryfile", "link": "https://www.countryfile.com/go-outdoors/sinking-mud-quicksand-safety-advice"}]}
+]
