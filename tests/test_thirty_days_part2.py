@@ -77,14 +77,14 @@ def test_research_brief_signals_lose_youtube_figures_and_keep_ours():
 
 
 def test_a_bench_premise_keeps_its_verdict_passes_the_idea_gate_and_is_not_searched_again(setting, monkeypatch):
-    setting("IDEA_MIN_MULTIPLE", "5"); setting("DEMAND_WEIGHT", "1"); setting("DEMAND_SCORE_ON", "TRUE")
+    setting("IDEA_MIN_VIEWS", "20000"); setting("DEMAND_WEIGHT", "1"); setting("DEMAND_SCORE_ON", "TRUE")
     dj = {"video_id": VID, "multiple": 9, "channel_median": 100, "date": OLD, "search_score": 0.5, "search_q": "our headline", "search_at": OLD}
     put("Premise_Bench", {"bench_id": "B1", "added": OLD, "status": "READY", "headline": "our headline", "combined": "8.5", "demand_json": json.dumps(dj)},
         {"bench_id": "B2", "added": OLD, "status": "READY", "headline": "weak", "combined": "7", "demand_json": json.dumps({"video_id": VID, "multiple": 2})})
     purge()
     a, b = rows("Premise_Bench")
     assert json.loads(a["demand_json"]) == {"search_q": "our headline", "search_at": OLD, "backed": True} and float(a["combined"]) == 8.0, a
-    assert EN.premise_evidence(a) == 5.0 and EN.premise_evidence(b) == 0.0
+    assert EN.premise_evidence(a) == 20000.0 and EN.premise_evidence(b) == 0.0
     monkeypatch.setattr(DM, "_views_for", lambda q: (_ for _ in ()).throw(AssertionError(f"searched again: {q}")) if q == "our headline" else [])
     DM.run()
 

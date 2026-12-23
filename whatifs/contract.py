@@ -260,7 +260,7 @@ def p_idea_evidence(ctx):
     spine = (ctx.get("room") or {}).get("spine") or {}; prem = str(spine.get("premise") or "").strip().lower()
     row = next((b for b in store().rows("Premise_Bench") if str(b.get("premise") or "").strip().lower() == prem), None)
     m = EN.premise_evidence(row) if row else 0.0
-    return (PASS, f"premise backed by an outlier at {m:.1f}x") if m >= S("IDEA_MIN_MULTIPLE", float) else (FAIL, f"premise evidence {m:.1f}x (needs {S('IDEA_MIN_MULTIPLE', float):.0f}x)")
+    return (PASS, f"premise backed by a film of {m:,.0f} views") if m >= S("IDEA_MIN_VIEWS", float) else (FAIL, f"premise evidence {m:,.0f} views (needs {S('IDEA_MIN_VIEWS', float):,.0f})")
 
 def p_joke_density(ctx):
     from whatifs import enforce as EN
@@ -1370,7 +1370,7 @@ FEATURES = [
     ("palace_injected", "script", p_palace_injected, "the Knowledge Palace playbook was inside the model prompt of every creative run's key call (the writer, the packager, the director), and the exact text is stored"),
     ("palace_cited", "script", p_palace_cited, "every creative run cited Palace knowledge it really applied: each counted citation has a quote that code found in the final output"),
     ("canon_in_brief", "script", p_canon_in_brief, "the writer was given the show's canon (cast and the newest aired case), called back to that case in a line of the final script, and wrote this episode's case record"),
-    ("idea_evidence", "script", p_idea_evidence, "the premise is backed by an outlier at IDEA_MIN_MULTIPLE x"),
+    ("idea_evidence", "script", p_idea_evidence, "the premise is backed by a film of others with IDEA_MIN_VIEWS views or more"),
     ("joke_density",  "script", p_joke_density, "a [PUNCH] line at least every JOKE_EVERY_SEC_LONG seconds"),
     ("send_and_awe",  "script", p_send_awe,     "a [SEND] moment and an [AWE] peak (not in the last 20%)"),
     # id,             stage,    probe,          what the owner was promised

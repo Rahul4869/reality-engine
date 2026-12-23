@@ -52,7 +52,7 @@ def test_demand_scores_once_and_lifts_the_bench(setting):
     core.store().append("Premise_Bench", [{"bench_id": "B1", "status": "READY", "headline": "What if the Moon vanished", "combined": "7", "demand_json": ""}])
     assert DM.run() == 1 and DM.run() == 0
     b = core.store().rows("Premise_Bench")[0]; dj = json.loads(b["demand_json"]); assert 0 <= dj["search_score"] <= 1 and float(b["combined"]) >= 7
-    assert DM.score_views([10_000_000] * 5) == 1.0 and DM.score_views([500]) == 0.0
+    assert DM.score_views([10_000_000, 9]) == 1.0 and DM.score_views([500]) == 0.0
 
 def test_viewer_questions_collected_once_and_given_to_the_scout_as_data():
     core.store().append("Episodes", [{"episode_id": "E1", "yt_id": "y1", "slot_et": (core.now_utc() - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")}])

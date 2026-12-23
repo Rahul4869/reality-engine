@@ -72,8 +72,8 @@ def hot_topics(n=5):
     latest = max((r.get("week") for r in tb), default="")
     items = [{"topic": r.get("item")[:80], "why": str(r.get("detail") or "")[:160], "kind": r.get("kind"), "src": r.get("source") or "Trend_Brief",
               "date": latest} for r in tb if r.get("week") == latest][:n]
-    outl = sorted(_rows("Demand_Signals"), key=lambda r: -(_f(r.get("multiple"), 0) or 0))[:3]
-    watch = [{"title": str(r.get("title"))[:70], "url": f"https://youtu.be/{r.get('video_id')}", "multiple": _f(r.get("multiple")), "channel": r.get("channel"),
+    outl = sorted(_rows("Demand_Signals"), key=lambda r: -(_f(r.get("views"), 0) or 0))[:3]
+    watch = [{"title": str(r.get("title"))[:70], "url": f"https://youtu.be/{r.get('video_id')}", "views": _f(r.get("views")), "channel": r.get("channel"),
               "src": "YouTube Data API (Demand_Signals)", "date": _date(r.get("ts"))} for r in outl if r.get("video_id")]
     out = {"topics": items, "outliers": watch}
     if not items and not watch:
@@ -233,7 +233,7 @@ def demo_view():
             "hot_topics": {"topics": [{"topic": "Comet sighting this week", "why": "search interest up 4x in 7 days (DEMO)", "src": "Google Trends (DEMO)", "date": "DEMO"},
                                       {"topic": "Mars at opposition (19 Feb 2027)", "why": "sky event: searches peak the week before (DEMO)", "src": "calendar (DEMO)", "date": "DEMO"},
                                       {"topic": "Could you survive on Venus?", "why": "top question this week (DEMO)", "src": "Stack Exchange (DEMO)", "date": "DEMO"}],
-                           "outliers": [{"title": "What if the Sun disappeared? (12x channel median)", "url": "https://youtu.be/DEMO", "multiple": 12.0, "src": "DEMO"}]},
+                           "outliers": [{"title": "What if the Sun disappeared?", "url": "https://youtu.be/DEMO", "views": 2400000, "src": "DEMO"}]},
             "recommendations": {"next_cases": [{"premise": "What if gravity switched off for 5 seconds?", "score": 8.7, "search_demand": 0.81, "src": "DEMO"},
                                                {"premise": "What if you lived on a neutron star?", "score": 8.2, "search_demand": 0.64, "src": "DEMO"}],
                                 "shorts": [{"idea": "Grimm's Lab Log: the 3-second verdict on 'Moon cheese'", "src": "DEMO"}], "watch_for_craft": []},
@@ -266,7 +266,7 @@ def render(name, view):
         src = f"{tt.get('src', 'YouTube Analytics')}, {tt.get('date') or '-'} (48-72 h delay)"
     elif name == "hot_topics":
         lines = [f"{t['topic']}: {t.get('why', '')} [{t.get('src')}]" for t in (s.get("topics") or [])[:3]] + \
-                [f"Watch: {o['title']} ({_n(o.get('multiple'))}x its channel) {o.get('url')}" for o in (s.get("outliers") or [])[:2]]
+                [f"Watch: {o['title']} ({_n(o.get('views'))} views) {o.get('url')}" for o in (s.get("outliers") or [])[:2]]
         src = "weekly research (Trend_Brief) + daily outlier scan"
     elif name == "recommendations":
         lines = [f"Next case: {c['premise']} (score {_n(c.get('score'))}" + (f", search demand {c['search_demand']:.2f}" if c.get("search_demand") is not None else "") + ")"

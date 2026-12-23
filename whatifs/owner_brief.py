@@ -27,7 +27,7 @@ def card(s):
     if b.get("must"): lines.append("Must include: " + "; ".join(b["must"][:4]))
     if b.get("avoid"): lines.append("Avoid: " + "; ".join(b["avoid"][:3]))
     if sc: lines.append("Scores (Showrunner, 0-10): " + ", ".join(f"{k} {v}" for k, v in sc.items()))
-    if s.get("demand") is not None: lines.append(f"Search demand: {s['demand']:.2f} (YouTube search, top results' views, 0-1)")
+    if s.get("demand") is not None: lines.append("Search demand: " + ("a film of another channel on this idea has passed a million views" if s["demand"] >= 1 else "no film found on this idea has passed a million views") + " (YouTube search)")
     return "\n".join(lines)
 
 def _discuss(s, text):
@@ -45,7 +45,7 @@ def _discuss(s, text):
     try:
         from whatifs import demand as DM
         prem = (s.get("brief") or {}).get("premise") or s.get("idea")
-        if prem and prem != s.get("demand_for"): s["demand"] = round(DM.score_views(DM._views_for(prem[:90])), 2); s["demand_for"] = prem
+        if prem and prem != s.get("demand_for"): s["demand"] = DM.score_views(DM._views_for(prem[:90])); s["demand_for"] = prem
     except Exception: pass
     return str(r.get("reply") or "").strip() + (f"\n\nQuestion: {r['question']}" if r.get("question") else "")
 

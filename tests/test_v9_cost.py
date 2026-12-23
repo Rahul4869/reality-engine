@@ -53,14 +53,12 @@ def test_kids_guard_mails_only_when_youtube_says_true(monkeypatch, setting):
     assert CG.kids_check("vid1", "E") is None
     setting("KIDS_GUARD_ON", "FALSE"); assert CG.kids_check("vid1", "E") is None
 
-def test_outlier_ranking_files_demand_and_bench_keeps_new_execution(monkeypatch, setting):
+def test_a_film_over_the_line_is_filed_as_demand_and_bench_keeps_new_execution(monkeypatch, setting):
     setting("SETUP_FILLS_BENCH", "FALSE")          # v9.2: Setup would fill the bench before this refill
     MG.setup()
-    vids = CR.outlier_rank([{"video_id": "a", "title": "t1", "channel": "c", "views": "1200000", "channel_id": "UCfake"},
-                            {"video_id": "b", "title": "t2", "channel": "d", "views": "100000", "channel_id": "UCother"}])
-    assert vids[0]["video_id"] == "a" and vids[0]["multiple"] == 4.0 and vids[1]["multiple"] == 0.25
-    assert CR.file_demand(vids) == 1 and CR.file_demand(vids) == 0                          # only outliers, no duplicates
-    core.store().append("Demand_Signals", [{"video_id": "fakevid0001", "title": "What If You Fell Into Jupiter?", "multiple": 8}])
+    vids = [{"video_id": "a", "title": "t1", "channel": "c", "views": "1200000"}, {"video_id": "b", "title": "t2", "channel": "d", "views": "100000"}]
+    assert CR.file_demand(vids) == 1 and CR.file_demand(vids) == 0                          # only a film over the line, no duplicates
+    core.store().append("Demand_Signals", [{"video_id": "fakevid0001", "title": "What If You Fell Into Jupiter?", "views": 2400000}])
     n = PR.refill_bench(force=True); rows = core.store().rows("Premise_Bench")
     assert n and {r["src"] for r in rows} <= {"outlier", "original"} and any(r["src"] == "outlier" and "fakevid0001" in r["demand_json"] for r in rows)
     assert not any("Jupiter" in r["premise"] for r in rows)

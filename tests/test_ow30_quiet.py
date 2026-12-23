@@ -71,10 +71,10 @@ def test_the_test_worlds_small_channels_have_a_hit_now_and_then_and_its_writer_a
     w = W.World.__new__(W.World); w.young = {}; w.hot = {}; w.f = lambda k, d=None: d; t = NOW.timestamp(); hit = big = read = 0
     for c in range(67):
         ids = w.newest(f"UUsmall{c}", 50, t); vids = [w.others(i, t) for i, _ in ids]; assert [v["snippet"]["publishedAt"] for v in vids] == [core.iso(dt.datetime.fromtimestamp(at, dt.timezone.utc)) for _, at in ids]
-        got, usual = SW.hits([{"video_id": v["id"], "title": v["snippet"]["title"], "length_s": SW.dur_s(v["contentDetails"]["duration"]), "published": v["snippet"]["publishedAt"], "views": int(v["statistics"]["viewCount"])} for v in vids], NOW)
-        read += 1; hit += len(got); big += sum(1 for g in got if float(g["views"]) >= ROAD.BIG); assert usual and usual < ROAD.BIG
+        got = SW.hits([{"video_id": v["id"], "title": v["snippet"]["title"], "length_s": SW.dur_s(v["contentDetails"]["duration"]), "published": v["snippet"]["publishedAt"], "views": int(v["statistics"]["viewCount"])} for v in vids], NOW)
+        read += 1; hit += len(got); big += sum(1 for g in got if float(g["views"]) >= ROAD.BIG); assert len(got) < len(vids) / 2
     assert read == 67 and 5 <= hit <= 60 and 1 <= big < hit      # a few a fortnight, and only some of them over a million
-    says = 'DEMAND SIGNALS (x): [{"video_id": "hitvid00001", "title": "What if a", "multiple": "9"}]'
+    says = 'DEMAND SIGNALS (x): [{"video_id": "hitvid00001", "title": "What if a", "views": "90000"}]'
     p = json.loads(LW.answer("bench", says, {"system": ""}))["premises"]; assert [x.get("source_video_id") for x in p].count("hitvid00001") == 8 and all(not x.get("source_video_id") for x in json.loads(LW.answer("bench", "none", {"system": ""}))["premises"])
 
 

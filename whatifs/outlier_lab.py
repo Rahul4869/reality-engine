@@ -14,7 +14,7 @@ def _search():
     return [{"id": i["id"]["videoId"], "title": i["snippet"]["title"]} for i in r.get("items", []) if i.get("id", {}).get("videoId")]
 
 def _small():
-    """UPDATE 1 U4: the small channels' hits of the last 14 days (smallwatch, measured at 3 times their channel's usual views or more), highest multiple
+    """UPDATE 1 U4: the small channels' hits of the last 14 days (smallwatch.HIT_VIEWS views or more), most viewed
     first - what the lab watches while the wide daily search stays ended (OBS_LAB_ENDS_ON)."""
     from whatifs import smallwatch as SW
     return [{"id": r["video_id"], "title": r.get("title") or ""} for r in SW.recent(14) if r.get("video_id")]

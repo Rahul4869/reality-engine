@@ -111,7 +111,7 @@ TABS = {
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
  "Breakout_Scores": ["ts", "episode_id", "format", "score", "grade", "weakest", "components", "missing"],   # v11 (K158)
  "Obs_Pairs": ["id", "week", "ring", "chan", "chan_h", "small", "kind", "hit_id", "sib_id", "hit_date", "sib_date", "collected", "sheet_hit", "sheet_sib", "state", "inr", "purged"],   # v12 V5 step 6: NO column for a view count, a median or a multiple
- "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
+ "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring and mark stay; usual and multiple are empty since 23 Dec 2026)
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated", "wait"],                # v11 (K158); JOB 38 (G2): + wait (the mark a Short waits on YouTube Analytics for) AT THE END
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
@@ -133,7 +133,7 @@ TABS = {
  "Premise_Bench":   ["bench_id", "added", "status", "premise", "headline", "family", "ptype", "claude_score", "gemini_score", "combined", "criteria_json",
                      "source", "episode_id", "used_at", "note", "src", "demand_json", "touched"],      # list 2, row 9: touched = is it about a thing the viewer touches every week (topicroad.touched: noted, never asked) AT THE END      # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
  # v9 (stage 1): "Reality on Trial"
- "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: outlier videos (demand evidence)
+ "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: films of others many people watched (demand evidence); channel_median and multiple are empty since 23 Dec 2026
  "Packaging_Tests": ["episode_id", "yt_id", "variant", "title", "thumb_text", "thumb_file", "status", "window_start", "window_end", "views_start", "views_end",
                      "views_per_hour", "ctr", "picked_by", "created"],                                          # v9: 3 pairs, owner pick, rotation result
  "Comment_Queue":   ["ts", "episode_id", "comment_id", "author", "kind", "text", "draft", "status", "replied_at", "mined", "sift"],     # v9: triaged comments (untrusted text)
@@ -704,8 +704,7 @@ DEFAULTS = {
  "CHARACTER_INTENSITY_MIN": ("0", "lowest character intensity (0-3) the Show Plan may choose"),
  "CHARACTER_INTENSITY_MAX": ("3", "highest character intensity (0-3) the Show Plan may choose"),
  # v9 cost controls (stage 3a): AI side only, never visuals
- "OUTLIER_RANK_ON": ("TRUE", "v9: top niche videos are ranked by views / their channel's own recent median; outliers (Demand_Signals tab) feed the technique library and the bench (about 3 quota units per channel)"),
- "OUTLIER_MIN_MULTIPLE": ("2", "a video counts as an outlier when its views are at least this multiple of its channel's recent median"),
+ "OUTLIER_RANK_ON": ("TRUE", "v9: the niche's most viewed long films of the last 30 days feed the technique library, and those of a million views or more the bench (tab Demand_Signals) - each film's own count, no ratio to its channel (23 Dec 2026)"),
  "PREMISE_SOURCE_MIX": ("0.6", "share of bench premises drawn from outlier demand (same promise, NEW execution; never their titles or thumbnails); the rest original"),
  "PREMISE_MIX_EPISODES": ("8", "the source mix applies to the first N episodes; after that the bench is drawn by score only"),
  # v9 stage 3b: packaging, community, season, experiments
@@ -974,7 +973,7 @@ DEFAULTS = {
  "IMPACT_VARIETY_MAX": ("0.97", "v11.1: V9 - an ordered 10-s event pattern this similar to one of the last 10 episodes = a near-copy (held)"),
  "IMPACT_FLASH_MAX": ("3", "v11.1: V10 - max luminance flips per second"),
  "IDEA_GATE_ON": ("TRUE", "v11.1: idea-first - a long episode's premise must be backed by an outlier (once outlier data exists)"),
- "IDEA_MIN_MULTIPLE": ("5", "v11.1: outlier multiple required"), "IDEA_MIN_SIGNALS": ("10", "v11.1: the gate applies once this many outliers are collected"),
+ "IDEA_MIN_VIEWS": ("20000", "v11.1, 23 Dec 2026: the public views a film of another channel needs to back a premise (was: a multiple of its channel's usual)"), "IDEA_MIN_SIGNALS": ("10", "v11.1: the gate applies once this many outliers are collected"),
  "REPLAN_ON": ("TRUE", "v11 (K164): Monday money check - truly free money is proposed for one more Short a week (owner veto)"),
  "REPLAN_FLOOR_INR": ("500", "v11: kept untouched until the last week"), "REPLAN_LASTWEEK_FLOOR_INR": ("300", "v11: kept for running jobs in the last week"),
  "REPLAN_SHORT_INR": ("36", "the writing allowance of one Short (three scripts, the jury, one fix); not measured on a real bill. v12 V2d: the voice is a line of its own, estimated by the second"),
@@ -1176,7 +1175,7 @@ DEFAULTS = {
  "CAROUSEL_PER_WEEK": ("2", "v10.1: at most this many carousels in 7 days"),
  "WORKER_PUBLIC_URL": ("", "v10.1: the dashboard Worker's base URL (https://...workers.dev); carousel images are served from it for 1 day"),
  "META_AI_LABEL_ON": ("TRUE", "v10.1: Instagram/Facebook posts carry Meta's AI self-disclosure (is_ai_generated; verified 8 Nov 2026)"),
- "DEMAND_SCORE_ON": ("TRUE", "v10.1 (K146): bench premises get a search-demand score from YouTube search (own 100-calls/day bucket)"),
+ "DEMAND_SCORE_ON": ("TRUE", "v10.1 (K146): a bench premise is searched on YouTube once: 1 when one film on its idea has a million views or more, else 0 (own 100-calls/day bucket)"),
  "DEMAND_DAILY": ("10", "v10.1: bench premises scored per day"),
  "DEMAND_WEIGHT": ("0.6", "v10.1: added to the bench score per 1.0 of demand"),
  "DEMAND_LOOKBACK_DAYS": ("730", "v10.1: only videos from this many days count"),
@@ -1905,12 +1904,12 @@ DEFAULTS = {
  "DESK_MONTHLY_CAP_INR": ("40", "v12 B-OWNER: rupees a month for weighing his inputs (one strong call an input, role owner_desk; an estimate: 40 to 80 inputs); above it the input is kept word for word and read on the 1st of next month. Inside the chat's cap"),
  "ASPECT_MAP_ON": ("TRUE", "v12 V5: the aspect map - check aspect_map judges the list, a stale row asks its own research question, every film's line names its weakest aspect [FALSE = none of the three]"),
  "ASPECT_STALE_DAYS": ("45", "v12 V5: a row of the aspect map whose newest evidence is older than this many days asks its own research question (14-120)"),
- "OBSERVATORY_ON": ("TRUE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. STAGE 1B item 4: TRUE from job 37; a Sheet still at FALSE is set TRUE once by manage.observatory_on_move (OBS_ON_DONE)]"),
+ "OBSERVATORY_ON": ("FALSE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. Off since 23 Dec 2026, set once on his Sheet by manage.observatory_off_move (OBS_OFF_DONE): it counts over the films of many owners' channels, which YouTube's Developer Policies III.E.2 and III.E.4.h do not allow; the breakouts are watched one by one by the Outlier Lab]"),
  "OBS_CAP_INR": ("150", "v12 V5: the most the Observatory may cost in a month, inside R&D's own cap (0-150; 0 = it watches nothing AND the weekly reading of new platform features waits - V4c)"),
  "OBS_WATCH_EST_INR": ("2.3", "v12 V5: rupees one watched minute is assumed to cost; a watch starts only while the cap has this much room"),
  "OBS_SECONDS": ("60", "v12 V5: the seconds of each video the watcher sees"),
  "OBS_WATCHLIST": ("lane:UCpA0V0RxVbFR1Vy-3sDm2gA,lane:UC63KneSeB7YjCLVx0-Jzang,lane:UCHyBPUGGDkdjZp2UuDAyo0Q,lane:UCG4Du2Vw0Tj-T8_Pt90qJwg,lane:UCBV6H_ZzQHW8O1h7NoiaW_w,near:UCY0VMCLKF6FiYFYGSQmUuNw,near:UCbf5GfoEG3MrLEvHhSsBUUg,near:UCAC8vUH_ApYDppT_bEP-gcw,near:UCxbkssR8aPcfOEDyTu7bAQA,near:UCSEMqo6YXfiod_b3AGhY7Tg,near:UCyzmf8dcggFrtsMEjbqbCxw,near:UC8MR1tKlg-TeCB0YNjR88cg,far:UCvz84_Q0BbvZThy75mbd-Dg,far:UCsXVk37bltHxD1rDPwtNM8Q,far:UCQF0f62JXnfFSxKDmN8SDUg,far:UCfdNM3NAhaBOXCafH7krzrA", "v12 V5: the channels the Observatory reads, as ring:channel id, comma separated; rings lane, near, far, own (own:mine = our own channel only, the fall-back). Empty = nothing is read. STAGE 1B item 4: the channels help desk 3 named (job 37), each id read from the channel's own public page; put on a Sheet whose cell is empty once by manage.observatory_on_move"),
- "OBS_ON_DONE": ("", "auto - STAGE 1B item 4 (manage.observatory_on_move): when the one-time move put the Observatory on and its watch list on the Sheet, and what it found"),
+ "OBS_OFF_DONE": ("", "auto - manage.observatory_off_move: when the one-time move put the Observatory off on the Sheet, and what it found"),
  "OBS_PAIRS_PER_WEEK": ("4", "v12 V5: pairs of hit and sibling watched a week while the cap has room (1-15)"),
  "OBS_HIT_MULT": ("5", "v12 V5: a hit has at least this many times the median views of its channel's other settled uploads of its kind (3-20)"),
  "OBS_ALPHA": ("0.05", "v12 V5: the margin of a pattern - the chance that a split of hits against siblings is luck, multiplied by every trait of the sheet, must be at or under this (0.01-0.2)"),
@@ -1925,7 +1924,7 @@ DEFAULTS = {
  "LOOK_HOLD_ON": ("FALSE", "v12 V5: a film over LOOK_SIMILAR_MAX is HELD [FALSE = the share is measured, stored and said in the check's words and nothing is held; set TRUE at the pilot once both kinds of pairs are measured on real films (3.P, P3)]"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
  # UPDATE 1 (13 Dec 2026, the owner's words: "We need a SOLID tactics actually implemented to get that initial and consistent push throughout"; "We need to learn from others also until we make our channel successful")
- "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days at 3 times its channel's usual views or more (the count's own hit) is filed in tab Small_Watch with its title, length, age and multiple, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
+ "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days with 20,000 views or more that is among its channel's 15 most viewed of its newest 50 uploads is filed in tab Small_Watch with its title, length, age and views, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
  "SMALL_WATCH_LIST": ("seed", "UPDATE 1 U2: the channels the small-channel watch reads, comma separated: @handles or channel ids (UC...); 'grower:' before one keeps it on the growers' ring; the word seed = every channel of the repo's list whatifs/smallwatch.json (the 51 small what-if channels of the count of 12 Dec and the fastest growers). Add a channel after a comma; an @handle is looked up once"),
  "SMALL_WATCH_IDS": ("", "auto - UPDATE 1 U2: the channel id each @handle of SMALL_WATCH_LIST was found to have (@handle=UC...|...; '-' = no such handle), looked up once"),
  "MONEY_SCREEN_DONE": ("", "auto - MONEY SCREEN (his item 1014): when the one-time move put OWN_PLANS_INR on the Sheet and December 2026's own GitHub bill beside it, and what it wrote"),
