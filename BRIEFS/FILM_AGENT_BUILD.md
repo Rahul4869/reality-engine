@@ -21,3 +21,11 @@ MONEY: the two stops are cells: FILM_AGENT_API_USD 9.0, FELT_FILM_USD 4.0 in the
 1. The agent's job: the Anthropic key and the Modal token in the RUNNER's environment only; no YouTube, no Sheet, no Drive credential; contents: read.
 2. A second job with the Sheet and Drive credentials and WITHOUT the agent: takes the finished file and the ledger, writes the money rows, runs every gate, sends the film to the private Drive folder.
 Between them: the ledger with numbers and codes, and the film file, kept off the public artifacts (the repository is public: the Modal volume, or an artifact encrypted with a key both jobs hold as a secret; K says which and why).
+
+## THE REFERENCE FILM (added 23 Dec 07:21 IST)
+The owner said of the ice film today: "the ICE movie was good". It is the first WHOLE film he calls good, made by one agent alone. So:
+- A: the handbook names it as the form to match: 30 s; one ordeal, one place, one man; the hands as the clock; each shot the next worse moment; one look inside; the worst pain near the end; silence before the first hit; real breath; the end runs into the first shot.
+- A: the proof film is counted beside it, shot for shot, not only against the bar.
+- K: THE SECOND JOB IS ALSO A DOOR. It takes a finished film with its ledger, whoever made it: the ice film goes through the same gates (stills look, film judge, likeness, slop, facts, felt lock, costguard, the private Drive folder) as a film of the agent. No gate is skipped or softened for it; a gate that cannot judge it says so by name. Give the door its own mode, "filmdoor", with a stand-in test.
+- TOPIC FACTS read on YouTube today: Zack D. Films' Short on falling through ice has 64.9M views (31 s, June 2024); on quicksand 20M (Zack D. Films) and 34.9M in six weeks (SixEqualsThree, November 2026). But about twenty small channels posted "What if you fell through the ice" in the last ten days, most at 200 to 5,600 views: the topic alone does not carry a film.
+
