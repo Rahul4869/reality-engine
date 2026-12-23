@@ -31,7 +31,7 @@ SECRET_NAMES = ("AA_API_KEY", "ANTHROPIC_KEY", "CC_OAUTH_TOKEN", "CF_ACCOUNT_ID"
                 "GH_MERGE_TOKEN", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "META_PAGE_KEY", "OWNER_EMAIL", "OWNER_WA",
                 "PEXELS_KEY", "SHEET_ID", "WA_PHONE_ID", "WA_RELAY_KEY", "WA_TOKEN", "WA_WABA_ID")
 KEY_PREFIXES = ("sk-ant-", "AIza", "GOCSPX-", "1//", "ghp_", "github_pat_", "gho_", "ghs_", "EAA")
-OK_MAIL_DOMAINS = ("users.noreply.github.com", "example.com", "example.org")
+OK_MAIL_DOMAINS = ("users.noreply.github.com", "example.com", "example.org", "example.invalid")      # the last: a name that can never exist (RFC 2606), used by the stand-in of the live rehearsal
 
 KEY_RES = [("key", re.compile("(?<![A-Za-z0-9_-])(?:" + "|".join(re.escape(p) for p in KEY_PREFIXES) + r")[A-Za-z0-9_-]{20,}")),
            ("key", re.compile(r"[A-Za-z0-9-]{6,}\.apps\.googleusercontent\.com")),

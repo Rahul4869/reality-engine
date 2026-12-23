@@ -35,6 +35,7 @@ SCAN_BASELINE = {
     ("tests/test_v12_u1fix_219.py", "phone"): (1, "a count of people (eight thousand million) in a counter graphic of a test, never a telephone"),
     ("whatifs/drawn.py", "phone"): (1, "a count of people (eight thousand million) in the drawn graphic's golden example, never a telephone"),
     ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
+    ("whatifs/data/faces/LICENSE_YUNET.txt", "email"): (1, "the copyright line of the face finder's own MIT licence, which must stay as it was given; its author, never anyone of this channel"),
     ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
     ("whatifs/smallwatch.json", "channel_id"): (61, "UPDATE 1 U2: the public YouTube ids of other channels of the niche that the small-channel watch reads, never his own channel nor a secret"),
     ("whatifs/core.py", "channel_id"): (16, "STAGE 1B item 4: the public YouTube ids of the 16 channels help desk 3 named for the Observatory (OBS_WATCHLIST's default), each read from the channel's own page, never his own channel nor a secret"),

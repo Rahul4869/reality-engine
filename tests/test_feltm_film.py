@@ -158,6 +158,7 @@ def test_every_take_lies_on_the_films_shelf_and_another_job_fetches_it(film, tmp
 
 # ------------------------------------------------------------------ the two guards of a clip
 def test_no_clip_without_its_word_check_and_its_look(film, monkeypatch, tmp_path, setting):
+    import whatifs; monkeypatch.setitem(sys.modules, "whatifs.filmtools", None); monkeypatch.delattr(whatifs, "filmtools", raising=False)      # the join (23 Dec 2026): a tree without the agent's tools
     c, make = film; c.on(); f = make(); looks = []; says = {"r": {"ok": False, "shows": True, "clean": False, "why": "a third hand", "show": ""}}
     monkeypatch.setattr(SH, "_picture_eye", lambda img, say, pic, ep, *a: looks.append(img) or says["r"]); setting("SHORT_PICTURE_MEND_ON", "FALSE"); setting("SHORT_STILLS_LOOK_ON", "FALSE")      # the pipeline's switches of the look do not reach it
     r = f.clips([_clip(tmp_path, "0", "he is torn apart, blood and gore everywhere")]); assert not r["ok"] and "words" in r["note"] and looks == []      # the words first: no look is paid for them
@@ -172,7 +173,8 @@ def test_a_film_with_the_agents_tools_asks_their_look(film, monkeypatch, tmp_pat
     """filmtools.seen (part K): the agent's job has no key for the picture eye; its own look keeps its answers beside the film. An answer that is a reason, or a look that breaks, is a no."""
     c, make = film; c.on(); f = make(); asked = []; says = [""]
     def seen(job, r, path): asked.append((job.wd, job.ep)); return says[0] if isinstance(says[0], str) else 1 / 0
-    monkeypatch.setitem(sys.modules, "whatifs.filmtools", type("T", (), {"seen": staticmethod(seen)})); monkeypatch.setattr(SH, "_picture_eye", lambda *a: pytest.fail("not this one"))
+    import whatifs; stub = type("T", (), {"seen": staticmethod(seen)}); monkeypatch.setattr(whatifs, "filmtools", stub, raising=False)
+    monkeypatch.setitem(sys.modules, "whatifs.filmtools", stub); monkeypatch.setattr(SH, "_picture_eye", lambda *a: pytest.fail("not this one"))
     says[0] = "it shows a wound"; r = f.clips([_clip(tmp_path, "0")]); assert not r["ok"] and "a wound" in r["note"] and asked == [(f.wd, f.ep)]
     says[0] = None; r = f.clips([_clip(tmp_path, "0")]); assert not r["ok"] and r["usd"] == 0 and _starts(c) == []; says[0] = ""; assert f.clips([_clip(tmp_path, "0", tries=1)])["ok"]
 

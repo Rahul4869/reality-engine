@@ -5,7 +5,7 @@ import glob, os, re, yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WF = os.path.join(ROOT, ".github", "workflows")
 LOADERS = {"whatifs/voice.py": "hexgrad/Kokoro-82M", "whatifs/tts_gemini.py": "facebook/wav2vec2-base-960h", "whatifs/media.py": "depth-anything/Depth-Anything-V2-Small-hf"}
-ELSEWHERE = ["whatifs/cloud_motion.py"]          # FREE MOTION (22 Dec 2026): loads its model on the free machine, from a disk of its own there; GitHub downloads and caches nothing of it
+ELSEWHERE = ["whatifs/cloud_motion.py", "whatifs/cloud_pictures.py"]          # FREE MOTION (22 Dec 2026): loads its model on the free machine, from a disk of its own there; GitHub downloads and caches nothing of it
 
 
 def _src(p): return open(os.path.join(ROOT, p), encoding="utf-8").read()

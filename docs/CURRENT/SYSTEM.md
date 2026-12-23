@@ -494,6 +494,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/feeling.py | The judge of feeling: does a stranger, sound off, see something done to a body that grows worse; its bars, its exam and its sums, not run. |
 | whatifs/felt.py | The felt form (D14): a Short that is one thing done to one body and grows worse - its writer's order, the counts on the answer, its plan. |
 | whatifs/feltproof.py | The proof of the felt machine (D14): ONE film of one ordeal, started by hand, written and made by the pipeline alone, kept privately with all its takes. |
+| whatifs/filmagent.py | The film agent: one Claude makes one Short alone with the film's tools; the runner counts every stop and joins the last saved cut. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmrun.py | The run of a film the agent makes (D14): the questions before it, the agent's job without a posting key, the sealed way out of it, the door every finished film passes. |
 | whatifs/filmtools.py | The closed list of tools the film-making agent works with: the free machines, what code draws, sound, join. |

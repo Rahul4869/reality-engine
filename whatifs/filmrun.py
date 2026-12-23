@@ -16,6 +16,8 @@ NOT_HIS = tuple(k for k in core._SECRET_ENVS if k not in HIS)
 SEALED, MAGIC = "film.sealed", b"FILM1\n"
 PACK_MOST = 3 << 30                      # bytes a package may unfold to
 STATUS = "FILE_HELD (film_door)"         # the row of a film the door has seen: no road of the pipeline posts it, counts it or looks at it again
+HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FREE_MOTION_USD_MONTH")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
+LOOKS_USD, LOOK_MOST_USD = 0.80, 0.03    # the part of the API's stop kept for the looks at pictures before their clips (filmtools.seen; the loop does not count them), and the most one of them costs
 PAID = ("facts", "stills", "stranger", "look", "film_judge")      # the gates that ask a model
 CANNOT = "cannot judge"
 
@@ -53,50 +55,80 @@ def why_not(name, ep):
     return "" if _facts(t["script"], t, ep)["ok"] is True else "facts"
 
 def before(name):
-    from whatifs import freemotion as FM
-    ep = f"SHA{now_utc():%Y%m%d%H%M}"
-    with _unsaid(): why = why_not(name, ep); used = 0.0 if why else FM.used_usd()
+    from whatifs import freemotion as FM, models as M
+    ep = f"SHA{now_utc():%Y%m%d%H%M}"; cells, price = {}, {}
+    with _unsaid():
+        why = why_not(name, ep); used = 0.0 if why else FM.used_usd()
+        if not why: mid = str(S("FILM_AGENT_MODEL") or "").strip() or M.model("opus"); fam = next((f for f in M.CLAUDE_FAMILIES if f in str(mid)), "opus"); price = M.prices(fam, mid); cells = {k: str(S(k)).strip() for k in HANDED} | {"FILM_AGENT_MODEL": str(mid)}
     if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\nused={used:.4f}\n")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\ncells={json.dumps(cells)}\nprice={json.dumps(price)}\n")
     print(f"NOT BEGUN: {why}. No film was asked for." if why else f"BEGIN: {ep}, the machines have used USD {used:.2f} this month"); return 1 if why else 0
 
 # ------------------------------------------------------------------ the agent's job
+def _handed():
+    """What the job before read in the Sheet, as this process's own cells; a name that is not on the list is left where it is."""
+    try: got = json.loads(os.environ.get("FILM_CELLS") or "{}"); price = {k: float(v) for k, v in json.loads(os.environ.get("FILM_PRICE") or "{}").items()}
+    except (ValueError, TypeError, AttributeError): return {}
+    core.FORCED.update({k: str(got[k])[:60] for k in HANDED if str(got.get(k) or "").strip()}); return price
+
+def _counted(tools, looks):
+    """The tools as the loop gets them: what their looks at pictures cost is counted in `looks`, and clips are not asked when the looks could pass their share."""
+    def of(name, fn):
+        def go(job, **a):
+            if name == "clips" and sum(looks) + LOOK_MOST_USD * len(a.get("orders") or ()) > LOOKS_USD: return {"ok": False, "usd": 0.0, "files": [], "note": "the money for looks at pictures is used up: no more clips; mend by code, by an edit or by the cut"}
+            r = fn(job, **a); looks.append(float((r or {}).get("api_usd") or 0)); return r
+        return go
+    return {n: dict(t, fn=of(n, t["fn"])) for n, t in tools.items()}
+
+def _spent(wd):
+    """What the loop counted after its last turn (agent_ledger.json), whatever happened to it then."""
+    try: g = json.load(open(os.path.join(wd, "agent_ledger.json"), encoding="utf-8")); return {"api_usd": float(g["usd_api"]), "usd": float(g["usd_machine"]), "calls": int(g["calls"]), "minutes": float(g["minutes"])}
+    except (OSError, ValueError, KeyError, TypeError): return {}
+
 def agent(name):
-    """The loop with the script as data, its two stops as cells and the month's count as a row of this job's own book (there is no Sheet here)."""
-    from whatifs import freemotion as FM
+    """The loop (whatifs/filmagent.py) with the script as data, the tools, and what the job before read in the Sheet. Its machines are let go here, whatever happened."""
+    from whatifs import filmtools as FT, freemotion as FM
     lying = [k for k in NOT_HIS if os.environ.get(k)]; ep = os.environ.get("FILM_EP") or f"SHA{now_utc():%Y%m%d%H%M}"; t = topic(name)
     if lying: print(f"The agent is not started: {', '.join(lying)} lies in its job's environment."); return 1
     if not t: print("The agent is not started: the topic is not known."); return 1
     if os.environ.get("GITHUB_RUN_ATTEMPT", "1") not in ("", "1"): print("The agent is not started: this job was started over, on a count of money that is old - start the workflow anew."); return 1
     try: from whatifs import filmagent as FA
     except ImportError: print("The agent is not started: its loop (whatifs/filmagent.py) is not in this tree."); return 1
-    core.quiet(t["script"]); used = float(os.environ.get("FILM_USED") or FM.stop_usd())      # a count that did not come is a month that is spent
-    core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; store().append(FM.TAB, [{"run": "BEFORE", "month": FM.month(), "ts": iso(), "ep": "BEFORE", "state": "done", "usd": used, "usd_most": used, "closed": iso()}])
-    wd = _wd(); said = {"premise": t["premise"], "title": t["title"], "facts": t["facts"], "lines": [], "maker": "the agent", "voice": False, "ep": ep, "film": "", "stop": "crash"}
+    core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); mid = core.FORCED.get("FILM_AGENT_MODEL")
+    if mid and price: FA.PRICES[mid] = price
+    core.FORCED["FILM_AGENT_API_USD"] = f"{S('FILM_AGENT_API_USD', float) - LOOKS_USD:g}"; looks = []; wd = os.path.realpath(_wd())
+    said = {"premise": t["premise"], "title": t["title"], "facts": t["facts"], "lines": [], "cuts": [], "maker": "the agent", "voice": False, "ep": ep, "film": "", "stop": "crash"}; job = types.SimpleNamespace(wd=wd, script=t["script"], topic=t["premise"], left_usd=S("FELT_FILM_USD", float), ep=ep)
     try:
-        with _lines_hushed(): r = FA.run(types.SimpleNamespace(wd=wd, script=t["script"], topic=t["premise"], left_usd=S("FELT_FILM_USD", float), ep=ep)) or {}
-        said.update({k: r[k] for k in ("film", "lines", "cuts", "stop", "calls", "minutes", "api_usd", "usd") if k in r})
-    except Exception as e: print(f"The loop fell over: {type(e).__name__}"); log(f"the film agent fell over: {scrub(e)[:300]}", "WARN", ep, public="the film agent fell over")
-    core.flush_log()
+        with _lines_hushed(): r = FA.run(job, _counted(FT.TOOLS, looks))
+        cut = r["saved"] if isinstance(r.get("saved"), dict) else {}
+        said.update(film=r["film"] or "", stop=r["stop"], join=r["join"], calls=r["calls"], minutes=r["minutes"], api_usd=float(r["usd_api"]), usd=float(r["usd_machine"]), cuts=cut.get("cuts") or [], lines=[str(c["text"]) for c in cut.get("captions") or [] if isinstance(c, dict) and str(c.get("text") or "").strip()])
+    except Exception as e: said.update(_spent(wd)); print(f"The loop fell over: {type(e).__name__}"); log(f"the film agent fell over: {scrub(e)[:300]}", "WARN", ep, public="the film agent fell over")
+    finally:
+        for f in list(FM.FILMS.values()): said["usd"] = float(said.get("usd") or 0) + float(f.close()["usd"])
+    said["api_usd"] = round(float(said.get("api_usd") or 0) + sum(looks), 4); said["usd"] = round(float(said.get("usd") or 0), 4); said["looks_usd"] = round(sum(looks), 4); core.flush_log()
     with open(os.path.join(core.WORK, "said.json"), "w", encoding="utf-8") as f: json.dump(said, f)
-    print(f"THE AGENT: {'a film' if said['film'] else 'no film'}, stop {said['stop'] or 'none'}, {said.get('calls', '?')} calls, {said.get('minutes', '?')} min, USD {said.get('api_usd', '?')} and {said.get('usd', '?')}"); return 0 if said["film"] else 1
+    print(f"THE AGENT: {'a film' if said['film'] else 'no film'}, stop {said['stop'] or 'none'}, {said.get('calls', '?')} calls, {said.get('minutes', '?')} min, USD {said['api_usd']} and {said['usd']}"); return 0 if said["film"] else 1
 
 class _Hush(io.TextIOBase):
     def __init__(self, out): self.out = out
     def write(self, s): self.out.write(core.hushed(s)); return len(s)
     def flush(self): self.out.flush()
-def _lines_hushed(): return contextlib.redirect_stdout(_Hush(sys.stdout))      # four words of the film in a row are ***, whoever prints them
+def _lines_hushed(): return contextlib.redirect_stdout(_Hush(sys.stdout))      # four words of the film in a row are ***, whoever prints them (the loop shuts this log itself: this is the second lock)
 
 def seal():
     """What the agent's job made and spent, in one sealed file - written on every ending, a crash too: the money must reach the book."""
     from whatifs import freemotion as FM
-    p = os.path.join(core.WORK, "said.json"); said = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {"stop": "crash", "film": ""}
-    ep = said.get("ep") or os.environ.get("FILM_EP", ""); d = os.path.join(core.WORK, "pack"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); wd = _wd(); film = os.path.realpath(os.path.join(wd, str(said.get("film") or "")))
+    wd = os.path.realpath(_wd()); p = os.path.join(core.WORK, "said.json"); said = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else dict(_spent(wd), stop="crash", film="")
+    ep = said.get("ep") or os.environ.get("FILM_EP", ""); d = os.path.join(core.WORK, "pack"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); mine = lambda tab, key: [r for r in store().rows(tab) if str(r.get(key)) == ep]
+    api, usd = float(said.get("api_usd") or 0) - float(said.get("looks_usd") or 0), float(said.get("usd") or 0)      # a look wrote its own row when it was made
+    if api > 0 and not any(r.get("item") == "film_agent" for r in mine("Cost_Log", "episode_id")): core.cost("film_agent", "anthropic", int(said.get("calls") or 1), api, episode=ep); core.flush_log()
+    if usd > 0 and not mine(FM.TAB, "ep"): FM.book(ep, usd)
+    film = os.path.realpath(os.path.join(wd, str(said.get("film") or "")))
     for n in sorted(os.listdir(wd)):
         if os.path.isdir(os.path.join(wd, n)): shutil.copytree(os.path.join(wd, n), os.path.join(d, n), symlinks=True, ignore=lambda a, ns: [x for x in ns if os.path.islink(os.path.join(a, x))])
         elif n.endswith((".json", ".jsonl")) and n not in ("film.json", "rows.json") and not os.path.islink(os.path.join(wd, n)): shutil.copyfile(os.path.join(wd, n), os.path.join(d, n))
     if said.get("film") and film.startswith(os.path.realpath(wd) + os.sep) and os.path.isfile(film): shutil.copyfile(film, os.path.join(d, "film.mp4"))
-    rows = {"Cost_Log": [r for r in store().rows("Cost_Log") if str(r.get("episode_id")) == ep], FM.TAB: [r for r in store().rows(FM.TAB) if str(r.get("ep")) == ep]}
+    rows = {"Cost_Log": mine("Cost_Log", "episode_id"), FM.TAB: mine(FM.TAB, "ep")}
     for n, x in (("film.json", said), ("rows.json", rows)):
         with open(os.path.join(d, n), "w", encoding="utf-8") as f: json.dump(x, f, default=str)
     seal_dir(d, os.path.join(core.WORK, SEALED)); print("sealed"); return 0

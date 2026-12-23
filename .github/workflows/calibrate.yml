@@ -168,7 +168,8 @@ jobs:
     outputs:
       go: ${{ steps.ask.outputs.go }}
       ep: ${{ steps.ask.outputs.ep }}
-      used: ${{ steps.ask.outputs.used }}
+      cells: ${{ steps.ask.outputs.cells }}
+      price: ${{ steps.ask.outputs.price }}
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -195,7 +196,7 @@ jobs:
     if: ${{ needs.film_before.outputs.go == 'true' }}
     needs: film_before
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 185
     permissions:
       contents: read
     env:
@@ -204,7 +205,8 @@ jobs:
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       FILM_TOPIC: ${{ inputs.film_topic }}
       FILM_EP: ${{ needs.film_before.outputs.ep }}
-      FILM_USED: ${{ needs.film_before.outputs.used }}
+      FILM_CELLS: ${{ needs.film_before.outputs.cells }}
+      FILM_PRICE: ${{ needs.film_before.outputs.price }}
       WI_WORK: film_work
     steps:
       - uses: actions/checkout@v6
@@ -218,7 +220,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
         with:
-          extra: fonts-dejavu-core
+          extra: fonts-dejavu-core bubblewrap
       - uses: actions/cache@v5
         with:
           path: fonts
@@ -235,8 +237,10 @@ jobs:
       - name: The free machines' client, in a folder of its own (as in the job felt)
         timeout-minutes: 5
         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+      - name: The wall round the agent's shell (Ubuntu shuts bubblewrap out until it is told otherwise; the loop tries the wall from inside, and without one there is no shell)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: The agent makes one film (its log says turns, tools, seconds, money and codes; no line of the film)
-        timeout-minutes: 125
+        timeout-minutes: 145
         run: python -m whatifs.filmrun agent "$FILM_TOPIC"
       - name: All it made and what it spent, sealed - on every ending, for the money must reach the book
         if: always()

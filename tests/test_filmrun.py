@@ -12,7 +12,7 @@ LINE = "The sand cannot swallow you: it is twice as dense as you."
 @pytest.fixture(autouse=True)
 def _own(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "FORCED", {}); monkeypatch.setattr(core, "WORK", str(tmp_path / "work")); os.makedirs(tmp_path / "work")
-    for k in FR.NOT_HIS + ("GITHUB_OUTPUT", "GITHUB_EVENT_PATH", "FILM_EP", "FILM_USED"): monkeypatch.delenv(k, raising=False)
+    for k in FR.NOT_HIS + ("GITHUB_OUTPUT", "GITHUB_EVENT_PATH", "FILM_EP", "FILM_CELLS", "FILM_PRICE"): monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("MODAL_TOKEN_ID", "ak-x" * 5); monkeypatch.setenv("MODAL_TOKEN_SECRET", KEY); monkeypatch.setenv("GITHUB_RUN_ID", "777")
 
 
@@ -60,9 +60,13 @@ def test_nothing_begins_when_one_of_its_questions_is_a_no(case, code, open_road,
     assert f"NOT BEGUN: {code}" in said and "swallow" not in said and "go=false" in out.read_text()
 
 
-def test_the_question_before_it_hands_on_only_a_word_a_name_and_a_number(open_road, monkeypatch, tmp_path):
-    out = tmp_path / "out.txt"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); core.store().append(FM.TAB, [{"run": "r1", "month": FM.month(), "ep": "X", "usd": 7.25}])
-    assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().split()); assert set(got) == {"go", "ep", "used"} and got["go"] == "true" and got["ep"].startswith("SHA") and float(got["used"]) == 7.25
+def test_the_question_before_it_hands_on_only_names_and_numbers(open_road, setting, monkeypatch, tmp_path):
+    """The agent's job has no Sheet: what his Sheet says of the stops, and which model is the newest at what price, travels as names and numbers."""
+    out = tmp_path / "out.txt"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); setting("FILM_AGENT_API_USD", "7.5"); setting("FREE_MOTION_USD_MONTH", "22"); setting("FILM_AGENT_CALLS", "55")
+    assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().splitlines()); assert set(got) == {"go", "ep", "cells", "price"} and got["go"] == "true" and got["ep"].startswith("SHA")
+    from whatifs import models as M
+    c, p = json.loads(got["cells"]), json.loads(got["price"]); assert set(c) == set(FR.HANDED) and (c["FILM_AGENT_API_USD"], c["FREE_MOTION_USD_MONTH"], c["FILM_AGENT_CALLS"], c["FILM_AGENT_MODEL"]) == ("7.5", "22", "55", M.model("opus")) and p == M.prices("opus")
+    setting("FILM_AGENT_MODEL", "fake-sonnet"); out.write_text(""); assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().splitlines()); assert json.loads(got["cells"])["FILM_AGENT_MODEL"] == "fake-sonnet" and json.loads(got["price"]) == M.prices("sonnet")          # his own choice
 
 
 def test_what_the_questions_cost_is_in_the_book_when_they_end(open_road, monkeypatch):
@@ -78,42 +82,80 @@ def test_a_look_that_found_no_source_is_asked_once_of_the_other_makers_search(op
 
 # ------------------------------------------------------------------ the agent's job
 def _loop(monkeypatch, run):
+    """A loop of the shape of the real one: run(job, tools) and what it returns (whatifs/filmagent.py)."""
     import whatifs
-    m = types.ModuleType("whatifs.filmagent"); m.run = run; monkeypatch.setitem(sys.modules, "whatifs.filmagent", m); monkeypatch.setattr(whatifs, "filmagent", m, raising=False)
+    m = types.ModuleType("whatifs.filmagent"); m.run = run; m.PRICES = {}; monkeypatch.setitem(sys.modules, "whatifs.filmagent", m); monkeypatch.setattr(whatifs, "filmagent", m, raising=False)
 
 
 @pytest.mark.parametrize("key", ["SHEET_ID", "G_REFRESH", "G_REFRESH_DRIVE", "WA_TOKEN", "GH_TOKEN", "FAL_KEY", "META_PAGE_KEY"])
 def test_the_agent_is_not_started_where_a_key_that_posts_tells_or_buys_lies_about(monkeypatch, capsys, key):
-    _loop(monkeypatch, lambda job: pytest.fail("the agent was started")); monkeypatch.setenv(key, "x" * 12); assert FR.main(["agent", "quicksand"]) == 1; assert key in capsys.readouterr().out
+    _loop(monkeypatch, lambda job, tools: pytest.fail("the agent was started")); monkeypatch.setenv(key, "x" * 12); assert FR.main(["agent", "quicksand"]) == 1; assert key in capsys.readouterr().out
 
 
 def test_a_job_started_over_does_not_spend_a_second_time_on_an_old_count(monkeypatch, capsys):
-    _loop(monkeypatch, lambda job: pytest.fail("the agent was started")); monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2"); assert FR.main(["agent", "quicksand"]) == 1 and "start the workflow anew" in capsys.readouterr().out
+    _loop(monkeypatch, lambda job, tools: pytest.fail("the agent was started")); monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2"); assert FR.main(["agent", "quicksand"]) == 1 and "start the workflow anew" in capsys.readouterr().out
 
 
 def test_without_its_loop_it_says_so_and_nothing_is_begun(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "whatifs.filmagent", None); assert FR.main(["agent", "quicksand"]) == 1; assert "filmagent" in capsys.readouterr().out
 
 
-def test_the_agents_job_gets_the_script_as_data_its_stops_and_what_the_month_has_used(monkeypatch, film, capsys, tmp_path):
-    got = {}
-    def run(job):
-        got.update(ep=job.ep, left=job.left_usd, topic=job.topic, lines=[b["line"] for b in job.script["beats"]], facts=job.script["facts"], on=core.S("FILM_AGENT_ON", bool), machines=FM.on(), used=FM.used_usd(), api=core.S("FILM_AGENT_API_USD", float)); print(" ".join(got["lines"]))
-        os.makedirs(os.path.join(job.wd, "takes")); open(os.path.join(job.wd, "takes", "t.mp4"), "wb").write(b"take"); p = os.path.join(job.wd, "film.mp4"); open(p, "wb").write(open(film, "rb").read())
-        core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": job.ep, "item": "film_agent", "provider": "anthropic", "inr": 643.5, "basis": "metered"}])
-        return {"film": "film.mp4", "lines": [LINE], "stop": "", "calls": 40, "minutes": 61, "api_usd": 5.5, "usd": 3.1}
-    _loop(monkeypatch, run); monkeypatch.setenv("FILM_EP", "SHA202612241200"); monkeypatch.setenv("FILM_USED", "7.25"); assert FR.main(["agent", "quicksand"]) == 0
-    t = FR.topic("quicksand"); assert got["ep"] == "SHA202612241200" and got["left"] == 4.0 and got["api"] == 9.0 and got["topic"] == t["premise"] and got["lines"] == [b["line"] for b in t["script"]["beats"]] and got["facts"] and got["on"] and got["machines"] and got["used"] == 7.25
+CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "captions": [{"text": "The sand has you.", "from": 0, "to": 1.4}, {"text": "It holds.", "from": 1.5, "to": 2.5}]}
+def _made(job, film, **k):
+    os.makedirs(os.path.join(job.wd, "takes"), exist_ok=True); open(os.path.join(job.wd, "takes", "t.mp4"), "wb").write(b"take"); p = os.path.join(job.wd, "film.mp4"); open(p, "wb").write(open(film, "rb").read())
+    return dict({"ok": True, "film": p, "saved": CUT, "usd_api": 5.5, "usd_machine": 3.1, "calls": 40, "minutes": 61.0, "tokens_a_call": 1, "stop": "finished", "join": "joined", "model": "fake-opus", "ledger": []}, **k)
+HAND = {"FILM_EP": "SHA202612241200", "FILM_CELLS": json.dumps({"FILM_AGENT_API_USD": "8", "FILM_AGENT_MINUTES": "120", "FILM_AGENT_CALLS": "60", "FILM_AGENT_MODEL": "fake-opus", "FILM_AGENT_EFFORT": "high", "FREE_MOTION_USD_MONTH": "22", "SCENE_FELT_OK": "TRUE"}), "FILM_PRICE": json.dumps({"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0})}
+@pytest.fixture
+def handed(monkeypatch): [monkeypatch.setenv(k, v) for k, v in HAND.items()]
+
+
+def test_the_agents_job_gets_the_script_the_tools_and_what_the_job_before_handed_on(monkeypatch, handed, film, capsys, tmp_path):
+    got = {}; import whatifs.filmtools as T
+    def run(job, tools):
+        import whatifs.filmagent as FA
+        got.update(ep=job.ep, left=job.left_usd, topic=job.topic, lines=[b["line"] for b in job.script["beats"]], facts=job.script["facts"], on=core.S("FILM_AGENT_ON", bool), machines=FM.on(), tools=list(tools), api=float(core.FORCED["FILM_AGENT_API_USD"]), month=FM.stop_usd(), model=core.FORCED["FILM_AGENT_MODEL"], price=FA.PRICES["fake-opus"], lock=core.FORCED.get("SCENE_FELT_OK")); print(" ".join(got["lines"]))
+        return _made(job, film)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0
+    t = FR.topic("quicksand"); assert got["ep"] == "SHA202612241200" and got["left"] == 4.0 and got["topic"] == t["premise"] and got["lines"] == [b["line"] for b in t["script"]["beats"]] and got["facts"] and got["on"] and got["machines"] and got["tools"] == list(T.TOOLS)
+    assert got["month"] == 22 and got["model"] == "fake-opus" and got["price"]["out"] == 20.0 and got["lock"] is None          # only the names on the list are taken from the job before: his lock is his
+    assert got["api"] == pytest.approx(8 - FR.LOOKS_USD)          # the looks at the pictures are paid out of the same stop: the loop, which does not count them, gets the rest
     assert "swallow" not in capsys.readouterr().out          # whatever the loop prints of the film, the public log does not say it
-    assert FR.main(["seal"]) == 0; s = os.path.join(core.WORK, FR.SEALED); raw = open(s, "rb").read(); assert LINE.encode() not in raw and b"ftyp" not in raw[:4096] and b"PK\x03\x04" not in raw[:64]
-    d = str(tmp_path / "there"); FR.unseal(s, d); said = json.load(open(os.path.join(d, "film.json"))); assert said["lines"] == [LINE] and said["maker"] == "the agent" and os.path.getsize(os.path.join(d, "film.mp4")) == os.path.getsize(film) and os.path.isfile(os.path.join(d, "takes", "t.mp4"))
-    rows = json.load(open(os.path.join(d, "rows.json"))); assert [float(r["inr"]) for r in rows["Cost_Log"]] == [643.5] and not rows[FM.TAB]          # what the month had used before is not written a second time
+    assert FR.main(["seal"]) == 0; s = os.path.join(core.WORK, FR.SEALED); raw = open(s, "rb").read(); assert b"sand has you" not in raw and b"ftyp" not in raw[:4096] and b"PK\x03\x04" not in raw[:64]
+    d = str(tmp_path / "there"); FR.unseal(s, d); said = json.load(open(os.path.join(d, "film.json"))); assert said["lines"] == ["The sand has you.", "It holds."] and said["cuts"] == CUT["cuts"] and (said["api_usd"], said["usd"], said["stop"], said["maker"]) == (5.5, 3.1, "finished", "the agent")
+    assert os.path.getsize(os.path.join(d, "film.mp4")) == os.path.getsize(film) and os.path.isfile(os.path.join(d, "takes", "t.mp4"))
+    rows = json.load(open(os.path.join(d, "rows.json"))); assert [(r["item"], float(r["inr"])) for r in rows["Cost_Log"]] == [("film_agent", round(5.5 * core.S("USD_INR", float), 2))] and [(r["ep"], float(r["usd"]), float(r["used"] or 0)) for r in rows[FM.TAB]] == [("SHA202612241200", 3.1, 0.0)]
 
 
-def test_a_loop_that_falls_over_still_hands_on_what_it_spent(monkeypatch, tmp_path):
-    def run(job): core.store().append(FM.TAB, [{"run": "r9", "month": FM.month(), "ep": job.ep, "usd": 1.2}]); raise RuntimeError(LINE)
-    _loop(monkeypatch, run); monkeypatch.setenv("FILM_EP", "SHA1"); assert FR.main(["agent", "quicksand"]) == 1 and FR.main(["seal"]) == 0
-    d = str(tmp_path / "there"); FR.unseal(os.path.join(core.WORK, FR.SEALED), d); assert not os.path.exists(os.path.join(d, "film.mp4")) and json.load(open(os.path.join(d, "rows.json")))[FM.TAB][0]["usd"] in (1.2, "1.2") and json.load(open(os.path.join(d, "film.json")))["stop"] == "crash"
+def test_the_looks_at_pictures_are_counted_and_have_their_own_end(monkeypatch, handed, film):
+    """whatifs/filmtools.py says what a look cost (api_usd); the loop does not read it. Here it is counted, and no look is bought past its share."""
+    import whatifs.filmtools as T; asked = []; monkeypatch.setitem(T.TOOLS, "clips", dict(T.TOOLS["clips"], fn=lambda job, **a: asked.append(len(a["orders"])) or {"ok": True, "usd": 0.3, "files": [], "note": "", "api_usd": 0.36}))
+    def run(job, tools):
+        r = [tools["clips"]["fn"](job, orders=[{"name": "a"}] * 3, seeds=1) for _i in range(4)]; assert [x["ok"] for x in r] == [True, True, False, False] and "looks" in r[-1]["note"] and r[-1]["usd"] == 0.0 and r[-1]["files"] == []; return _made(job, film)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0 and asked == [3, 3]; assert json.load(open(os.path.join(core.WORK, "said.json")))["api_usd"] == pytest.approx(6.22)
+
+
+def test_the_films_machines_are_let_go_and_their_last_wait_is_on_the_bill(monkeypatch, handed, film):
+    monkeypatch.setattr(FM, "FILMS", {}); shut = []
+    def run(job, tools): FM.film(job).close = lambda: shut.append(1) or {"ok": True, "usd": 0.07, "files": [], "note": ""}; return _made(job, film)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0 and shut == [1]; assert json.load(open(os.path.join(core.WORK, "said.json")))["usd"] == pytest.approx(3.17)
+    def dies(job, tools): FM.film(job); raise RuntimeError(LINE)
+    _loop(monkeypatch, dies); monkeypatch.setattr(FM, "FILMS", {}); monkeypatch.setattr(FM, "Film", lambda ep, wd, left: types.SimpleNamespace(close=lambda: shut.append(2) or {"ok": True, "usd": 0.5, "files": [], "note": ""})); assert FR.main(["agent", "quicksand"]) == 1 and shut == [1, 2]
+
+
+@pytest.mark.parametrize("how", ["falls over", "is cut off"])
+def test_a_loop_that_ends_badly_still_hands_on_what_it_spent(monkeypatch, handed, tmp_path, how):
+    """The loop writes its count after every turn (agent_ledger.json): that is what is booked when nothing else was said."""
+    def run(job, tools):
+        with open(os.path.join(job.wd, "agent_ledger.json"), "w") as f: json.dump({"rows": [], "usd_api": 2.25, "usd_machine": 1.2, "calls": 9, "minutes": 14.0}, f)
+        raise RuntimeError(LINE)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 1
+    if how == "is cut off": os.remove(os.path.join(core.WORK, "said.json"))
+    assert FR.main(["seal"]) == 0; d = str(tmp_path / "there"); FR.unseal(os.path.join(core.WORK, FR.SEALED), d); assert not os.path.exists(os.path.join(d, "film.mp4")); said, rows = json.load(open(os.path.join(d, "film.json"))), json.load(open(os.path.join(d, "rows.json")))
+    assert said["stop"] == "crash" and [float(r["usd"]) for r in rows[FM.TAB]] == [1.2] and [float(r["inr"]) for r in rows["Cost_Log"]] == [round(2.25 * core.S("USD_INR", float), 2)]
+
+
+def test_a_film_whose_saved_list_holds_no_words_or_no_list_is_still_said(monkeypatch, handed, film):
+    _loop(monkeypatch, lambda job, tools: _made(job, film, saved=[], join="joined_before")); assert FR.main(["agent", "quicksand"]) == 0; said = json.load(open(os.path.join(core.WORK, "said.json"))); assert said["lines"] == [] and said["cuts"] == [] and said["film"]
 
 
 # ------------------------------------------------------------------ the way between the jobs
@@ -257,3 +299,12 @@ def test_the_workflow_keeps_the_agent_from_every_key_but_two_and_nothing_open_le
     b = j["film_door"]; assert "always()" in b["if"] and set(b["needs"]) == {"film_before", "film_agent"} and "SHEET_ID" in b["env"] and "MODAL_TOKEN_SECRET" in b["env"] and not any("filmrun agent" in str(s.get("run")) for s in b["steps"] + j["film_before"]["steps"])
     assert not any("upload-artifact" in str(s.get("uses")) for s in b["steps"]) and not re.search(r"inputs\.film\b(?!_)", open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8").read())          # the link is read from the event file by the code
     assert all("film" not in str(j[x]["if"]) or "!startsWith(inputs.mode, 'film')" in j[x]["if"] for x in ("calibrate", "felt")) and "!startsWith(inputs.mode, 'film')" in j["calibrate"]["if"]
+
+
+def test_the_workflow_hands_on_what_the_code_reads_and_gives_the_loop_its_time_and_its_wall():
+    import inspect
+    from whatifs import filmagent as FA
+    j = _flow()["jobs"]; a, b = j["film_agent"], j["film_before"]; src = inspect.getsource(FR); outs = set(b["outputs"]); assert outs == {"go", "ep", "cells", "price"} and all(f"{o}=" in src for o in outs)
+    env = {k: str(v) for k, v in a["env"].items() if "needs.film_before" in str(v)}; assert env == {"FILM_EP": "${{ needs.film_before.outputs.ep }}", "FILM_CELLS": "${{ needs.film_before.outputs.cells }}", "FILM_PRICE": "${{ needs.film_before.outputs.price }}"} and all(f'"{k}"' in src for k in env)
+    step = next(s for s in a["steps"] if "filmrun agent" in str(s.get("run"))); most = FA.MINUTES + FA.JOIN_S / 60; assert step["timeout-minutes"] >= most + 3 and a["timeout-minutes"] >= step["timeout-minutes"] + 25          # the runner's last join is not cut off, nor the seal after it
+    n = a["steps"].index(step); before = a["steps"][:n]; assert any("bubblewrap" in str(s.get("with", {}).get("extra")) for s in before) and any("apparmor_restrict_unprivileged_userns=0" in str(s.get("run")) for s in before)          # the wall round the agent's shell (filmagent.Wall): without it there is no shell
