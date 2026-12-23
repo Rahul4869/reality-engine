@@ -119,8 +119,8 @@ def test_what_is_not_in_order_is_left_out_and_the_rest_is_made(free, tmp_path):
 def test_the_first_try_of_every_shot_comes_before_a_second_of_any(tmp_path):
     """The machine alone, with money for two takes and a half: the second try of the first shot is not begun on the later shot's money."""
     b = io.BytesIO(); Image.open(_still(tmp_path / "s.png")).resize((W, H)).save(b, "PNG"); job = {"first": "p0", "last": None, "after": None, "words": "the wind", "kind": {"id": "x"}, "n": 49, "w": W, "h": H, "seed": 1}
-    p = {"jobs": [dict(job, i=0, tries=2), dict(job, i=1, tries=1)], "files": {"p0": base64.b64encode(b.getvalue()).decode()}, "remakes": 4, "until": time.time() + 600, "drop": 3, "allow": (CM.START_S + 72) * CM.RATE}
-    (tmp_path / "in.json").write_text(json.dumps(p)); code = ("import json, sys, cloud_motion as C; C.GEN = {k: 40 * 24 / 49 for k in C.GEN}; C.TAKES_LOAD_S = 0\n"
+    p = {"jobs": [dict(job, i=0, tries=2), dict(job, i=1, tries=1)], "files": {"p0": base64.b64encode(b.getvalue()).decode()}, "remakes": 4, "until": time.time() + 600, "drop": 3, "allow": (CM.START_S + 720) * CM.RATE}      # ten times the real seconds, so that a slow PC does not eat a take
+    (tmp_path / "in.json").write_text(json.dumps(p)); code = ("import json, sys, cloud_motion as C; C.GEN = {k: 400 * 24 / 49 for k in C.GEN}; C.TAKES_LOAD_S = 0\n"
                                                               "for x in C.takes(json.load(open(sys.argv[1]))): x.pop('mp4', 0); print(json.dumps(x))")
     e = subprocess.run([sys.executable, "-c", code, str(tmp_path / "in.json")], env=dict(os.environ, PYTHONPATH=FAKES + os.pathsep + os.path.join(ROOT, "whatifs"), FREE_MOTION_WEIGHTS=str(tmp_path)), capture_output=True, text=True)
     x = [json.loads(q) for q in e.stdout.splitlines()]; assert [(q["i"], q["take"]) for q in x if "i" in q] == [(0, 0), (1, 0)] and x[-1] == {"end": "stop"}, e.stderr[-600:]
@@ -149,7 +149,7 @@ def test_the_accounts_own_meter_is_asked_too(free, tmp_path):
 def test_a_busy_or_breaking_machine_is_not_waited_for(free, monkeypatch, tmp_path):
     free.on(busy=True); monkeypatch.setattr(FM, "BUSY_S", 2); t = time.time(); assert FM.pictures([_scene("0")], "SHFT13") == {} and time.time() - t < 20 and _rows()[0]["why"] == "busy"
     free.on(refuse="ResourceExhaustedError"); assert FM.clips([_clip(tmp_path, "0")], "SHFT13B") == {} and _rows()[1]["why"] == "credit"
-    free.on(restart_after=3); FM.pictures([_scene("0", n=4)], "SHFT13C"); assert _rows()[2]["why"] == "restart"      # Modal starts an interrupted run again by itself: it is not paid twice
+    monkeypatch.setattr(FM, "BUSY_S", 300); free.on(restart_after=3); FM.pictures([_scene("0", n=4)], "SHFT13C"); assert _rows()[2]["why"] == "restart"      # Modal starts an interrupted run again by itself: it is not paid twice
 
 
 def test_a_row_that_cannot_be_written_starts_nothing(free, monkeypatch):

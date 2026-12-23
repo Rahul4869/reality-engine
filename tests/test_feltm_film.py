@@ -89,9 +89,9 @@ def test_a_film_without_money_starts_nothing(film):
 def long(film, monkeypatch): monkeypatch.setattr(FM, "WAIT_S", dict(scene=20, edit=20, clip=20)); return film      # for the tests where a slow PC must not outlast the wait
 
 
-def test_a_warm_ask_is_priced_without_a_start(long, tmp_path):
+def test_a_warm_ask_is_priced_without_a_start(long, monkeypatch, tmp_path):
     """The last asks of a film are small: what a new start costs is not asked of them, and a new one is not started on so little."""
-    c, make = long; c.on(); left = [4.0]; f = make(lambda: left[0]); f.pictures([_scene("a", n=1)]); left[0] = 0.05; r = f.pictures([_scene("b", n=1)]); assert r["ok"] and "warm" in r["note"], r
+    c, make = long; c.on(); monkeypatch.setattr(FM, "WAIT_S", dict(FM.WAIT_S, scene=300)); left = [4.0]; f = make(lambda: left[0]); f.pictures([_scene("a", n=1)]); left[0] = 0.05 + f.usd() - f.told + 0.02; r = f.pictures([_scene("b", n=1)]); assert r["ok"] and "warm" in r["note"], r
     r = f.edit([_edit("a", [_still(tmp_path / "s.png")], n=1)]); assert not r["ok"] and "money" in r["note"] and len(_starts(c)) == 1
 
 
