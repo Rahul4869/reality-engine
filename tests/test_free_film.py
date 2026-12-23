@@ -153,7 +153,8 @@ def test_the_accounts_meter_is_the_months_stop_where_there_is_no_sheet(film):
 def test_with_a_tab_the_months_count_stands_and_every_ask_is_booked(film, monkeypatch):
     """The maker's job of FILM_AGENT holds rows that were given to it: the month's count so far, and what it books itself is carried to the job that has the Sheet."""
     c, make = film; monkeypatch.setattr(FM, "store", core.store); c.on(); c.cfg.pop("meter"); f = make(); f.ep = "SHBOOKED"; FM.book("BEFORE", 1.0)
-    a = f.pictures([_scene("a", n=1)]); b = f.pictures([_scene("b", n=1)]); z = f.close(); r = [x for x in _rows() if x["ep"] == "SHBOOKED"]; assert a["ok"] and b["ok"] and len(r) == 3 and len({x["run"] for x in r}) == 3      # the meter cannot be read, the count can
+    a = f.pictures([_scene("a", n=1)]); time.sleep(0.3); b = f.pictures([_scene("b", n=1)]); time.sleep(0.3); z = f.close(); r = [x for x in _rows() if x["ep"] == "SHBOOKED"]      # each wait long enough to cost something at four decimals
+    assert a["ok"] and b["ok"] and len(r) == 3 and len({x["run"] for x in r}) == 3      # the meter cannot be read, the count can
     assert sum(float(x["usd"]) for x in r) == pytest.approx(f.usd(), abs=1e-3) and [int(x["asked"]) for x in r] == [1, 1, 0] and all(x["state"] == "closed" for x in r)
     FM.book("OTHER", FM.stop_usd() - FM.used_usd() - 0.01); n = len(_starts(c)); q = make().pictures([_scene("c", n=1)]); assert not q["ok"] and "money" in q["note"] and len(_starts(c)) == n
 
