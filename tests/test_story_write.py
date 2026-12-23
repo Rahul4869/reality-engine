@@ -186,6 +186,55 @@ def test_a_judge_that_does_not_answer_holds_nothing(asked):
     asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == [] and st["title"] == RAW["title"]
 
 
+# ---------------------------------------------------------------- five openings, one reader
+OPEN = [{"say": f"Way in number {w}, and she knows.", "screen": f"SHE TASTES LIE {k}", "picture": f"A second tea cup stands on the kitchen table, the grandmother holds up {w} fingers in green steam."}
+        for k, w in enumerate(("one", "two", "three", "four", "five"), 1)]
+def with_openings(*some): return raw() | {"openings": list(some or OPEN)}
+def row_of(ep, st, notes): ST.keep(st, ep, notes); return [r for r in ST.rows() if r["short_id"] == ep][0]
+
+def test_the_opening_the_reader_names_is_the_one_that_is_filmed(asked):
+    asked.say["story_writer"] = [with_openings()]; asked.say["jury"] = [{"opening": 4, "opening_why": "I want to know what she tasted"}]
+    st, notes = ST.write("S1"); sc = ST.script(st); assert [x[0] for x in asked.log] == ["story_writer", "jury"] and notes == []      # no further call
+    assert ST.shots(st)[0]["start"] == OPEN[3]["picture"] and ST.spoken(st)[0]["say"] == OPEN[3]["say"] and ST.spoken(st)[0]["who"] == "NARRATOR" and st["screen"] == OPEN[3]["screen"]
+    assert OPEN[3]["say"] in sc["beats"][0]["line"] and ST.spoken(st)[1]["say"] == RAW["beats"][0]["lines"][1]["say"] and st["beats"][1:] == ST.read(raw())["beats"][1:]
+    told = asked.log[1][2]; assert all(o["say"] in told and o["picture"] in told for o in OPEN) and "4." in told.split("OPENINGS", 1)[1]
+    r = row_of("S1", st, notes); assert "opening 4 of 5" in r["note"] and "I want to know what she tasted" in r["note"] and [o["say"] for o in json.loads(r["json"])["openings"]] == [o["say"] for o in OPEN]
+
+@pytest.mark.parametrize("openings, says", [(None, "none were handed in"), ([], "none were handed in"), ("five", "none were handed in"), ([{"say": "", "picture": ""}, 7], "none were handed in")])
+def test_without_openings_its_own_first_beat_stands_and_the_row_says_so(asked, openings, says):
+    r = raw(); r.pop("openings", None)
+    if openings is not None: r["openings"] = openings
+    asked.say["story_writer"] = [r]; asked.say["jury"] = [{"opening": 4, "opening_why": "the fourth"}]
+    st, notes = ST.write("S1"); assert notes == [] and st["beats"] == ST.read(raw())["beats"] and st["screen"] == ""
+    note = row_of("S1", st, notes)["note"]; assert "its own first beat stands" in note and says in note
+
+@pytest.mark.parametrize("answer", [{}, {"opening": 0}, {"opening": 6}, {"opening": "the best"}, RuntimeError("down")])
+def test_a_reader_who_names_none_leaves_the_storys_own_first_beat(asked, answer):
+    asked.say["story_writer"] = [with_openings()]; asked.say["jury"] = [answer]
+    st, notes = ST.write("S1"); assert st["beats"] == ST.read(raw())["beats"] and "its own first beat stands: the reader named none" in row_of("S1", st, notes)["note"]
+
+def test_the_chosen_opening_is_told_to_the_rewrite_and_stays_after_it(asked):
+    asked.say["story_writer"] = [with_openings(), raw() | {"why_twice": "the rewrite"}]; asked.say["jury"] = [{"opening": 2, "opening_why": "short", "cheap": "the sneeze"}]
+    st, notes = ST.write("S1"); again = asked.log[2][2]; assert st["why_twice"] == "the rewrite" and ST.spoken(st)[0]["say"] == OPEN[1]["say"] and ST.shots(st)[0]["start"] == OPEN[1]["picture"]
+    assert OPEN[1]["say"] in again and OPEN[0]["say"] not in again.split("YOUR DRAFT", 1)[1] and "keep both word for word" in again and len(st["openings"]) == 5
+
+@pytest.mark.parametrize("k", [3, 4])
+def test_an_opening_that_would_break_the_story_is_not_taken(asked, k):
+    no_plant = dict(OPEN[2], picture="A young man alone on dark stairs."); knife = dict(OPEN[3], picture="A second tea cup, and a knife in her hand."); asked.say["story_writer"] = [with_openings(OPEN[0], OPEN[1], no_plant, knife)]
+    asked.say["jury"] = [{"opening": k, "opening_why": "strong"}]; st, notes = ST.write(f"S{k}")
+    assert st["beats"] == ST.read(raw())["beats"] and st["screen"] == "" and f"opening {k} would have broken it" in row_of(f"S{k}", st, notes)["note"]
+
+def test_words_on_the_screen_are_six_at_most_and_a_silent_first_beat_gets_its_line(asked):
+    long = dict(OPEN[0], screen="these are seven words on the screen"); r = with_openings(long); r["beats"][0]["lines"] = []; asked.say["story_writer"] = [r]; asked.say["jury"] = [{"opening": 1, "opening_why": "x"}]
+    st, _n = ST.write("S1"); assert st["screen"] == "" and ST.beat_words(st["beats"][0]) == ST._words(long["say"]) and st["beats"][0]["lines"][0]["who"] == ST.NARRATOR
+
+def test_the_writer_is_asked_for_five_openings_and_the_reader_for_the_strongest():
+    f = " ".join(ST.form().split()); assert '"openings": [{"say": ' in f and "FIVE of them" in f and "at most six words" in f and "nothing of the end" in f and '"opening": ' in ST.JUDGE and '"opening_why": ' in ST.JUDGE
+
+def test_the_first_stories_have_no_openings_and_their_row_says_so():
+    ST.story("SH1"); r = ST.rows()[0]; assert "its own first beat stands: none were handed in" in r["note"]
+
+
 # ---------------------------------------------------------------- what the writer is told
 def test_the_writer_reads_what_came_back_and_what_was_told(asked, monkeypatch):
     st = ST.read(raw()); ST.keep(st, "SH1"); shorts(id="SH1", yt_id="yt1", title=st["title"])

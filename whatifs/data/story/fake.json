@@ -73,6 +73,33 @@
     "matters_beat": 7
    }
   ],
+  "openings": [
+   {
+    "say": "What if your grandmother could taste every lie?",
+    "screen": "SHE TASTES EVERY LIE",
+    "picture": "The grandmother spits out her tea in a wide spray, green steam over her cup, a telephone at her ear; a second tea cup stands on the kitchen table."
+   },
+   {
+    "say": "Grandma, stop drinking. Please.",
+    "screen": "",
+    "picture": "The grandmother holds a green steaming cup at her lips, a telephone at her ear; a second tea cup waits on the kitchen table."
+   },
+   {
+    "say": "She has not swallowed one honest cup since Monday.",
+    "screen": "FIVE DAYS OF GREEN TEA",
+    "picture": "Seven cups of green tea stand around the grandmother; between them one empty second tea cup, clean and white."
+   },
+   {
+    "say": "I told her I was fine. Her tea turned green.",
+    "screen": "HER TEA TURNED GREEN",
+    "picture": "Green steam rolls out of the grandmother's cup across the kitchen table and round a clean second tea cup; she looks at the telephone."
+   },
+   {
+    "say": "Why does my grandmother know I lost my job?",
+    "screen": "",
+    "picture": "The grandmother lowers the telephone, her mouth twisted, green steam before her face; a second tea cup stands ready on the kitchen table."
+   }
+  ],
   "beats": [
    {
     "feeling": "caught",

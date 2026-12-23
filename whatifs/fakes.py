@@ -618,7 +618,7 @@ def fake_reply(key, prompt):
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
     if key == "story_writer": return _fake_story()
-    if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "one_change": ""})
+    if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
