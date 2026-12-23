@@ -1048,6 +1048,8 @@ def learn():
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
     except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
+    try: rndtopics_upgrade(st)                                   # 23 Dec 2026: R&D's fifth standing topic where the cell holds the four of before, once
+    except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1487,6 +1489,18 @@ def job56_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
+
+def rndtopics_upgrade(st):
+    """23 Dec 2026 (his item 1187), ONE time (as usdinr_upgrade moves a cell): his live RND_STANDING_TOPICS gains its fifth topic, what other creators find, only where the cell
+    still holds exactly the four of before. A cell changed by hand is left. Stamped (RNDTOPICS_FLIPS_DONE); never runs twice."""
+    if str(S("RNDTOPICS_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    new = DEFAULTS["RND_STANDING_TOPICS"][0]; have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = ["RND_STANDING_TOPICS"] if have.get("RND_STANDING_TOPICS") == new.rsplit(" | ", 1)[0] else []
+    if done: set_setting("RND_STANDING_TOPICS", new)
+    set_setting("RNDTOPICS_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("R&D asks a fifth question a month: what new ways other creators report, with their figures")
     return done
 
 MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
@@ -2574,6 +2588,8 @@ def setup():
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
     try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
     except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
+    try: rndtopics_upgrade(st)                                   # 23 Dec 2026: R&D's fifth standing topic where the cell holds the four of before, once
+    except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
