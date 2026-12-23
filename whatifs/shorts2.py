@@ -168,6 +168,18 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
+def follow_ups_today(now):
+    from whatifs.notify import IST
+    ts = (parse_iso(r.get("ts")) for r in _rows() if _followup(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
+
+def _day_has_its_story(now):
+    """While every Short is a story one film a day is made: does this India day have it already?"""
+    from whatifs import makeup as MU, storyshort as STY
+    from whatifs.notify import IST
+    if not STY.on(): return False
+    made = (parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and not _unmade(r) and not _kept(r))
+    return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
+
 def cadence(now=None, skip_wait=False, ahead=False):
     """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
@@ -191,12 +203,15 @@ def cadence(now=None, skip_wait=False, ahead=False):
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
     if ahead: per_w, gap = max(per_w, 7 * MU.OWED_DAY_MAX), float(MU.OWED_GAP_MIN_H)
     owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
-    if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
+    from whatifs import storyshort as STY
+    even = STY.on() and not ahead                            # the stories: evenly over what is left of the month (MU.story_gap); no week's rate, no catching up by several a day
+    if week >= per_w and not even: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    if MU.on():                                              # P1 (G24): at most OWED_DAY_MAX Shorts an India day
+    if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date())
-        if today >= MU.OWED_DAY_MAX: return False, f"{today} Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day"
+        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now, per_m, month)
+        if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
+        if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
@@ -209,6 +224,8 @@ def cadence(now=None, skip_wait=False, ahead=False):
             if month >= sp["fit"]:
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
+            per_m = min(per_m, sp["fit"])
+    if even: apart = MU.story_gap(now, per_m - month, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
     held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
@@ -433,6 +450,7 @@ def extra_due(now=None):
     no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
     from whatifs import push as PU
     now = now or now_utc(); q = order_due(now)
+    if _day_has_its_story(now): return None                                         # one film a day: the follow-up is tomorrow's
     if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
     if (q or open_hit(now)) and planned_today(now): return None
     if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one

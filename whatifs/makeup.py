@@ -94,6 +94,17 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
 
 OWED_DAY_MAX = 3                 # G24 (the desk, 18 Dec): at most 3 Shorts an India day while the month owes
 OWED_GAP_MIN_H = 4               # G24b (the desk, 18 Dec): each at least 4 hours after the last (it was 7; no evidence was found for a longer gap)
+def day_most(now, count=0, made=0):
+    """The most Shorts of an India day: OWED_DAY_MAX - but while every Short is a story ONE (the desk, 24 Dec 2026). A second only in a month that counts (`count`) more films than days, on the days on which those `made` lie behind an even count."""
+    from whatifs import storyshort as STY
+    if not STY.on(): return OWED_DAY_MAX
+    days = calendar.monthrange(now.year, now.month)[1]; return 2 if count > days and made < count * now.day // days else 1
+
+def story_gap(now, left, made):
+    """The hours from the last story to the next: what is `left` of the month's count, evenly over what is left of the month since that last one."""
+    end = dt.datetime(now.year + now.month // 12, now.month % 12 + 1, 1, tzinfo=dt.timezone.utc); last = max((t for t in made if t.strftime("%Y-%m") == _mk(now)), default=now)
+    return max(float(OWED_GAP_MIN_H), (end - last).total_seconds() / 3600 / (max(1, left) + 0.5))
+
 OWED_KIND = "owed_money"         # the card of before the open rows, row 9 (23 Dec 2026): it asked him for more money; close_old takes an open one away
 
 def _ist_days_left(now):

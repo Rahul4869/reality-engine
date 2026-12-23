@@ -927,7 +927,8 @@ def _shorts_owed(now, made, count=None):
     from whatifs import push as PU, makeup as MU, looks as LK, shorts2 as SH
     n = max(0, S("SHORTS_PER_MONTH", int))
     if not MU.on(): return max(0, (int(count) if count is not None else push_shorts(n, now)) - made)
-    days = MU._ist_days_left(now); one = min(days, max(0, LK.FIRST_D - SH.d_made())); can = one + MU.OWED_DAY_MAX * (days - one)
+    days = MU._ist_days_left(now); one = min(days, max(0, LK.FIRST_D - SH.d_made()))
+    most = MU.day_most(now); can = one + most * (days - one)      # while every Short is a story: one a day
     own = (int(count) if count is not None else PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), n)[1]) - made
     if own <= 0 and count is None: own = MU.month_count(now.strftime("%Y-%m"), now) - made
     return max(0, min(own, can))
