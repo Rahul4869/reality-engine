@@ -15,7 +15,7 @@ S7_CELLS = ("YT_QUOTA_ON", "YT_QUOTA_BUCKETS", "YT_QUOTA_COSTS", "YT_QUOTA_RESER
 G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
 PROBE_NONE = ("G1", "G1b", "G2", "G3a", "G3b", "G4", "G5", "G6", "G7", "V2", "V4", "V5", "V6", "V7", "V11", "V12",
               "V13", "V14", "P1", "P2", "P3", "P4", "P5", "T2", "Q1", "Q2", "Q3", "K1", "K4", "F1", "F2", "F3", "F4", "F5", "O1",
-              "O2", "O3", "R1", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
+              "O2", "O3", "R1", "R3", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
 
 @pytest.fixture(autouse=True)
 def _drift_on(fresh_store):
@@ -68,7 +68,7 @@ def test_a_drift_card_that_cannot_be_written_keeps_its_row_due(monkeypatch):
 
 def test_every_outside_host_in_code_has_a_book_row(tmp_path):
     from whatifs import truth as T
-    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 48 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
+    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 49 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
     assert _missing() == []
     assert all(callable(r["probe"]) or hasattr(DR, r["probe"]) for r in DR.BOOK if r["probe"])
     assert all(r["kind"] in NT.KINDS for r in DR.BOOK if r["kind"] is not None) and all(r["kind"] for r in DR.BOOK if r["probe"])
