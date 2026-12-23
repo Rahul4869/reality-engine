@@ -125,6 +125,10 @@ def _note_missed(ep, missed):
     """Rulings b and c (22 Dec 2026): what a form-D Short missed and was not held for (shortseat.notes) - on its row (column steps, key "missed")."""
     if missed: _STEPS_SEEN.setdefault(str(ep), {})["missed"] = list(missed)
 
+def _note_stood(ep, shots):
+    """STAGE 1 row 15 (24 Dec 2026): the shots of a story whose fault stayed (storypics.SPARED) - on its row (column steps, key "stood_in"), so that how often it happens is seen."""
+    if shots: _STEPS_SEEN.setdefault(str(ep), {})["stood_in"] = list(shots)
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()

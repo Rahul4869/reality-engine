@@ -1,7 +1,7 @@
 """THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. See docs/CURRENT/SYSTEM.md."""
 # Called by shorts2.make for a story only. THE MAKERS, in this order: the free machines (freemotion.Film: Ming-Image draws the sheets of new people and the shots without a person, Qwen-Image-Edit the
-# shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; a
-# fault that stays holds the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
+# shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
+# two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
 from __future__ import annotations
 import base64, hashlib, io, itertools, math, os, re, zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +13,7 @@ SW, SH = 1152, 2048             # a sheet, and a picture without a person
 CW, CH = 720, 1280              # a clip
 CLIP_MOST_S = 125 / 24          # the longest clip that was ever measured on the machine; a longer shot plays it a little slower
 ROUNDS = 2                      # tries with one maker: a make, and one more when a fault is found
+SPARED = 2                      # A MEND for a film that is paid already, never a way to make one: so many shots, never two in a row, may stay without a whole picture or clip of their own. No picture: the last frame of the clip before, closer, moved by code. No clip: their own picture, moved by code
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
@@ -296,9 +297,9 @@ def _again(words, said):
     """The words of the next try: what to draw instead goes first, in positive words."""
     return " ".join(t for t in (_stop(said["draw"]) if said else "", words, "Everybody has two arms, two hands and two ears." if said and hard(said) and "two arms" in words else "") if t)
 
-def _rounds(what, todo, by, make, words, see, ep, tally, must=True):
+def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
-    faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out."""
+    faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
     best, note, tried = {}, {}, {}
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
@@ -313,9 +314,25 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True):
                 i = _best([said[f] for f in files]); s = said[files[i]]; tally["again"] += k in note; tried[k] = tried.get(k, 0) + 1; note[k] = s; m.booked("image" if what == "picture" else "hero_clip")
                 if k not in best or _best([best[k][1], s]) == 1: best[k] = (files[i], s)
     lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
-    if must and lost: raise Held(f"no maker gave a {what} for shot {', '.join(map(str, lost))}")
-    if must and bad: raise Held(f"a fault stays in the {what} of shot " + "; ".join(f"{k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad)[:400])
+    why = {**{k: f"no maker gave a {what} for shot {k}" for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
+    if gone is not None: gone.update(why)
+    elif must and why: raise Held(_whys(why))
     return {k: best[k] for k in todo if k in best and not hard(best[k][1])}
+
+def _whys(why): return "; ".join(why[k] for k in sorted(why))[:400]
+
+def _closer(src, out):
+    """The last frame of a clip (or a picture), nearer: what the next shot stands on when its own picture could not be made whole. Nobody jumps back in time."""
+    from PIL import Image
+    im = (frames(src, 2) if src.endswith(".mp4") else [Image.open(src)])[-1]; w, h = im.size; im.convert("RGB").crop((round(w * 0.12), round(h * 0.06), round(w * 0.88), round(h * 0.82))).save(out)
+
+def _spare(stood, why):
+    """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row."""
+    if 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood): raise Held(_whys(why))
+
+def _other_opening(st):
+    """The picture of another opening of the story, for its first shot; "" = it has none."""
+    now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in st.get("openings") or [] if ST.own(o["picture"]) != now), "")
 
 def moved(img, out, secs, k, fps=30):
     """A picture without a person, moved by code: the camera goes a little closer or aside (never over 1.12), its light breathes. Nothing in it is bent."""
@@ -332,8 +349,8 @@ def moved(img, out, secs, k, fps=30):
     return out
 
 def make(st, secs, ep, wd):
-    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft"}. secs = the seconds of each shot on the voice's own clock.
-    Raises Held when a person has no sheet, a shot no picture, or a fault stays."""
+    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED]}. secs = the seconds of each shot on the voice's own clock.
+    Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); tally = {"looked": 0, "again": 0}; os.makedirs(wd, exist_ok=True)
     try:
@@ -344,19 +361,27 @@ def make(st, secs, ep, wd):
             if key: refs[k] = page[key]
         own = ST.pictures(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in own}
         see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        pics = _rounds("picture", own, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), see, ep, tally)
+        gone, opens = {}, []; draw = lambda ks, out: _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), see, ep, tally, gone=out)
+        pics = draw(own, gone); other = _other_opening(st) if 1 in gone else ""
+        if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
+            shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
+        stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]
+        _spare(stood, gone); held = list(stood)
         files = []
         for k in range(1, n + 1):
             p = os.path.join(wd, f"f{k - 1}.png")
-            with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
             files.append(p)
-        must = ST.filmed(st); rest = [k for k in range(1, n + 1) if k not in must]; say = lambda m, k: clip_words(st, k)
+            if k in held: continue      # it goes on from the shot before it, below
+            with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
+        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood]; say = lambda m, k: clip_words(st, k)
         film = lambda m, want: m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want})
         done = _rounds("clip", must + rest, by[:-1], film, say, see, ep, tally, must=False)      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
-        done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally))
+        no = {}; done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally, gone=no)); stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
+        _spare(stood, {**gone, **no})
         out, code = [], []
         for k in range(1, n + 1):
             p = os.path.join(wd, f"c{k - 1}.mp4")
+            if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
             if k in done: os.replace(done[k][0], p)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             out.append(p)
@@ -365,5 +390,5 @@ def make(st, secs, ep, wd):
     finally:
         for m in by: m.close()
     usd = by[0].film.told if by[0].name == "machine" else 0.0
-    log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines", "INFO", ep)
-    return {"clips": out, "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, **tally}
+    log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines" + (f"; {len(stood)} not whole after every try, mended from the shot before or its own picture: {_whys({**gone, **no})}" if stood else "") + ("; it opens the other way" if opens else ""), "WARN" if stood or opens else "INFO", ep)
+    return {"clips": out, "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "stood_in": sorted(opens + stood), **tally}

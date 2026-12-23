@@ -262,7 +262,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED", {"held": True})
             if publish: _told(ep, scrub(e)[:200], brk)
             return out
-        SH.step(ep, "stills", "m" if got["again"] else "1"); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}})      # each picture and clip was looked at beside its people's sheet: a fault that stayed has raised
+        SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         if ep in SH._TRIAL: G.trial_clips_paid()
         made = film(st, v, pl, got, ep, wd)
         from whatifs import costguard as CG
