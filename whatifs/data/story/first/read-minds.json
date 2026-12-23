@@ -201,12 +201,12 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "The scariest man on the bus thinks about kittens."
+     "say": "The scariest man on the bus? Kittens. A whole basket."
     },
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "The whole bus is a picture book.",
+     "say": "Ten heads. Ten secrets. One is just cake.",
      "shot": 2
     }
    ],
@@ -327,7 +327,7 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Tall. Great hair. So you fix your hair.",
+     "say": "Tall. Great hair. So you pour water on yours.",
      "shot": 2
     }
    ],
@@ -346,9 +346,9 @@
     },
     {
      "seconds": 3.0,
-     "start": "The young man sits at the round cafe table in the sun, seen from the front, both hands flat on his wet black curls, which he has pressed down quite smooth. An empty water glass stands before him. His eyes look up.",
-     "end": "Both hands lie on the table, his hair is flat and wet, and one curl stands straight up on top.",
-     "act": "He takes both hands off his wet flat hair and lays them on the table, and one single curl springs back up.",
+     "start": "The young man sits at the round cafe table in the sun, seen from the front. With his right hand he holds a water glass upside down over his own head, and the water runs down over his black curls, his round glasses and his nose. His left hand lies flat on the table. His eyes look up.",
+     "end": "The empty glass stands on the table before him, his curls lie flat and wet on his head, and one single curl stands straight up on top.",
+     "act": "The last of the water runs out of the glass over his curls and down his face; he puts the empty glass on the table, and one single curl springs back up.",
      "camera": "from the front, near, still",
      "hero": false,
      "figures": [
@@ -404,12 +404,12 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Now he brings flowers."
+     "say": "Now he brings her roses."
     },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "So you take the ones from the table.",
+     "say": "So you grab the daisies. The vase comes too.",
      "shot": 2
     }
    ],
@@ -521,7 +521,7 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "She laughs. And the man in the bubble turns around."
+     "say": "She laughs. And Mister Great Hair turns around."
     }
    ],
    "shots": [

@@ -9,7 +9,7 @@ from whatifs.storyshort import cast      # as it ships
 
 FIVE = ("hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back")      # the order they are told in, after INVISIBLE
 NEW = {"TATTOO", "PAINTER", "DRIVER", "MUM"}      # drawn once for their film: no kept sheet yet
-SAID = {"hundred-feet-tall": (114, 45.6, 17), "read-minds": (125, 47.8, 16), "boss": (112, 45.3, 16), "stop-time": (120, 47.7, 17), "take-back": (122, 48.7, 18)}      # words, seconds, shots: version 7's lines and the pictures they need
+SAID = {"hundred-feet-tall": (118, 45.8, 17), "read-minds": (128, 48.1, 16), "boss": (113, 45.7, 16), "stop-time": (122, 48.2, 17), "take-back": (125, 48.7, 18)}      # words, seconds, shots: version 7's lines and the pictures they need
 LINE = {"hundred-feet-tall": "What If You Woke Up 100 Feet Tall?", "read-minds": "What If You Could Read Minds?", "boss": "Your Boss Had To Work For You?", "stop-time": "What If You Could Stop Time?", "take-back": "What If You Could Undo Any Mistake?"}      # the small line in the picture
 ENTERS = {"hundred-feet-tall": 13, "read-minds": 12, "boss": 12, "stop-time": 16, "take-back": 17}      # the picture where the music comes in, and it stays
 

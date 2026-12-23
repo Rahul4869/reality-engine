@@ -524,12 +524,12 @@
     {
      "who": "NARRATOR",
      "tone": "stiff",
-     "say": "Take two. Deep voice. She says thanks."
+     "say": "Take two. Deep voice. She says thank you, sir."
     },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Take nine. Flowers. A poem. A bow. She checks you for fever.",
+     "say": "Take nine. Roses in your teeth. She checks you for fever.",
      "shot": 2
     }
    ],
@@ -597,7 +597,7 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Perfect isn't working. She only laughed once."
+     "say": "Perfect isn't working. She only laughed when you squeaked."
     },
     {
      "who": "NARRATOR",

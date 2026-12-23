@@ -306,7 +306,7 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "But a cloud gets in the way."
+     "say": "Then you walk face first into a cloud."
     },
     {
      "who": "NARRATOR",
@@ -370,7 +370,7 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "You sneeze. Her balloon is gone."
+     "say": "You sneeze. And her balloon leaves town."
     }
    ],
    "shots": [
@@ -515,7 +515,7 @@
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "So you walk in. Up to your knees.",
+     "say": "So you walk in. The deep sea is knee deep.",
      "shot": 2
     }
    ],
