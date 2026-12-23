@@ -225,7 +225,8 @@ class Machine:
 class StandIn:
     """The bought makers, through the sellers' door (its money stop is asked before each buy). One try each time it is asked."""
     name = "stand-in"
-    def __init__(self, ep, wd): self.ep, self.wd, self.no, self.bought = ep, wd, itertools.count(1), []
+    CLIPS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # who is asked for a clip, and who when the first brings nothing: its 3 seconds play a little slower in a longer shot (storyrun.film)
+    def __init__(self, ep, wd): self.ep, self.wd, self.no, self.bought, self.gone = ep, wd, itertools.count(1), [], set()
 
     def _buy(self, kind, key, words, ext, start=None, refs=()):
         from whatifs import looks as LK, samplekinds as SK, sellers as SL
@@ -240,7 +241,14 @@ class StandIn:
 
     def sheets(self, figs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png"), [(f["id"], sheet_words(f)) for f in figs])
     def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=[refs[x[0]]] if refs.get(x[0]) else ()), want)
-    def clips(self, want, pics): return self._all(lambda x: self._buy("clip_heygen_768_5s", x[0], x[1], "mp4", start=pics[x[0]]), want)
+    def clips(self, want, pics):
+        """A maker that brings none of several shots is gone for this film and the other makes the rest of it: a story whose pictures are paid is not lost with one seller. When neither brings any, the next round asks the first alone."""
+        for kind in [k for k in self.CLIPS if k not in self.gone]:
+            got = self._all(lambda x: self._buy(kind, x[0], x[1], "mp4", start=pics[x[0]]), want)
+            if got: return got
+            if len(want) > 1: self.gone.add(kind)
+        if self.gone == set(self.CLIPS): self.gone.discard(self.CLIPS[0])
+        return {}
     def booked(self, item): pass
     def close(self): pass
 
