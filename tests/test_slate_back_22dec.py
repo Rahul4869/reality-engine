@@ -161,7 +161,7 @@ def test_a_row_in_the_making_or_waiting_for_its_voice_is_not_started_a_second_ti
     monkeypatch.setattr(SH, "now_utc", lambda: NOW + dt.timedelta(minutes=10))
     short("SH1", status=SH.MAKING, made=False); assert pick()["slate_id"] == "row2"                             # RED before: started again beside itself
     core.store().update("Specials", "id", "SH1", {"status": SH.VOICE_WAITING + " (voiced again in 3 h)", "draft": "{}"}); assert pick()["slate_id"] == "row2"
-    core.store().update("Specials", "id", "SH1", {"status": SH.MAKING}); monkeypatch.setattr(SH, "now_utc", lambda: NOW + dt.timedelta(minutes=70))
+    core.store().update("Specials", "id", "SH1", {"status": SH.MAKING}); monkeypatch.setattr(SH, "now_utc", lambda: NOW + dt.timedelta(minutes=SH.MAKING_STALE_MIN + 10))
     assert pick()["slate_id"] == "row1" and not alarms()                                                      # its job was cut off by its time limit: a crash, no try
 
 def test_the_fourth_job_that_broke_off_stops_the_row_with_its_alarm(slate):
