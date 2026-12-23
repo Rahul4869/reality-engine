@@ -207,6 +207,7 @@ def _cold_fresh():
     except Exception as e: log(f"cold start not read for the bench: {scrub(e)[:120]}", "WARN"); return set()
 
 COLD_REFILL_N = 3            # UPDATE 1 U5: the premises cold start asks of the bench at least
+ROAD_REFILL_N = 7            # row 19 (23 Dec 2026): ... and the topic road, while its judge is not proven: a Short a day until the next request (three a week left most slots of the test life empty)
 COLD_REFILL_DAYS = 7         # ... at most once in this many days (COLD_REFILL_AT)
 
 def _cold_owed(have):
@@ -314,7 +315,7 @@ def refill_bench(force=False, episode=None):
     if not S("PREMISE_BENCH_ON", bool): return 0
     have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     cold = not force and len(have) >= S("PREMISE_BENCH_MIN", int) and _cold_owed(have)      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits
-    if cold: want = max(want, COLD_REFILL_N)
+    if cold: want = max(want, ROAD_REFILL_N if S("TOPIC_ROAD_ON", bool) else COLD_REFILL_N)
     if not force and not cold and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
     if want <= 0: return 0
     from whatifs.manage import paused
