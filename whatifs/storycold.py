@@ -4,10 +4,12 @@
 # stay. LEFT_FORM_N: they are also told another way, once he was told so (the look stays: one steady base). PASSED_N that passed and were not pushed on: the making stays, the subject comes from another well.
 from __future__ import annotations
 import json
-from whatifs.core import S, log, now_utc, safe_rows, set_setting
+import datetime as dt
+from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, set_setting, store
 from whatifs import lifetime as LIFE, storyshort as ST
 
 LEFT_N, LEFT_FORM_N, PASSED_N = 3, 6, 3
+NEW_TITLE_H, TITLE_MOST = 48, 60      # new_title: the hours a film is left alone; the letters of a title (the Shorts' own rule: packaging.short_titles)
 OPENS = ("it has already happened", "something that should not be there", "the power seen at work", "somebody says a thing that stops the thumb", "the one question")      # the writer's own five (storyshort.FORM), the least usual first
 FORMS = {"told by the one it happens to": "TOLD BY THE ONE IT HAPPENS TO. There is no NARRATOR: he tells it himself while it happens, in his own voice, as \"I\", the way one tells it to one's best friend. The others speak for themselves.",
          "told only by what the people say to each other": "TOLD ONLY BY WHAT THE PEOPLE SAY TO EACH OTHER. There is no NARRATOR and nobody explains anything: we understand it from what they say, from what they do not say, and from the pictures."}
@@ -103,3 +105,35 @@ def tell(now=None):
     elif told.get("form") and not six: NT.close_key("story_cold|form|", "a story Short passed", prefix=True); told["form"] = 0
     if json.dumps(told) != was: set_setting("STORY_COLD_TOLD", json.dumps(told, separators=(",", ":"))); log(f"the stories' cold start: {n} line(s) to him, {len(r['ids'])} in a row {r['kind'] or 'unread'}")
     return n
+
+def _other_title(st, now_there):
+    """Another title out of the story's own lines: one of its openings, else its own question; it names the topic, fits, and is not the one that stands there. "" = there is none."""
+    from whatifs.packaging import natural_issues
+    for x in [o.get("say") for o in st.get("openings") or []] + [st.get("own_question")]:
+        t = " ".join(str(x or "").split()).rstrip(".")
+        if t and len(t) <= TITLE_MOST and ST.says(st.get("topic_words") or [], t) and len(ST.own(t) & ST.own(now_there)) < 0.6 * max(1, len(ST.own(t) | ST.own(now_there))) and not natural_issues(t): return t
+    return ""
+
+def new_title(now=None):
+    """The tick, ships OFF, never in a pause: ONE story Short that nobody was shown (feed: "never"), NEW_TITLE_H hours or more after it went public, gets one other title, once in its life, from the lines the story
+    already has: no paid call. Its public count is asked again just before: a film with views is never touched. What stood there, what was sent and what stands now are written down, the first two BEFORE it is sent."""
+    if not S("STORY_NEW_TITLE_ON", bool): return ""
+    from whatifs import publish as PUB
+    from whatifs.manage import paused
+    if paused(): return ""
+    now = now or now_utc(); lone = never(); told = dict(_stories())
+    try: done = json.loads(S("STORY_NEW_TITLES") or "{}")
+    except ValueError: log("the new titles: their list could not be read, nothing is changed", "WARN"); return ""
+    for r in safe_rows(LIFE.TAB):
+        sid, vid, t = str(r.get("video_key")), str(r.get("yt_id")), parse_iso(r.get("published")); st = told.get(sid)
+        if sid not in lone or sid in done or not st or not t or now - t < dt.timedelta(hours=NEW_TITLE_H): continue
+        row = next((x for x in safe_rows("Specials") if str(x.get("id")) == sid), {}); was = str(row.get("title") or st.get("title") or ""); new = _other_title(st, was)
+        if not new: continue
+        n = PUB.yt_views(vid)
+        if n is None or n >= S("STORY_NEVER_UNDER", float): continue
+        keep = lambda **k: (done.setdefault(sid, {}).update(k), set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":"))))
+        keep(at=iso(now), was=was, sent=new, stands=""); PUB.yt_set_title(vid, new); there = str(PUB.yt_read(vid).get("title") or ""); keep(stands=there)
+        if there == new: store().update("Specials", "id", sid, {"title": new})
+        log(f"Short {sid}: nobody was shown it ({n} views): " + (f"its title is now '{new}', it was '{was}'" if there == new else "YouTube did not take another title; it is not tried again"), "INFO" if there == new else "WARN", sid)
+        return new if there == new else ""
+    return ""

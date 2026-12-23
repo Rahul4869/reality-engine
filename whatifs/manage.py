@@ -648,7 +648,7 @@ def tick():
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
     try:                                                        # 23 Dec 2026: the stories' cold start, right after the numbers it reads: what he is told of it (a story reads the rest itself)
-        from whatifs import storycold as COLDS; COLDS.tell()
+        from whatifs import storycold as COLDS; COLDS.tell(); COLDS.new_title()      # the second ships OFF
     except Exception as x: log(f"the stories' cold start was not told: {scrub(x)}", "WARN")
     try:                                                        # 23 Dec 2026: the channel page shows a new visitor our strongest film
         from whatifs import seo as SEOF; SEOF.channel_film()
