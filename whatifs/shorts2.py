@@ -416,8 +416,27 @@ def planned_follow(now=None):
     day = lambda t: t.astimezone(IST).date()
     for r in _rows():
         t = parse_iso(r.get("ts"))
-        if t and (_followup(r) or str(r.get("follow_of") or "")) and not _held(r) and not _failed(r) and day(t) == day(now): return None
+        if t and (_followup(r) or str(r.get("follow_of") or "")) and not _held(r) and not _failed(r) and day(t) == day(now): return second_today(now, ask=True)
     return q
+
+def second_today(now=None, ask=False):
+    """The last rows, order 6 (23 Dec 2026; cell HIT_SHORTS_A_DAY, 1 as it ships): the hit that may get its SECOND follow-up of this India day, or None. Only at 2; only after today's one try
+    of a follow-up was made (makeup's shortest gap behind it; a held or failed one spends the day); only while the month still pays one planned Short more; only when the PROVEN topic judge passed
+    BOTH subjects. It is a planned Short told earlier: the gap alone steps aside for it, never the week, the month, the day's most or the money. `ask` = the job itself (shorts2.run) puts a subject
+    without an answer to the judge; the tick only reads what is on record, and a subject the judge gave no answer on is asked no more that day."""
+    if S("HIT_SHORTS_A_DAY", int) < 2: return None
+    from whatifs import makeup as MU, topicgate as TPG, topicroad as ROAD
+    from whatifs.notify import IST
+    now = now or now_utc(); day = lambda t: t.astimezone(IST).date()
+    mine = [r for r in _rows() if (_followup(r) or str(r.get("follow_of") or "")) and parse_iso(r.get("ts")) and day(parse_iso(r["ts"])) == day(now)]
+    if len(mine) != 1 or not _made(mine[0]) or _kept(mine[0]) or (now - parse_iso(mine[0]["ts"])).total_seconds() < MU.OWED_GAP_MIN_H * 3600: return None
+    q = open_hit(now)
+    if not q or not ROAD.holds() or not room_for_one(now): return None
+    p = str(mine[0].get("premise") or ""); said = [r for r in TPG._rows(TPG.VERDICT, TPG.pid(p)) if TPG._ev(r).get("version") == TPG.version()]
+    if said and said[-1].get("status") != "pass": return None
+    if not ask: return q
+    if not said and TPG.judge(p, "", "short")[0] != "pass": return None
+    made, dropped = _spent_premises(); return q if _new_subject(_order_premise(q), made | dropped) else None      # the bench's next subject, through the same judge (topicgate.sieve)
 
 def planned_today(now=None):
     """The hit join: is a planned Short due now or later this India day, and does the month still pay one? The cadence is asked at the day's last minute -
@@ -455,7 +474,7 @@ def due(now=None, skip_wait=False):
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    return bool(voice_waiting(now) or extra_due(now)) or cadence(now, skip_wait)[0]      # ROLES B5 (item 639): the push's daily Short on a winner is due too (extra_due); THIRD PR T9 (TV-b): a Short waiting for its voice is due
+    return bool(voice_waiting(now) or extra_due(now)) or cadence(now, skip_wait or bool(second_today(now)))[0]      # the last rows, order 6: a hit's second of the day; ROLES B5 (item 639): the push's daily Short on a winner is due too (extra_due); THIRD PR T9 (TV-b): a Short waiting for its voice is due
 
 def room_for_one(now=None):
     """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
@@ -2847,7 +2866,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
     from whatifs import push as PU
-    if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
+    if not wait and not order and not force and not cadence(now, skip_wait or not (episode_id or rehearse) and bool(second_today(now, ask=True)))[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
     if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
         for k_ in json.loads(wait["draft"]).get("spent") or []: {"open": _OPEN_RETRIED, "mend": _GATE_MENDED, "ear": _EAR_HEARD}[k_].add(ep)

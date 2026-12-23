@@ -296,6 +296,19 @@ def stay_share(row):
     v = _f(f.get("views")) if isinstance(f, dict) else 0.0
     return min(1.0, _f(f.get("engaged")) / v) if v >= STAY_MIN_VIEWS else None
 
+def aims_line(now=None):
+    """The last rows, order 6 (23 Dec 2026): the four marks of a good Short beside their aims (cell SHORT_AIMS), one line of the weekly mail; they hold nothing. The middle Short of the last 28 days,
+    from three with RETENTION_MIN_VIEWS views and a whole reading on. YouTube's API gives no share that reached the end and no count of replays: the average share watched stands for the first,
+    and a Short watched over 100% on average was watched again."""
+    import statistics
+    now = now or now_utc(); mine = {str(r.get("yt_id")): r for r in store().rows("Specials") if r.get("kind") == "short" and r.get("yt_id")}
+    rs = [r for r in store().rows("Analytics") if str(r.get("yt_id")) in mine and reading_complete(r) and _f(r.get("views")) >= S("RETENTION_MIN_VIEWS", float) and stay_share(r) is not None
+          and (t := parse_iso(mine[str(r["yt_id"])].get("made") or mine[str(r["yt_id"])].get("ts"))) and dt.timedelta(0) <= now - t <= dt.timedelta(days=28)]
+    if len(rs) < 3: return []
+    a = [float(x) for x in S("SHORT_AIMS").split(",")]; mid = lambda f: statistics.median([f(r) for r in rs]); again = sum(_f(r.get("avg_view_pct")) > 100 for r in rs)
+    return [f"The last {len(rs)} Shorts YouTube has counted, the middle one: {100 * mid(stay_share):.0f}% kept watching (aim {a[0]:g}%), {mid(lambda r: _f(r.get('avg_view_pct'))):.0f}% of it watched (aim {a[1]:g}%), "
+            f"{1000 * sum(_f(r.get('subs')) for r in rs) / sum(_f(r.get('views')) for r in rs):.1f} new subscribers per 1,000 views (aim {a[2]:g}); {again} of {len(rs)} were watched more than once on average. Aims only: they hold nothing."]
+
 def reading_complete(row):
     """Does this Analytics row of a Short cover its first LADDER_READ_DAYS processed days? (A row written before readings were counted by day has no
     'days': it is taken as complete and refreshed weekly, as before.)"""
