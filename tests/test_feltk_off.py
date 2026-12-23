@@ -1,5 +1,5 @@
 """FELTK, OFF (23 Dec 2026): every cell of the felt form ships FALSE, and then the other forms are written, asked, counted and bought exactly as if this part were not in the tree: the same words to the same
-models in the same order, the same cost lines, the same orders to the sellers. FELTK_RECORD=<file> writes the record, to lay beside another tree's. No key, no network, no money."""
+models in the same order, the same cost lines, the same orders to the sellers. `python -m tests.test_feltk_off <file>` writes the record of its tree, to lay beside another tree's. No key, no network, no money."""
 import json, os
 import pytest
 from whatifs import core, costguard as CG, models as M, sellers as SL, shorts2 as SH
@@ -34,12 +34,16 @@ def test_with_the_form_off_nothing_of_this_part_is_reached_and_its_cells_change_
     from whatifs import kinds as KIN, ordeal as ORD, takes as TK
     for c in CELLS: setting(c, "TRUE")
     no = lambda n: lambda *a, **k: pytest.fail(f"{n} was reached with the felt form off")
-    for m, names in ((KIN, ("lib", "camera")), (ORD, ("asked", "plan", "body", "breath")), (TK, ("begin", "changes", "clips", "shot", "refuse"))):
+    for m, names in ((KIN, ("lib", "camera")), (ORD, ("asked", "plan", "body")), (TK, ("begin", "changes", "clips", "shot", "refuse"))):
         for n in names: assert hasattr(m, n), n; monkeypatch.setattr(m, n, no(f"{m.__name__}.{n}"))
     got = _record(monkeypatch, tmp_path, setting); assert not [l["key"] for ls in got["lines"].values() for l in ls if l["key"] in ("take_looks", "take_refusals", "felt_breath")]
     text = json.dumps(got["calls"]); assert "ONE ORDEAL" not in text and "take_look" not in text and "take_refuse" not in text
 
 
-@pytest.mark.skipif(not os.environ.get("FELTK_RECORD"), reason="by hand: the record of this tree")
-def test_write_the_record(monkeypatch, tmp_path, setting):
-    with open(os.environ["FELTK_RECORD"], "w", encoding="utf-8") as f: json.dump(_record(monkeypatch, tmp_path, setting), f, indent=1, sort_keys=True)
+if __name__ == "__main__":      # by hand: this tree's record, made as the test makes it
+    import subprocess, sys
+    src = "from tests.test_feltk_off import _record\nimport json\ndef test_write(monkeypatch, tmp_path, setting):\n    with open(%r, 'w', encoding='utf-8') as f: json.dump(_record(monkeypatch, tmp_path, setting), f, indent=1, sort_keys=True)\n" % os.path.abspath(sys.argv[1])
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_zz_record_by_hand.py")
+    with open(p, "w", encoding="utf-8") as f: f.write(src)
+    try: sys.exit(subprocess.call([sys.executable, "-m", "pytest", p, "-q", "-p", "no:cacheprovider"], cwd=os.path.dirname(os.path.dirname(p))))
+    finally: os.remove(p)

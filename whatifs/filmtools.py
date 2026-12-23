@@ -1,6 +1,6 @@
 """The closed list of tools the film-making agent works with: the free machines, what code draws, sound, join. See docs/CURRENT/SYSTEM.md."""
 # FILM_AGENT (23 Dec 2026), PART K. THE SEAM (BRIEFS/FILM_AGENT_BUILD.md): TOOLS = {name: {"schema", "say", "fn"}}; fn(job, **args) -> {"ok", "usd" (the machine's own bill of this ask; 0 for code), "files" (inside
-# the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the loop counts it in its API stop. fn never
+# the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the run counts it in the API stop (whatifs/filmrun.py, _counted). fn never
 # raises: a bad order is ok False and why. job = {.wd, .script, .left_usd, .topic} and, when it is there, .ep (the name its bill is written under). No key, no Sheet and no address is ever part of an answer.
 import json, math, os, re, subprocess
 from whatifs.core import log, scrub
@@ -115,7 +115,7 @@ def _open():
 def _ask(job, r, what, jobs, said):
     """One ask of the film's machines (freemotion.film: one start serves all asks of a film while the machine waits; the film's and the month's money are asked there, and each ask says its own dollars)."""
     if not jobs: raise Bad("nothing was asked: " + "; ".join(said))
-    got = getattr(_open().film(job), what)(jobs); r["usd"] = float(got["usd"]); r["files"] = [_rel(job, p) for p in got["files"]]; note = "; ".join([str(got["note"])] + said)
+    got = getattr(_open().film(job), what)(jobs); r["usd"] = float(got["usd"]); r["files"] = [_rel(job, p) for p in got["files"]]; note = "; ".join(([("; ".join(said))[:170]] if said else []) + [str(got["note"])])
     if not got["ok"]: raise Bad(note)
     return {"note": note}
 

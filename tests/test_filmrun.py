@@ -308,3 +308,10 @@ def test_the_workflow_hands_on_what_the_code_reads_and_gives_the_loop_its_time_a
     env = {k: str(v) for k, v in a["env"].items() if "needs.film_before" in str(v)}; assert env == {"FILM_EP": "${{ needs.film_before.outputs.ep }}", "FILM_CELLS": "${{ needs.film_before.outputs.cells }}", "FILM_PRICE": "${{ needs.film_before.outputs.price }}"} and all(f'"{k}"' in src for k in env)
     step = next(s for s in a["steps"] if "filmrun agent" in str(s.get("run"))); most = FA.MINUTES + FA.JOIN_S / 60; assert step["timeout-minutes"] >= most + 3 and a["timeout-minutes"] >= step["timeout-minutes"] + 25          # the runner's last join is not cut off, nor the seal after it
     n = a["steps"].index(step); before = a["steps"][:n]; assert any("bubblewrap" in str(s.get("with", {}).get("extra")) for s in before) and any("apparmor_restrict_unprivileged_userns=0" in str(s.get("run")) for s in before)          # the wall round the agent's shell (filmagent.Wall): without it there is no shell
+
+
+def test_the_checks_can_run_every_test_of_the_film():
+    """There a skipped test is a failure (tests/skip_policy.py): the wall's tests need bubblewrap let in, the ten days of the live rehearsal their switch."""
+    with open(os.path.join(ROOT, ".github", "workflows", "checks.yml"), encoding="utf-8") as f: j = yaml.safe_load(f)["jobs"]["guard_and_rehearsal"]
+    st = j["steps"]; n = next(i for i, s in enumerate(st) if "pytest tests" in str(s.get("run"))); assert any("bubblewrap" in str(s.get("with", {}).get("extra")) for s in st[:n]) and any("apparmor_restrict_unprivileged_userns=0" in str(s.get("run")) for s in st[:n])
+    assert all(str(s["env"].get("LIVESIM_SHORT")) == "1" for s in st if "pytest tests" in str(s.get("run")))

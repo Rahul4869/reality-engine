@@ -107,6 +107,11 @@ def test_one_bad_order_leaves_the_others_standing(job, road, looks):
     r = do(job, "clips", orders=[{"name": "ok", "first": "p.png", "words": "He strains back.", "frames": 57}, {"name": "gone", "first": "none.png", "words": "He falls.", "frames": 57}], seeds=1); assert r["ok"] and r["files"] == ["takes/clips1__ok_s1.mp4"] and "gone" in r["note"]
 
 
+def test_the_reason_of_a_refused_order_is_not_cut_off_by_the_machines_words(job, road, looks, monkeypatch):
+    long_ = "; ".join(["2 takes for 1 of 1 orders", "loaded in 47 s"] + ["faulty: " + "x" * 60] * 4)[:300]; go = road.go; monkeypatch.setattr(road, "go", lambda *a: dict(go(*a), note=long_))
+    r = do(job, "clips", orders=[{"name": "ok", "first": "p.png", "words": "He strains back.", "frames": 57}, {"name": "gone", "first": "none.png", "words": "He falls.", "frames": 57}], seeds=1); assert r["ok"] and "gone not asked" in r["note"] and "none.png" in r["note"] and "2 takes" in r["note"]
+
+
 def test_no_machine_is_asked_while_they_are_shut(job, road, looks, monkeypatch):
     monkeypatch.setattr(FM, "on", lambda: False)
     for r in (do(job, "pictures", orders=[{"name": "hold", "words": "A man in wet sand."}], seeds=1), do(job, "clips", orders=[{"name": "pull", "first": "p.png", "words": "He strains.", "frames": 97}], seeds=1)): assert not r["ok"] and "machines" in r["note"]

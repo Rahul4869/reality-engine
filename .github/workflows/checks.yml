@@ -59,6 +59,10 @@ jobs:
       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
+        with:
+          extra: bubblewrap
+      - name: The wall round the film agent's shell may stand here (tests/test_filmagent_wall.py)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
@@ -89,6 +93,7 @@ jobs:
       - name: Unit tests (hooks, research evidence, cut map, failure paths; no keys, no network)
         env:
           WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)
+          LIVESIM_SHORT: "1"          # the ten days of tests/test_livesim.py run here (about two and a half minutes of one part)
         run: |
           set +e
           python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
@@ -103,6 +108,7 @@ jobs:
         env:
           REPEAT: ${{ github.event.inputs.repeat_suite }}
           WI_NO_SKIPS: "1"
+          LIVESIM_SHORT: "1"
         run: |
           n="${REPEAT:-1}"; i=1
           while [ "$i" -lt "$n" ]; do i=$((i+1)); echo "suite run $i of $n"; python -m pytest tests -q -p no:cacheprovider; done
