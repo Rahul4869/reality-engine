@@ -12,7 +12,7 @@ def test_there_are_nine_kinds_each_with_every_field_of_the_ruling():
     assert tuple(KIN.names()) == NINE
     for n in NINE:
         k = KIN.get(n); assert k["id"] == n
-        lack = [f for f in ("name", "view", "say", "opener", "by", "start", "frames", "speed", "cut", "zoom", "look", "shake", "roll", "blur", "sound", "tries", "proven", "words", "says") if f not in k]
+        lack = [f for f in ("name", "view", "say", "opener", "by", "start", "frames", "speed", "cut", "zoom", "look", "shake", "roll", "blur", "sound", "tries", "proven", "words", "says", "eye") if f not in k]
         assert not lack, (n, lack)
         assert set(k["cut"]) == {"head", "tail"} and len(k["zoom"]) == 2 and all(1.0 <= z <= 1.6 for z in k["zoom"]) and 0 <= k["shake"] <= 3.5 and 0 <= k["blur"] <= 200, (n, k)
         assert isinstance(k["proven"], bool) and k["sound"].strip() and k["start"] in ("picture", "last_frames", "code"), (n, k["start"])

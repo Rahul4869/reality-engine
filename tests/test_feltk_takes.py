@@ -45,7 +45,7 @@ def test_the_two_other_parts_missing_is_the_old_road_and_is_said(wd, monkeypatch
 def test_what_a_film_costs_on_the_free_machines_is_counted_before_and_is_under_its_stop():
     for film in (0, 1):
         _sc, pl = _plan(film); u = TK.usd(pl); assert u["sum"] == pytest.approx(u["pictures"] + u["clips"], abs=0.01) and 1.5 < u["sum"] <= 3.6, u
-    assert TK.usd(_plan()[1])["takes"] == {"scene": 4 * 8, "edit": 4 * 2 + 2 * 2, "clip": 3 * 3 + 5 * 2 + 4}      # the opening's three takes, two for every other, four remakes (FELT_MACHINE, the money)
+    assert TK.usd(_plan()[1])["takes"] == {"scene": 3 * 12 + 18, "edit": 4 * 3 + 2 * 2, "clip": 8 * 2 + 4}      # the tries stand where the eye is good: the pictures, the turn's first one most; two takes a clip, four remakes (the desk, 23 Dec)
 
 
 @pytest.mark.parametrize("name, k, cell, said", [("the film's stop", {}, "1.0", "the film's stop"), ("the month's stop", {"used": 24.0}, None, "the month's stop"), ("the month cannot be counted", {}, None, "could not be counted")])
@@ -64,21 +64,21 @@ def test_what_this_film_used_already_counts_toward_its_stop(wd, monkeypatch):
 def test_the_pictures_are_two_orders_a_film_and_no_order_holds_a_refused_word(wd, monkeypatch):
     road, pick = stand_in(monkeypatch, os.path.join(wd, "m")); sc, pl = _plan(); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png"))
     assert [(w, {j["make"] for j in js}, len(js)) for w, js in road.asked] == [("pictures", {"scene"}, 4), ("pictures", {"edit"}, 4)]
-    scenes, edits = road.asked[0][1], road.asked[1][1]; assert all(j["seeds"] == 8 and (j["w"], j["h"]) == (1152, 2048) and j["refs"] == [] for j in scenes) and all(j["seeds"] == 2 and (j["w"], j["h"]) == (928, 1664) and len(j["refs"]) == 2 for j in edits)
+    scenes, edits = road.asked[0][1], road.asked[1][1]; assert [j["seeds"] for j in scenes] == [12, 18, 12, 12] and all( (j["w"], j["h"]) == (1152, 2048) and j["refs"] == [] for j in scenes) and all(j["seeds"] == 3 and (j["w"], j["h"]) == (928, 1664) and len(j["refs"]) == 2 for j in edits)
     assert all(j["refs"][1].endswith("man.png") for j in edits)      # the one reference crop of the man, never an edit of an edit
     for j in scenes: assert KIN.refused(j["words"], "picture") == [] and "[" not in j["words"], j["words"]
     for j in edits: assert KIN.refused(j["words"], "edit") == [], j["words"]
     late = scenes[-1]["words"]; assert all(m in late for m in pl["shots"][3]["marks"]) and pl["shots"][3]["marks"] and sc["light"].rstrip(".").lower() in late.lower(), late      # the marks so far are in the picture
-    assert set(st["pics"]) == {"0", "1", "3", "4"} and all(len(v) == 2 for v in st["pics"].values()) and all(os.path.dirname(p).endswith("takes") for v in st["pics"].values() for p in v)      # kept in the film's own folder
-    assert [r for r in st["table"] if r["what"] == "scene" and r["shot"] == 1 and r["used"]] and len([r for r in st["table"] if r["what"] == "scene"]) == 32
+    assert set(st["pics"]) == {"0", "1", "3", "4"} and all(len(v) == 3 for v in st["pics"].values()) and all(os.path.dirname(p).endswith("takes") for v in st["pics"].values() for p in v)      # kept in the film's own folder
+    assert [r for r in st["table"] if r["what"] == "scene" and r["shot"] == 1 and r["used"]] and len([r for r in st["table"] if r["what"] == "scene"]) == 54
 
 
 def test_a_free_picture_is_handed_out_take_by_take_before_the_paid_maker(wd, monkeypatch):
     road, _p = stand_in(monkeypatch, os.path.join(wd, "m")); sc, pl = _plan(); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); got = []; s = pl["shots"][0]; img = os.path.join(wd, "f0.png")
     def paid(prompt, path, ep, seed=None, w=None, h=None, tail="", first=""): got.append((prompt, first)); cv2.imwrite(path, np.zeros((32, 18, 3), np.uint8))
     paid.takes_first = True; paid.anew = lambda picture: paid; still = TK.buyer(st, s, paid); assert still.takes_first and callable(still.anew)
-    still("w", img, "SHK", seed="a"); a = open(img, "rb").read(); still("w", img, "SHK", seed="b", first="show it"); b = open(img, "rb").read(); assert got == [] and a != b and st["taken"] == 2
-    still("w", img, "SHK", seed="c", first="show it"); assert got == [("w", "show it")] and st["taken"] == 2
+    still("w", img, "SHK", seed="a"); a = open(img, "rb").read(); still("w", img, "SHK", seed="b", first="show it"); b = open(img, "rb").read(); assert got == [] and a != b and st["taken"] == 2; still("w", img, "SHK", seed="b2"); assert got == [] and st["taken"] == 3
+    still("w", img, "SHK", seed="c", first="show it"); assert got == [("w", "show it")] and st["taken"] == 3
 
 
 def test_the_changed_pictures_are_one_order_drawn_from_the_pictures_that_passed(wd, monkeypatch):
@@ -92,7 +92,7 @@ def test_the_changed_pictures_are_one_order_drawn_from_the_pictures_that_passed(
 def test_the_clips_are_one_order_with_the_chain_the_way_and_the_seconds(wd, monkeypatch):
     road, pick = stand_in(monkeypatch, os.path.join(wd, "m")); sc, pl = _plan(); _own(pl, wd); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd)
     ks = [w for w, _j in road.asked]; assert ks.count("clips") == 1 and ks[-1] == "clips"; js = road.asked[-1][1]; by = {j["key"]: j for j in js}
-    assert [j["tries"] for j in js] == [3, 3, 3, 2, 2, 2, 2, 2] and {k: j["after"] for k, j in by.items() if j["after"]} == {"2": "1", "5": "4", "6": "5", "7": "6"}
+    assert [j["tries"] for j in js] == [2] * 8 and {k: j["after"] for k, j in by.items() if j["after"]} == {"2": "1", "5": "4", "6": "5", "7": "6"}
     assert by["0"]["kind"]["way"] == sc["flip"]["from"] and by["1"]["kind"]["way"] == sc["flip"]["to"] and not by["2"]["kind"].get("way") and by["3"]["last"] and by["4"]["last"] and not by["0"]["last"]
     for j in js:
         s = pl["shots"][int(j["key"])]; need = s["end"] - s["start"]; assert j["kind"]["cut_s"] == pytest.approx(need, abs=0.01) and j["secs"] * 24 >= need * 24 and (j["w"], j["h"]) == (720, 1280) and KIN.refused(j["words"], "move") == [] and "physics" in j["words"], j
@@ -101,7 +101,7 @@ def test_the_clips_are_one_order_with_the_chain_the_way_and_the_seconds(wd, monk
 
 def test_a_broken_take_is_thrown_out_and_the_next_one_is_used_with_the_reason_kept(wd, monkeypatch):
     road, pick = stand_in(monkeypatch, os.path.join(wd, "m"), bad={"clip_0_0", *(f"clip_3_{n}" for n in range(4))}); sc, pl = _plan(); _own(pl, wd); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd)
-    rows = [r for r in st["table"] if r["what"] == "clip"]; one = [r for r in rows if r["shot"] == 1]; assert [r["used"] for r in one] == [False, True, False] and one[0]["why"] == ["still"] and one[0]["ok"] is False
+    rows = [r for r in st["table"] if r["what"] == "clip"]; one = [r for r in rows if r["shot"] == 1]; assert [r["used"] for r in one] == [False, True] and one[0]["why"] == ["still"] and one[0]["ok"] is False
     assert "3" not in st["raw"] and "0" in st["raw"] and not any(r["used"] for r in st["table"] if r["shot"] == 4 and r["what"] in ("clip", "again"))      # shot 4 has no take that is ok, asked again too: bought as before
     saved = json.load(open(os.path.join(wd, "takes.json"))); assert len(saved["table"]) == len(st["table"]) and all(os.path.isfile(os.path.join(wd, "takes", r["file"])) for r in saved["table"])
     said = TK.says(st); assert "7 of 8 clips" in said and "shot 4" in said, said
@@ -146,13 +146,13 @@ def _cut(tmp_path, pl, i, n=97, followed=False, **k):
     raw = moving(tmp_path / f"r{i}.mp4", seed=i, n=n); out = str(tmp_path / f"c{i}.mp4"); r = TK.cut(raw, out, pl["shots"][i], 180, 320, followed=followed, **k); return raw, frames(out), r
 
 
-def test_a_take_is_cut_to_its_shot_around_the_second_the_look_named(tmp_path):
-    _sc, pl = _plan(); s = pl["shots"][0]; raw, v, r = _cut(tmp_path, pl, 0, best=0.9 + (s["end"] - s["start"]) * 1.15 / 2); assert len(v) == SH._frames(s) and v[0].shape[:2] == (320, 180)
-    assert r["from"] == 22 and r["speed"] == 1.15 and r["to"] <= 97 - 20, r
+def test_a_take_is_cut_to_its_shot_from_its_middle(tmp_path):
+    _sc, pl = _plan(); s = pl["shots"][0]; raw, v, r = _cut(tmp_path, pl, 0); assert len(v) == SH._frames(s) and v[0].shape[:2] == (320, 180)
+    assert r["from"] == 19 and r["speed"] == 1.15 and r["to"] <= 97 - 20, r
 
 
 def test_a_clip_that_is_gone_on_from_is_shown_to_its_last_frame_and_the_next_begins_there(tmp_path):
-    _sc, pl = _plan(); a, b = pl["shots"][4], pl["shots"][5]; raw, v, r = _cut(tmp_path, pl, 4, followed=True, best=0.5); assert r["to"] == 97
+    _sc, pl = _plan(); a, b = pl["shots"][4], pl["shots"][5]; raw, v, r = _cut(tmp_path, pl, 4, followed=True); assert r["to"] == 97
     raw2 = moving(tmp_path / "r5.mp4", seed=55, n=125, first=frames(raw)[-5:]); out = str(tmp_path / "c5.mp4"); r2 = TK.cut(raw2, out, b, 180, 320, followed=True, chained=True); w = frames(out); assert r2["from"] == 5 and r2["to"] == 125
     assert float(np.abs(v[-1].astype(int) - w[0].astype(int)).mean()) < 60      # the picture and the camera are where they were
 
