@@ -156,7 +156,7 @@ def _put(hour, n, v24, start=dt.date(2026, 3, 7), mm=0, kind="long", jitter=True
     for i in range(n):
         day = start + dt.timedelta(days=7 * i); _N[0] += 1
         slot = dt.datetime(day.year, day.month, day.day, hour, mm, tzinfo=MG.ET) + dt.timedelta(minutes=MG._jitter(day) if jitter else 0)
-        out.append({"yt_id": f"Y{_N[0]:05d}", "video_key": f"V{_N[0]:05d}", "kind": kind, "published": core.iso(slot.astimezone(UTC)), "v24": str(v24(i) if callable(v24) else v24), "v48": "", "updated": ""})
+        out.append({"yt_id": f"Y{_N[0]:05d}", "video_key": f"V{_N[0]:05d}", "kind": kind, "published": core.iso(slot.astimezone(UTC)), "v24": str(10 * (v24(i) if callable(v24) else v24)), "v48": "", "updated": ""})      # TINY NUMBERS (23 Dec 2026): ten times each figure - an hour is learned from films with 300 views and more
     core.store().append("Monitor48", out)
 
 
