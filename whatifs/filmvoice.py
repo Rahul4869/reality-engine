@@ -7,7 +7,7 @@ import numpy as np
 from whatifs import core
 
 SEALED, SAID = "voice.sealed", "voice.json"
-UNDER_DB = 7.0                    # the rest is turned down to this much under the voice in every sentence (the order: at least 5; check short_bed wants 6 to 26)
+UNDER_DB, PLACE_DB = 7.0, 12.0     # a hit is turned down to 7 dB under the voice in every sentence (the order: at least 5), the steady sounds of the place to 12 all through (check short_bed: the bed 6 to 26 under the voice, every hit at least 6 over the bed - in a pause and in the middle of a sentence)
 STEP_S, RAMP = 0.05, 5            # the hand on the rest: 20 times a second, a quarter of a second to come and go
 HIT_S = 2.5                       # a sound up to this long is a hit of its moment, no bed: check short_bed measures the bed beside it, as beside the hits of a Short's own plan
 TOP_WORDS, TOP_S, TOP_LEAST_S = 6, 1.9, 1.2      # the words of the first frame: at most six, gone by 1.9 s, never shorter than they can be read
@@ -48,7 +48,7 @@ def tell(v):
     return (f"THE VOICE TAKE of this film is made and fixed: voice/voice.wav, {v['seconds']:.1f} s (every word's seconds: voice/words.txt). The runner lays it from second 0 under every join and burns its words in, lit as they are said; you cannot change, move or cut it. ITS SECONDS SET YOUR CUTS: the picture shows what the line says while it is said.\n"
             + "\n".join(f"{u['start']:.2f}-{u['end']:.2f} {u['text']}" for u in v["units"])
             + f"\n- A join shorter than the voice is refused. `captions` hold no spoken line now, only: the words of the first frame (one line from 0, at most {TOP_WORDS} words, gone by {TOP_S:g} s) and what the viewer should do (do: true). ONE LINE AT A TIME, all at one height: while a line of yours stands, the spoken words are not shown."
-            + "\n- While it speaks everything in `sounds` is turned down to at least 5 dB under it. Between sentences let the place go on sounding, clearly quieter than the voice, and lay a short sound on every cut that falls into a pause. The loudest cry goes into a pause, never under a word.")
+            + f"\n- The runner lays your `sounds` under it: a sound up to {HIT_S:g} s is a HIT, whole in a pause and at least 5 dB under every word; a longer one is THE PLACE, kept low all through. Let the place never stop, and lay a hit on every cut. The loudest cry goes into a pause, never under a word.")
 
 # ------------------------------------------------------------------ the join (whatifs/filmtools.py)
 def own_lines(lines):
@@ -77,21 +77,20 @@ def _speech(v, sr, n):
     import soundfile as sf
     x, r = sf.read(v["wav"], dtype="float64"); x = x.mean(1) if x.ndim > 1 else x; y = np.interp(np.arange(int(len(x) * sr / r)) / sr, np.arange(len(x)) / r, x)[:n]; return np.concatenate([y, np.zeros(n - len(y))])
 
-def _hand(rest, vo, units, sr):
-    """The gain on the rest: 1 in the pauses, in every sentence no more than lets the voice stand UNDER_DB over it - come and gone before the sentence begins and after it ends."""
+def _hand(rest, vo, units, sr, under=UNDER_DB, always=False):
+    """The gain on the rest: 1 in the pauses, in every sentence no more than lets the voice stand `under` dB over it - come and gone before the sentence begins and after it ends. `always` = in the pauses too, by the voice's middle level."""
     h = int(STEP_S * sr); k = len(rest) // h + 1; need = np.ones(k); e = np.concatenate([[0], np.cumsum(rest ** 2)])
-    for u in units:
-        a, b = int(u["start"] * sr), min(len(rest), int(u["end"] * sr))
-        if b <= a: continue
-        aim = np.sqrt(np.mean(vo[a:b] ** 2)) * 10 ** (-UNDER_DB / 20)
+    said = [(a, b, np.sqrt(np.mean(vo[a:b] ** 2))) for a, b in ((int(u["start"] * sr), min(len(rest), int(u["end"] * sr))) for u in units) if b > a]
+    for a, b, level in ([(0, len(rest), float(np.median([x[2] for x in said])))] if always and said else []) + said:
+        aim = level * 10 ** (-under / 20)
         for i in range(a // h, min(k, b // h + 1)): p, q = max(0, (i - 1) * h), min(len(rest), (i + 2) * h); need[i] = min(need[i], aim / max(np.sqrt((e[q] - e[p]) / max(1, q - p)), 1e-9))
     w = RAMP // 2; pad = lambda x, m: np.pad(x, m, mode="edge"); low = np.array([pad(need, 2 * w)[i:i + 4 * w + 1].min() for i in range(k)]); smooth = np.convolve(pad(low, w), np.ones(RAMP) / RAMP, mode="valid"); return np.interp(np.arange(len(rest)) / h, np.arange(k) + .5, smooth)
 
-def lay(rest, v, sr, sounds=()):
-    """The voice over the rest -> (the film's sound, a file; what the gates read of it). The two stems are kept outside the agent's folder, as they stand in the film."""
+def lay(rest, hits, v, sr, sounds=()):
+    """The voice over the steady sounds and the hits -> (the film's sound, a file; what the gates read of it). The two stems are kept outside the agent's folder, as they stand in the film."""
     import soundfile as sf
     from whatifs import shortab as AB
-    vo = _speech(v, sr, len(rest)); bed = rest * _hand(rest, vo, v["units"], sr); y = bed + vo; k = min(1.0, .89 / max(np.abs(y).max(), 1e-9)); d = os.path.join(core.WORK, "voice_stems"); os.makedirs(d, exist_ok=True); n = len(v["made"]) + 1
+    vo = _speech(v, sr, len(rest)); bed = rest * _hand(rest, vo, v["units"], sr, PLACE_DB, True) + hits * _hand(hits, vo, v["units"], sr); y = bed + vo; k = min(1.0, .89 / max(np.abs(y).max(), 1e-9)); d = os.path.join(core.WORK, "voice_stems"); os.makedirs(d, exist_ok=True); n = len(v["made"]) + 1
     mix = os.path.join(d, f"join{n}.wav"); st = {x: AB.stem_paths(mix)[x] for x in ("bed", "voice")}; sf.write(mix, np.stack([y * k] * 2, 1).astype(np.float32), sr)
     for x, z in (("bed", bed), ("voice", vo)): sf.write(st[x], (z * k).astype(np.float32), sr, subtype="FLOAT")
     AB.master(mix, v["units"], stems=list(st.values())); T = len(rest) / sr

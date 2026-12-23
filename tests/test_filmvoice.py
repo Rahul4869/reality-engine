@@ -122,6 +122,22 @@ def test_the_voice_stands_at_least_5_db_over_the_rest_in_every_sentence(job):
     whole = T.wave(os.path.join(job.wd, r["files"][0])); n = min(len(whole), int(len(bed) * T.SR / sr)); t = lambda x: np.interp(np.arange(n) / T.SR, np.arange(len(x)) / sr, x); assert np.corrcoef(whole[:n], t(bed + vo)[:n])[0, 1] > .93          # the stems are the film's own sound
 
 
+@pytest.mark.parametrize("where", ["before", "inside", "at its end"])
+def test_a_hit_beside_or_inside_a_sentence_is_heard_over_the_place(open_road, short, where, tmp_path):
+    """Whatever the voice's own timing (it changes with the film's id): a hit in the short gap before a sentence was pressed down with it, and the check found 3 accents of 4 in 6 voices of 16 (23 Dec 2026)."""
+    from whatifs import filmvoice as FV
+    for m in (33, 36, 40, 41, 42, 45): _one_voice(FV, FV.take(FR.topic("quicksand"), f"SHA2026122305{m}", 39.5), where)
+
+
+def _one_voice(FV, v, where):
+    us = v["timeline"]["units"]; v = {"wav": v["wav"], "units": us, "made": []}; cuts = [{"before": u["start"] - .1, "inside": (u["start"] + u["end"]) / 2, "at its end": u["end"] - .1}[where] for u in us]; n = int((us[-1]["end"] + 1.5) * T.SR); t = np.arange(n) / T.SR
+    wind, hits = np.random.default_rng(3).normal(0, .1, n), np.zeros(n); h = .9 * np.sin(2 * np.pi * 90 * t[:T.SR // 2])
+    for c in cuts: i = int(c * T.SR); hits[i:i + len(h)] += h
+    mix, more = FV.lay(wind, hits, v, T.SR, [(0.0, n / T.SR)] + [(c, .5) for c in cuts]); r = AB.bed_report(mix, us, FV.plan(dict(more, top="x", top_s=1.9, captions={}, type={}), more["stems"]) | {"scenes": [{"start": 0.0}] + [{"start": c} for c in cuts]}); assert not r["problems"], r
+    bed, vo = (sf.read(more["stems"][k])[0] for k in ("bed", "voice"))
+    for u in us: a, b = int(u["start"] * T.SR), int(u["end"] * T.SR); assert rms(vo[a:b]) - rms(bed[a:b]) >= 5.0
+
+
 def test_no_change_of_the_agents_copy_reaches_the_film(job):
     sf.write(os.path.join(job.wd, "voice", "voice.wav"), np.zeros(100, np.float32), 24000); open(os.path.join(job.wd, "voice", "words.txt"), "w").write("other words"); assert _join(job)["ok"]
     m = job.voice["made"][-1]; assert not any(os.path.realpath(p).startswith(os.path.realpath(job.wd) + os.sep) for p in m["stems"].values()) and rms(sf.read(m["stems"]["voice"])[0]) > -40
@@ -152,7 +168,10 @@ def test_its_words_are_lit_as_a_shorts_are_and_seen_on_the_sheet(job, setting):
 
 def test_the_agent_hears_at_every_join_what_the_gates_will_say_of_its_sound_and_words(job):
     """Free, by the gates' own measures: a cut without a sound of its own is known while it can be mended, not at the door."""
-    a, b = _join(job), _join(job, sounds=SOUNDS[:2]); assert "THE GATES" not in a["note"], a["note"]; assert "THE GATES" in b["note"] and "accent on" in b["note"] and len(b["note"]) <= 300, b["note"]
+    us = job.voice["units"]; g = max(((p["end"], q["start"]) for p, q in zip(us, us[1:])), key=lambda x: x[1] - x[0]); g = round((g[0] + g[1]) / 2, 2); to = []          # one cut in the middle of the longest pause, the others two seconds apart
+    for c in [t for t in (2.0, 4.0, 6.0, 8.0) if abs(t - g) > .4] + [g, 10.5]: to.append(c)
+    to = sorted(to); cuts = [{"file": "abc"[i % 3] + ".mp4", "from": 0, "to": round(y - x, 2)} for i, (x, y) in enumerate(zip([0.0] + to, to))]; hit = lambda skip: SOUNDS[:1] + [{"file": "hit.wav", "at": t, "db": 0} for t in to[:-1] if t != skip]
+    a, b = _join(job, cuts=cuts, sounds=hit(None)), _join(job, cuts=cuts, sounds=hit(g)); assert "THE GATES" not in a["note"], a["note"]; assert "THE GATES" in b["note"] and "accent on" in b["note"] and len(b["note"]) <= 300, b["note"]
 
 
 # ------------------------------------------------------------------ the whole way: said, sealed, judged

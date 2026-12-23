@@ -655,13 +655,13 @@ def join(job, r, cuts, sounds=(), captions=()):
     total = sum(p[1] for p in plan); T = total / OUT_FPS; y_, over = _height(faces, bool(v), size)
     if T > FILM_MOST_S: raise Bad(f"the film is {T:.1f} s long: at most {FILM_MOST_S:g} s")
     if v and T < v["units"][-1]["end"] + .1: raise Bad(f"the film is {T:.1f} s long and the voice speaks until {v['units'][-1]['end']:.1f} s: let the pictures last as long")
-    mix = np.zeros(int(T * SR) + 1); laid = []
+    mix = np.zeros(int(T * SR) + 1); hits = mix.copy(); laid = []
     for k, s in enumerate(sounds or (), 1):
         try: x = wave(at(job, s["file"], WAVS + VIDS)) * 10 ** (float(s.get("db") or 0) / 20)
         except Bad as e: raise Bad(f"sound {k}: {e}")
         i = int(float(s["at"]) * SR)
         if i >= len(mix): raise Bad(f"sound {k}: it begins after the film's end")
-        x = x[:len(mix) - i]; mix[i:i + len(x)] += x; laid.append((float(s["at"]), len(x) / SR))
+        x = x[:len(mix) - i]; (hits if v and len(x) <= FV.HIT_S * SR else mix)[i:i + len(x)] += x; laid.append((float(s["at"]), len(x) / SR))
     pk = np.abs(mix).max(); mix = np.tanh(mix / max(pk, 1e-9) * 1.1) / np.tanh(1.1) * .89 if pk > .89 else mix; seen_ = []; marks = set(np.linspace(0, total - 1, min(24, total)).round().astype(int)); silent, snd, out = (_new(job, x, e) for x, e in (("silent", ".mp4"), ("mix", ".wav"), ("film", ".mp4")))
     def cell(g, i): c = cv2.resize(g, (180, 320), interpolation=cv2.INTER_AREA); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0), 3); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1); return c
     def go():
@@ -674,7 +674,7 @@ def join(job, r, cuts, sounds=(), captions=()):
                 i += 1; yield g
     write(go(), OUT_FPS, silent, 16); mix = mix[:int(T * SR)]; put = ["-c:v", "copy"]
     if not v: sf.write(snd, mix.astype(np.float32), SR)
-    else: ass, made = FV.words(v, lines, top, y_, T, W, H, os.path.splitext(snd)[0] + ".ass"); mixed, more = FV.lay(mix, v, SR, laid); os.replace(mixed, snd); put = ["-vf", FV.burn(ass), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"]
+    else: ass, made = FV.words(v, lines, top, y_, T, W, H, os.path.splitext(snd)[0] + ".ass"); mixed, more = FV.lay(mix, hits[:len(mix)], v, SR, laid); os.replace(mixed, snd); put = ["-vf", FV.burn(ass), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"]
     p = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", snd, "-map", "0:v", "-map", "1:a", *put, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], capture_output=True, text=True, timeout=300)
     for x in (silent, snd) + ((ass,) if v else ()): os.remove(x)
     if p.returncode: raise RuntimeError("the film was not joined: " + p.stderr[-120:])
