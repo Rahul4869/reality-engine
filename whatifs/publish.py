@@ -4,7 +4,7 @@ import os, re, json, time, base64, hashlib
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
+from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -311,6 +311,51 @@ def _no_notice(short):
     except Exception as e: log(f"upload: the number of subscribers was not read ({scrub(e)[:80]}): YouTube's default stands", "WARN"); return ""
     return "&notifySubscribers=false" if n is not None and n < S("NOTIFY_FROM_SUBS", int) else ""
 
+class WrongChannel(RuntimeError):
+    """23 Dec 2026: the YouTube key opens another channel than the one Setup marked. Nothing was sent; release.py counts no try."""
+
+def channel_print(old=False):
+    """A fingerprint of the channel our YouTube key opens (old = the one G_REFRESH opens), ONE free read. None = YouTube did not say, "" = the account has
+    no channel. Never the id itself: the repo and the logs are public."""
+    if FAKE:
+        v = _fault("youtube", "channel_old" if old else "channel", "ours")
+        return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
+    try:
+        r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
+        if r.status_code != 200: return None
+        it = r.json().get("items") or []
+    except Exception as e: log(f"YouTube was not asked which channel our key opens: {scrub(e)[:120]}", "WARN"); return None
+    return hashlib.sha256(str(it[0]["id"]).encode()).hexdigest()[:16] if it else ""
+
+def mark_channel():
+    """Setup: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first."""
+    from whatifs.core import set_setting, status
+    got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
+    if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return
+    if not got: status(step, False, "the account of our YouTube key has no channel"); return
+    if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return
+    if env("G_REFRESH_YT") and channel_print(old=True) == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return
+    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked")
+
+def _right_channel():
+    """THE GUARD before every upload. No mark = the film goes and it is said once (Setup_Status). Another channel = WrongChannel, he is told. YouTube does not
+    say: with the one old key the film goes as before; with a channel's own key it waits (QuotaHeld: no try is counted)."""
+    want = str(S("YT_CHANNEL_MARK") or "").strip()
+    if not want:
+        if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
+            from whatifs.core import status
+            status("youtube_channel", False, "no channel is marked yet: run Setup once"); log("no YouTube channel is marked yet, films go up unchecked: run Setup once", "WARN")
+        return
+    got = channel_print()
+    if got == want: return
+    if got is None:
+        if not env("G_REFRESH_YT"): return
+        from whatifs import drift as DR
+        raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
+    from whatifs import notify as NT
+    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. Make the YouTube key again and pick our channel at its sign-in.", dedupe_key="pipeline_stop|wrong_channel")
+    raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -324,6 +369,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
+    _right_channel()                                                       # 23 Dec 2026: only to the channel Setup marked
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
     quiet = _no_notice(short)
     if FAKE:
@@ -1192,7 +1238,7 @@ def email(subject, html, kind="essential"):
     if FAKE or not to:
         log(f"EMAIL (not sent): {subject}"); return False
     m = email_mime(to, subject, html)
-    r = requests.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", headers=gheaders(),
+    r = requests.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", headers=gmain_headers() if env("G_REFRESH_YT") else gheaders(),
                       json={"raw": base64.urlsafe_b64encode(m.as_bytes()).decode()}, timeout=60)
     if r.status_code >= 400: log(f"email failed {r.status_code}: {r.text[:200]}", "WARN"); return False
     return True

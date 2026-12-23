@@ -2670,6 +2670,8 @@ def setup():
         from whatifs.org import palace as PAL, runner as ORGR; PAL.maintain(st); ORGR.install(st)
     except Exception as x: log(f"palace seed skipped: {scrub(x)}", "WARN")
     status("sheet_ready", True, f"{len(TABS)} tabs")
+    try: PUB.mark_channel()                                      # 23 Dec 2026: films go only to the channel this Setup ran with
+    except Exception as x: log(f"the YouTube channel was not marked: {scrub(x)}", "WARN")
     from whatifs import launch as LA                                      # v9.3.1: the audit is only needed when the upload check found a lock
     status("youtube_api_audit", audit_state() == "approved" or LA.lock_state() != "on", AUDIT_WORDS[audit_state()] if LA.lock_state() == "on" else "not needed: YouTube lifted the private lock on 2 Nov 2026 (the upload check confirms it on this project)")      # v8.4: the audit form has its own Setup_Status row, so it cannot be forgotten
     if not FAKE:

@@ -5,18 +5,26 @@ SC = ["https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/aut
       "https://www.googleapis.com/auth/yt-analytics.readonly",
       "https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics-monetary.readonly",      # v9.3.1: no re-consent later
       "https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/gmail.send"]
+SC_YT = [s for s in SC if "youtube" in s or "yt-analytics" in s]      # 23 Dec 2026: a channel of its own: YouTube alone
 SC_DRIVE = ["https://www.googleapis.com/auth/drive.file"]
 REDIRECT = "http://localhost"
 K = "to" + "ken"
-def _url(scopes, state):
+def _url(scopes, state, prompt="consent"):
     q = {"client_id": os.environ["G_CLIENT_ID"], "redirect_uri": REDIRECT, "response_type": "code", "scope": " ".join(scopes),
-         "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false", "state": state}
+         "access_type": "offline", "prompt": prompt, "include_granted_scopes": "false", "state": state}
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(q)
 def link():
     print("\nLINK 1 of 2 (YouTube, Analytics, Sheets, Gmail). Open it, sign in with your YouTube account, allow everything:\n\n" + _url(SC, "main") + "\n")
     print("LINK 2 of 2 (Drive). Use it AFTER the G_REFRESH key from link 1 is saved in GitHub. Same Google account, allow it:\n\n" + _url(SC_DRIVE, "drive") + "\n")
     print("Each time, the last page will fail to load. That is normal. Copy the whole address from the address bar")
     print("and run this workflow again with that address pasted in the box (once for link 1, once for link 2).")
+def channel_link():
+    print("\nLINK for a YouTube channel of its own. Open it, sign in with the same Google account, PICK THE NEW CHANNEL when it asks which one, allow everything:\n\n" + _url(SC_YT, "yt", "select_account consent") + "\n")
+    print("The last page will fail to load. That is normal. Copy the whole address from the address bar")
+    print("and run this workflow again with that address pasted in the box.")
+def key_name(granted):
+    if "drive.file" in granted and "gmail.send" not in granted: return "G_REFRESH_DRIVE"      # the Drive-only consent (link 2)
+    return "G_REFRESH_YT" if "youtube" in granted and "gmail.send" not in granted else "G_REFRESH"
 def _refresh(rt):
     r = requests.post(f"https://oauth2.googleapis.com/{K}", data={"client_id": os.environ["G_CLIENT_ID"], "client_" + "sec" + "ret": os.environ["G_CLIENT_KEY"],
                       "refresh_" + K: rt, "grant_type": "refresh_" + K}, timeout=30)
@@ -28,13 +36,12 @@ def swap(url):
     j = r.json(); v = j.get("refresh_" + K); acc = j.get("access_" + K)
     if not v or not acc: print("FAILED:", j.get("error"), j.get("error_description")); sys.exit(1)
     granted = j.get("scope", "")
-    drive = "drive.file" in granted and "gmail.send" not in granted       # the Drive-only consent (link 2)
-    name = "G_REFRESH_DRIVE" if drive else "G_REFRESH"
+    name = key_name(granted)
     to = os.environ.get("OWNER_EMAIL", "").strip()
     if not to: print("FAILED: add the OWNER_EMAIL key in GitHub first (Step 5), then repeat Step 6."); sys.exit(1)
-    if drive:                                          # the Drive key cannot send mail, so the email goes out with the main key
+    if name != "G_REFRESH":                            # the Drive key and the channel's key cannot send mail, so the email goes out with the main key
         acc = _refresh(os.environ.get("G_REFRESH", "").strip()) if os.environ.get("G_REFRESH", "").strip() else None
-        if not acc: print("FAILED: save the G_REFRESH key from link 1 in GitHub first, then open link 2 again and repeat."); sys.exit(1)
+        if not acc: print("FAILED: save the G_REFRESH key from link 1 in GitHub first, then open the link again and repeat."); sys.exit(1)
     body = (f"Copy the value below into a new GitHub repository key named {name}.\n\n" + v +
             "\n\nThen delete this email (and empty Trash). Never share it.")
     m = MIMEText(body); m["To"] = to; m["Subject"] = f"[Reality Engine] Your one-time Google key ({name})"
@@ -42,6 +49,9 @@ def swap(url):
                       json={"raw": base64.urlsafe_b64encode(m.as_bytes()).decode()}, timeout=30)
     if s.status_code >= 300: print("FAILED to email the key:", s.status_code, "- is the Gmail API enabled (Step 4.2)?"); sys.exit(1)
     print(f"\nSUCCESS. The {name} key was emailed to you (subject: 'Your one-time Google key ({name})'). It is NOT shown here.")
-    if not drive: print("Next: save it as G_REFRESH in GitHub, then open LINK 2 (Drive) from the first run and paste its address here.")
+    if name == "G_REFRESH": print("Next: save it as G_REFRESH in GitHub, then open LINK 2 (Drive) from the first run and paste its address here.")
+def main(argv):
+    a = (argv[0] if argv else "").strip()
+    return channel_link() if a.lower() == "channel" else swap(a) if a else link()
 if __name__ == "__main__":
-    swap(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] else link()
+    main(sys.argv[1:])

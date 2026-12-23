@@ -34,6 +34,7 @@ jobs:
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
           G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
           G_REFRESH: ${{ secrets.G_REFRESH }}
+          G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           # GEMINI_KEY: the look at each clip's picture (freemotion._unseen): without it no clip is asked for
