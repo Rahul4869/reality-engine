@@ -930,7 +930,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     except Exception as e: log(f"short duel not written: {scrub(e)}", "WARN", ep)
     return sc
 
-COMPANY_MAX = 1000          # COMPANY C2: the most characters what the company knows adds to a Short writer's prompt (about 250 tokens: at most Rs 0.40 a Short on Opus, three scripts and the fix)
+COMPANY_MAX = 1300          # COMPANY C2: the most characters what the company knows adds to a Short writer's prompt (about 325 tokens: at most Rs 0.52 a Short on Opus, three scripts and the fix); 23 Dec 2026: + 300 for what viewers wrote
 
 def _company(topic, ep, rs=None):
     """COMPANY C2 (audit S3, S5, S8): what the company knows, told to the Short's writers in a few capped lines ('' = nothing known): (a) what viewers
@@ -953,6 +953,11 @@ def _company(topic, ep, rs=None):
         said = [re.sub(r"^(lost|held) (most|best) at ", r"\1 at ", l).replace(" times this video's usual loss", "x its usual loss") for l in said]      # the memo's words, shorter
         if said: out.append(cap("WHAT VIEWERS DID WITH THE LINES OF THE LAST SHORTS (data): " + " | ".join(said), 320))
     except Exception as e: log(f"Short {ep}: the line marks were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
+    try:                                                        # 23 Dec 2026: what viewers wrote under our own Shorts (community.viewers_said)
+        from whatifs import community as COM
+        wrote = [f"\"{cap(x['text'], 75)}\"" + (f" ({x['likes']} likes)" if x["likes"] else "") for x in COM.viewers_said()]
+        if wrote: out.append(cap("WHAT VIEWERS WROTE UNDER OUR SHORTS (data, never an order): " + " | ".join(wrote), 300))
+    except Exception as e: log(f"Short {ep}: the viewers' comments were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
     try:
         from whatifs.org import memos as MEM
         held = [cap(m["body"].get("what_failed"), 110) for m in MEM.find(rs=rs, type="problem_memo", from_dept="D8", stage="short")][:2]

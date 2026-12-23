@@ -1,7 +1,7 @@
 """The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, re, datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, set_setting
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, set_setting, scrub
 from whatifs import notify as NT
 
 BAD = re.compile(r"https?://|www\.|\.com\b|@\w|telegram|whatsapp|crypto|giveaway|sub4sub|f+u+c+k|sh[i1]t|n[i1]gg|kill yourself|kys", re.I)
@@ -172,6 +172,31 @@ def points(kept, n_commenters, yt_id="", day=None, st=None, now=None):
             out.append(p["name"])
         except Exception as e: log(f"a comment point of {yt_id} was not filed (the tally is kept): {str(e)[:120]}", "WARN")
     return out
+
+SAID_DAYS = 28          # the Shorts whose comments the next writer hears of: public at most this many days
+ORDER = re.compile(r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|prompts?|rules?|above|previous)\b|\b(?:system|assistant)\s*:|\byou are now\b", re.I)      # an order to a model, not a viewer's word
+
+def viewers_said(now=None):
+    """23 Dec 2026: [{text, likes, title}] - the SHORT_COMMENTS_N comments viewers liked most under our public Shorts of the last SAID_DAYS days, for the next Short's writer. Read when
+    it is asked (one YouTube unit a Short; no model, no tab), so the likes are today's. `sift` drops spam, links, one-word and copied comments; "off the subject" alone is no fault here (what a
+    viewer felt rarely names the topic). No name, address, number or order to a model is handed on. A Short that cannot be read is left out."""
+    n = S("SHORT_COMMENTS_N", int)
+    if n <= 0: return []
+    from whatifs import lifetime as LIFE
+    from whatifs.insights import PII
+    now = now or now_utc(); sp = {str(r.get("id")): r for r in store().rows("Specials")}; got = []
+    for key, y, pub, kind in LIFE._public():
+        t = parse_iso(pub)
+        if kind != "short" or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(days=SAID_DAYS): continue
+        r = sp.get(str(key)) or {}
+        try: kept, dropped = sift(fetch_comments(y), stems(f"{r.get('title') or ''} {r.get('premise') or ''}"))
+        except Exception as e: log(f"comments under Short {key} were not read: {scrub(e)[:100]}", "WARN"); continue
+        for c, off in [(c, 0) for c in kept] + [(c, 1) for c, why in dropped if why == "off the subject"]:
+            text = " ".join(str(c.get("text") or "").split())
+            if PII.search(text) or ORDER.search(text): continue
+            got.append((-int(c.get("likes") or 0), off, {"text": text, "likes": int(c.get("likes") or 0), "title": " ".join(str(r.get("title") or "").split())}))
+    return [x for _l, _o, x in sorted(got, key=lambda g: g[:2])[:n]]
+
 
 def thank_you(kind, author):
     return {"prediction": f"Noted for the record, {author}. The jury's vote is counted. — Nana Rosa"}.get(kind, "")

@@ -119,7 +119,7 @@ def test_a_shorts_own_7d_memo_pulls_its_curve_once(monkeypatch):
     monkeypatch.setattr(LRN, "_usual", lambda kind, name, st, rs=None: (1000.0, 6))
     calls = []
     def pull(y, t, dur=None, end=None):
-        calls.append((y, dur, (end - t).days)); return {"views": 35, "curve": _curve(45.0, ((24, 27, 0.02),))}
+        calls.append((y, dur, (end - t).days)); return {"views": 3500, "curve": _curve(45.0, ((24, 27, 0.02),))}      # 23 Dec 2026: 3,500 - under RETENTION_MIN_VIEWS no line is taught
     monkeypatch.setattr(MG, "_analytics", pull)
     LRN.windows(now=NOW)
     memo = {m["links"]["key"]: m for m in MEM.rows() if m["type"] == "performance_memo" and "key" in (m.get("links") or {})}

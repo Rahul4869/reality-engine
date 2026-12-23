@@ -7,6 +7,16 @@ LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de":
 
 def _langs(): return [x.strip() for x in str(S("LOCALIZE_LANGS") or "").split(",") if x.strip() in LANG_NAMES]
 
+def hits(st=None):
+    """[(video_key, yt_id)] of our own Shorts at HIT_VIEWS public views or more (lifetime.shorts_at)."""
+    from whatifs import lifetime as LIFE
+    return LIFE.shorts_at(S("HIT_VIEWS", float) or 20000.0, st)
+
+def waits():
+    """23 Dec 2026 (help desk 4; cell LOCALIZE_AFTER_HIT_ON): True while nothing is translated - no Short of ours has reached HIT_VIEWS yet. YouTube shows a translated title to people who do
+    not follow the English film, and a new film's first viewers decide whether it is shown on."""
+    return S("LOCALIZE_AFTER_HIT_ON", bool) and not hits()
+
 def _read(v): return v is not None and str(v).strip() != ""
 
 def _measured(r):
@@ -20,6 +30,7 @@ def held_out(sid):
     twice that many (tab Localizations, ok HOLDOUT). A tab that cannot be read holds nothing back."""
     n = S("SHORT_LOCALIZE_HOLDOUT", int)
     if n <= 0: return False
+    if S("LOCALIZE_AFTER_HIT_ON", bool) and str(sid) in [k for k, _y in hits()]: return False      # a hit is never held out
     cap = S("LANGUAGE_WATCH_MIN", int)
     try:
         if sum(1 for r in store().rows("LanguageWatch") if str(r.get("arm") or "").strip().lower() == "held out" and _measured(r)) >= cap: return False
@@ -28,9 +39,10 @@ def held_out(sid):
     return int(hashlib.sha256(str(sid).encode()).hexdigest(), 16) % n == 0
 
 def short_langs(sid=None):
-    """v12 F302: the languages a Short's title and description go out in - the first SHORT_LOCALIZE_MAX of LOCALIZE_LANGS (Hindi first, F314), none when SHORT_LOCALIZE_ON is FALSE.
+    """v12 F302: the languages a Short's title and description go out in - the first SHORT_LOCALIZE_MAX of LOCALIZE_LANGS, none when SHORT_LOCALIZE_ON is FALSE
+    or before the first hit (`waits`).
     v12 F314: none for a held-out Short (`sid` given): no caller can translate it by another door."""
-    if not S("SHORT_LOCALIZE_ON", bool): return []
+    if not S("SHORT_LOCALIZE_ON", bool) or waits(): return []
     if sid and held_out(sid): return []
     return _langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]
 
@@ -52,6 +64,32 @@ def by_country(vid, start, end):
         if a.get("error"): raise RuntimeError(str((a.get("error") or {}).get("message") or a.get("error"))[:100])
         return {str(r[0]): float(r[1]) for r in (a.get("rows") or []) if r and len(r) > 1 and r[1] is not None}
     except Exception as e: log(f"hours: the watch time by country of {vid} could not be read ({scrub(e)[:100]})", "WARN"); return None
+
+FAKE_WHO = {}                                              # fake mode: {yt_id: [[country, status, views]]} filled by a test; an id not here has no answer
+NAMES = {"US": "the US", "IN": "India", "GB": "the UK", "CA": "Canada", "AU": "Australia", "PH": "the Philippines", "PK": "Pakistan", "BD": "Bangladesh", "NG": "Nigeria", "ID": "Indonesia",
+         "BR": "Brazil", "MX": "Mexico", "DE": "Germany", "FR": "France", "ES": "Spain", "ZA": "South Africa"}      # a country not here is shown by its code
+
+def who(vid, start, end):
+    """23 Dec 2026: [[country, "SUBSCRIBED" or "UNSUBSCRIBED", views]] of one video, start..end - ONE request for both (Analytics v2, "Playback details by country", read 23 Dec 2026).
+    It is followers against strangers: YouTube's API has no "new or returning viewer". [] = nothing shown yet, or the call failed (one WARN)."""
+    if FAKE: return FAKE_WHO.get(vid) or []
+    try:
+        import requests
+        from whatifs.publish import gheaders
+        p = {"ids": "channel==MINE", "startDate": start, "endDate": end, "metrics": "views", "dimensions": "country,subscribedStatus", "filters": f"video=={vid}"}
+        a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+        if a.get("error"): raise RuntimeError(str((a.get("error") or {}).get("message") or a.get("error"))[:100])
+        return [[str(c), str(s).upper(), int(n)] for c, s, n in a.get("rows") or []]
+    except Exception as e: log(f"hours: who watched {vid} could not be read ({scrub(e)[:100]})", "WARN"); return []
+
+def who_words(rows):
+    """The one sentence of `who` beside a film's verdict: how many of its views came from people who do not follow the channel, and its three first countries; "" = nothing read."""
+    total = sum(n for _c, _s, n in rows or [])
+    if total <= 0: return ""
+    by = {}
+    for c, _s, n in rows: by[c] = by.get(c, 0) + n
+    top = ", ".join(f"{NAMES.get(c, c)} {100 * n / total:.0f}%" for c, n in sorted(by.items(), key=lambda x: -x[1])[:3])
+    return f"Who watched: {100 * sum(n for _c, s, n in rows if s == 'UNSUBSCRIBED') / total:.0f}% do not follow the channel; from {top}"
 
 def watch_tick(now=None):
     """v12 F314: once a UTC day, read the watch time by country of the oldest Shorts (LANGUAGE_WATCH_PER_DAY at most) that went through the translation step at least
@@ -220,9 +258,23 @@ def apply(vid, loc):
         return False if (rr.status_code in (400, 403) and "quota" not in rr.text.lower()) else None
     return True
 
+def hit_tick(now=None):
+    """23 Dec 2026: a Short that became a hit gets its languages though its own record is closed (it went out before the first hit, in English) - through the release step's own
+    door (release._translations: its money, its tries, its rows). One that has its row, or its tries, is not asked again. Returns how many were asked."""
+    if not S("LOCALIZE_AFTER_HIT_ON", bool) or not S("SHORT_LOCALIZE_ON", bool): return 0
+    got = hits()
+    if not got: return 0
+    from whatifs import publish as PUB, release as REL
+    now = now or now_utc(); rows = store().rows("Localizations"); n = 0
+    for key, y in got:
+        mine = [str(r.get("ok") or "").strip().upper() for r in rows if r.get("yt_id") == y]
+        if len(mine) >= REL.PAID_MAX or {"TRUE", "REFUSED", "HOLDOUT"} & set(mine): continue
+        rc = REL._translations(y, {"id": key}, PUB.yt_read(y), True, now); n += 1; log(f"hours: the hit {key} in other languages: {rc[0]} - {rc[1]}")
+    return n
+
 def tick():
-    """One long video per run: the newest uploaded one without localizations. Never raises."""
-    if not S("LOCALIZATIONS_ON", bool) or not _langs(): return None
+    """One long video per run: the newest uploaded one without localizations. Never raises. None before the first hit (`waits`)."""
+    if not S("LOCALIZATIONS_ON", bool) or not _langs() or waits(): return None
     try:
         st = store(); done = {r.get("yt_id") for r in st.rows("Localizations")}
         eps = [e for e in st.rows("Episodes") if e.get("yt_id") and e.get("yt_id") not in done and str(e.get("status", "")).upper() not in ("KILLED", "FAILED")]
