@@ -146,6 +146,7 @@ class Kit:
         return {n: {"schema": order if n in FA.MACHINE else cut if n == "join" else takes, "say": f"the tool {n}", "fn": self.fn(n)} for n in names}
 
 
+
 class NoWall:
     up, code = False, "no_wall"
     def run(self, command, secs=60): raise AssertionError("the shell ran without its wall")

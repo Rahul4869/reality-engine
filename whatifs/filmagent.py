@@ -17,6 +17,7 @@ LOOP = ("shell", "ledger", "save", "finish")
 MAX_OUT, MIN_OUT = 16000, 4000                                      # tokens of one answer, thinking included
 FOLD_TURNS, FOLD_WARM, COLD_S, FOLD_TOKENS = 6, 3, 270, 90000       # a page: its most turns; its fewest before a cold cache or a saved cut ends it; seconds to a cold cache; its most tokens
 LOOK, PIN = 1568, 512                                               # pixels of the long side: a sheet, the man's crop
+BUSY, NO_ANSWER = 6, 3                                              # tries at a busy service (about four minutes in all); tries at one that does not answer, each counted as paid
 CALL_S, TOOL_S, MACHINE_S, JOIN_S, SHELL_S, SHELL_CHARS = 600, 600, 2400, 900, 60, 4000
 EYES, EYE_OUT = 5, 6000                                             # the most looks of the fresh eye in one film, and the tokens of one
 CRASH_USD = 0.30                                                    # what a machine ask that broke without its bill is counted at, when nothing dearer was seen
@@ -281,7 +282,7 @@ class _Film:
         return min(CALL_S, max(5.0, (self.stops["minutes"] - self.minutes()) * 60))
 
     def ask(self, first=None, out=MAX_OUT, eye=False):
-        """One answer of Claude: to this page, or to `first`, a talk of one message beside it. A busy service is asked three times; a refused request once more on a fresh page; anything else ends the film with its code."""
+        """One answer of Claude: to this page, or to `first`, a talk of one message beside it. A busy service is asked again, six times at most; a refused request once more on a fresh page; anything else ends the film with its code."""
         tries = 0
         while True:
             body = self.body([{"role": "user", "content": first}] if first else self.messages(), out, eye); secs = self.room(body, not first); t = self.sent_at = self.clock(); self.calls += 1
@@ -299,7 +300,7 @@ class _Film:
             if st in (0, 408, 409, 425, 429) or st >= 500:
                 usd = self.worst if st == 0 and "Connect" not in kind else 0.0; self.usd_api += usd; self.big_call = max(self.big_call, usd)          # a call cut off on the way may still be billed: counted whole
                 tries += 1; self.say("claude", took, usd, "api_no_answer" if st == 0 else f"http_{st}")
-                if tries >= 3: raise _Stop("api_busy")
+                if tries >= (NO_ANSWER if st == 0 else BUSY): raise _Stop("api_busy")
                 self.sleep(min(60.0, after or 5.0 * 4 ** (tries - 1))); continue
             code = "no_retention" if "data retention" in words else "no_credit" if st == 402 or "credit balance" in words else {401: "key_refused", 403: "key_refused", 404: "no_model", 413: "too_large"}.get(st, "bad_request")
             self.say("claude", took, 0, code)
@@ -576,11 +577,11 @@ def run(job, tools, client=None, clock=time.monotonic, sleep=time.sleep, wall=No
     none = {"ok": False, "film": None, "saved": [], "usd_api": 0.0, "usd_machine": 0.0, "calls": 0, "minutes": 0.0, "tokens_a_call": 0, "join": "no_saved_list", "model": "", "ledger": []}
     if not on(): return dict(none, stop="off")
     if not os.path.isdir(str(getattr(job, "wd", ""))): return dict(none, stop="no_work_folder")
-    log = _Quiet()
+    log, f = _Quiet(), None
     try: os.makedirs(os.path.join(job.wd, "agent_private"), exist_ok=True); log.shut(os.path.join(job.wd, "agent_private", "printed.txt"))
     except (OSError, ValueError): return dict(none, stop="log_not_shut")
     try: f = _Film(job, tools, client or Api(), clock, sleep, wall or Wall(job.wd), log); return f.close(f.play())
-    except Exception: log.say("runner", "fault_at_the_end"); return dict(none, stop="runner_fault")
+    except Exception: log.say("runner", "fault_at_the_end"); return dict(none, **(f.sums() if f else {}), stop="runner_fault")
     finally:
         if log.late: log.say("runner", "log_kept_shut")
         else: log.open()
