@@ -215,6 +215,33 @@ def voice_points(ans):
     if not isinstance(v, dict): return -1
     return sum(str(v.get(k) or "").strip().lower() == good for k, good in (("person", "yes"), ("same_tone", "no"), ("natural", "yes"), ("clear", "yes"), ("fits", "yes"), ("grabs", "yes")))
 
+FRAMES = 4                   # 23 Dec 2026: what a thumb sees of a story Short: so many stills, evenly spaced, no sound, no title
+FRAME_TOK = (4 * 1120 + 200, 700)      # an ESTIMATE of that look: tokens in (a still at Gemini's full resolution 1,120, and the question) and out
+
+def frames_inr():
+    """What that look is planned at, in rupees."""
+    from whatifs import models as M
+    i, o = M._flash_cells(); return round((FRAME_TOK[0] * i + FRAME_TOK[1] * o) / 1e6 * S("USD_INR", float), 2)
+
+def frames(rec_field, path, words, ep):
+    """FRAMES stills of a finished story Short, no sound, no title: "what is this film about?" - one cheap look of its own, outside the film judge's (whose version stays). Code compares the answer with the title's topic
+    (`words`: the story's own topic words): "pass", "miss" or "unread". It holds nothing: returns the Short's record with the answer as a note ("frames")."""
+    if not S("STORY_FRAMES_ON", bool): return rec_field
+    import base64
+    res = {"status": "unread", "why": "the four stills could not be looked at", "answer": None}
+    try:
+        import cv2
+        from whatifs import models as M, opening as OP, storyshort as STY
+        cap = cv2.VideoCapture(str(path)); sec = cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 1); cap.release(); ims = [OP._frame(str(path), sec * (2 * k + 1) / (2 * FRAMES)) for k in range(FRAMES)] if sec > 0 else [None]
+        if all(im is not None for im in ims):
+            ans = M.ask_vision("You see four stills of ONE short video, in their order, and nothing else: no sound, no words about it.", 'What is this film about? Answer ONLY with this JSON: {"about": "<one sentence>"}',
+                               [("image/jpeg", base64.b64encode(cv2.imencode(".jpg", im)[1].tobytes()).decode()) for im in ims], episode=ep, roles=("gem_flash",)); about = " ".join(str((ans or {}).get("about") or "").split())[:300]
+            if about:
+                ok = STY.says(words, about); res = {"status": "pass" if ok else "miss", "why": "" if ok else "from four stills alone a stranger does not name what the title promises", "answer": {"about": about}}
+    except Exception as e: log(f"{ep}: the four stills were not looked at: {scrub(e)[:120]}", "WARN", ep)
+    log(f"{ep}: four stills, no sound, no title - {res['status']}" + (f" ({res['why']})" if res["why"] else "") + "; it holds nothing", "INFO" if res["status"] == "pass" else "WARN", ep)
+    return record(rec_field, "frames", res)
+
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars
     from real views later."""

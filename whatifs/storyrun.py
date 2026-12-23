@@ -24,7 +24,7 @@ SLOT_AHEAD_H = 1.0                      # his card stands at least this long bef
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free as far as this month's free machine dollars reach, bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture") if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still") if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
@@ -42,6 +42,7 @@ def lines(base, shots=None, seconds=None):
          CG._voice_line(FORM, sec),
          ln("story_looks", "one look at every picture and at every clip before it goes into the film", most_p + most_c, LOOK_INR, "ai_writing", "", None, None)]
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
+    if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
     n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
@@ -156,7 +157,7 @@ def judged(made, st, v, pl, rec, ep, wd):
     from whatifs import contract as CON, stranger as STRG
     g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent")])
     if not g["ok"]: return g                                    # it is held already: no look is paid for
-    sg = STRG.look(made["path"], st["title"], st["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
+    sg = STRG.look(made["path"], st["title"], st["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep)      # a note, no gate
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
     return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"]}
 
