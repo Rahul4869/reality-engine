@@ -273,3 +273,15 @@ def test_a_second_winner_of_the_month_adds_its_figure(monkeypatch, setting):
     for s in ("W1", "W2"): _short(s, 30)
     LAD.order_followup("W1", "yW1", 21000.0, None, 9, NOW - dt.timedelta(days=5)); LAD.order_followup("W2", "yW2", 25000.0, None, 9, NOW)
     assert "this month" not in sent[0] and "the 2nd winner of this month" in sent[1]                                                    # RED: nothing said it
+
+
+def test_two_films_nobody_was_shown_make_no_pair_for_the_cards_replay(setting):
+    """Row 20: the blind jury's card is measured on what the audience preferred. Between two films YouTube never tested it preferred nothing."""
+    from whatifs.org import craftbook as CARDS
+    from tests.test_v12_craftbook_f309 import _vid, T0
+    setting("JUDGE_FROM", "2026-01-01T00:00:00Z")                                              # its films are of October
+    for i in range(2): _vid(i, 0.02 + 0.03 * i, good=i == 1)
+    st = core.store(); row = {"kind": "long", "metric": "ctr"}; aired = lambda: [y for _, y, _, _ in CARDS._aired("title", row, st, T0)]
+    assert aired() == ["Y0", "Y1"]
+    for y in ("Y0", "Y1"): st.update("Monitor48", "yt_id", y, {"v48": 40})
+    assert aired() == []                                                                       # RED: a pair of two films of 40 views each

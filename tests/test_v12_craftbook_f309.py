@@ -253,7 +253,7 @@ def tap(monkeypatch):
 def _vid(i, ctr, pub=None, good=False, kind="long", ctr_kind=""):
     y = f"Y{i}"; st = store(); pub = pub or T0 + (i + 1) * DAY
     st.append("Episodes", [{"episode_id": f"E{i}", "title": f"{'A good' if good else 'A plain'} title number {i}", "yt_id": y}])
-    st.append("Monitor48", [{"yt_id": y, "video_key": f"V{i}", "kind": kind, "published": iso(pub)}])
+    st.append("Monitor48", [{"yt_id": y, "video_key": f"V{i}", "kind": kind, "published": iso(pub), "v48": 2500}])      # TINY NUMBERS: a film YouTube tested; two untested ones make no pair (tests/test_tiny_numbers_2.py)
     st.append("Analytics", [{"episode_id": f"E{i}", "yt_id": y, "ctr": ctr, "ctr_kind": ctr_kind}])
 
 
