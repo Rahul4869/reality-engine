@@ -61,3 +61,8 @@ def test_it_stands_there_once_and_an_unread_tab_never_stops_a_film(monkeypatch):
 
 def test_the_first_five_have_theirs():
     qs = [st["own_question"] for st in ST.first_list()]; assert all(qs) and len(set(qs)) == 5
+
+@pytest.mark.parametrize("cell", ['{"title": "cut off he', "[1, 2]", '"a word"', "7", json.dumps({"own_question": Q}), json.dumps({"own_question": Q, "title": None, "plant": "x", "beats": 3})])
+def test_one_broken_cell_ends_nothing_the_rule_stands_and_the_next_short_has_its_own(cell):
+    kept(Q); core.store().update("Stories", "short_id", "SH1", {"json": cell}); ST.keep(dict(ST.read(copy.deepcopy(RAW)), own_question=Q), "SH2")
+    assert LAD.own_text(row()) == RULE and LAD.own_text(row(id="SH2")) == Q and Q not in REL.texts(special())["instagram"]["caption"]

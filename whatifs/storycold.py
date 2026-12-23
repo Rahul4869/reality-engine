@@ -44,8 +44,8 @@ def never(): return {sid for what, sid, _n in films() if what == "never"}
 def _stories():
     out = []
     for r in ST.rows():
-        try: st = json.loads(r.get("json") or "{}")
-        except ValueError: st = {}
+        try: st = json.loads(r.get("json") or "{}"); ST.spoken(st), st["beats"][0]["shots"][0]["start"]
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError): st = {}      # one broken cell stops no other story
         out.append((str(r.get("short_id")), dict(st, well=r.get("well"))))
     return out
 

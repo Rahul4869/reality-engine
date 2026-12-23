@@ -126,3 +126,7 @@ def test_every_other_form_keeps_its_cold_start_whatever_the_stories_do(setting):
 def test_a_sheet_that_cannot_be_read_changes_nothing_and_the_tick_asks_after_the_reading(monkeypatch):
     films(300, 300, 300); st = core.store(); real = st.rows; assert COLD.plan()["left"] == 3; monkeypatch.setattr(st, "rows", lambda t: real(t) if t != "Lifetime" else (_ for _ in ()).throw(RuntimeError("away"))); assert COLD.plan() == COLD.NONE
     src = open("whatifs/manage.py", encoding="utf-8").read(); assert src.index("COLDS.tell()") > src.rindex("LIFE.tick()")
+
+@pytest.mark.parametrize("cell", ['{"title": "cut off he', "[1, 2]", '"a word"', "7", '{"beats": 3}', '{"beats": [{}]}'])
+def test_one_broken_cell_of_a_story_stops_no_other_story(cell):
+    films(300, 300, 300); core.store().update("Stories", "short_id", "SH1", {"json": cell}); p = COLD.plan(); assert p["left"] == 3 and p["opens"] in COLD.OPENS and p["say"].count('- "') == 2

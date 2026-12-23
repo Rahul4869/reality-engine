@@ -191,6 +191,7 @@ ROUTES = {
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
     "story_writer": ("sonnet", "creative"),          # the story road: a story is found, written and rewritten once by this model (whatifs/storyshort.py)
+    "story_retell": ("haiku", "chore"),          # 23 Dec 2026: a stranger tells a new story back from its picture column alone (storyshort.retell); the judge of the story compares
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)
     "drift_judge_g": ("board_g", "judge"), "drift_judge_c": ("board_c", "judge"),      # v12 DRIFT S4: the canary's blind judge of the OTHER family (the Board's one-family chains; the class of board_gemini)
