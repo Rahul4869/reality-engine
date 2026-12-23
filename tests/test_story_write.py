@@ -2,8 +2,7 @@
 (whatifs/storyshort.py). Fake mode, no keys."""
 import copy
 import hashlib
-import hashlib, json, os
-import os
+import json, os
 import pytest
 from whatifs import community as COM, core, costguard as CG, data as DATA, formats as FMT, models as M, storyshort as ST
 

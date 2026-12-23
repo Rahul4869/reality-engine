@@ -1,5 +1,5 @@
 """THE STORY ROAD, piece 2 (23 Dec 2026): the people, pictures and clips of a story. Stand-in makers and stand-in eyes only: no key, no network, no money."""
-import copy, hashlib, json, os, re, subprocess, sys
+import copy, json, os, re, subprocess
 import numpy as np, pytest
 from PIL import Image
 from whatifs import core, freemotion as FM, models as M, sellers as SL, samplekinds as SK, shorts2 as SH, storypics as SP, storyshort as ST

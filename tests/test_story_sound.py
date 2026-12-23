@@ -1,6 +1,5 @@
 """THE STORY ROAD, piece 4 (23 Dec 2026): the sound of a story - the heart on the picture's frames, its rising rate, two hearts that fall into one, true silence,
 a room heard before it is seen, and every sound on the frame of its cause (whatifs/storysound.py). By code, Rs 0, no keys."""
-import copy
 import numpy as np
 import pytest
 import soundfile as sf

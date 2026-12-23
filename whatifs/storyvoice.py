@@ -4,7 +4,7 @@
 from __future__ import annotations
 import json, os
 import numpy as np
-from whatifs.core import S, FAKE, log
+from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS
 
 # A story's tone -> the seller's audio tag. ElevenLabs' v4 page (best practices, read 23 Dec 2026) names [whispers] [laughs] [curious] [excited] [exhales] [mischievously] and says that descriptions of
