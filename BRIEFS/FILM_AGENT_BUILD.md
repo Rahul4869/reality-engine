@@ -85,3 +85,10 @@ A fresh judge set the ice film beside three Shorts it watched the same hour (Zac
 ## ADDED 23 Dec 10:00 IST: order 10, two lines for the handbook (seen in the ice film's frames by help desk 4)
 1. WORDS KEEP ONE HEIGHT from the first to the last second, clear of the clock and of the face. In the ice film they jump from the middle to just under the clock at 20.2 s and to the bottom at 23 s. The code that draws them holds the height, not the agent's eye: one number a film; if a face or the clock is in the way in any shot, another height for the WHOLE film.
 2. THE MAN CHANGES IN VIEW, NEVER AT A CUT. At 13.7 s his hair is dark and wet, in the next shot white with frost. A change of his state (frost, mud, blood drained, water height) is seen growing in one shot, or stands half-way in the shot between. For quicksand: how deep he is and how wet he is, shot by shot, as a column of the state table.
+
+## ADDED 23 Dec 10:20 IST: order 11, WHAT A FINISHED SHORT MAY COST
+1. TARGET: Rs 750 for a finished Short, everything in it (hand, eye, machines, script, voice, gates); the month carries at most Rs 925 at 12 Shorts. A target for the way it works, never a gate: no film is made worse for it, and no stop is moved by it.
+2. THE BILL IS WHAT THE HAND WRITES (your own table: USD 4.26 at 3,000 tokens a turn, 8.69 at 7,500). So the first cheaper hand is the SAME model writing less. The workflow's input for the hand (order 8, point 3) gets three choices: opus with effort high (as shipped), opus with effort medium, sonnet with effort high. The EYE stays opus in all three.
+3. In the handbook, one line on writing: orders and verdicts in short lines, no plan told twice, no picture described that is only kept.
+4. The run's report splits the hand's bill into four: written tokens, new pictures read, new text read, read again from the cache; and gives the five dearest turns with what they were for. That table decides the next cut.
+5. Nothing here delays the first run: point 2 needs only the input; the first run stays opus, effort high.
