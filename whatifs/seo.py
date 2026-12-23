@@ -3,7 +3,7 @@ import datetime as dt, hashlib, json, os, re
 import requests
 
 from whatifs import core
-from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, store
+from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, scrub, set_setting, store
 
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seo", "typed.json")
 CATEGORY = "24"                 # Entertainment: a story is not Science & Technology (cell YT_CATEGORY stays the science Shorts')
@@ -130,6 +130,34 @@ def weekly(now=None):
 def _mark(t): return hashlib.sha1(t.encode("utf-8")).hexdigest()[:16]
 
 def _norm(t): return str(t or "").replace("\r\n", "\n").strip()
+
+def channel_film(now=None):
+    """The channel page (23 Dec 2026): what a visitor who is no subscriber sees first is our strongest public film, once it passed its first test (lifetime.STEP_PASSED). Only that one field is changed, all else of the
+    branding goes back as it was read. A film that stands there is replaced only by one with more views, one put there by hand too; at most one look a day, and each film is written once in its life: whether YouTube takes
+    a Short there is read back, and if it did not, one line says so and it is not tried again. True = written and taken."""
+    if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
+    from whatifs import lifetime as LIFE, publish as PUB
+    from whatifs.manage import paused
+    if paused(): return False
+    try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
+    except ValueError: have = {}
+    day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
+    good = sorted(((n, y) for y, n in ours.items() if n >= LIFE.STEP_PASSED and n > ours.get(have.get("now"), 0) and y not in have.get("tried", [])), reverse=True)
+    if not good or have.get("day") == day: return False
+    keep = lambda **k: set_setting("CHANNEL_PAGE_FILMS", json.dumps(have.update(k) or have, separators=(",", ":"))); keep(day=day)
+    n, film = next(((n, y) for n, y in good if PUB.yt_status(y) == "public"), (0, ""))
+    if not film: return False
+    look = lambda: requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
+    it = look(); bs = it["brandingSettings"]; ch = bs.get("channel") or {}; was = str(ch.get("unsubscribedTrailer") or "")
+    if was == film: keep(now=film); return False
+    if was:
+        views = ours[was] if was in ours else PUB.yt_views(was)
+        if views is None or views >= n: return False
+    keep(tried=(have.get("tried", []) + [film])[-200:], was=(have.get("was", []) + [was] * bool(was))[-50:]); PUB._yt_count("main", "update")      # written down before it is sent: a job that dies here does not try it again
+    r = PUB._yt_seen(requests.put(PUB.YT + "channels?part=brandingSettings", headers=PUB.gheaders(), timeout=30, json={"id": it["id"], "brandingSettings": dict(bs, channel=dict(ch, unsubscribedTrailer=film))}))
+    if r.status_code >= 400 or str((look()["brandingSettings"].get("channel") or {}).get("unsubscribedTrailer") or "") != film:
+        log(f"the channel page: YouTube did not take {film} ({n:g} views) as the film for new visitors ({r.status_code}): what stood there stays, it is not tried again", "WARN"); return False
+    keep(now=film); log(f"the channel page: new visitors now see {film} first ({n:g} views)" + (f"; before it: {was}" if was else "")); return True
 
 def channel_words():
     """Item 8, OFF unless cell CHANNEL_WORDS_ON: the channel's description and keywords, everything else of its branding written back as read. Only an
