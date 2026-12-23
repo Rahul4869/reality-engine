@@ -780,10 +780,26 @@ def free_openings(fmt, last=(), past=None):
 def variant_kinds(fmt, hook, last=()):
     """The desk's writing ruling, 22 Dec (section 4, point 3): THREE SCRIPTS, THREE OPENINGS - the kinds a Short's scripts are asked for, in turn: the
     drawn one, then the form's others, the one unused longest first. A kind that rests may be among them: the blind jury picks the best opening, not
-    the rota. [] for a form without "vary"."""
+    the rota. [] for a form without "vary". H2: what viewers did narrows and orders the list (`_by_evidence`)."""
     if not (SHORTS.get(fmt) or {}).get("vary"): return []
     seen = [p["opening"] for p in past_turns(last)]
-    return [hook] + sorted((h for h in short_hooks(fmt) if h != hook), key=lambda h: -_unused(h, seen))
+    return _by_evidence([hook] + sorted((h for h in short_hooks(fmt) if h != hook), key=lambda h: -_unused(h, seen)))
+
+def _by_evidence(kinds):
+    """H2 (the open rows, row 21, 23 Dec 2026): `kinds` (the drawn one first) without those the learning core retired, worst first, as long as two are left; the drawn one stays first, the
+    others come best evidence first (tab Technique_Evidence, from BRAIN_MIN_VIDEOS films on; equal = the order they came in). Nothing learned, a tab that cannot be read, or the cell
+    OPENINGS_BY_EVIDENCE at FALSE = `kinds` as they came. Never raises."""
+    if not S("OPENINGS_BY_EVIDENCE", bool) or not S("BRAIN_ON", bool): return kinds
+    try:
+        rows = {str(r.get("level")): r for r in store().rows("Technique_Evidence") if r.get("format") == "short" and r.get("family") == "hook"}
+        def p(k): r = rows.get(k) or {}; return float(r.get("p_beats_baseline") or 0) if r.get("status") not in (None, "", "untested") and int(float(r.get("n_videos") or 0)) >= S("BRAIN_MIN_VIDEOS", int) else 0.5
+        left = list(kinds)
+        for k in sorted((k for k in kinds if (rows.get(k) or {}).get("status") == "retired"), key=p):
+            if len(left) > 2: left.remove(k)
+        return [k for k in left if k == kinds[0]] + sorted((k for k in left if k != kinds[0]), key=lambda k: -p(k))
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"what viewers did with each opening was not read ({scrub(e)[:100]}) - the scripts are asked for in today's order", "WARN"); return kinds
 
 def variant_line(kind, hook):
     """The words that give ONE script the opening `kind` in place of its brief's HOOK ARCHETYPE `hook` (the brief itself stays one for all, so it is
