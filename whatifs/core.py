@@ -187,6 +187,7 @@ TABS = {
  # v12 V2c-b (the ladder, whatifs/ladder.py): one row per Short = one step of a topic toward its long video; an override is a row too
  # v12 V2c-b2 (the release sheet, whatifs/release.py): one row per Short and platform - the id the platform gave, the hash of the file it was sent, what was
  # sent, what the platform answered and a receipt for every row of the sheet (kept, fixed, drift, sent only, waiting, refused, skipped)
+ "Search_Terms":    ["ts", "since", "term", "views", "engaged"],      # seo.weekly: the typed words of YouTube's search that led to our films, written anew each week
  "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note"],
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
                      "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
@@ -1621,6 +1622,9 @@ DEFAULTS = {
  "SHORT_THUMB_ON": ("TRUE", "v12 V2c-b2 (a lever of Publishing, D9): TRUE = a Short gets its own cover - the promise frame, drawn by code from the first picture already paid - as its YouTube thumbnail (set only after YouTube has processed the video) and as its Instagram cover [FALSE = the platforms pick a frame]"),
  "SHORT_THUMB_WAIT_S": ("180", "v12 V2c-b2: how long the upload job waits for YouTube to finish processing a Short before it sets the thumbnail (seconds; a thumbnail set earlier may be accepted and never shown). Past it the row waits and the next tick sets it"),
  "SHORT_HASHTAGS": ("#whatif #science", "v12 V2c-b2: the hashtags under a Short (YouTube and Facebook get the first 3, Instagram the first 5). Hashtags show no measurable link to views; they are kept few and never replace the hook"),
+ "CHANNEL_WORDS_OLD": ("", "auto - seo.channel_words: a mark of the channel description of his own that he was told is left as it is"),
+ "SEO_WEEK_AT": ("", "auto - seo.weekly: when tab Search_Terms was last written (once in 7 days)"),
+ "CHANNEL_WORDS_ON": ("FALSE", "TRUE = the channel's description and search keywords are written by the pipeline (channels.update; its other settings stay as they are), looked at once a week; the text is in whatifs/seo.py [FALSE = nothing of the channel's own words is read or changed]"),
  "RELEASE_TRIES_MAX": ("3", "v12 V2c-b2: how many times the upload of a Short to one platform is tried (across ticks) before it is recorded as failed and Publishing gets a problem memo"),
  "RELEASE_SETTLE_H": ("24", "v12 V2c-b2: a row of a Short's release sheet that still waits (the thumbnail until YouTube has processed the video) after this many hours counts as not set, and check release_sheet fails"),
  "OPENING_SHORT_ON": ("TRUE", "v12 V2c-b2b (the opening, D6): TRUE = a long video about a promoted Short opens on that Short's kept footage (its clips in its order, laid by code under the first sentences) and checks opening_footage and opening_shown judge it [FALSE = every long video opens on new pictures of its own, as a video made under an override does; both checks say NA]"),
@@ -1937,7 +1941,7 @@ DEFAULTS = {
  "YT_QUOTA_ON": ("TRUE", "v12 DRIFT S7 steps 21-22: the YouTube quota ledger counts each costly call by bucket and keeps a reserve of the shared bucket for the day's upload; a quotaExceeded is alarmed and never hammered; FALSE = nothing is counted or held"),
  "YT_QUOTA_BUCKETS": ('{"main": 10000, "search": 0, "upload": 0}', "v12 DRIFT S7: the daily limit of each YouTube quota bucket; 0 = counted, never gated by our own count (search's own limit is not read for this project yet - CONFIRM b, open for the pilot)"),
  "YT_QUOTA_COSTS": ('{"update": 50, "thumbnail": 50, "captions": 400, "playlist": 50, "comment": 50, "delete": 50, "search": 1, "upload": 1}', "v12 DRIFT S7: the units each costly YouTube call is counted at, by kind (YouTube's Quota Calculator); reads of 1 unit are not counted one by one - the reserve carries them"),
- "YT_QUOTA_RESERVE": ("1500", "v12 DRIFT S7: units of the shared main bucket kept for the day's publish chain (about 700) and reads (about 300) plus margin - ESTIMATE; a research search is skipped below it, never an upload"),
+ "YT_QUOTA_RESERVE": ("1900", "v12 DRIFT S7: units of the shared main bucket kept for the day's publish chain (about 700, and 400 for a Short's caption file) and reads (about 300) plus margin - ESTIMATE; a research search is skipped below it, never an upload"),
  "YT_QUOTA_LEDGER": ("{}", "auto - v12 DRIFT S7: the day's YouTube quota count (YouTube's day = UTC minus 8 hours): units per bucket and the buckets YouTube said quotaExceeded for"),
  "YT_SEARCH_MAIN_UNITS": ("100", "v12 DRIFT S7: units of the shared main bucket one search is ALSO charged until YouTube's own search bucket is confirmed for this project; then 0"),
  "DRIFT_KNOWN": ("{}", "auto - v12 DRIFT S6: the request settings a model refused (what|model id, told to him once) and the capabilities each listed Claude model states"),

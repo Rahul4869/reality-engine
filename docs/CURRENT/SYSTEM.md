@@ -413,6 +413,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Doctor_Notes | 7 | id, ts, episode_id, type, beat, note ... |  |
 | Board_Log | 12 | ts, session_id, memo_ref, label, canary, judge ... |  |
 | Council_Log | 16 | ts, session_id, kind, item_ref, label, form ... |  |
+| Search_Terms | 5 | ts, since, term, views, engaged |  |
 | Release_Sheet | 13 | ts, id, platform, kind, native_id, state ... |  |
 | Ladder | 29 | id, topic, premise, title, format, hook ... |  |
 | Stories | 12 | ts, kind, id, short_id, title, well ... |  |
@@ -567,6 +568,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/scout.py | The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. |
 | whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
 | whatifs/sellers.py | STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. |
+| whatifs/seo.py | The words next to a story Short (X_SEO, 23 Dec 2026), every Short's caption file, the weekly typed search words and, off by default, the channel's own words. |
 | whatifs/settle.py | Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
@@ -1116,6 +1118,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
+| Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
 | Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
 | Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
 | Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |

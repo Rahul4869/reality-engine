@@ -871,7 +871,7 @@ def test_research_reads_stop_before_the_days_upload_is_at_risk(monkeypatch):
     core.set_setting("YT_QUOTA_BUCKETS", core.DEFAULTS["YT_QUOTA_BUCKETS"][0]); led()
     n = 0
     while DR.yt_allowed("search") and n < 200: DR.yt_spend("search", None, "search"); n += 1
-    assert n == 85 and DR.yt_count("main") == 8500 and DR.yt_count("search") == 85 and DR.yt_allowed("upload") is True     # the 86th is refused by the reserve
+    assert n == 81 and DR.yt_count("main") == 8100 and DR.yt_count("search") == 81 and DR.yt_allowed("upload") is True     # the 82nd is refused by the reserve (1900 since the caption file of every Short)
     from whatifs import craft as CF, research as RS
     calls = []
     monkeypatch.setattr(CF, "FAKE", False); monkeypatch.setattr(CF, "_yt", lambda *a, **k: calls.append(a) or {"items": []})

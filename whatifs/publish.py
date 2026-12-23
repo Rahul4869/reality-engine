@@ -40,12 +40,12 @@ def _resume_point(loc, size):
         rng = r.headers.get("Range"); return ("at", int(rng.split("-")[1]) + 1 if rng else 0)
     return None
 
-def yt_body(title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, privacy=None):
+def yt_body(title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, privacy=None, category=None):
     """v12 V2c-b2: the whole request body of a YouTube upload, built WITHOUT a network call - the upload sends exactly this, in real and in offline
     mode, so a test (and the release sheet) can read every field. privacy: default = private when scheduled, else public (never left out: YouTube
     would decide)."""
     title, description, tags = clean_meta(title, description, tags)
-    body = {"snippet": {"title": title, "description": description, "tags": tags, "categoryId": S("YT_CATEGORY"),
+    body = {"snippet": {"title": title, "description": description, "tags": tags, "categoryId": category or S("YT_CATEGORY"),
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": privacy or ("private" if publish_at else "public"), "selfDeclaredMadeForKids": made_for_kids,
                        "embeddable": True, "license": "youtube", "containsSyntheticMedia": bool(ai_label)}}
@@ -300,7 +300,7 @@ def _label_unconfirmed(vid):
         from whatifs.core import note_degraded; note_degraded(f"AI label set on {vid}, not confirmed by the read")
     except Exception as e: log(f"upload {vid}: the AI-label note was not kept ({e})", "WARN")
 
-def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True):
+def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
     hd_gate: v12 B-OWNER (PART 9) - with HD_GATE_ON, an upload that would go public at once (no publish_at, a wanted privacy of public) goes up PRIVATE
@@ -313,7 +313,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
-    body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy)
+    body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
     if FAKE:
         if _fault("youtube", "fail"): raise RuntimeError("YouTube start 503: offline fault")
         why = _yt_refusal(body.get("snippet"))                                                              # JOB 24 part C: refused as YouTube refuses it, before any record
@@ -639,17 +639,17 @@ def yt_captions(vid, srt_path):
     if r.status_code >= 400: log(f"captions failed {r.status_code}: {r.text[:300]}", "WARN"); return False
     return True
 
-def yt_playlist(vid, name):
+def yt_playlist(vid, name, description=""):
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
-        if ok: _fake_put("youtube", vid, playlist=str(name))
+        if ok: _fake_put("youtube", vid, playlist=str(name), **({"playlist_about": str(description)} if description else {}))
         return ok
     try:
         r = requests.get(YT + "playlists?part=snippet&mine=true&maxResults=50", headers=gheaders(), timeout=30).json()
         pl = next((p["id"] for p in r.get("items", []) if p["snippet"]["title"] == name), None)
         if not pl:
             _yt_count("main", "playlist")
-            pl = _yt_seen(requests.post(YT + "playlists?part=snippet,status", headers=gheaders(), json={"snippet": {"title": name}, "status": {"privacyStatus": "public"}}, timeout=30).json())["id"]
+            pl = _yt_seen(requests.post(YT + "playlists?part=snippet,status", headers=gheaders(), json={"snippet": {"title": name, **({"description": description} if description else {})}, "status": {"privacyStatus": "public"}}, timeout=30).json())["id"]
         _yt_count("main", "playlist")
         rr = _yt_seen(requests.post(YT + "playlistItems?part=snippet", headers=gheaders(), json={"snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}}, timeout=30))
         if not 200 <= rr.status_code < 300: log(f"playlist insert failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False      # v12 V4b step 5: True only on a 2xx of the insert
