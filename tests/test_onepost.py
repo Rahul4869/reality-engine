@@ -154,6 +154,17 @@ def test_a_reel_whose_record_could_not_be_written_is_found_at_the_next_tick(meta
     meta.tick(30); _up(meta, p)
 
 @BOTH
+def test_a_reel_recorded_as_failed_is_asked_about_before_his_one_more_try_sends_it(meta, monkeypatch, setting, p):
+    """The Sheet fails right after the LAST allowed try went out: the record says FAILED, the Reel is out, he keeps it."""
+    from whatifs.org import repairs as RP
+    setting("RELEASE_TRIES_MAX", "1"); monkeypatch.setattr(RP, "on", lambda: True); real, bad = REL._save, []
+    def save(sid, platform, now, **kw):
+        if platform == p and kw.get("native_id") and not bad: bad.append(1); raise RuntimeError("Sheets 503")
+        return real(sid, platform, now, **kw)
+    monkeypatch.setattr(REL, "_save", save); meta.first(); assert _rec(p)["state"] == REL.FAILED and len(meta.out[p]) == 1
+    assert "is sent once more" in REL.again("SHOP1", meta.clock(30)); meta.tick(60); _up(meta, p)
+
+@BOTH
 def test_what_cannot_be_put_on_record_is_not_published(meta, monkeypatch, p):
     real = REL._save
     def save(sid, platform, now, **kw):
