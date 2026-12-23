@@ -13,6 +13,13 @@ QUAD = [[60, 960], [940, 960], [585, 470], [415, 470]]      # a road, near to fa
 ASK = {"kind": "measure", "words": "1 MILE"}
 
 
+@pytest.fixture(autouse=True)
+def lettering(monkeypatch):
+    """The unit tests' machines do not fetch the captions' lettering (checks.yml: the rehearsal's part alone does): where it is missing, Pillow's own stands in."""
+    if os.path.isfile(AB.ANTON): return
+    from PIL import ImageFont
+    real = ImageFont.truetype; monkeypatch.setattr(ImageFont, "truetype", lambda font=None, size=10, *a, **k: ImageFont.load_default(size) if str(font) == AB.ANTON else real(font, size, *a, **k))
+
 def _sc(k=None, line="It is just about one mile from your door to the wall of wind.", ins=ASK, **more):
     """The hand-written form-D script with a distance in its scene k (the middle one unless named)."""
     sc = copy.deepcopy(SC); k = len(sc["beats"]) // 2 if k is None else k; b = sc["beats"][k]; b.pop("surprise", None)
@@ -131,7 +138,7 @@ def _painted(tmp_path, sec=2.4):
 
 def test_paint_clear_of_captions(tmp_path):
     a, b, band, pl, (y0, y1) = _painted(tmp_path); W, H = REEL._vsize(); fa, fb = _frames(a), _frames(b)
-    assert 0.55 < band[0] < band[1] < 0.75 and (y0 >= band[1] + INS.CLEAR - 1e-6 or y1 <= band[0] - INS.CLEAR + 1e-6) and y1 <= AB.BADGE_LOW + 1e-6
+    assert 0.55 < band[0] < band[1] < 0.75 and (y0 >= band[1] + INS.CLEAR - 0.004 or y1 <= band[0] - INS.CLEAR + 1e-6) and y1 <= AB.BADGE_LOW + 1e-6      # 0.004: the hair inserts._lay itself allows
     k0, k1 = int((band[0] - INS.CLEAR) * 640), int(np.ceil((band[1] + INS.CLEAR) * 640)); diff = np.abs(fa - fb).max(3) > 60; late = diff[len(diff) * 2 // 3:]
     assert late.any(axis=(0, 2))[int(y0 * 640):int(y1 * 640)].mean() > 0.6 and not late[:, k0 + 2:k1 - 2].any()      # the words are there, and nothing painted stands in the captions' band
     tl = {"units": [{"start": 0.1, "end": 2.2, "text": "Your own street is gone", "words": [{"w": w, "s": 0.1 + i * 0.4, "e": 0.5 + i * 0.4} for i, w in enumerate("Your own street is gone".split())]}]}

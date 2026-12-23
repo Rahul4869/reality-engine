@@ -80,7 +80,7 @@ def test_a_long_video_opens_on_its_shorts_footage_and_one_under_an_override_on_i
     assert sum(1 for c, _n in seen["clips"] if c not in {f"clip{i:03d}.mp4" for i in m}) >= 3                                             # the three scenes play too
     assert EP.produce(_slot(34), episode_id=B).get("skipped") == "ladder"                                                                 # one Short, one long video
     # ---- another Sheet without any Short: the owner overrides - that video has no Short and no footage
-    _new_sheet(tmp_path, "sheet_b.json"); assert _seed_cards() == 7; assert EP.produce(_slot(10), episode_id=B).get("skipped") == "ladder"      # FX-G2: its daily pass seeds the cards
+    _new_sheet(tmp_path, "sheet_b.json"); setting("LONG_FIRST_FREE", "FALSE"); assert _seed_cards() == 7; assert EP.produce(_slot(10), episode_id=B).get("skipped") == "ladder"      # FX-G2: its daily pass seeds the cards
     o = LAD.override("owner", "make it anyway"); paid.clear(); seen["clips"].clear(); seen["events"].clear()
     r2 = EP.produce(_slot(10), episode_id=B); bcount = dict(paid); assert r2.get("ok"), r2
     led2 = _ledger(B); assert not [k for k, v in led2.items() if v[0] == "FAIL"], led2
