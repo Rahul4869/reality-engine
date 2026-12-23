@@ -284,9 +284,9 @@ def prove(set_id=""):
     and the clean one clean = the pass row of this version. It stops before a look that could take all tries of this version past PROOF_MOST_INR. A version that failed, or was tried PROOF_TRIES times, is not asked again.
     WHAT IT PROVES: that these looks see pictures that do not belong to the words and a film that has no end. It proves nothing about the other rows (written on its row), and nothing about hits."""
     from whatifs import filmjudge as FJ, governor as G, notify as NT, publicdoor as PD, release as REL
-    v = version(); spent, dearest, n, stopped = 0.0, 0.0, 0, False; had, over, tried = _tried(v)
+    v = version(); spent, dearest, n, stopped, used = 0.0, 0.0, 0, False, []; had, over, tried = _tried(v)
     def row(status, why):
-        PD._put(EP, FEATURE, status, {"version": v, "why": why[:300], "rupees": round(spent, 2), "looks": n, "money_stop": stopped, "set": str(set_id), "proven_rows": list(PROVEN_ON), "not_proven_rows": [k for k in ROWS if k not in PROVEN_ON]}); set_setting("SET_PROOF_BEGUN", "")
+        PD._put(EP, FEATURE, status, {"version": v, "why": why[:300], "rupees": round(spent, 2), "looks": n, "films": used, "money_stop": stopped, "set": str(set_id), "proven_rows": list(PROVEN_ON), "not_proven_rows": [k for k in ROWS if k not in PROVEN_ON]}); set_setting("SET_PROOF_BEGUN", "")
         log(f"set judge: the proof of the looks: {status} - {why}", "INFO" if status == "pass" else "WARN")
         if status == "fail" or (status == "void" and _tried(v)[1]):      # not passed, and not asked again: one line a version
             try: NT.send("judge_void", f"The long films of the sets wait: the check that looks at them {'did not pass its own test' if status == 'fail' else 'could not be tried out'} ({SAYS}). None is made or paid for meanwhile, the Shorts go on. Nothing to do.", dedupe_key=f"{PD.VOID_KEY}|{KIND}|{v}")
@@ -300,7 +300,7 @@ def prove(set_id=""):
     try:
         for r in _base(set_id):
             if sec >= BASE_S or len(files) >= BASE_FILMS: break
-            try: files.append(REL.master(r)[0]); sec += FJ._duration(files[-1])
+            try: files.append(REL.master(r)[0]); sec += FJ._duration(files[-1]); used.append(r["id"])
             except Exception as e: log(f"set judge: a Short's master was not read for the proof ({scrub(e)[:100]}): the next one is taken", "WARN")
         if sec < BASE_S: return row("void", f"fewer than {BASE_S:.0f} s of finished Shorts could be read ({sec:.0f} s): nothing was asked")
         usual, most = proof_inr(sec); print(f"the proof of the looks: about Rs {usual:.0f} (6 looks), it stops at Rs {most:.0f}")

@@ -1589,7 +1589,7 @@ DEFAULTS = {
  "SET_NEW_MIN": ("0.35", "The sets: the share of a set's long film that none of its Shorts shows, at least"),
  "SET_PARTS_MIN": ("5", "The sets: the fewest parts (chapters) of a set's long film"),
  "SET_SHORTS_MIN": ("5", "The sets: so many finished Shorts of a set, at least, before its long film is made; a set plans 6"),
- "SET_PICTURES_MOST": ("60", "The sets: the most new pictures of a long film, those that no Short shows"),
+ "SET_PICTURES_MOST": ("85", "The sets: the most pictures that are drawn for a long film, new ones and those that a Short shows too; what SET_COST_MAX_INR carries holds it as well"),
  "SET_CLIPS_MOST": ("22", "The sets: the most real clips of a long film; everything else is a picture in which the camera moves"),
  "SET_COST_MAX_INR": ("976", "The sets: the most rupees one long film may cost, everything in it; a plan that costs more is written again, a film that would pass it stops before the next purchase"),
  "SET_FILM_USD": ("3.6", "The sets: the most dollars one long film may take of the month's free machine credit, as FELT_FILM_USD is for a Short; what it does not reach is bought. The month's own stop stands above it"),

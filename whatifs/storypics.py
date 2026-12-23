@@ -271,6 +271,24 @@ def kept(footage, wd):
     finally:
         if os.path.exists(z): os.remove(z)
 
+def moments(footage, wd, beats):
+    """{beat: the clip of its first shot} of a Short that is made, upright, out of its private archive in Drive; a beat that is not there is left out."""
+    import json, zipfile
+    from whatifs import publish as PUB
+    if not footage: return {}
+    os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "moments.zip"); out = {}
+    try:
+        PUB.drive_download(footage, z)
+        with zipfile.ZipFile(z) as f:
+            bs = ((json.loads(f.read("short.json")).get("script") or {}).get("story") or {}).get("beats") or []
+            for b in beats:
+                n = f"c{sum(len(x['shots']) for x in bs[:b - 1])}.mp4"
+                if b <= len(bs) and n in f.namelist(): f.extract(n, wd); out[b] = os.path.join(wd, n)
+    except Exception as e: log(f"a Short's kept clips were not read ({scrub(e)[:120]})", "WARN")
+    finally:
+        if os.path.exists(z): os.remove(z)
+    return out
+
 def _pick_sheet(files, fig, ep):
     from PIL import Image
     from whatifs.models import ask_vision

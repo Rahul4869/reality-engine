@@ -1,5 +1,5 @@
 """THE LONG FILM OF A SET (23 Dec 2026): made whole by the story road's own parts and offline stand-ins, over several jobs on empty disks; its money stop, what holds it, and every other long road shut as before. Nothing is paid."""
-import copy, datetime as dt, json, os, shutil, subprocess, sys
+import copy, datetime as dt, json, os, shutil, subprocess, sys, zipfile
 import pytest
 from PIL import Image
 from whatifs import builds as BLD, cli, core, filmjudge as FJ, freemotion as FM, governor as G, manage as MG, notify as NT, publicdoor as DOOR, publish as PUB, setfilm as SF, setjudge as SJ, setplan as SPL, shorts2 as SH, spinoff as SPO, storypics as PICS, storyrun as STR, storyshort as ST
@@ -53,6 +53,23 @@ def test_the_people_are_those_of_its_shorts(made, monkeypatch, tmp_path):
     class No(PICS.StandIn):
         def sheets(self, figs): raise AssertionError("drawn again")
     assert SF.people(p, "SF1", str(tmp_path), [No("SF1", str(tmp_path))])["MIRA"] == str(sheet) and asked == ["foot0", "foot1"]
+
+
+def test_nobody_is_drawn_when_the_month_was_filled_between_two_jobs(made, monkeypatch):
+    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert "the next job goes on" in SF.run(NOW)["waits"]; monkeypatch.setattr(SH, "time_left_min", lambda: None); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (False, "the month is full")); bought = []
+    buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append(kind) or buy(self, kind, key, *a, **k)); assert SF.run(NOW + dt.timedelta(hours=3))["waits"] == "money: the month is full" and bought == []
+
+def test_two_moments_out_of_the_shorts_archives_stand_side_by_side(made, monkeypatch, tmp_path):
+    """Their upright clips fill the wide frame, half each, no bar at its sides; a moment that cannot be had is drawn wide instead."""
+    p = SPL.current(); xs = ST.shots(p["film"]["script"]); own = {"same": 0, "back": False, "clip": False}; xs[7].update(own, **{"from": "1.3", "beside": "2.4"}); xs[10].update(own, **{"from": "1.3", "beside": "3.2"}); SPL.keep({k: v for k, v in p.items() if k != "over"}); lad = []
+    for i, hue in ((0, "red"), (1, "lime")):
+        st = p["shorts"][i]["story"]; n = sum(len(b["shots"]) for b in st["beats"][:2 if i == 0 else 3]); z = os.path.join(PUB._fake_drive(), f"foot{i}.zip"); clip = tmp_path / f"c{n}.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={hue}:size=720x1280:rate=24:duration=3", str(clip)], check=True)
+        with zipfile.ZipFile(z, "w") as f: f.write(clip, f"c{n}.mp4"); f.writestr("short.json", json.dumps({"script": {"story": st}}))
+        lad.append({"id": f"SH{i}", "footage": f"foot{i}.zip"})
+    core.store().append("Ladder", lad); bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); r = SF.run(NOW); assert r["ok"], r
+    t = json.loads(r["line_map"])["shots"][7]; mid = (t[0] + t[1]) / 2; px = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{mid:.2f}", "-i", r["path"], "-frames:v", "1", "-vf", "scale=16:9", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout; at = lambda x, y: tuple(px[3 * (16 * y + x):3 * (16 * y + x) + 3])
+    assert all(at(x, y)[0] > 150 > at(x, y)[1] for x in (0, 5) for y in (0, 8)) and all(at(x, y)[1] > 150 > at(x, y)[0] for x in (10, 15) for y in (0, 8)); drew = {k for kind, k in bought if kind == "pic_google_wide"}; assert len(drew) == 10      # nine of before and shot 11, whose second moment no archive holds
+    assert SPL.sets()[0]["over"] == r["id"]
 
 
 # ------------------------------------------------------------------ the makers are asked for wide pictures, the Shorts' never
@@ -121,7 +138,7 @@ def test_the_command_runs_one_job(made, monkeypatch, capsys):
 def test_a_passed_film_goes_up_with_its_chapters_and_a_failed_one_stays(made, monkeypatch):
     r = SF.run(NOW); up = []; monkeypatch.setattr(PUB, "yt_captions", lambda v, p: up.append((v, os.path.basename(p)))); monkeypatch.setattr(PUB, "yt_thumbnail", lambda v, p: up.append((v, os.path.basename(p)))); assert SF.unsent() == [] and SF.send(dict(r))["status"] == DOOR.NO_VERDICT      # no verdict, no upload
     DOOR.record(r["id"], "pass", {}, r["sha"], "j"); assert SF.due(NOW) == "send"; got = SF.run(NOW); assert got["sent"] == ["POSTED"] and SF.unsent() == [] and up == [("fake" + r["id"], "thumb_up.jpg"), ("fake" + r["id"], "words.srt")]
-    said = SF.describe(SPL.sets()[0], json.loads(r["line_map"])); assert "0:00 The kitchen listens" in said and "https://youtube.com/shorts/yt0" in said and said.startswith("Who lights the lantern?")
+    said = SF.describe(SPL.sets()[0], json.loads(r["line_map"])); assert "0:00 The kitchen listens" in said and "https://www.youtube.com/shorts/yt0" in said and said.startswith("Who lights the lantern?")
 
 def test_an_upload_that_broke_is_never_sent_twice_and_a_full_quota_waits(made, monkeypatch):
     from whatifs import drift as DR
