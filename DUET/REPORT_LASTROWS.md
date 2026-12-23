@@ -30,6 +30,7 @@ ROW 12 OF TINY_NUMBERS, C: playbook.py:246 `judge_shorts`. A bet on trial that i
 Free rehearsal: green (exit 0) at 680cdb7d; green (exit 0) again at 8aaddb4e, its last code.
 Tests, M: 76 files that touch these orders are green here, each on its own. The other 545 are queued behind the suite of desk/onlywords-23dec. Until they have run this branch has NO whole-suite result.
 Found by the older tests in my own work, and mended: release.settle broke as soon as a Short waited for YouTube (a name used twice, order 8); the name `run` made the hourly job look like one that makes films (order 1); zizmor.yml was missing in the package list.
+Row 20's drawn moment (list 1) needed the house font, which GitHub's Checks fetch only after the tests: it falls back like the rest now (inserts.py `_letters`), on desk/onlywords-23dec too.
 Three test files (test_lr6_two, test_lr8_old, test_onepost) asked for more than the proofs' serial runner gives (test_v12_floor.py): rewritten, nothing weaker.
 Pins moved by design: 28 workflow files (test_safety, test_pr10_machine_time), logscan.yml holds no merge token (test_v11_audit), test_short_fixes, test_job_imports, test_finish_7dec_b, test_m0_workflow (14 days).
 Red before me too: one test of test_onepr_g.py, one of test_job3_short_formats.py, test_v12_hdgate.py `test_his_window_card`.

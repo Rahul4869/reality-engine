@@ -131,7 +131,7 @@ def _painted(tmp_path, sec=2.4):
 
 def test_paint_clear_of_captions(tmp_path):
     a, b, band, pl, (y0, y1) = _painted(tmp_path); W, H = REEL._vsize(); fa, fb = _frames(a), _frames(b)
-    assert 0.55 < band[0] < band[1] < 0.75 and (y0 >= band[1] + INS.CLEAR - 1e-6 or y1 <= band[0] - INS.CLEAR + 1e-6) and y1 <= AB.BADGE_LOW + 1e-6
+    assert 0.55 < band[0] < band[1] < 0.75 and (y0 >= band[1] + INS.CLEAR - 0.5 / H or y1 <= band[0] - INS.CLEAR + 0.5 / H) and y1 <= AB.BADGE_LOW + 1e-6      # to half a pixel, with either font
     k0, k1 = int((band[0] - INS.CLEAR) * 640), int(np.ceil((band[1] + INS.CLEAR) * 640)); diff = np.abs(fa - fb).max(3) > 60; late = diff[len(diff) * 2 // 3:]
     assert late.any(axis=(0, 2))[int(y0 * 640):int(y1 * 640)].mean() > 0.6 and not late[:, k0 + 2:k1 - 2].any()      # the words are there, and nothing painted stands in the captions' band
     tl = {"units": [{"start": 0.1, "end": 2.2, "text": "Your own street is gone", "words": [{"w": w, "s": 0.1 + i * 0.4, "e": 0.5 + i * 0.4} for i, w in enumerate("Your own street is gone".split())]}]}
@@ -174,3 +174,8 @@ def test_a_paint_that_stands_still_falls_back_to_the_plain_view(tmp_path):
 def test_pins_stand(setting, tmp_path):
     a = SP.version(), FJ.version(); setting("SHORT_INSERT_ON", "TRUE"); assert (SP.version(), FJ.version()) == a
     pl, _u = _plan(_sc()[0], "SHPINS", tmp_path, setting); assert not [s for s in pl["shots"] if s.get("insert") and s.get("src") not in ("same", "picture")]      # the look over all pictures reads no 'same' view: it never sees the paint
+
+
+def test_without_the_house_font_the_words_are_drawn_in_the_stand_in_as_everywhere(monkeypatch, tmp_path):
+    """GitHub's Checks run the tests before the font is fetched, and a job's fetch can fail: the words then stand in media.font's stand-in, the picture is not lost."""
+    monkeypatch.chdir(tmp_path); ink = INS._letters("1 MILE"); assert ink.max() == 255 and ink.shape[1] > 2 * ink.shape[0] > 0

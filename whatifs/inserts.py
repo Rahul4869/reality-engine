@@ -152,9 +152,10 @@ def _lay(H_, size, wh, band, aspect):
     return best[1] if best else None
 
 def _letters(text):
-    """The words as one mask, cut to their ink (the captions' own font)."""
-    from PIL import Image, ImageDraw, ImageFont
-    f = ImageFont.truetype(os.path.join("fonts", "Anton-Regular.ttf"), 400); x0, y0, x1, y1 = f.getbbox(text); im = Image.new("L", (x1 - x0, y1 - y0)); ImageDraw.Draw(im).text((-x0, -y0), text, font=f, fill=255); return np.asarray(im)
+    """The words as one mask, cut to their ink (the captions' own font; where it is not on the machine media.font's stand-in, noted as everywhere)."""
+    from PIL import Image, ImageDraw
+    from whatifs import media
+    f = media.font(400); x0, y0, x1, y1 = f.getbbox(text); im = Image.new("L", (x1 - x0, y1 - y0)); ImageDraw.Draw(im).text((-x0, -y0), text, font=f, fill=255); return np.asarray(im)
 
 def clip(img, out, s, quad, band, paint=True, punch=PUNCHES[0]):
     """The scene's picture, closer, with the distance painted on its ground: the line runs away from the camera, then the words land. `band` = where the captions stand (shares of the
