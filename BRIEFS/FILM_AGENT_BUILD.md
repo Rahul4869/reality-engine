@@ -75,3 +75,9 @@ A fresh judge set the ice film beside three Shorts it watched the same hour (Zac
 3. THE CHEAPER HAND. A month's money holds 12 films only with the hand at half the price. Make sure the run can be started twice on the SAME script, once with each value of FILM_AGENT_MODEL, and that everything after the script is made anew: an input of the workflow for the hand, the dear one as shipped. The look at the joined draft (EYE) stays with the dear one in both: a cell of its own.
 4. The report of a run shows, side by side for two runs: calls, tokens a call, USD of the hand, USD of the eye, USD of the machines, minutes, clips asked and kept.
 5. Not now: no third hand, no new tools.
+
+## ADDED 23 Dec 09:50 IST: order 9, WHAT PART M LEFT FOR YOU (desk/feltm-23dec fd1b61f9; you have the rest at FILMRUN 9)
+1. TAKE TWO THINGS, by file and not by a whole merge: whatifs/freemotion.py (the mend `_interrupt`: on Windows a hanging client is ended; the online job is unchanged) and its four loosened tests (FELTM 11). Compare first: nothing of yours in those files may be lost.
+2. THE EDIT'S PRICE. An edit that reads two pictures takes 68 s, not 44 (measured). With 8 edits of 3 tries each, the counted start passes its share and the third try is lost. As shipped: ONE picture an edit (44 s, and the man stays); two only when the agent says why, counted at 68.5 s. Say in the report that kinds.json holds these figures.
+3. THE TAKES on the private volume are emptied by nothing. Not now; one line under "open" in the report, so that it is not lost.
+4. The month's room: the meter stood at USD 19.42 at 09:39 IST, our stop is 25. The machines' pass and ONE film of 4.00 fit; a second film does not fit before 1 January. So the quicksand run is the only one of December on these machines: start it only when orders 1 to 7 are in.
