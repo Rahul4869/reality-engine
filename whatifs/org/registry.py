@@ -83,7 +83,7 @@ ENTRY = {
     "D4":  (("whatifs/episode.py", "write"), ("whatifs/preview.py", "draft")),      # v12 B6a: pre-production writing is a D4 run too
     "D5":  (("whatifs/episode.py", "package"), ("whatifs/manage.py", "rescue")),      # v12 B10 (issue 13): the packaging rescue of the daily learning job
     "D6":  (("whatifs/episode.py", "plan"), ("whatifs/episode.py", "assets"), ("whatifs/episode.py", "render"), ("whatifs/episode.py", "drawn"), ("whatifs/episode.py", "look_fix"), ("whatifs/org/repairs.py", "repair")),      # v12 DRAWN: the explaining moments (only with DRAWN_ON: not an EPISODE_RUN)
-    "D7":  (("whatifs/episode.py", "voice"), ("whatifs/shorts2.py", "short_voice")),      # v12 V2c: a Short is voiced by the same voice job
+    "D7":  (("whatifs/episode.py", "voice"), ("whatifs/shorts2.py", "short_voice"), ("whatifs/filmvoice.py", "short_voice")),      # v12 V2c: a Short is voiced by the same voice job; FILM_AGENT: so is a film of the agent
     "D8":  (("whatifs/episode.py", "script_gate"), ("whatifs/episode.py", "final_gate"), ("whatifs/shorts2.py", "short_gate"), ("whatifs/shorts2.py", "short_file_gate"), ("whatifs/release.py", "release_gate")),      # v12 V2c-b2: the gate after a Short's uploads
     "D9":  (("whatifs/episode.py", "publish"), ("whatifs/release.py", "short_publish")),      # v12 V2c-b2: a Short goes out through Publishing's own run
     "D10": (("whatifs/cli.py", "daily"), ("whatifs/ladder.py", "promote")),      # v12 V2c-b: the promote rule runs when a long video is about to start

@@ -179,3 +179,9 @@ def test_the_form_asks_no_voice_by_itself_and_no_key_of_one_lies_about_unasked()
     up = [s for s in b["steps"] if "upload-artifact" in str(s.get("uses"))]; assert len(up) == 1 and up[0]["with"]["path"] == "film_work/voice.sealed" and up[0]["if"] == "steps.ask.outputs.voice == 'true'" and up[0]["with"]["if-no-files-found"] == "error"
     down = [s for s in a["steps"] if "download-artifact" in str(s.get("uses"))]; assert len(down) == 1 and down[0]["if"] == "needs.film_before.outputs.voice == 'true'" and down[0]["with"]["name"] == up[0]["with"]["name"] and not down[0].get("continue-on-error")
     ff = next(s for s in b["steps"] if "actions/ffmpeg" in str(s.get("uses"))); assert ff["if"] == "inputs.voice == 'yes'" and b["steps"].index(ff) < next(i for i, s in enumerate(b["steps"]) if s.get("id") == "ask")
+
+
+def test_the_take_is_a_step_of_its_department_that_the_register_knows():
+    """An unregistered runner call holds every ordinary Short at its gate (seen 23 Dec 2026)."""
+    from whatifs.org import registry
+    assert registry.entry_issues() == [] and ("whatifs/filmvoice.py", "short_voice") in registry.ENTRY["D7"]
