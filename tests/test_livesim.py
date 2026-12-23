@@ -29,19 +29,6 @@ def life():
 def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
 
 
-KNOWN = ("learn.yml run: cut by its 60-minute clock", "2026-12-26")      # THE ONE KNOWN RED JOB, and only on the day of his Resume, once: premise.regenerate_bank writes its rows one by one (24 min) behind a
-#          Claude batch (16 min); it ends the next day. Its mend is on desk/onlywords-23dec (group 2b, wanted 26 Dec 2026): that join takes this line and red_jobs' exception out.
-
-
-def red_jobs(life): return [b for b in kinds(life, "job") if not ((b["what"], b["day"]) == KNOWN and b["n"] == 1)]
-
-
-def test_the_known_red_job_excuses_itself_alone():
-    def life(**k): return {"breaks": {1: dict({"kind": "job", "own": False, "what": KNOWN[0], "day": KNOWN[1], "n": 1}, **k)}}
-    assert red_jobs(life()) == []
-    for other in ({"day": "2026-12-27"}, {"n": 2}, {"what": "learn.yml run ended red"}, {"what": "special.yml special ended red"}, {"what": "pipeline.yml tick: cut by its 15-minute clock"}): assert len(red_jobs(life(**other))) == 1, other
-
-
 def test_the_life_runs_to_its_last_day_and_makes_shorts(life):
     assert len(life["lines"]) == 10 and sum(x["made"] for x in life["lines"]) >= 2 and sum(x["public"] for x in life["lines"]) >= 1
     assert len([x for x in life["table"].splitlines() if re.match(r"\| !?20\d\d-", x)]) == 10 and len(life["table"].splitlines()) <= 80
@@ -52,7 +39,7 @@ def test_what_must_hold_every_day_holds_in_the_short_life(life):
     assert not kinds(life, "double"), kinds(life, "double")          # never two uploads of one film
     assert not kinds(life, "judge"), kinds(life, "judge")            # never public without the judge's yes
     assert not kinds(life, "money"), kinds(life, "money")            # never over the month's cap
-    assert not red_jobs(life), red_jobs(life)                        # no job red but the one the life itself killed, and KNOWN
+    assert not kinds(life, "job"), kinds(life, "job")                # no job red but the one the life itself killed
     assert not kinds(life, "observer"), kinds(life, "observer")      # every day's figures were read
 
 
