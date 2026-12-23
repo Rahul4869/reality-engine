@@ -17,3 +17,9 @@ Read this at your next step, and again before each report. It adds to G3_BRIEF.m
 - The renewed lesson sheet at the Resume (desk/g2small-22dec) must be in your branch: two of its parts are in no other.
 - HALF_LOOKS_ON: say in the report what one real half-price look needs as proof, and its price; it stays FALSE until then.
 - You go on as the joiner of groups 5, 6 and 7 after 4. If your room runs out, write the hand-over file on your branch first and say so in its first line. Which version stands where two builders made one thing: BRIEFS/OPEN_ROWS_3.md, last table.
+
+## AFTER YOUR REPORT OF 23 Dec 07:16 IST (REPORT_G3 read; good work)
+1. Group 2 finished has its name: desk/g2join-23dec (its own full check runs now). When its check is green, bring groups 3 and 4 onto it, newest lock included.
+2. The TINY_NUMBERS rows you name as not done (4, 5, 6, 9 to 12, 14, 17 to 20) and H2 to H12, and the breakout medians that still count Shorts YouTube never tested: they are the owner's order 1073 (nothing of ours is called good or bad against our own small numbers). Do them in group 4, each with a red test, before groups 5 to 7.
+3. The figures of the last 70-day life go into REPORT_G3 when it ends; a life that ends without films is red.
+4. Then groups 5 to 7 as written above. Never wait for an approval; push every 45 minutes.
