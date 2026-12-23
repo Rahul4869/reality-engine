@@ -28,9 +28,10 @@ def _files(sha):
     if t.get("truncated"): raise RuntimeError("GitHub did not list every file")
     return {e["path"]: (e["mode"], e["sha"]) for e in t["tree"] if e["type"] == "blob"}
 
-def _tell(n, words):
+def _tell(n, words, back=False):
+    """One line; a card that asks him only when the repair could not be taken back (`back` = it was)."""
     from whatifs import notify as NT
-    NT.send("repair_waiting", words, tier="week", default="nothing for you to do", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
+    NT.send("repair_back" if back else "repair_waiting", words, tier="week", default="nothing for you to do" if back else "the fault stays as it is", expires_h=24 * 3, dedupe_key=f"repair_waiting|back|{n}")
 
 def _find(now):
     """(number, title, commit, the commit before it, main's head) of the newest repair of the last day whose tests are red while the commit before it was green, or None."""
@@ -68,7 +69,7 @@ def look(now=None):
             if ok: words = f"The repair #{n} broke the pipeline's own tests, so it was taken back by change #{pr}: every file is as it was before it."
             elif "pending" in why: return "waits"
             else: words = f"The repair #{n} broke the pipeline's own tests, and the change #{pr} that takes it back could not go in ({BLD._plain(why)}): give both numbers to a coding assistant."
-            set_setting("REPAIR_TAKEN_BACK", f"{n}|{pr}|done"); _tell(n, words); return "done"
+            set_setting("REPAIR_TAKEN_BACK", f"{n}|{pr}|done"); _tell(n, words, back=ok); return "done"
         f = _find(now or now_utc())
         if not f or f[0] == n: return ""
         pr = _make(*f); set_setting("REPAIR_TAKEN_BACK", f"{f[0]}|{pr}|{'waits' if pr else 'done'}")

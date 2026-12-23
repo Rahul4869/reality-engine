@@ -27,14 +27,15 @@ def bank(last):
     return None
 
 def daily(now=None):
-    """Writes USD_INR once a day. DOLLAR_READ keeps "day|bank's last good rate|what was written|read or missed", so a figure he typed himself is known: it stays while it is the higher one."""
+    """Writes USD_INR once a day. DOLLAR_READ keeps "day|bank's last good rate|what was written|read or missed", so a figure he typed himself is known: it stays, every day, while it is the higher one
+    (the third part is the pipeline's OWN figure, never his)."""
     if not S("DOLLAR_DAILY_ON", bool): return None
     day = (now or now_utc()).strftime("%Y-%m-%d"); p = (str(S("DOLLAR_READ") or "").split("|") + [""] * 4)[:4]
     if p[0] == day and p[3] == "read": return None
     try: last = float(p[1]) or DAY_RATE
     except ValueError: last = DAY_RATE
     v = bank(last); cost = (v or last) * DAY_COST / DAY_RATE * (1.0 if v else MISS); cost = max(round(cost, 1), S("DOLLAR_LEAST_INR", float))
-    have = S("USD_INR", float)
+    have = S("USD_INR", float); ours = cost
     if f"{have:g}" not in (p[2], f"{DAY_COST:g}"): cost = max(cost, have)
     if cost != have: set_setting("USD_INR", f"{cost:g}"); log(f"a dollar is counted at Rs {cost:g} (was {have:g})" + ("" if v else ": no bank answered, so 3% is added until one does"))
-    set_setting("DOLLAR_READ", f"{day}|{v or last:.4f}|{cost:g}|{'read' if v else 'missed'}"); return cost
+    set_setting("DOLLAR_READ", f"{day}|{v or last:.4f}|{ours:g}|{'read' if v else 'missed'}"); return cost

@@ -135,5 +135,5 @@ def test_a_store_that_cannot_be_read_leaves_23(push, monkeypatch):
 
 def test_no_money_cell_moves(push):
     D = core.DEFAULTS
-    assert (D["PUSH_WEEK_SHORTS"][0], D["PUSH_MONTH_SHORTS"][0], D["SHORTS_PER_MONTH"][0]) == ('{"2027-01": 6}', '{"2026-12": 18}', "12")
+    assert (D["PUSH_WEEK_SHORTS"][0], D["PUSH_MONTH_SHORTS"][0], D["SHORTS_PER_MONTH"][0]) == ('{"2027-01": 3}', '{"2026-12": 18, "2027-01": 12}', "12")      # MOVED BY item 1115 (they were 6 a week and no January count)
     assert (D["BUDGET_FLOOR_INR"][0], D["BUDGET_CEILING_INR"][0], D["MONTH_RESERVE_INR"][0]) == ("6370", "6370", "300")

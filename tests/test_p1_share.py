@@ -168,6 +168,7 @@ JAN_DAYS = [1 + (i * 30) // 22 for i in range(23)]
 
 def test_a_walked_january_at_the_real_writing_bill_still_makes_all_23(month):
     """The open rows, row 6 (23 Dec 2026): the writing counted at its real bill (Rs 124 at three scripts, not 45) takes clips, never a Short and never the room."""
+    month.setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0])                         # the real bill: the shared fixture keeps the older price (test_tools_partb_money._shipped)
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
     assert len(ks) == 23 and not why and min(ks) == 3 and ks == sorted(ks) and G.production_room_inr() >= 0, (ks, why)
 

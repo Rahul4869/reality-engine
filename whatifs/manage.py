@@ -547,7 +547,7 @@ def tick():
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
                 from whatifs import machine_time as MT, publicdoor as DOOR
-                ok_s, why_s = DOOR.may_start("short")
+                ok_s, why_s = DOOR.tick_start("short")
                 if not ok_s: raise _NotStarted(why_s)      # T12 of job 26: no Short is dispatched (G2: the true reason - the judge, the topic gate, Google's balance or YouTube)
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
