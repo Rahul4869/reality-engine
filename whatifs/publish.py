@@ -411,6 +411,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 _yt_count("upload", "upload")
                 r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
+            if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             session["loc"] = r.headers["Location"]
         loc = session["loc"]
@@ -432,7 +433,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
-    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost,))
+    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost, DR.QuotaHeld))
     except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
         from whatifs.core import JOB
         _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
@@ -668,10 +669,12 @@ def _thumb_fit(path):
     except Exception as e: log(f"thumbnail size not checked: {e}", "WARN"); return path
 
 def yt_thumbnail(vid, path):
+    """True = YouTube took the cover; False = it refused this one; None = this channel may not set covers yet (24 Dec 2026: a young channel before its phone check)."""
     path = _thumb_fit(path)                                                       # JOB 24 part C: never over YouTube's 2 MB, real or offline
     if FAKE:
         if os.path.isfile(str(path)) and os.path.getsize(path) > YT_THUMB_LIMIT:      # JOB 24 part C: the stand-in refuses as YouTube does (mediaBodyTooBig)
             log(f"thumbnail failed 400: the file is {os.path.getsize(path)} bytes, over 2 MB (offline stand-in)", "WARN"); return False
+        if _fault("youtube", "young"): return None
         ok = "thumbnail" not in (_fault("youtube", "refuse") or ())
         if ok: _fake_put("youtube", vid, thumbnail=os.path.basename(str(path)))
         return ok
@@ -679,7 +682,7 @@ def yt_thumbnail(vid, path):
     _yt_count("main", "thumbnail")
     r = requests.post(UP + f"thumbnails/set?videoId={vid}", headers=h, data=open(path, "rb").read(), timeout=120)
     _yt_seen(r)
-    if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return False
+    if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return None if r.status_code == 403 and "quota" not in r.text.lower() else False
     return True
 
 def yt_captions(vid, srt_path):
