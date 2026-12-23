@@ -225,8 +225,14 @@ def test_any_other_short_is_still_set_beside_the_tops(monkeypatch, tmp_path):
     (st, ev), seen = _judged(monkeypatch, tmp_path, slate="s1", tops=False); assert st == "void"
 
 @pytest.mark.parametrize("m, answers, stills, want", [({"words_per_s": 2.1, "frame0_light": 60.0, "first_change_s": 3.4}, (YES,), "pass", "pass"), ({"length_s": 80.0}, (YES,), "pass", "fail"), ({"fade": True}, (YES,), "pass", "fail"),
-    (None, (dict(YES, same_figure=False),), "pass", "fail"), (None, (dict(YES, captions_ok=False),), "pass", "fail"), (None, (YES,), "fail", "fail"), (None, (None,), "pass", "void")])
+    (None, (dict(YES, same_figure=False),), "pass", "pass"), (None, (dict(YES, captions_ok=False),), "pass", "fail"), (None, (YES,), "fail", "fail"), (None, (None,), "pass", "void")])
 def test_a_story_is_failed_only_for_what_is_broken(monkeypatch, tmp_path, m, answers, stills, want): assert _judged(monkeypatch, tmp_path, m, answers, stills=stills)[0][0] == want
+
+def test_a_story_has_no_one_figure_and_two_looks_that_differ_on_it_buy_no_third(monkeypatch, tmp_path):
+    """A story has several people, or a hero nobody can see: "is ONE main figure the same in every shot" is no question for it. Its people are held against their own sheets, picture by picture (storypics.look). Every other Short of form D is asked it as before."""
+    one = [YES, dict(YES, same_figure=False)]
+    (st, ev), seen = _judged(monkeypatch, tmp_path, answers=one); assert st == "pass" and len(seen) == FJ.LIVE_LOOKS
+    (st, ev), seen = _judged(monkeypatch, tmp_path, answers=(dict(YES, same_figure=False),), slate="s1"); assert st == "fail" and "figure" in ev["why"]
 
 
 # ------------------------------------------------------------------ its own two checks of the finished file
