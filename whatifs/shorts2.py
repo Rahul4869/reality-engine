@@ -308,15 +308,15 @@ def _order_premise(q):
 
 def _new_subject(prem, spent):
     """C5 (the desk's ruling, 22 Dec 2026): the subject of a winning Short's follow-up is one the judges scored BEFORE the hit - the bench's best premise
-    no Short has used, the winner's family first inside the bench's first five, through the topic gate. Never the winner's own premise, a viewer's
+    no Short has used, inside the bench's first five the winner's family first and in it the subject nearest the hit's own (most telling words shared: 23 Dec 2026), through the topic gate. Never the winner's own premise, a viewer's
     question, a topic he sent, a sequel code wrote or a row without a judged score. The bench row, or None = today's road (the writer finds the new subject himself)."""
     if not S("FOLLOWUP_BENCH_ON", bool): return None
-    from whatifs import premise as PRM, topicgate as TPG
-    low = lambda x: str(x or "").strip().lower()
+    from whatifs import premise as PRM, topicgate as TPG, topicroad as ROAD
+    low = lambda x: str(x or "").strip().lower(); its = ROAD._key(prem)
     rows = [b for b in PRM.bench_rows(mark_stale=False) if low(b.get("premise")) not in spent | {low(prem), ""} and str(b.get("src") or "") not in ("comment", "owner")
             and str(b.get("source") or "") != "breakout" and str(b.get("combined") if b.get("combined") is not None else "").strip()]
     fam = next((str(b.get("family") or "") for b in store().rows("Premise_Bench") if low(b.get("premise")) == low(prem)), "")
-    return next(iter(TPG.sieve(sorted(rows[:5], key=lambda b: not fam or b.get("family") != fam) + rows[5:], "short")), None)
+    return next(iter(TPG.sieve(sorted(rows[:5], key=lambda b: (not fam or b.get("family") != fam, -len(its & ROAD._key(b.get("premise"))))) + rows[5:], "short")), None)
 
 def given_up(q):
     """C5: was this order held more than SHORT_HOLD_RETRIES times? Its subject is another one each time, so the order itself keeps the count
