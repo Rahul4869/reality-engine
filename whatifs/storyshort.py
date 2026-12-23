@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "75e13c924e1b88c8e85943effd3267bc881f300549c2cf6f43b6a627e8040beb",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "c847cc664764611c5dcc46be789e5dfc4119644c279d4c56b729c08c1d0391e2",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -30,8 +30,8 @@ HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door"
 CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
-LEN_S = (45.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
-HOLD_S = (45.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS)
+LEN_S = (42.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
+HOLD_S = (40.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS)
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
@@ -43,6 +43,7 @@ FIGURES, SPEAKERS, CHANGES = 4, 3, 4
 PLACES, SITUATIONS = (4, 8), 5  # MANY SITUATIONS, ONE POWER (the book's section 3): so many different places, and at least so many times we are somewhere else than before
 TOPIC_WORDS = (2, 4)            # the everyday words that name the film's topic, the same in its title, first line, first words on the screen and first line of the description
 OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in with the story; so many words may stand on the screen with one
+FIRST_S = 2.0                  # nothing cuts away before this second; a shorter first shot is a note
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 FACT_KEYS = ("title", "moment", "well", "power", "rule", "sign", "why_twice")
 BROKEN = ("json", "unsafe", "again", "no_plant", "length", "one_room")      # what holds a story after its one rewrite; every other fault is written on its row
@@ -328,6 +329,7 @@ def faults(st, past=()):
     if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
     elif sec > LEN_S[1]: add("long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
+    if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s; 2.0 to 2.7 is right: nothing cuts away before second 2")
     for k, b in enumerate(beats, 1):
         s, w = beat_s(b) - mute_s(b), beat_words(b)
         if not BEAT_S[0] <= beat_s(b) <= BEAT_S[1]: add("beat_s", f"beat {k} lasts {beat_s(b):g} s; 4 to 7 is right")
@@ -418,14 +420,16 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "bed, heart (notes on the heart's own beats) or out",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>}]},
    "question": "what the viewer asks after this beat", "because": "BECAUSE of what in the beat before", "carry": {"kind": "one of @@CARRIES@@", "what": "what is seen or heard at the end of the beat before AND in this one"}}]}
+THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrator tells it to "you", present tense, one short line a picture; a figure speaks only the word that nobody else can say, two short lines in a film at most. There is no cut in time, no name spoken, no joke out of another film,
+no last line that another film has. Every beat is there BECAUSE of the one before it: BUT NOW (trouble), SO YOU (what he does about it), and just that opens the next BUT NOW; when one can be taken out and the next still makes sense, write it anew. The last line answers the first: the same words turned, or what they left open.
 OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people and the plant, lets the first shot's act and end follow from it, and gives away nothing of the end.
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one.
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
-CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"); two very short shots of 0.4 to 1 second may do it. Later too a joke's cause is seen on the screen before its effect, never only said.
+CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move: nothing cuts away before second 2. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
-COUNT BEFORE YOU HAND IT IN: 45 seconds at least and at most 59 seconds in all (a longer film may be blocked); about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
-one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts at most 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
+COUNT BEFORE YOU HAND IT IN: 42 to 59 seconds in all, never more (a longer film may be blocked); 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.0 to 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():
     f = FORM
@@ -558,7 +562,7 @@ def ask_words(order=None, now=None):
 JUDGE = """You are seventeen, impatient, your thumb on the screen, and you have seen every AI video there is. You read the script of ONE vertical Short of about a minute, beat by beat. You are fair: what grips you, you say nothing about.
 Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb moves there, one short sentence"}], "same_question": [<beats whose question was answered or asked before>], "nowhere": [{"beat": <number>, "what": "who or what turns up there without a reason in the beat before"}],
 "no_one_question": "empty when ONE question runs from the first seconds through every situation to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule"}],
-"same_reaction": [<beats that show a reaction we have already seen>], "tells": [{"beat": <number>, "line": "the words that only tell what the picture shows"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "plant": "empty when the thing planted in the first picture is seen there and understood only at the end; else what is wrong with it",
+"same_reaction": [<beats that show a reaction we have already seen>], "list": [<beats that can be taken out while the next one still makes sense>], "last_line": "empty when the last spoken line answers the first one (the same words turned, or what they left open); else what it speaks of instead", "tells": [{"beat": <number>, "line": "the words that only tell what the picture shows"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "plant": "empty when the thing planted in the first picture is seen there and understood only at the end; else what is wrong with it",
 "told_before": "the title of the earlier story this is, or empty", "cheap": "what in it is cheap, or makes fun of somebody, or empty", "unsafe": "what a sixteen-year-old should not see or copy, or empty", "best": <the number of the best beat>,
 "opening": <the number of the ONE under OPENINGS that would stop your thumb at once and gives nothing of the end away; 0 when none are listed>, "opening_why": "why that one, one short sentence", "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
@@ -622,10 +626,11 @@ def judge(st, ep, told=()):
         if ok(x): out.append(("same_question", f"beat {int(x)} asks nothing new"))
     for x in (r.get("same_reaction") if isinstance(r.get("same_reaction"), list) else [])[:3]:
         if ok(x): out.append(("same_reaction", f"beat {int(x)} shows a reaction we have already seen: give it another one, or cut it"))
+    for x in [x for x in (r.get("list") if isinstance(r.get("list"), list) else []) if ok(x) and int(x) < n][:3]: out.append(("list", f"beat {int(x)} can be taken out and the next one still makes sense: let the way out of it make the next trouble, or cut it"))
     for key, field, say in (("misread", "what", "not understood from the pictures alone: {} (that is whether it is understood, never whether it will win)"), ("nowhere", "what", "{} comes out of nowhere"), ("made_up", "what", "made up on the spot, it does not follow from the power's rule: {}"), ("tells", "line", "the line only tells what the picture shows: '{}'"), ("old_joke", "what", "the oldest joke there is, give it a turn of its own: {}")):
         for x in (r.get(key) if isinstance(r.get(key), list) else [])[:3]:
             if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get(field)): out.append((key, f"beat {int(x['beat'])}: " + say.format(_t(x[field], 160))))
-    for k, w in (("no_one_question", "no one question runs through it: "), ("plant", "the plant: "), ("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
+    for k, w in (("no_one_question", "no one question runs through it: "), ("plant", "the plant: "), ("last_line", "the last line does not answer the first: "), ("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
         v = _t(r.get(k), 160)
         if v and v.lower() not in ("none", "no", "empty", "n/a", "-"): out.append((k, w + v))
     if out and _t(r.get("one_change")): out.append(("one_change", "the one change that would help most: " + _t(r["one_change"], 220)))
@@ -690,11 +695,18 @@ def first(now=None):
 
 def _name(st, ep): return st.get("id") or re.sub(r"[^a-z0-9]+", "-", st["title"].lower()).strip("-")[:50] or str(ep)
 
+def _note(st, notes): return "; ".join([st["opened"], st["followed"], *notes])[:900]
+
+def reopened(st, ep, notes=()):
+    """The story as it opens now, on its row. Never raises."""
+    try: store().update(TAB, "short_id", ep, {"note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))})
+    except Exception as e: log(f"Short {ep}: its story's row still has the opening before ({scrub(e)[:120]})", "WARN", ep)
+
 def keep(st, ep, notes=(), now=None):
     """The story's row on tab Stories: what the next writer reads of it."""
     p = st["plant"]; last = next((l["say"] for l in reversed(spoken(st))), "")
     store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "story", "id": _name(st, ep), "short_id": ep, "title": st["title"], "well": st["well"], "moment": st["moment"], "power": st["power"], "plant": p["what"], "end": last,
-                          "note": "; ".join([st["opened"], st["followed"], *notes])[:900], "json": json.dumps(st, separators=(",", ":"))}])
+                          "note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))}])
 
 def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then the first list, then one the writer finds. Its row is kept. Raises Held.
