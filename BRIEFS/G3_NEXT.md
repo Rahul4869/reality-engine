@@ -12,7 +12,7 @@ Read this at your next step, and again before each report. It adds to G3_BRIEF.m
 3. FROM desk/teacher-22dec only T1, commits 4ac0ff1a and 67c94fcb; the rest comes in group 6.
 4. AFTER REPORT_G3 AND REPORT_G4, WHEN THE DESK SAYS GROUP 2 IS FINISHED (the branch name will stand here): take the finished group 2 in ONCE, by cherry-pick as before. It then holds the cuts with the felt lock, the pause gate for every clocked job, the WhatsApp price and currency, and the calendar mends. Clashes are expected in manage.py, publicdoor.py and shorts2.py: both sides' rules stay; a test of either side is never weakened. No pull request before that.
 
-## ADDED 23 Dec 06:10 IST
+## ADDED 23 Dec 06:03 IST
 - BRING THE CELL CREDIT_AHEAD_ON = TRUE (whatifs/governor.py, as on desk/mends-22dec) WITH GROUP 3, not on 30 December: the free Claude credit ends on 10 January and main counts it as cash today. Only this one switch with its tests, nothing else of mends.
 - The renewed lesson sheet at the Resume (desk/g2small-22dec) must be in your branch: two of its parts are in no other.
 - HALF_LOOKS_ON: say in the report what one real half-price look needs as proof, and its price; it stays FALSE until then.

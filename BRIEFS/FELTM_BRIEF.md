@@ -11,7 +11,7 @@ The shortest road to ONE film made with no hand comes first; what that film does
 - Writing goes on the free Claude credit where its door allows it in a pause; say what each part of one run costs in cash and what is free.
 - Two more tries are planned (27 and 30 December): every run keeps all its takes and the choice's reasons as an artifact of the run, so that the next try starts from what failed.
 
-## WHAT THE FIRST EXAM CHANGED (added 23 Dec 06:05 IST; it overrides the ruling where they differ)
+## WHAT THE FIRST EXAM CHANGED (added 23 Dec 05:43 IST; it overrides the ruling where they differ)
 PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAILED the exam as a picker: it threw out 2 of 16 good takes and caught 2 of 5 faults, and no simple measure picks the best take better than luck.
 - takepick.code REJECTS only dead files (cannot be read, frozen, black, a joined-in other scene). "wrong_way", "wrong_man" and "wrong_gear" are written on the row and reject nothing.
 - THE LOOK CHOOSES: one call a shot, all its takes on one sheet, closed questions, a ranking, no score. Its exam on the labelled takes is running; the question's text and the model come as BRIEFS/EYE_EXAM.md. K builds the call behind choose(..., look=) now, with a stand-in: the shot's wish in plain words comes from the kind and the writer's line; "none is usable" = one more round of takes in the same money, then the paid maker, then the shot is dropped, never a faulty take. While look_proven() is false a film may be made for the desk's eye only, never published.
@@ -19,14 +19,21 @@ PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAI
 - LENGTH: 8 clips of 97 frames cut by the ruling's margins give only 17 to 22 s. Ask 125 frames a clip (as cloud_motion.py does for 5 s), 169 for a chained kind, and count the used seconds against the voice before any machine is asked; a film too short for its words is not begun. The film's stop of USD 3.60 stays: fewer picture seeds pay for the longer clips.
 - M: the clip machine's image needs OpenCV and whatifs/data/faces (10.9 MB, licences in PART P's report) if code() runs inside it.
 
-## THE EYE (added 23 Dec 07:05 IST): BRIEFS/EYE_EXAM.md holds the question word for word
+## THE EYE (added 23 Dec 06:09 IST): BRIEFS/EYE_EXAM.md holds the question word for word
 - RANKING: Claude Sonnet 5.6 (core.py's cell for it, never a name in the code), one call a sheet of at most 6 takes; more takes = more sheets and a final. Measured blind: a good take first on 72% of the clip shots (luck 57%), a hard fault on 4%, the first picture good on 26 of 35 (luck 45%). It sits ON the bar, so it ranks and does not hold or publish anything.
 - Its fault marks never throw a take out (it marks 60 of 145 good ones). Traps go into THE SHOT's words: what must not be there, what code mends later.
 - REFUSING ("make it again") is a SECOND question on the winner alone; its exam is running. Build choose() with a second hook refuse(path, kind, wish) -> (bool, why), offline stand-in now; at most one more round of takes a shot in the same money; after that the paid maker; then the shot is dropped.
 - SHOT MORE THAN LUCK: the clip score is hardly above luck, the picture score is. So put the tries where the eye is good: more first pictures a shot, fewer clips from each.
 - PRICE: about USD 0.39 a film (0.20 as a batch); it goes on the free Claude credit while that lasts, and stands in the cost plan as cash from 11 January.
 
-## PART K JOINS THE MACHINE (added 23 Dec 06:10 IST; it overrides point 6 of PART K where they differ)
+## THE REFUSER'S EXAM (added 23 Dec 00:58 IST): it FAILED as a gate; how it is used all the same
+EYE_EXAM.md, second part: it refuses 71% of the faulty takes but 26% of the good ones too (bar 15%).
+- refuse() looks at the WINNER of each shot only. Only the answer "foreign_thing" orders one more round of takes; every other answer is written on the row and orders nothing.
+- A REFUSED TAKE IS NEVER LOST: the new takes and the old winner are ranked together, so a wrong refusal costs one round and no quality.
+- WHAT IS LEFT, by arithmetic from both exams: 0.3 to 0.9 of 8 shots with a hard fault, a little less with the extra round. That is too many for a public film, so the machine must MAKE fewer faults: (a) from LABELS' sums in FELT_MACHINE.md, a kind of shot whose takes are good less often than 1 in 3 is not used in the first films; no mushroom-shaped cloud, no hail as single balls, no open belly; (b) the money goes into more first pictures (the eye is good there) and fewer clips from the best one or two; (c) the finished film passes the stills look and the film judge as every Short does, and the first films are seen by a person before they are public.
+- NEXT TEST of the eye: the takes of the ice film, another man and another place, with the same two questions, unchanged.
+
+## PART K JOINS THE MACHINE (added 23 Dec 06:03 IST; it overrides point 6 of PART K where they differ)
 - YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
 - THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
 - shortfacts is ON for this form: no line about science is bought before it was looked up.
@@ -44,7 +51,7 @@ Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D on
 7. THE PROOF WORKFLOW felt_machine_proof.yml: started by hand only; makes ONE film of a given topic, uploads it privately as the trial Short does, prints the takes' table, never publishes. Lake ice rewritten to one ordeal is its first topic.
 8. FACTS: this form makes no film without whatifs/shortfacts.py (branch desk/lessons-22dec). Take that one file and its tests in, by cherry-pick or by hand, and say so.
 
-## PART M WAS TAKEN OVER (23 Dec 06:35 IST)
+## PART M WAS TAKEN OVER (23 Dec 06:06 IST)
 The online builder of PART M stood still on an approval request and had pushed nothing. PART M is now built by a helper of the help desk, on the same branch desk/feltm-23dec. If you are that online builder and awake again: push what you have as desk/feltm-online-23dec, write three lines on what is in it, and stop. PART K changes nothing: the interfaces stay.
 
 ## PART M - branch desk/feltm-23dec, cut from origin/duet/job58-freemotion

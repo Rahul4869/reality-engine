@@ -1,4 +1,4 @@
-# OPEN_ROWS_3 (23 Dec 2026, 06:10 IST): the last rows without a builder. Rs 0. Same rules as OPEN_ROWS.md.
+# OPEN_ROWS_3 (23 Dec 2026, 06:03 IST): the last rows without a builder. Rs 0. Same rules as OPEN_ROWS.md.
 FOUND BY: a list of 130 things that must be true, read by a program from main and the branches. 16 had no builder.
 
 ## FIRST: CLOSE desk/onlywords-23dec, so that it can be joined
@@ -7,7 +7,7 @@ Four of its rows are needed before the channel starts again (no unproven gate re
 2. Take in the newest origin/desk/cuts-22dec (ab9f544b or later): your copy of publicdoor.felt_lock is OLDER (it stops trials only). The newest one, which stops every paid Short, must stand after the join; its tests too.
 3. Push, and write DUET/REPORT_ONLYWORDS.md (7,000 bytes at most): what is built, its live caller, cell and default, what it spends, what is left.
 
-## ANSWERS TO YOUR REPORT OF 64da3b7c (23 Dec 06:45 IST). Good work; it is not closed yet.
+## ANSWERS TO YOUR REPORT OF 64da3b7c (23 Dec 06:08 IST). Good work; it is not closed yet.
 - Your report still says "@@CHECKS@@": the result of the whole suite is missing. Write it in, with the names of what is red. Then the newest lock (point 2 above).
 - YOUR POINT 1, the slate's five: they were judged one by one before; the 60-day rule is for NEW topics. A slate topic is not refused for the age of its named hit; it still passes the topic judge. Test it.
 - YOUR POINT 2, still_exam.yml: it is NOT run and does not stay in the branch: no public film is downloaded, by our own rule and YouTube's terms. The stillness floor stays a record; the only films it may cut again are our own, once, for Rs 0.
