@@ -308,7 +308,8 @@ def _org_lines():
         out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
     if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
         out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
-    if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
+    from whatifs.org import learning as LRN
+    if S("OPTIMIZER_ON", bool) and not LRN._opt_waits(store()):                 # 23 Dec 2026 (help desk 4): nothing is set aside while it waits for its Shorts | B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
         out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None,
                          {"text:optimizer": 1, "text:short_writer": 2 * S("OPT_BRIEFS", int), "text:jury_claude": 2 * S("OPT_BRIEFS", int)}))      # RUL-GJ J12-2: what ONE round of the Short's real adapter buys (measured: tests/paid_calls.watch)
     if S("CARD_CALIB_ON", bool):                                                # FX-E (MG-E CR 3 / SF 6 / TG 2; DESIGN_F309 TO VERIFY (e) outcome 1): len(TEXT_OF) cards x CARD_CALIB_PAIRS pairs a case, a case every CARD_CALIB_DAYS days; ONE pair = the blind jury (room2.JURY), both orders

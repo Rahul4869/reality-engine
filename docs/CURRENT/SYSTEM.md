@@ -610,6 +610,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
 | whatifs/org/__init__.py | The Organisation: the departments and work stages every org module shares (Knowledge Palace now; memos, runner and registry build on these). |
@@ -1108,8 +1109,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 6848.71 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
+| one month | | | 6590.71 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
