@@ -19,7 +19,7 @@ X = "Ab3" * 20
 PLANTED = {"google_api_key": "AI" + "za" + X[:35], "google_token": "ya" + "29." + X[:30], "google_refresh": "1/" + "/0" + X[:40], "openai_key": "s" + "k-" + X[:30], "claude_key": "s" + "k-ant-" + X[:20],
            "github_token": "gh" + "p_" + X[:36], "meta_token": "E" + "AA" + X[:40], "private_key": "-----BEGIN RSA " + "PRIVATE KEY-----", "email": "some.body" + "@" + "mail-host.org",
            "sheet": "spreadsheets/" + "d/" + X[:44], "drive": "drive.google" + ".com/file/d/" + X[:33], "phone": "+91 98" + "765 43210"}
-QUIET = ["git@github.com:some/repo", "41898282+github-actions[bot]@users.noreply.github.com", "someone@example.com", "commit 0123456789abcdef0123456789abcdef01234567", "2026-12-23T05:10:11.1234567Z ok", "drive:x", "sk-learn", "run 20481234567"]
+QUIET = ["+@pytest.fixture", "git@github.com:some/repo", "41898282+github-actions[bot]@users.noreply.github.com", "someone@example.com", "commit 0123456789abcdef0123456789abcdef01234567", "2026-12-23T05:10:11.1234567Z ok", "drive:x", "sk-learn", "run 20481234567"]
 
 
 @pytest.mark.parametrize("name", sorted(PLANTED))

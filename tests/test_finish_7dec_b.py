@@ -79,7 +79,7 @@ def test_11_the_tick_publishes_once_at_its_end(cf, monkeypatch, tmp_path):
     assert len(cf) == 1 and len(cf[0]) == 2 and not NT.DEFER[0], cf
 
 
-ASKS = {"tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
+ASKS = {"logcard", "tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
         "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check"}
 NEVER = {"brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
          "setup": "writes the Sheet's tabs; no owner row", "wa_templates": "WhatsApp's templates; no owner row",

@@ -11,7 +11,7 @@ PATTERNS = {k: re.compile(v) for k, v in {
     "openai_key": r"\bsk-(?!ant)[A-Za-z0-9_-]{20,}", "claude_key": r"sk-ant[0-9A-Za-z_-]{8,}", "voice_key": r"\bsk_[0-9a-f]{20,}",
     "github_token": r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}", "meta_token": r"\bEAA[A-Za-z0-9]{20,}", "modal_token": r"\ba[ks]-[A-Za-z0-9]{16,}",
     "private_key": r"BEGIN [A-Z ]*PRIVATE KEY", "bearer": r"Bearer\s+[A-Za-z0-9._-]{20,}",
-    "email": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    "email": r"[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
     "sheet": r"spreadsheets/d/[A-Za-z0-9_-]{20,}|(?<![A-Za-z0-9_/+-])1[A-Za-z0-9_-]{43}(?![A-Za-z0-9_/+=-])",
     "drive": r"(?:drive|docs)\.google\.com/(?!spreadsheets)[^\s\"'<>)]*[A-Za-z0-9_-]{19,}|(?:drive:|folders/|file/d/)[A-Za-z0-9_-]{19,}"
              r"|(?<![A-Za-z0-9_/+.-])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*[0-9])1[A-Za-z0-9_-]{27,32}(?![A-Za-z0-9_/+=.-])",
