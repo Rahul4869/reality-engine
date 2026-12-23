@@ -18,6 +18,7 @@ STEPS = ("r1s1", "r1s2", "r2", "stills", "voices")       # in order: a card's pr
 FIRST = ("r1s1", "stills", "voices") # the steps a card may begin with. "stills" (the desk, 22 Dec 2026): the launch slate's first pictures - pictures only, a card of its own, seen by him before a Short is paid
 STILLS_MOST_INR = 70.0               # every "stills" run of every card together: its own stop, inside BOTH_MOST_INR (five pictures and one retake of each at their bounds)
 VOICES_MOST_INR = 30.0               # step "voices" (the desk, 22 Dec 2026): voice takes only, a card of its own, heard by him before a voice is changed - every "voices" run together, inside BOTH_MOST_INR
+VOICE_ACT, VOICE_ACT_MOST_INR = "voice-act-", 100.0      # the cards whose card_id begins so (the owner's word of 23 Dec 2026: "Voice test, max Rs 100"): a stop of their own over all of them, inside BOTH_MOST_INR; they are not counted in the 30
 KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
 PAID = ("paid", "over")              # a row whose file was bought
 CARD_MOST_BYTES, MOST_ITEMS, TEXT_MOST, VOICE_TEXT_MOST, MOST_TRIES, WORKFLOW = 24000, 40, 900, 500, 3, "sample.yml"      # a voice's bound holds to 500 characters
@@ -41,7 +42,7 @@ def _item_problems(n, it, seen, known, stills=False, voices=False):
     stills: the card is of step "stills" (pictures only; its references may name the kept sheet); voices: of step "voices" (voice takes only)."""
     if not isinstance(it, dict): return [f"item {n}: not an object"]
     key = it.get("key"); q = f"item {n} ({key!r})"; p = [f"{q}: missing: {k}" for k in ("key", "kind", "text") if k not in it]
-    p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice"})]
+    p += [f"{q}: not a field of an item: {k}" for k in sorted(set(it) - {"key", "kind", "text", "refs", "start", "voice", "stability"})]
     if not (isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9._#-]{1,40}", key)): p.append(f"{q}: key: 1-40 of A-Z a-z 0-9 . _ # -")
     elif key in seen: p.append(f"{q}: key used twice")
     elif known is not None and key in known: p.append(f"{q}: {key!r} was bought by an earlier run - a second try is a new key #n")      # R15 S2
@@ -62,6 +63,7 @@ def _item_problems(n, it, seen, known, stills=False, voices=False):
     if "voice" in it and not k["voice"]: p.append(f"{q}: voice: {kind} speaks no voice")
     elif "voice" in it and not (isinstance(it["voice"], str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,40}", it["voice"])): p.append(f"{q}: voice: 1-40 of A-Z a-z 0-9 space . _ -")
     elif "voice" not in it and k["voice"]: p.append(f"{q}: voice: {kind} needs a voice")
+    if "stability" in it and SK.unsteady(kind, it["stability"]): p.append(f"{q}: stability: {SK.unsteady(kind, it['stability'])}")
     if known is None: return p
     for s in refs + ([start] if isinstance(start, str) and k["start"] else []):
         if stills and s in KEPT: continue
@@ -215,13 +217,16 @@ def past_spend(api, sheet_rows, this_run):
     return out
 
 
-def ceiling(step, past, room, rate=USD_INR_FLOOR):
+def ceiling(step, past, room, rate=USD_INR_FLOOR, card_id=""):
     """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
-    BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total."""
+    BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total;
+    a card of the voice test (VOICE_ACT): at most VOICE_ACT_MOST_INR less every card of that test, and neither of the two counts in the other's stop."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
+    act = str(card_id).startswith(VOICE_ACT); own = VOICE_ACT_MOST_INR if step == "voices" and act else {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR}.get(step)
+    mine = sum(v["inr"] for v in past.values() if v["step"] == step and (step != "voices" or str(v.get("card_id") or "").startswith(VOICE_ACT) == act))
     return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
-                        + ([{"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR}[step] - sum(v["inr"] for v in past.values() if v["step"] == step)] if step in ("stills", "voices") else [])))
+                        + ([own - mine] if own is not None else [])))
 
 
 def held(past, card_id, step):
@@ -289,7 +294,7 @@ def gate(branch_dir, out_dir, api=None, this_run=None):
     from whatifs import governor
     rate, skip = _rate(core.S("USD_INR", float)), held(past, cid, step)
     room = governor.remaining_inr() - sum(max(0.0, v["inr"] - v["facts"]["rows_inr"]) for v in past.values())      # S4: counted, not yet in Cost_Log
-    ceil = ceiling(step, past, room, rate)      # never past the month's room under his cap
+    ceil = ceiling(step, past, room, rate, cid)      # never past the month's room under his cap
     if ceil <= 0: return no("no money is left under the stops")
     need = sum(BOUND_USD[i["kind"]] for i in c["items"] if i["key"] not in skip) * rate
     if need > ceil + 1e-9: return no(f"the card's purchases at their bounds, Rs {need:.2f}, pass this run's ceiling Rs {ceil:.2f}")
@@ -359,7 +364,7 @@ def buy(card, gate, known_dir, out_dir, call=None, now=time.monotonic):
         elif now() - t0 > BUY_MOST_S: row["state"], row["why"] = "clock", "after minute 40"
         else:
             row["state"] = "asked"; _put(led, L)
-            try: got = call(kind, it["text"], start=srcs.get(it.get("start")), refs=[srcs[s] for s in it.get("refs", [])], voice=it.get("voice"), seed=_seed(key))
+            try: got = call(kind, it["text"], start=srcs.get(it.get("start")), refs=[srcs[s] for s in it.get("refs", [])], voice=it.get("voice"), seed=_seed(key), **({"stability": it["stability"]} if "stability" in it else {}))
             except Exception as e: got = {"state": "unsettled", "why": f"the call raised {type(e).__name__}"}      # never its text: it may hold a key
             st, usd, data = got.get("state"), got.get("usd"), got.get("data")
             row["model"], row["why"] = str(got.get("model") or k["model"]), str(got.get("why") or "")[:200]
