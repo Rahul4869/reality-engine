@@ -381,7 +381,7 @@ def door(d, ep):
                     if x != "film.mp4": f.write(os.path.join(root, x), os.path.relpath(os.path.join(root, x), d))
         PUB.drive_upload(z, f"{ep}_takes.zip", public=False)
     except Exception as e: r["why"] = f"not filed: {type(e).__name__}"; log(f"the film {ep} was not filed whole: {scrub(e)[:200]}", "WARN", ep, public="the film was not filed whole")
-    core.flush_log(); _bill(run, ep); upd["steps"] = json.dumps(json.loads(row["steps"]) | {"run": run}); store().update("Specials", "id", ep, upd)
+    core.flush_costs(); _bill(run, ep); upd["steps"] = json.dumps(json.loads(row["steps"]) | {"run": run}); store().update("Specials", "id", ep, upd)
     print(f"THE DOOR: {ep} " + ("passed every gate" if not r["held"] + r["blind"] else f"held by {', '.join(r['held']) or 'none'}; could not be judged by {', '.join(r['blind']) or 'none'}") + (", in the private folder" if r["filed"] else ", NOT in the private folder") + ". Nothing was published."); return r
 
 def lost(ep):

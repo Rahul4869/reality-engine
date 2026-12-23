@@ -76,7 +76,7 @@ def test_the_shots_are_the_same_with_the_switch_on_and_off(cloud, monkeypatch, s
 # ------------------------------------------------------------------ the money
 def test_the_stop_is_asked_before_a_machine_starts(cloud, tmp_path):
     cloud.on(); jobs = cloud.jobs("the wind blows"); mk = FM.month()
-    core.store().append("Free_Motion", [{"run": "SHOLD", "month": mk, "ep": "SHOLD", "state": "closed", "usd_most": 1.5, "usd": 17.9}])
+    core.store().append("Free_Motion", [{"run": "SHOLD", "month": mk, "ep": "SHOLD", "state": "closed", "usd_most": 1.5, "usd": 24.9}])
     assert FM.clips("SHFM4", jobs, str(tmp_path)) == {} and _starts(cloud) == [] and len(_rows()) == 1
     cloud.setting("FREE_MOTION_USD_MONTH", "40"); assert FM.stop_usd() == 30.0                               # a cell can never take it past the credit itself
     core.store().append("Free_Motion", [{"run": "SHOLD2", "month": mk, "ep": "SHOLD2", "state": "closed", "usd_most": 12, "usd": 12}])
@@ -346,6 +346,6 @@ def test_its_trouble_is_one_line_a_month_and_leaves_when_it_is_over(cloud, monke
 
 def test_a_used_up_month_says_when_it_starts_again(cloud, monkeypatch, tmp_path):
     now = dt.datetime(2027, 1, 28, 12, tzinfo=dt.timezone.utc); monkeypatch.setattr(FM, "now_utc", lambda: now); cloud.on()
-    core.store().append("Free_Motion", [{"run": "O", "month": "2027-01", "ep": "O", "state": "closed", "usd_most": 1, "usd": 18}])
+    core.store().append("Free_Motion", [{"run": "O", "month": "2027-01", "ep": "O", "state": "closed", "usd_most": 1, "usd": 25}])
     assert FM.clips("SHFM29", cloud.jobs("a"), str(tmp_path)) == {} and "1 February" in FM.line()
     now = dt.datetime(2027, 2, 1, 0, 5, tzinfo=dt.timezone.utc); assert FM.line() == "" and FM.used_usd() == 0                    # a new month, a new count

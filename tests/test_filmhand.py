@@ -104,8 +104,9 @@ def test_two_runs_on_one_script_stand_side_by_side_and_the_second_is_not_held_fo
 
 def test_the_door_says_what_the_whole_film_cost_in_rupees_and_holds_none_for_it(open_road, monkeypatch, film, tmp_path, capsys):
     """Order 11: the target is a number to look at; no film is held for it."""
-    _judges(monkeypatch); core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SHA4", "item": i, "provider": "x", "units": 1, "inr": x, "basis": "x"} for i, x in (("facts", 12.5), ("film_agent", 936.0))]); r = FR.door(_kit(tmp_path, film, hand="dear", api_usd=8.0, usd=3.0, **NUMBERS), "SHA4"); out = capsys.readouterr().out
-    rows = sum(float(x["inr"]) for x in core.store().rows("Cost_Log") if x["episode_id"] == "SHA4"); free = 3.0 * core.S("USD_INR", float); assert rows > 750 and f"THE BILL: Rs {rows + free:.0f} in all" in out and f"Rs {rows:.0f} in cash" in out and "aim 750" in out and "cost" not in [g for g in r["held"] if g != "costguard"]
+    _judges(monkeypatch); core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SHA4", "item": i, "provider": "x", "units": 1, "inr": x, "basis": "x"} for i, x in (("facts", 12.5), ("film_agent", 936.0))]); real = FR._gates; monkeypatch.setattr(FR, "_gates", lambda *a: (real(*a), core.flush_costs(), core.cost("late", "anthropic", 1, 0.5, episode="SHA4"))[0]); r = FR.door(_kit(tmp_path, film, hand="dear", api_usd=8.0, usd=3.0, **NUMBERS), "SHA4"); out = capsys.readouterr().out
+    rows = sum(float(x["inr"]) for x in core.store().rows("Cost_Log") if x["episode_id"] == "SHA4"); free = 3.0 * core.S("USD_INR", float); core.flush_costs(); assert rows == sum(float(x["inr"]) for x in core.store().rows("Cost_Log") if x["episode_id"] == "SHA4") > 950          # what one of the last looks cost is in it
+    assert rows > 750 and f"THE BILL: Rs {rows + free:.0f} in all" in out and f"Rs {rows:.0f} in cash" in out and "aim 750" in out and "cost" not in [g for g in r["held"] if g != "costguard"]
     s = json.loads(next(x for x in core.store().rows("Specials") if x["id"] == "SHA4")["steps"]); assert s["run"]["inr"] == pytest.approx(rows, abs=1)
 
 
