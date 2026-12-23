@@ -72,7 +72,7 @@ def _live(eid, hours, pkg="", **kw):
     row.update(kw); core.store().append("Episodes", [row])
 
 def _hist(n, pace=100.0):
-    for i in range(n): _live(f"H{i}", 200, json.dumps({"pace": pace, "action": "kept"}))
+    for i in range(n): _live(f"H{i}", 200, json.dumps({"pace": pace, "views": round(pace * 200), "action": "kept"}))       # as the real cell: with its views (TINY NUMBERS: a film YouTube never tested is no measure)
 
 def _fakes(monkeypatch, views, tmp_path):
     calls = {"title": [], "thumb": []}

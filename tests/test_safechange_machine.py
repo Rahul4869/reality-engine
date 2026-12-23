@@ -159,7 +159,7 @@ def test_the_newest_python_is_the_newest_every_package_has_a_wheel_for(tmp_path,
 
 # ------------------------------------------------------------------ (c) somebody looks: rows R1 and R2 of the drift book
 def test_the_two_rows_have_a_look_of_their_own():
-    rows = {r["id"]: r for r in DR.BOOK}; assert rows["R1"]["probe"] and rows["R2"]["probe"] and DR.UNWATCHED_MAX == 6
+    rows = {r["id"]: r for r in DR.BOOK}; assert rows["R1"]["probe"] and rows["R2"]["probe"] and DR.UNWATCHED_MAX == 0      # 6 until TOOLS 2 gave the other six theirs: joined on 23 Dec 2026
 
 
 @pytest.fixture

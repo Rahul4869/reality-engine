@@ -77,13 +77,13 @@ def test_an_ordinary_short_goes_into_the_digest():
 
 
 def test_an_outlier_short_gets_its_own_memo():
-    for k in range(6): _vid(f"o{k}", kind="short", v48=100)
+    for k in range(6): _vid(f"o{k}", kind="short", v48=5000)           # TINY NUMBERS (23 Dec 2026): films YouTube tested (900 views and more); under that a film has no memo of its own
     LRN.windows(now=NOW)
     later = NOW + DAY
-    for y, n in (("hi", 500), ("lo", 10), ("mid", 100)): _vid(y, kind="short", v48=n, now=later)
-    assert LRN.windows(now=later) == {"written": 2, "digests": 1, "waiting": 0}
+    for y, n in (("hi", 25000), ("lo", 1000), ("mid", 5000), ("shy", 100)): _vid(y, kind="short", v48=n, now=later)
+    assert LRN.windows(now=later) == {"written": 2, "digests": 1, "waiting": 0}                  # "shy" was never tested: in the digest, no flop
     own = {_key(m) for m in _perf() if "keys" not in m["links"]}; assert own == {"perf|hi|48h", "perf|lo|48h"}
-    hi = next(m for m in _perf() if _key(m) == "perf|hi|48h"); assert hi["body"]["changes"] == ["5.0 times the usual 100 (6 videos)"]
+    hi = next(m for m in _perf() if _key(m) == "perf|hi|48h"); assert hi["body"]["changes"] == ["5.0 times the usual 5000 (6 videos)"]
 
 
 def test_over_the_days_cap_a_memo_joins_the_digest():
@@ -127,9 +127,9 @@ def test_a_week_without_a_video_raises_no_unread_problem_memo():
 
 def test_the_usual_number_grows_from_digests_so_an_outlier_can_be_found():
     assert LRN._usual("short", "48h", store()) == (None, 0)
-    for k in range(6): _vid(f"u{k}", kind="short", v48=100)
-    LRN.windows(now=NOW); assert LRN._usual("short", "48h", store()) == (100.0, 6)                 # no seeded memo: the digest feeds the usual number
-    _vid("star", kind="short", v48=300, now=NOW + DAY)
+    for k in range(6): _vid(f"u{k}", kind="short", v48=1000)
+    LRN.windows(now=NOW); assert LRN._usual("short", "48h", store()) == (1000.0, 6)                # no seeded memo: the digest feeds the usual number
+    _vid("star", kind="short", v48=3000, now=NOW + DAY)
     assert LRN.windows(now=NOW + DAY)["written"] == 1 and "perf|star|48h" in {_key(m) for m in _perf()}
 
 
