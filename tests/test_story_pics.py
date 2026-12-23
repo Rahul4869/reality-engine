@@ -1,5 +1,5 @@
 """THE STORY ROAD, piece 2 (23 Dec 2026): the people, pictures and clips of a story. Stand-in makers and stand-in eyes only: no key, no network, no money."""
-import copy, hashlib, json, os, subprocess, sys
+import copy, hashlib, json, os, re, subprocess, sys
 import numpy as np, pytest
 from PIL import Image
 from whatifs import core, freemotion as FM, models as M, sellers as SL, samplekinds as SK, shorts2 as SH, storypics as SP, storyshort as ST
@@ -109,15 +109,15 @@ def test_somebody_nobody_can_draw_holds_the_film_before_any_picture(road):
 
 # ------------------------------------------------------------------ the look
 def test_the_look_asks_for_hands_ears_arms_and_the_face_beside_the_sheet(eye, tmp_path):
-    st = first(); p = _pic(tmp_path / "a.png"); r = SP.look(p, st, 1, _pic(tmp_path / "s.png", 5), "SHST"); ask, n = eye.asked[0]
+    st = first(); p = _pic(tmp_path / "a.png"); r = SP.look(p, st, 3, _pic(tmp_path / "s.png", 5), "SHST"); ask, n = eye.asked[0]
     assert r == {"faults": [], "appeal": 7.0, "draw": ""} and n == 2 and "Picture 2 is the sheet" in ask and "COUNT the hands, arms, legs, ears and the fingers" in ask and "her dad" in ask
     for kind in ("hand", "finger", "arm", "ear", "face", "double", "extra_person", "not_the_same"): assert kind in ask
     eye.says("You look for faults", {"faults": [{"kind": "arm", "what": "a third arm"}, {"kind": "mood", "what": "sad"}, "x"], "appeal": "99", "draw": "one arm on the table"})
     assert SP.look(p, st, 1, None, "SHST") == {"faults": [("arm", "a third arm")], "appeal": 10.0, "draw": "one arm on the table"}
 
-def test_a_clip_is_looked_at_in_five_frames_with_the_sheet(eye, tmp_path):
-    p = str(tmp_path / "c.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=72x128:rate=24:duration=1", "-pix_fmt", "yuv420p", p], check=True)
-    SP.look(p, first(), 1, _pic(tmp_path / "s.png"), "SHST"); ask, n = eye.asked[0]; assert n == 6 and "Pictures 1 to 5" in ask and " -> " in ask and "still = nothing moves" in ask
+def test_a_clip_is_looked_at_four_times_a_second_with_the_sheet(eye, tmp_path):
+    p = str(tmp_path / "c.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=72x128:rate=24:duration=2.5", "-pix_fmt", "yuv420p", p], check=True)
+    SP.look(p, first(), 1, _pic(tmp_path / "s.png"), "SHST"); ask, n = eye.asked[0]; assert n == 3 and len(SP.frames(p)) == 10 and "Pictures 1 to 2" in ask and "10 moments of it, 4 a second" in ask and "for a moment" in ask and " -> " in ask and "still = nothing moves" in ask
     open(p, "wb").write(b"no clip"); assert SP.look(p, first(), 1, None, "SHST")["faults"][0][0] == "unseen" and len(eye.asked) == 1
 
 @pytest.mark.parametrize("answer", [None, {}, {"faults": "none"}])
@@ -125,6 +125,15 @@ def test_a_look_that_is_out_holds_the_film_and_nothing_more_is_paid(road, eye, a
     eye.says("You look for faults", answer); by, go = road(first())
     with pytest.raises(SP.Held, match="gave no answer"): go()
     assert [a[0] for a in by[0].asked] == ["sheets", "pictures"] and by[1].asked == []
+
+def test_ten_moments_stand_side_by_side_on_two_pictures_in_their_order():
+    from PIL import Image
+    ims = [Image.new("RGB", (720, 1280), (20 * i, 0, 0)) for i in range(10)]; a, b = SP.side_by_side(ims)
+    assert a.size == (3 * SP.TILE_W, 2 * round(SP.TILE_W * 1280 / 720)) and [a.getpixel((SP.TILE_W * x + 9, y))[0] for y in (9, a.height - 9) for x in range(3)] == [0, 20, 40, 60, 80, 100] and [b.getpixel((SP.TILE_W * x + 9, 9))[0] for x in range(3)] == [120, 140, 160]
+
+def test_an_order_for_a_clip_never_holds_a_word_that_draws_fire_and_keeps_its_edges_empty():
+    st = first(); x = ST.shots(st)[0]; x["act"] = "The candle light flickers, a bell strikes, his heartbeat jumps"; w = SP.clip_words(st, 1)
+    assert not re.search(r"flicker|strikes|heartbeat", w) and "glows" in w and "nothing comes in from the edges" in w and "each hand stays where it is unless it is told to move" in w
 
 
 # ------------------------------------------------------------------ a fault: again, then the other maker, then held

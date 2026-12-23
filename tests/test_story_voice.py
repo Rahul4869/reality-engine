@@ -79,8 +79,21 @@ def test_a_line_begins_on_its_shot_and_words_that_need_longer_get_the_time():
 def test_a_film_that_runs_long_gives_up_wordless_time_and_then_its_spare_line(seller, tmp_path, monkeypatch):
     st = next(x for x in ST.first_list() if any(l.get("spare") for b in x["beats"] for l in b["lines"])); full = SV.speak(st, "SHV5", str(tmp_path)); spare = [i for i, l in enumerate(ST.spoken(st)) if l.get("spare")]
     n = full["seconds"] if not full["left_out"] else 0; assert full["seconds"] <= ST.LEN_S[1] + 0.05
-    monkeypatch.setattr(ST, "LEN_S", (45, 10)); cut = SV.speak(st, "SHV5", str(tmp_path)); assert cut["left_out"] == spare and len(cut["timeline"]["units"]) == len(ST.spoken(st)) - len(spare) and (not n or cut["seconds"] < n)
+    monkeypatch.setattr(ST, "LEN_S", (45, full["seconds"] - 4)); cut = SV.speak(st, "SHV5", str(tmp_path)); assert cut["left_out"] == spare and len(cut["timeline"]["units"]) == len(ST.spoken(st)) - len(spare) and cut["seconds"] <= full["seconds"] - 4 and (not n or cut["seconds"] < n)
     monkeypatch.setattr(ST, "LEN_S", (45, 500)); assert SV.speak(st, "SHV5", str(tmp_path))["left_out"] == []
+
+def test_a_story_is_never_a_minute_long_it_is_spoken_a_little_faster_and_then_held(seller, tmp_path, monkeypatch):
+    assert ST.LEN_S == (45.0, 59.5); st = first(); full = SV.speak(st, "SHV7", str(tmp_path)); assert full["seconds"] <= 59.5 and full["pace"] == 1.0
+    said = sum(u["end"] - u["start"] for u in full["timeline"]["units"]); least = min(SV.lay(st, [(u["beat"] + 1, u["speaker"], u["end"] - u["start"], l.get("shot", 1)) for u, l in zip(full["timeline"]["units"], ST.spoken(st))], (), SV.PRESS[-1][0])[2] for _ in (0,))
+    monkeypatch.setattr(ST, "LEN_S", (45, round(least - 1.0, 2))); v = SV.speak(st, "SHV7", str(tmp_path)); us = v["timeline"]["units"]
+    assert 1.0 < v["pace"] <= SV.PACE_MOST == 1.1 and v["seconds"] <= least - 1.0 and sum(u["end"] - u["start"] for u in us) == pytest.approx(said / v["pace"], rel=0.02) and all(w["e"] <= u["end"] + 1e-3 for u in us for w in u["words"])
+    monkeypatch.setattr(ST, "LEN_S", (45, 20))
+    with pytest.raises(ST.Held, match="20 s is the most"): SV.speak(st, "SHV7", str(tmp_path))
+
+def test_a_line_that_belongs_to_a_later_shot_waits_for_it():
+    st = first(); b = st["beats"][0]; b["shots"] = [dict(b["shots"][0], seconds=s) for s in (0.4, 0.7, 2.7)]; b["sound"]["silence"] = 0; st["beats"] = [b]
+    at, clock, total = SV.lay(st, [(1, "SHE", 0.5, 3), (1, "NARRATOR", 3.0, 3)]); assert [round(c["end"] - c["start"], 1) for c in clock][:2] == [0.4, 0.7] and at[0] == pytest.approx(1.1 + SV.FIRST_S, abs=0.02) and at[1] >= at[0] + 0.5 and total >= at[1] + 3.0
+    at, _c, _t = SV.lay(st, [(1, "SHE", 0.5, 1), (1, "NARRATOR", 1.0, 3)]); assert at[0] == SV.FIRST_S and at[1] >= 1.1
 
 
 # ------------------------------------------------------------------ what comes out

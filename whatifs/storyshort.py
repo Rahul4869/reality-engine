@@ -23,8 +23,8 @@ HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door"
 CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
-LEN_S = (45.0, 70.0)            # the book's length; HELD only outside HOLD_S
-HOLD_S = (45.0, 75.0)           # ... the length form D itself is held to (cells SHORT_MIN_S_D and SHORT_MAX_S_D, the film judge's own length)
+LEN_S = (45.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
+HOLD_S = (45.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS)
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
@@ -136,24 +136,27 @@ def read(raw):
     for k, b in enumerate(beats, 1):
         at = f"beat {k}"; b = _dict(b, at); figs = [_id(x, f"{at}: a figure") for x in _list(b.get("figures"), f"{at}: figures", 0, 6)]
         if set(figs) - set(ids): raise Unread(f"{at} names a figure that is not in figures: {', '.join(sorted(set(figs) - set(ids)))}")
-        spot = _pick(b.get("place"), spots, f"{at}: place")
+        mine = tuple(figs); spot = _pick(b.get("place"), spots, f"{at}: place")      # mine: the beat's own figures; one that only another shot names is not in the rest of its pictures
         lines = []
         for l in _list(b.get("lines"), f"{at}: lines", 0, 6):
             l = _dict(l, f"{at}: a line"); who = _id(l.get("who"), f"{at}: who speaks")
             if who != NARRATOR and who not in ids: raise Unread(f"{at}: {who} speaks and is no figure")
-            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {})})
+            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot")})
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
-            y = {"seconds": _f(x.get("seconds"), 0.8, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start"), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 400),
+            y = {"seconds": _f(x.get("seconds"), 0.4, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start"), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 400),
                  "camera": _need(x.get("camera"), f"{at}: a shot's camera", 120), "hero": x.get("hero") is True,
-                 "figures": [_id(v, f"{at}: a shot's figure") for v in _list(x.get("figures"), f"{at}: a shot's figures", 0, 6)] if x.get("figures") is not None else list(figs), "place": _pick(x.get("place"), spots, f"{at}: a shot's place", spot)}
+                 "figures": [_id(v, f"{at}: a shot's figure") for v in _list(x.get("figures"), f"{at}: a shot's figures", 0, 6)] if x.get("figures") is not None else list(mine), "place": _pick(x.get("place"), spots, f"{at}: a shot's place", spot)}
             if set(y["figures"]) - set(ids): raise Unread(f"{at}: a shot shows a figure that is not in figures: {', '.join(sorted(set(y['figures']) - set(ids)))}")
             figs += [v for v in y["figures"] if v not in figs]
             if x.get("same") not in (None, "", 0, False):
                 y["same"] = _i(x["same"], 1, 99, f"{at}: a shot's same")
                 if y["same"] >= shots: raise Unread(f"{at}: shot {shots} starts from the picture of shot {y['same']}, which does not come before it")
             got.append(y)
+        for l in lines:
+            if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
+            if l["shot"] == 1: del l["shot"]
         s = _dict(b.get("sound") or {}, f"{at}: sound"); h = _list(s.get("heart"), f"{at}: heart", 0, 2); h = [_i(v, 30, 180, f"{at}: a heart's rate") for v in (h * 2 if len(h) == 1 else h)]
         inside = _t(s.get("inside_of"), 40).upper()
         if inside and inside != "BOTH" and inside not in ids: raise Unread(f"{at}: we are inside of {inside}, who is no figure")
@@ -206,9 +209,13 @@ def beat_words(b): return sum(_words(l["say"]) for l in b["lines"])
 
 def beat_s(b): return sum(x["seconds"] for x in b["shots"])
 
+def mute_s(b):
+    """The seconds of a beat before the shot its words wait for (a line's own shot), 0 when they begin with the beat."""
+    return sum(x["seconds"] for x in b["shots"][:min([l.get("shot", 1) for l in b["lines"]] or [1]) - 1])
+
 def seconds(st):
     """How long the story will run: a beat lasts as long as its shots, or as its words at WPS when they need more."""
-    return round(sum(max(beat_s(b), beat_words(b) / WPS) for b in st["beats"]), 1)
+    return round(sum(max(beat_s(b), mute_s(b) + beat_words(b) / WPS) for b in st["beats"]), 1)
 
 def own(text):
     """The telling words of a text, cut to a stem: 'letters' and 'letter' are one word."""
@@ -239,7 +246,7 @@ def says(words, text):
 
 def unnamed(st):
     """The places that do not name the film's topic in its own everyday words: the title, the first spoken line and the first words on the screen (the words under the film are built from the same title and topic_words)."""
-    said = next((l["say"] for l in spoken(st)), "")
+    said = next((l["say"] for l in spoken(st) if _words(l["say"]) > 2), "")      # a cry ("Ow!") before it is no line that could name anything
     return [name for name, t in (("the title", st["title"]), ("the first spoken line", said), ("the first words on the screen", st["screen"] or said))
             if not says(st["topic_words"], t) and not (name == "the first words on the screen" and not st["screen"])]      # no words of its own on the screen: the captions show the first line there
 
@@ -278,8 +285,8 @@ def faults(st, past=()):
     elif sec > LEN_S[1]: add("long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
     for k, b in enumerate(beats, 1):
-        s, w = beat_s(b), beat_words(b)
-        if not BEAT_S[0] <= s <= BEAT_S[1]: add("beat_s", f"beat {k} lasts {s:g} s; 4 to 7 is right")
+        s, w = beat_s(b) - mute_s(b), beat_words(b)
+        if not BEAT_S[0] <= beat_s(b) <= BEAT_S[1]: add("beat_s", f"beat {k} lasts {beat_s(b):g} s; 4 to 7 is right")
         if w > WPS * s + 1: add("words", f"beat {k} says {w} words in {s:g} s; at most {int(WPS * s)}")
         if len(b["shots"]) > SHOTS_A_BEAT: add("shots", f"beat {k} has {len(b['shots'])} shots; at most {SHOTS_A_BEAT}")
         for x in b["shots"]:
@@ -296,6 +303,8 @@ def faults(st, past=()):
         for x, y in zip(b["shots"], b["shots"][1:]):
             if x["place"] != y["place"] and not own(x["start"] + " " + x["end"]) & own(y["start"]): add("place", f"beat {k} jumps to another place between two shots and nothing is seen in both")
     if all(b["lines"] for b in beats) and not any(beat_s(b) - beat_words(b) / WPS >= 1.5 for b in beats): add("wordless", "no moment stands without words; the biggest one should")
+    xs = shots(st); still = [i for i in range(1, len(xs)) if not xs[i - 1]["figures"] and not xs[i]["figures"]]
+    if still: add("quiet", f"shots {still[0]} and {still[0] + 1} both show nobody: never two quiet shots in a row")
     if len(pictures(st)) > PICTURES: add("pictures", f"{len(pictures(st))} different pictures; at most {PICTURES}: let a shot start from an earlier one's picture (same)")
     q = st["one_question"]
     if q["asked"] > 3 or q["answered"] < n - 2: add("one_question", f"the one question of the film ('{q['question']}') is asked in beat {q['asked']} and answered in beat {q['answered']}: it must be there from the first seconds (beats 1 to 3) and stay open until the last three beats")
@@ -354,7 +363,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, @@PLACES@@ of them, five or more different situations],
  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
  "beats": [{"feeling": "one or two words", "place": "CAFE", "figures": ["who is in the picture"],
-   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>}],
+   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
@@ -365,8 +374,10 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
 OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people and the plant, lets the first shot's act and end follow from it, and gives away nothing of the end.
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one.
-A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five.
-COUNT BEFORE YOU HAND IT IN: 45 to 70 seconds in all; about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
+CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"); two very short shots of 0.4 to 1 second may do it. Later too a joke's cause is seen on the screen before its effect, never only said.
+WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
+COUNT BEFORE YOU HAND IT IN: 45 seconds at least and at most 59 seconds in all (this number stands above the book's: a longer film may be blocked); about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts at most 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():

@@ -39,9 +39,9 @@ def test_the_first_five_are_finished_scripts_without_a_fault():
     five = ST.first_list(); assert [x["id"] for x in five] == IDS
     for st in five:
         assert ST.faults(st) == [], st["title"]
-        assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= ST.PICTURES and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1] and len(ST.filmed(st)) <= 20
+        assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= ST.PICTURES and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1] == 59.5 and len(ST.filmed(st)) <= 20
         assert 4 <= len(set(ST.trip(st))) <= 8 and len(ST.trip(st)) >= 5 and st["one_question"]["asked"] <= 3 and st["rule"]      # many situations, one power, one question
-    assert sum(ST.beat_words(b) for b in five[0]["beats"]) == 147 and len(five[0]["beats"]) == 13      # the measure: the whole day as its reader left it
+    assert sum(ST.beat_words(b) for b in five[0]["beats"]) == 137 and len(five[0]["beats"]) == 12      # the measure: the whole day as it was cut on 23 December
 
 def test_the_writer_is_a_paid_role_of_the_shorts():
     assert M.ROUTES["story_writer"] == ("sonnet", "creative") and "story_writer" in CG.PRODUCTION and "Stories" in core.TABS
@@ -376,3 +376,25 @@ def test_the_pace_is_the_books_about_three_words_a_second(monkeypatch):
     r["beats"][4]["lines"][0]["say"] = "word " * (fits + 3); assert "words" in codes(ST.read(r))
 
 def test_the_title_keeps_the_form_people_type(): assert "What if you could stop time" in ST.form()
+
+
+# ------------------------------------------------------------------ the measure of 23 December: the film that was cut
+def test_the_first_story_shows_the_cause_and_its_effect_in_the_first_seconds():
+    st = ST.first_list()[0]; a, b, c = st["beats"][0]["shots"]; l = st["beats"][0]["lines"]
+    assert a["seconds"] + b["seconds"] <= 1.2 and a["figures"][0] == "SHE" and b["figures"] == ["YOU"] and c["figures"][0] == "SHE" and "ring box" in a["start"] and "pole" in b["start"] + b["end"]
+    assert l[0]["say"] == "Ow!" and l[0]["shot"] == 3 and l[1]["say"] == "What if your girlfriend could feel everything you feel?" and ST.unnamed(st) == []
+
+def test_two_shots_in_a_row_that_show_nobody_are_named():
+    st = ST.first_list()[0]; assert "quiet" not in codes(st); xs = st["beats"][1]["shots"]; xs[0]["figures"] = []; xs[1]["figures"] = []; assert "quiet" in codes(st) and not ST.broken(ST.faults(st))
+
+def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
+    raw = json.loads(json.dumps(json.loads(open(os.path.join(HERE, "first.json"), encoding="utf-8").read())["stories"][1])); l = raw["beats"][0]["lines"][0]
+    l["shot"] = 1; assert "shot" not in ST.read(raw)["beats"][0]["lines"][0]; l["shot"] = 99
+    with pytest.raises(ST.Unread): ST.read(raw)
+
+def test_the_writer_is_told_the_length_that_stands_above_the_book_and_what_the_cut_film_taught():
+    f = ST.form(); assert "at most 59 seconds" in f and "stands above the book" in f and "45 to 70 seconds" not in f
+    for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
+
+def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():
+    st = ST.first_list()[0]; a, b, c = st["beats"][0]["shots"]; assert (a["figures"], b["figures"], c["figures"]) == (["SHE"], ["YOU"], ["SHE", "DAD"]) and st["beats"][0]["figures"] == ["SHE", "DAD", "YOU"]

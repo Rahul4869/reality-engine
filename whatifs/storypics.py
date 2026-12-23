@@ -25,9 +25,12 @@ SHEET = ("Character reference picture, one single figure, whole body from head t
 NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, extra person, the same person twice, third hand, third arm, extra ear, extra leg, extra fingers, fused fingers, deformed hands, melted face, "
             "text, letters, logo, watermark, blurry, low quality")
 CLIP_ALWAYS = ("Character animation of a modern animated feature film, movement from the very first frame. The camera stays still. One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
-               "everybody keeps two arms and two hands, nobody comes in.")
+               "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move; nobody and nothing comes in from the edges.")
 THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
-BEAT_RX = re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I)      # a clip told of a heartbeat draws white lines and hearts on the chest
+CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
+             (re.compile(r"\bflickers?\b", re.I), "glows"), (re.compile(r"\bflicker(?:ing|ed)\b", re.I), "glowing"), (re.compile(r"\bstrikes\b", re.I), "touches"), (re.compile(r"\bstriking\b", re.I), "touching"),      # ... a shoe on fire, an explosion
+             (re.compile(r"\bbrakes (?:hard|bite)\b", re.I), "slows down"))                                                                      # ... smoke
+TILE_W, A_SECOND = 512, 4       # a clip is looked at in this many moments a second, six on one picture: a hand that comes in for a moment is not between two looks
 
 class Held(RuntimeError): pass
 
@@ -84,7 +87,9 @@ def picture_words(st, k, short=False):
 def clip_words(st, k):
     """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
     x = ST.shots(st)[k - 1]; act = _present(x["act"], st, x["figures"]); end = _present(x["end"], st, x["figures"])
-    return BEAT_RX.sub("a jolt in the chest", " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", CLIP_ALWAYS if x["figures"] else THING_ALWAYS) if t))
+    w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", CLIP_ALWAYS if x["figures"] else THING_ALWAYS) if t)
+    for rx, say in CLIP_SAYS: w = rx.sub(say, w)
+    return w
 
 
 # ------------------------------------------------------------------ the look at every picture and every clip
@@ -100,8 +105,8 @@ def _b64(im, w=768):
     if im.width > w: im = im.resize((w, round(im.height * w / im.width)))
     b = io.BytesIO(); im.convert("RGB").save(b, "JPEG", quality=90); return "image/jpeg", base64.b64encode(b.getvalue()).decode()
 
-def frames(path, n=5):
-    """n pictures of a clip, evenly from its first frame to its last."""
+def frames(path, n=None):
+    """n pictures of a clip (else A_SECOND a second), evenly from its first frame to its last."""
     import cv2
     from PIL import Image
     cap = cv2.VideoCapture(path); v = []
@@ -109,7 +114,16 @@ def frames(path, n=5):
         ok, f = cap.read()
         if not ok: break
         v.append(f)
-    cap.release(); return [Image.fromarray(v[round(i * (len(v) - 1) / (n - 1))][:, :, ::-1]) for i in range(n)] if len(v) >= n else []
+    n = n or max(5, round(A_SECOND * len(v) / (cap.get(cv2.CAP_PROP_FPS) or 24))); cap.release(); return [Image.fromarray(v[round(i * (len(v) - 1) / (n - 1))][:, :, ::-1]) for i in range(n)] if len(v) >= n else []
+
+def side_by_side(ims):
+    """A clip's moments as few pictures: three in a row, two rows each, in their order."""
+    from PIL import Image
+    h = round(TILE_W * ims[0].height / ims[0].width); out = []
+    for i in range(0, len(ims), 6):
+        some = ims[i:i + 6]; sheet = Image.new("RGB", (3 * TILE_W, h * ((len(some) + 2) // 3)), (128, 128, 128)); out.append(sheet)
+        for j, im in enumerate(some): sheet.paste(im.resize((TILE_W, h)), (TILE_W * (j % 3), h * (j // 3)))
+    return out
 
 def look(path, st, k, sheet, ep):
     """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}. A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
@@ -117,10 +131,11 @@ def look(path, st, k, sheet, ep):
     from whatifs.models import ask_vision
     x = ST.shots(st)[k - 1]; clip = path.endswith(".mp4"); ims = frames(path) if clip else [Image.open(path)]
     if not ims: return {"faults": [("unseen", "it could not be read")], "appeal": 0, "draw": ""}
-    n = len(ims); shows = (f"Pictures 1 to {n} are taken from it, in order." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
+    m = len(ims); ims = side_by_side(ims) if clip else ims; n = len(ims)
+    shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: a hand, a finger or a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     ask = LOOK.format(what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(x["start"] + (f" -> {x['end']}" if clip else "")).replace('"', "'"),
                       kinds=", ".join(i for i in HARD + SOFT if i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
-    send = [_b64(im) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
+    send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     for _try in (0, 1):
         try:
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)

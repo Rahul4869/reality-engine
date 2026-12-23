@@ -72,7 +72,7 @@ def test_a_sound_stands_on_the_frame_of_its_cause_in_the_real_length(tmp_path):
     x, _r = made(st, tmp_path, ck); assert level(x, t, t + 0.1) > 3 * level(x, t - 0.2, t - 0.02)
 
 def test_the_mood_turns_and_comes_back():
-    st = ST.first_list()[0]; assert [SS.mood_at(st, k) for k in (1, 9, 10, 12, 13)] == ["PLAYFUL", "PLAYFUL", "TENDER", "TENDER", "PLAYFUL"]
+    st = ST.first_list()[0]; assert [SS.mood_at(st, k) for k in (1, 8, 9, 11, 12)] == ["PLAYFUL", "PLAYFUL", "TENDER", "TENDER", "PLAYFUL"]
     assert {SS.mood_at(ST.first_list()[4], k) for k in (6, 12)} == {"EPIC"}
 
 @pytest.mark.parametrize("mood", ST.MOODS)

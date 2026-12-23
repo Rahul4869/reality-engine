@@ -221,7 +221,7 @@ def test_a_story_is_failed_only_for_what_is_broken(monkeypatch, tmp_path, m, ans
 # ------------------------------------------------------------------ its own two checks of the finished file
 def test_the_picture_track_is_held_for_its_length_its_end_and_a_still_film(monkeypatch):
     say = lambda still=20.0, **m: (monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, **m)), monkeypatch.setattr(FJ, "still_time", lambda p: still), STR.seen({"path": "x"}, "a b", "SHM1")[0])[2]
-    assert say() == "" and say(words_per_s=1.8, median_shot_s=2.6, frame0_light=40.0) == "" and "80 s long" in say(length_s=80.0) and "fade" in say(fade=True) and "nothing moves in 71" in say(71.0) and "not be measured" in (monkeypatch.setattr(FJ, "measures", lambda *a: 1 / 0), STR.seen({"path": "x"}, "", "SHM1")[0])[1]
+    assert say(length_s=59.5) == "" and "59.5 s is the most" in say(length_s=60.0) and say(length_s=58.0, words_per_s=1.8, median_shot_s=2.6, frame0_light=40.0) == "" and "80 s long" in say(length_s=80.0) and "fade" in say(fade=True) and "nothing moves in 71" in say(71.0) and "not be measured" in (monkeypatch.setattr(FJ, "measures", lambda *a: 1 / 0), STR.seen({"path": "x"}, "", "SHM1")[0])[1]
 
 def _sound(tmp_path, voice=0.2, bed=0.02, silent=0.0, line=(1.0, 3.0), level=1.0):
     import numpy as np, soundfile as sf
