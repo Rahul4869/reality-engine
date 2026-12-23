@@ -46,6 +46,10 @@ def test_the_states_and_the_dearer_edits_are_in_the_films_money_and_it_still_fit
     m = KIN.lib()["meter"]["edit"]; assert m["ref_s"] == 24.5 and m["take_s"] == 44.0      # MEASURED by part M's proof: an edit that reads two pictures takes 68.4 s
 
 
+def test_the_looks_at_the_states_are_in_the_rupees_counted_before(states, setting):
+    setting("FELT_EYE_ON", "TRUE"); n = TK.looks_most("D"); setting("FELT_STATES_ON", "FALSE"); assert n == TK.looks_most("D") + ORD.SHOTS // 2 > 0      # one look a state
+
+
 def test_a_shot_made_again_after_the_file_was_looked_at_keeps_its_own_picture(states, wd, monkeypatch):
     road, sc, pl, st = _run(monkeypatch, wd); TK.clips(st, sc, pl, "SHK", wd); sc2, pl2 = _plan(); st2 = TK.begin(sc2, pl2, "SHK", wd, os.path.join(wd, "sheet.png"), {5: "a hand too many"})
     assert pl2["shots"][5]["src"] == "picture" and TK.follow({4: ""}, pl2["shots"]) == {4: ""} and "5" not in st2["raw"] and st2["pics"].get("5"), "the next try of the same state is offered first"

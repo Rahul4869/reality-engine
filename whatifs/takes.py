@@ -457,7 +457,7 @@ def looks_most(fmt):
     has no order), and for every other form."""
     if not (F.on(fmt) and F.ordeal() and S("FELT_EYE_ON", bool)): return 0
     n, t = F._ord().SHOTS, KIN.lib()["picture_tries"]; own = n // 2; one = lambda q: 1 if q <= SHEET_MOST else math.ceil(q / SHEET_MOST) + 1
-    return ((own - 1) * one(t["scene"]) + one(t["turn"]) + own * one(t["edit"]) + own if S("FELT_FREE_PICTURES_ON", bool) else 0) + (n + KIN.lib()["remakes"] // (1 if S("FELT_REFUSE_ON", bool) else 2) if S("FELT_TRIES_ON", bool) else 0)
+    return ((own - 1) * one(t["scene"]) + one(t["turn"]) + own * one(t["edit"]) + own + (n - own if stands() else 0) if S("FELT_FREE_PICTURES_ON", bool) else 0) + (n + KIN.lib()["remakes"] // (1 if S("FELT_REFUSE_ON", bool) else 2) if S("FELT_TRIES_ON", bool) else 0)
 
 def refusals_most(fmt):
     """The most second questions one film may ask: one a shot, on its winner. 0 with its cell off, without the free clips, and for every other form."""
