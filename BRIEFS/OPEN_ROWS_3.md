@@ -48,3 +48,10 @@ NOT YOURS: the lost second told to the writer and subscribers per kind of film (
 | YouTube's door | g2online, plus what troubles adds |
 | Google's stop, prices, new-voice test, taking back a bad change | the joiner reads both, keeps ONE, writes which and why, and keeps the tests of both |
 After every join: no function, test or cell of either side is gone unless named in the report.
+
+# ADDED 23 Dec 07:42 IST (for desk/lastrows-23dec)
+- ORDER 2, SENT ONLY ONCE, IS TAKEN FROM YOU: it is built now on desk/onepost-23dec (one slow answer of Instagram posts the same Reel two to four times inside ONE run: publish.py _ig_finish + ig_reel, release.py _instagram; and a dead run is sent again unlooked). Do not build it a second time; take that branch in when its report DUET/REPORT_ONEPOST.md stands.
+- NEW ORDER 9, SECRETS AND HOLES, for every month and not only once:
+  a) the script BRIEFS/LOGSCAN_PATTERNS.py (proven on made-up lines, used by hand on 97 job logs) becomes tools/logscan.py: reads the logs and the unzipped stored files of the last month's runs, prints file, line and the NAME of the pattern, NEVER the match itself; the monthly check-up runs it; a find = one card with what to do, no find = nothing. Its two patterns for the owner's name are left out here on purpose: read them from a secret or not at all, never from the code.
+  b) one step in Checks: zizmor (MIT), pinned, offline, severity high, on .github/. First run read by you; true holes are mended, the rest named in zizmor.yml with the reason. If the tool cannot be fetched, the step warns and does not hold a Merge.
+  c) .github/workflows/sample.yml keeps its stored files 90 days (lines 65 and 109): 14.
