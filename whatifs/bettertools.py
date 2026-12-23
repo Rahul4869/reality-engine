@@ -253,7 +253,7 @@ def put_back(role):
     return f"{r['from']} makes {MK.JOBS[role.split('_', 1)[1]]} again"
 
 def voice(now, b):
-    """A voice is never tested nor switched by itself (his item 874: George speaks every Short). A cheaper commercial voice maker that came since the last word is told, once a quarter at most."""
+    """A voice is never tested nor switched by itself (items 874 and 1057: his ear chose it, cell SHORT_VOICE_D). A cheaper commercial voice maker that came since the last word is told, once a quarter at most."""
     from whatifs import eleven as EL, notify as NT
     if b["voice"] and (now.date() - dt.date.fromisoformat(b["voice"])).days < AGAIN_D: return ""
     mine = EL.usd_1k(EL.model_id((LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", None))[1])); best = None

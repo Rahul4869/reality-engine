@@ -185,3 +185,16 @@ def test_a_maker_that_gave_way_stands_in_the_book_and_is_closed_when_it_is_back(
 
 def test_a_maker_nobody_uses_is_no_line_of_the_book(setting):
     assert MK.gone("clip_h3turbo_768_3s", "its page says it is retired", T0) and core.store().rows("Model_Changes") == []
+
+
+def test_a_maker_the_pipeline_took_can_go_back_but_never_to_one_that_is_gone(setting):
+    """The join of 23 Dec 2026: both kinds of line have the same role. The one the pipeline took by itself (TOOLS 4) has a way back; one that stood in for a lost maker has none."""
+    from whatifs import changes as CH, steward as STW
+    row = {"job": "figure", "model": "newmaker/man/edit", "bound": 0.03, "refs": "image_urls", "start": "", "args": {}}; now = core.now_utc()
+    setting("MAKERS_FOUND", json.dumps({row["model"]: row})); STW.switch("short_figure", {"id": row["model"]}, "tested beside it: as good", tier="week")
+    try:
+        c, = CH.on_trial(now + dt.timedelta(days=1)); assert CH.in_use(c) == row["model"] and CH.can_go_back(c)
+        CH.take_back(c, "the film judge passed 1 of the 6 Shorts made since", now + dt.timedelta(days=9)); assert LK.figure_kind() == "pic_google" and CH.on_trial(now + dt.timedelta(days=9)) == []
+        STW.switch("short_figure", {"id": row["model"]}, "once more", tier="week"); c, = CH.on_trial(now + dt.timedelta(days=10)); setting("MAKERS_GONE", json.dumps({SK.KINDS["pic_google"]["model"]: {"on": "2027-01-05", "why": "gone", "n": 1}}))
+        assert not CH.can_go_back(c), "the maker before it is gone from its seller"
+    finally: MK.forget(row["model"])

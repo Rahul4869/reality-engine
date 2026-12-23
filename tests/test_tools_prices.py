@@ -4,7 +4,7 @@ import datetime as dt, json
 import pytest
 from whatifs import core, drift as DR, looks as LK, makers as MK, models as M, pricebook as PB, samplekinds as SK
 D0, LATE = dt.datetime(2026, 12, 22, 6, tzinfo=dt.timezone.utc), dt.datetime(2027, 2, 8, 6, tzinfo=dt.timezone.utc)      # the day the book was read; 48 days later
-C = "clau" + "de-"; FAMILY = {f: f"{C}{f}-5-{1 if f == 'fable' else 5}" for f in ("fable", "opus", "sonnet", "haiku")}      # what tab Models says answers
+C = "clau" + "de-"; FAMILY = {f: f"{C}{f}-5-{2 if f == 'fable' else 5}" for f in ("fable", "opus", "sonnet", "haiku")}      # what tab Models says answers
 MODELS = {**FAMILY, "gem_pro": "gem" + "ini-3.1-pro-preview", "gem_flash": "gem" + "ini-3.8-flash", "gem_tts": "gem" + "ini-3.8-flash-tts", "gem_image": "gem" + "ini-3.1-flash-image"}
 FAST = "Fast mode pricing\nModel Input Output\nClaude Opus 5.5 $8 USD / MTok $40 USD / MTok\nClaude Opus 5 $10 USD / MTok $50 USD / MTok\n"
 BASE = """Model pricing
@@ -17,12 +17,12 @@ $0.20 / MTok
 $0.01 / MTok
 $0.50 / MTok for prompts over 100,000 tokens
 $2.50 / MTok
-Claude Fable 5.1
+Claude Fable 5.2
+$8 / MTok
+$40 / MTok
 $10 / MTok
-$50 / MTok
-$12.50 / MTok
-$20 / MTok
-$0.25 / MTok
+$16 / MTok
+$0.20 / MTok
 Claude Opus 5.5
 $4 / MTok
 $20 / MTok

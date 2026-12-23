@@ -16,6 +16,7 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting
 TAB = "Model_Changes"
 LOOK_MIN, LOOK_MAX, BEFORE_MIN, BEFORE_MAX, TRIAL_DAYS = 5, 10, 5, 20, 28
 FALL_P = {"judge": 0.025, "pictures": 0.01, "clips": 0.025}
+CLIP_MAKERS = ("hero", "short_clip")            # the roles whose clips a Short moves with: the older one, and the form-D Shorts' own since TOOLS 4 takes a new one by itself (the join of 23 Dec 2026)
 STILL_MIN = 2                                   # Shorts of a NEW CLIP MAKER whose clips stood still that are enough to look (three held in a row stop all Shorts)
 FALL_ALONE_P = 0.01                             # SAFECHANGE 7: a fall while no change of ours is on trial, asked once per LOOK_MAX Shorts
 MOVES = ("", "switch", "lever", "trial")        # the kinds of row that ARE a change ("" = the Model Steward's; "trial" = the learning part's, judged by its own rule); a "rollback" row ends one
@@ -193,7 +194,7 @@ def read(c, films, now=None, st=None):
     jv = next((s["judge"] for s in reversed(films) if s["judge"]), "")
     eye = max([_at(r) for r in st.rows(TAB) if r.get("role") == "gem_flash" and str(r.get("kind") or "") in ("switch", "rollback") and _at(r)] or [dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)])
     val = {"judge": lambda s: None if s["passed"] is None or (s["judge"] and s["judge"] != jv) else float(not s["passed"]), "pictures": lambda s: s["again"] if s["at"] >= eye else None}
-    if c["role"] == "hero": val["clips"] = lambda s: None if s["passed"] is None and not s["still"] else float(s["still"])      # a clip maker: did its clips move at all?
+    if c["role"] in CLIP_MAKERS: val["clips"] = lambda s: None if s["passed"] is None and not s["still"] else float(s["still"])      # a clip maker: did its clips move at all?
     out = {}
     for m, f in val.items():
         b = [x for x in map(f, old) if x is not None][-BEFORE_MAX:]; a = [x for x in map(f, new) if x is not None][:LOOK_MAX]
@@ -243,8 +244,8 @@ def second_try(now=None, waits=None):
         t = _at(r)
         film, still = str(r.get("status") or "").startswith("FILE_HELD (film_verdict)"), str(r.get("status") or "").startswith(f"FILE_HELD ({STILL}")
         if not (film or still) or not t or now - t > dt.timedelta(days=AGAIN_DAYS) or r["id"] in done or _js(r.get("steps")).get("again_of"): continue
-        c = next((c for c in mine if _at(c) <= t and (film or c["role"] == "hero")), None)
-        if c or any((film or x["role"] == "hero") and _at(x) and _at(x) <= t < (parse_iso(x.get("closed")) or now) for x in over): return {"row": r, "change": c, "old": (c or {}).get("role") or ""}
+        c = next((c for c in mine if _at(c) <= t and (film or c["role"] in CLIP_MAKERS)), None)
+        if c or any((film or x["role"] in CLIP_MAKERS) and _at(x) and _at(x) <= t < (parse_iso(x.get("closed")) or now) for x in over): return {"row": r, "change": c, "old": (c or {}).get("role") or ""}
     return {}
 
 
@@ -258,7 +259,9 @@ def can_go_back(c, st=None):
         from whatifs.org import execute as EX
         return (EX._get(c["detail"], st or store()) or {}).get("state") in ("applied", "verified")
     if role in DR.PROOFS or not c.get("from"): return False
-    if role in STW.ROLE_SETTINGS: return STW.usable(c["from"])
+    if role in STW.ROLE_SETTINGS:
+        from whatifs import makers as MK
+        return STW.usable(c["from"]) and not (role in MK.BOOK and (MK.model_of(c["from"]) or c["from"]) in {m for m, e in MK.marks().items() if not e.get("back")})      # a Short's maker that is gone at its seller is nothing to go back to
     if role in VOICES: return _eleven().listed(c["from"])
     s = DR._tstate().get(role) or {}
     return (s.get("prev") or s.get("was")) == c["from"] and not s.get("prev_retired") and not DR.not_found(role, c["from"])

@@ -171,7 +171,7 @@ def test_one_test_a_week_and_the_scouts_own_test_counts(monkeypatch):
 def test_while_another_change_is_young_nothing_is_tested(monkeypatch):
     core.store().append("Model_Changes", [{"ts": core.iso(NOW - dt.timedelta(days=5)), "role": "short_writer", "from": "a", "to": "b", "why": "x", "kind": "switch"}])
     _list(EDIT); asked = _look(monkeypatch); assert "one change at a time" in _go()["why"] and asked["eye"] == []
-    assert _go(NOW + dt.timedelta(days=21))["taken"] == EDIT
+    assert "still on trial" in _go(NOW + dt.timedelta(days=14))["why"] and _go(NOW + dt.timedelta(days=28))["taken"] == EDIT      # the join of 23 Dec 2026: the book's own rule (changes.TRIAL_DAYS), not this module's 14 days
 
 def test_the_book_of_changes_is_asked_once_it_is_on_the_branch(monkeypatch):
     """desk/safechange-22dec holds whatifs/changes.py (may_start(key, now) -> (ok, why)); it decides then, not the rule of this module."""
@@ -195,9 +195,9 @@ def test_a_taken_maker_whose_row_is_lost_never_stops_a_short(setting):
 
 
 # ------------------------------------------------------------------ the voice is only proposed; the live caller
-def test_a_cheaper_voice_is_only_told_and_george_speaks_on(monkeypatch):
+def test_a_cheaper_voice_is_only_told_and_his_voice_speaks_on(monkeypatch):
     core.store().append("Tool_Scout", [{"ts": core.iso(NOW), "endpoint_id": "newmaker/tts/v2", "name": "NewVoice 2", "category": "text-to-speech", "unit_price": 0.02, "unit": "1000 characters", "released": "2027-01-20", "licence": "commercial"}])
-    _look(monkeypatch); was = core.S("SHORT_VOICE_D"); _go(); c, = _cards("model_new"); assert "newmaker/tts/v2" in c["text"] and "George" in c["text"] and "Open Claude" in c["text"] and "speaks every Short" in c["text"]
+    _look(monkeypatch); was = core.S("SHORT_VOICE_D"); _go(); c, = _cards("model_new"); assert "newmaker/tts/v2" in c["text"] and was.split("|")[1] in c["text"] and "Open Claude" in c["text"] and "speaks every Short" in c["text"]
     assert core.S("SHORT_VOICE_D") == was and _changes() == [] and core.store().rows("Cost_Log") == []
     _go(NOW + dt.timedelta(days=30)); assert len(_cards("model_new")) == 1, "once a quarter at most"
 

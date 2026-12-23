@@ -22,8 +22,9 @@ def _model(mid, status="active", retires=None, voices=("George", "Rachel")):
 
 # ------------------------------------------------------------------ the list and the code are held together
 # every package the code imports -> its row of the book; links his own browser opens (the sign-in by hand, a chat link) that no job calls
-PACKAGES = {k: "R2" for k in ("requests", "numpy", "cv2", "PIL", "soundfile", "cryptography", "torch", "transformers", "kokoro", "huggingface_hub", "skia")}
-NOT_CALLED = ("localhost", "wa.me", "accounts.google.com")
+PACKAGES = {k: "R2" for k in ("requests", "numpy", "cv2", "PIL", "soundfile", "cryptography", "torch", "transformers", "kokoro", "huggingface_hub", "skia", "yaml")}      # yaml: tools/livesim.py, the test life
+NOT_CALLED = ("localhost", "wa.me", "accounts.google.com",
+              "ai.studio", "i.ytimg.com", "v3.fal.media", "x.invalid")      # the last four: words of the test life's made-up internet (tools/livesim_world.py), which opens no line
 
 def _hosts_outside(root):
     """The hosts of the workflows, the tools and the dashboard's own page (drift.hosts reads whatifs/ only)."""
@@ -35,9 +36,9 @@ def _hosts_outside(root):
                     with open(os.path.join(dp, f), encoding="utf-8") as fh: out.update(DR._HOST.findall(fh.read()))
     return out
 
-def test_only_the_machine_and_the_packages_are_watched_by_nobody():
+def test_no_row_is_watched_by_nobody():
     """R1 and R2 are built on desk/safechange-22dec; every other row has a watch, and each of the tools' rows has a live look."""
-    assert sorted(r["id"] for r in DR.BOOK if r["watch"] == "none") == ["R1", "R2"] and DR.UNWATCHED_MAX == 2
+    assert [r["id"] for r in DR.BOOK if r["watch"] == "none"] == [] and DR.UNWATCHED_MAX == 0      # R1 and R2, the machine and the packages, got theirs in SAFECHANGE 4: joined on 23 Dec 2026
     have = {r["id"]: r for r in DR.BOOK}
     for i in ("V7", "V11", "V12", "V13", "O1", "O3", "E1", "E2", "M1", "M2", "D1"): assert callable(have[i]["probe"]) and have[i]["when"] in ("daily", "weekly"), i
     assert {i for i, r in have.items() if r["when"] == "daily" and r["probe"]} == {"V10", "E1", "M2"}, "once a day only where a silent death would cost films: the store, the voice, the money"
@@ -82,10 +83,25 @@ def test_every_maker_and_every_download_is_read_from_the_code_itself():
 
 
 # ------------------------------------------------------------------ E1: George
+@pytest.mark.parametrize("name", ["Darian", "Sawyer", "Eldrin"])
+def test_a_lasting_voice_is_never_called_lost_because_the_list_does_not_name_it(setting, name):
+    """The join of 23 Dec 2026: his voice since 22 Dec is asked by its id (eleven.LASTING) and stands on no list of fal: looked up by its name it would be "gone" every
+    day and not one Short would start. Only its model can be gone."""
+    setting("SHORT_VOICE_D", f"voice_el_v4|{name}"); ok = asks({"api.fal.ai": (200, {"models": [_model(V4)]})})
+    assert TW.george(ok)[0] == "there" and TW.probe_george(ok)[0] == "ok"
+    assert TW.george(asks({"api.fal.ai": (404, {})}))[0] == "gone"
+
+def test_an_old_voice_that_left_the_list_stops_no_short_while_another_of_his_three_can_speak(setting, monkeypatch):
+    """His ear, item 1057: a refused voice's place is taken by the next of the three - by the seller's own answer, at the Short (eleven.speak)."""
+    setting("SHORT_VOICE_D", "voice_el_v4|George"); left = asks({"api.fal.ai": (200, {"models": [_model(V4, voices=("Rachel", "Adam"))]})})
+    s, n = TW.george(left); assert s == "there" and "George" in n and "Darian" in n, n
+    monkeypatch.setattr(EL, "SHORT_PICKS", ()); assert TW.george(left)[0] == "left"
+
 def test_the_voice_is_looked_at_every_day_and_told_apart(monkeypatch):
     ok = asks({"api.fal.ai": (200, {"models": [_model(V4)]})}); assert TW.probe_george(ok)[0] == "ok"
     gone = TW.probe_george(asks({"api.fal.ai": (404, {"error": {"type": "not_found"}})})); assert gone[0] == "changed" and V4 in gone[1] and "no other voice" in gone[1]
     assert TW.probe_george(asks({"api.fal.ai": (200, {"models": [_model(V4, "deprecated")]})}))[0] == "changed"
+    core.set_setting("SHORT_VOICE_D", "voice_el_v4|George"); monkeypatch.setattr(EL, "SHORT_PICKS", ())      # a voice asked by its name, and nobody left to take its place
     left = TW.probe_george(asks({"api.fal.ai": (200, {"models": [_model(V4, voices=("Rachel", "Adam"))]})})); assert left[0] == "changed" and "George" in left[1]
     soon = TW.probe_george(asks({"api.fal.ai": (200, {"models": [_model(V4, retires="2027-03-01T00:00:00Z")]})})); assert soon[0] == "changed" and "2027-03-01" in soon[1]
     for a in ((500, "x"), (429, {}), (200, {"other": 1}), (200, {"models": [dict(_model(V4), openapi={})]})): assert TW.probe_george(asks({"api.fal.ai": a}))[0] == "blind", a

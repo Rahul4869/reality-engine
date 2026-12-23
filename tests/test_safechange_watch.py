@@ -145,3 +145,11 @@ def test_the_daily_job_really_asks_it(monkeypatch):
     monkeypatch.setattr(CH, "watch", lambda now=None, st=None: asked.append(1) or [])
     assert cli.strategy_round() is True and asked and any(w["id"] == "short_results" for w in RK.WATCH)
     core.set_setting("SHORT_WATCH_ON", "FALSE"); asked.clear(); RK.run(T0); assert not asked
+
+
+def test_the_clip_maker_of_the_form_d_shorts_is_looked_at_from_its_second_short_too(setting):
+    """The join of 23 Dec 2026: TOOLS 4 may take a new clip maker for the Shorts under a role of its own; clips that stand still end it as early as the older one."""
+    from whatifs import changes as CH
+    films = [{"id": f"b{i}", "at": T0 - (12 - i) * D, "passed": True, "judge": "j", "again": 0.0, "still": False, "old": ""} for i in range(10)] + [{"id": f"a{i}", "at": T0 + (i + 1) * D, "passed": None, "judge": "", "again": 0.0, "still": True, "old": ""} for i in range(2)]
+    for role, fell in (("hero", True), ("short_clip", True), ("short_plain", None)):
+        got = CH.read({"ts": iso(T0), "role": role, "from": "a", "to": "b"}, films, T0 + 5 * D); assert (got.get("clips") or {}).get("fell") is fell, role

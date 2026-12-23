@@ -359,7 +359,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Script_Fingerprints | 3 | ts, episode_id, sig |  |
 | Owner_Briefs | 10 | ts, id, target, premise, brief_json, scores_json ... |  |
 | Impact_Maps | 4 | ts, episode_id, signature, summary |  |
-| Tool_Scout | 8 | ts, endpoint_id, name, category, unit_price, unit ... |  |
+| Tool_Scout | 10 | ts, endpoint_id, name, category, unit_price, unit ... |  |
 | Reach | 6 | key, date, video_id, impressions, ctr, updated |  |
 | Breakout_Scores | 8 | ts, episode_id, format, score, grade, weakest ... |  |
 | Obs_Pairs | 17 | id, week, ring, chan, chan_h, small ... |  |
@@ -452,6 +452,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
 | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
+| whatifs/bettertools.py | Better makers of a Short's pictures and clips: found by the scout, tested once beside the one in use, taken when at least as good; a voice is only proposed. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |
@@ -1096,8 +1097,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 330.94 |
-| one month | | | 5757.66 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 570.94 |
+| one month | | | 5997.66 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

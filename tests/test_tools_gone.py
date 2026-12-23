@@ -88,7 +88,8 @@ def test_the_words_of_elevenlabs_itself_never_bring_another_voice(monkeypatch, s
     def no(mid, args): asked.append(args["voice"]); raise RuntimeError('fal submit 422: {"detail": "quota_exceeded: this voice request exceeds your quota"}')
     monkeypatch.setattr(EL, "_call", no); monkeypatch.setattr(EL, "door", lambda *a, **k: (True, "ok"))
     with pytest.raises(EL.ElevenFailed, match="quota"): EL.speak("One line.", "George", EL.TTS["v4"], 1, "SHT3F|short", only=True)
-    assert asked == ["George"]
+    assert asked == ["George"] + [EL.LASTING[v][0] for v in EL.SHORT_PICKS]      # the join of 23 Dec 2026: a refusal asks the next of his three (free), the same refusal for each says it is not the voice - and nobody spoke
+    assert core.store().rows("Cost_Log") == []
 
 
 # ------------------------------------------------------------------ 429 for an hour, no connection

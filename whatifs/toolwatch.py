@@ -80,7 +80,8 @@ def actions(root=None):
 # ------------------------------------------------------------------ E1, E2, M1, M2: what a Short is made with
 def george(ask=None):
     """(state, note) of the Shorts' voice on fal's listing: there | gone (the version in use, and no newer one) | newer (gone, but a newer one is listed) |
-    left (the version stands without the voice of cell SHORT_VOICE_D) | leaving (its last day is known) | unread."""
+    left (the version stands without the voice of cell SHORT_VOICE_D, and nobody follows it) | leaving (its last day is known) | unread. A LASTING voice is
+    asked by its id and stands on no list (the join of 23 Dec 2026): only its model can be gone here; the seller's own refusal is told by eleven.voice_card."""
     from whatifs import eleven as EL, looks as LK, scout as SC
     ask = ask or _ask; kind, name = LK.voice_pick(); eng, line = LK.VOICE_KINDS.get(kind) or ("", None)
     if eng != "eleven": return "there", "the Shorts do not speak with ElevenLabs"
@@ -93,10 +94,14 @@ def george(ask=None):
         if new: return "newer", f"{mid} is gone; {new[0]} is listed"
         return "gone", f"fal, its seller, no longer offers it ({mid})"
     if m.get("retires_at"): return "leaving", f"fal stops {mid} on {str(m['retires_at'])[:10]}" + (f"; its successor there: {m['replacement']}" if m.get("replacement") else "")
+    name = EL.voice_name(name)
+    if name in EL.LASTING: return "there", f"{mid} is on fal's list; {name} is asked there by its own id"
     p = next((v.get("properties", {}).get("voice") for k, v in (((m.get("openapi") or {}).get("components") or {}).get("schemas") or {}).items() if k.endswith("Input")), None)
     names = [str(x) for x in ((p or {}).get("examples") or []) + ((p or {}).get("enum") or [])]
     if not names: return "unread", f"{mid} is on fal's list, but its voices could not be read"
-    if name not in names and not re.search(rf"\b{re.escape(name)}\b", str(p.get("description") or "")): return "left", f"{name} is no longer among the voices of {mid}"
+    if name not in names and not re.search(rf"\b{re.escape(name)}\b", str(p.get("description") or "")):
+        nxt = EL.stand_in([name], True)                                               # his ear, item 1057: a voice the seller refuses gives its place to the next of the three
+        return ("there", f"{name} is no longer among the voices of {mid}: refused there, {nxt} speaks") if nxt else ("left", f"{name} is no longer among the voices of {mid}")
     return "there", f"{name} is on {mid}"
 
 def _lost_words(note):
