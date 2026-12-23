@@ -1,24 +1,24 @@
 # REPORT FELTM (23 Dec 2026): the free machines of a felt film. Branch desk/feltm-23dec
-SECOND PIECE (23 Dec, 08:00 IST): ONE START SERVES SEVERAL ASKS. `freemotion.film(job)` -> .pictures(jobs), .edit(jobs), .clips(jobs), .close(); each answers {ok, usd, files, note}, never raises. K has it in the agent's job already; since then Film books each ask on the tab itself and prices a warm ask without a start: K copies cloud_*.py and freemotion.py anew.
+SECOND PIECE: ONE START SERVES SEVERAL ASKS. `freemotion.film(job)` -> .pictures(jobs), .edit(jobs), .clips(jobs), .close(); each answers {ok, usd, files, note}, never raises. K has it in the agent's job already; since then Film books each ask on the tab and prices a warm ask without a start: K copies cloud_*.py and freemotion.py anew.
 | the scene machine, really run once, bill USD 0.137 (counted 0.205) | seconds | counted |
 |---|---|---|
 | first ask, two pictures | 63.6 | USD 0.111 |
 | second ask, 12 s later, warm | 9.0 | 0.030, the wait in it |
-SAVED by the second ask: 55 s, about USD 0.046 (a load of 0.063 less 0.017 of waiting). Edit (about 50 s, 0.055) and clip (100 s, 0.23) are only counted.
+SAVED by the second ask: 55 s, about USD 0.046 (load 0.063 less wait 0.017). Edit (about 50 s, 0.055) and clip (100 s, 0.23) are only counted.
 THE WAIT: a second of it costs what a second of loading costs, so waiting longer than the load loses even when the next ask comes: scene 50 s, edit 50, clip 100. Cell FREE_MOTION_WAIT_MIN (minutes, for all; K adds it; empty = these).
-NONE STAYS UP: closed by close(), by the wait, by the job's end however it goes, by the film's money. Seen red first. Real: the client was killed hard; the machine ended itself within 34 s (wait set to 30); Modal noticed the lost client only 2.5 minutes later.
+NONE STAYS UP: closed by close(), by the wait, by the job's end however it goes, by the film's money. Each clock was broken once after the code was written: its test went red. Real: the client was killed hard; the machine ended itself within 34 s (wait set to 30); Modal noticed only 2.5 minutes later.
 THE GUARDS stand in clips() itself, both roads, no switch: words, then a look at first and last picture; no answer = no clip. The agent's film asks filmtools.seen (Claude), the Short's road the picture eye (Gemini: about 8 more looks a film; the free proof now holds that key).
 THE TAKES lie on the volume "felt-takes" in a folder of the run (`Film.run`); `freemotion.fetch(run, to)` brings them: done really. Nobody empties it yet.
 REAL SOUNDS: whatifs/realsounds.py, 27 CC0 recordings (26 of FSD50K at one fixed commit, no key, checksums, and the breath shipped before), licence and maker checked per clip in the metadata by `python -m whatifs.realsounds`. man1-..., man2-... = one maker each; the four gasps may be four men. NO EAR HAS HEARD THEM. For K: DUET/FELTM_FOR_K.patch (the sound tool reads the shelf first); the description needs `realsounds.credit(realsounds.used(wd))`.
 NOT PROVEN: warm edits and clips, two machines up at once, a machine Modal takes away: offline only.
 
-FIRST PIECE. Two real starts, five orders came home, not forty.
+FIRST PIECE. One real start of each machine; five orders came home, not forty.
 
 ## The worst first
-1. THE MONTH'S STOP must be 25 (K has set it): the account's own meter stands at USD 18.14 and is asked before every start. Room for one film of 4.00 and part of a second in December.
+1. THE MONTH'S STOP must be 25 (K has set it). The account's meter, asked before every start, stood at USD 18.87 at 08:40 IST and other work on the account moves it: room for ONE film of 4.00.
 2. A FILM AS K COUNTS IT PASSES ITS USD 3.60. An edit that reads TWO pictures (scene + man) takes 68 s, not 44. kinds.json counts 44 for all and asks 3 tries: 8 x 3 = about USD 2.1 counted for that start alone. My code stops an edit start at USD 1.60: every shot gets its first two tries, the third is lost. Way out, best first: one picture an edit (ICE_LESSONS says the same: 44 s, and the man stays); or 2 tries.
-3. THE CLIP MODEL'S OWN SAFETY CHECKER IS OFF. It lives in a gated repository (nvidia/Cosmos-1.0-Guardrail) that asks to accept a licence; not accepted. In its place, before a clip: packaging.ad_risk on the words of every order (scene, edit, clip), and K's order of work, where clips are asked after the stills look. K's nine kinds' plain words all pass ad_risk. The owner can accept that licence if the desk wants the checker.
-4. NOT PROVEN ON THE REAL MACHINE, only offline: a clip from a first to a last picture (the hand's ten.py did it; my code gives the same call), a clip with both a parent and a last picture (nobody has done it), remakes, orders over two jobs, the fetch of the weights (they lay there already).
+3. THE CLIP MODEL'S OWN SAFETY CHECKER IS OFF. It lives in a gated repository (nvidia/Cosmos-1.0-Guardrail) that asks to accept a licence; not accepted. In its place, before a clip: packaging.ad_risk on the words of every order, and K's order of work, where clips are asked after the stills look. K's nine kinds' plain words all pass ad_risk. 
+4. NOT PROVEN ON THE REAL MACHINE, only offline: a clip from a first to a last picture (ten.py did it by the same call), a clip with both a parent and a last picture, remakes, orders over two jobs, the fetch of the weights (they lay there already).
 5. NOBODY HERE HEARS. The heart and breath track is right in time and level by measurement; whether it is felt is for the owner's ear.
 6. The proof wrote to a stand-in Sheet, so FREE_MOTION_PROOF on the real one is still empty and freemotion.on() stays no. K's calibrate mode must run `python -m whatifs.freemotion proof felt` once: about USD 0.50 on the bill, 0.7 to 0.95 counted.
 
@@ -47,4 +47,4 @@ The clip start was at first refused at home (the counts of the first two were hi
 5. takepick.py must be in the tree with P's later rule (only dead files rejected).
 
 ## Tests
-test_feltm_film 24 (each of the machine's clocks, the leash, the shared money and the look broken once: red), test_feltm_sounds 5, test_feltm_takes 22, test_feltm_body 7, test_job_imports 3, test_docs_current + test_v12_b0b 58: green. K's whole agent job ran green offline over these files in a scratch copy. Job 58's own: 57 green, 1 red, the same one on the base (test_a_rehearsal_never_reaches_the_real_machine: it sets HOME, which Python does not read on Windows). The whole suite was NOT run. Versions unmoved: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stillsproof 08c469298573. Job 58's machine tests now also run on Windows (the fake client no longer needs fork).
+test_feltm_film 24 (each of the machine's clocks, the leash, the shared money and the look broken once: red), test_feltm_sounds 5, test_feltm_takes 22, test_feltm_body 7, test_job_imports 3, test_docs_current + test_v12_b0b 58: green. K's agent job ran green offline over these files (scratch copy, openssl's environment mended for Windows). Job 58's own: 57 green, 1 red, the same one on the base (test_a_rehearsal_never_reaches_the_real_machine: it sets HOME, which Python does not read on Windows). The whole suite was NOT run. Versions unmoved: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stillsproof 08c469298573. Job 58's machine tests now also run on Windows (the fake client no longer needs fork).
