@@ -161,12 +161,13 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
-def cadence(now=None, skip_wait=False):
+def cadence(now=None, skip_wait=False, ahead=False):
     """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
     it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence). SHORT_FIXES F4: skip_wait
     (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
-    held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses."""
+    held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses. ahead (hit_ahead): a planned Short of
+    the month comes early, one a day while a hit is open - the week's rate and the pace step aside, the month's count and every other door stand."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
     mine = [(parse_iso(r.get("ts")), _unmade(r) or _kept(r), r) for r in _rows() if not _followup(r)]; mine = [(t, h, r) for t, h, r in mine if t]      # K3 (MEND list): a KEPT Short is not counted - as one the short gate held
     made = [t for t, h, _ in mine if not h]
@@ -181,6 +182,7 @@ def cadence(now=None, skip_wait=False):
     from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
     per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
+    if ahead: per_w, gap = max(per_w, 7 * MU.OWED_DAY_MAX), float(MU.OWED_GAP_MIN_H)
     owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
@@ -191,6 +193,8 @@ def cadence(now=None, skip_wait=False):
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
+    if not owed and month and S("HIT_DAILY_ON", bool) and any(not h and t.strftime("%Y-%m") == mk and str(r.get("follow_of") or "") for t, h, r in mine):
+        apart = max(apart, 24.0 * MU.days_left(now) / (per_m - month + 1))      # after a hit took planned Shorts early, the rest reach to the month's end: no silence after a winner
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
         sp = G.split(now)
@@ -403,6 +407,14 @@ def planned_today(now=None):
     now = now or now_utc(); end = now.astimezone(IST).replace(hour=23, minute=59, second=0, microsecond=0).astimezone(dt.timezone.utc)
     return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
 
+def hit_ahead(now=None):
+    """Items 640 and 1115 (23 Dec 2026): at 12 Shorts a month a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
+    So on a day of an open hit with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
+    from whatifs import push as PU
+    now = now or now_utc(); q = planned_follow(now) if S("HIT_DAILY_ON", bool) else None
+    if not q or PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
+    return cadence(now, ahead=True)[0]
+
 def _order_form(q):
     """The form of the Short an order follows (its money is asked at that form's price), else form D's."""
     f = next((str(r.get("format") or "") for r in _rows() if str(r.get("id")) == str(q.get("video_key"))), "")
@@ -432,7 +444,7 @@ def due(now=None, skip_wait=False):
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    return bool(voice_waiting(now) or extra_due(now)) or cadence(now, skip_wait)[0]      # ROLES B5 (item 639): the push's daily Short on a winner is due too (extra_due); THIRD PR T9 (TV-b): a Short waiting for its voice is due
+    return bool(voice_waiting(now) or extra_due(now)) or cadence(now, skip_wait)[0] or hit_ahead(now)      # ROLES B5 (item 639): the push's daily Short on a winner is due too (extra_due); THIRD PR T9 (TV-b): a Short waiting for its voice is due
 
 def room_for_one(now=None):
     """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
@@ -2803,7 +2815,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
     from whatifs import push as PU
-    if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
+    if not wait and not order and not force and not cadence(now, skip_wait)[0] and not hit_ahead(now): return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
     if wait:                                                                     # JOB 26 D1: the repair roads its first run spent stay spent (one hearing, one rewrite a Short)
         for k_ in json.loads(wait["draft"]).get("spent") or []: {"open": _OPEN_RETRIED, "mend": _GATE_MENDED, "ear": _EAR_HEARD}[k_].add(ep)
