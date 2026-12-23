@@ -1,6 +1,7 @@
 """The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. See docs/CURRENT/SYSTEM.md."""
 # Each service's answer is as hard as the code's own record says the real one is (KINDNESS below is printed in the report). A road nobody wrote here
 # answers 404 and is listed (World.unknown): an unknown road is a hole of this tool, never a silent yes.
+import sys
 import base64, calendar, datetime as dt, hashlib, io, json, os, random, re, struct, subprocess, zlib
 from urllib.parse import urlsplit, parse_qs, unquote
 
@@ -146,7 +147,7 @@ class World:
         return 0.05
     def pay(self, t, who, usd):
         """What the world really charges (USD), by UTC month and seller: held against the pipeline's own book."""
-        m = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m"); self.paid.setdefault(m, {}); self.paid[m][who] = self.paid[m].get(who, 0.0) + usd
+        m = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m"); self.paid.setdefault(m, {}); self.paid[m][who] = self.paid[m].get(who, 0.0) + usd; os.makedirs(os.path.join(os.environ.get("RUNNER_TEMP", "."), "life"), exist_ok=True); open(os.path.join(os.environ.get("RUNNER_TEMP", "."), "life", "pay.txt"), "a").write(f"{int(t)} {who} {usd:.5f} {sys._getframe(1).f_lineno} {sys._getframe(1).f_locals.get('mid')}\n")
 
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
