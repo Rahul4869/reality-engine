@@ -120,9 +120,14 @@ def _story_judge(p):
     return json.dumps(d)
 
 LOOKED = {}
+MISSED = {}      # {a story's id: how many of its Shorts' first pictures no stranger understands, either opening}: of this life alone (livesim_film.install)
 def vision(prompt, ep=""):
     """The look at one picture or clip of a story: one try in eight has a fault that must be made again, one in eight a small one; every other question has fakes.py's own answer."""
     p = str(prompt)
+    if "What can this person do that nobody can" in p:          # frame zero: understood by its topic, unless this life says otherwise
+        from whatifs import storyshort as ST
+        r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), {}); n = len([x for x in ST.rows() if x.get("id") == r.get("id")])
+        return json.dumps({"can": "" if n <= MISSED.get(str(r.get("id")), 0) else f"it is about {', '.join(json.loads(r.get('json') or '{}').get('topic_words') or ['nobody knows'])}", "odd": ""})
     if "What is this film about?" in p:                         # the stranger's four stills: one in five names something else
         from whatifs import storyshort as ST
         r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), {}); return json.dumps({"about": "people in a town" if h01("frames", ep) < 0.2 else f"it is about {', '.join(json.loads(r.get('json') or '{}').get('topic_words') or ['nobody knows'])}"})
