@@ -59,5 +59,5 @@ Real machines with these orders; the loop with the real service; the jobs on Git
 
 TESTS
 PART K's own 40 files: 989 passed, 0 failed (the film files at the closed head, the others at 99721b75; between the two only the four film modules changed).
-Wide run: 469 of 616 files, the first 293 before orders 9 to 13. Red: one test each in test_job3_short_formats and test_onepr_g and the livesim pin, all red on the base too.
-Rehearsal GREEN 14 of 14 at 187270f0; not repeated since. PLAN GUARD GREEN, gen_docs without a difference.
+Wide run: 486 of 616 files, the first 293 before orders 9 to 13. Red: one test each in test_job3_short_formats and test_onepr_g and the livesim pin, all red on the base too.
+Rehearsal GREEN at a444e933. PLAN GUARD GREEN, gen_docs without a difference.
