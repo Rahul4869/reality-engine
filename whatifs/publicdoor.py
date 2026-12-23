@@ -481,7 +481,7 @@ def may_start(kind, now=None, form=None):
                 except Exception: pass
         words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
         if words:
-            log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN")
+            log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN", public=f"short: not started - {GOOGLE_WHY} does not hold one Short")
             try: NT.send("recharge", words, tier="now", default="no new Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
             except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
             return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"

@@ -39,6 +39,13 @@ def test_a_short_does_not_start_on_a_google_balance_that_cannot_judge_it(world, 
     assert start(world)[0]["skipped"] == "google_balance" and len(cards()) == 1                        # asked again: the same card
 
 
+def test_the_public_log_says_which_door_and_never_his_balance(world, setting, capsys):
+    """23 Dec 2026: the run's log is public; the line of a Short that waits for Google printed what is left there and what one Short costs, at every tick."""
+    told(setting, usd(part()) - 0.02); capsys.readouterr(); start(world); out = [l for l in capsys.readouterr().out.splitlines() if "short: not started" in l]
+    assert out and not any(ch.isdigit() for ch in out[0].split("not started")[1]) and "Google" in out[0], out
+    core.flush_log(); assert any("USD" in str(r.get("message")) and "short: not started" in str(r.get("message")) for r in core.store().rows("Run_Log"))      # his private Sheet keeps the figures
+
+
 def test_a_balance_that_holds_the_whole_part_starts_the_short(world, setting):
     told(setting, usd(part()) + 0.02)
     assert start(world) == ("started", 1) and cards() == []
