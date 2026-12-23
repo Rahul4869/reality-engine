@@ -83,8 +83,9 @@ def test_a_film_the_free_machine_carries_costs_no_picture_and_no_clip(setting):
     assert L["hero_clips"]["n"] == 0 == L["pictures"]["n"] and L["hero_clips"]["most"] > 0 and "rented_machine" not in L
     assert {"writing", "story_judge", "voice", "story_looks", "stranger", "short_localize", "film_judge"} <= set(L) and 90 <= sum(x["inr"] for x in L.values()) <= 160
 
-def test_a_film_the_stand_ins_make_costs_every_picture_and_every_clip(setting):
-    setting("STORY_ON", "TRUE"); st = first(); v = spoken(st); pl = STR.plan(st, v); L = _by(pl["shots"], v["seconds"])
+@pytest.mark.parametrize("n", [0, 1])
+def test_a_film_the_stand_ins_make_costs_every_picture_and_every_clip(setting, n):
+    setting("STORY_ON", "TRUE"); st = first(n); assert n == 0 or len(ST.pictures(st)) < len(ST.shots(st)); v = spoken(st); pl = STR.plan(st, v); L = _by(pl["shots"], v["seconds"])
     clips, pics = sum(1 for s in pl["shots"] if s["type"] != "still"), sum(1 for s in pl["shots"] if s["src"] == "picture"); assert clips == len(ST.filmed(st)) and pics == len(ST.pictures(st))
     assert L["hero_clips"]["n"] == L["hero_clips"]["most"] == round(clips * 1.3) * 5 and L["pictures"]["n"] == round((pics + 2) * 1.3) and 600 <= sum(x["inr"] for x in L.values()) <= 1100
 
