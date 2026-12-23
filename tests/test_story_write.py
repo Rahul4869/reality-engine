@@ -187,7 +187,7 @@ def test_a_judge_that_does_not_answer_holds_nothing(asked):
 
 
 # ---------------------------------------------------------------- five openings, one reader
-OPEN = [{"say": f"Way in number {w}, and she knows.", "screen": f"SHE TASTES LIE {k}", "picture": f"A second tea cup stands on the kitchen table, the grandmother holds up {w} fingers in green steam."}
+OPEN = [{"say": f"Way in number {w}: my grandmother knows.", "screen": f"SHE TASTES LIE {k}", "picture": f"A second tea cup stands on the kitchen table, the grandmother holds up {w} fingers in green steam."}
         for k, w in enumerate(("one", "two", "three", "four", "five"), 1)]
 def with_openings(*some): return raw() | {"openings": list(some or OPEN)}
 def row_of(ep, st, notes): ST.keep(st, ep, notes); return [r for r in ST.rows() if r["short_id"] == ep][0]
@@ -233,6 +233,87 @@ def test_the_writer_is_asked_for_five_openings_and_the_reader_for_the_strongest(
 
 def test_the_first_stories_have_no_openings_and_their_row_says_so():
     ST.story("SH1"); r = ST.rows()[0]; assert "its own first beat stands: none were handed in" in r["note"]
+
+
+# ---------------------------------------------------------------- one topic, the same everyday words in four places
+def with_words(*w): return raw() | {"topic_words": list(w)}
+def topic_says(r): return " ".join(say for c, say in ST.faults(ST.read(r)) if c == "topic")
+
+def test_the_topics_words_stand_in_the_title_the_first_line_and_the_description():
+    from whatifs import release as REL
+    assert topic_says(with_words("grandmother", "lie")) == "" and topic_says(with_words("grandma's", "lying")) != ""
+    r = with_words("grandmother", "lie"); r["title"] = "What If She Knew?"; r["beats"][0]["lines"][0]["say"] = "What if she could taste it all?"
+    said = topic_says(r); assert all(w in said for w in ("the title", "the first spoken line", "the first line of the description", "'grandmother', 'lie'")) and "screen" not in said      # no words of its own on the screen: the captions show the first line
+    st = ST.read(raw()); row = {"slate": "story:x", "title": st["title"], "script": "It's over. So you delete it.\nBut she gets them."}
+    assert REL.texts(row)["youtube"]["description"].splitlines()[0] == "It's over. So you delete it." and REL.texts(dict(row, slate=""))["youtube"]["description"].splitlines()[0] == "It's over."      # a story's first line whole; an older Short as before
+
+@pytest.mark.parametrize("a, b, same", [("feel", "feeling", True), ("deleted", "delete", True), ("deleting", "deleted", True), ("lie", "lied", True), ("photo", "photos", True), ("ex", "ex", True), ("ex", "exam", False), ("lie", "live", False), ("phone", "phantom", False)])
+def test_a_word_is_known_in_its_everyday_forms(a, b, same): assert ST.says([a], f"Then you {b}, quietly.") is same
+
+@pytest.mark.parametrize("words", [None, [], ["lie"], "lie", ["a", "b", "c", "d", "e"], [7, {}]])
+def test_a_story_without_its_topic_words_is_told_so_and_never_held(words):
+    r = raw(); r.pop("topic_words", None)
+    if words is not None: r["topic_words"] = words
+    st = ST.read(r); assert "two to four" in topic_says(r) and ST.broken(ST.faults(st)) == []
+
+def test_a_missing_topic_word_reaches_the_rewrite_and_the_opening_takes_its_mended_line(asked):
+    o = [dict(OPEN[0]), dict(OPEN[1], say="She tasted it again, all of it.", screen="ONE MORE CUP")]; mended = dict(o[1], say="She tasted my lie again, all of it.", screen="ONE MORE LIE")
+    asked.say["story_writer"] = [with_words("grandmother", "lie") | {"openings": o}, with_words("grandmother", "lie") | {"openings": [mended]}]; asked.say["jury"] = [{"opening": 2, "opening_why": "the cup"}]
+    st, notes = ST.write("S1"); again = asked.log[2][2]; assert "the first spoken line" in again and "the first words on the screen" in again and "'grandmother', 'lie'" in again and len(asked.log) == 3 and notes == []
+    assert ST.spoken(st)[0]["say"] == mended["say"] and st["screen"] == mended["screen"] and ST.shots(st)[0]["start"] == o[1]["picture"] and "opening 2 of 2" in st["opened"]
+
+def test_a_rewrite_that_brings_another_opening_does_not_replace_the_readers(asked):
+    o = [dict(OPEN[0]), dict(OPEN[1], say="She tasted it again, all of it.", screen="")]; other = dict(o[1], say="My grandmother hates every lie.")
+    asked.say["story_writer"] = [with_words("grandmother", "lie") | {"openings": o}, with_words("grandmother", "lie") | {"openings": [other]}]; asked.say["jury"] = [{"opening": 2, "opening_why": "the cup"}]
+    st, notes = ST.write("S1"); assert ST.spoken(st)[0]["say"] == o[1]["say"] and [n[:6] for n in notes] == ["topic:"]      # written on its row, never held
+
+def test_the_writer_is_told_of_the_four_places():
+    f = " ".join(ST.form().split()); assert '"topic_words": ["two to four' in f and "every opening" in f
+
+
+# ---------------------------------------------------------------- the shapes of films that broke out
+SHAPES = [{"id": "two-doors", "opens": "somebody holds a thing he must not open", "question": "will he open it", "changes": ["at 9 s he looks", "at 21 s it moves"], "turn": "it was for her", "end": "she knocks", "why_sent": "to the one who would open it",
+           "fits": ["JEALOUSY", "TEMPTATION"], "feeling": "wanting to know", "source": {"title": "What If Your Cat Paid The Rent?", "channel": "a channel", "views": 9000000}},
+          {"id": "last-call", "opens": "a telephone rings in an empty room", "question": "who calls", "changes": ["at 12 s a voice we know"], "turn": "it is tomorrow", "end": "it rings again", "why_sent": "to somebody one misses",
+           "fits": ["LOVE", "ONE_MORE_TIME"], "feeling": "missing somebody", "source": {"title": "The Phone Of The Dead", "channel": "b channel", "views": 8000000}}]
+
+@pytest.fixture
+def stock(monkeypatch):
+    """data/story/shapes.json as the test wants it: a list, or any text."""
+    real, box = ST._file, [SHAPES]
+    monkeypatch.setattr(ST, "_file", lambda name: (box[0] if isinstance(box[0], str) else json.dumps(box[0])) if name == "shapes.json" else real(name)); return box
+
+def follows(*ids):
+    for i, x in enumerate(ids): ST.keep(ST.read(raw()) | {"shape": x}, f"P{i}")
+
+def test_the_writer_sees_the_shapes_without_their_source_and_names_the_one_it_follows(asked, stock):
+    asked.say["story_writer"] = [raw() | {"shape": "last-call"}]; st, notes = ST.write("S1"); prompt = asked.log[0][2]
+    for w in ("two-doors", "last-call", "at 21 s it moves", "who calls", "to somebody one misses", "a NEW story"): assert w in prompt, w
+    for w in ("Cat Paid", "a channel", "9000000", "Phone Of The Dead", "source"): assert w not in prompt, w
+    assert st["shape"] == "last-call" and notes == [] and "follows the shape last-call" in row_of("S1", st, notes)["note"] and len(asked.log) == 2 and '"shape": ' in ST.form()
+
+def test_the_nearest_to_the_idea_comes_first_and_the_last_three_storys_shapes_rest(stock, monkeypatch):
+    ids = lambda idea="": [x["id"] for x in ST.shapes(idea)[0]]
+    assert ids("a story of LOVE, she misses him") == ["last-call", "two-doors"] and ids("JEALOUSY") == ["two-doors", "last-call"]
+    stock[0] = SHAPES + [dict(SHAPES[0], id=f"more-{i}") for i in range(2)]; assert len(ids("TEMPTATION")) == 3 and "last-call" not in ids("TEMPTATION")
+    follows("two-doors", "more-0", "", ""); assert "two-doors" in ids("TEMPTATION") and "more-0" not in ids("TEMPTATION")      # the first one is four stories back
+    monkeypatch.setattr(ST, "lead", lambda now=None: "ONE_MORE_TIME"); p = ST.ask_words(); assert p.index("last-call") < p.index("two-doors")
+
+@pytest.mark.parametrize("box, why", [([], "the stock is empty"), ("", "could not be read"), ("no json", "could not be read"), ({"a": 1}, "the stock is empty"), ([{"opens": "no id"}, 7], "the stock is empty")])
+def test_without_a_stock_the_writer_works_as_before_and_the_row_says_so(asked, stock, box, why):
+    stock[0] = box; asked.say["story_writer"] = [raw() | {"shape": "last-call"}]; st, notes = ST.write("S1")
+    assert "SHAPES THAT BROKE OUT" not in asked.log[0][2] and st["shape"] == "" and notes == [] and st["title"] == RAW["title"] and "no shape: " in row_of("S1", st, notes)["note"] and why in st["followed"]
+
+def test_a_shape_that_was_not_shown_counts_as_none(asked, stock):
+    asked.say["story_writer"] = [raw() | {"shape": "my-own"}]; st, notes = ST.write("S1"); assert st["shape"] == "" and "no shape: the writer named none" in row_of("S1", st, notes)["note"]
+
+def test_the_film_a_shape_was_taken_from_is_never_told_again(asked, stock):
+    r = raw() | {"title": "What If Your Cat Paid All The Rent?", "topic_words": ["grandmother", "cat"], "shape": "two-doors"}; asked.say["story_writer"] = [r]
+    with pytest.raises(ST.Held, match="a film that is there already") as e: ST.write("S1")
+    assert "Paid The Rent" not in str(e.value) and "Paid The Rent" not in asked.log[2][2].replace(r["title"], "")
+
+def test_a_shipped_stock_can_be_read_and_the_first_stories_say_they_follow_none():
+    assert isinstance(json.loads(ST._file("shapes.json")), list); ST.story("SH1"); assert "no shape" in ST.rows()[0]["note"]
 
 
 # ---------------------------------------------------------------- what the writer is told

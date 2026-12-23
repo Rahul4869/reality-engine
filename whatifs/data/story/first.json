@@ -4,6 +4,7 @@
   {
    "id": "whole-day",
    "title": "What If Your Girlfriend Could Feel Everything You Feel?",
+   "topic_words": ["girlfriend", "feel"],
    "well": "LOVE",
    "moment": "I look calm, but I am scared that I am not good enough for her.",
    "power": "she feels every feeling he has, in her own body",
@@ -929,6 +930,7 @@
   {
    "id": "deleted-messages",
    "title": "What If Your Ex Got Every Message You Ever Deleted?",
+   "topic_words": ["ex", "message", "deleted"],
    "well": "LOVE",
    "moment": "At two in the morning I write to her, and then I delete it, because it is over.",
    "power": "every deleted message flies to the one it was meant for",
@@ -1655,6 +1657,7 @@
   {
    "id": "every-rule",
    "title": "What If You Were The Only One Allowed To Break Every Rule?",
+   "topic_words": ["break", "rule"],
    "well": "FORBIDDEN",
    "moment": "I want to do the one thing I may not do, and I do not dare.",
    "power": "every rule stops at his feet",
@@ -2503,6 +2506,7 @@
   {
    "id": "tomorrows-photos",
    "title": "What If Your Phone Showed Tomorrow's Photos?",
+   "topic_words": ["phone", "photos", "tomorrow"],
    "well": "ONE_MORE_TIME",
    "moment": "I am so afraid of what may come tomorrow that I miss the ones who are here today.",
    "power": "tonight his phone already holds the photos it will take tomorrow",
@@ -3242,6 +3246,7 @@
   {
    "id": "woke-up-with-powers",
    "title": "What If You Woke Up With Goku's Powers?",
+   "topic_words": ["powers", "woke up"],
    "well": "SAVING",
    "moment": "Just once I want to be the one who is strong enough when it matters.",
    "power": "he wakes up full of a golden light that makes him strong enough for anything",
