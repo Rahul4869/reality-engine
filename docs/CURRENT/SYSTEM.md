@@ -590,12 +590,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
 | whatifs/storycold.py | The cold start of the story Shorts: what the Shorts feed did with each of them, what the next story changes by it, and the one line he gets. |
-| whatifs/storymarks.py | The story road: three marks of a written story before a picture is paid, and of the finished film as a note (help desk 4, 24 Dec 2026). |
+| whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
 | whatifs/storyrun.py | THE STORY ROAD, one story made into a Short: what is due, its money, its voices, its pictures and clips, the film, its checks and the hand-over. |
 | whatifs/storyshort.py | THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. |
 | whatifs/storysound.py | THE STORY ROAD, its sound (Rs 0, on the voice's real times): place, breath and every action are real recordings (CC0), each on the frame of its cause; heart, silence and the music that follows the heart by code. |
 | whatifs/storyvoice.py | THE STORY ROAD, its voices: the narrator and each figure in its own voice, each line in its tone, and the film's clock made from the words as they were really spoken. |
+| whatifs/storywords.py | The story road: a second version of a new story's weakest lines, and a reader who picks old or new side by side before a picture is paid; one round, it holds nothing. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
 | whatifs/takeback.py | A merged repair of the Repair Bot that turns the tests of main red is taken back by a pull request of the same bot, and he reads one line. |

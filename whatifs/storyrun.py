@@ -9,7 +9,7 @@ from whatifs import storyshort as ST, storysound as SS
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
 MEAN = {"pictures": 21, "clips": 17, "clip_s": 59.0, "people": 2, "seconds": 69.0}      # the five stories of the first list, counted 23 Dec 2026: what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
-MARKS_TOK = (4500, 3500)          # one reading of the three marks: the phrases with their pictures in, a mark for each and its thinking out (an estimate, 24 Dec 2026)
+SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
 WRITE_TOK, JUDGE_TOK, RETELL_TOK = (22000, 24000), (16500, 2600), (3000, 1500)      # two drafts, the one judge and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_INR = 1.0                          # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet (Flash's price cells at about 6,000 tokens in and 300 out)
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
@@ -38,9 +38,8 @@ def lines(base, shots=None, seconds=None):
     L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SK.KINDS["clip_heygen_768_5s"]["bound"] / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
-         *([ln("story_marks", "a fresh reader marks every phrase of the story before a picture is paid: the draft, the rewrite, a last rewrite", 2, p(MARKS_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_marks": 2}, most=3),
-            ln("last_rewrite", "a second rewrite, when the marks are still under the line: about every second story", 0.5, p(WRITE_TOK, w["in"], w["out"]) / 2, "ai_writing", "", None, {"text:story_writer": 1}, most=1),
-            ln("film_marks", "the same marks from the finished film's own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
+         *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
+         *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),

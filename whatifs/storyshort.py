@@ -670,50 +670,27 @@ def _shaped(st, shown, none):
     st["shape"] = st["shape"] if st["shape"] in [x["id"] for x in shown] else ""; st["followed"] = f"follows the shape {st['shape']}" if st["shape"] else f"no shape: {none or 'the writer named none of those it was shown'}"
 
 def write(ep, order=None, now=None):
-    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, a reader's marks (storymarks), one rewrite; the rewrite is told back and marked again, and what is still weak
-    gets one last rewrite: the better version goes on. Raises Held when what is left is broken (BROKEN)."""
-    from whatifs import storycold as COLD, storymarks as MK
-    told = past(); cold = COLD.plan(order); shown, none = shapes(_idea(order, now), cold["but"]); prompt = ask_words(order, now); st, found = _draft(prompt, ep); notes = []; k = 0; m = None; weak = []; away = False
+    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN)."""
+    from whatifs import storycold as COLD, storywords as SW
+    told = past(); cold = COLD.plan(order); shown, none = shapes(_idea(order, now), cold["but"]); prompt = ask_words(order, now); st, found = _draft(prompt, ep); notes = []; k = 0
     if st:
         seen = retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
-        notes, k, why = judge(st, ep, told); m = MK.read(st, ep); away = MK.on() and m is None; draft = st; st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
+        notes, k, why = judge(st, ep, told); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
         _shaped(st, shown, none); found += COLD.missed(st, cold)
-        if m: st = dict(st, marks=MK.short(m)); weak = MK.asks(draft, m, bool(k))
-    if not notes and all(c == "sound" for c, _say in found) and (not m or MK.passed(m) or not [1 for c, _say in weak if c in ("picture", "words")]): return COLD.mark(st, cold), [f"{c}: {say}" for c, say in found] + MK.note(m)      # a sound nobody has is left out of the film: no rewrite is paid for it
-    def rewrite(st, found, notes, last=""):
-        """One rewrite of `st` and its faults: the reader's opening stands in it, its shape is one of those shown."""
-        return _rewrite(prompt, ep, st, found, notes, k, why if st else "", told, cold, shown, none, last)
-    two, found2 = rewrite(st, found, notes + weak)
-    if two and (not st or (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes) + len(weak))): st, found, notes, m, fresh = two, found2, [], None, True      # the judge's notes went into the rewrite: they do not count against it
-    else: fresh = False
-    if not st: raise Held("the writer's answer could not be read twice: " + found2[0][1][:160])
-    if MK.on() and not away:
-        if fresh: st, m = _marked(st, ep)
-        if m and not MK.passed(m) and (weak := MK.asks(st, m, bool(k))):
-            two, found2 = rewrite(st, found, weak, " This is the last time: for the last time, what is still weak.")
-            if two and len(broken(found2)) <= len(broken(found)):
-                two, m2 = _marked(two, ep)
-                if m2 and MK.better(m2, m): st, found, m = two, found2, m2
-    if broken(found): raise Held("; ".join(broken(found))[:300])
-    return COLD.mark(st, cold), [f"{c}: {say}" for c, say in found + notes] + MK.note(m)
-
-def _marked(st, ep):
-    """A rewritten story told back from its pictures and marked once more: (story, its marks or None)."""
-    from whatifs import storymarks as MK
-    seen = retell(st, ep); st = dict(st, retold=seen) if seen else st; m = MK.read(st, ep); return (dict(st, marks=MK.short(m)) if m else st), m
-
-def _rewrite(prompt, ep, st, found, notes, k, why, told, cold, shown, none, last=""):
-    """One more writer's call with what is to be mended: (story, its faults), or (None, [why it could not be read]). st None = the last answer could not be read."""
-    from whatifs import storycold as COLD
-    before = ("YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "marks")}, separators=(",", ":"))) if st else "Your last answer could not be read."
-    two, found2 = _draft(prompt + "\n\n" + before + "\n\nREWRITE IT ONCE." + last + " Keep the idea, the plant and what grips. Mend exactly this:\n" + "\n".join(f"- {say}" for _c, say in found + notes) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
+    if not notes and all(c == "sound" for c, _say in found): return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found]      # a sound nobody has is left out of the film: no rewrite is paid for it
+    before = ("YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))) if st else "Your last answer could not be read."
+    two, found2 = _draft(prompt + "\n\n" + before + "\n\nREWRITE IT ONCE. Keep the idea, the plant and what grips. Mend exactly this:\n" + "\n".join(f"- {say}" for _c, say in found + notes) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                             + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
                             + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")
                          + "\nHand in the whole JSON object again" + (", without the field openings." if st and not k else "."), ep)
     if two and k and two["openings"]: st["openings"][k - 1] = _reworded(st["openings"][k - 1], two["openings"][0], two["topic_words"] or st["topic_words"])
     if two and st: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"] or (two["shape"] if cold["left"] else "")); _shaped(two, shown, none); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
     if two and st: two["own_question"] = two["own_question"] or st["own_question"]; two.update({"retold": st["retold"]} if st.get("retold") else {})
-    return (two, faults(two, told) + COLD.missed(two, cold)) if two else (None, found2)
+    if two: found2 = faults(two, told) + COLD.missed(two, cold)
+    if two and (not st or (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))): st, found, notes = two, found2, []      # the judge's notes went into the rewrite: they do not count against it
+    if not st: raise Held("the writer's answer could not be read twice: " + found2[0][1][:160])
+    if broken(found): raise Held("; ".join(broken(found))[:300])
+    return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found + notes]
 
 
 # ------------------------------------------------------------------ the first stories, and the memory
