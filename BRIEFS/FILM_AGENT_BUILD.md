@@ -52,3 +52,12 @@ For the handbook: the agent's own "finished" proves nothing (in a published coun
    - The first frame shows the whole man and the danger, bright and sharp. Boots on dark ice with a small clock lost clearly.
 5. THE ORDER OF A REAL RUN in your report: add the exact inputs typed in the form for the machines' pass and for the agent's film, and what each prints when it is refused.
 Limits as before: no real machine, model or voice is called by you, no run of calibrate.yml, nothing on main. When the wide run and these are done: push, and put "FELTK CLOSED", the head and the test count at the top of the report.
+
+## ADDED 23 Dec 09:35 IST: order 6, THE MEASURE
+The ice film was made a third time, and it held the owner to its last second: the first film of this build that did. The handbook's description of it is of the FIRST version; bring it up to this one, in as few lines as now:
+- Its 17 pieces, by the second: 0.0 he falls through bright ice, whole man seen from outside; 1.3 the dark water comes up; 1.93 the first hit, his own hands under the ice; 4.07 his face under water; 6.6 he bursts out; 8.1 the gasps, close, the mouth shutting and opening; 10.5 he pulls and the edge snaps; 13.6 the look inside, 2 s; 15.6 frost, one hand close, the fingers open; 20.1 the sleeve freezes to the ice; 22.8 he strains, it holds; 23.7 he kicks, flat; 24.8 he rolls away from the hole; 25.5 out, the dead hands; 26.9 the blood comes back into one hand; 28.1 the scream, the loudest moment; 29.6 he stands up, the ice breaks: the first shot again.
+- WORDS ON THE FIRST FRAME, against the handbook's "no title": five or six words, a promise of the worst thing to come, gone by 1.9 s. The top Shorts of the niche do the same. Never the topic's name alone.
+- What a viewer should DO stands on the screen in a second colour, two to five words, each over the picture that shows it done.
+- What was mended between the first and the third version, so do it right the first time: a dark first frame of boots; plaster and rubber hands; a cloud over the mouth; hair that changed colour; the way out told and not shown.
+A film of yours is laid beside this list before you call it finished: where is it weaker, and can code or one clip mend it?
+Never write a line of that film's voice or captions into the repo: it is not published.
