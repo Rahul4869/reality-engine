@@ -70,7 +70,7 @@ def start(now=None):
     from whatifs import smallproof as SMP
     proof = SMP.due(now)                                                  # row 25: a judge's model was retired - the same job proves the new one first
     if not due and not proof: return False
-    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH"):
+    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH", "SET_LAST_DISPATCH"):
         t = parse_iso(S(cell))
         if t and now - t < dt.timedelta(minutes=JUST_SENT_MIN): return False
     runs = (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []

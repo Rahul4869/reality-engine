@@ -7,7 +7,7 @@ import requests
 from whatifs import samplekinds as SK, tts_gemini as TG
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KIND_NAMES = {"pic_google", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
+KIND_NAMES = {"pic_google", "pic_google_wide", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
               "clip_omni_720_3s", "voice_el_v4", "voice_el_turbo", "voice_google", "music_1min"}
 FIELDS = {"bound", "provider", "model", "max_refs", "start", "voice", "ext"}
 FAL_KEY, GEM_KEY = "falkeyTESTONLY123", "gemkeyTESTONLY456"
@@ -88,7 +88,7 @@ def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"
 
 FAL_REPLY = {"png": {"images": [{"url": "https://v3.fal.media/files/a.png"}]}, "mp4": {"video": {"url": "https://v3.fal.media/files/a.mp4"}},
              "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"word": "TEST", "start": 0.0, "end": 0.4}]}}
-ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
+ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_google_wide": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
         "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)),
         "voice_el_v4": dict(voice="Brian"), "voice_el_turbo": dict(voice="Brian"), "voice_google": dict(voice="Kore"), "music_1min": {}}
 
@@ -96,7 +96,7 @@ ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768
 def _ok(kind):
     """A transport that answers one good call of `kind`."""
     if SK.KINDS[kind]["provider"] == "fal": return _fal_ok(FAL_REPLY[SK.KINDS[kind]["ext"]], {"png": JPG, "mp4": MP4, "wav": PCM}[SK.KINDS[kind]["ext"]])
-    return _gem_ok(_step({"pic_google": "image", "clip_omni_720_3s": "video", "voice_google": "audio"}[kind], {"pic_google": PNG, "clip_omni_720_3s": MP4, "voice_google": PCM}[kind]))
+    return _gem_ok(_step({"pic_google": "image", "pic_google_wide": "image", "clip_omni_720_3s": "video", "voice_google": "audio"}[kind], {"pic_google": PNG, "pic_google_wide": PNG, "clip_omni_720_3s": MP4, "voice_google": PCM}[kind]))
 
 
 def _no_secret(out):
@@ -116,14 +116,14 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
         assert v["start"] is k.startswith("clip_") and v["voice"] is k.startswith("voice_"), k
     assert SK.KINDS["clip_h3max_768_3s"]["max_refs"] == 2                       # R14 (1): H3 Max at most 2 references
     assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
-        "pic_google": 0.06, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
+        "pic_google": 0.06, "pic_google_wide": 0.06, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
         "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6}
 
 
 def test_every_kind_has_one_call_and_one_bound():
     assert set(SK.BODY) == set(SK.KINDS)                                         # one fixed request body a kind, one bound a kind
     for k, v in SK.KINDS.items():
-        assert v["provider"] == ("google" if k in ("pic_google", "clip_omni_720_3s", "voice_google") else "fal"), k
+        assert v["provider"] == ("google" if k in ("pic_google", "pic_google_wide", "clip_omni_720_3s", "voice_google") else "fal"), k
     with pytest.raises(TypeError): SK.call("clip_heygen_768_5s", "TEST WORDS", start=START, seconds=15)      # nobody can ask a longer clip
     with pytest.raises(TypeError): SK.call("pic_plain", "TEST WORDS", size="4K")                             # ... or a bigger picture
 
@@ -151,6 +151,7 @@ WANT = {
     "voice_google": {"model": VOICE_MODEL, "input": [{"type": "user_input", "content": [{"type": "text", "text": "TEST WORDS", "annotations": [{"type": "speech_metadata"}]}]}],
                      "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": "Kore"}]}},
 }
+WANT["pic_google_wide"] = dict(WANT["pic_google"], response_format={"type": "image", "aspect_ratio": "16:9", "image_size": "1K"})      # the long film of a set (23 Dec 2026): the same order, wide
 
 
 @pytest.mark.parametrize("kind", sorted(KIND_NAMES))

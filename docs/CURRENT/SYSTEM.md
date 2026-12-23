@@ -573,7 +573,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
 | whatifs/sellers.py | STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. |
 | whatifs/seo.py | The words next to a story Short (X_SEO, 23 Dec 2026), every Short's caption file, the weekly typed search words and, off by default, the channel's own words. |
+| whatifs/setfilm.py | THE LONG FILM OF A SET: wide, drawn, voiced and scored by the story road's own parts, over as many jobs as it needs; its money, its film file and its way to the public. |
 | whatifs/setjudge.py | The judge of a set's long film: code first (Rs 0), then two looks at its opening, its joins and its last minute that only name faults; proven on planted copies before such a film may pass. |
+| whatifs/setplan.py | A SET: one long wide story film and its 5 or 6 Shorts, planned together before the first Short is written: its form, its checks at Rs 0, its two waves and its writer. |
 | whatifs/settle.py | Every open card asks "am I settled?" at each tick, by the test its kind registers; a settled card closes with a plain reason. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |

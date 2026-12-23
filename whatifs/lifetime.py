@@ -12,7 +12,7 @@ DAILY_TO = 14                                     # to this age a video's daily 
                                                   # brings the whole series since it went public, so a read that was missed or refused loses nothing
 READS_TICK = 6                                    # videos read in one tick (two Analytics requests, a third for a Short whose views carry a share, and two Sheet requests each), so no tick grows long; the rest at the next ticks
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
-LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
+LONG_KINDS = ("casefiles", "compilation", "setfilm")      # tab Specials: these are long videos, every other kind a Short
 STEP_TESTED, STEP_PASSED = 900, 1500              # JOB 56: a Short's public views at 48 hours - under 900 it did not get YouTube's full first test, from 1,500 it passed it
 STEP_WORDS = {1: "did not get the full first test", 2: "tested, not passed", 3: "passed"}
 

@@ -1,7 +1,7 @@
 """Entry point for every GitHub workflow: python -m whatifs.cli <command>. See docs/CURRENT/SYSTEM.md."""
 import sys, os, json, traceback
 from whatifs.core import FAKE, JOB, log, flush_log
-SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge")      # M0: the kinds `special` makes (main below); any other is refused before an import
+SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set")      # M0: the kinds `special` makes (main below); any other is refused before an import
 
 def _special_kind(argv):
     """M0: the word after --kind; "special" when there is no --kind, "" when --kind is the last word."""
@@ -350,6 +350,9 @@ def main():
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
                 from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
+            if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
+                from whatifs import judgejob as JJ, setfilm as SF
+                out_f = SF.run(); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))

@@ -10,6 +10,7 @@ import requests
 # max_refs = reference pictures it takes; start = it takes a first frame; voice = it takes a voice name; ext = the file it gives.
 KINDS = {
     "pic_google":          {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},
+    "pic_google_wide":     {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # a wide picture of a set's long film (23 Dec 2026)
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
@@ -96,6 +97,8 @@ BODY = {
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
     "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
+    "pic_google_wide": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                               {"type": "image", "aspect_ratio": "16:9", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
     "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
@@ -261,7 +264,7 @@ def _usd(kind, text, j):
     if kind == "clip_h3max_768_3s":            # fal's page: the requested seconds x 0.08 at 768P; 4,096 reference tokens included, then 0.02 a 1,000
         rt = j.get("reference_tokens")
         return 3 * 0.08 + max(0, rt - 4096) * 0.02 / 1000 if isinstance(rt, int) and not isinstance(rt, bool) and rt >= 0 else None
-    if kind in ("voice_google", "pic_google"):
+    if kind in ("voice_google", "pic_google", "pic_google_wide"):
         out, inp = _usage(j)
         if out is None: return None
         if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
