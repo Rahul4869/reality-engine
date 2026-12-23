@@ -1287,3 +1287,10 @@ How to read a row
 | _wa_price(): with the tax, as the cells count | changed | toolwatch.py:312 | toolwatch.py:336 probe_rate | on | test_tools_watch::test_whatsapps_real_price_is_read_from_his_own_account | own |
 | lookahead.yml on the named machine and packages | changed | .github/workflows/lookahead.yml | GitHub runs it, the 3rd of each month | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | own |
 | seed_items(): the remembered answer belongs to its day | changed | org/palace.py:846 | org/palace.py:1099 health | on | test_v12_palace::test_a_seed_file_read_on_an_earlier_day_is_read_again_on_the_next | own |
+
+## my own mends: what the whole suite found (2 rows)
+
+| function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
+|---|---|---|---|---|---|---|
+| TICK_TABS: + "Models" | changed | manage.py:417 | manage.py:423 tick | on | test_job2b_tick::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write | own |
+| line(): an earlier film by its reading's own id | changed | org/appetite.py:117 | org/appetite.py:49 read | cell APPETITE_ON | test_v12_launch::test_the_appetite_line_fires_once_on_the_plan_s_numbers_and_hour_48_is_the_monitor_s | own |
