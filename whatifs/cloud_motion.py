@@ -17,7 +17,8 @@ GEN = {(480, 832): 1.88, (720, 1280): 4.09}
 FPS = 24
 # ---- THE TAKES OF A FELT SHORT (FELTM, 23 Dec 2026): several tries a shot in one start. MEASURED 23 Dec 2026 over 9 starts of the film made by hand: the model is in after 39 to 86 s, the
 # first clip of a start takes 17 s more than the ones after it, 97 frames at 720 x 1280 take 15.5 s
-TAKES_LOAD_S, FIRST_S = 90, 17
+START_S = 15                                # what a felt start counts for the seconds nobody sees: the bill of 23 Dec 2026 shows 3 on each of three starts (what is ASKED keeps BOOT: the wait for a machine)
+TAKES_LOAD_S, FIRST_S = 105, 17
 TAKES_USD_MOST = 2.60                       # one start's most: eight shots, 19 takes of 125 frames and 4 made again
 REMAKES, SHOT_REMAKES = 4, 2                 # takes made again in one start, all shots together; and of one shot: a hopeless one does not eat what the others need
 GOES_ON = 5                                 # a clip that goes on starts on the last five frames of the one before it
@@ -96,10 +97,10 @@ def _mp4(v):
         with open(p, "rb") as f: return f.read()
 
 
-def watch(p, rate, t0=T0):
+def watch(p, rate, t0=T0, boot=BOOT):
     """The machine ends itself at its money (`allow`) or its time (`until`), whatever it is doing. (Both machines' watch: cloud_pictures.py's too.)"""
     def look():
-        while (time.time() - t0 + BOOT) * rate < p["allow"] and time.time() < p["until"]: time.sleep(0.25)
+        while (time.time() - t0 + boot) * rate < p["allow"] and time.time() < p["until"]: time.sleep(0.25)
         os._exit(9)
     threading.Thread(target=look, daemon=True).start()
 
@@ -146,10 +147,10 @@ def takes(p):
     import tempfile
     from concurrent.futures import ThreadPoolExecutor
     from PIL import Image
-    fits = lambda s: (time.time() - T0 + BOOT + s) * RATE <= p["allow"] and time.time() + s <= p["until"]
+    fits = lambda s: (time.time() - T0 + START_S + s) * RATE <= p["allow"] and time.time() + s <= p["until"]
     yield {"hello": round(time.time() - T0, 1)}
-    if not fits(TAKES_LOAD_S): yield {"end": "stop"}; return
-    watch(p, RATE); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
+    if not fits(TAKES_LOAD_S - time.time() + T0): yield {"end": "stop"}; return
+    watch(p, RATE, T0, START_S); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
     pic = {k: Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB") for k, b in p["files"].items()}
     jobs, made, line, d, hand = p["jobs"], {j["i"]: [] for j in p["jobs"]}, [], tempfile.mkdtemp(), ThreadPoolExecutor(3); on = {j["after"] for j in jobs}; left, broke, end = p["remakes"], 0, ""
     stands = lambda i: [x for x in made[i] if x["said"].result()["ok"]]                                        # waits until the takes of this shot are sifted
@@ -210,7 +211,7 @@ if modal:
     if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")): _takes = _takes.add_local_python_source("takepick")
 
     @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
-                  timeout=max(1, int(ALLOW / RATE - BOOT)), **_one)
+                  timeout=max(1, int(ALLOW / RATE - START_S)), **_one)
     def takes_it(p): yield from takes(p)
 
     @app.function(image=_get, cpu=(2, 4), memory=(32 * 512, 32 * 1024), volumes={"/w": W}, timeout=2400, **_one)
@@ -234,7 +235,7 @@ class Run:
     """One run seen from home: it asks for the one machine, writes each clip down as it comes, counts the money by the clock on the wall (never
     lower than what is billed) and closes the run at its most, at a second start, when no machine comes, or when its time is over. Everything it
     says is in report.json, in codes and the names of error classes: an error's own words can hold the name of his workspace."""
-    rate = RATE                                                                     # USD a second of its machine
+    rate, boot = RATE, BOOT                                                         # USD a second of its machine; the seconds of a start nobody sees
     told = ("jobs", "allow", "drop")                                                # what the machine is told of in.json
     def app(self): return app
     def lacks(self): return [] if MARK in {e.path.strip("/") for e in W.listdir("/")} else [MODEL]      # the weights that are not over there
@@ -255,7 +256,7 @@ class Run:
     def usd(self):
         now = self.end or time.time(); u = ((self.up or now) - self.t0) * FETCH_RATE
         if self.get: u += ((self.got or now) - self.get + BOOT) * FETCH_RATE
-        if self.ask: u += (max(now - self.ask, now - self.hello + self.since + BOOT if self.hello else 0) + TAIL + BOOT * max(0, self.starts - 1)) * self.rate
+        if self.ask: u += (max(now - self.ask, now - self.hello + self.since + self.boot if self.hello else 0) + TAIL + self.boot * max(0, self.starts - 1)) * self.rate
         return u
 
     def save(self):
@@ -310,7 +311,7 @@ class Run:
 
 class Takes(Run):
     """A felt Short's order: every take is written down as it comes (t<shot>_<take>.mp4), with what the machine said of it."""
-    told = ("jobs", "allow", "drop", "files", "remakes")
+    told, boot = ("jobs", "allow", "drop", "files", "remakes"), START_S
     def need(self): return takes_s(self.p["jobs"], tries=False)
     def ask_it(self, told): return takes_it.remote_gen(told)
     def keep(self, x):

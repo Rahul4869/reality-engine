@@ -327,7 +327,7 @@ FELT_MOVE = "From the very first frame the storm hits him violently: his head je
 def proof_felt():
     """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
     one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
-    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "stills_bases", "own3_plain.jpg")
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "stills_bases", "own2_face.jpg")
     scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A photograph, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
     a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
                         scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)

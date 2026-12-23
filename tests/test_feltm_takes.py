@@ -64,6 +64,16 @@ def test_weights_of_another_commit_are_fetched_first(free):
     free.on(old_weights=True); got = FM.pictures([_scene("0", n=1)], "SHFT4"); m = _starts(free); assert list(got) == ["0"] and [(x["name"], x["gpu"]) for x in m] == [("fetch_pictures", None), ("scenes_it", "H100")]
 
 
+def test_an_edit_that_reads_two_pictures_is_counted_as_longer():
+    j = lambda n: {"w": 928, "h": 1664, "refs": ["a", "b", "c"][:n], "tries": 1}
+    assert [round(CP.take_s("edit", j(n)), 1) for n in (1, 2)] == [44.0, 68.5] and CP.take_s("scene", {"w": 1152, "h": 2048}) == 3.1      # measured 23 Dec 2026
+
+
+def test_the_count_of_a_start_is_never_under_its_bill():
+    """The three real starts of 23 Dec 2026: the machine's own clock when it ended, and what the bill said of it (USD)."""
+    for clock, rate, bill in ((52.6, CP.MODELS["scene"]["usd_s"], 0.0727), (115.3, CP.MODELS["edit"]["usd_s"], 0.1269), (123.0, CM.RATE, 0.2957)): assert bill < (clock + CM.START_S) * rate < 1.4 * bill
+
+
 def test_every_model_is_pinned_with_its_licence():
     for m in CP.MODELS.values(): assert len(m["commit"]) == 40 and m["licence"] in ("MIT", "Apache-2.0") and m["repo"].count("/") == 1 and m["most"] <= FM.FILM_USD / 2
     assert CP.MODELS["edit"]["px"] == 928 * 1664 and CP.STEPS == 25 and set(CP.MARKS) == {"ming.ok", "qedit.ok"}
@@ -109,7 +119,7 @@ def test_what_is_not_in_order_is_left_out_and_the_rest_is_made(free, tmp_path):
 def test_the_first_try_of_every_shot_comes_before_a_second_of_any(tmp_path):
     """The machine alone, with money for two takes and a half: the second try of the first shot is not begun on the later shot's money."""
     b = io.BytesIO(); Image.open(_still(tmp_path / "s.png")).resize((W, H)).save(b, "PNG"); job = {"first": "p0", "last": None, "after": None, "words": "the wind", "kind": {"id": "x"}, "n": 49, "w": W, "h": H, "seed": 1}
-    p = {"jobs": [dict(job, i=0, tries=2), dict(job, i=1, tries=1)], "files": {"p0": base64.b64encode(b.getvalue()).decode()}, "remakes": 4, "until": time.time() + 600, "drop": 3, "allow": (CM.BOOT + 72) * CM.RATE}
+    p = {"jobs": [dict(job, i=0, tries=2), dict(job, i=1, tries=1)], "files": {"p0": base64.b64encode(b.getvalue()).decode()}, "remakes": 4, "until": time.time() + 600, "drop": 3, "allow": (CM.START_S + 72) * CM.RATE}
     (tmp_path / "in.json").write_text(json.dumps(p)); code = ("import json, sys, cloud_motion as C; C.GEN = {k: 40 * 24 / 49 for k in C.GEN}; C.TAKES_LOAD_S = 0\n"
                                                               "for x in C.takes(json.load(open(sys.argv[1]))): x.pop('mp4', 0); print(json.dumps(x))")
     e = subprocess.run([sys.executable, "-c", code, str(tmp_path / "in.json")], env=dict(os.environ, PYTHONPATH=FAKES + os.pathsep + os.path.join(ROOT, "whatifs"), FREE_MOTION_WEIGHTS=str(tmp_path)), capture_output=True, text=True)

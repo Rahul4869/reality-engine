@@ -6,21 +6,22 @@ if __package__: modal = None; from . import cloud_motion as CM      # inside the
 else: import modal, cloud_motion as CM                              # in the client's folder and on the machine: the two files lie side by side
 
 # ---- the models (FELTM, 23 Dec 2026), each pinned to one commit with its licence and what it costs: the ways and the numbers of the film made by hand (RECIPE.md step 2, ten.py), which the owner felt.
-# usd_s = the card (modal.com/pricing), 8 cores and the memory; load_s = the model is in (MEASURED 23 Dec 2026: Ming 35 to 38 s, Qwen 28 to 56 s); take_s = one picture of `px` (MEASURED 2.9 and 44.0 s);
+# usd_s = the card (modal.com/pricing), 8 cores and the memory; load_s = the model is in, from our first line there (MEASURED 23 Dec 2026: Ming 35 to 46 s, Qwen 28 to 56 s); take_s = one picture of `px` (MEASURED 2.9 and 44.0 s);
+# ref_s = what each reference picture after the first adds (MEASURED: an edit that reads two takes 68.4 s);
 # first_s = what the first one takes more; most = one start's most in USD
 MODELS = {
     "scene": {"name": "ming", "repo": "inclusionAI/Ming-Image-0.2-Design", "commit": "0d203f806e99f4979d26ea3d19f60a7bd4f2292b", "licence": "MIT",
               "code": ("https://github.com/inclusionAI/Ming-Image", "041945f5c36d20cbf0fc6debc0a810a747e19644"),
-              "usd_s": 4.29 / 3600 + 8 * CM.CORE + 64 * CM.GIB, "load_s": 45, "first_s": 1, "take_s": 3.1, "px": 1152 * 2048, "most": 0.60},
+              "usd_s": 4.29 / 3600 + 8 * CM.CORE + 64 * CM.GIB, "load_s": 55, "first_s": 1, "take_s": 3.1, "px": 1152 * 2048, "most": 0.70},
     "edit": {"name": "qedit", "repo": "Qwen/Qwen-Image-Edit-2511", "commit": "6f3ccc0b56e431dc6a0c2b2039706d7d26f22cb9", "licence": "Apache-2.0",
-             "usd_s": 3.39 / 3600 + 8 * CM.CORE + 72 * CM.GIB, "load_s": 60, "first_s": 17, "take_s": 44.0, "px": 928 * 1664, "most": 1.60}}
+             "usd_s": 3.39 / 3600 + 8 * CM.CORE + 72 * CM.GIB, "load_s": 75, "first_s": 17, "take_s": 44.0, "ref_s": 24.5, "px": 928 * 1664, "most": 1.60}}
 MARKS = {f"{m['name']}.ok": m["commit"] for m in MODELS.values()}      # a file beside the weights holds the commit they are of: the marks the film made by hand left there
 STEPS, CFG = 25, 4.0                        # Qwen's (Ming keeps its own)
 NOT_THIS = "cartoon, illustration, 3D render look, plastic skin, posed, calm, smiling, extra legs, extra fingers, deformed hands, blurry, low quality, text, watermark"      # Qwen's negative words, as by hand
 MING_AT = os.environ.get("FREE_MOTION_MING") or "/opt/ming"
 
 
-def take_s(make, j): m = MODELS[make]; return max(1.0, m["take_s"] * int(j["w"]) * int(j["h"]) / m["px"])
+def take_s(make, j): m = MODELS[make]; return max(1.0, (m["take_s"] + m.get("ref_s", 0) * max(0, len(j.get("refs") or []) - 1)) * int(j["w"]) * int(j["h"]) / m["px"])
 def pictures_s(make, jobs, tries=True):
     """Machine seconds of an order: one picture of every job, or (tries) all that are asked."""
     m = MODELS[make]; return CM.BOOT + m["load_s"] + m["first_s"] + sum(take_s(make, j) * (j["tries"] if tries else 1) for j in jobs)
@@ -54,10 +55,10 @@ def draw(p):
     when the money or the time ends, each shot has its picture. A picture that breaks costs itself alone; two in a row end the start."""
     import numpy as np
     from PIL import Image
-    make = p["make"]; m = MODELS[make]; fits = lambda s: (time.time() - T0 + CM.BOOT + s) * m["usd_s"] <= p["allow"] and time.time() + s <= p["until"]
+    make = p["make"]; m = MODELS[make]; fits = lambda s: (time.time() - T0 + CM.START_S + s) * m["usd_s"] <= p["allow"] and time.time() + s <= p["until"]
     yield {"hello": round(time.time() - T0, 1)}
-    if not fits(m["load_s"]): yield {"end": "stop"}; return
-    CM.watch(p, m["usd_s"], T0); maker = _ming() if make == "scene" else _qwen(); yield {"loaded": round(time.time() - T0, 1)}
+    if not fits(m["load_s"] - time.time() + T0): yield {"end": "stop"}; return
+    CM.watch(p, m["usd_s"], T0, CM.START_S); maker = _ming() if make == "scene" else _qwen(); yield {"loaded": round(time.time() - T0, 1)}
     pic = {k: Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB") for k, b in p["files"].items()}; broke = 0
     for k in range(max((j["tries"] for j in p["jobs"]), default=0)):
         for j in p["jobs"]:
@@ -95,7 +96,7 @@ if modal:
                           "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}).add_local_python_source("cloud_motion"))
     _box = lambda make, gpu, gib: dict(gpu=gpu, cpu=(4, 8), memory=(gib * 512, gib * 1024), volumes={"/w": CM.W.with_mount_options(read_only=True)},
-                                       timeout=max(1, int(CM.ALLOW / MODELS[make]["usd_s"] - CM.BOOT)), **CM._one)
+                                       timeout=max(1, int(CM.ALLOW / MODELS[make]["usd_s"] - CM.START_S)), **CM._one)
 
     @app.function(image=_scene, **_box("scene", "H100", 64))
     def scenes_it(p): yield from draw(p)
@@ -110,7 +111,7 @@ if modal:
 # ------------------------------------------------------------------ at home
 class Pictures(CM.Run):
     """One order of pictures seen from home (cloud_motion.Run): each is written down as it comes, t<job>_<take>.jpg."""
-    told = ("make", "jobs", "files", "allow")
+    told, boot = ("make", "jobs", "files", "allow"), CM.START_S
     @property
     def rate(self): return MODELS[self.p["make"]]["usd_s"]
     def app(self): return app
