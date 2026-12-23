@@ -158,7 +158,7 @@ def side_by_side(ims):
         for j, im in enumerate(some): sheet.paste(im.resize((TILE_W, h)), (TILE_W * (j % 3), h * (j // 3)))
     return out
 
-def look(path, st, k, sheet, ep):
+def look(path, st, k, sheet, ep, width=768):
     """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}. A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
     from PIL import Image
     from whatifs.models import ask_vision
@@ -170,7 +170,7 @@ def look(path, st, k, sheet, ep):
     aside = (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c))
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
                       kinds=", ".join(i for i in HARD + SOFT if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
-    send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
+    send = [_b64(im, 3 * TILE_W if clip else width) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     for _try in (0, 1):
         try:
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
@@ -191,10 +191,12 @@ def _best(said): return min(range(len(said)), key=lambda i: (len(hard(said[i])),
 class Machine:
     """The free machines for one film (freemotion.Film): they bring home what they can, inside the film's and the month's dollars. Never raises."""
     name = "machine"
+    EDIT = SCENE = CLIP = None      # other sizes than a Short's: a set's long film asks for wide ones (setfilm.Wide)
     def __init__(self, ep, wd):
         from whatifs import freemotion as FM
         self.FM, self.ep = FM, ep; spent = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if str(r.get("ep")) == str(ep))      # a film made again has not got its dollars anew
-        self.film = FM.Film(ep, os.path.join(wd, "machine"), lambda: FM._film_usd() - spent - self.film.told)
+        self.film = FM.Film(ep, os.path.join(wd, "machine"), lambda: self.most() - spent - self.film.told)
+    def most(self): return self.FM._film_usd()      # the dollars one film may take
 
     def _ask(self, what, jobs):
         """{key: [files]} of one order; a job whose words the machine's door refuses is left out alone, never the whole order."""
@@ -209,14 +211,14 @@ class Machine:
 
     def pictures(self, st, want, refs):
         jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": _many(refs.get(k)), "seeds": n, "seed": _seed(self.ep, k, w), "no": NOT_THIS + (", " + st["never"].split(":")[0] if st.get("never") else ""),
-                 "w": W if refs.get(k) else SW, "h": H if refs.get(k) else SH} for k, w, n in want]
+                 "w": (self.EDIT or (W, H) if refs.get(k) else self.SCENE or (SW, SH))[0], "h": (self.EDIT or (W, H) if refs.get(k) else self.SCENE or (SW, SH))[1]} for k, w, n in want]
         got = self._ask("scene", [j for j in jobs if j["make"] == "scene"]); got.update(self._ask("edit", [j for j in jobs if j["make"] == "edit"]))
         return {int(k): v for k, v in got.items()}
 
     def clips(self, want, pics):
         for k in {k for k, _w, _s in want}:      # its picture was looked at here: the machine's own door does not ask (and pay) a second time
             with open(pics[k], "rb") as f: self.FM.SEEN[(hashlib.sha256(f.read()).hexdigest(), "")] = ""
-        got = self._ask("clip", [{"key": str(k), "words": w, "kind": {"id": str(k)}, "tries": 1, "w": CW, "h": CH, "first": pics[k], "after": None, "last": None, "secs": s, "seed": _seed(self.ep, k, w)} for k, w, s in want])
+        got = self._ask("clip", [{"key": str(k), "words": w, "kind": {"id": str(k)}, "tries": 1, "w": (self.CLIP or (CW, CH))[0], "h": (self.CLIP or (CW, CH))[1], "first": pics[k], "after": None, "last": None, "secs": s, "seed": _seed(self.ep, k, w)} for k, w, s in want])
         return {int(k): v for k, v in got.items()}
 
     def booked(self, item): cost(item, "modal", 1, 0.0, self.ep, model="free machine")
@@ -227,6 +229,7 @@ class StandIn:
     """The bought makers, through the sellers' door (its money stop is asked before each buy). One try each time it is asked."""
     name = "stand-in"
     CLIPS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # who is asked for a clip, and who when the first brings nothing: its 3 seconds play a little slower in a longer shot (storyrun.film)
+    PICTURE = "pic_google"
     def __init__(self, ep, wd): self.ep, self.wd, self.no, self.bought, self.gone = ep, wd, itertools.count(1), [], set()
 
     def _buy(self, kind, key, words, ext, start=None, refs=()):
@@ -241,7 +244,7 @@ class StandIn:
         got = _all(one, want); return {w[0]: [p] for w, p in zip(want, got) if p}
 
     def sheets(self, figs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png"), [(f["id"], sheet_words(f)) for f in figs])
-    def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=_many(refs.get(x[0]))), want)
+    def pictures(self, st, want, refs): return self._all(lambda x: self._buy(self.PICTURE, x[0], x[1], "png", refs=_many(refs.get(x[0]))), want)
     def clips(self, want, pics):
         """A maker that brings none of several shots is gone for this film and the other makes the rest of it: a story whose pictures are paid is not lost with one seller. When neither brings any, the next round asks the first alone."""
         for kind in [k for k in self.CLIPS if k not in self.gone]:
@@ -268,20 +271,20 @@ def _time(FM, what, jobs):
 
 _FREE = {}      # {film: do the free machines make it}: settled before its first picture, for all of it
 
-def makers(ep, wd):
+def makers(ep, wd, kinds=(Machine, StandIn)):
     """Who makes this film: the free machines when the month's credit holds the WHOLE of it (FELT_FILM_USD, less what it has used), so that it never ends in the middle of a film; the bought makers alone otherwise, and he is told
     once a month. Beside a machine they only make what it does not bring home."""
     from whatifs import freemotion as FM
     out = []
     try:
         if FM.on() and FM._py() and all(os.environ.get(k) for k in FM.KEYS):
-            m = Machine(ep, wd)
+            m = kinds[0](ep, wd)
             if ep not in _FREE:
                 left, need = FM.credit_left(), m.film.left(); _FREE[ep] = left + 1e-9 >= need
                 if not _FREE[ep]: FM._tell("credit"); log(f"Short {ep}: USD {max(0.0, left):.2f} of the free machines' month are left and a whole film is counted at {need:.2f}: the bought makers make all of it", "WARN", ep)
             if _FREE[ep]: out.append(m)
     except Exception as e: log(f"Short {ep}: the free machines are not asked ({type(e).__name__}): the stand-in makers do it", "WARN", ep)
-    return out + [StandIn(ep, wd)]
+    return out + [kinds[1](ep, wd)]
 
 def free(ep, wd):
     """Do the free machines make this film? As it was settled (makers): its price is counted by it."""
@@ -295,15 +298,15 @@ def _all(fn, items):
     if not items: return []
     with ThreadPoolExecutor(6) as ex: return list(ex.map(fn, items))
 
-def sheets(st, ep, wd, by):
-    """{figure: its sheet}: the kept people's own, a new one drawn once and the best of its tries taken. Raises Held when somebody has none."""
+def sheets(st, ep, wd, by, have=None):
+    """{figure: its sheet}: the kept people's own, those of `have` (drawn for an earlier film), a new one drawn once and the best of its tries taken. Raises Held when somebody has none."""
     from PIL import Image
-    kept = {c["id"]: c for c in ST.cast()}; out, new = {}, []
+    kept = {c["id"]: c for c in ST.cast()}; out, new = dict(have or {}), []
     for f in st["figures"]:
         c = kept.get(f["id"])
         if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
         elif os.path.exists(p := os.path.join(wd, f"sheet_{f['id']}.png")): out[f["id"]] = p      # drawn for the first picture (frame_zero)
-        elif any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
+        elif f["id"] not in out and any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
     for m in by:
         got = m.sheets([f for f in new if f["id"] not in out]) if any(f["id"] not in out for f in new) else {}
         for i, files in got.items():

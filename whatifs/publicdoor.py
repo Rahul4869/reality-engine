@@ -607,6 +607,15 @@ def _not_passed(sid, now):
     except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
 
 
+def _set_failed(sid):
+    """The judge said no to the long film of a set: its row says so and he is told once. Its Shorts stand by themselves, and no other film is owed for it."""
+    from whatifs import notify as NT
+    try:
+        store().update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
+        NT.send("slot_skipped", "The long film of a set is finished and stays private: its check found a fault in it. Its Shorts stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}")
+    except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)
+
+
 def sweep(now=None, paused=False, only=""):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -629,6 +638,7 @@ def sweep(now=None, paused=False, only=""):
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)
+                if status == "fail" and kind == SETFILM: _set_failed(fid)
                 out["judged"].append(fid); continue
         if _add_wait(fid, gap, now) >= most: _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:

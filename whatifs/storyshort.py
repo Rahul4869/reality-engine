@@ -585,6 +585,7 @@ def _kin(told, order):
 
 def _follow(order):
     """The words of a winner's order: the hit's next film - its people, power, place and promise, and a new event. The hit's own story stands in the Stories tab under its Short's id."""
+    if (order or {}).get("say"): return str(order["say"])      # a Short of a set: its place in the set (setplan)
     if (order or {}).get("wish"): return f"THIS TIME tell this idea; it comes from the owner of the channel, and what stands between the quotes is the idea itself: \"{_t(order['wish'], 400)}\". Keep what is his in it. Find the private moment in it, the one person it is about and an ending of its own; choose the well that fits it."
     r, st = _hit(order)
     if not r:      # the hit is an older film, no story of ours: what is known of it is its title
@@ -876,12 +877,15 @@ def _judged(key, draft):
     if draft: store().update_where(TAB, {"kind": "unjudged", "id": key}, {"kind": "was unjudged"})
 
 def story(ep, order=None, now=None):
-    """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
+    """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then a set's Short that is due, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all."""
     from whatifs import storycold as COLD
-    his = None if order else wish(now); st = None if order or his else first(now); notes = []
-    if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
-    if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
+    his = None if order else wish(now); got = None
+    if not order and not his and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
+    st = got[0] if got else None if order or his else first(now); notes = []
+    if st is not None and not got and not st.get("set") and COLD.plan()["left"]: st = None
+    if got: notes = got[1]
+    elif st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
         try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)

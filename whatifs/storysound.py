@@ -63,7 +63,8 @@ def _put(out, at, x, g=1.0):
 # ------------------------------------------------------------------ what is heard when: from the script and the voice's real times
 def mood_at(st, k):
     """The mood of beat k (from 1): the main one, the second one from its turn on, the main one again from back_beat on."""
-    m = st["mood"]
+    m = st["mood"]; own = st["beats"][k - 1].get("mood")      # a beat of a set's long film carries the mood of its part
+    if own: return own
     return m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"]
 
 def _beats(st, clock):

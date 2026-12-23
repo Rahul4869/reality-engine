@@ -181,15 +181,15 @@ def run(force=False, publish=True):
     log(f"Case Files {ep}: {n} cases, {share:.0%} new material, {t / 60:.1f} min -> {rec['status']}", episode=ep)
     return dict(rec, ok=True, path=out, new_share=round(share, 3), minutes=round(t / 60, 1))
 
-def _publish_long(path, title, desc, ep):
+def _publish_long(path, title, desc, ep, kind="compilation", tags=("science", "what if", "countdown")):
     from whatifs import publish as PUB, publicdoor as DOOR, release as REL
-    ok, why = DOOR.may_go_public(ep, "R9", path, "compilation")          # T11 of job 26 (R9): the door first, before the offline answer too
+    ok, why = DOOR.may_go_public(ep, "R9", path, kind)          # T11 of job 26 (R9): the door first, before the offline answer too
     if not ok:
         log(f"{ep} not uploaded: held at the public door ({why})", "WARN", ep)
         return {"status": DOOR.NO_VERDICT if why.endswith("no film verdict") else "HELD", "yt_id": "", "premise": f"held at the public door: {why}"[:400]}
     if FAKE:
         DOOR.record_sent(ep, REL.sha(path), "fake" + ep); return {"status": "POSTED", "yt_id": "fake" + ep}
-    vid = PUB.yt_upload(path, title, desc, [channel_name(), "science", "what if", "countdown"], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
+    vid = PUB.yt_upload(path, title, desc, [channel_name(), *tags], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
     try: DOOR.record_sent(ep, REL.sha(path), vid)                        # T11 of job 26: the cut that went up
     except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)      # (job 26: a row that fails never loses the id of a video that went up)
     return {"status": "POSTED", "yt_id": vid}
