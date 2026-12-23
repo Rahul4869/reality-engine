@@ -54,7 +54,7 @@ def test_no_other_short_carries_the_line_and_its_words_file_is_as_before(tmp_pat
 # ------------------------------------------------------------------ the whole road
 def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, capsys, setting):
     """The real command, the real making, checks, hand-over and door, every maker its own offline stand-in; only the film judge's looks are stood in. Paused: made, judged, on his card, nothing goes out."""
-    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE")
+    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); covers, draw, mk, made = [], SH.cover, SP.make, []; monkeypatch.setattr(SP, "make", lambda *a: made.append(mk(*a)) or made[-1]); monkeypatch.setattr(SH, "cover", lambda frame, text, path: covers.append((frame, text)) or draw(frame, text, path))
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "special", "--kind", "short", "--rehearse"]); cli.main(); said = capsys.readouterr().out; json.loads(said.strip().splitlines()[-1])
     assert " - the Short is kept" not in said and "skipped for" not in said and "Goku" not in said                    # no bookkeeping step failed
     rows = _shorts(); assert len(rows) == 1; r = rows[0]; L = _ledger(r["id"]); steps = json.loads(r["steps"])
@@ -64,7 +64,15 @@ def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, caps
     assert "AWAITING" in r["status"] and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
     told = [x for x in core.store().rows("Stories") if x.get("short_id") == r["id"]]; assert len(told) == 1 and {"topic_words", "send_to", "title"} <= set(json.loads(told[0]["json"]))      # what the words under the film are built from
     assert SH.voice_waiting(core.now_utc()) is None
+    assert len(covers) == 1 and covers[0][1] == "" and covers[0][0] == made[0]["pictures"][10]      # the picture of shot 11, no words
 
+
+def test_a_cover_is_one_moment_with_one_near_face_and_at_most_three_words():
+    want = {"whole-day": 11, "deleted-messages": 7, "every-rule": 1, "tomorrows-photos": 1, "woke-up-with-powers": 8}
+    for st in ST.first_list():
+        k, words = STR.cover_of(st); assert (k, words) == (want[st["id"]], ""), st["id"]
+        assert k in ST.pictures(st) and (len(ST.shots(st)[k - 1]["figures"]) == 1 or st["id"] == "every-rule")
+    st = first(); st["screen"] = "SHE FELT IT"; assert STR.cover_of(st)[1] == "SHE FELT IT"; st["screen"] = "SHE FELT ALL OF IT"; assert STR.cover_of(st)[1] == ""      # four words and more are left out, never cut
 
 # ------------------------------------------------------------------ the money, both ways (ruling 17)
 def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short", fmt="D", shots=shots, seconds=seconds)}
@@ -129,12 +137,13 @@ def test_with_the_road_off_nothing_of_it_is_asked(quick, setting, monkeypatch):
     monkeypatch.setattr(SH, "write", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the older road"))); setting("STORY_ON", "FALSE"); setting("SCENE_FELT_OK", "TRUE")
     r = go(); assert not r.get("ok") and quick == [] and not [x for x in _shorts() if ST.told(x)] and "older road" in str(r.get("why") or _shorts()[-1]["status"])
 
-@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story", "voice"]), ("paused", ["story", "voice"]), ("pictures", ["story", "voice"])])
+@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("judge_form", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story", "voice"]), ("paused", ["story", "voice"]), ("pictures", ["story", "voice"])])
 def test_each_door_stops_it_there_and_nothing_after_it_is_paid(quick, monkeypatch, setting, door, made):
     from whatifs import preflight as PF, manage as MG, notify as NT
     sent = []; monkeypatch.setattr(NT, "send", lambda k, *a, **kw: sent.append(k)); real = SH.est_inr
     def held(*a, **k): raise SP.Held("shot 3: one arm too many, twice")
     {"drive": lambda: monkeypatch.setattr(PF, "drive_room", lambda *a, **k: False), "judge": lambda: monkeypatch.setattr(PD, "may_start", lambda *a, **k: (False, "the film judge is not calibrated for form D yet")),
+     "judge_form": lambda: monkeypatch.setattr(PD, "may_start", lambda kind, now=None, form=None: (form != "D", "the film judge is not calibrated for form D yet")),      # asked once more for a story's own form
      "money": lambda: monkeypatch.setattr(SH, "_budget_ok", lambda *a: (False, "the month is full")), "voice_cell": lambda: setting("SHORT_VOICE_D", "nobody"),
      "record": lambda: monkeypatch.setattr(core.store(), "append", lambda *a, **k: (_ for _ in ()).throw(OSError("full"))), "story": lambda: monkeypatch.setattr(ST, "first", lambda *a, **k: None) or monkeypatch.setattr(ST, "write", lambda *a, **k: (_ for _ in ()).throw(ST.Held("unsafe: a gun"))),
      "money2": lambda: (monkeypatch.setattr(SH, "est_inr", lambda f, pl=None: 100.0 if pl is None else 900.0), monkeypatch.setattr(SH, "_budget_ok", lambda e, now=None: (e < 500, "the month is full"))),

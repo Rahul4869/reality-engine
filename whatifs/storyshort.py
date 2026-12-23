@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "e2577d2600f3f2b0a3ed3e4113543f74dca74a3b279e4e8014857901874f7179",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "3862935cb86015d9e5a3ad28d19089cd2d348cd4a1c86c029aa9a09554ff8b98",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -377,7 +377,7 @@ ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the fi
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"); two very short shots of 0.4 to 1 second may do it. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
-COUNT BEFORE YOU HAND IT IN: 45 seconds at least and at most 59 seconds in all (this number stands above the book's: a longer film may be blocked); about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+COUNT BEFORE YOU HAND IT IN: 45 seconds at least and at most 59 seconds in all (a longer film may be blocked); about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts at most 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():

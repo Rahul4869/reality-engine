@@ -391,8 +391,8 @@ def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
     l["shot"] = 1; assert "shot" not in ST.read(raw)["beats"][0]["lines"][0]; l["shot"] = 5
     with pytest.raises(ST.Unread, match="begins on shot 5"): ST.read(raw)
 
-def test_the_writer_is_told_the_length_that_stands_above_the_book_and_what_the_cut_film_taught():
-    f = ST.form(); assert "at most 59 seconds" in f and "stands above the book" in f and "45 to 70 seconds" not in f
+def test_the_writer_is_told_the_length_and_what_the_cut_film_taught():
+    f = ST.form(); assert "at most 59 seconds" in f and "45 to 70 seconds" not in f + ST.book() and "never longer than 59.5" in ST.book()
     for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():

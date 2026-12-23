@@ -15,6 +15,7 @@ STILL_MOST = 60.0                       # per cent of the film in which nothing 
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
 QUIET_DB = 12.0                         # a silence of the story lies at least so far under its voices
 TOPIC_S, TOPIC_END_S, TOPIC_MOST = 4.0, 3.0, 8      # the small line of the film's own topic words: so long from the first frame, so long before the end, so many words at most (ruling 13)
+COVER_WORDS = 3                 # the most words on a cover
 MAKE_MIN = 55                           # the least time its pictures, clips, film and checks need. THE SUM: about 35 pictures at 44 to 68 s and 26 clips at 16 s on one machine each, the waits for them, 6 minutes for the film and its looks
 SLOT_AHEAD_H = 1.0                      # his card stands at least this long before its slot
 
@@ -75,6 +76,15 @@ def swell(times, w, h, most=0.012, least_gap=0.35):
     e = "+".join(f"exp(-pow((t-{t:.3f}-0.05)/0.09\\,2))" for t in ts[:80])
     return f"scale=w='2*trunc({w}*(1+{most}*({e}))/2)':h='2*trunc({h}*(1+{most}*({e}))/2)':eval=frame,crop={w}:{h}"
 
+def cover_of(st):
+    """(the shot whose picture is the cover, its words): ONE moment with one near face, from the first half so that it gives nothing of the end away, and at most COVER_WORDS words or none (the desk, 23 Dec 2026: nothing else on it)."""
+    k, best = 0, (0, 1); own = set(ST.pictures(st))
+    for i, b in enumerate(st["beats"], 1):
+        for x in b["shots"]:
+            k += 1; cam = x["camera"].lower(); near = 2 * ("very close" in cam) + ("close" in cam) + bool(re.search(r"\b(face|eyes)\b", x["start"].lower()))
+            if k in own and len(x["figures"]) == 1 and 2 * i <= len(st["beats"]) and max(near, 0.5) > best[0]: best = (max(near, 0.5), k)
+    return best[1], st["screen"] if len(st["screen"].split()) <= COVER_WORDS else ""
+
 def film(st, v, pl, got, ep, wd):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
@@ -84,7 +94,8 @@ def film(st, v, pl, got, ep, wd):
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
-    try: cov = SH.cover(got["pictures"][0], st["screen"] or st["title"], p("cover.jpg"))
+    k, words = cover_of(st)
+    try: cov = SH.cover(got["pictures"][k - 1], words, p("cover.jpg"))
     except Exception as e: cov = ""; log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst}
 

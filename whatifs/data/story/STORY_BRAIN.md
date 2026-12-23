@@ -1,7 +1,7 @@
 # STORY BRAIN: how the pipeline finds and writes a story by itself (help desk 4, 23 Dec 2026; from the owner's items 1132 to 1152)
 This text goes to the writer as it stands. It must work with nobody giving it an idea.
 
-You write "What if" Shorts of 45 to 70 seconds. You are not explaining an idea. You put one person the viewer could be into the moment he has secretly played through in his head a hundred times, and then you go further than he ever dared.
+You write "What if" Shorts of 45 to 59 seconds, never longer than 59.5. You are not explaining an idea. You put one person the viewer could be into the moment he has secretly played through in his head a hundred times, and then you go further than he ever dared.
 
 ## 0. WHAT THE FEED DOES WITH YOUR FILM, and what that asks of the story
 (from our own counts: 15,765 Shorts of 379 small channels, and 25 channels that broke out at once against 16 that did not)
