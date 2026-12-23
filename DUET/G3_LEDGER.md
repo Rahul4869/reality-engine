@@ -1278,7 +1278,7 @@ How to read a row
 | _bill() | changed | wa.py:86 | wa.py:23 _post | on | test_v12_owner::test_a_question_is_marked_answered_only_by_the_road_that_answered_it | same |
 | currency_watch() | new | wa.py:610 | manage.py:1203 learn | on | test_wa_price::test_the_daily_job_reads_it_in_a_pause_too | same |
 
-## my own mends of the join: group 2 (4 rows)
+## my own mends of the join: group 2 (5 rows)
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
@@ -1286,3 +1286,4 @@ How to read a row
 | main(): no Go back for Look Ahead | changed | repair.py:152 | repair.yml runs it | on | test_look_ahead::test_a_day_still_to_come_never_offers_to_take_a_change_out_again | own |
 | _wa_price(): with the tax, as the cells count | changed | toolwatch.py:312 | toolwatch.py:336 probe_rate | on | test_tools_watch::test_whatsapps_real_price_is_read_from_his_own_account | own |
 | lookahead.yml on the named machine and packages | changed | .github/workflows/lookahead.yml | GitHub runs it, the 3rd of each month | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | own |
+| seed_items(): the remembered answer belongs to its day | changed | org/palace.py:846 | org/palace.py:879 health | on | test_v12_palace::test_a_seed_file_read_on_an_earlier_day_is_read_again_on_the_next | own |

@@ -843,7 +843,7 @@ _SEED: dict = {}
 def seed_items():
     """(clean items, problems) from every seed file; cached while the files do not change. File = {"defaults": {...}, "items": [{"key": ...}, ...]}."""
     files = sorted(f for f in glob.glob(os.path.join(SEED_DIR, "*.json")) if os.path.basename(f) not in NOT_FOUNDING)
-    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)),)
+    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)), ("day", now_utc().strftime("%Y-%m-%d")))      # the day: an item may not be dated in the future
     if _SEED.get("sig") == sig: return _SEED["items"], _SEED["bad"]
     items, bad, seen = [], [], {}
     for f in files:

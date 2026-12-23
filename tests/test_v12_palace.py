@@ -475,3 +475,12 @@ def test_the_org_package_is_under_the_truth_scan_and_runs_in_production():
     reh = open(os.path.join(TRU.ROOT, "tools", "rehearsal.py"), encoding="utf-8").read(); assert '"palace_health"' in reh and "PAL.health(st)" in reh
     from tools import gen_docs as GD
     t = GD.render(); assert "## 10. Knowledge Palace" in t and "| palace_health | script |" in t and "| retired | proposed | anyone |" in t and f"({len(P.seed_items()[0])} items in" in t
+
+
+def test_a_seed_file_read_on_an_earlier_day_is_read_again_on_the_next():
+    """23 Dec 2026: the answer is remembered while the files do not change - but "not in the future" belongs to the day it was asked. A look on 16 December
+    at an item dated 18 December held every episode of the same process afterwards."""
+    import datetime as dt, time_machine
+    from whatifs.org import palace as PAL_
+    with time_machine.travel(dt.datetime(2026, 12, 16, 6, 0, tzinfo=dt.timezone.utc)): assert any("future" in b for b in PAL_.seed_items()[1])
+    with time_machine.travel(dt.datetime(2026, 12, 23, 6, 0, tzinfo=dt.timezone.utc)): assert PAL_.seed_items()[1] == []
