@@ -1160,7 +1160,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
 | Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
 | A look in YouTube Studio | studio_look | card | needs | nothing changes; it is reported in the morning message |
-| Something private in a public log | log_look | card | needs | nothing changes; it is reported in the morning message |
+| Private text in a log | log_look | card | needs | nothing changes; it is reported in the morning message |
 | A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
