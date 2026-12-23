@@ -1,4 +1,4 @@
-"""THE STORY ROAD, its sound (Rs 0, by code, on the voice's real times): place, heart, breath, a music that follows the heart, silence, and every sound on the frame of its cause. See docs/CURRENT/SYSTEM.md."""
+"""THE STORY ROAD, its sound (Rs 0, on the voice's real times): place, breath and every action are real recordings (CC0), each on the frame of its cause; heart, silence and the music that follows the heart by code. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import functools, hashlib, json, os, re
 import numpy as np
