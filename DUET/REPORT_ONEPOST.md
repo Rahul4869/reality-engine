@@ -1,7 +1,7 @@
 # ONEPOST - a film is posted at most once on Instagram and Facebook (23 Dec 2026)
 Branch desk/onepost-23dec from main a0cdf021. Meta is a stand-in (tests/test_onepost.py).
 
-## Red on main (25 of the first 30 tests), green now (32 of 32; 2 added later)
+## Red on main (25 of the first 30 tests), green now (32 of 32)
 - Lost answers (timeout, 500, empty) after Instagram TOOK the Reel: 4 Reels of one film in one pass. Now 1.
 - Not taken, or the question gets no answer: main sent again unasked. Now it waits and is asked at the next tick.
 - Killed at the publishing call, or the Sheet failed right after it: 2 Reels on Instagram, 2 on Facebook. Now 1.
