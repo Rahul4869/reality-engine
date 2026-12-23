@@ -1,5 +1,5 @@
 """A voice for the agent's film (FILM_AGENT_BUILD order 3, 23 Dec 2026): one take before the machines, sealed, fixed for the agent, over the rest, its words lit; and then the voice's gates judge. All offline."""
-import json, os, re, sys, types
+import datetime as dt, json, os, re, sys, types
 import numpy as np
 import pytest
 import soundfile as sf
@@ -25,7 +25,8 @@ def short(monkeypatch, tmp_path):
 
 @pytest.fixture
 def spoken(open_road, short, monkeypatch, tmp_path):
-    """The job before has run with a voice; its sealed file lies where the agent's job finds it."""
+    """The job before has run with a voice; its sealed file lies where the agent's job finds it. The stand-in voice speaks by the film's id, so by the minute: here always the same one."""
+    monkeypatch.setattr(FR, "now_utc", lambda: dt.datetime(2026, 12, 23, 5, 39, tzinfo=dt.timezone.utc))
     out = tmp_path / "out.txt"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); monkeypatch.setenv("FILM_VOICE", "yes")
     assert FR.main(["before", "quicksand"]) == 0; [monkeypatch.setenv(k, v) for k, v in HAND.items()]; return dict(l.split("=", 1) for l in out.read_text().splitlines())
 
