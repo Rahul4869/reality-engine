@@ -34,3 +34,21 @@ The owner said of the ice film today: "the ICE movie was good". It is the first 
 1. look(file, from, to, crop, frames): stills of ONE moment and ONE part of a take or of the film, as large as the model reads them; the sheets show the whole only. Why: taking the close look away cost an editing agent 16 of 59 points in a published test (VIVID, MIT: github.com/yuwenhan07/VIVID, media.py; idea and shape, about 11% more tokens). Seconds and crop come back in the note, so that the agent can name what it saw.
 2. check(picture, order): before a clip is asked from a picture, ONE fresh look by Sonnet with the question of BRIEFS/EYE_EXAM_evidence_question.txt: evidence per fault, then yes, no or cannot tell. It is a FLAG, never a gate: in our own exam it caught 15 of 19 faulted pictures and wrongly flagged 3 of 15 good ones; on CLIPS it caught 0 of 5, so it is not offered for clips. The agent looks at the named place and writes keep or remake. Only the pictures that go on to a clip (about 12 a film, about Rs 1.5 each), inside the USD 9.
 For the handbook: the agent's own "finished" proves nothing (in a published count 95% of failing edits were called a success by their maker); agents cut less often than human editors.
+
+## ADDED 23 Dec 09:10 IST, by the help desk: REPORT_FELTK.md is read (4eee94a8); five orders for PART K, in this order
+1. Apply DUET/FILMAGENT_GUARD.diff now, as its own commit. Its first builder has finished: filmagent.py, the handbook and their tests are yours from here.
+2. The author name in the nine commits is no fault: the same name with GitHub's no-reply address stands on main 1,387 times. Leave the history alone.
+3. A VOICE FOR THE AGENT'S FILM. The film the owner liked spoke; this one cannot, and that is why three gates say "cannot judge". Build the step, OFF by default:
+   - calibrate.yml, mode filmagent: one more input "voice" (choice: no, yes; default no). "no" = exactly today's film.
+   - "yes": the job film_before makes ONE take of the topic's lines on the pipeline's own voice road (the cell SHORT_VOICE_D and its stand-ins, their own money line and stop; no new caller of the voice service), after every other question of why_not has said yes, booked like every voice. The agent's job still holds no voice key.
+   - The take and the seconds of each word reach the agent's job sealed as your package is, never as a plain artifact. The agent may not change it; its seconds set the cuts (handbook, section 8); join lays it at least 5 dB over the rest and lights the captions word by word as a Short's are.
+   - film.json then says voice true and carries the timeline, so that short_type, short_bed and short_sound really judge. A voice that cannot be made = "NOT BEGUN: voice", before any machine is asked.
+   - The report says what one take costs in rupees, by costguard's own line. Nobody starts "yes" before the owner has agreed to that sum.
+4. FIVE LINES FOR THE HANDBOOK, short, in its own style (two readers saw these faults on the pictures of the ice film):
+   - Frost, hair, skin and hand colour agree from shot to shot: hold a new clip beside the last frame before it is used. (White-haired, then dark and pink-handed, then white again.)
+   - Words that name a way out need a picture that shows it. ("Then roll away" stood over a man still in the water.)
+   - Breath, fog and frost never lie over clothes: they turned a jumper into bare skin.
+   - A word of doing needs the doing: under "gasp" the mouth works; one held scream reads as a still.
+   - The first frame shows the whole man and the danger, bright and sharp. Boots on dark ice with a small clock lost clearly.
+5. THE ORDER OF A REAL RUN in your report: add the exact inputs typed in the form for the machines' pass and for the agent's film, and what each prints when it is refused.
+Limits as before: no real machine, model or voice is called by you, no run of calibrate.yml, nothing on main. When the wide run and these are done: push, and put "FELTK CLOSED", the head and the test count at the top of the report.
