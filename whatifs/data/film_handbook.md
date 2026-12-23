@@ -11,7 +11,7 @@ The viewer must FEEL it on his own body, from the first second to the last. Some
 6. The worst moment is only told, never shown, and the end is happy and still.
 
 ## 2. The form to match
-One whole film of ours was called good. It lasts 30 seconds. Match its form; do not copy its story unless the script is that story.
+One whole film of ours was called good. It lasts 30 seconds; stay between 25 and 35. Match its form; do not copy its story unless the script is that story.
 - One ordeal, one place, one man, one light. Every shot is the next worse moment of the same event.
 - 0.0 s: it happens at once. He is already falling in; no arrival, no title.
 - Silence before the first hit: the last 0.2 s before it are empty of sound. The first hit lands at about 2 s and is the first loud thing.

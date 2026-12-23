@@ -3,7 +3,7 @@ money. The stand-in Claude refuses a changed earlier turn as the real one does, 
 import json, os, re, sys, time
 import pytest
 from whatifs import core, filmagent as FA
-from tests.test_filmagent_api import CUT, EYE_SAYS, SCRIPT, Claude, Clock, GoodWall, Kit, film
+from tests.test_filmagent_api import CUT, EYE_SAYS, SCRIPT, Claude, Clock, GoodWall, Kit, NoWall, film
 
 ORDER = {"orders": [{"words": "a man falls through the ice", "seeds": 4}, {"words": "hands on the ice from below"}]}
 SAVE, JOIN, LOOK = {"use": [("save", CUT)]}, {"use": [("join", CUT)]}, {"use": [("sheet", {"takes": ["takes/a.mp4"]})]}
@@ -36,7 +36,8 @@ def test_the_first_call_proves_the_account_before_any_machine(tmp_path, monkeypa
     r, c, k = film(tmp_path, WHOLE, monkeypatch); b = c.bodies[0]; assert len(b["messages"]) == 1 and b["max_tokens"] == 2000 and names(b) == names(c.bodies[1]) and c.usages[1]["cache_read_input_tokens"] > 3000
     for n, (status, words, code) in enumerate([(400, "In order to access this model, your organization or workspace must have data retention enabled.", "no_retention"), (400, "Your credit balance is too low to access the Anthropic API.", "no_credit"), (401, "invalid x-api-key", "key_refused"), (404, "model: not found", "no_model"), (400, "tools.3: odd", "bad_request"), (529, "Overloaded", "api_busy")]):
         c = Claude(WHOLE); c.ready = {"status": status, "error": words}; r, c, k = film(tmp_path / str(n), c, monkeypatch)
-        assert (r["ok"], r["film"], r["stop"], r["join"], k.asked) == (False, None, code, "no_saved_list", []) and len(c.bodies) == (3 if code == "api_busy" else 1)
+        assert (r["ok"], r["film"], r["stop"], r["join"], k.asked) == (False, None, code, "no_saved_list", []) and len(c.bodies) == (6 if code == "api_busy" else 1)
+    monkeypatch.setattr(core, "FORCED", {"FILM_AGENT_ON": "TRUE"}); wd = tmp_path / "bare"; wd.mkdir(); r = FA.run(type("J", (), {"wd": str(wd), "script": "x", "topic": ""})(), k.tools(), wall=NoWall()); assert (r["stop"], r["ok"], r["usd_api"]) == ("api_fault", False, 0)          # no client of its own in fake mode: nothing leaves
 
 
 # ------------------------------------------------------------------ the four stops
@@ -58,9 +59,11 @@ def test_no_saved_cut_is_no_film_and_is_said(which, tmp_path, monkeypatch):
 def test_the_largest_call_so_far_must_still_fit(tmp_path, monkeypatch):
     big = {"use": [("ledger", {})], "out": 16000}; r, c, k = film(tmp_path, [SAVE, big, THINK], monkeypatch, cells={"FILM_AGENT_API_USD": "1.6"}); dear = max(x["usd"] for x in r["ledger"] if x["tool"] == "claude")
     assert r["stop"] == "api_usd" and r["ok"] and dear > 0.32 and 1.6 - dear < r["usd_api"] <= 1.6          # cheap calls would still fit; the dearest one so far would not
+    spent = most = 0
+    for x in [x for x in r["ledger"] if x["tool"] == "claude"]: assert spent + most <= 1.6 + 1e-3, x; spent += x["usd"]; most = max(most, x["usd"])
 
 def test_an_answer_can_never_cost_more_than_what_is_left(tmp_path, monkeypatch):
-    for n, stop in enumerate(("0.45", "0.6", "0.9", "1.3")):
+    for n, stop in enumerate(("0.25", "0.3", "0.36", "0.45", "0.9")):
         r, c, k = film(tmp_path / str(n), [dict(THINK, out=128000)], monkeypatch, cells={"FILM_AGENT_API_USD": stop}); assert r["stop"] == "api_usd" and r["usd_api"] <= float(stop), (stop, r["usd_api"])
         assert all(b["max_tokens"] >= 1000 for b in c.bodies)
 
@@ -149,10 +152,11 @@ def test_an_answer_with_nothing_to_run_is_dropped_and_ends_after_a_few(stop, cod
     r, c, k = film(tmp_path, [SAVE, THINK, odd, THINK, DONE], monkeypatch); clean(c); assert r["stop"] == "finished" and "clips" not in [a[0] for a in k.asked]
     r, c, k = film(tmp_path / "2", [SAVE, THINK, odd], monkeypatch); clean(c); assert r["stop"] == code and r["ok"] and r["calls"] == 3 + times and [a[0] for a in k.asked] == ["join"]
 
-def test_a_busy_service_is_asked_three_times_and_a_cut_line_is_paid_for(tmp_path, monkeypatch):
+def test_a_busy_service_is_asked_six_times_and_a_cut_line_is_paid_for(tmp_path, monkeypatch):
     busy, dead = {"status": 529, "error": "Overloaded", "after": 7}, {"hang": True}
     r, c, k = film(tmp_path, [SAVE, busy, busy, THINK, DONE], monkeypatch); clean(c); assert r["stop"] == "finished" and codes(r).count("http_529") == 2
-    r, c, k = film(tmp_path / "2", [SAVE, busy], monkeypatch); assert r["stop"] == "api_busy" and r["ok"] and r["calls"] == 5
+    r, c, k = film(tmp_path / "2", [SAVE, busy], monkeypatch); assert r["stop"] == "api_busy" and r["ok"] and r["calls"] == 8
+    r, c, k = film(tmp_path / "5", [SAVE, dead], monkeypatch); assert r["stop"] == "api_busy" and r["ok"] and r["calls"] == 5
     r, c, k = film(tmp_path / "3", [SAVE, dead, THINK, DONE], monkeypatch); assert r["stop"] == "finished"; x = next(x for x in r["ledger"] if x["code"] == "api_no_answer"); assert x["usd"] > 0.3          # it may have been billed: counted whole
     r, c, k = film(tmp_path / "4", [SAVE, {"status": 402, "error": "x"}], monkeypatch); assert r["stop"] == "no_credit" and r["ok"]
 
@@ -242,3 +246,8 @@ def test_a_film_of_fifty_calls_stays_small_and_inside_its_money(tmp_path, monkey
     r, c, k = film(tmp_path, long_film(46), monkeypatch, side=1568); clean(c); u = c.usages; whole = [x["input_tokens"] + x["cache_read_input_tokens"] + x["cache_creation_input_tokens"] for x in u]
     print(f"calls {r['calls']} tokens a call {r['tokens_a_call']} most {max(whole)} read {sum(x['cache_read_input_tokens'] for x in u)} written {sum(x['cache_creation_input_tokens'] for x in u)} fresh {sum(x['input_tokens'] for x in u)} out {sum(x['output_tokens'] for x in u)} USD {r['usd_api']} machines {r['usd_machine']} minutes {r['minutes']}", file=sys.stderr)
     assert r["stop"] == "finished" and r["ok"] and 48 <= r["calls"] <= 52 and r["tokens_a_call"] == pytest.approx(sum(whole) / len(whole), abs=1) and r["tokens_a_call"] <= 70000 and max(whole) <= FA.FOLD_TOKENS + 25000 and r["usd_api"] < 7
+
+def test_a_schema_with_a_word_of_its_own_is_cleaned(tmp_path, monkeypatch):
+    real = Kit.tools
+    def odd(self, *a): t = real(self, *a); t["mark"]["schema"] = {"type": "object", "x-order": 3, "properties": {"nullable": {"type": "string", "nullable": True}, "kind": {"enum": ["x-order"], "type": "string"}}}; return t
+    monkeypatch.setattr(Kit, "tools", odd); r, c, k = film(tmp_path, [SAVE, DONE], monkeypatch); clean(c); assert r["ok"] and next(t for t in c.bodies[0]["tools"] if t["name"] == "mark")["input_schema"] == {"type": "object", "properties": {"nullable": {"type": "string"}, "kind": {"enum": ["x-order"], "type": "string"}}}
