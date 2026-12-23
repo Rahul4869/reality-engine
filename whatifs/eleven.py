@@ -147,8 +147,8 @@ def _voice_id(name): return LASTING[name][0] if name in LASTING else name      #
 
 def stand_in(out, short=False):
     """LASTING VOICES: who speaks next once the voices `out` were refused (the first of them is the voice that was asked); '' = nobody is left. A Short:
-    the next of SHORT_PICKS. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
-    if short: return next((v for v in SHORT_PICKS if v not in out), "")
+    the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
+    if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
     return "" if len(out) > 1 else ENDS.get(out[0]) or CLOSEST.get(out[0], DEFAULT_VOICE)
 
 _GONE, _CARD = {}, threading.Lock()
@@ -182,16 +182,16 @@ def voice_card(out, alt, short, episode=None, listed=True):
     voice, also = out[0], " and ".join(out[1:])
     try:
         from whatifs import notify as NT
-        whose = "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
+        whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
         what = f"ElevenLabs did not take {voice}, the voice of {whose}." if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
         did = f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
             + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"
-        tap = ([(f"Keep {alt}", f"VOICE {alt}")] if alt else []) + [(f"Use {v}", f"VOICE {v}") for v in SHORT_PICKS if v != alt and v not in out] if short else []
+        tap = ([(f"Keep {alt}", f"VOICE {alt}")] if alt else []) + [(f"Use {v}", f"VOICE {v}") for v in SHORT_PICKS if v != alt and v not in out] if short and short != "figure" else []
         with _CARD:                                                    # the requests of one narration run side by side: the first writes the card, the next find it open
             return NT.send("voice_gone", f"{what}{why} What was done: {did}. Nothing was paid twice. "
                            + ("Tap a voice for your Shorts; without a tap nothing else changes." if tap else "Nothing for you to do."), tap or [("Noted", "NOTED")],
                            episode=episode, tier="now", default=f"{alt} speaks" if alt else "it is tried again", expires_h=24 * 7,
-                           dedupe_key=f"voice_refused|{'short' if short else 'long'}|{voice}" + ("" if alt else "|nobody"))
+                           dedupe_key=f"voice_refused|{'figure' if short == 'figure' else 'short' if short else 'long'}|{voice}" + ("" if alt else "|nobody"))
     except Exception as e: log(f"the card about the voice {voice} was not written: {scrub(e)[:120]}", "WARN"); return ""
 
 def _voice_answer(row, choice):
@@ -239,6 +239,7 @@ def speakers(blend, speaker_blends, seed):
 # ---------------------------------------------------------------- what is said: the direction as the model's own tags
 def tags(u):
     """The audio tags of a line (TAGS_USED only): a directed whisper, a breath or sigh or laugh, the curious or excited lines."""
+    if getattr(u, "mark", None) is not None: return [u.mark] if u.mark else []      # a story's line brings its own one (storyvoice.MARKS)
     d = str(getattr(u, "direction", "") or "").lower(); loud = int(getattr(u, "loud", 0) or 0)
     w = set(getattr(u, "curve", None) or []) | set(getattr(u, "events", None) or []) | {str(getattr(u, "tag", "none") or "none")}
     out = []
@@ -640,7 +641,7 @@ class ElevenBackend:
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
-        self._lock = threading.Lock(); self.purse = None
+        self._lock = threading.Lock(); self.purse = None; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
     def _one(self, g, units):
         """One request for the lines `g` (one speaker), its audio cut into lines at the service's own word timings. The TV join (REVIEW1 line 27, the
@@ -655,7 +656,7 @@ class ElevenBackend:
         from whatifs.tts_gemini import _clean, split_turns, _weight
         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
-        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only=self.short)
+        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only="figure" if str(units[g[0]].speaker).upper() in self.figures else self.short)
         with self._lock:
             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
