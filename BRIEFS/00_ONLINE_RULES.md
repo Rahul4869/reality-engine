@@ -9,3 +9,9 @@ Commit text ends with: Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 THE REPO IS PUBLIC: no key, name, e-mail or Sheet id in code, tests, commits. Files LF and ASCII. After a change in a documented place run tools/gen_docs.py.
 HARD LIMITS: no paid call, no key read, no workflow started; proving/ and shim/ untouched; the proofs' hashed words (filmjudge constants and GATES, shorts2 STILLS_*, look.RUBRIC, topicgate) untouched: print the three version() values before and after. A money stop or a safety check is never loosened to make a test pass.
 ASK NOBODY: decide as the papers say, else take the smaller change and say so. REPORT: DUET/REPORT_<NAME>.md on your branch, at most 40 lines: what works now that did not (file:line of the live caller); tests red then green, by name and count; what is NOT done or NOT checked; what in the papers was wrong; files others also touch. Every claim: CHECKED / MEASURED / INFERRED / NOT CHECKED.
+
+## NEVER STOP TO WAIT FOR AN APPROVAL (added 23 Dec 06:25 IST: two builders stood still for one and three hours)
+Nobody sits at your session. A tool that asks its user first (add_repo, a message to another session, a question to the user) freezes you until somebody happens to look. So:
+- Do not call such a tool. A public repository is read with curl from raw.githubusercontent.com or its archive, or from the package on pypi; what cannot be read that way is left out and named in the report.
+- A choice about the work is yours: decide by the brief, write it down, go on.
+- Push at least every 45 minutes, half-done work too, with an honest message. No push for 75 minutes is read as "stuck".
