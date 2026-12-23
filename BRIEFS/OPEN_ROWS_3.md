@@ -7,6 +7,14 @@ Four of its rows are needed before the channel starts again (no unproven gate re
 2. Take in the newest origin/desk/cuts-22dec (ab9f544b or later): your copy of publicdoor.felt_lock is OLDER (it stops trials only). The newest one, which stops every paid Short, must stand after the join; its tests too.
 3. Push, and write DUET/REPORT_ONLYWORDS.md (7,000 bytes at most): what is built, its live caller, cell and default, what it spends, what is left.
 
+## ANSWERS TO YOUR REPORT OF 64da3b7c (23 Dec 06:45 IST). Good work; it is not closed yet.
+- Your report still says "@@CHECKS@@": the result of the whole suite is missing. Write it in, with the names of what is red. Then the newest lock (point 2 above).
+- YOUR POINT 1, the slate's five: they were judged one by one before; the 60-day rule is for NEW topics. A slate topic is not refused for the age of its named hit; it still passes the topic judge. Test it.
+- YOUR POINT 2, still_exam.yml: it is NOT run and does not stay in the branch: no public film is downloaded, by our own rule and YouTube's terms. The stillness floor stays a record; the only films it may cut again are our own, once, for Rs 0.
+- YOUR POINT 3: agreed, the real bills correct it.
+- THE DAY OF HIS RESUME: the daily job is cut at 60 minutes. Mend it now: the bank's rows go to the Sheet in one batch, not one by one, and the wait for batch answers moves to the next job. That day must end green in lives e and f.
+- 67 and 65 jobs found no topic: say in the report how many days in a row that was at the worst, and whether seven topics a week end it.
+
 ## THEN: a new branch desk/lastrows-23dec, cut from that head. Report: DUET/REPORT_LASTROWS.md
 In this order, each with a red test first and its live caller at file:line:
 1. A DEAD SHORT IS CLOSED. A Short whose machine died keeps the word MAKING for ever, holds its topic and stands on his page. The first job after it closes the row as failed (older than the longest run a maker can have), frees the topic, writes one line in the weekly mail, no card. Never touch a row whose run is still going: ask GitHub's run id, not the clock alone.
