@@ -1,4 +1,4 @@
-# REPORT TROUBLES - outside troubles no longer stop the Shorts in silence or waste money (22 Dec 2026)
+# REPORT TROUBLES - outside troubles no longer stop the Shorts in silence or waste money (23 Dec 2026)
 Branch desk/troubles-23dec. Red = ced49a14 (g2online + cuts). A life = tools/livesim.py; "alone" = 16 days, trouble from 31 Dec, never healed, figures of January 1-10. All figures MEASURED. Paths are whatifs/.
 
 ## WORST FIRST: what still stands still
@@ -36,7 +36,7 @@ JOIN: touched in shorts2.py failed_as, cadence, _breaker, run (its except), relo
 ## MY OWN TWO FAULTS, found only by living the base too, both mended
 "Finished films first" also held back Shorts that had only kept his day of silence (45 public, base 56); the freed money first went into dearer clips (Rs 198 a Short, base 156).
 
-## 8: THE SECOND PICTURE MAKER - his yes of 23 Dec is given (at most Rs 190); NOTHING BOUGHT YET
+## 8: THE SECOND PICTURE MAKER - his yes of 23 Dec is given (at most Rs 190); NOTHING BOUGHT
 Seedream v4.5 edit on fal, USD 0.04 a picture (CHECKED on fal's page), then FLUX.2 pro edit. My first price (16 pictures) was wrong: it does not fit the sample stops - Rs 53.1 of 70 for pictures, 480.5 of 500 for all (MEASURED from the runs' ledgers). No stop is raised; the proof is cut to fit: the three pictures with the man in our own set that passes, drawn again (Rs 14.04), then the live stills look twice on that set (about Rs 7). Pass = no "figure", no "style" flag.
 Ready: samplekinds.py pic_second (a sample run may buy it, no Short names it), DUET/SECOND_MAKER_PROOF.json, tests. MISSING: the row on main (the job Sample buys main's kinds only); a start of that job; a job that shows given pictures to the live look (none does).
 
@@ -48,7 +48,7 @@ Ready: samplekinds.py pic_second (a sample run may buy it, no Short names it), D
 
 ## NOT CHECKED
 - About 500 test files last ran a few commits before the end.
-- No real service was asked: every refusal is the test world's.
+- No real service was asked: every refusal is the test's.
 - fal's balance has no free read: it heals by his told recharge or an answer. A 5xx, or a failure that names no maker, still counts to the 72 hours.
 - In d two Shorts stay "MAKING" for ever after a lost machine (red too; not in the brief).
 - Which code: quiet life, a without luck, 9 and the healed 1, 3, 5: 149472dd (after it only tests and docs changed); the rest 2c77ed0f to 996c653b. The words of 15 were counted at ee973f39.
