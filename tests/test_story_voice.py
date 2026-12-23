@@ -1,6 +1,6 @@
 """THE STORY ROAD, piece 3 (23 Dec 2026): several voices, their tones, and the clock made from the spoken words. The seller is eleven's own offline stand-in: no key, no network, no money."""
 import copy, json, re, subprocess
-import pytest
+import numpy as np, pytest
 from whatifs import core, eleven as EL, shortab as AB, storyshort as ST, storysound as SS, storyvoice as SV, voice as V
 
 
@@ -46,6 +46,18 @@ def test_a_voice_that_cannot_speak_keeps_the_story_for_later(seller, tmp_path, m
     with pytest.raises(V.NewVoiceOnce): SV.speak(first(), "SHV3", str(tmp_path))
     assert seller == []; monkeypatch.undo(); monkeypatch.setenv("FAL_KEY", "made-up"); monkeypatch.setattr(EL, "_call", lambda *a: (_ for _ in ()).throw(RuntimeError("fal result 500")))
     with pytest.raises(V.NewVoiceOnce): SV.speak(first(), "SHV3", str(tmp_path))
+
+def test_a_figure_whose_voice_comes_back_softer_is_heard_as_loud_as_the_narrator(seller, tmp_path, monkeypatch):
+    import soundfile as sf
+    st = first(); prime = EL.ElevenBackend.prime
+    def softer(self, units, *a, **k):
+        out = prime(self, units, *a, **k)
+        for i, u in enumerate(units):
+            if u.speaker != "NARRATOR": self.parts[i] = np.asarray(self.parts[i]) * 0.35      # 9 dB softer; the house lifts a take by 12 at most (voiceq.take_gain)
+        return out
+    monkeypatch.setattr(EL.ElevenBackend, "prime", softer); v = SV.speak(st, "SHV8", str(tmp_path)); x, r = sf.read(v["wav"], dtype="float64"); x = x.mean(1) if x.ndim > 1 else x
+    loud = lambda mine: 10 * np.log10(np.mean(np.concatenate([x[int(u["start"] * r):int(u["end"] * r)] for u in v["timeline"]["units"] if (u["speaker"] == "NARRATOR") is mine]) ** 2))
+    assert abs(loud(True) - loud(False)) < 1.5
 
 def test_what_was_spoken_once_is_not_bought_again(seller, tmp_path):
     st = first(1); a = SV.speak(st, "SHV4", str(tmp_path)); n = len(seller); b = SV.speak(st, "SHV4", str(tmp_path)); assert n and len(seller) == n and a["clock"] == b["clock"]
