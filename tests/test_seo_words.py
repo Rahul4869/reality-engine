@@ -32,6 +32,16 @@ def test_a_story_sends_no_science_word_and_category_24_and_a_science_short_is_un
     assert old["instagram"]["caption"] == "\n".join(["The Moon just left.", "", "The Day the Moon Left", REL.HOW, "#whatif #science"])
     assert REL.want_youtube(old)[1]["category"] == "28"
 
+@pytest.mark.parametrize("title, own, marks", [
+    ("What If You Woke Up Invisible?", ["invisible", "nobody"], "#invisible"), ("What If You Turned Invisible, Except One Sock?", ["invisible", "nobody"], "#invisible"),
+    ("What If Time Stopped While You Held Your Breath?", ["stop time", "time stopped", "hold your breath"], "#stoptime #timestopped"), ("What If You Were Boss And Swapped The Stairs For A Slide?", ["boss", "work"], "#boss #work"),
+    ("What If You Woke Up Invisible?", [], "#invisible"), ("What If Your Phone Showed Tomorrow's Photos?", [], "#tomorrows #photos")])
+def test_a_story_is_marked_with_its_own_topic_and_never_with_a_verb_of_its_title(title, own, marks):
+    """24 Dec 2026, found by the simulated life: the first film would have gone out with #woke, a word of politics. Its own topic words come first; without them the title's, helper verbs left out."""
+    core.store().append("Stories", [{"kind": "story", "id": "x", "short_id": "SHSTORY", "title": title, "json": json.dumps({"topic_words": own})}])
+    yt = REL.texts(dict(STORY, title=title))["youtube"]; assert yt["description"].split("\n")[-1] == "#whatif " + marks and not {"woke", "turned", "except", "showed", "nobody"} & set(yt["tags"])
+    assert all(w in yt["tags"] for w in own if w != "nobody")      # as people type them, the space kept
+
 def test_his_empty_hashtag_cell_stays_empty(setting):
     setting("SHORT_HASHTAGS", ""); assert "#" not in _all(REL.texts(STORY))
 
