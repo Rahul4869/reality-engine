@@ -516,11 +516,11 @@ class World:
         if not v.get("public_at"): v["public_at"] = t; v["total"] = self.life.total(self, v, t)
         self.public_log.append((t, k))
     def newest(self, pl, n, t):
-        """A channel's newest uploads [(id, time)], one every second day: each at 0.4 to 1.8 times the channel's own usual, and one in forty a hit of 4 to 30 times it. The rate is this test's own guess."""
-        usual = 10 ** (3.8 + 1.6 * h01("usual", pl)); out = []; day = int(t // 86400); day -= (day + int(9 * h01(pl))) % 2
+        """A channel's newest uploads [(id, time)], one every second day: each at 600 to 18,000 views, and one in forty a hit of 20,000 to 3 million. The rate is this test's own guess."""
+        usual = 10 ** (3.2 + 0.8 * h01("usual", pl)); out = []; day = int(t // 86400); day -= (day + int(9 * h01(pl))) % 2
         for k in range(1, min(n, 20) + 1):
             d = day - 2 * k + 1; v = hashlib.md5(f"{pl}{d}".encode()).hexdigest()[:11]; at = d * 86400 + int(80000 * h01("at", v)); out.append((v, at)); self.young.setdefault(v, at)
-            self.hot.setdefault(v, int(usual * (4 + 26 * h01("top", v) if h01("hot", v) < 1 / 40 else 0.4 + 1.4 * h01("low", v))))
+            self.hot.setdefault(v, int(20000 * 10 ** (2.2 * h01("top", v)) if h01("hot", v) < 1 / 40 else usual * (0.4 + 1.4 * h01("low", v))))
         return out
     def found(self, q, t):
         """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it."""

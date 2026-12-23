@@ -163,38 +163,14 @@ def fetch_videos(n=None):
                     "channel_id": x["snippet"].get("channelId", ""), "published": x["snippet"].get("publishedAt", ""), **({"form": "short"} if x["id"] in short else {})})
     return out
 
-def channel_median(channel_id, n=15):
-    """Median views of a channel's most recent uploads (channels 1 + playlistItems 1 + videos 1 = about 3 quota units). None when unknown."""
-    import statistics
-    if FAKE: return {"UCfake": 300000.0}.get(channel_id, 400000.0)
-    try:
-        c = _yt("channels", {"part": "contentDetails", "id": channel_id})
-        up = c["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl = _yt("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": n})
-        ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
-        v = _yt("videos", {"part": "statistics", "id": ",".join(ids)}) if ids else {}
-        views = [float(i.get("statistics", {}).get("viewCount", 0) or 0) for i in v.get("items", [])]
-        return statistics.median(views) if len(views) >= 3 else None
-    except Exception as e:
-        log(f"channel median unavailable: {scrub(e)[:100]}", "WARN"); return None
-
-def outlier_rank(vids):
-    """v9: views divided by the channel's OWN recent median (an outlier = this topic beat the channel's normal). Highest multiple first."""
-    med = {}
-    for v in vids:
-        cid = v.get("channel_id") or ("UCfake" if FAKE else "")
-        if cid and cid not in med: med[cid] = channel_median(cid)
-        m = med.get(cid)
-        try: v["multiple"] = round(float(v.get("views") or 0) / m, 2) if m else None
-        except Exception: v["multiple"] = None
-        v["channel_median"] = m
-    return sorted(vids, key=lambda v: -(v.get("multiple") or 0))
+DEMAND_VIEWS = 1_000_000     # a LONG film of others is proof of demand from this many public views on: a typed line (the six filed in the week of 14 Dec 2026 had 2.0 to 5.8 million); a Short's line is smallwatch.HIT_VIEWS
 
 def file_demand(vids):
-    """Outliers (multiple >= OUTLIER_MIN_MULTIPLE) go to the Demand_Signals tab, which the Premise_Bench refill reads. Titles are untrusted data."""
-    rows = [{"ts": iso(), "video_id": v["video_id"], "title": v["title"], "channel": v["channel"], "views": v.get("views", ""), "channel_median": v.get("channel_median") or "",
-             "multiple": v.get("multiple") or "", "published": v.get("published", ""), "used": ""}
-            for v in vids if (v.get("multiple") or 0) >= S("OUTLIER_MIN_MULTIPLE", float)]
+    """Long films with DEMAND_VIEWS views or more go to the Demand_Signals tab, which the Premise_Bench refill reads: each film's own count, no ratio to its
+    channel (YouTube Developer Policies III.E.4.h, 23 Dec 2026). Titles are untrusted data."""
+    rows = [{"ts": iso(), "video_id": v["video_id"], "title": v["title"], "channel": v["channel"], "views": v.get("views", ""), "channel_median": "",
+             "multiple": "", "published": v.get("published", ""), "used": ""}
+            for v in vids if float(v.get("views") or 0) >= DEMAND_VIEWS]
     have = {r.get("video_id") for r in safe_rows("Demand_Signals")}
     rows = [r for r in rows if r["video_id"] not in have]
     if rows: safe_append("Demand_Signals", rows)
@@ -207,9 +183,9 @@ def research_techniques():
         vids = fetch_videos()
         if not vids: return 0
         shorts = [v for v in vids if v.get("form") == "short"]; vids = [v for v in vids if v.get("form") != "short"]      # COMPANY C2 (d): Short views are no demand of the bench
-        if S("OUTLIER_RANK_ON", bool):                                  # v9: demand-first - outliers feed BOTH the technique library and the bench
-            vids = outlier_rank(vids)
-            try: log(f"demand signals: {file_demand(vids)} new outlier(s) filed")
+        if S("OUTLIER_RANK_ON", bool):                                  # v9: demand-first - the most viewed feed BOTH the technique library and the bench
+            vids = sorted(vids, key=lambda v: -float(v.get("views") or 0))
+            try: log(f"demand signals: {file_demand(vids)} new film(s) of {DEMAND_VIEWS:,} views or more filed")
             except Exception as e: log(f"demand signals not filed: {scrub(e)[:120]}", "WARN")
         vids = [x for pair in zip(vids, shorts) for x in pair] + vids[len(shorts):] + shorts[len(vids):]      # long and short side by side: the cap never drops one kind
         from whatifs.models import ask

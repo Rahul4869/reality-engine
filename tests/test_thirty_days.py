@@ -60,7 +60,7 @@ def test_an_emptied_video_the_search_still_returns_is_filed_once_more_with_fresh
     st = core.store()
     st.append("Demand_Signals", [demand("v1", ago(22))])
     SW.purge(st, NOW)
-    found = [{"video_id": "v1", "title": "t", "channel": "c", "views": 5000, "multiple": 50}]
+    found = [{"video_id": "v1", "title": "t", "channel": "c", "views": 5000000}]
     assert CR.file_demand(found) == 1 and CR.file_demand(found) == 0
 
 

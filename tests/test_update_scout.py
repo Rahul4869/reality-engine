@@ -34,7 +34,7 @@ def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niche
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M.requests, "get", get); monkeypatch.setattr(M, "gheaders", lambda: {})
     monkeypatch.setattr(M, "discover_models", lambda: {}); monkeypatch.setattr(DR, "run", lambda *a, **k: None)
     monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda *a, **k: None); monkeypatch.setattr(DR, "yt_seen", lambda *a, **k: None)
-    monkeypatch.setattr(M, "_outliers", lambda: [{"title": f"outlier {i}", "x_median": 4} for i in range(8)])
+    monkeypatch.setattr(M, "_outliers", lambda: [{"title": f"outlier {i}", "views": 4} for i in range(8)])
     monkeypatch.setattr(SW, "scout_items", lambda now=None, n=15: [{"small_channel_hit": True, "title": f"small {i}"} for i in range(6)])
     monkeypatch.setattr(CR, "research_techniques", lambda: 0); monkeypatch.setattr(PB, "ensure_seed", lambda *a, **k: None); monkeypatch.setattr(PB, "research", lambda *a, **k: None)
     monkeypatch.setattr(M, "ask", lambda role, prompt, *a, **k: prompts.append(prompt) or {})
@@ -79,5 +79,5 @@ def test_the_lab_as_built_still_searches_with_the_wide_search_ended_off(setting,
 
 
 def test_the_month_table_cells_are_unchanged_by_the_lab(setting):
-    assert core.DEFAULTS["GROWTH_ALLOWANCE_INR"][0] == "700" and core.DEFAULTS["OBSERVATORY_ON"][0] == "TRUE"      # STAGE 1B item 4: the Observatory ships on (a pin moved BY DESIGN)
+    assert core.DEFAULTS["GROWTH_ALLOWANCE_INR"][0] == "700" and core.DEFAULTS["OBSERVATORY_ON"][0] == "FALSE"      # 23 Dec 2026: the Observatory ships off (tests/test_viewers_23dec.py)
     assert json.loads(json.dumps(OL.watch_inr())) == 2.3

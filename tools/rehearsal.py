@@ -27,8 +27,8 @@ def near_a_hit(rows, now=None):
     from whatifs.core import now_utc, store
     now = now or now_utc(); vid = "standinhit1"
     if not any(r.get("video_id") == vid for r in store().rows("Small_Watch")):
-        store().append("Small_Watch", [{"id": "SWstandin", "ts": iso_of(now), "ring": "seed", "channel": "stand-in", "video_id": vid, "title": "Stand-in hit", "length_s": 50, "age_d": 9, "views": 3000000, "usual": 300000, "multiple": 10, "published": iso_of(now - dt.timedelta(days=9))}])
-    return [dict(r, demand_json=json.dumps({"video_id": vid, "multiple": 10})) for r in rows]
+        store().append("Small_Watch", [{"id": "SWstandin", "ts": iso_of(now), "ring": "seed", "channel": "stand-in", "video_id": vid, "title": "Stand-in hit", "length_s": 50, "age_d": 9, "views": 3000000, "published": iso_of(now - dt.timedelta(days=9))}])
+    return [dict(r, demand_json=json.dumps({"video_id": vid, "views": 3000000})) for r in rows]
 
 def iso_of(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 

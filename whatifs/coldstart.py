@@ -108,7 +108,7 @@ def _opening_words():
     return " and ".join(parts) + " where the format allows" if parts else ""
 
 def cold_hits(now=None):
-    """The small channels' hits of the last COLD_HIT_DAYS days (smallwatch.recent), highest multiple first - what a cold-start topic answers."""
+    """The small channels' hits of the last COLD_HIT_DAYS days (smallwatch.recent), most viewed first - what a cold-start topic answers."""
     from whatifs import smallwatch as SW
     return SW.recent(COLD_HIT_DAYS, now)
 

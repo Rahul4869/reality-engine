@@ -24,7 +24,7 @@ LEVERS = {
     "STANDARD_MAX_LONG_PER_MONTH": _n("int", 4, 8, 1),      # v12 V4: Strategy decides inside 4 to 8 and the money (the redesign's 4.4)
     "PUBLISH_DAYS": {"kind": "days", "owner": "always", "why": PLAN, "checks": ()},
     "VIDEOS_PER_MONTH_EST": _n("int", 1, 8, 1, "always", PLAN),
-    "RESEARCH_ON": _b("off", OWNER, ("research",)), "IDEA_MIN_MULTIPLE": _n("float", 2, 20, 2, "down", GATE, ("idea_evidence",)),
+    "RESEARCH_ON": _b("off", OWNER, ("research",)), "IDEA_MIN_VIEWS": _n("int", 5000, 1000000, 50000, "down", GATE, ("idea_evidence",)),
     "RESEARCH_PER_WEEK": _n("int", 1, 8, 2, "up", COST, ("research_cadence",)), "BOARD_MIN_EVIDENCE": _n("int", 3, 9, 1, "down", GATE, ("research_cadence",)),
     "NUMBERS_PER_MIN_MAX": _n("float", 1, 8, 1, "up", GATE, ("viewer_numbers",)), "GRAPHICS_MAX_LONG": _n("int", 0, 8, 1, "up", GATE, ("viewer_numbers",)),
     "GRAPHICS_FREE_SEC": _n("int", 0, 180, 30, "down", GATE, ("viewer_numbers",)), "BREATH_EVERY_S": _n("int", 15, 60, 10, "up", GATE, ("viewer_breath",)),

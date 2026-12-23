@@ -39,25 +39,23 @@ def retired_levels():
         return {(r.get("family"), r.get("level")) for r in (BR.verdicts().get("retired") or [])}
     except Exception: return set()
 
-# ---------------------------------------------------------------- idea evidence (idea-first: outliers >= IDEA_MIN_MULTIPLE in comparable channels)
+# ---------------------------------------------------------------- idea evidence (idea-first: a film of another channel with IDEA_MIN_VIEWS views or more)
 def premise_evidence(row):
-    """Best outlier multiple behind a bench premise (demand_json / src); 0 when none."""
+    """The public views of the film of others behind a bench premise (its own row, or the film's in Demand_Signals); 0 when none. One film's count as it
+    stands, never set against other films (YouTube Developer Policies III.E.4.h)."""
     best = 0.0
     try:
-        dj = json.loads(row.get("demand_json") or "{}")
-        for k in ("multiple", "best_multiple", "outlier_multiple"):
-            if k in dj: best = max(best, float(dj[k] or 0))
-        for it in (dj.get("signals") or dj.get("videos") or []): best = max(best, float(it.get("multiple") or 0))
-        if dj.get("backed"): best = max(best, S("IDEA_MIN_MULTIPLE", float))      # the 21-day purge took the figure and kept the verdict (III.E.4)
-        sv = dj.get("source_video_id") or row.get("src_video_id")
+        dj = json.loads(row.get("demand_json") or "{}"); best = float(dj.get("views") or 0)
+        if dj.get("backed"): best = max(best, S("IDEA_MIN_VIEWS", float))      # the 21-day purge took the figure and kept the verdict (III.E.4)
+        sv = dj.get("source_video_id") or dj.get("video_id") or row.get("src_video_id")
         if sv:
             for r in store().rows("Demand_Signals"):
-                if r.get("video_id") == sv: best = max(best, float(r.get("multiple") or 0))
+                if r.get("video_id") == sv: best = max(best, float(r.get("views") or 0))
     except Exception: pass
     return best
 
 def demand_data_exists():
-    return len(store().rows("Demand_Signals")) >= S("IDEA_MIN_SIGNALS", int)      # rows, not their multiple: the 21-day purge empties that (III.E.4), the outlier was still collected
+    return len(store().rows("Demand_Signals")) >= S("IDEA_MIN_SIGNALS", int)      # rows, not their views: the 21-day purge empties that (III.E.4), the outlier was still collected
 
 # ---------------------------------------------------------------- script measures
 def script_seconds(text):

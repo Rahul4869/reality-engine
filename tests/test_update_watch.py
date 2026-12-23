@@ -1,5 +1,5 @@
-"""UPDATE 1 U2 (13 Dec 2026): the free standing watch of the small what-if channels - the seed list, the handles looked up once, the daily read at 3 times
-a channel's usual views, the rows on the idea bench, the writers' offer and the scout, while paused; and the one-time move onto his Sheet."""
+"""UPDATE 1 U2 (13 Dec 2026): the free standing watch of the small what-if channels - the seed list, the handles looked up once, the daily read of the Shorts
+over 20,000 views, the rows on the idea bench, the writers' offer and the scout, while paused; and the one-time move onto his Sheet."""
 import datetime as dt
 import json
 import re
@@ -47,25 +47,24 @@ def test_a_handle_is_looked_up_once_then_kept_in_its_cell(setting, monkeypatch):
     SW.resolve([("small", "@abc")]); assert calls == ["@abc"]                     # kept: never looked up again
 
 
-def test_a_hit_is_a_short_at_three_times_its_channels_usual_of_mature_shorts_and_at_most_14_days_old():
-    vids = [vid(1, 10, 100), vid(2, 12, 120), vid(3, 20, 80), vid(4, 30, 100),          # mature: usual = median(100, 120, 80, 100) = 100
-            vid(5, 2, 300), vid(6, 3, 299), vid(7, 1, 900, length=600), vid(8, 20, 5000)]  # 300 = 3x; 299 under; a long video never; 20 days old never
-    hs, usual = SW.hits(vids, NOW)
-    assert usual == 100 and [h["video_id"] for h in hs] == ["v5"] and hs[0]["multiple"] == 3.0 and hs[0]["age_d"] == 2.0, hs
-    assert SW.hits(vids[:2] + vids[4:6], NOW) == ([], None)                       # fewer than 3 mature Shorts: no usual, nothing filed
+def test_a_hit_is_a_short_of_20000_views_or_more_and_at_most_14_days_old():
+    vids = [vid(1, 10, 100), vid(2, 12, 120), vid(3, 20, 80), vid(4, 30, 100),
+            vid(5, 2, 20_000), vid(6, 3, 19_999), vid(7, 1, 90_000, length=600), vid(8, 20, 500_000)]  # 20,000 is a hit; 19,999 is not; a long video never; 20 days old never
+    hs = SW.hits(vids, NOW); assert SW.HIT_VIEWS == 20_000 and [h["video_id"] for h in hs] == ["v5"] and hs[0]["age_d"] == 2.0, hs
+    assert [h["video_id"] for h in SW.hits([vid(5, 2, 20_000)], NOW)] == ["v5"]                       # a new channel's first film too: no usual is asked
 
 
-def test_the_daily_read_files_each_hit_once_with_title_length_age_multiple_on_the_watch_and_the_bench_while_paused(setting, monkeypatch):
+def test_the_daily_read_files_each_hit_once_with_title_length_age_views_on_the_watch_and_the_bench_while_paused(setting, monkeypatch):
     on(setting); setting("PAUSED", "TRUE"); setting("SMALL_WATCH_LIST", UC)
     spent = []
     from whatifs import drift as DR
     monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: spent.append((b, u, w)))
-    monkeypatch.setattr(SW, "_read", lambda cid, now: [vid(1, 10, 100), vid(2, 12, 120), vid(3, 20, 80), vid(5, 2, 450, title="Your bath is boiling")])
+    monkeypatch.setattr(SW, "_read", lambda cid, now: [vid(1, 10, 100), vid(2, 12, 120), vid(3, 20, 80), vid(5, 2, 45_000, title="Your bath is boiling")])
     out = SW.run(NOW)
     rows = core.store().rows(SW.TAB); dem = core.store().rows("Demand_Signals")
     assert out["filed"] == 1 and spent == [("main", 2, "small_watch")], (out, spent)
-    r = rows[0]; assert (r["video_id"], r["title"], int(float(r["length_s"])), float(r["age_d"]), float(r["multiple"])) == ("v5", "Your bath is boiling", 40, 2.0, 4.5), r
-    assert [d["video_id"] for d in dem] == ["v5"] and float(dem[0]["multiple"]) == 4.5
+    r = rows[0]; assert (r["video_id"], r["title"], int(float(r["length_s"])), float(r["age_d"]), float(r["views"])) == ("v5", "Your bath is boiling", 40, 2.0, 45_000), r
+    assert [d["video_id"] for d in dem] == ["v5"] and float(dem[0]["views"]) == 45_000
     SW.run(NOW); assert len(core.store().rows(SW.TAB)) == 1 and len(core.store().rows("Demand_Signals")) == 1      # once
 
 
@@ -87,13 +86,13 @@ def test_a_row_three_weeks_old_keeps_only_what_is_ours(setting):
 def test_the_writers_are_offered_this_weeks_hits_and_the_scout_sees_them(setting):
     on(setting)
     core.store().append(SW.TAB, [{"id": "SW2", "ts": core.iso(NOW), "ring": "small", "channel": "@y", "video_id": "h1", "title": "Your shadow walks away", "length_s": 33,
-                                  "age_d": 2, "views": 900, "usual": 100, "multiple": 9, "published": core.iso(NOW - dt.timedelta(days=2))}])
-    assert SW.rising(NOW) == ["'Your shadow walks away' (9x its channel's usual, 33 s)"]
+                                  "age_d": 2, "views": 90_000, "published": core.iso(NOW - dt.timedelta(days=2))}])
+    assert SW.rising(NOW) == ["'Your shadow walks away' (90,000 views, 33 s)"]
     from whatifs import shorts2 as SH
     import unittest.mock as um
-    with um.patch.object(SW, "rising", lambda now=None: ["'Your shadow walks away' (9x its channel's usual, 33 s)"]):
+    with um.patch.object(SW, "rising", lambda now=None: ["'Your shadow walks away' (90,000 views, 33 s)"]):
         assert "Your shadow walks away" in SH._small_offer() and "never a copy" in SH._small_offer()
-    assert SW.scout_items(NOW)[0]["title"] == "Your shadow walks away" and SW.scout_items(NOW)[0]["x_median"] in (9, "9")
+    assert SW.scout_items(NOW)[0]["title"] == "Your shadow walks away" and SW.scout_items(NOW)[0]["views"] in (90_000, "90000")
     setting("SMALL_WATCH_ON", "FALSE"); assert SH._small_offer() == ""
 
 
@@ -117,6 +116,6 @@ def test_the_move_keeps_a_search_he_typed(setting):
 
 
 def test_the_new_tab_and_cells_ship(setting):
-    assert core.TABS["Small_Watch"][:3] == ["id", "ts", "ring"] and "multiple" in core.TABS["Small_Watch"]
+    assert core.TABS["Small_Watch"][:3] == ["id", "ts", "ring"] and "views" in core.TABS["Small_Watch"]
     assert core.DEFAULTS["SMALL_WATCH_ON"][0] == "TRUE" and core.DEFAULTS["SMALL_WATCH_LIST"][0] == "seed"
     assert isinstance(json.loads(open(SW.SEED, encoding="utf-8").read())["growers"], list)

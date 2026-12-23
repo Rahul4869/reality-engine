@@ -1,6 +1,6 @@
-"""Search-demand score for bench premises from the YouTube search API (no scraping). See docs/CURRENT/SYSTEM.md."""
+"""Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math, statistics, datetime as dt
+import json, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub
 
 def _views_for(query):
@@ -19,11 +19,12 @@ def _views_for(query):
     v = requests.get(YT + "videos", params={"part": "statistics", "id": ",".join(ids)}, headers=gheaders(), timeout=30).json()
     return [int(x.get("statistics", {}).get("viewCount") or 0) for x in v.get("items", [])]
 
+REACHED = 1_000_000      # a typed line, the topic road's own (topicroad.BIG)
+
 def score_views(views):
-    """0..1: log10(median of the top 5) from 3 (1k views) to 7 (10M views)."""
-    if not views: return 0.0
-    m = statistics.median(sorted(views, reverse=True)[:5]) or 1
-    return max(0.0, min(1.0, (math.log10(m) - 3) / 4))
+    """1.0 when ONE film of others on this idea has REACHED views or more, else 0.0: each film's own count against a typed line. (Before 23 Dec 2026: the
+    middle of the top five, a figure over several owners' channels: YouTube Developer Policies III.E.2, III.E.4.h.)"""
+    return 1.0 if max(views or [0]) >= REACHED else 0.0
 
 def run():
     if not S("DEMAND_SCORE_ON", bool): return 0
@@ -37,7 +38,7 @@ def run():
         q = str(r.get("headline") or r.get("premise") or "")[:90]
         try: views = _views_for(q)
         except Exception as e: log(f"demand check failed: {scrub(e)[:100]}", "WARN"); break
-        sc = round(score_views(views), 3); dj.update({"search_score": sc, "search_q": q, "search_at": iso()})
+        sc = score_views(views); dj.update({"search_score": sc, "search_q": q, "search_at": iso()})
         try: comb = float(r.get("combined") or 0)
         except ValueError: comb = 0.0
         st.update("Premise_Bench", "bench_id", r["bench_id"], {"demand_json": json.dumps(dj)[:1500], "combined": round(comb + S("DEMAND_WEIGHT", float) * sc, 2)})
