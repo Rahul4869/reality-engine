@@ -690,11 +690,18 @@ def first(now=None):
 
 def _name(st, ep): return st.get("id") or re.sub(r"[^a-z0-9]+", "-", st["title"].lower()).strip("-")[:50] or str(ep)
 
+def _note(st, notes): return "; ".join([st["opened"], st["followed"], *notes])[:900]
+
+def reopened(st, ep, notes=()):
+    """The story as it opens now, on its row. Never raises."""
+    try: store().update(TAB, "short_id", ep, {"note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))})
+    except Exception as e: log(f"Short {ep}: its story's row still has the opening before ({scrub(e)[:120]})", "WARN", ep)
+
 def keep(st, ep, notes=(), now=None):
     """The story's row on tab Stories: what the next writer reads of it."""
     p = st["plant"]; last = next((l["say"] for l in reversed(spoken(st))), "")
     store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "story", "id": _name(st, ep), "short_id": ep, "title": st["title"], "well": st["well"], "moment": st["moment"], "power": st["power"], "plant": p["what"], "end": last,
-                          "note": "; ".join([st["opened"], st["followed"], *notes])[:900], "json": json.dumps(st, separators=(",", ":"))}])
+                          "note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))}])
 
 def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then the first list, then one the writer finds. Its row is kept. Raises Held.
