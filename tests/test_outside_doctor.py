@@ -233,6 +233,25 @@ def test_a_life_without_a_break_asks_nobody_and_costs_nothing(tmp_path, month, l
     assert CU.run(life=out) == {"found": 0} and look.asked == [] and _cards() == [] and "Its test of simulated weeks ran to the end." in CU.line()
 
 
+UNANSWERED = ("2027-01-11 00:00 | 22 times, last 2027-02-01 | waits | a question to him of kind push_on stays open for more than 15 days |  | \n"
+              "2027-01-17 00:00 | 49 times, last 2027-03-06 | waits | a question to him of kind google_credit stays open for more than 15 days |  | \n")
+
+
+def test_the_questions_nobody_taps_in_the_simulated_life_are_no_faults(tmp_path):
+    """The join of 23 Dec 2026: the life of desk/livesim-22dec has nobody who taps, so every one ends with these lines - each month a paid look and perhaps a false card. All other lines stay."""
+    out = CU.simulate(_tool(tmp_path, f"print({LIVED + UNANSWERED!r}, end='')\n")); assert out["ran"] and out["ok"] and out["text"] == "", out
+    stuck = "2027-01-09 00:00 | 4 times, last 2027-01-12 | waits | a Short stays 'MAKING' for more than 5 days | SH |  | \n"
+    zero = "2027-01-01 00:00 | 3 times, last 2027-03-01 | plan | 2026-12: 0 public of 18 planned (made 0, held 0, failed 3; Rs 854 of Rs 13250 spent) |  | \n"
+    (tmp_path / "tools" / "livesim.py").write_text(f"print({LIVED + UNANSWERED + stuck + zero!r}, end='')\n", encoding="utf-8")
+    assert CU.simulate(str(tmp_path))["text"] == (stuck + zero).strip()
+
+
+def test_the_doctor_waits_as_long_as_a_life_really_takes():
+    """The join of 23 Dec 2026: 70 days took 2,091 to 2,481 s on a four-core machine; a limit just above that would read a slow machine as a fault. The job's own clock stays beyond it."""
+    import inspect
+    limit = inspect.signature(CU.simulate).parameters["limit_s"].default; assert 2481 * 1.7 <= limit <= _yml()["jobs"]["life"]["timeout-minutes"] * 60 - 900, limit
+
+
 def test_a_simulated_life_that_breaks_off_is_told_with_its_last_words(tmp_path):
     root = _tool(tmp_path, "import sys\nprint('day 3 was lived')\nsys.exit('the store could not be laid')\n"); (tmp_path / "DUET" / "REPORT_LIVESIM.md").write_text("an old report", encoding="utf-8")
     os.utime(tmp_path / "DUET" / "REPORT_LIVESIM.md", (1, 1))

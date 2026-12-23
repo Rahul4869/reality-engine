@@ -40,7 +40,7 @@ NOT_RUN = {("newest.yml", "try"): "its first command runs before any package is 
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"], "livesim": ["livesim"], "checkup": ["checkup"]}
+           "wa_templates": ["wa_templates"], "checkup": ["checkup"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -184,6 +184,16 @@ for scenario in SCEN:
         _sp.Popen.__init__ = spy
         cli(scenario, "release1", "EPREL")
         results[-1]["action"] = next(e["status"] for e in st.rows("Episodes") if e["episode_id"] == "EPREL")
+    elif scenario == "livesim":                             # the join of 23 Dec 2026: 70 days take forty minutes. What the tool loads before its first day (its own parts and every
+        def go():                                           # module of whatifs, livesim.load) is loaded HERE, under the job's own line; the days themselves are lived by the tool's own runs
+            from whatifs import checkup as CU
+            def lived(argv, **k):
+                assert argv[1:] == [CU.TOOL] and k["env"]["WI_FAKE"] == "1", argv
+                from tools import livesim as L; L.load(k["cwd"], os.path.join(k["cwd"], "never_written")); results.append("lived")
+                return subprocess.CompletedProcess(argv, 0, "unknown roads: {}\n", "")
+            import subprocess, types
+            CU.subprocess = types.SimpleNamespace(run=lived, TimeoutExpired=subprocess.TimeoutExpired); sys.argv = ["whatifs.cli", "livesim"]; runpy.run_module("whatifs.cli", run_name="__main__")
+        _record(scenario, go); results[-1]["action"] = "loaded" if results[:1] == ["lived"] else "not loaded"; results[:] = [r for r in results if r != "lived"]
     elif scenario == "newest_offer":                        # GitHub is a stand-in: green last month, no offer open, and it takes the change
         import datetime as dt
         from tools import newest as NW
@@ -297,6 +307,7 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
         if _red(results, log): red[wf_job] = _red(results, log)
         errors = [r for r in results if r["error"]]
         assert not errors, (wf_job, errors)
+        if wf_job == ("checkup.yml", "life"): assert results[0]["action"] == "loaded" and "not loaded:" not in log, (results, log[-1500:])
         if wf_job == ("newest.yml", "offer"): assert results[0]["action"] == "build_ready", (results, log[-1500:])
         if wf_job == ("pipeline.yml", "tick"):
             acts = {r["scenario"]: r["action"] for r in results}

@@ -78,7 +78,8 @@ def groups(now=None):
 
 
 # ---------------------------------------------------------------- the simulated life (a free job, no key)
-def simulate(root=ROOT, limit_s=3000):
+UNTAPPED = "| waits | a question to him of kind "      # nobody taps in the simulated life: a question left open there is the life's own doing, never a fault (livesim_checks.day)
+def simulate(root=ROOT, limit_s=4500):      # the join of 23 Dec 2026: 70 days took up to 2,481 s on a four-core machine; the job's own clock is 90 minutes
     """tools/livesim.py run in the folder it lies in, offline and without a key: {ran, ok, text} (its report, else its breaks, else its last words); {ran: False, why} while the tool is not there."""
     if not os.path.exists(os.path.join(root, TOOL)): return {"ran": False, "ok": False, "text": "", "why": "tools/livesim.py is not there yet: the month is read without a simulated life"}
     env = {k: v for k, v in os.environ.items() if k not in _SECRET_ENVS}; env["WI_FAKE"] = "1"; t0 = time.time() - 2
@@ -86,7 +87,7 @@ def simulate(root=ROOT, limit_s=3000):
         p = subprocess.run([sys.executable, TOOL], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit_s); ok, said = p.returncode == 0, (p.stdout + p.stderr)[-LIFE_CHARS:]
         if ok and ROADS in p.stdout:      # lived to the end (it ends 0 with and without a break): what follows its summary is its breaks, in whatever words; nothing there = nothing to ask about
             rest = p.stdout.split(ROADS, 1)[1].lstrip()
-            try: said = rest[json.JSONDecoder().raw_decode(rest)[1]:].strip()
+            try: said = "\n".join(l for l in rest[json.JSONDecoder().raw_decode(rest)[1]:].strip().splitlines() if UNTAPPED not in l)
             except ValueError: pass      # a summary that cannot be read is no clean life: its last words go on as they are
     except subprocess.TimeoutExpired: ok, said = False, f"it was not finished after {limit_s // 60} minutes"
     rep = os.path.join(root, "DUET", "REPORT_LIVESIM.md")
