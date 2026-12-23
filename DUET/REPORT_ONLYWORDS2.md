@@ -20,7 +20,7 @@ FOUND, on main too: owner_brief.learn has no live caller, so "his proven topics"
 
 ## CHECKS
 Free rehearsal at 07ccb106, its last code: green (exit 0).
-Tests: the new ones are green; the 250 or so neighbour files run now, 199 are through, no red of mine (files that ran out of their 25 minutes are run again).
+Tests, M: 250 files that touch these rows, at 07ccb106: 241 green (5,061 tests), 5 with a red that is not mine (next line), 4 ran out of time and are run again: join_11dec, v12_f301, v12_inside, v12_look.
 Red before me, M: 9 tests fail on the base I cut from, without my work: 7 in test_job2b_tick.py, 1 in test_v12_floor.py, 1 in test_v12_launch.py (the appetite line). g4online has mended all nine since. In a trial join of this branch with its newest commit (a31d9b62) those nine and all my new tests are green (57). Red on main too: one test each of test_onepr_g.py and test_job3_short_formats.py.
 The WHOLE suite was not run on this branch.
 
