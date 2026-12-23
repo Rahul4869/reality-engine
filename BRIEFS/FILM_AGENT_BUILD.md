@@ -1,0 +1,23 @@
+# FILM_AGENT_BUILD (23 Dec 07:11 IST, help desk 3): who builds what of FILM_AGENT.md. Read that ruling first; this file wins where they differ.
+CORRECTION to its part 4, last line: the clip model's own filter is OFF (it needs a gated download; the model's licence, read at its source, has no clause on it). In its place, before EVERY clip: packaging.ad_risk on the words of the order, and the stills look on the picture. The runner does both inside clips(); the agent cannot skip them.
+
+## THREE BUILDERS, NO FILE SHARED
+| who | branch | owns | does not touch |
+|---|---|---|---|
+| A, the loop | desk/filmagent-23dec (from desk/feltk-23dec) | whatifs/filmagent.py, whatifs/data/film_handbook.md, tests/test_filmagent_*.py | filmtools.py, calibrate.yml, core.py, cloud_*.py |
+| K, the tools and the mode | desk/feltk-23dec | whatifs/filmtools.py, the mode "filmagent" in calibrate.yml, the cells in core.py, the quicksand script, the fall-back chain | filmagent.py, cloud_*.py |
+| M, the machines | desk/feltm-23dec | cloud_pictures.py, cloud_motion.py, freemotion.py | the rest |
+K JOINS: takes in A and M when their reports stand, runs all their tests together, then the mode is ready for its start.
+
+## THE SEAM (frozen; a change of it is told to the other two in this file)
+filmtools.TOOLS = a dict: name -> {"schema": JSON schema of its arguments, "say": one line for the agent, "fn": fn(job, **args)}.
+fn returns a plain dict: {"ok": bool, "usd": float (the machine's own bill of this ask, 0 for code), "files": [paths inside the work folder], "note": at most 300 characters}. It never raises for a bad order: ok False and why.
+job = an object with .wd (work folder), .script (the approved script and its facts, data only), .left_usd (what the film's machine stop still has), .topic.
+Names: pictures, edit, clips, sharpen, sheet, measure, mark, fall, rise, dark, dye, black_clock, shake, crop, strain, layer, caption, sound, join.
+The LOOP owns by itself: shell, ledger, save, finish, the stops, what the agent still sees, the call to Claude.
+MONEY: the two stops are cells: FILM_AGENT_API_USD 9.0, FELT_FILM_USD 4.0 in the proof. FILM_AGENT_ON ships FALSE.
+
+## TWO JOBS IN THE RUN, not one
+1. The agent's job: the Anthropic key and the Modal token in the RUNNER's environment only; no YouTube, no Sheet, no Drive credential; contents: read.
+2. A second job with the Sheet and Drive credentials and WITHOUT the agent: takes the finished file and the ledger, writes the money rows, runs every gate, sends the film to the private Drive folder.
+Between them: the ledger with numbers and codes, and the film file, kept off the public artifacts (the repository is public: the Modal volume, or an artifact encrypted with a key both jobs hold as a secret; K says which and why).
