@@ -30,7 +30,7 @@ def refused(sid, row="row1", why=WHY, h=0, **k):
 def test_the_four_rows_of_these_tests_are_good_rows(): assert [SH.slate_issues(r) for r in SLATE] == [[]] * 4
 
 def pick(): return SH.pick_topic(None, NOW, "D")
-def alarms(): return [r["text"] for r in rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("pipeline_stop|slate|")]
+def alarms(): return [r["text"] for r in rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("slate|")]
 
 # ------------------------------------------------------------------ which row is open
 def test_a_film_the_judge_refused_opens_its_row_once_more_with_the_reason(slate):
