@@ -47,7 +47,7 @@ def test_true_and_no_pass_is_todays_maker_for_every_shot(cloud, monkeypatch, set
 @pytest.mark.parametrize("road", ["busy", "credit", "bad"])
 def test_with_a_pass_free_clips_come_first_and_each_miss_is_bought_inside_the_month(cloud, monkeypatch, setting, tmp_path, road):
     cfg = {"busy": {"busy": True}, "credit": {}, "bad": {"dead_from": 1}}[road]
-    cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1)
+    cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1 if road == "busy" else 300)      # a slow PC needs more than a second to start the stand-in
     if road == "credit":                                                                                 # this month's free credit is used up already
         core.store().append("Free_Motion", [{"run": "R0", "month": FM.month(), "ep": "R0", "state": "closed", "usd": FM.stop_usd(), "freed_inr": 0}])
     free, bought, want = _backup(cloud, monkeypatch, setting, tmp_path, f"SHJ58C{road}")                 # _backup: every shot of the Short has its clip - the film is never lost
