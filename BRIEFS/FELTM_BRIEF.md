@@ -19,6 +19,13 @@ PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAI
 - LENGTH: 8 clips of 97 frames cut by the ruling's margins give only 17 to 22 s. Ask 125 frames a clip (as cloud_motion.py does for 5 s), 169 for a chained kind, and count the used seconds against the voice before any machine is asked; a film too short for its words is not begun. The film's stop of USD 3.60 stays: fewer picture seeds pay for the longer clips.
 - M: the clip machine's image needs OpenCV and whatifs/data/faces (10.9 MB, licences in PART P's report) if code() runs inside it.
 
+## THE EYE (added 23 Dec 07:05 IST): BRIEFS/EYE_EXAM.md holds the question word for word
+- RANKING: Claude Sonnet 5.6 (core.py's cell for it, never a name in the code), one call a sheet of at most 6 takes; more takes = more sheets and a final. Measured blind: a good take first on 72% of the clip shots (luck 57%), a hard fault on 4%, the first picture good on 26 of 35 (luck 45%). It sits ON the bar, so it ranks and does not hold or publish anything.
+- Its fault marks never throw a take out (it marks 60 of 145 good ones). Traps go into THE SHOT's words: what must not be there, what code mends later.
+- REFUSING ("make it again") is a SECOND question on the winner alone; its exam is running. Build choose() with a second hook refuse(path, kind, wish) -> (bool, why), offline stand-in now; at most one more round of takes a shot in the same money; after that the paid maker; then the shot is dropped.
+- SHOT MORE THAN LUCK: the clip score is hardly above luck, the picture score is. So put the tries where the eye is good: more first pictures a shot, fewer clips from each.
+- PRICE: about USD 0.39 a film (0.20 as a batch); it goes on the free Claude credit while that lasts, and stands in the cost plan as cash from 11 January.
+
 ## PART K JOINS THE MACHINE (added 23 Dec 06:10 IST; it overrides point 6 of PART K where they differ)
 - YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
 - THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
