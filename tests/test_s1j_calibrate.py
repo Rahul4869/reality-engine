@@ -1007,6 +1007,7 @@ def test_the_run_buys_the_set_that_fits_the_room_and_stops_at_nothing_spent_when
     each film of ours, 4 pro pairs, no look at the pairs' films (picking is then not read: 'fail') - and can pass: Rs 294.80 priced, and the Rs 11.80 its last
     look could cost beyond its price. A room of Rs 306 buys nothing: the run stops before any look, and the line anyone can read holds no figure of the month.
     MOVED BY the dollar at Rs 117 (JOB 36 item 2, the merge of main into stage 1): at Rs 99 the figures were Rs 249.45 priced, Rs 9.99 beyond (main's judge fix: the design question is longer), rooms 260 and 259."""
+    monkeypatch.setenv("GITHUB_RUN_ID", "7")          # a run whose number holds "306" would turn this test red by the number alone (as 51244024758 did tests/test_m4_design_look.py)
     assert round(FJ._worst_inr(2 * FJ.SECONDS) - FJ._pair_inr(), 2) == 11.8          # MOVED BY the dollar at Rs 117: it was 9.99 at Rs 99 (main's judge fix; 9.97 before it): the room the least set needs is Rs 306.60
     rig = Rig(monkeypatch, tmp_path); monkeypatch.setattr(FJ, "run_bound", lambda: 307.0); row = rig.run(); ev = json.loads(row["evidence"]); mk = ev["marks"]
     assert row["status"] == "pass" and rig.n == 38 and rig.pn == 32 and ev["sized"] == "4 tops a film, 4 pro pairs, picking looks not bought" and ev["picking"] == "fail", (ev, rig.n, rig.pn)
