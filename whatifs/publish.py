@@ -678,25 +678,16 @@ def yt_has(vid, playlist=""):
     return {"captions": one("caption file", ours), "playlist": one("playlist", listed) if playlist else False}
 
 def finish_fields(got, want):
-    """23 Dec 2026 (his item 1200): what still has to be set on a film that is up already, by yt_read's names: only what is EMPTY or WRONG. His own description and his own tags stay (the missing tags are
-    added while there is room); the category and "made for kids" are put right; the AI answer only when `want` names one. The title is never in it: a film's title is not touched here."""
+    """23 Dec 2026 (his item 1200; help desk 4, 11:45Z): what a film that is up already still lacks, by yt_read's names: only what is EMPTY of its description, its tags and its two language fields.
+    What stands there stays as it stands: his words, his tags, his title, his cover, the category, the audience and the AI answer."""
     _t, desc, tags = clean_meta("", want.get("description"), want.get("tags")); out = {}
     if desc and not str(got.get("description") or "").strip(): out["description"] = desc
-    have = [str(g) for g in got.get("tags") or []]; cost = lambda g: len(g) + (2 if " " in g else 0) + 1
-    room, low, add = 450 - sum(cost(g) for g in have), {g.lower() for g in have}, []
-    for g in tags:
-        if g.lower() not in low and cost(g) <= room and len(have) + len(add) < 30: add.append(g); room -= cost(g)
-    if add: out["tags"] = have + add
-    if want.get("category") and str(got.get("category") or "") != str(want["category"]): out["category"] = str(want["category"])
-    for k in ("language", "audio_language"):
-        if not got.get(k): out[k] = "en"
-    if got.get("kids"): out["kids"] = False
-    if want.get("ai") is not None and bool(got.get("ai")) != bool(want["ai"]): out["ai"] = bool(want["ai"])
-    return out
+    if tags and not got.get("tags"): out["tags"] = tags
+    return {**out, **{k: "en" for k in ("language", "audio_language") if not got.get(k)}}
 
 def yt_finish(vid, want):
-    """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units). The rest of its snippet, its title included, goes back exactly as
-    YouTube returned it, and its status (privacy, time) is sent only when the audience or the AI answer has to change. Returns the names set, [] = nothing was missing, None = not read or not taken."""
+    """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units) of its snippet; the rest of it, its title included, goes back
+    exactly as YouTube returned it. Returns the names set, [] = nothing was empty, None = not read or not taken."""
     if FAKE:
         got = yt_read(vid)
         if not got or "finish" in (_fault("youtube", "refuse") or ()): return None
@@ -704,19 +695,14 @@ def yt_finish(vid, want):
         if todo: _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), **todo})
         return sorted(todo)
     try:
-        r = requests.get(YT + f"videos?part=snippet,status&id={vid}", headers=gheaders(), timeout=30).json()
+        r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30).json()
         if not r.get("items"): return None
-        sn, stt = r["items"][0]["snippet"], dict(r["items"][0].get("status") or {})
-        todo = finish_fields({"description": sn.get("description"), "tags": sn.get("tags"), "category": sn.get("categoryId"), "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"),
-                              "kids": stt.get("selfDeclaredMadeForKids"), "ai": stt.get("containsSyntheticMedia")}, want)
+        sn = r["items"][0]["snippet"]; at = {"description": "description", "tags": "tags", "language": "defaultLanguage", "audio_language": "defaultAudioLanguage"}
+        todo = finish_fields({k: sn.get(v) for k, v in at.items()}, want)
         if not todo: return []
-        at = {"description": "description", "tags": "tags", "category": "categoryId", "language": "defaultLanguage", "audio_language": "defaultAudioLanguage"}
-        body = {"id": vid, "snippet": {**{k: sn[k] for k in ("title", *at.values()) if k in sn}, **{at[k]: v for k, v in todo.items() if k in at}}}
-        if "kids" in todo: stt["selfDeclaredMadeForKids"] = False
-        if "ai" in todo: stt["containsSyntheticMedia"] = todo["ai"]
-        if "kids" in todo or "ai" in todo: body["status"] = stt
+        body = {"id": vid, "snippet": {**{k: sn[k] for k in ("title", "categoryId", *at.values()) if k in sn}, **{at[k]: v for k, v in todo.items()}}}
         _yt_count("main", "update")
-        rr = requests.put(YT + "videos?part=" + yt_parts(body), headers=gheaders(), json=body, timeout=30); _yt_seen(rr)
+        rr = requests.put(YT + "videos?part=snippet", headers=gheaders(), json=body, timeout=30); _yt_seen(rr)
         if rr.status_code >= 400: log(f"finishing {vid} failed {rr.status_code}: {rr.text[:200]}", "WARN"); return None
         return sorted(todo)
     except Exception as e: log(f"finishing {vid} failed: {scrub(e)[:160]}", "WARN"); return None

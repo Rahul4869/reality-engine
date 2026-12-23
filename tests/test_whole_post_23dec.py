@@ -1,5 +1,5 @@
 """His items 1195 and 1200 (23 Dec 2026): a film counts as posted only when every part of it was read back from YouTube, and a film that is up already is finished without a hand.
-Only what is empty or wrong is set; his title and his own words stay. Fake mode, no keys, no network."""
+Only what is EMPTY is set: his title, his words, his tags, his cover, the category and the AI answer stay (help desk 4, 23 Dec 11:45Z). Fake mode, no keys, no network."""
 import json, os
 import pytest
 from whatifs import core, publish as PUB, wholefilm as WF
@@ -22,32 +22,14 @@ def _files(tmp_path):
 
 
 # ------------------------------------------------------------------ what has to be set, and what is left alone
-def test_only_what_is_empty_or_wrong_is_set_and_never_the_title():
-    got = {"title": "his own title", "description": "", "tags": [], "category": "22", "kids": False, "language": None, "audio_language": None, "ai": None}
-    todo = PUB.finish_fields(got, WANT)
-    assert todo == {"description": WANT["description"], "tags": WANT["tags"], "category": "24", "language": "en", "audio_language": "en"} and "title" not in todo
+def test_only_what_is_empty_is_set():
+    got = {"title": "his own title", "description": " ", "tags": [], "category": "22", "kids": True, "language": None, "audio_language": None, "ai": None, "cover": False}
+    assert PUB.finish_fields(got, WANT) == {"description": WANT["description"], "tags": WANT["tags"], "language": "en", "audio_language": "en"}
 
 
-def test_his_own_words_and_tags_stay_and_only_missing_tags_are_added():
-    got = {"title": "x", "description": "his own words", "tags": ["My Tag", "Shadow"], "category": "24", "kids": False, "language": "en", "audio_language": "en"}
-    assert PUB.finish_fields(got, WANT) == {"tags": ["My Tag", "Shadow", "what if your shadow left", "what if"]}
-
-
-def test_a_film_with_everything_asks_for_nothing():
-    got = {"title": "x", "description": "d", "tags": WANT["tags"], "category": "24", "kids": False, "language": "en-GB", "audio_language": "en"}
-    assert PUB.finish_fields(got, WANT) == {}
-
-
-def test_full_tags_are_left_as_they_are():
-    full = [f"tag number {i:02d} is long enough" for i in range(17)]
-    got = {"title": "x", "description": "d", "tags": full, "category": "24", "kids": False, "language": "en", "audio_language": "en"}
-    assert PUB.finish_fields(got, WANT) == {}
-
-
-def test_made_for_kids_is_put_right_and_the_ai_answer_only_when_one_is_given():
-    got = {"title": "x", "description": "d", "tags": WANT["tags"], "category": "24", "kids": True, "language": "en", "audio_language": "en", "ai": None}
-    assert PUB.finish_fields(got, WANT) == {"kids": False}
-    assert PUB.finish_fields(dict(got, kids=False), dict(WANT, ai=True)) == {"ai": True} and PUB.finish_fields(dict(got, kids=False), dict(WANT, ai=False)) == {}
+def test_what_he_wrote_stays_as_he_wrote_it():
+    got = {"title": "x", "description": "his own words", "tags": ["My Tag"], "category": "22", "kids": False, "language": "hi", "audio_language": "hi", "ai": None}
+    assert PUB.finish_fields(got, dict(WANT, ai=True)) == {}
 
 
 # ------------------------------------------------------------------ the one call to YouTube
@@ -70,15 +52,9 @@ STAT = {"privacyStatus": "public", "embeddable": True, "license": "youtube", "se
 
 def test_one_update_sends_his_title_back_untouched_and_leaves_the_status_alone(monkeypatch):
     asked = _web(monkeypatch, lambda url, q: _R({"items": [{"snippet": dict(SNIP), "status": dict(STAT)}]}))
-    assert PUB.yt_finish("ytX", WANT) == ["audio_language", "category", "description", "language", "tags"]
+    assert PUB.yt_finish("ytX", WANT) == ["audio_language", "description", "language", "tags"]
     puts = [a for a in asked if a[0] == "PUT"]; assert len(puts) == 1 and puts[0][1].endswith("videos?part=snippet")
-    sn = puts[0][2]["snippet"]; assert sn == {"title": "his own title", "description": WANT["description"], "tags": WANT["tags"], "categoryId": "24", "defaultLanguage": "en", "defaultAudioLanguage": "en"} and "status" not in puts[0][2]
-
-
-def test_the_status_goes_along_whole_when_made_for_kids_is_wrong(monkeypatch):
-    asked = _web(monkeypatch, lambda url, q: _R({"items": [{"snippet": dict(SNIP), "status": dict(STAT, selfDeclaredMadeForKids=True, publishAt="2027-01-04T10:00:00Z", privacyStatus="private")}]}))
-    PUB.yt_finish("ytX", WANT); p = next(a for a in asked if a[0] == "PUT")
-    assert p[1].endswith("videos?part=snippet,status") and p[2]["status"]["selfDeclaredMadeForKids"] is False and p[2]["status"]["privacyStatus"] == "private" and p[2]["status"]["publishAt"] == "2027-01-04T10:00:00Z"
+    sn = puts[0][2]["snippet"]; assert sn == {"title": "his own title", "description": WANT["description"], "tags": WANT["tags"], "categoryId": "22", "defaultLanguage": "en", "defaultAudioLanguage": "en"} and "status" not in puts[0][2]
 
 
 def test_nothing_to_set_sends_nothing_and_a_refusal_or_an_unread_film_is_none(monkeypatch):
@@ -112,43 +88,84 @@ def test_the_playlist_is_asked_for_this_very_film(monkeypatch):
 
 
 # ------------------------------------------------------------------ a film that is up is finished, once, and judged by what YouTube shows
-def test_a_film_he_uploaded_by_hand_gets_every_missing_part_and_the_second_pass_sends_nothing(tmp_path, monkeypatch):
-    vid = _up(); cov, srt = _files(tmp_path); rc = WF.finish(vid, WANT, cov, srt); ok, left = WF.whole(rc)
+def test_a_film_he_uploaded_by_hand_gets_its_missing_words_captions_and_playlist_and_the_second_pass_sends_nothing(tmp_path, monkeypatch):
+    vid = _up(category="24", thumbnail="his.jpg"); _c, srt = _files(tmp_path); rc = WF.finish(vid, WANT, srt); ok, left = WF.whole(rc)
     assert ok and not left and set(rc) == set(WF.PARTS), rc
-    got = PUB.yt_read(vid); assert got["title"] == "What if your shadow left?" and got["tags"] == WANT["tags"] and got["category"] == "24" and got["description"] == WANT["description"]
-    for f in ("yt_finish", "yt_thumbnail", "yt_captions", "yt_playlist"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent again"))
-    assert WF.whole(WF.finish(vid, WANT, cov, srt)) == (True, [])
+    got = PUB.yt_read(vid); assert got["title"] == "What if your shadow left?" and got["tags"] == WANT["tags"] and got["description"] == WANT["description"]
+    for f in ("yt_finish", "yt_captions", "yt_playlist"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent again"))
+    assert WF.whole(WF.finish(vid, WANT, srt)) == (True, [])
 
 
-def test_his_own_cover_stays(tmp_path, monkeypatch):
-    vid = _up(thumbnail="his.jpg"); cov, srt = _files(tmp_path); monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: pytest.fail("his cover was replaced"))
-    assert WF.whole(WF.finish(vid, WANT, cov, srt))[0]
+def test_the_cover_the_category_and_the_audience_are_read_and_named_but_never_touched(tmp_path, monkeypatch):
+    vid = _up("ytOWN", category="22", kids=True); _c, srt = _files(tmp_path)
+    for f in ("yt_thumbnail", "yt_set_title", "yt_set_label"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent to a film he put up himself"))
+    rc = WF.finish(vid, WANT, srt); got = PUB.yt_read(vid)
+    assert WF.whole(rc) == (False, ["category", "kids", "cover"]) and got["category"] == "22" and got["kids"] is True, rc
 
 
-@pytest.mark.parametrize("part", ["cover", "captions"])
-def test_a_part_that_was_never_made_is_missing_and_named(tmp_path, part):
-    vid = _up("ytMISS" + part); cov, srt = _files(tmp_path); rc = WF.finish(vid, WANT, "" if part == "cover" else cov, "" if part == "captions" else srt)
-    ok, left = WF.whole(rc); assert not ok and left == [part], rc
+def test_a_caption_file_that_was_never_made_is_missing_and_named():
+    vid = _up("ytMISS", category="24", thumbnail="his.jpg"); assert WF.whole(WF.finish(vid, WANT, "")) == (False, ["captions"])
 
 
-@pytest.mark.parametrize("fault,part", [("thumbnail", "cover"), ("captions", "captions"), ("playlist", "playlist"), ("finish", "tags")])
+@pytest.mark.parametrize("fault,part", [("captions", "captions"), ("playlist", "playlist"), ("finish", "tags")])
 def test_a_part_youtube_refused_is_missing_and_named(tmp_path, monkeypatch, fault, part):
-    monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"refuse": (fault,)}); vid = _up("ytREF" + fault); cov, srt = _files(tmp_path)
-    ok, left = WF.whole(WF.finish(vid, WANT, cov, srt)); assert not ok and part in left
+    monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"refuse": (fault,)}); vid = _up("ytREF" + fault, category="24", thumbnail="his.jpg"); _c, srt = _files(tmp_path)
+    ok, left = WF.whole(WF.finish(vid, WANT, srt)); assert not ok and part in left
 
 
 def test_a_film_youtube_does_not_show_is_not_judged_and_nothing_is_sent(tmp_path, monkeypatch):
-    cov, srt = _files(tmp_path)
-    for f in ("yt_finish", "yt_thumbnail", "yt_captions", "yt_playlist"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent to a film nobody saw"))
-    rc = WF.finish("ytNOWHERE", WANT, cov, srt); assert WF.whole(rc)[0] is False and {v[0] for v in rc.values()} == {"WAITING"}
+    _c, srt = _files(tmp_path)
+    for f in ("yt_finish", "yt_captions", "yt_playlist"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent to a film nobody saw"))
+    rc = WF.finish("ytNOWHERE", WANT, srt); assert WF.whole(rc)[0] is False and {v[0] for v in rc.values()} == {"WAITING"}
 
 
-def test_the_cover_waits_while_youtube_still_works_on_the_film(tmp_path, monkeypatch):
-    monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"processing": True}); vid = _up("ytPROC"); cov, srt = _files(tmp_path)
-    rc = WF.finish(vid, WANT, cov, srt); assert rc["cover"][0] == "WAITING" and WF.whole(rc) == (False, ["cover"])
+def test_what_youtube_does_not_say_is_waited_for_and_never_sent_on_a_guess(tmp_path, monkeypatch):
+    vid = _up("ytMUTE", category="24"); _c, srt = _files(tmp_path); read = PUB.yt_read; monkeypatch.setattr(PUB, "yt_read", lambda v: dict(read(v), cover=None))
+    monkeypatch.setattr(PUB, "yt_has", lambda v, name="": {"captions": None, "playlist": None})
+    for f in ("yt_captions", "yt_playlist"): monkeypatch.setattr(PUB, f, lambda *a, f=f, **k: pytest.fail(f"{f} was sent on a guess"))
+    rc = WF.finish(vid, WANT, srt); assert {k: rc[k][0] for k in ("cover", "captions", "playlist")} == dict.fromkeys(("cover", "captions", "playlist"), "WAITING")
 
 
-def test_a_cover_youtube_says_nothing_about_is_never_replaced_on_a_guess(tmp_path, monkeypatch):
-    vid = _up("ytMUTE"); cov, srt = _files(tmp_path); read = PUB.yt_read; monkeypatch.setattr(PUB, "yt_read", lambda v: dict(read(v), cover=None))
-    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: pytest.fail("a cover was sent on a guess"))
-    rc = WF.finish(vid, WANT, cov, srt); assert rc["cover"][0] == "WAITING" and WF.whole(rc) == (False, ["cover"])
+# ------------------------------------------------------------------ the films he made and put up by hand (whatifs/data/hand_films.json), after his Resume
+TITLE = "What If Your Girlfriend Could Feel Everything You Feel?"
+
+
+def _rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("stage") == WF.STAGE]
+
+
+def test_the_list_holds_the_whole_day_film_with_words_youtube_takes_and_its_caption_file():
+    fs = WF.hand_films(); f = next(x for x in fs if x["title"] == TITLE); t, d, tags = PUB.clean_meta(f["title"], f["description"], f["tags"])
+    assert (t, d, tags) == (f["title"], f["description"], f["tags"]) and len(tags) == 7 and d.startswith("What if your girlfriend could feel everything you feel?") and f["category"] == "24"
+    srt = open(f["srt"], encoding="utf-8").read(); assert srt.startswith("1\n00:00:01,123 --> ") and "will you" not in t.lower() and "\r" not in srt
+
+
+def _hand(monkeypatch, tmp_path, vid="ytWHOLE"):
+    monkeypatch.setattr(WF, "hand_films", lambda: [dict(WANT, title=TITLE, srt=_files(tmp_path)[1])]); monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: vid if title == TITLE else "")
+
+
+def test_a_hand_made_film_is_finished_once_and_then_left_alone(tmp_path, monkeypatch):
+    vid = _up("ytWHOLE", title=TITLE, category="24", thumbnail="his.jpg"); _hand(monkeypatch, tmp_path); assert WF.hand() == 1
+    assert [r["status"] for r in _rows()] == ["whole"] and PUB.yt_read(vid)["tags"] == WANT["tags"] and PUB.yt_has(vid, "What If Stories") == {"captions": True, "playlist": True}
+    monkeypatch.setattr(PUB, "on_channel", lambda *a, **k: pytest.fail("a finished film was looked for again")); assert WF.hand() == 0
+
+
+def test_one_that_stays_unfinished_is_tried_once_a_day_three_days_and_says_what_is_missing(tmp_path, monkeypatch):
+    import datetime as dt
+    monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"refuse": ("captions",)}); _up("ytSTAYS", title=TITLE, category="24", thumbnail="his.jpg"); _hand(monkeypatch, tmp_path, "ytSTAYS")
+    t0 = dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc); got = [WF.hand(t0 + dt.timedelta(hours=h)) for h in (0, 5, 24, 48, 72, 96)]
+    assert got == [1, 0, 1, 1, 0, 0] and [r["status"] for r in _rows()] == ["open"] * 3 and all(json.loads(r["evidence"])["missing"] == ["captions"] for r in _rows())
+
+
+def test_a_film_not_found_by_its_exact_title_touches_nothing(tmp_path, monkeypatch):
+    _hand(monkeypatch, tmp_path, vid=""); monkeypatch.setattr(WF, "finish", lambda *a, **k: pytest.fail("a film was guessed")); assert WF.hand() == 1
+    r = _rows()[-1]; assert r["status"] == "open" and "not on the channel" in r["evidence"]
+
+
+def test_the_step_hangs_in_the_tick_after_the_pause_has_returned():
+    src = open(os.path.join(os.path.dirname(core.__file__), "manage.py"), encoding="utf-8").read()
+    assert src.count("WFH.hand()") == 1 and src.index("WFH.hand()") > src.index('return {"action": "paused"}')
+
+
+def test_every_file_the_list_names_is_kept_by_git():
+    import subprocess
+    for f in WF.hand_films(): assert subprocess.run(["git", "check-ignore", "-q", f["srt"]], cwd=os.path.dirname(core.__file__)).returncode == 1, f["srt"]
