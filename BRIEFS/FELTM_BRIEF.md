@@ -11,6 +11,14 @@ The shortest road to ONE film made with no hand comes first; what that film does
 - Writing goes on the free Claude credit where its door allows it in a pause; say what each part of one run costs in cash and what is free.
 - Two more tries are planned (27 and 30 December): every run keeps all its takes and the choice's reasons as an artifact of the run, so that the next try starts from what failed.
 
+## WHAT THE FIRST EXAM CHANGED (added 23 Dec 06:05 IST; it overrides the ruling where they differ)
+PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAILED the exam as a picker: it threw out 2 of 16 good takes and caught 2 of 5 faults, and no simple measure picks the best take better than luck.
+- takepick.code REJECTS only dead files (cannot be read, frozen, black, a joined-in other scene). "wrong_way", "wrong_man" and "wrong_gear" are written on the row and reject nothing.
+- THE LOOK CHOOSES: one call a shot, all its takes on one sheet, closed questions, a ranking, no score. Its exam on the labelled takes is running; the question's text and the model come as BRIEFS/EYE_EXAM.md. K builds the call behind choose(..., look=) now, with a stand-in: the shot's wish in plain words comes from the kind and the writer's line; "none is usable" = one more round of takes in the same money, then the paid maker, then the shot is dropped, never a faulty take. While look_proven() is false a film may be made for the desk's eye only, never published.
+- "THE SECOND" by most change is no better than the middle of the clip: use the middle, unless the look names another.
+- LENGTH: 8 clips of 97 frames cut by the ruling's margins give only 17 to 22 s. Ask 125 frames a clip (as cloud_motion.py does for 5 s), 169 for a chained kind, and count the used seconds against the voice before any machine is asked; a film too short for its words is not begun. The film's stop of USD 3.60 stays: fewer picture seeds pay for the longer clips.
+- M: the clip machine's image needs OpenCV and whatifs/data/faces (10.9 MB, licences in PART P's report) if code() runs inside it.
+
 ## PART K - branch desk/feltk-23dec, cut from origin/desk/felt2-23dec
 Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D only), shorts2.py (make and its helpers), costguard.py, core.py (cells), tests/test_feltk_*.py.
 1. THE LIBRARY: the nine kinds of ruling 3.6, each with view, order words for picture / edit / move, frames, speed, cut rule, zoom, shake and blur numbers, sound cue, tries, proven. Refused words of the recipe refused in every order.
