@@ -20,12 +20,12 @@ FOUND, on main too: owner_brief.learn has no live caller, so "his proven topics"
 
 ## CHECKS
 Free rehearsal at 07ccb106, its last code: green (exit 0).
-Tests: the new ones are green; the 250 or so neighbour files run now, 77 are through, no new red (test_join_11dec ran out of its 25 minutes and is run again).
-Red before me: test_job2b_tick.py (7 of 10, the same on the base I cut from); g4online has mended it since (1f0644ff). test_v12_floor.py (1 of 118: two test files of the base ask for what the serial runner does not give); mended there since (842d41cf).  Also one test each of test_onepr_g.py and test_job3_short_formats.py.
+Tests: the new ones are green; the 250 or so neighbour files run now, 199 are through, no red of mine (files that ran out of their 25 minutes are run again).
+Red before me, M: 9 tests fail on the base I cut from, without my work: 7 in test_job2b_tick.py, 1 in test_v12_floor.py, 1 in test_v12_launch.py (the appetite line). g4online has mended all nine since. In a trial join of this branch with its newest commit (a31d9b62) those nine and all my new tests are green (57). Red on main too: one test each of test_onepr_g.py and test_job3_short_formats.py.
 The WHOLE suite was not run on this branch.
 
 ## FOR THE JOINER
-- desk/g4online-23dec has five newer commits (a31d9b62). A trial join in memory shows no clash (M). Not joined: my order allows no merge.
+- desk/g4online-23dec has five newer commits (a31d9b62). A trial join shows no clash (M). Not joined: my order allows no merge.
 - `lifetime.lines` and NICHE_LINES_ON are word for word desk/years-22dec's; `brain.stay_share` and STAY_MIN_VIEWS word for word desk/learn-22dec's: keep one copy. Mine are lifetime.cell_line and brain.stay_line.
 - coldstart.py also changes on desk/onlywords-23dec (order of the steps, counts 10 and 15): both changes stand, mine is only the line it reads.
 - THE TRACKER'S OWN WARNING STANDS: numbers of other channels' videos are kept 21 days at most; its author read YouTube's policy only through a search's extracts (N).
