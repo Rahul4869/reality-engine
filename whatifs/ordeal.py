@@ -221,6 +221,14 @@ def misses(sc):
     return p
 
 # ------------------------------------------------------------------ the plan: eight shots on the real voice (shorts2.plan)
+def _parts(t): return {m.group(0).lower().rstrip("s") for m in F.BODY.finditer(str(t or ""))}
+def with_marks(s, k):
+    """What the maker of its picture is asked for: what is seen, and every mark that is on him by then - in a close-up those on what it shows, and the newest. A shot that changes (last) begins before its own mark."""
+    seen = str(s.get("seen") or "").strip(); had = list(s.get("marks") or []); own = " ".join(str(s.get("mark") or "").split())
+    if k["words"].get("last") and own and had and had[-1] == own: had = had[:-1]
+    if s.get("view") == "extreme-close": had = [m for m in had if _parts(m) & _parts(seen) or m is had[-1]]
+    return seen + (f"{'' if seen.endswith(('.', '!')) else '.'} On him already: {'; '.join(had)}." if had and seen and s.get("view") != "inside" else "")
+
 LEN = (24.0, 36.0)                # the seconds aimed at: what the money and the voice job count with; the finished length is recorded (felt.held)
 
 def plan(sc, tl, fmt="D"):
@@ -232,7 +240,7 @@ def plan(sc, tl, fmt="D"):
     for i, (s, (a, b)) in enumerate(zip(ss, tm)):
         k = KIN.get(s["kind"]); n = s.get("after"); dark = k["id"] == "black-gauge"; chain = isinstance(n, int) and not dark; prev = out[-1]["i"] if out else None
         if not (chain and prev == n): take += 1                  # a take on the screen: everything the camera shows without a cut
-        x = {"i": i, "beat": i, "scene": take, "type": "kling", "src": "same" if dark else "chain" if chain else "picture", "start": a, "end": b, "picture": str(s.get("seen") or "").strip(), "said": F.said(s), "frame": "wide", "body": True,
+        x = {"i": i, "beat": i, "scene": take, "type": "kling", "src": "same" if dark else "chain" if chain else "picture", "start": a, "end": b, "picture": with_marks(s, k), "seen": str(s.get("seen") or "").strip(), "said": F.said(s), "frame": "wide", "body": True,
              "sight": True, "view": "close", "label": "", "role": roles[0] if not i else roles[2] if i == len(ss) - 1 else roles[1], "figure": True, "cam": str(i + 1), "buy": 0 if dark else clip, "slow": round(max(1.0, (b - a) / clip), 4),
              "kind": k["id"], "take": take, "marks": s.get("marks") or [], "last": str(s.get("last") or "").strip(), "camera": KIN.camera(k, out[n]["camera"] if chain else None), "scene_s": round(b - a, 2), "maker": "paid",
              "moves": [m for m in [str(s.get("move") or "").strip().rstrip(".")] if m],

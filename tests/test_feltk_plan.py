@@ -112,3 +112,9 @@ def test_the_row_of_an_ordeal_says_so_and_the_film_judge_reads_the_row(monkeypat
     monkeypatch.setattr(PD, "judge_ready", lambda form: (True, "")); monkeypatch.setattr(REL, "master", lambda r, p=None: ("x.mp4", "d")); monkeypatch.setattr(FJ, "measures", lambda *a, **k: dict(FILM)); monkeypatch.setattr(PD, "stills_answer", lambda i: ("none", {"why": "not asked"}))
     v, ev = FJ.film_verdict("SHK2", "short", "x.mp4"); assert v == "void" and "stills" in ev["why"], (v, ev)      # past the code gates: it waits for its stills, it is not failed for 30 s
     core.store().update("Specials", "id", "SHK2", {"steps": ""}); v, ev = FJ.film_verdict("SHK2", "short", "x.mp4"); assert v == "fail" and "length_s" in ev["gates"]
+
+
+def test_the_marks_so_far_are_in_every_picture_that_is_made():
+    sc, pl = _plan(); ss = pl["shots"]; assert ss[0]["picture"] == sc["shots"][0]["seen"].strip()
+    b = ss[4]["picture"]; assert b.startswith(sc["shots"][4]["seen"].strip().rstrip(".")) and all(m in b for m in sc["shots"][3]["marks"]) and sc["shots"][4]["mark"] not in b      # its own mark comes with its last picture
+    assert "On him" not in SH.plan(FELT.carry(_films()[1]), _tl(FELT.carry(_films()[1])), "D")["shots"][7]["picture"]      # a look inside keeps the picture it is drawn from
