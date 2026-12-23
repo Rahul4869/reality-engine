@@ -3,7 +3,7 @@
 # shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
 # two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
 from __future__ import annotations
-import base64, hashlib, io, itertools, math, os, re, zlib
+import base64, hashlib, io, itertools, json, math, os, re, shutil, zlib
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, log, scrub
 from whatifs import storyshort as ST
@@ -272,6 +272,12 @@ def makers(ep, wd):
     except Exception as e: log(f"Short {ep}: the free machines are not asked ({type(e).__name__}): the stand-in makers do it", "WARN", ep)
     return out + [StandIn(ep, wd)]
 
+def free(ep, wd):
+    """Do the free machines make this film? As it was settled (makers): its price is counted by it."""
+    by = makers(ep, wd)
+    for m in by: m.close()
+    return len(by) > 1
+
 
 # ------------------------------------------------------------------ the road: sheets, pictures, clips
 def _all(fn, items):
@@ -285,6 +291,7 @@ def sheets(st, ep, wd, by):
     for f in st["figures"]:
         c = kept.get(f["id"])
         if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
+        elif os.path.exists(p := os.path.join(wd, f"sheet_{f['id']}.png")): out[f["id"]] = p      # drawn for the first picture (frame_zero)
         elif any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
     for m in by:
         got = m.sheets([f for f in new if f["id"] not in out]) if any(f["id"] not in out for f in new) else {}
@@ -357,6 +364,54 @@ def _spare(stood, why):
     """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row."""
     if 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood): raise Held(_whys(why))
 
+def _pages(st, ep, wd, by, shots):
+    """{shot: the page with the sheets of who is seen in it}, of these shots alone."""
+    all_ = ST.shots(st); who = {f for k in shots for f in all_[k - 1]["figures"]}; sh = sheets(dict(st, figures=[f for f in st["figures"] if f["id"] in who]), ep, wd, by); page = {}
+    for key in {tuple(all_[k - 1]["figures"]) for k in shots} - {()}: page[key] = joined(list(key), sh, os.path.join(wd, f"cast_{'-'.join(key)}.jpg"), whole=animals(st, key))
+    return {k: page[tuple(all_[k - 1]["figures"])] for k in shots if all_[k - 1]["figures"]}
+
+def _drawn(st, ks, ep, by, refs, tally, gone):
+    """The pictures of these shots, each looked at (_rounds)."""
+    shots = ST.shots(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in ks}
+    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), lambda k, f: look(f, st, k, refs.get(k), ep), ep, tally, gone=gone)
+
+FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
+
+def frame_zero(st, ep, wd):
+    """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
+    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither. The picture waits in `wd` for make. Raises Held when none could be made whole."""
+    from whatifs import stranger as STRG
+    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); tally = {"looked": 0, "again": 0}
+    try:
+        for turn in (0, 1):
+            gone = {}; got = _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
+            if 1 in got:
+                with cost_mark(MARK): said = STRG.first(got[1][0], st, ep)
+                p = os.path.join(wd, FIRST + ".png"); shutil.copyfile(got[1][0], p)
+                with open(os.path.join(wd, FIRST + ".json"), "w") as f: json.dump({"start": ST.shots(st)[0]["start"], "said": got[1][1], "tally": tally}, f)
+                if said["status"] != "missed": return st, said
+            other = None if turn else _other(st)
+            if not other:
+                if gone: raise Held(_whys(gone))
+                return st, said
+            st = other
+    finally:
+        for m in by: m.close()
+
+def _waits(st, wd):
+    """What frame_zero left for make: (the first picture, what was said of it, its looks), or None."""
+    try:
+        with open(os.path.join(wd, FIRST + ".json")) as f: d = json.load(f)
+        p = os.path.join(wd, FIRST + ".png"); return (p, d["said"], d["tally"]) if d["start"] == ST.shots(st)[0]["start"] and os.path.exists(p) else None
+    except (OSError, ValueError, KeyError): return None
+
+def _other(st):
+    """The story opened another way: the first of its openings with another picture, its own words with it, that does not break the story (storyshort.opened). None = it has none."""
+    now = ST.own(ST.shots(st)[0]["start"])
+    for k, o in enumerate(st.get("openings") or [], 1):
+        new = ST.opened(st, k, "the first picture before it was not understood") if ST.own(o["picture"]) != now else st
+        if new is not st and new["opened"].startswith("opening "): return new
+
 def _other_opening(st):
     """The picture of another opening of the story, for its first shot; "" = it has none."""
     now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in st.get("openings") or [] if ST.own(o["picture"]) != now), "")
@@ -388,17 +443,11 @@ def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED]}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
-    shots = ST.shots(st); n = len(shots); by = makers(ep, wd); tally = {"looked": 0, "again": 0}; os.makedirs(wd, exist_ok=True)
+    shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
-        sh = sheets(st, ep, wd, by); refs, page = {}, {}
-        for k, x in enumerate(shots, 1):
-            key = "-".join(x["figures"])
-            if key and key not in page: page[key] = joined(x["figures"], sh, os.path.join(wd, f"cast_{key}.jpg"), whole=animals(st, x["figures"]))
-            if key: refs[k] = page[key]
-        own = ST.pictures(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in own}
-        see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        gone, opens = {}, []; draw = lambda ks, out: _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), see, ep, tally, gone=out)
-        pics = draw(own, gone); other = _other_opening(st) if 1 in gone else ""
+        refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
+        gone, opens = {}, []; draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out)
+        pics = draw([k for k in own if not (zero and k == 1)], gone); pics.update({1: zero[:2]} if zero else {}); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
         stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]

@@ -36,10 +36,22 @@ def test_the_plan_of_a_film_and_of_the_month_counts_whole_films(setting, monkeyp
         monkeypatch.setattr(FM, "used_usd", lambda *a: used); L = by(shots=shots, seconds=v["seconds"]); assert (L["hero_clips"]["n"], L["pictures"]["n"]) == (part * L["hero_clips"]["most"], part * L["pictures"]["most"])
     setting("SHORTS_PER_MONTH", "10"); monkeypatch.setattr(FM, "used_usd", lambda *a: 28.0 - 3 * 3.6 - 1.0); L = by(); assert L["pictures"]["n"] == pytest.approx(L["pictures"]["most"] * 0.7, abs=0.1)      # three whole films of ten
 
+@pytest.mark.parametrize("free, used", [(True, 27.9), (False, 0.0)])
+def test_a_film_is_counted_by_the_maker_that_was_settled_for_it(setting, monkeypatch, free, used):
+    """Its first picture is drawn before its voice and uses a little of the credit: counted anew after that, a film that was begun free would be priced as bought, and held for money."""
+    setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); st = first(); v = spoken(st); shots = [dict(s, free=free) for s in STR.plan(st, v)["shots"]]; monkeypatch.setattr(FM, "used_usd", lambda *a: used)
+    L = {x["key"]: x for x in STR.lines([], shots=shots, seconds=v["seconds"])}; assert (L["hero_clips"]["n"], L["pictures"]["n"]) == ((0, 0) if free else (L["hero_clips"]["most"], L["pictures"]["most"]))
+
+def test_the_plan_of_the_film_says_who_makes_it(quick, cloud, monkeypatch, tmp_path):
+    cloud.on(meter=1.0); assert SP.free("SHONE8", str(tmp_path)) is True; cloud.on(meter=27.0); assert SP.free("SHONE8", str(tmp_path)) is True and SP.free("SHONE9", str(tmp_path)) is False
+    from whatifs import costguard as CG
+    seen = []; real = CG.lines; monkeypatch.setattr(CG, "lines", lambda kind, **k: (seen.append(k.get("shots")), real(kind, **k))[1]); monkeypatch.setattr(SP, "free", lambda ep, wd: True); assert go()["ok"]
+    own = [x for x in seen if x]; assert own and all(s["free"] is True for x in own for s in x)
+
 def test_the_made_film_is_held_against_the_plan_it_was_begun_with(quick, monkeypatch):
     """The film itself uses the credit up: counted again after it, its free clips would stand in the books as bought ones."""
     from whatifs import costguard as CG
-    gone, seen, make = [0.0], [], SP.make; monkeypatch.setattr(FM, "used_usd", lambda *a: gone[0]); monkeypatch.setattr(SP, "make", lambda *a: (gone.__setitem__(0, 27.0), make(*a))[1])
+    gone, seen, make = [0.0], [], SP.make; monkeypatch.setattr(SP, "free", lambda ep, wd: True); monkeypatch.setattr(FM, "used_usd", lambda *a: gone[0]); monkeypatch.setattr(SP, "make", lambda *a: (gone.__setitem__(0, 27.0), make(*a))[1])
     monkeypatch.setattr(CG, "reconcile", lambda ep, L, kind="": seen.extend(L)); assert go()["ok"]; L = {x["key"]: x for x in seen}; assert L["hero_clips"]["n"] == 0 == L["pictures"]["n"] and L["hero_clips"]["most"] > 0
 
 

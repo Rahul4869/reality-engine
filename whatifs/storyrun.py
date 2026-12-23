@@ -30,7 +30,7 @@ def lines(base, shots=None, seconds=None):
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
     left = 1 if shots else max(1, max(1, S("SHORTS_PER_MONTH", int)) - SH.made_this_month()); free = 0.0; cash = 0.0
     if FM.on():
-        try: room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
+        try: said = [s["free"] for s in shots or [] if "free" in s]; room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = float(all(said)) if said else min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
     n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
     fam = MDL.route("story_writer")[0]; w, h = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
@@ -40,7 +40,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
-         ln("story_looks", "one look at every picture and at every clip before it goes into the film", most_p + most_c, LOOK_INR, "ai_writing", "", None, None)]
+         ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2, LOOK_INR, "ai_writing", "", None, None)]
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
     if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
     if S("SHORT_ANSWERS_ON", bool):
@@ -233,6 +233,25 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
         g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
+        from whatifs import storypics as PICS, stranger as STRG
+        from whatifs.manage import paused
+        def shut(after):
+            """The two doors before a picture: the job's time and his pause. None = open."""
+            left = SH.time_left_min()
+            if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"})
+            if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, f"the engine was paused while it was written: no {after}picture paid", rec, "FAILED", {"skipped": "paused"})
+        def stopped(status, why):
+            SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {why}", rec, status, {"held": True})
+            if publish: _told(ep, why, brk)
+            return out
+        if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
+            if out := shut(""): return out
+            try: st, eye = PICS.frame_zero(st, ep, wd)
+            except PICS.Held as e: return stopped("HELD", scrub(e)[:200])
+            if st is not sc["story"]: ST.reopened(st, ep, notes)
+            sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
+        rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
+        if sc["frame_zero"]["status"] == "missed": return stopped("HELD", sc["frame_zero"]["why"])
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
         except VO.NewVoiceOnce as e:
@@ -241,7 +260,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 return _ends(ep, key, now, "its voices could not be had", rec, "FAILED", {"skipped": "voice"})
             r_ = SH._voice_wait(rec, sc, topic, {"level": "story"}, brk, e, now)
             return r_ or _ends(ep, key, now, "its voices could not be had and its story could not be kept", rec, "FAILED", {"skipped": "voice"})
-        pl = plan(st, v); units = v["timeline"]["units"]; SH.step(ep, "gate", "1")
+        pl = plan(st, v); units = v["timeline"]["units"]; SH.step(ep, "gate", "1"); mine = PICS.free(ep, wd)
+        for s in pl["shots"]: s["free"] = mine      # settled before its first picture, which has used a little of the credit since
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
         try:
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
@@ -252,17 +272,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             from whatifs import costguard as CG
             need, have = sum(x["inr"] for x in CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]) if x["stage"] == "visuals"), G.trial_left_inr(making=True)
             if have is not None and need > have: return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
-        from whatifs.manage import paused
-        left = SH.time_left_min()
-        if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid", rec, "FAILED", {"skipped": "time"})
-        if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, "the engine was paused while it was written: no picture paid", rec, "FAILED", {"skipped": "paused"})
-        from whatifs import costguard as CG, storypics as PICS
-        planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its first picture: the film itself uses the free credit up
+        if out := shut("other "): return out
+        from whatifs import costguard as CG
+        planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         try: got = PICS.make(st, v["secs"], ep, wd)
-        except PICS.Held as e:
-            SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED", {"held": True})
-            if publish: _told(ep, scrub(e)[:200], brk)
-            return out
+        except PICS.Held as e: return stopped("FAILED", scrub(e)[:200])
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         if ep in SH._TRIAL: G.trial_clips_paid()
         made = film(st, v, pl, got, ep, wd)
