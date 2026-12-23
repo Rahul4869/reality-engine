@@ -300,6 +300,17 @@ def _label_unconfirmed(vid):
         from whatifs.core import note_degraded; note_degraded(f"AI label set on {vid}, not confirmed by the read")
     except Exception as e: log(f"upload {vid}: the AI-label note was not kept ({e})", "WARN")
 
+def _no_notice(short):
+    """23 Dec 2026: "&notifySubscribers=false" for a Short while the newest subscriber number of tab Scoreboard (read every day, not older than a week) is under NOTIFY_FROM_SUBS: a handful of old subscribers who
+    swipe it away would be its first test. "" = YouTube's own default (they are told): a long video, a channel over the line, or no number read."""
+    if not short: return ""
+    try:
+        import datetime as dt
+        from whatifs import scoreboard as SB
+        week = (now_utc() - dt.timedelta(days=7)).date().isoformat(); n = next((x for r in reversed(SB._rows()) if str(r["date"])[:10] >= week for x in [SB._num(r.get("subs"), int)] if x is not None), None)
+    except Exception as e: log(f"upload: the number of subscribers was not read ({scrub(e)[:80]}): YouTube's default stands", "WARN"); return ""
+    return "&notifySubscribers=false" if n is not None and n < S("NOTIFY_FROM_SUBS", int) else ""
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -314,12 +325,13 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
+    quiet = _no_notice(short)
     if FAKE:
         if _fault("youtube", "fail"): raise RuntimeError("YouTube start 503: offline fault")
         why = _yt_refusal(body.get("snippet"))                                                              # JOB 24 part C: refused as YouTube refuses it, before any record
         if why: raise RuntimeError(f"YouTube start 400: {why} (offline stand-in)")
         later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
-        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body))
+        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet)
         if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)
         if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
@@ -341,17 +353,17 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if not session.get("loc"):
             h = gheaders(); h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(size)})
             _yt_count("upload", "upload")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
-            r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+            r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             if r.status_code == 400 and "containsSyntheticMedia" in r.text:
                 log("upload: YouTube refused the AI label on insert; uploading without it and setting it right after (L2 read-back)", "WARN")
                 body["status"].pop("containsSyntheticMedia", None); later["label"] = bool(ai_label)      # AF-L6 (M8): the label is set right after, as the paid field
                 _yt_count("upload", "upload")
-                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             if r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body:      # v12 DRIFT S7: as for the AI label
                 log("upload: YouTube refused the paid-placement field on insert; uploading without it and setting it right after (read-back)", "WARN")
                 body.pop("paidProductPlacementDetails", None); later["paid"] = True
                 _yt_count("upload", "upload")
-                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             session["loc"] = r.headers["Location"]
