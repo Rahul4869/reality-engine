@@ -295,6 +295,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
 | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
+| free_motion.yml | Free motion proof | - | workflow_dispatch | - |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
@@ -414,7 +415,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Council_Log | 16 | ts, session_id, kind, item_ref, label, form ... |  |
 | Release_Sheet | 13 | ts, id, platform, kind, native_id, state ... |  |
 | Ladder | 29 | id, topic, premise, title, format, hook ... |  |
-| Stories | 16 | ts, kind, id, short_id, title, well ... |  |
+| Stories | 12 | ts, kind, id, short_id, title, well ... |  |
+| Free_Motion | 12 | run, month, ts, ep, state, asked ... |  |
 | Floor_Log | 13 | ts, session_id, episode_id, sha, family, role ... |  |
 | Look_Log | 15 | ts, session_id, episode_id, sha, kind, role ... |  |
 | Look_Fingerprints | 4 | ts, episode_id, kind, sig |  |
@@ -467,6 +469,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
 | whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
+| whatifs/cloud_motion.py | FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. |
+| whatifs/cloud_pictures.py | FREE MOTION, the pictures' side: open models draw a felt Short's scenes and put the same man into them, each order on one rented machine that counts its own money. It stands alone beside cloud_motion.py. |
 | whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
@@ -497,6 +501,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
 | whatifs/formats.py | Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). |
+| whatifs/freemotion.py | FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. |
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
@@ -582,6 +587,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
+| whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
 | whatifs/storyshort.py | THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. |
 | whatifs/storysound.py | THE STORY ROAD, its sound (Rs 0, by code, on the voice's real times): place, heart, breath, a music that follows the heart, silence, and every sound on the frame of its cause. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |

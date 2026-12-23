@@ -31,13 +31,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+     "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots."
     },
     {
      "id": "DAD",
@@ -956,13 +956,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+     "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots."
     },
     {
      "id": "MAN",
@@ -1265,7 +1265,7 @@
      "shots": [
       {
        "seconds": 5.8,
-       "start": "The same restaurant table: the young woman, now in a red dress under her open cardigan, alone, the chair opposite empty, a birthday candle burning; letters turning from gold to blue float over the table.",
+       "start": "The same restaurant table: the young woman, now in a red dress under her open coat, alone, the chair opposite empty, a birthday candle burning; letters turning from gold to blue float over the table.",
        "end": "The birthday candle has burnt down to a stump, she has not moved, the letters are all blue.",
        "act": "She is back in that night: the candle burns down in one breath while she waits and looks at the empty chair",
        "camera": "still, the light changes, nothing else"
@@ -1449,7 +1449,7 @@
      "shots": [
       {
        "seconds": 1.7,
-       "start": "Her chair falls over backwards beside the restaurant table, her cardigan flying, letters whirling up.",
+       "start": "Her chair falls over backwards beside the restaurant table, her coat flying, letters whirling up.",
        "end": "The chair lies on the floor, the door swings.",
        "act": "She cannot sit there one second longer: she jumps up, the chair falls, she is gone",
        "camera": "quick, whips after her",
@@ -1457,7 +1457,7 @@
       },
       {
        "seconds": 3.6,
-       "start": "The young woman runs through the rain in a night street, mustard-yellow cardigan flying, golden letters flying beside her, faster than she is.",
+       "start": "The young woman runs through the rain in a night street, mustard-yellow coat flying, golden letters flying beside her, faster than she is.",
        "end": "She is small under the street lamps, the golden letters are far ahead.",
        "act": "She has to be there before he gives up: she runs, slips, runs on, the letters turn gold and fly ahead",
        "camera": "runs beside her, then falls back",
@@ -1682,13 +1682,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+     "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots."
     },
     {
      "id": "POLICEMAN",
@@ -2282,7 +2282,13 @@
       {
        "who": "NARRATOR",
        "tone": "low",
-       "say": "The next cake is free, too. It tastes of nothing."
+       "say": "The next cake is free, too."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "It tastes of nothing.",
+       "spare": true
       }
      ],
      "shots": [
@@ -2524,13 +2530,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+     "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots."
     },
     {
      "id": "BROTHER",
@@ -3116,8 +3122,8 @@
        96
       ],
       "event": "",
-      "breath": "YOU",
-      "music": "heart",
+      "breath": "",
+      "music": "out",
       "silence": 0,
       "hits": []
      },
@@ -3245,6 +3251,7 @@
     "asked": 2,
     "answered": 11
    },
+   "never": "spiky or blond hair, an orange fighting suit, a martial-arts pose, an energy ball between two hands, any look of a known cartoon character: he is our own young man in his knitted sweater",
    "sign": "the golden light in him, from his hair down to his fingers, that goes out piece by piece",
    "mood": {
     "main": "PLAYFUL",
@@ -3263,13 +3270,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+     "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots."
     },
     {
      "id": "GIRL",
@@ -3355,9 +3362,9 @@
      "shots": [
       {
        "seconds": 2.6,
-       "start": "The young man asleep in the air a hand above his bed, golden light in his hair and hands; on the wall a photo of him and the young woman, his ex. Through the open window, across the street, the old man waters his flowers and the watering can hangs in the air by itself.",
+       "start": "The young man asleep in the air a hand above his bed, warm golden light IN his own short messy dark-brown hair, which keeps its normal shape, and in his hands; on the wall a photo of him and the young woman, his ex. Through the open window, across the street, the old man waters his flowers and the watering can hangs in the air by itself.",
        "end": "One golden eye is open.",
-       "act": "Something is different this morning: his hair begins to shine, one eye opens",
+       "act": "Something is different this morning: a light begins to shine in his dark hair, one eye opens",
        "camera": "slow push in over the bed"
       },
       {

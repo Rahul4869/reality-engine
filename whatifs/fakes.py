@@ -828,6 +828,8 @@ def fake_reply(key, prompt):
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
+        if "You look for faults in one " in prompt: return json.dumps({"count": "all is whole", "faults": [], "appeal": 7, "draw": ""})      # the story road (whatifs/storypics.py): the look at one picture or clip offline
+        if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":

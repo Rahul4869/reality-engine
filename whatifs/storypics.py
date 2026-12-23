@@ -1,0 +1,323 @@
+"""THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. See docs/CURRENT/SYSTEM.md."""
+# Called by shorts2.make for a story only. THE MAKERS, in this order: the free machines (freemotion.Film: Ming-Image draws the sheets of new people and the shots without a person, Qwen-Image-Edit the
+# shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; a
+# fault that stays holds the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
+from __future__ import annotations
+import base64, hashlib, io, itertools, math, os, re, zlib
+from concurrent.futures import ThreadPoolExecutor
+from whatifs.core import S, cost, cost_mark, log, scrub
+from whatifs import storyshort as ST
+
+W, H = 768, 1360                # a picture with people, as the edit model makes it (the hand-made film's size)
+SW, SH = 1152, 2048             # a sheet, and a picture without a person
+CW, CH = 720, 1280              # a clip
+CLIP_MOST_S = 125 / 24          # the longest clip that was ever measured on the machine; a longer shot plays it a little slower
+ROUNDS = 2                      # tries with one maker: a make, and one more when a fault is found
+MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
+STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
+         "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
+THING = "Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. One clear thing, large and central, a simple softly blurred background. Nobody else is in the picture. Nothing in it is written: no text, no letters."
+FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behind|whole|half)\b", re.I)      # a camera's words that say how a picture is framed; the others only say how it moves
+LIGHT = {"PLAYFUL": "Honey-coloured light, bright clear colours, one warm and one cool colour.", "EPIC": "Huge sky, gold light against deep teal, wind in hair and cloth.",
+         "TENDER": "Blue dusk against one warm lamp, soft edges, floating dust in the light.", "MYSTERY": "Violet and deep blue evening, never black, one strange coloured light, long soft shadows."}
+SHEET = ("Character reference picture, one single figure, whole body from head to shoes, standing, seen from the front, large in the picture. {words} Arms a little away from the body, both open hands visible. " + STYLE.split(" One clear")[0]
+         + " Plain cream studio background, nothing else in the picture, no text.")
+NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, extra person, the same person twice, third hand, third arm, extra ear, extra leg, extra fingers, fused fingers, deformed hands, melted face, "
+            "text, letters, logo, watermark, blurry, low quality")
+CLIP_ALWAYS = ("Character animation of a modern animated feature film, movement from the very first frame. The camera stays still. One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
+               "everybody keeps two arms and two hands, nobody comes in.")
+THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
+BEAT_RX = re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I)      # a clip told of a heartbeat draws white lines and hearts on the chest
+
+class Held(RuntimeError): pass
+
+
+# ------------------------------------------------------------------ the people: one sheet each
+def _data(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", name)
+
+def _close(im):
+    """The upper half of a whole figure, waist to hair: the face large enough to be kept."""
+    w, h = im.size; return im.crop((round(w * 0.11), round(h * 0.02), round(w * 0.89), round(h * 0.62)))
+
+def joined(figs, sheets, out):
+    """ONE picture of everybody in a shot, side by side as the words name them: the model reads one reference in half the time of two. One person alone stands there twice, near and whole."""
+    from PIL import Image
+    ims = []
+    for f in figs:
+        with Image.open(sheets[f]) as im: im = im.convert("RGB"); ims += [_close(im)] + ([im] if len(figs) == 1 else [])
+    ims = [im.resize((round(im.width * 1100 / im.height), 1100), Image.LANCZOS) for im in ims]
+    page = Image.new("RGB", (sum(im.width for im in ims), 1100)); x = 0
+    for im in ims: page.paste(im, (x, 0)); x += im.width
+    page.save(out, "JPEG", quality=95); return out
+
+
+# ------------------------------------------------------------------ the words
+def _who(st, figs): return [f["who"].split(",")[0].strip() for i in figs for f in st["figures"] if f["id"] == i]
+def _and(names): return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+def _stop(t): t = str(t or "").strip(); return t if not t or t[-1] in ".!?" else t + "."
+
+def _mood(st, k):
+    from whatifs import storysound as SS
+    n = 0
+    for b, beat in enumerate(st["beats"], 1):
+        n += len(beat["shots"])
+        if k <= n: return SS.mood_at(st, b)
+    return st["mood"]["main"]
+
+def _present(text, st, figs):
+    """The words without the parts that name somebody who is not in the picture: the clip model puts such a person into it."""
+    away = [re.compile(rf"\b{re.escape(w)}\b", re.I) for w in _who(st, [f["id"] for f in st["figures"] if f["id"] not in figs])]
+    parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", str(text or "")) if not any(rx.search(p) for rx in away)]
+    return " ".join(parts).rstrip(" ,;:")
+
+def picture_words(st, k, short=False):
+    """The words of shot k's picture. short = for the stand-in maker, whose request has a limit: the scene first, then what fits."""
+    x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs)
+    ref = "" if not figs else (f"The reference picture shows one person twice, near and whole: {who[0]}." if len(figs) == 1 else f"The reference picture shows, from left to right: {_and(who)}.")
+    same = "" if not figs else f"{_and(who)[0].upper()}{_and(who)[1:]}, {'' if len(figs) == 1 else 'each '}ONE time in the new picture, exactly as in the reference picture: same face, same hair, same clothes, two arms, two hands."
+    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = STYLE if figs else THING
+    if short:
+        from whatifs import looks as LK, samplekinds as SK
+        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, style.split(". ")[0] + ". No text.", never, f"The place: {place}.") if t)), SK.TEXT_MOST)
+    return " ".join(t for t in (ref, "Draw a new picture." if figs else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
+
+def clip_words(st, k):
+    """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
+    x = ST.shots(st)[k - 1]; act = _present(x["act"], st, x["figures"]); end = _present(x["end"], st, x["figures"])
+    return BEAT_RX.sub("a jolt in the chest", " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", CLIP_ALWAYS if x["figures"] else THING_ALWAYS) if t))
+
+
+# ------------------------------------------------------------------ the look at every picture and every clip
+HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
+SOFT = ("scene", "text", "melted", "still")                                                                                                    # made again once, then kept
+LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
+Do not judge by the first impression: go through every person in front one by one and COUNT the hands, arms, legs, ears and the fingers you can see. An animated look is right: large heads, large eyes and simple rounded hands with four or five fingers are no fault, and neither is a hand that is hidden.
+In it must be seen: {who}. The scene: "{scene}"
+Answer ONLY with this JSON: {{"count": "one line: each person in front with the hands, arms and ears you counted", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
+The kinds: hand, finger, arm, leg, ear, face = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
+
+def _b64(im, w=768):
+    if im.width > w: im = im.resize((w, round(im.height * w / im.width)))
+    b = io.BytesIO(); im.convert("RGB").save(b, "JPEG", quality=90); return "image/jpeg", base64.b64encode(b.getvalue()).decode()
+
+def frames(path, n=5):
+    """n pictures of a clip, evenly from its first frame to its last."""
+    import cv2
+    from PIL import Image
+    cap = cv2.VideoCapture(path); v = []
+    while True:
+        ok, f = cap.read()
+        if not ok: break
+        v.append(f)
+    cap.release(); return [Image.fromarray(v[round(i * (len(v) - 1) / (n - 1))][:, :, ::-1]) for i in range(n)] if len(v) >= n else []
+
+def look(path, st, k, sheet, ep):
+    """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}. A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
+    from PIL import Image
+    from whatifs.models import ask_vision
+    x = ST.shots(st)[k - 1]; clip = path.endswith(".mp4"); ims = frames(path) if clip else [Image.open(path)]
+    if not ims: return {"faults": [("unseen", "it could not be read")], "appeal": 0, "draw": ""}
+    n = len(ims); shows = (f"Pictures 1 to {n} are taken from it, in order." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
+    ask = LOOK.format(what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(x["start"] + (f" -> {x['end']}" if clip else "")).replace('"', "'"),
+                      kinds=", ".join(i for i in HARD + SOFT if i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
+    send = [_b64(im) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
+    for _try in (0, 1):
+        try:
+            with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
+        except Exception as e: log(f"Short {ep}: a look at shot {k} failed ({scrub(e)[:100]})", "WARN", ep); r = None
+        if isinstance(r, dict) and isinstance(r.get("faults"), list):
+            bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT]
+            try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
+            except (TypeError, ValueError): appeal = 0.0
+            return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160]}
+    raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for")
+
+def hard(said): return [f for f in said["faults"] if f[0] in HARD]
+
+def _best(said): return min(range(len(said)), key=lambda i: (len(hard(said[i])), len(said[i]["faults"]), -said[i]["appeal"]))      # fewest faults first, then the most appealing
+
+
+# ------------------------------------------------------------------ the makers
+class Machine:
+    """The free machines for one film (freemotion.Film): they bring home what they can, inside the film's and the month's dollars. Never raises."""
+    name = "machine"
+    def __init__(self, ep, wd):
+        from whatifs import freemotion as FM
+        self.FM, self.ep = FM, ep; spent = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if str(r.get("ep")) == str(ep))      # a film made again has not got its dollars anew
+        self.film = FM.Film(ep, os.path.join(wd, "machine"), lambda: FM._film_usd() - spent - self.film.told)
+
+    def _ask(self, what, jobs):
+        """{key: [files]} of one order; a job whose words the machine's door refuses is left out alone, never the whole order."""
+        good = [j for j in jobs if not self.FM._words(j, what)[1]]
+        if not good or not _time(self.FM, what, good): return {}
+        r = getattr(self.film, {"scene": "pictures", "edit": "edit", "clip": "clips"}[what])(good); got = {}
+        if not r["ok"]: log(f"Short {self.ep}: the free machine made no {what} ({r['note'][:160]}): the stand-in makers do it", "WARN", self.ep)
+        for f in r["files"]: got.setdefault(os.path.basename(f).split("__")[1].rsplit("_s", 1)[0], []).append(f)
+        return got
+
+    def sheets(self, figs): return self._ask("scene", [{"key": f["id"], "make": "scene", "words": SHEET.format(words=f["words"]), "refs": [], "seeds": 3, "w": SW, "h": SH} for f in figs])
+
+    def pictures(self, st, want, refs):
+        jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": [refs[k]] if refs.get(k) else [], "seeds": n, "seed": _seed(self.ep, k, w), "no": NOT_THIS + (", " + st["never"].split(":")[0] if st.get("never") else ""),
+                 "w": W if refs.get(k) else SW, "h": H if refs.get(k) else SH} for k, w, n in want]
+        got = self._ask("scene", [j for j in jobs if j["make"] == "scene"]); got.update(self._ask("edit", [j for j in jobs if j["make"] == "edit"]))
+        return {int(k): v for k, v in got.items()}
+
+    def clips(self, want, pics):
+        for k in {k for k, _w, _s in want}:      # its picture was looked at here: the machine's own door does not ask (and pay) a second time
+            with open(pics[k], "rb") as f: self.FM.SEEN[(hashlib.sha256(f.read()).hexdigest(), "")] = ""
+        got = self._ask("clip", [{"key": str(k), "words": w, "kind": {"id": str(k)}, "tries": 1, "w": CW, "h": CH, "first": pics[k], "after": None, "last": None, "secs": s, "seed": _seed(self.ep, k, w)} for k, w, s in want])
+        return {int(k): v for k, v in got.items()}
+
+    def booked(self, item): cost(item, "modal", 1, 0.0, self.ep, model="free machine")
+    def close(self): self.film.close()
+
+
+class StandIn:
+    """The bought makers, through the sellers' door (its money stop is asked before each buy). One try each time it is asked."""
+    name = "stand-in"
+    def __init__(self, ep, wd): self.ep, self.wd, self.no, self.bought = ep, wd, itertools.count(1), []
+
+    def _buy(self, kind, key, words, ext, start=None, refs=()):
+        from whatifs import looks as LK, samplekinds as SK, sellers as SL
+        n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
+        try: SL.buy(kind, LK._cut(LK.plain(words), SK.TEXT_MOST), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
+        except Exception as e: log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
+        self.bought.append(path); return path
+
+    def _all(self, one, want):
+        """{key: [file]}: several at a time, a clip takes its seller minutes."""
+        got = _all(one, want); return {w[0]: [p] for w, p in zip(want, got) if p}
+
+    def sheets(self, figs): return self._all(lambda x: self._buy("pic_google", x[0], SHEET.format(words=x[1]), "png"), [(f["id"], f["words"]) for f in figs])
+    def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=[refs[x[0]]] if refs.get(x[0]) else ()), want)
+    def clips(self, want, pics): return self._all(lambda x: self._buy("clip_heygen_768_5s", x[0], x[1], "mp4", start=pics[x[0]]), want)
+    def booked(self, item): pass
+    def close(self): pass
+
+def _seed(ep, k, words): return zlib.crc32(f"{ep}|{k}|{words}".encode()) % 2 ** 31
+
+def _time(FM, what, jobs):
+    """Is there time in the Short's own job for this order, with what comes after it?"""
+    from whatifs import shorts2 as SH2
+    left = SH2.time_left_min()
+    if left is None: return True
+    s = [dict(j, tries=int(j.get("seeds") or 1), n=125) for j in jobs]; need = (FM.CM.takes_s(s, False) if what == "clip" else FM.CP.pictures_s(what, s)) / 60
+    if left >= need + SH2.MAKE_MIN / 2: return True
+    log(f"the free machine is not asked for {len(jobs)} {what}s: {need:.0f} minutes of work, {left:.0f} left in the job", "WARN"); return False
+
+def makers(ep, wd):
+    from whatifs import freemotion as FM
+    out = []
+    try:
+        if FM.on() and FM._py() and all(os.environ.get(k) for k in FM.KEYS): out.append(Machine(ep, wd))
+    except Exception as e: log(f"Short {ep}: the free machines are not asked ({type(e).__name__}): the stand-in makers do it", "WARN", ep)
+    return out + [StandIn(ep, wd)]
+
+
+# ------------------------------------------------------------------ the road: sheets, pictures, clips
+def _all(fn, items):
+    if not items: return []
+    with ThreadPoolExecutor(6) as ex: return list(ex.map(fn, items))
+
+def sheets(st, ep, wd, by):
+    """{figure: its sheet}: the kept people's own, a new one drawn once and the best of its tries taken. Raises Held when somebody has none."""
+    from PIL import Image
+    kept = {c["id"]: c for c in ST.cast()}; out, new = {}, []
+    for f in st["figures"]:
+        c = kept.get(f["id"])
+        if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
+        elif any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
+    for m in by:
+        got = m.sheets([f for f in new if f["id"] not in out]) if any(f["id"] not in out for f in new) else {}
+        for i, files in got.items():
+            out[i] = files[0] if len(files) == 1 else files[_pick_sheet(files, next(f for f in new if f["id"] == i), ep)]; m.booked("image")
+            with Image.open(out[i]) as im: im.convert("RGB").save(os.path.join(wd, f"sheet_{i}.png")); out[i] = os.path.join(wd, f"sheet_{i}.png")
+    lack = [f["who"] for f in new if f["id"] not in out]
+    if lack: raise Held(f"nobody could draw {_and(lack)}: held before any picture")
+    return out
+
+def _pick_sheet(files, fig, ep):
+    from PIL import Image
+    from whatifs.models import ask_vision
+    try:
+        with cost_mark(MARK): r = ask_vision("You cast an animated film. Answer with JSON only.", f"Pictures 1 to {len(files)} are tries of ONE person of an animated story: \"{fig['words']}\" Which fits these words, has no broken hand, ear or face, looks like no known character, and is the most likeable? "
+                                         'Answer ONLY with this JSON: {"best": <its number>}', [_b64(Image.open(f), 512) for f in files], episode=ep)
+        return min(len(files), max(1, int(r["best"]))) - 1
+    except Exception: return 0
+
+def _again(words, said):
+    """The words of the next try: what to draw instead goes first, in positive words."""
+    return " ".join(t for t in (_stop(said["draw"]) if said else "", words, "Everybody has two arms, two hands and two ears." if said and hard(said) else "") if t)
+
+def _rounds(what, todo, by, make, words, see, ep, tally, must=True):
+    """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
+    faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out."""
+    best, note, tried = {}, {}, {}
+    stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
+    for m in by:
+        for _r in range(ROUNDS):
+            open_ = [k for k in todo if not stands(k)]
+            got = make(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
+            if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
+            flat = [(k, f) for k in open_ for f in got.get(k, [])]; said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
+            for k in open_:
+                files = got.get(k)
+                if not files: continue
+                i = _best([said[f] for f in files]); s = said[files[i]]; tally["again"] += k in note; tried[k] = tried.get(k, 0) + 1; note[k] = s; m.booked("image" if what == "picture" else "hero_clip")
+                if k not in best or _best([best[k][1], s]) == 1: best[k] = (files[i], s)
+    lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
+    if must and lost: raise Held(f"no maker gave a {what} for shot {', '.join(map(str, lost))}")
+    if must and bad: raise Held(f"a fault stays in the {what} of shot " + "; ".join(f"{k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad)[:400])
+    return {k: best[k] for k in todo if k in best and not hard(best[k][1])}
+
+def moved(img, out, secs, k, fps=30):
+    """A picture without a person, moved by code: the camera goes a little closer or aside (never over 1.12), its light breathes. Nothing in it is bent."""
+    import subprocess
+    import cv2, numpy as np
+    im = cv2.imread(img); h, w = im.shape[:2]; n = max(2, round(secs * fps)); s = max(CW * 1.5 / w, CH * 1.5 / h); im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC); h, w = im.shape[:2]; oW, oH = 1080, 1920
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{oW}x{oH}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    for i in range(n):
+        u = i / (n - 1); e = u * u * (3 - 2 * u); z = 1.0 + 0.12 * (e if k % 2 else 1 - e); b = max(oW / w, oH / h) * z; dx = (0.5 - e) * 0.02 * w * (1 if k % 4 < 2 else -1)
+        f = cv2.warpAffine(im, np.float32([[b, 0, oW / 2 - b * (w / 2 + dx)], [0, b, oH / 2 - b * h / 2]]), (oW, oH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        p.stdin.write(np.clip(f.astype(np.float32) * (1.0 + 0.03 * math.sin(2 * math.pi * i / fps / 2.7 + k)), 0, 255).astype(np.uint8).tobytes())
+    p.stdin.close()
+    if p.wait(): raise RuntimeError("the picture could not be moved")
+    return out
+
+def make(st, secs, ep, wd):
+    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft"}. secs = the seconds of each shot on the voice's own clock.
+    Raises Held when a person has no sheet, a shot no picture, or a fault stays."""
+    from PIL import Image
+    shots = ST.shots(st); n = len(shots); by = makers(ep, wd); tally = {"looked": 0, "again": 0}; os.makedirs(wd, exist_ok=True)
+    try:
+        sh = sheets(st, ep, wd, by); refs, page = {}, {}
+        for k, x in enumerate(shots, 1):
+            key = "-".join(x["figures"])
+            if key and key not in page: page[key] = joined(x["figures"], sh, os.path.join(wd, f"cast_{key}.jpg"))
+            if key: refs[k] = page[key]
+        own = ST.pictures(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in own}
+        see = lambda k, f: look(f, st, k, refs.get(k), ep)
+        pics = _rounds("picture", own, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), see, ep, tally)
+        files = []
+        for k in range(1, n + 1):
+            p = os.path.join(wd, f"f{k - 1}.png")
+            with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
+            files.append(p)
+        must = ST.filmed(st); rest = [k for k in range(1, n + 1) if k not in must]; say = lambda m, k: clip_words(st, k)
+        film = lambda m, want: m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want})
+        done = _rounds("clip", must + rest, by[:-1], film, say, see, ep, tally, must=False)      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
+        done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally))
+        out, code = [], []
+        for k in range(1, n + 1):
+            p = os.path.join(wd, f"c{k - 1}.mp4")
+            if k in done: os.replace(done[k][0], p)
+            else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
+            out.append(p)
+        bought = len(by[-1].bought)
+        soft = {k: said for k in range(1, n + 1) if (said := [a for got in (pics, done) if k in got for a, _b in got[k][1]["faults"]])}
+    finally:
+        for m in by: m.close()
+    usd = by[0].film.told if by[0].name == "machine" else 0.0
+    log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines", "INFO", ep)
+    return {"clips": out, "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, **tally}
